@@ -110,7 +110,7 @@ namespace BossRush
             {
                 DamageInfo damage = new DamageInfo(CharacterMainControl.Main);
                 damage.damageValue = boss.Health.MaxHealth * 10f;
-                damage.ignoreArmor = true;
+                damage.damageType = DamageTypes.realDamage;
                 boss.Health.SetInvincible(false);
                 boss.Health.Hurt(damage);
                 if (boss.Health.IsDead) return true;
@@ -159,7 +159,7 @@ namespace BossRush
                 if (!IsModeDActive) { reason = "mode_d_not_active"; return false; }
                 DamageInfo damage = new DamageInfo(CharacterMainControl.Main);
                 damage.damageValue = enemy.Health.MaxHealth * 10f;
-                damage.ignoreArmor = true;
+                damage.damageType = DamageTypes.realDamage;
                 damage.toDamageReceiver = enemy.mainDamageReceiver;
                 damage.damagePoint = enemy.transform.position;
                 enemy.Health.SetInvincible(false);

@@ -36,7 +36,7 @@
 - **Duck's Uncertainty: random events**: on by default; off ends the current event and its effects.
 - **Duck's Uncertainty: events per run**: default level 2; level 1 = 2 events, 2 = 3, 3 = 5; fireworks and parades don't count.
 - **Death Wraith System**: on by default; off stops spawning wraiths and clears the saved wraith record.
-- **Storm Surge strength**: default 100 (0-100). Covers storm-touched variants in Storm Eyes, enemies near them, the stormbound boss and stormbound lair lords; at 0 their health and damage go back to pre-surge values, but their moves stay. Applies to enemies that spawn afterwards.
+- **Storm Surge strength**: default 100 (0-100). Covers storm-touched variants in Storm Eyes, enemies near them, the stormbound boss, other official bosses and stormbound lair lords; at 0 their health and damage go back to pre-surge values, but their moves stay. Applies to enemies that spawn afterwards.
 - **Dragon Set: Double-tap Dash**: on by default.
 - **Wild Horn: Use Wolf Model**: on by default.
 

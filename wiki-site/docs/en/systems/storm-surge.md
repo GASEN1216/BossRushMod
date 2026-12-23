@@ -11,9 +11,9 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 ## Storm Eyes
 
 - The surge only holds a few Beast Dens on each map, called **Storm Eyes**: 1–2 in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so every den there is a Storm Eye.
-- They show up as slate-blue "Storm Eye" marks on the M map. Enemies away from a Storm Eye are the same as before the surge.
-- **Storm-touched variants** live inside: around **500** health (rare 400, elite 1,000, more if they were already tough), harder hits, and one storm trait each: Thunder Remains, Wind Blade, Conductive Shell, Gust Step or Call Thunder.
-- Enemies within **40 m** of a Storm Eye get storm-touched too: weak ones go up to about **225–308** health, give more experience and always drop **1** Storm Crystal.
+- They show up as slate-blue "Storm Eye" marks on the M map. Regular enemies away from a Storm Eye are the same as before the surge.
+- **Storm-touched variants** live inside: around **400** health (rare 320, elite 640, more if they were already tough), harder hits, and one storm trait each: Thunder Remains, Wind Blade, Conductive Shell, Gust Step or Call Thunder.
+- Enemies within **40 m** of a Storm Eye get storm-touched too: weak ones go up to about **190–235** health, give more experience and always drop **1** Storm Crystal.
 - Each Storm Eye grows **2** crystal clusters. Walk up and hold to shatter one: **3** Storm Crystals plus 1 of the region's storm-touched material.
 - Clear the den and shatter both clusters, and the Storm Eye is gone.
 
@@ -21,8 +21,9 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 
 - In rain, snow or storms, one boss on the map becomes **stormbound** and is marked on the map. At most one per raid.
 - **×6** health (7,750–12,000), harder hits, **×2** experience, and **5–20** extra Storm Crystals; the more health, the more crystals.
-- Regional kill quests still count.
-- Every so often it draws in the wind and slashes **three gales** at you; the third is the widest and comes half a beat late. The gold glow takes turns between its front and its side; deal 400 damage from that side to interrupt it for **4** Storm Crystals and 3 seconds on the ground.
+- Regular kill quests still count.
+- Every so often it draws in the wind and slashes **three gales** at you; the third is the widest and comes half a beat late. The gold glow takes turns between its front and its side; deal 750 damage from that side to interrupt it for **4** Storm Crystals and 3 seconds on the ground.
+- Every other official boss has **×2** health in any weather; damage stays the same. Chiefs on the mod maps are the same as before the surge.
 
 ## Lair lords and events
 
@@ -46,14 +47,14 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - **Floatstone Colossus:** **Stone Stomp**: a ring of stones flips outward; roll through it. Ultimate, **Hanging Mountain**: lifts every stone and drops them all at once; stand between the shadows. Weak to the weapon from J-Lab.
 
 - Fire, mud and stone rolling along the ground can't reach you through a solid wall. Waist-high cover won't stop them. The Haystack Brute's **Wildfire** is the exception: walls don't block it, so stand in the gap.
-- While it uses a new move, one side of it glows **gold** and it turns slowly, so you can get around it. Deal **400** damage from that side and the move breaks, leaving it on the ground for **3** seconds. The weapon it is weak to needs only half.
+- While it uses a new move, one side of it glows **gold** and it turns slowly, so you can get around it. Deal **750** damage from that side and the move breaks, leaving it on the ground for **3** seconds. The weapon it is weak to needs only half.
 - Each **interrupt** drops 3 Storm Crystals and 1 storm-touched material, up to 6 payouts per lair.
 - **Killing** one drops a random piece of the map's storm-touched gear. Land the last hit from the front and the weapon is likelier (60%); from the side, the body armor; from behind, the helmet.
 
 ## If it's too tough
 
 - With ModConfig installed, the settings list has "**Storm Surge strength**" (0-100%).
-- It covers storm-touched variants, enemies near a Storm Eye, the stormbound boss and stormbound lair lords. At 0 their health and damage go back to pre-surge values, and nearby enemies and bosses are left alone.
+- It covers storm-touched variants, enemies near a Storm Eye, the stormbound boss, other official bosses and stormbound lair lords. At 0 their health and damage go back to pre-surge values, and nearby enemies and bosses are left alone.
 - Their moves stay: variants keep their traits, lair lords' new moves deal half damage, and ultimates still take 70% of your health.
 - Enemies that spawn after the change use the new value. The Windscar, the three Storm Envoys, the Stormlord and the arena overlords don't follow it.
 

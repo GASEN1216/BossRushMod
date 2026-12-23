@@ -36,6 +36,7 @@ namespace BossRush
             if (created.GetComponent<MoonwatchCrewChief>() != null) return true;
             SkyIslandBossProfile profile = crew.Boss;
             ApplyIdentity(created, crew);
+            BossKillPace.Enroll(created);
             // 捏脸、配装、掉落都是可失败的装饰：坏了这一位照常参战，只是少一样。
             try { SkyIslandResidents.ApplyBattleFace(created, profile.FaceId); }
             catch (Exception e) { Debug.LogWarning("[MoonwatchCrew] 专属捏脸失败（照常参战）：" + profile.Id + " " + e.Message); }

@@ -288,6 +288,7 @@ namespace BossRush
             Set(s, "BleedChance", 0f);
             Set(s, "MoveSpeedMultiplier", 1f);
             Set(s, "DamageFactorToZombie", 1f);
+            EquipmentHelper.ConfigureGemSlots(item, 2);
         }
 
         private static void Set(StatCollection stats, string key, float value)

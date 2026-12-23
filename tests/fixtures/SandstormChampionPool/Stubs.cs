@@ -230,6 +230,12 @@ namespace BossRush
     }
     public static class L10n { public static string T(string cn, string en) { return cn; } }
     public class DamageInfo { }
+    // 替身：只记谁被定了几秒；减多少由 BestiaryRules 的 BossKillPaceTests 跑。
+    internal static class BossKillPace
+    {
+        internal static readonly Dictionary<CharacterMainControl, float> Seconds = new Dictionary<CharacterMainControl, float>();
+        internal static void Enroll(CharacterMainControl boss, float strength = 1f, float seconds = 0f) { Seconds[boss] = seconds; }
+    }
     internal sealed partial class SandstormChampionController : MonoBehaviour
     {
         private CharacterMainControl _boss;

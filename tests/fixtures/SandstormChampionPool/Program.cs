@@ -194,12 +194,14 @@ internal static class Program
         SandstormChampionController controller = Controller(character);
         Check(pending.Result == character && controller != null && controller.Reward == null && ItemAssetsCollection.Last == before,
             "map version skips the AstralStaff preparation and still initializes combat");
+        Check(!BossKillPace.Seconds.ContainsKey(character), "map version keeps the shortest fight derived from its health");
         Check(controller.MapScene.buildIndex == 11 && controller.MapCenter.HasValue && controller.MapCenter.Value.x == 782.3f
             && controller.MapCenter.Value.z == 562.7f && controller.MapEnrage == 40f,
             "map version hands owner sub-scene, arena center and enrage radius to the controller");
 
         owner = Fresh(); pending = Spawn(owner, () => true); character = CharacterRandomPreset.Complete(); UniTask.Frame();
         controller = Controller(character);
+        Check(BossKillPace.Seconds[character] == 22f, "arena champion takes at least 22 seconds");
         Check(CharacterRandomPreset.RelatedScene == 7 && controller.MapEnrage == 0f && !controller.MapCenter.HasValue
             && controller.MapScene.buildIndex == 0 && controller.Reward != null && controller.Reward.TypeID == BossRushItemIds.AstralStaff,
             "campaign / pool path passes no map arguments: active scene, spawn point arena and the staff as before");

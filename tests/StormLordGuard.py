@@ -83,7 +83,7 @@ def main():
     # 2. 断招
     struck = body(lord, "private void Struck(DamageInfo info)")
     need("ZombieModeDamageRuntime.IsPlayerSideAttack(from)" in struck, "2 只认玩家方打的")
-    ordered(struck, ["if (Time.time < downUntil)", "return;", "if (spot == null || !Lands(spot.Part, info)) return;", "dealt[i] += info.finalDamage;", "dealt[i] = 0f;", "spot.Shatter();", "Topple();"], "2 断招只认亮着的那一处")
+    ordered(struck, ["if (Time.time < downUntil)", "return;", "if (spot == null || !Lands(spot.Part, info)) return;", "dealt[i] += BossKillPace.Raw(Boss.Health, info);", "dealt[i] = 0f;", "spot.Shatter();", "Topple();"], "2 断招只认亮着的那一处")
     lands = body(lord, "private bool Lands(")
     need("info.toDamageReceiver == null || part == StormLordPart.Claw && GlowPaw < 0" in lands and "StormLordRules.Lands(" in lands, "2 爪子的金光灭了就不再攒，判定走测试跑的那一份")
     names = re.findall(r"\b([A-Z]\w+)\b", body(rules, "internal enum StormLordCast"))

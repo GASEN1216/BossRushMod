@@ -110,6 +110,7 @@ def main():
     sources = [ROOT / "Integration/NPCs/DuckNpc/DuckNpcMovement.cs",
                ROOT / "Integration/NPCs/DuckNpc/DuckNpcRuntimeMarker.cs",
                ROOT / "Integration/Bonus/SetBonusDamageObservation.cs",
+               ROOT / "Patches/Combat/BossKillPacePatch.cs", HERE / "BossKillPaceCases.cs",
                official / "AI_PathControl.cs", official / "ElementFactor.cs",
                official / "ElementTypes.cs", official / "DamageTypes.cs",
                ROOT / "ZombieMode/ZombieModeDamageRuntime.cs",
@@ -142,6 +143,7 @@ def main():
     args += ['/r:"' + str(path) + '"' for path in sorted(managed.glob("*.dll"))]
     args += ['"' + str(ROOT / "Integration/Bonus/SetBonusDamageObservation.cs") + '"',
              '"' + str(HERE / "OfficialIlCheck.cs") + '"',
+             '"' + str(ROOT / "Patches/Combat/BossKillPacePatch.cs") + '"',
              '"' + str(ROOT / "ZombieMode/ZombieModeDamageRuntime.cs") + '"']
     response = OUT / "official-il-compile.rsp"
     response.write_text("\n".join(args), encoding="utf-8-sig")

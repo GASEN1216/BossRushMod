@@ -185,7 +185,8 @@ public class UnityEvent<T> { public Action<T> Callback; public void Invoke(T val
 public class PopText : UnityEngine.Object
 {
     public static PopText instance;
-    public static void Pop(string text, Vector3 position, Color color, float size, object sprite) { }
+    public static readonly List<string> Shown = new List<string>();
+    public static void Pop(string text, Vector3 position, Color color, float size, object sprite) { Shown.Add(text); }
 }
 public static class GameplayDataSettings
 {

@@ -205,7 +205,7 @@ namespace BossRush
             Vector3 facing = Actor.Boss.CurrentAimDirection, to = from.transform.position - Actor.At;
             if (StormBossRules.SiteOf(facing.x, facing.z, to.x, to.z) != site) return;
             int i = (int)site;
-            dealt[i] += info.finalDamage * (StormBossRules.Counters(familyId, info.fromWeaponItemID) ? StormBossRules.CounterFactor : 1f);
+            dealt[i] += BossKillPace.Raw(Actor.Boss.Health, info) * (StormBossRules.Counters(familyId, info.fromWeaponItemID) ? StormBossRules.CounterFactor : 1f);
             spot.Feed(dealt[i] / StormBossRules.BreakDamage);
             if (dealt[i] >= StormBossRules.BreakDamage) Break(info);
         }

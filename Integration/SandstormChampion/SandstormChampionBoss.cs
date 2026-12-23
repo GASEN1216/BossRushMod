@@ -90,6 +90,7 @@ namespace BossRush
 
                 SandstormChampionController controller = boss.gameObject.AddComponent<SandstormChampionController>();
                 controller.Initialize(boss, runtimePreset, reward, baseline, ai, isCurrent, sceneHandle, owner, ownerScene, arenaCenter, enrageRadius);
+                if (!map) BossKillPace.Enroll(boss, 1f, BossKillPaceRules.ArenaChampionSeconds);
                 reward = null; // 交给实例 owner；取消召唤 / 切图会一并销毁未发出的奖励。
                 runtimePreset = null;
                 boss.dropBoxOnDead = true;

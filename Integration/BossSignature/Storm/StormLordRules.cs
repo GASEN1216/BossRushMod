@@ -28,6 +28,8 @@ namespace BossRush
 
         /// <summary>生命：当期最好的装备约四匣。</summary>
         internal const float Health = 20000f;
+        /// <summary>伤害再高也要打满的秒数（owner 2026-12-23：伤害爆表也要三分钟），见 BossKillPaceRules。</summary>
+        internal const float KillSeconds = 180f;
         /// <summary>普通招的原始伤害：当期最好的甲三下。尾巴和抽下来的整条身子更疼，风轻一点，站在风沟里一下下地磨。</summary>
         internal const float Damage = 130f, TailDamage = 180f, WindDamage = 78f, TrenchDamage = 45f;
         /// <summary>挨了一下以后多久才会再挨一下（秒）。</summary>
@@ -87,7 +89,7 @@ namespace BossRush
 
         // ---------------- 断招 ----------------
 
-        internal const float BreakDamage = 800f, DownSeconds = 6f, DownRise = 0.9f, EyeFactor = 1.5f, StareSeconds = 3f;
+        internal const float BreakDamage = 3000f, DownSeconds = 6f, DownRise = 0.9f, EyeFactor = 1.5f, StareSeconds = 3f;
         /// <summary>打在金光边上半米也算打中；刀的话，够得着那一块就算。</summary>
         internal const float SpotLean = 0.5f, BladeLean = 0.6f;
 

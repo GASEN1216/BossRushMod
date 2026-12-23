@@ -14,6 +14,7 @@
 - 补丁或反射失败可能被防御式 catch 吞掉：关键绑定要有低噪声诊断或守卫（范例 `HarmonyBindingMethodIdentityGuard`）。
 - 想让原版地图击杀也触发的掉落，挂 `CharacterMainControl.OnDead` 前缀（`Patches/Combat/CharacterOnDeadPatch.cs`），补齐 defer 协议，并把新 integration 登记进 `ExtraBossDropDeferGuard` 的 `INTEGRATIONS`。
 - `Health.Hurt` 上的观察类补丁只插入观察、不改写伤害；IL 匹配失败要诊断并跳过（`docs/contracts.md` §7）。
+- 改写玩家对自定义 Boss 伤害的只有 `BossKillPacePatch`（按预定击杀时长减伤）；新加的 Boss 自动算在内，自动认不出的在生成处调 `BossKillPace.Enroll`（`BossKillPaceGuard`）。
 - 新补丁 `.cs` 进 `compile_official.bat`（根 §4.1）。
 
 ## 验证

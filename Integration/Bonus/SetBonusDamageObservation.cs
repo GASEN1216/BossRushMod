@@ -209,7 +209,7 @@ namespace BossRush
             return true;
         }
 
-        private static int LocalIndex(CodeInstruction instruction, bool store)
+        internal static int LocalIndex(CodeInstruction instruction, bool store)
         {
             OpCode op = instruction.opcode;
             if (op == (store ? OpCodes.Stloc_0 : OpCodes.Ldloc_0)) return 0;

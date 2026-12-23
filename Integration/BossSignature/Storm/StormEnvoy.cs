@@ -479,7 +479,7 @@ namespace BossRush
             if (dying || from == null || !(info.finalDamage > 0f) || !ZombieModeDamageRuntime.IsPlayerSideAttack(from)) return;
             Body.Flash(BestiaryHitTier.Light);
             if (spot == null || falling || lastMove < 0 || lastMove >= dealt.Length || !Lands(info)) return;
-            dealt[lastMove] += info.finalDamage;
+            dealt[lastMove] += BossKillPace.Raw(Boss.Health, info);
             spot.Feed(dealt[lastMove] / StormEnvoyRules.BreakDamage);
             if (dealt[lastMove] < StormEnvoyRules.BreakDamage || Boss.Health.IsDead) return;
             dealt[lastMove] = 0f;

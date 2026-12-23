@@ -23,7 +23,7 @@ internal static partial class Program
 
     private static void LordNumbers()
     {
-        Check(StormLordRules.Health / 5000f == 4f, "第四阶装备（一匣 5000）四匣打死岚君");
+        Check(StormLordRules.Health / 5000f == 4f, "毕业枪（一匣 5000）四匣打死岚君");
         Check(StormLordRules.TailDamage > StormLordRules.Damage && StormLordRules.WindDamage < StormLordRules.Damage && StormLordRules.TrenchDamage < StormLordRules.WindDamage, "尾巴最疼，风轻，风沟是磨的");
         Check(StormLordRules.DownSeconds == 6f && StormLordRules.EyeFactor == 1.5f && StormLordRules.StareSeconds == 3f, "摔下来躺六秒，打头多疼一半，纸月亮愣三秒");
         Check(StormLordRules.Casts == 14 && StormLordRules.Common == 12 && (int)StormLordCast.Nine == StormLordRules.Casts - 1 && (int)StormLordCast.Eye == StormLordRules.Common, "十四招：十二个普通招在前，两个必杀在后");

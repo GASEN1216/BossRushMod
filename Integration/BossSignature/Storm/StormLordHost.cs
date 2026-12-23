@@ -67,6 +67,7 @@ namespace BossRush
                 shell = await StormShell.BorrowAsync(PresetName, NameKey, player.transform.position + Vector3.up * 30f, StormLordRules.Health, still);
                 StormLord lord = StormLord.Begin(shell.Boss, shell.Preset, stage, Broken, Shower);
                 lord.gameObject.AddComponent<StormLordWeather>();
+                BossKillPace.Enroll(shell.Boss, 1f, StormLordRules.KillSeconds);
                 shell.ShowHealth();
                 ModBehaviour.DevLog("[StormLord] 岚君来了，生命 " + shell.Boss.Health.MaxHealth);
                 return lord;

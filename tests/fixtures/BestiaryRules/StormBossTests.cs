@@ -29,8 +29,8 @@ internal static partial class Program
         Check(StormBossRules.LairHealth == 10000f && StormBossRules.HeadHealth == 7750f, "巢穴主 10000、官方首领 7750");
         Check(StormBossRules.DamageScale(1f) == 1f && StormBossRules.DamageScale(0f) == 0.5f && StormBossRules.DamageScale(9f) == 1f
             && StormBossRules.DamageScale(float.NaN) >= 0.5f, "强度旋钮 0 时新招一半疼，超出夹回");
-        Check(StormBossRules.UltimateLife == 0.5f && StormBossRules.BreakDamage == 400f && StormBossRules.BreakSeconds == 3f && StormBossRules.CounterFactor == 2f,
-            "半血开必杀；400 伤害断招、倒三秒、克制的枪只要一半");
+        Check(StormBossRules.UltimateLife == 0.5f && StormBossRules.BreakDamage == 750f && StormBossRules.BreakSeconds == 3f && StormBossRules.CounterFactor == 2f,
+            "半血开必杀；750 伤害断招、倒三秒、克制的枪只要一半");
     }
 
     private static void StormBreakSites()

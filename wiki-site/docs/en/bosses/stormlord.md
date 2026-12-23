@@ -27,13 +27,13 @@ A storm dragon that flies over Moonwatch Vale, the last thing the Storm Surge ha
 
 ## How tough it is
 
-- **20,000** health, about 4 magazines with the best gear in the game.
+- **20,000** health. However hard you hit, the fight lasts at least **3 minutes**, so bring enough ammo and medicine.
 - Three regular hits down you; either ultimate does it in one.
 - 14 moves: 6 to start, 4 more at 70% health, 2 more at 40%, and two ultimates.
 
 ## Interrupting it
 
-- Seven moves light up **gold** on its brow, claws or back. Deal **800** damage to one spot and the whole dragon crashes down for 6 seconds.
+- Seven moves light up **gold** on its brow, claws or back. Deal **3,000** damage to one spot and the whole dragon crashes down for 6 seconds.
 - While it's down, hits on the brow deal 50% more.
 - A **paper moon** stands nearby. Walk up and light it, once per fight, and the dragon flies over to stare at it for 3 seconds.
 - It drops a gold-lit move on the spot. Moves without the glow and both ultimates finish first, so the moon won't save you from those.

@@ -2,13 +2,14 @@
 // StormSurgeField.cs - 岚潮在一趟出击里的落点：岚眼、岚晶簇、沾上岚染的原版敌人、岚化首领（BestiaryRaid 持有的普通 C# 对象）
 // ============================================================================
 // 2026-12-22 重新设计（owner：「很多人喷岚潮外溢……如果有必要允许你重新设计一下」）。原先岚潮后所有图、所有原版敌人都被抬血抬伤害，
-//   玩家的老装备一夜之间打不动老图，换来的却是每只多一两颗岚晶。现在原来的敌人全部照旧，岚潮只占几处地方，想去才去：
+//   玩家的老装备一夜之间打不动老图，换来的却是每只多一两颗岚晶。现在原来的小怪全部照旧，岚潮只占几处地方，想去才去：
 //   岚眼      开图时按这会儿的天气从本趟兽窝里挑几处（晴约一处、雨雪约一半、暴风全部；StormSurgeRules.EyeCount / IsEye），
 //             地图上单独标出来。这几处窝整窝岚染（StormSurgeVariants.Roll）。
 //   岚晶簇    窝醒来以后，窝中心旁边长出两簇，按住敲碎：岚晶加本地岚染材料。窝打完、晶簇敲完，图钉才摘。
 //   沾岚染    岚眼 40 m 内的原版敌人与 Mod 图守备队员也沾上（StormSurgeBuff.TryBuffGrunt），倒下必掉一颗岚晶；这处岚眼清干净以后不再沾。
 //   岚化首领  雨雪、暴风天每趟至多一位：出击建立几秒后从在场的官方首领与 Mod 图具名首领里按种子挑，没有就给之后出生的第一位；跟着走的图钉，
 //             倒下按加强后的生命补岚晶。
+//   官方首领  其余在场的官方首领血 ×2（RaiseBosses，2026-12-23 owner 选），排在挑岚化首领之后，一只只加一次。
 // 谁沾、谁当首领都从 BestiaryRoster 的只读名单里每秒看一遍（官方刷怪根与 Mod 图守备队都记在里面），不另开 Harmony 写入点。
 // 只改这一只自己的属性，不碰共享 preset 与名字键：官方击杀任务照常计数。已经挨过打的不沾、不当首领，免得打到一半突然回满。
 // 岚潮前（开图快照）每秒一次早返；模式占了图以后 BestiaryRaid 不再调 Tick。
@@ -49,6 +50,8 @@ namespace BossRush
         private readonly List<Eye> eyes = new List<Eye>(4);
         /// <summary>沾上岚染的原版敌人 → 贴身雾（离远休眠时雾会自己收，醒了再挂）。</summary>
         private readonly Dictionary<CharacterMainControl, BestiaryFxStormTaint> tainted = new Dictionary<CharacterMainControl, BestiaryFxStormTaint>();
+        /// <summary>血已经动过的官方首领（含这一趟的岚化首领），一只只加一次。</summary>
+        private readonly HashSet<CharacterMainControl> raised = new HashSet<CharacterMainControl>();
         private readonly List<CharacterMainControl> headChoices = new List<CharacterMainControl>(8);
         private readonly StormSurgeCall call;
         private bool planned, headDue, disposed;
@@ -57,7 +60,7 @@ namespace BossRush
 
         /// <summary>读数（RAID_CLOSE 与 F3）：岚眼处数、长出 / 敲掉的晶簇、沾过岚染的原版敌人、倒下几只、岚化首领。</summary>
         internal int EyeCount { get { return eyes.Count; } }
-        internal int Grown, Struck, Tainted, TaintedDown;
+        internal int Grown, Struck, Tainted, TaintedDown, Raised;
         internal bool HeadPicked { get; private set; }
         internal bool HeadDown { get; private set; }
         internal bool HeadDue { get { return headDue; } }
@@ -85,6 +88,7 @@ namespace BossRush
             for (int i = 0; i < eyes.Count; i++) Tend(eyes[i], at);
             TaintNearby(player, at);
             if (headDue && !HeadPicked && now - openedAt >= StormSurgeRules.BossPickDelay) PickHead(player);
+            if (now - openedAt >= StormSurgeRules.BossPickDelay) RaiseBosses();
             call.Tick(player, Quiet());
         }
 
@@ -243,6 +247,7 @@ namespace BossRush
             CharacterMainControl chosen = headChoices[Mathf.Min(headChoices.Count - 1, (int)(StormSurgeRules.Roll(seed, 4211) * headChoices.Count))];
             headChoices.Clear();
             HeadPicked = true;
+            raised.Add(chosen);
             float before = StormSurgeBuff.BaseValueOf(chosen, StormSurgeBuff.StatHealth);
             if (!StormSurgeBuff.TryBuffHead(chosen, strength)) return;
             head = chosen;
@@ -253,6 +258,21 @@ namespace BossRush
             raid.Pins.PinOn(chosen, chosen.gameObject.scene.buildIndex, BestiaryLocalization.PinStormHead, BestiaryPinStyle.Storm);
             Debug.Log(BestiaryData.LogPrefix + "STORM_HEAD " + chosen.characterPreset.nameKey + " life=" + before.ToString("0") + "->" + after.ToString("0")
                 + " crystals=" + headCrystals);
+        }
+
+        /// <summary>其余官方首领血 ×2。排在 PickHead 后面：岚化首领按原来的血算，不会乘两遍。</summary>
+        private void RaiseBosses()
+        {
+            float strength = StormSurgeBuff.Strength();
+            if (!(strength > 0f)) return;
+            List<CharacterMainControl> officials = roster.Officials;
+            for (int i = 0; i < officials.Count; i++)
+            {
+                CharacterMainControl c = officials[i];
+                if (c == null || raised.Contains(c) || c.Health == null || c.Health.IsDead || !StormSurgeBuff.IsOfficialBoss(c) || !Untouched(c)) continue;
+                raised.Add(c);
+                if (StormSurgeBuff.TryRaiseBoss(c, strength)) Raised++;
+            }
         }
 
         // 官方尸体箱收角色槽位和背包。这里读官方刚配好的物品价值，先于击杀加奖与交战消耗。
@@ -300,7 +320,7 @@ namespace BossRush
         internal string Summary()
         {
             return " stormEyes=" + eyes.Count + " clusters=" + Struck + "/" + Grown + " stormGuards=" + TaintedDown + "/" + Tainted
-                + " stormHead=" + (!headDue ? "none" : HeadDown ? "down" : HeadPicked ? "alive" : "waiting") + call.Summary();
+                + " stormHead=" + (!headDue ? "none" : HeadDown ? "down" : HeadPicked ? "alive" : "waiting") + " stormBosses=" + Raised + call.Summary();
         }
 
         public void Dispose()
@@ -314,6 +334,7 @@ namespace BossRush
             eyes.Clear();
             tainted.Clear();
             headChoices.Clear();
+            raised.Clear();
             head = null;
         }
     }

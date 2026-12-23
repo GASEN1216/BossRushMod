@@ -106,6 +106,7 @@ namespace BossRush
                 InjectLocalization();
                 shell = await StormShell.BorrowAsync(den.NameKey, den.NameKey, home, StormEnvoyRules.Health, still);
                 StormEnvoy envoy = StormEnvoy.Begin(shell.Boss, shell.Preset, den.Kind, home, yaw, Broken, Beat);
+                BossKillPace.Enroll(shell.Boss, 1f, StormEnvoyRules.KillSeconds);
                 shell.ShowHealth();
                 ModBehaviour.DevLog("[StormEnvoy] " + den.NameCN + "来了，生命 " + shell.Boss.Health.MaxHealth + " 位置 " + home);
                 return envoy;

@@ -18,7 +18,7 @@ internal static partial class Program
 
     private static void EnvoyNumbers()
     {
-        Check(StormEnvoyRules.Health / 5000f == 3.5f, "第四阶装备（一匣 5000）三匣半打死岚使");
+        Check(StormEnvoyRules.Health < StormLordRules.Health && StormEnvoyRules.Health / 5000f == 3.5f, "一匣 5000 三匣半打死岚使，比岚君薄");
         Check(StormEnvoyRules.Damage > StormLordRules.TailDamage && StormEnvoyRules.Light * 2f == StormEnvoyRules.Damage && StormEnvoyRules.Burn < StormEnvoyRules.Light, "招少，每下比岚君重；蹭着减半，火是磨的");
         Check(StormEnvoyRules.BreakDamage * 4f <= StormEnvoyRules.Health && StormEnvoyRules.DownSeconds >= 3f, "断招的门槛够低，倒得够久");
         Check(StormEnvoyRules.Gap(1f) > StormEnvoyRules.Gap(0.4f) && StormEnvoyRules.Gap(0.1f) >= 0.8f, "半血后更急，但总有喘气的空");

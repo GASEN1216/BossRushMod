@@ -635,6 +635,7 @@ echo(Patches\Combat\CharacterOnDeadPatch.cs
 echo(Patches\Combat\ModeHFriendlyFireReceiverPatch.cs
 echo(Patches\Combat\BossLethalHealthProtectionPatch.cs
 echo(Patches\Combat\DeathBroadcastIsolationPatch.cs
+echo(Patches\Combat\BossKillPacePatch.cs
 echo(Patches\Combat\ProjectileHalfObstaclePatch.cs
 echo(Patches\Combat\MeleeColliderContactPatch.cs
 echo(Patches\Combat\CombatPatchGroup.cs
@@ -1089,6 +1090,8 @@ echo(MapSelection\MapThumbnailCache.cs
 echo(MapSelection\BossRushInitialSpawn.cs
 echo(Integration\BossSignature\BossSignatureRules.cs
 echo(Integration\BossSignature\BossSignatureStrike.cs
+echo(Integration\BossSignature\BossKillPaceRules.cs
+echo(Integration\BossSignature\BossKillPace.cs
 echo(Integration\BossSignature\BossSignatureFx.cs
 echo(Integration\BossSignature\DescendantSignatureFx.cs
 echo(Integration\BossSignature\WitchSignatureFx.cs

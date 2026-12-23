@@ -111,6 +111,7 @@ namespace BossRush
                 health.SetHealth(0f);
                 DamageInfo finishing = new DamageInfo(CharacterMainControl.Main);
                 finishing.damageValue = 1f;
+                finishing.damageType = DamageTypes.realDamage; // 补刀是脚本扣的血，不走按时长减伤
                 health.Hurt(finishing);
             }
             catch (Exception exception)

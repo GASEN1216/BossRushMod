@@ -679,12 +679,12 @@ namespace BossRush
             {
                 // 躺着、愣着的时候打头多疼一半
                 if (Boss.Health.CurrentHealth > 1f && Lands(StormLordPart.Eye, info))
-                    Boss.Health.SetHealth(Mathf.Max(1f, Boss.Health.CurrentHealth - info.finalDamage * (StormLordRules.EyeFactor - 1f)));
+                    Boss.Health.SetHealth(Mathf.Max(1f, Boss.Health.CurrentHealth - BossKillPace.Extra(Boss.Health, BossKillPace.Raw(Boss.Health, info) * (StormLordRules.EyeFactor - 1f))));
                 return;
             }
             if (spot == null || !Lands(spot.Part, info)) return;
             int i = (int)spot.Part;
-            dealt[i] += info.finalDamage;
+            dealt[i] += BossKillPace.Raw(Boss.Health, info);
             spot.Feed(dealt[i] / StormLordRules.BreakDamage);
             if (dealt[i] < StormLordRules.BreakDamage || Boss.Health.IsDead) return;
             dealt[i] = 0f;

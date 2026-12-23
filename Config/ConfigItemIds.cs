@@ -274,15 +274,15 @@ namespace BossRush
         public const int DeagleSpinModule = 500521;
         /// <summary>折月（近战武器）：一截龙脊加岚晶 ×20 找叮当打成。配置在 Integration/NewWeapons/Zheyue/。</summary>
         public const int Zheyue = 500522;
-        /// <summary>一截龙脊：打断岚君背脊掉的材料，只用来打折月。</summary>
+        /// <summary>一截龙脊：打死岚君随机掉一样，最后打中背脊时机会大些；只用来打折月。</summary>
         public const int DragonSpine = 500523;
 
         // 岚潮：岚君与三只岚使掉的东西。配置在 Integration/NewWeapons/StormArms/。
-        /// <summary>望月（步枪）：打断岚君额上那只眼时掉。</summary>
+        /// <summary>望月（步枪）：打死岚君随机掉一样，最后打中额头时机会大些。</summary>
         public const int Moonwatcher = 500524;
-        /// <summary>月岚盔：打断岚君的爪子时掉。</summary>
+        /// <summary>月岚盔：打死岚君随机掉一样，最后打中爪子时机会大些。</summary>
         public const int MoonsquallHelm = 500525;
-        /// <summary>月岚甲：打断岚君背脊时，和一截龙脊里掉一样。</summary>
+        /// <summary>月岚甲：打死岚君随机掉一样，最后打中背脊时机会大些。</summary>
         public const int MoonsquallArmor = 500526;
         /// <summary>召岚铃：三种信物各一件加岚晶在工作台做，带到望月川摇响，岚君就来。</summary>
         public const int StormBell = 500527;

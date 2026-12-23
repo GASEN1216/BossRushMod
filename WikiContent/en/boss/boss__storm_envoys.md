@@ -14,7 +14,7 @@ After the Storm Surge, three things got dragged out of shape by the storm: **Sun
 - **17,500** health, meant for late Storm Surge gear.
 - Two regular hits down you. Below half health it gains an ultimate that takes 70% of your health.
 - Red light in its eyes means the ultimate is coming. It can't be interrupted, only dodged, and the envoy stands still for 1.5s afterwards.
-- While it winds up a regular move, one part glows **gold**. Deal **800** damage there and it goes down for 3 seconds.
+- While it winds up a regular move, one part glows **gold**. Deal **2,500** damage there and it goes down for 3 seconds.
 
 ### Sunken Anchor (Tidegate, the dock)
 

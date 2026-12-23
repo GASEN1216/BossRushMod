@@ -126,14 +126,14 @@ internal static partial class Program
     private static void StormNumbers()
     {
         Check(StormSurgeTuning.LifeFactor == 1f, "现行生命系数 1.0");
-        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 1f) == 500f, "岚染普通 500");
-        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Night, 27f, 1f) - 550f) < 0.01f
-            && Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Weather, 27f, 1f) - 550f) < 0.01f, "夜行、天气 550");
-        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Rare, 27f, 1f) - 400f) < 0.01f, "稀有 400");
-        Check(StormSurgeRules.StormHealth(BestiarySlot.Elite, 27f, 1f) == 1000f, "精英 1000");
+        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 1f) == 400f, "岚染普通 400");
+        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Night, 27f, 1f) - 440f) < 0.01f
+            && Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Weather, 27f, 1f) - 440f) < 0.01f, "夜行、天气 440");
+        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Rare, 27f, 1f) - 320f) < 0.01f, "稀有 320");
+        Check(StormSurgeRules.StormHealth(BestiarySlot.Elite, 27f, 1f) == 640f, "精英 640");
         Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 420f, 1f) == 840f, "本体自己就厚的，染上以后不低于两倍");
-        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 1.2f) - 600f) < 0.01f, "生命系数只乘表里的生命");
-        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 0f) == 500f, "系数非法按 1");
+        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 1.2f) - 480f) < 0.01f, "生命系数只乘表里的生命");
+        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 0f) == 400f, "系数非法按 1");
         Check(StormSurgeRules.StormDamage == 2.2f, "岚染伤害倍率 2.2（风暴区基准 1.1 的两倍）");
         // 经验：零号区拾荒雏鸭（拾荒者 45 × 0.6 = 27）抬到 500：500 ÷ 2 ÷ 27 × 0.73 ≈ 6.8；不随生命系数变。
         float e = StormSurgeRules.StormExpFactor(500f, 27f, 1f);
@@ -147,19 +147,19 @@ internal static partial class Program
 
     private static void StormGruntFormula()
     {
-        // 沾岚染的原版敌人与守备队员（门槛 250、保底 225，官方底模）：生命 × 倍率 → 最终生命、伤害乘数、经验（表里经验截到两位小数）。
+        // 沾岚染的原版敌人与守备队员（门槛 250、保底 190，官方底模）：生命 × 倍率 → 最终生命、伤害乘数、经验（表里经验截到两位小数）。
         var rows = new[]
         {
-            new { Name = "低配拾荒者", H = 35f, Mul = 0.82f, M = 8, Final = 308f, Dmg = 1.3f, Exp = 6.4f },
-            new { Name = "拾荒者", H = 45f, Mul = 0.9f, M = 6, Final = 297f, Dmg = 1.3f, Exp = 4.8f },
-            new { Name = "狼（近战 1.0）", H = 40f, Mul = 1f, M = 6, Final = 264f, Dmg = 1.3f, Exp = 4.8f },
-            new { Name = "暴走拾荒者（近战 1.0）", H = 60f, Mul = 1f, M = 4, Final = 264f, Dmg = 1.3f, Exp = 3.2f },
-            new { Name = "农场镇拾荒者", H = 55f, Mul = 1.1f, M = 4, Final = 242f, Dmg = 1.3f, Exp = 3.2f },
-            new { Name = "丧尸（近战没设，按 1.0）", H = 70f, Mul = 1f, M = 3, Final = 231f, Dmg = 1.3f, Exp = 2.4f },
-            new { Name = "机械蜘蛛", H = 75f, Mul = 1.2f, M = 2, Final = 225f, Dmg = 1.3f, Exp = 2.18f },
-            new { Name = "风暴区雇佣兵", H = 94f, Mul = 1.1f, M = 2, Final = 225f, Dmg = 1.3f, Exp = 1.74f },
-            new { Name = "37 号雇佣兵", H = 110f, Mul = 1.3f, M = 1, Final = 225f, Dmg = 1f, Exp = 1.49f },
-            new { Name = "风暴区冰狼（近战 1.5）", H = 107f, Mul = 1.5f, M = 1, Final = 225f, Dmg = 1f, Exp = 1.53f },
+            new { Name = "低配拾荒者", H = 35f, Mul = 0.82f, M = 8, Final = 235.2f, Dmg = 1.3f, Exp = 6.4f },
+            new { Name = "拾荒者", H = 45f, Mul = 0.9f, M = 6, Final = 226.8f, Dmg = 1.3f, Exp = 4.8f },
+            new { Name = "狼（近战 1.0）", H = 40f, Mul = 1f, M = 6, Final = 201.6f, Dmg = 1.3f, Exp = 4.8f },
+            new { Name = "暴走拾荒者（近战 1.0）", H = 60f, Mul = 1f, M = 4, Final = 201.6f, Dmg = 1.3f, Exp = 3.2f },
+            new { Name = "农场镇拾荒者", H = 55f, Mul = 1.1f, M = 4, Final = 190f, Dmg = 1.3f, Exp = 2.52f },
+            new { Name = "丧尸（近战没设，按 1.0）", H = 70f, Mul = 1f, M = 3, Final = 190f, Dmg = 1.3f, Exp = 1.98f },
+            new { Name = "机械蜘蛛", H = 75f, Mul = 1.2f, M = 2, Final = 190f, Dmg = 1.3f, Exp = 1.84f },
+            new { Name = "风暴区雇佣兵", H = 94f, Mul = 1.1f, M = 2, Final = 190f, Dmg = 1.3f, Exp = 1.47f },
+            new { Name = "37 号雇佣兵", H = 110f, Mul = 1.3f, M = 1, Final = 190f, Dmg = 1f, Exp = 1.26f },
+            new { Name = "风暴区冰狼（近战 1.5）", H = 107f, Mul = 1.5f, M = 1, Final = 190f, Dmg = 1f, Exp = 1.29f },
         };
         foreach (var r in rows)
         {
@@ -169,7 +169,7 @@ internal static partial class Program
             Check(Math.Abs(b.HealthFactor * r.H - b.Health) < 0.01f, r.Name + " 生命系数自洽");
             Check(Math.Abs(b.DamageFactor - r.Dmg) < 1e-4f, r.Name + " 伤害乘数 " + b.DamageFactor);
             Check(b.ExpFactor >= r.Exp - 1e-4f && b.ExpFactor < r.Exp + 0.011f, r.Name + " 经验 " + b.ExpFactor);
-            Check(b.Health >= 225f && b.Health <= 308f, r.Name + " 落在 225–308");
+            Check(b.Health >= 190f && b.Health <= 235.3f, r.Name + " 落在 190–235");
         }
         // 生命系数只乘最后的生命：m、保底、伤害、经验都不动。
         StormGruntBuff a = StormSurgeRules.GruntBuff(45f, 0.9f, 1f), c = StormSurgeRules.GruntBuff(45f, 0.9f, 1.5f);
@@ -180,13 +180,14 @@ internal static partial class Program
         Check(strong.M == 0 && strong.DamageFactor == 1f && strong.ExpFactor == 1f && strong.Health == 300f, "强度够门槛的不动");
         StormGruntBuff edge = StormSurgeRules.GruntBuff(50f, 1f, 1f);
         Check(edge.M == 5, "整除边界不掉档（强度 50 → m = 5）");
+        Check(StormSurgeRules.GruntBuff(240f, 1f, 1f).Health == 240f, "本来就厚的不往下减");
         Check(StormSurgeRules.GruntBuff(0f, 1f, 1f).HealthFactor == 1f, "生命为 0 不改");
         // 玩家旋钮「岚潮强度」：只收回多出来的部分，100% 照旧、0 回到原样、中间线性，超出 0–1 夹回。
         StormGruntBuff gz = StormSurgeRules.GruntBuff(35f, 0.82f, 1f);
-        Check(StormSurgeRules.Blend(gz.HealthFactor, 1f) == gz.HealthFactor && Math.Abs(gz.Health - 308f) < 0.5f, "旋钮 100%：零号区拾荒者照旧 308");
+        Check(StormSurgeRules.Blend(gz.HealthFactor, 1f) == gz.HealthFactor && Math.Abs(gz.Health - 235.2f) < 0.5f, "旋钮 100%：零号区拾荒者 235");
         Check(StormSurgeRules.Blend(gz.HealthFactor, 0f) == 1f && StormSurgeRules.Blend(gz.DamageFactor, 0f) == 1f && StormSurgeRules.Blend(gz.ExpFactor, 0f) == 1f,
             "旋钮 0：生命、伤害、经验都回到原版");
-        Check(Math.Abs(35f * StormSurgeRules.Blend(gz.HealthFactor, 0.5f) - 171.5f) < 0.5f, "旋钮 50%：35 → 308 的一半，约 172");
+        Check(Math.Abs(35f * StormSurgeRules.Blend(gz.HealthFactor, 0.5f) - 135.1f) < 0.5f, "旋钮 50%：35 → 235 的一半，约 135");
         Check(StormSurgeRules.Blend(1.3f, 2f) == 1.3f && StormSurgeRules.Blend(1.3f, -1f) == 1f && StormSurgeRules.Blend(1.3f, float.NaN) == 1f, "旋钮超出 0–1 夹回");
         Check(StormSurgeRules.Blend(0f, 0f) == 0f, "倍率不合法原样返回，由写入处拦下");
         StormBossBuff warden = StormSurgeRules.BossBuff(135f, 1f, 1f);
@@ -201,7 +202,7 @@ internal static partial class Program
         Check(Math.Abs(k.Health - 7750f) < 0.5f && Math.Abs(k.DamageTarget - 1.3f) < 1e-5f && k.Insured && k.ExpFactor == 2f, "口口口口 792 ×6 不到下限，补到 7750、×1.3 套保险、经验 ×2");
         Check(StormSurgeRules.BossBuff(135f, 1f, 1f).Health == 7750f && Math.Abs(StormSurgeRules.BossBuff(1500f, 1f, 1f).Health - 9000f) < 0.5f, "典狱长 135 补到下限 7750，1500 照 ×6");
         Check(StormSurgeRules.BossBuff(3000f, 1f, 1f).Health == 12000f, "本来就厚的封顶 12000");
-        Check(StormSurgeRules.BossBuff(15000f, 1f, 1f).Health == 15000f, "原本就超过上限的不往下压");
+        Check(StormSurgeRules.BossBuff(17000f, 1f, 1f).Health == 17000f, "原本就超过上限的不往下压");
         Check(StormSurgeRules.BossDue(true, BestiaryWeather.Wet) && StormSurgeRules.BossDue(true, BestiaryWeather.Storm)
             && !StormSurgeRules.BossDue(true, BestiaryWeather.Any) && !StormSurgeRules.BossDue(true, BestiaryWeather.Clear) && !StormSurgeRules.BossDue(false, BestiaryWeather.Storm),
             "岚化首领只在岚潮后的雨雪、暴风天");
@@ -209,6 +210,10 @@ internal static partial class Program
         Check(StormSurgeRules.DampedTier(1f) == 1f && StormSurgeRules.DampedTier(5f) == 2f && StormSurgeRules.DampedTier(1000f) == 16f, "险境倍率折成四分之一、封顶 16");
         Check(StormSurgeRules.BossLifeOverTier(6f, 1f) == 6f && Math.Abs(StormSurgeRules.BossLifeOverTier(6f, 5f) - 2.4f) < 1e-4f && StormSurgeRules.BossLifeOverTier(2f, 20f) == 1f,
             "已经乘着险境的首领只补差，不往下减");
+        // 其余官方首领：血 ×2。没开险境照数翻倍，险境 1 档 ×1.5 叠上去共 2.25 倍，3 档起险境自己更厚、不再加。
+        Check(StormSurgeRules.OfficialBossLife == 2f && StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, 1f) == 2f
+            && StormSurgeRules.Blend(StormSurgeRules.OfficialBossLife, 0f) == 1f, "官方首领岚潮后血翻倍，旋钮 0 时照旧");
+        Check(Math.Abs(StormSurgeRules.BossLifeOverTier(2f, 1.5f) * 1.5f - 2.25f) < 1e-4f && StormSurgeRules.BossLifeOverTier(2f, 3f) == 1f, "开着险境按同一条折算");
         StormBossBuff arcade = StormSurgeRules.BossBuff(300f, 12f, 1f);
         Check(!arcade.Insured && Math.Abs(arcade.DamageTarget - 13.8f) < 1e-4f, "暴走街机（×12）×1.15、不套保险");
         StormBossBuff barricade = StormSurgeRules.BossBuff(300f, 3f, 1f);

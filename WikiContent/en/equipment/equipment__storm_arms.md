@@ -30,6 +30,7 @@ A length of Longsail's mast, edged with its own canvas.
 - Best against shooters: keep walking and swinging, and their bullets miss.
 - **Damage** 130, **speed** 2.2, **reach** 2.4 m.
 - **Crit** 15% at 1.6x, **armor piercing** 2, **stamina** 3, **weight** 2.8.
+- **Gem slots** 2.
 
 ### Moonwatcher
 

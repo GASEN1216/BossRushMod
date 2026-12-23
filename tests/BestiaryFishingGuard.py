@@ -305,12 +305,13 @@ def check(texts, raws):
     for token, label in (("bool map = enrageRadius > 0f;", "地图版只认 enrageRadius > 0"),
                          ("map ? ownerScene.buildIndex : SceneManager.GetActiveScene().buildIndex", "子场景按 map 分支"),
                          ("if (!map) { BossRushDynamicItemRegistry.EnsureRegistered(BossRushItemIds.AstralStaff);", "星阙只在征程备"),
+                         ("if (!map) BossKillPace.Enroll(boss, 1f, BossKillPaceRules.ArenaChampionSeconds);", "竞技场和终章定二十二秒，地图版按血量算"),
                          ("controller.Initialize(boss, runtimePreset, reward, baseline, ai, isCurrent, sceneHandle, owner, ownerScene, arenaCenter, enrageRadius);",
                           "三个参数原样交给控制器")):
         if token not in spawn_body:
             err("5 工厂缺「%s」: %s" % (label, token))
-    if len(re.findall(r"\bmap\b", spawn_body)) != 4:
-        err("5 工厂里 map 只许在定义、子场景、星阙、日志四处出现")
+    if len(re.findall(r"\bmap\b", spawn_body)) != 5:
+        err("5 工厂里 map 只许在定义、子场景、星阙、最快时长、日志五处出现")
     if not re.search(r"internal\s+void\s+Initialize\s*\([^)]*ModBehaviour\s+owner\s*,\s*UnityEngine\.SceneManagement\.Scene\s+ownerScene\s*=\s*"
                      r"default\(UnityEngine\.SceneManagement\.Scene\)\s*,\s*Vector3\?\s+arenaCenter\s*=\s*null\s*,\s*float\s+enrageRadius\s*=\s*0f\s*\)",
                      controller):
@@ -455,7 +456,8 @@ PROBES = [
      "if (BestiaryMapChampion.KillIdOf(target.TryGetCharacter()) != null) RecordKill(BestiaryMapChampion.BossId, false, BestiarySlot.Common); "
      "CharacterMainControl killer = info.fromCharacter;"),
     ("地图版不传暴怒半径", CHAMPION, "center, BestiaryFishingRules.ChampionEnrageRadius);", "center);"),
-    ("征程也不备星阙", FACTORY, "if (!map)", "if (map || !map)"),
+    ("征程也不备星阙", FACTORY, "if (!map)\n", "if (map || !map)\n"),
+    ("水边那只也定成二十二秒", FACTORY, "if (!map) BossKillPace.Enroll(", "BossKillPace.Enroll("),
     ("暴怒圈征程也换值", CONTROLLER, "float outer = _enrageRadius > 0f ? _enrageRadius : SandstormChampionConfig.ArenaRadius;",
      "float outer = _enrageRadius;"),
     ("岸上候选按水面高度", CHAMPION, "RiseCandidate(bobber.x, bobber.z, player.x, player.y, player.z, k, out x, out y, out z);",

@@ -40,6 +40,18 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 - **The Three Storm Envoys** (17,500 HP): Sunken Anchor in Tidegate, Derailed in Last Shift Yard, Longsail in the Sky Islands. After the surge, clear a Storm Eye and one comes. Each drops its own weapon and a keepsake.
 - **The Stormlord** (20,000 HP): a storm dragon over Moonwatch Vale with 14 moves. It comes once you've beaten all three envoys. Drops Moonwatcher, the Moonsquall Set and a Length of Dragon Spine.
 
+## Hit Too Fast and It Hardens
+
+- Every original boss has a shortest possible fight. The stronger the boss, the longer it is, and no amount of damage beats it.
+- **Arena:** about 6–12 seconds for the Dragon Descendant, Phantom Witch and Skyburner Dragon Lord, about 22 for the Eclipse Bloom and the Shadow of the Champion.
+- **On the maps:** about 40 seconds for the Dragon Descendant, 75 for the Phantom Witch, 90 for each Storm Envoy, 2 minutes for the Skyburner Dragon Lord and **3 minutes** for the Stormlord.
+- Drop its health faster than that and it gets harder and harder to hurt. Back off for a while and it softens again; the longer the fight, the longer that takes.
+- One hit takes at most **30%** of its health. The number that pops up is what it really lost.
+- Don't hold the trigger down. Fire a magazine, dodge for a while, then fire the next, and no bullets go to waste.
+- Burns and other damage over time follow the same rule and can't get around it.
+- Interrupting its moves counts your damage before hardening.
+- The stormbound boss, lair lords and Zombie Mode bosses count too. Regular official bosses don't.
+
 ## Resistances and Weak Spots
 
 - Multipliers are in each boss page's Base Stats: 1 is normal, below 1 resisted, above 1 extra.

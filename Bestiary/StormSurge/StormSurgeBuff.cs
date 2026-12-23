@@ -1,14 +1,15 @@
 // ============================================================================
 // StormSurgeBuff.cs - 给一只原版敌人（或 Mod 图守备队员、具名首领）写岚潮加强的唯一写法
 // ============================================================================
-// 2026-12-22 起不再对整张图的官方敌人动手：谁沾岚染、谁是岚化首领由 StormSurgeField 从只读名单里挑，这里只管写数。
+// 2026-12-22 起不再对整张图的官方小怪动手：谁沾岚染、谁是岚化首领由 StormSurgeField 从只读名单里挑，这里只管写数。
+// 2026-12-23 owner 选：岚潮后其余官方首领血 ×2（TryRaiseBoss），伤害、经验、掉落不动。
 // 只改这只角色自己的角色物品，不换、不改共享的官方 preset，也不改名字键：官方击杀任务按 characterPreset.nameKey 计数
 //   （QuestTask_KillCount.cs:408），加强后照常计数。三处落点（11-30 用 il_refs 核过官方 CreateCharacterAsync 的状态机）：
 //   生命      角色物品 MaxHealth 的 BaseValue（官方写入时已乘难度规则 EnemyHealthFactor）再乘一次，补满。
 //   伤害      GunDamageMultiplier / MeleeDamageMultiplier 两个属性的 BaseValue 再乘一次，枪伤新增部分套单次扣扳机保险。
 //   经验      角色物品的 Exp（官方创建时 SetInt("Exp")，主角打倒时 EXPManager.AddExp 读它）重写一次。
 //   每样写完都读回核对，对不上记一次警告。
-// 玩家旋钮「岚潮强度」（StormSurgeStrengthConfig，0–100%）：岚染怪、岚化巢穴主、沾岚染的原版敌人、岚化首领多出来的血和伤害
+// 玩家旋钮「岚潮强度」（StormSurgeStrengthConfig，0–100%）：岚染怪、岚化巢穴主、沾岚染的原版敌人、岚化首领、其余官方首领多出来的血和伤害
 //   都按 StormSurgeRules.Blend / Toward 收回。新刷出的生效，已在场的不回改。
 // ============================================================================
 
@@ -41,14 +42,27 @@ namespace BossRush
         internal static bool IsGuard(CharacterMainControl c)
         {
             CharacterRandomPreset preset = c != null ? c.characterPreset : null;
-            return preset != null && !preset.isBoss && Hostile(c) && !StormSurgeMapBuff.IsModHead(c);
+            return preset != null && !OfficialHead(preset) && Hostile(c) && !StormSurgeMapBuff.IsModHead(c);
         }
 
-        /// <summary>能当岚化首领的：和玩家敌对的官方首领（isBoss），或 Mod 图报进来的具名首领。</summary>
+        /// <summary>能当岚化首领的：和玩家敌对的官方首领（OfficialHead），或 Mod 图报进来的具名首领。</summary>
         internal static bool IsHead(CharacterMainControl c)
         {
             CharacterRandomPreset preset = c != null ? c.characterPreset : null;
-            return preset != null && (preset.isBoss || StormSurgeMapBuff.IsModHead(c)) && Hostile(c);
+            return preset != null && (OfficialHead(preset) || StormSurgeMapBuff.IsModHead(c)) && Hostile(c);
+        }
+
+        /// <summary>岚潮后血 ×2 的：和玩家敌对的官方首领。Mod 图的具名首领和自己的 Boss 不算。</summary>
+        internal static bool IsOfficialBoss(CharacterMainControl c)
+        {
+            CharacterRandomPreset preset = c != null ? c.characterPreset : null;
+            return preset != null && OfficialHead(preset) && Hostile(c) && !StormSurgeMapBuff.IsModHead(c) && !CodexBossCatalog.IsCustomBossKey(preset.nameKey);
+        }
+
+        /// <summary>官方首领：预设标了 isBoss，或在官方 Boss 名单里。冰原掠夺者的预设没标，只认标记会把它当小怪沾上岚染（和图鉴同一口径）。</summary>
+        private static bool OfficialHead(CharacterRandomPreset preset)
+        {
+            return preset.isBoss || CodexOfficialBossRegistry.IsOfficialBoss(preset.nameKey);
         }
 
         private static bool Hostile(CharacterMainControl c)
@@ -128,7 +142,19 @@ namespace BossRush
             if (gun > 0f) ok &= ScaleStat(item, GunHash, StormSurgeRules.Blend(target / gun, strength));
             ok &= ScaleStat(item, MeleeHash, StormSurgeRules.Blend(b.Insured ? StormSurgeRules.BossDamageFactor : StormSurgeRules.BossHeavyDamageFactor, strength));
             ok &= ScaleExp(item, StormSurgeRules.Blend(b.ExpFactor, strength));
+            BossKillPace.Enroll(c, BossKillPaceRules.StormHead);
             if (!ok) WarnOnce("岚化首领写完读回对不上: " + (c.characterPreset != null ? c.characterPreset.nameKey : c.name), null);
+            return ok;
+        }
+
+        /// <summary>其余官方首领：只把血 ×2 并补满。已经乘着险境倍率的，和岚化首领一样折算后补差。</summary>
+        internal static bool TryRaiseBoss(CharacterMainControl c, float strength)
+        {
+            Item item = c != null ? c.CharacterItem : null;
+            if (item == null) return false;
+            float tier = c.GetComponent<RaidTierScaledMark>() != null ? RaidTierConfig.BossHealthMultiplier(RaidTierRuntimeModule.ActiveTier) : 1f;
+            bool ok = ScaleHealth(c, item, StormSurgeRules.Blend(StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, tier), strength));
+            if (!ok) WarnOnce("官方首领加血写完读回对不上: " + (c.characterPreset != null ? c.characterPreset.nameKey : c.name), null);
             return ok;
         }
 

@@ -13,7 +13,7 @@
    换关卡（EnsureLevel）与模块销毁（Shutdown）退订并清空；不新增全局死亡订阅。
 2. 岚潮只占几处地方（2026-12-22 owner 转玩家反馈后重做，取代「所有旧敌人一律加强」）：Bestiary/ 里没有给官方敌人加强的 Harmony
    写入点；TryBuffGrunt 只有 StormSurgeField.TaintNearby 调（岚眼 40 米内、醒着、满血、旋钮大于 0、IsGuard），TryBuffHead 只有
-   StormSurgeField.PickHead 调（每趟至多一位，HeadPicked 先置位）；两处都不碰岚潮之前的出击（Tick 第一句早返）。
+   StormSurgeField.PickHead 调（每趟至多一位，HeadPicked 先置位）；其余官方首领血 ×2 只有 RaiseBosses 调（2026-12-23 owner 选）；两处都不碰岚潮之前的出击（Tick 第一句早返）。
    StormSurge/ 里不赋值 characterPreset、不改 nameKey；StormSurgeBuff 不写任何 preset 字段（只改这只角色自己的角色物品），
    三个 Scale* 写完都读回；StormSurgeVariants 只改 BestiaryRaid 交给它的克隆（clone.）。
    官方出击图名单逐字核（护士铃与险境档位按它认图）；IsGuard / IsHead 排除主角、玩家方、百兽志成员与地图版 Boss。
@@ -219,7 +219,8 @@ def check(texts, data_text):
     for rel, src in surge_files.items():
         if re.search(r"\[Harmony", src):
             err(rel + " 加了 Harmony 补丁：原来就在图里的敌人不在生成时加强，只由 StormSurgeField 从清点名单里挑")
-    for name, pattern, want in (("TryBuffGrunt", r"\bTryBuffGrunt\s*\(", [BUFF, FIELD]), ("TryBuffHead", r"\bTryBuffHead\s*\(", [BUFF, FIELD])):
+    for name, pattern, want in (("TryBuffGrunt", r"\bTryBuffGrunt\s*\(", [BUFF, FIELD]), ("TryBuffHead", r"\bTryBuffHead\s*\(", [BUFF, FIELD]),
+                                ("TryRaiseBoss", r"\bTryRaiseBoss\s*\(", [BUFF, FIELD])):
         users = sorted(rel for rel, src in texts.items() for _ in re.finditer(pattern, src))
         if users != sorted(want):
             err("%s 只许 StormSurgeField 调一处（岚潮只占几处地方），实际 %r" % (name, users))
@@ -246,6 +247,20 @@ def check(texts, data_text):
             or "StormSurgeBuff.IsHead(c) && Untouched(c)" not in pick \
             or not (0 <= pick.find("HeadPicked = true;") < pick.find("StormSurgeBuff.TryBuffHead(chosen, strength)")):
         err("岚化首领：旋钮为 0 不挑，只从活着、没挨过打的首领里挑，挑中先置位再加血")
+    # 2026-12-23 owner 选：岚潮后其余官方首领血 ×2。先挑岚化首领再加，挑中的不乘两遍；伤害、经验不动。
+    raise_all = compact(body_after(field, r"private\s+void\s+RaiseBosses\s*\(") or "")
+    raise_one = compact(body_after(buff, r"internal\s+static\s+bool\s+TryRaiseBoss\s*\(") or "")
+    official = compact(body_after(buff, r"internal\s+static\s+bool\s+IsOfficialBoss\s*\(") or "")
+    if not (0 <= f_tick.find("PickHead(player);") < f_tick.find("if (now - openedAt >= StormSurgeRules.BossPickDelay) RaiseBosses();")) \
+            or not (0 <= pick.find("raised.Add(chosen);") < pick.find("TryBuffHead(")) \
+            or "if (!(strength > 0f)) return;" not in raise_all \
+            or "raised.Contains(c)" not in raise_all or "!StormSurgeBuff.IsOfficialBoss(c) || !Untouched(c)) continue;" not in raise_all \
+            or not (0 <= raise_all.find("raised.Add(c);") < raise_all.find("StormSurgeBuff.TryRaiseBoss(c, strength)")):
+        err("其余官方首领血 ×2：排在挑岚化首领之后、一只只加一次、打着的不加、旋钮为 0 不加")
+    if "StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, tier), strength)" not in raise_one or "ScaleStat(" in raise_one or "ScaleExp(" in raise_one:
+        err("TryRaiseBoss 只动血（按险境折算、按旋钮收回），不动伤害和经验")
+    if "OfficialHead(preset) && Hostile(c) && !StormSurgeMapBuff.IsModHead(c) && !CodexBossCatalog.IsCustomBossKey(preset.nameKey)" not in official:
+        err("血 ×2 只给敌对的官方首领，Mod 图具名首领和自己的 Boss 不算")
     spot = compact(body_after(field, r"private\s+static\s+bool\s+TrySpot\s*\(") or "")
     for token in ("SpawnPositionHelper.TryResolveReachableFrom(raw, center,", "GameplayDataSettings.Layers.groundLayerMask", "spot = ground.point;",
                   "Physics.CheckSphere(", "return FieldAdventureRoute.IsWalkable(center, spot);"):
@@ -271,8 +286,11 @@ def check(texts, data_text):
     is_guard = compact(body_after(buff, r"internal\s+static\s+bool\s+IsGuard\s*\(") or "")
     is_head = compact(body_after(buff, r"internal\s+static\s+bool\s+IsHead\s*\(") or "")
     hostile = compact(body_after(buff, r"private\s+static\s+bool\s+Hostile\s*\(") or "")
-    if "!preset.isBoss && Hostile(c) && !StormSurgeMapBuff.IsModHead(c)" not in is_guard \
-            or "(preset.isBoss || StormSurgeMapBuff.IsModHead(c)) && Hostile(c)" not in is_head:
+    head_of = compact(body_after(buff, r"private\s+static\s+bool\s+OfficialHead\s*\(") or "")
+    if "return preset.isBoss || CodexOfficialBossRegistry.IsOfficialBoss(preset.nameKey);" not in head_of:
+        err("官方首领要连官方 Boss 名单一起认：冰原掠夺者的预设没标 isBoss")
+    if "!OfficialHead(preset) && Hostile(c) && !StormSurgeMapBuff.IsModHead(c)" not in is_guard \
+            or "(OfficialHead(preset) || StormSurgeMapBuff.IsModHead(c)) && Hostile(c)" not in is_head:
         err("IsGuard 不含首领与具名首领，IsHead 只认官方首领与 Mod 图报进来的具名首领")
     for token in ("!c.IsMainCharacter", "Team.IsEnemy(c.Team, Teams.player)", "c.GetComponent<BestiaryMember>() == null", "BestiaryMapBoss.MarkOf(c) == null"):
         if token not in hostile:
@@ -491,6 +509,9 @@ PROBES = [
     ("旋钮为 0 照沾", FIELD, "if (!(strength > 0f) || !InActiveEye", "if (!InActiveEye"),
     ("打着的敌人突然变厚", FIELD, "|| !Untouched(c) || !StormSurgeBuff.IsGuard(c)) continue;", "|| !StormSurgeBuff.IsGuard(c)) continue;"),
     ("岚化首领挑个没完", FIELD, "if (headDue && !HeadPicked && now", "if (headDue && now"),
+    ("岚化首领乘两遍血", FIELD, "raised.Add(chosen);", ""),
+    ("官方首领每秒都加血", FIELD, "raised.Contains(c) || ", ""),
+    ("自己的 Boss 也翻倍", BUFF, " && !CodexBossCatalog.IsCustomBossKey(preset.nameKey);", ";"),
     ("晶簇长到墙外", FIELD, "return FieldAdventureRoute.IsWalkable(center, spot);", "return true;"),
     ("收图留下晶簇", FIELD, "UnityEngine.Object.Destroy(eyes[i].Clusters[k].gameObject);", "eyes[i].Clusters[k] = null;"),
     ("地图版 Boss 也被挑", BUFF, " && BestiaryMapBoss.MarkOf(c) == null;", ";"),

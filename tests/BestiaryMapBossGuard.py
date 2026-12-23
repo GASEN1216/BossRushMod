@@ -101,7 +101,7 @@ CALLERS = {
     "StormSurgeMapBuff.Apply(": {RECEIVER: 1, "DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs": 3},
     "StormSurgeMapBuff.ApplySkill(": {rel: 1 for rel in SKILL_HITS},
     "StormSurgeMapBuff.CreateSkillExplosion(": {rel: 1 for rel in SKILL_EXPLOSIONS},
-    "StormSurgeMapBuff.IsModHead(": {SURGE_BUFF: 2, "DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs": 1},
+    "StormSurgeMapBuff.IsModHead(": {SURGE_BUFF: 3, "DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs": 1},
     "StormSurgeMapBuff.TryBuffMapBoss(": {DIR + "/BestiaryMapBoss.cs": 1},
     "StormSurgeMapBuff.OnModGarrison(": {rel: 1 for rel, _ in GARRISON},
     "BestiaryRuntimeModule.RegisterMapBoss(": {DIR + "/BestiaryMapBoss.cs": 1},

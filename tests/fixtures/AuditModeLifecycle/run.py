@@ -121,6 +121,8 @@ public enum ZombieModeEnemyKind { Normal, Elite, Special }
 public enum ZombieModeSpecialKind { None }
 public enum ZombieModeEliteAffix { Commander, Swift }
 internal static class ZombieModePhaseGuards { internal static bool IsActive(ZombieModeLifecyclePhase phase) { return phase == ZombieModeLifecyclePhase.Active; } }
+internal static class BossKillPaceRules { internal const float Horde = 0.6f; }
+internal static class BossKillPace { internal static void Enroll(CharacterMainControl boss, float strength = 1f, float seconds = 0f) { if (strength == BossKillPaceRules.Horde) TransferTrace.Add("kill-pace"); } }
 internal sealed class ZombieModeRunState { internal int RunId; internal int SceneBuildIndex = -1; internal bool IsCleaningUp; internal ZombieModeLifecyclePhase LifecyclePhase = ZombieModeLifecyclePhase.Active; }
 public sealed class ZombieModeEntryTransaction {
  public bool InventoryTransferStarted;

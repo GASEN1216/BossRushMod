@@ -2,7 +2,7 @@
 // StormEnvoyRules.cs - 三只岚使（沉锚、脱轨、长帆）：强度、招式时序与判定的纯判据
 // ============================================================================
 // 设计稿 docs/design/bestiary/岚潮-岚阶与风眼-2026-12-22.md 第 5、7 节。
-//   普通招两下倒；必杀一个，半血后才有，扣七成、不能打断；三招普通招都亮金光，攒满 400 就断，倒地三秒。
+//   普通招两下倒；必杀一个，半血后才有，扣七成、不能打断；三招普通招都亮金光，攒满 BreakDamage 就断，倒地三秒。
 //   各有一样自己图里的东西能替你断一招：码头吊机的落货、进站的货列、它自己丢下来的航标。
 // 每招的动词不一样：沉锚拽人、砸地、推浪；脱轨甩尾、喷汽、扔车厢；长帆吹人、放火、掠地。
 // 本文件不引用 UnityEngine（夹具 BestiaryRules 直接编译）；画到哪就打到哪，画面与判定用同一份函数。
@@ -25,9 +25,11 @@ namespace BossRush
         // ---------------- 强度 ----------------
 
         internal const float Health = 17500f;
+        /// <summary>伤害再高也要打满的秒数（owner 2026-12-23 选），见 BossKillPaceRules。</summary>
+        internal const float KillSeconds = 89f;
         /// <summary>普通招两下倒；蹭一下、烫一下的是轻的。</summary>
         internal const float Damage = 196f, Light = 98f, Burn = 60f;
-        internal const float BreakDamage = 800f, DownSeconds = 3f, UltimateLife = 0.5f;
+        internal const float BreakDamage = 2500f, DownSeconds = 3f, UltimateLife = 0.5f;
         /// <summary>挨了一下以后多久才会再挨一下（秒）。</summary>
         internal const float Spare = 0.5f;
 

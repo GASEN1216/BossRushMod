@@ -22,6 +22,7 @@
     <Compile Include="FishingTests.cs" />
     <Compile Include="BossEncounterTests.cs" />
     <Compile Include="BossSignatureTests.cs" />
+    <Compile Include="BossKillPaceTests.cs" />
     <Compile Include="StormBossTests.cs" />
     <Compile Include="StormLordTests.cs" />
     <Compile Include="StormEnvoyTests.cs" />
@@ -39,6 +40,7 @@
     <Compile Include="../../../Bestiary/BossEncounters/BossEncounterRules.cs" />
     <Compile Include="../../../Bestiary/BossEncounters/MapBossRules.cs" />
     <Compile Include="../../../Integration/BossSignature/BossSignatureRules.cs" />
+    <Compile Include="../../../Integration/BossSignature/BossKillPaceRules.cs" />
     <Compile Include="../../../Integration/BossSignature/Storm/StormBossRules.cs" />
     <Compile Include="../../../Integration/BossSignature/Storm/StormLordRules.cs" />
     <Compile Include="../../../Integration/BossSignature/Storm/StormEnvoyRules.cs" />

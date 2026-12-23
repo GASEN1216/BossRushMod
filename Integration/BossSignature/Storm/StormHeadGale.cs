@@ -2,7 +2,7 @@
 // StormHeadGale.cs - 岚化官方首领的三道风刃：收风、亮金光、劈三下，一道比一道宽
 // ============================================================================
 // owner 是 StormSurgeField（定下这一趟的岚化首领时挂上）。平时还是官方 AI 端枪打，每隔一阵停手收风 0.95 秒：
-//   胸口或背后亮一处金光（断招规矩同巢穴主：站到那一面打满 400 就断，倒地三秒、掉岚晶），没断就朝你劈三道风刃。
+//   胸口或背后亮一处金光（断招规矩同巢穴主：站到那一面打满 StormBossRules.BreakDamage 就断，倒地三秒、掉岚晶），没断就朝你劈三道风刃。
 // 停手、放手都走 BossAIController（和别的停手共用计数）；只对主角用，看不见它、隔着墙、没盯上你时不放。
 // ============================================================================
 
@@ -154,7 +154,7 @@ namespace BossRush
             Vector3 facing = head.CurrentAimDirection, to = from.transform.position - head.transform.position;
             if (StormBossRules.SiteOf(facing.x, facing.z, to.x, to.z) != site) return;
             int i = (int)site;
-            dealt[i] += info.finalDamage;
+            dealt[i] += BossKillPace.Raw(head.Health, info);
             spot.Feed(dealt[i] / StormBossRules.BreakDamage);
             if (dealt[i] < StormBossRules.BreakDamage || head.Health.IsDead) return;
             dealt[i] = 0f;

@@ -1,12 +1,12 @@
 // ============================================================================
 // StormSurgeRules.cs - 岚潮外溢的纯判据：翻转、岚眼、岚染数值、沾岚染的原版敌人、岚化首领、单次扣扳机保险、岚染词条、风痕
 // ============================================================================
-// 计划 6.1；2026-12-22 重新设计（原来的敌人照旧，岚潮只占几处地方）。全部是纯函数，不碰 UnityEngine：回归 BestiaryRules 夹具直接编译本文件逐条核对。
+// 计划 6.1；2026-12-22 重新设计（原来的小怪照旧，岚潮只占几处地方；12-23 起官方首领血 ×2）。全部是纯函数，不碰 UnityEngine：回归 BestiaryRules 夹具直接编译本文件逐条核对。
 // 运行时的落点各自只调这里：
 //   翻转      StormSurgeRuntime.OnCharacterDead（官方 CharacterMainControl.OnDead 前缀转进来）→ JudgeFlip → BestiaryLedger.TryFlipWorldStage
 //   岚眼等    StormSurgeField（EyeCount、IsEye、BossDue）
 //   岚染      BestiaryRaid.Spawn → StormSurgeVariants.Roll / TuneClone / OnCreated（生命、伤害、经验、保险、词条）
-//   沾岚染、岚化首领  StormSurgeBuff.TryBuffGrunt / TryBuffHead（GruntBuff、BossBuff）
+//   沾岚染、岚化首领  StormSurgeBuff.TryBuffGrunt / TryBuffHead（GruntBuff、BossBuff）；其余官方首领 TryRaiseBoss（OfficialBossLife）
 // 「岚潮生命系数」只有 StormSurgeTuning.LifeFactor 一个数，只乘最后得出的生命，不改门槛与保底（改门槛会让 m 跳档）。翻转前的巢穴主不乘。
 // 岚染词条池（雷爆遗骸 / 风刃 / 导电护壳 / 疾风步 / 招雷）是百兽志自己的招式表，不进共享变异系统（AGENTS.md §4.11）。
 // ============================================================================
@@ -217,8 +217,8 @@ namespace BossRush
 
         // ---------------- 岚染数值（Q28、Q29） ----------------
 
-        /// <summary>岚染普通家族的生命（2026-12-22 由 900 降到 500：本 Mod 的枪约 2 秒一只，原版好枪约 5 秒）。</summary>
-        internal const float StormCommonHealth = 500f;
+        /// <summary>岚染普通家族的生命（2026-12-22 由 900 降到 500，12-23 owner 选 400：玩家反馈小怪比 Boss 还肉）。</summary>
+        internal const float StormCommonHealth = 400f;
         /// <summary>岚染至少是本体几倍的生命：本体自己就厚的家族（精英、风暴区的大个子）染上以后也得更厚。</summary>
         internal const float StormNativeFloor = 2f;
         /// <summary>伤害倍率取风暴区基准的两倍（1.1 × 2），各槽位相同；只管枪和近战，专属招式仍按受害者生命上限比例算。</summary>
@@ -228,7 +228,7 @@ namespace BossRush
         /// <summary>经验：生命涨的倍数 ÷ 2 × 0.73，不低于原值。</summary>
         internal const float StormExpRate = 0.73f, StormExpDivisor = 2f;
 
-        /// <summary>各槽位相对倍率：夜行、天气 ×1.1（550），稀有 ×0.8（400，会逃），精英 ×2（1000）。巢穴主岚化走 BestiaryLairRules.HealthOf。</summary>
+        /// <summary>各槽位相对倍率：夜行、天气 ×1.1（440），稀有 ×0.8（320，会逃），精英 ×1.6（640）。巢穴主岚化走 BestiaryLairRules.HealthOf。</summary>
         internal static float StormSlotFactor(BestiarySlot slot)
         {
             switch (slot)
@@ -236,7 +236,7 @@ namespace BossRush
                 case BestiarySlot.Night:
                 case BestiarySlot.Weather: return 1.1f;
                 case BestiarySlot.Rare: return 0.8f;
-                case BestiarySlot.Elite: return 2f;
+                case BestiarySlot.Elite: return 1.6f;
                 default: return 1f;
             }
         }
@@ -258,12 +258,12 @@ namespace BossRush
 
         // ---------------- 沾上岚染的原版敌人与 Mod 图守备队员（只有岚眼附近的） ----------------
 
-        internal const float GruntThreshold = 250f, GruntFloor = 225f;
-        internal const float GruntHealthPerM = 1.1f, GruntDamagePerM = 0.9f, GruntDamageCap = 1.3f, GruntExpPerM = 0.8f, GruntFloorExpRate = 0.73f;
+        internal const float GruntThreshold = 250f, GruntFloor = 190f;
+        internal const float GruntHealthPerM = 0.84f, GruntDamagePerM = 0.9f, GruntDamageCap = 1.3f, GruntExpPerM = 0.8f, GruntFloorExpRate = 0.73f;
 
         /// <summary>
-        /// 门槛公式：强度 = 生命 × 伤害倍率（近战怪用近战倍率，没设按 1），m = ⌊250 ÷ 强度⌋；m ≥ 1 时生命 ×1.1m；不足 225 的补到 225；
-        /// 最后 × 生命系数（杂兵大多落在 225–308 血）。伤害 = 0.9m 封顶 1.3，m ≤ 1 不变。
+        /// 门槛公式：强度 = 生命 × 伤害倍率（近战怪用近战倍率，没设按 1），m = ⌊250 ÷ 强度⌋；m ≥ 1 时生命 ×0.84m（不低于原值）；不足 190 的补到 190；
+        /// 最后 × 生命系数（杂兵大多落在 190–235 血）。伤害 = 0.9m 封顶 1.3，m ≤ 1 不变。
         /// 经验 ×0.8m，被保底补上来的按「生命涨的倍数 × 0.73」，不低于原值。护甲不动。
         /// </summary>
         internal static StormGruntBuff GruntBuff(float health, float strengthMultiplier, float lifeFactor)
@@ -274,7 +274,7 @@ namespace BossRush
             double strength = health * mul;
             // 加一点余量：45 × 0.9 这类乘积在 float 下略大于真值，整除边界（如强度正好 50）不能掉到下一档。
             int m = (int)Math.Floor(GruntThreshold / strength + 1e-6);
-            double h = m >= 1 ? health * GruntHealthPerM * m : health;
+            double h = m >= 1 ? Math.Max(health, health * GruntHealthPerM * m) : health;
             bool floored = h < GruntFloor;
             if (floored) h = GruntFloor;
             r.M = m;
@@ -312,6 +312,9 @@ namespace BossRush
         internal const float BossDamageFactor = 1.3f, BossHeavyDamageFactor = 1.15f, BossHeavyThreshold = 2f, BossExpFactor = 2f;
         /// <summary>出击状态建立几秒后定这一趟是哪一位（官方刷怪根与 Mod 图守备队这时大多到齐了）。</summary>
         internal const float BossPickDelay = 3f;
+
+        /// <summary>其余官方首领：岚潮后血 ×2，伤害、经验和掉落不动（2026-12-23 owner 选，免得比岚眼里的小怪还脆）。</summary>
+        internal const float OfficialBossLife = 2f;
 
         /// <summary>这一趟有没有岚化首领：岚潮后、雨雪或暴风天。</summary>
         internal static bool BossDue(bool afterFlip, BestiaryWeather weather)

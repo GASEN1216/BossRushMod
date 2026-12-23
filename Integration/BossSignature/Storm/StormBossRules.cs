@@ -4,7 +4,7 @@
 // 设计稿 docs/design/bestiary/岚潮-岚阶与风眼-2026-12-22.md 第 6.3、7 节（owner 2026-12-22 拍板）：
 //   只有岚化的巢穴主会这些，岚潮前的那只一点不变；新招与新伤害只对玩家用。
 //   普通招三下打死中等装备（6 级头甲、47 血）；必杀不看护甲、扣七成，共用 BossSignatureRules 的规矩。
-//   断招：普通招起手时身上亮一处金光，亮在身前掉枪、身侧掉甲、脑后掉头盔；站到那一面打满 400 就断，攒着不清。
+//   断招：普通招起手时身上亮一处金光，亮在身前掉枪、身侧掉甲、脑后掉头盔；站到那一面打满 750 就断，攒着不清。
 // 本文件不引用 UnityEngine（夹具 BestiaryRules 直接编译）；画面与判定用同一份函数，画到哪就打到哪。
 // ============================================================================
 
@@ -43,7 +43,7 @@ namespace BossRush
 
         // ---------------- 断招 ----------------
 
-        internal const float BreakDamage = 400f, BreakSeconds = 3f, CounterFactor = 2f;
+        internal const float BreakDamage = 750f, BreakSeconds = 3f, CounterFactor = 2f;
         /// <summary>一处巢断招最多掉几回岚晶和材料。跑远重刷也接着数。</summary>
         internal const int BreakRewards = 6;
         /// <summary>亮着金光时每秒转几度：站着出招转得很慢，绕得到侧面和背后；冲起来跟着跑的方向走。岚化首领人小一些，转得快一点。</summary>

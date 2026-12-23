@@ -47,6 +47,7 @@
 
 ## General Tips
 
+- Drop an original boss's health too fast and it hardens. Swing a round, back off and dodge, then go back in once it softens; you lose nothing.
 - Rolling dodges boss barrages, rushes and one-shot area slashes; poison circles, lava and curse fields can't be rolled, walk out.
 - Ammo shop near the signpost, restock anytime.
 - Multi-boss waves: watch directional indicators, **don't get surrounded**.

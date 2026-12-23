@@ -59,6 +59,7 @@ internal static partial class Program
         BossEncounterTests();
         BossSignatureTests();
         StormBossTests();
+        BossKillPaceTests();
         StormLordTests();
         StormEnvoyTests();
         StormArmsTests();
