@@ -227,7 +227,7 @@ namespace BossRush
             TrackEffect(PhantomWitchAssetManager.CreateConeTelegraph(
                 bossCharacter.transform,
                 target != null ? target.transform : null,
-                PhantomWitchConfig.ScytheSweepRadius,
+                PhantomWitchConfig.ScytheSweepRadius * Reach(target),
                 PhantomWitchConfig.ScytheSweepHalfAngle,
                 PhantomWitchConfig.ScytheSweepForwardOffset,
                 PhantomWitchConfig.ScytheSweepWindup));
@@ -262,12 +262,12 @@ namespace BossRush
             TrackEffect(PhantomWitchAssetManager.CreateScytheSweepEffect(
                 sweepOrigin,
                 sweepForward,
-                PhantomWitchConfig.ScytheSweepRadius * sweepVisualScale,
+                PhantomWitchConfig.ScytheSweepRadius * Reach(target) * sweepVisualScale,
                 PhantomWitchConfig.ScytheSweepHalfAngle));
 
             // Keep the gameplay hitbox unchanged; this request only enlarges the visuals.
             DealConeDamage(
-                PhantomWitchConfig.ScytheSweepRadius,
+                PhantomWitchConfig.ScytheSweepRadius * Reach(target),
                 PhantomWitchConfig.ScytheSweepHalfAngle,
                 PhantomWitchConfig.ScytheSweepDamage,
                 false,
@@ -347,6 +347,7 @@ namespace BossRush
             yield return TeleportTo(lockedTeleportPos);
             SetStealthMode(PhantomWitchStealthMode.Visible);
             yield return ExecuteImmediateScytheSweep(target);
+            yield return ExecuteFollowUps(target);
             // 瞬移斩收招硬直：落地后站定可见，贴脸反打的窗口
             yield return waitTrackedStrikeRecovery;
             ResumeAI(target);

@@ -23,6 +23,7 @@ namespace BossRush
         private CharacterMainControl bossCharacter, playerCharacter;
         private AiOwner aiController;
         private bool isEnraged = true;
+        internal bool signatureDashing;
         private float lastCollisionTime;
         private const float COLLISION_COOLDOWN = 0.5f;
         internal int CollisionSounds, Knockbacks, CollisionDamage;
@@ -57,6 +58,12 @@ namespace BossRush
             abilities.OnCollisionWithPlayer(player);
             Check(abilities.Knockbacks == 1 && abilities.CollisionDamage == 1,
                 "hostile collision at the same timestamp is not blocked by an allied collision consuming cooldown");
+            Time.time = 20; abilities.signatureDashing = true;
+            abilities.OnCollisionWithPlayer(player);
+            Check(abilities.Knockbacks == 1 && abilities.CollisionDamage == 1, "signature dash judges its own hit on the player, collision stays silent");
+            abilities.OnCollisionWithPlayer(new CharacterMainControl(Teams.scav));
+            Check(abilities.Knockbacks == 2 && abilities.CollisionDamage == 2, "signature dash still knocks other hostile characters away");
+            abilities.signatureDashing = false; abilities.Knockbacks = abilities.CollisionDamage = 1; Time.time = 10;
             owner.AI.searchedEnemy = null;
             Check(abilities.Resolve() == null, "Mode E cannot invent a player target when AI has none");
             owner.PausedTarget = player.Receiver;

@@ -486,6 +486,7 @@ namespace BossRush
 
                 Vector3 newPos = Vector3.Lerp(startDashPos, finalTargetPos, easedT);
                 bossCharacter.transform.position = newPos;
+                MuteContact();
 
                 // 生成残影特效
                 if (Time.time - lastTrailTime >= trailInterval)
@@ -497,7 +498,7 @@ namespace BossRush
                 // 检测碰撞
                 if (CheckDashCollision())
                 {
-                    ApplyDamageToPlayer(DragonKingConfig.DashDamage);
+                    ApplyDamageToPlayer(HeavyFor(DragonKingConfig.DashDamage));
                     hitPlayer = true;
                     ModBehaviour.DevLog("[DragonKing] 第一段冲刺命中玩家！");
                 }
@@ -576,6 +577,7 @@ namespace BossRush
                         // 使用原版SetForceMoveVelocity进行冲刺
                         float speedMultiplier = 1f - (secondDashElapsed / secondDashDuration) * 0.5f; // 速度从 1.0 衰减到 0.5
                         bossCharacter.SetForceMoveVelocity(dashSpeed * speedMultiplier * secondDashDir);
+                        MuteContact();
 
                         // 生成残影特效
                         if (Time.time - lastTrailTime >= trailInterval)
@@ -587,7 +589,7 @@ namespace BossRush
                         // 检测碰撞
                         if (CheckDashCollision())
                         {
-                            ApplyDamageToPlayer(DragonKingConfig.DashDamage);
+                            ApplyDamageToPlayer(HeavyFor(DragonKingConfig.DashDamage));
                             ModBehaviour.DevLog("[DragonKing] 第二段冲刺命中玩家！");
                             break;
                         }
@@ -607,6 +609,9 @@ namespace BossRush
                     ModBehaviour.DevLog("[DragonKing] 第二段冲刺距离太近，跳过");
                 }
             }
+
+            // ========== 第三段冲刺：半血后只对玩家 ==========
+            yield return StartCoroutine(ExecuteThirdDash());
 
             // ========== 冲刺结束 ==========
 

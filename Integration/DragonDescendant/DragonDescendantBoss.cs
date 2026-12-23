@@ -205,6 +205,7 @@ namespace BossRush
 
                 // 添加能力控制器（传入原始武器完整属性）
                 dragonDescendantAbilities = character.gameObject.AddComponent<DragonDescendantAbilityController>();
+                if (isChildProtectionSummon) dragonDescendantAbilities.DisableSignature();
                 dragonDescendantAbilities.Initialize(character, originalWeaponData);
 
                 if (deferActivationUntilNextFrame)

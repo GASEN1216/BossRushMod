@@ -48,6 +48,7 @@
 | `affix-forge` | 词缀锻造 | `Integration/AffixForge/AffixBuffFactory.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `dragon-king` | 龙王 Boss 与武器 | `Integration/DragonKing/DragonKingBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `dragon-descendant` | 龙裔 Boss | `Integration/DragonDescendant/DragonDescendantBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
+| `boss-signature` | 龙裔遗族 / 幽灵女巫 / 焚天龙皇的招牌打法与特效 | `Integration/BossSignature/BossSignatureRules.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `phantom-witch` | 幽灵女巫 Boss | `Integration/PhantomWitch/PhantomWitchBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `eclipse-bloom` | 蚀日花冠与残日盾片 | `Integration/EclipseBloom/EclipseBloomRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `sandstorm-champion` | 第六章沙暴冠军 | `Integration/SandstormChampion/SandstormChampionBoss.cs` | `AGENTS.md`、`Integration/AGENTS.md` |

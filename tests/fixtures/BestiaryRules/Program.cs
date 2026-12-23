@@ -57,6 +57,7 @@ internal static partial class Program
         CritterTests();
         FishingTests();
         BossEncounterTests();
+        BossSignatureTests();
         ConsumableTests();
         Console.WriteLine("PASS: " + checks + " production-linked BestiaryRules assertions");
     }

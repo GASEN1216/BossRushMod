@@ -22,6 +22,8 @@ namespace BossRush
         {
             if (!isEnraged) return;
             if (player == null) return;
+            // 招牌冲刺自己判命中，一下只算一次
+            if (signatureDashing && player.IsMainCharacter) return;
 
             // 碰撞对象可能不是 AI 当前追击目标，按实际受击者判敌后才允许击退或伤害。
             // 鸭王杯里碰到的主角只可能是看台观众。

@@ -21,7 +21,8 @@ namespace BossRush
         SunDance,            // 太阳舞
         EverlastingRainbow,  // 永恒彩虹
         EtherealLance,       // 以太长矛
-        EtherealLance2       // 以太长矛2（切屏）
+        EtherealLance2,      // 以太长矛2（切屏）
+        FlameSweep           // 必杀「龙息横扫」（只对玩家，半血后）
     }
 
     /// <summary>

@@ -33,7 +33,11 @@ namespace BossRush
         CurseTrap,
         ShortDriftPressure,
         LastStandSummon,
-        MinionRetreat
+        MinionRetreat,
+        /// <summary>回旋镰（只对玩家）</summary>
+        ScytheReturn,
+        /// <summary>必杀「谢幕」（只对玩家，二阶段起）</summary>
+        CurtainCall
     }
 
     /// <summary>

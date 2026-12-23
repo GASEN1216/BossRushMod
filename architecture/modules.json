@@ -1293,6 +1293,39 @@
       ]
     },
     {
+      "id": "boss-signature",
+      "title": "龙裔遗族 / 幽灵女巫 / 焚天龙皇的招牌打法与特效",
+      "kind": "content",
+      "paths": [
+        "Integration/BossSignature/**/*.cs"
+      ],
+      "entry": "Integration/BossSignature/BossSignatureRules.cs",
+      "state_owner": "DragonDescendantAbilityController / PhantomWitchAbilityController / DragonKingAbilityController",
+      "public_api": [
+        "BossSignatureRules",
+        "BossSignatureStrike",
+        "BossSignatureFx"
+      ],
+      "data": [],
+      "tests": [
+        "tests/fixtures/BestiaryRules"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/自定义 Boss 系统/幽灵女巫 Boss.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "dragon-descendant",
+        "dragon-king",
+        "phantom-witch",
+        "bestiary",
+        "common"
+      ]
+    },
+    {
       "id": "phantom-witch",
       "title": "幽灵女巫 Boss",
       "kind": "content",

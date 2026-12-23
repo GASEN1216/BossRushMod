@@ -430,3 +430,19 @@ Boss --> Weapon["PhantomWitchScytheWeaponConfig"]
 此前该武器只登记 ItemFactory 与实例恢复入口，但资源包实际走 EquipmentFactory，导致首次元数据查询可早于完整配置；本地化又只依赖配置末段，统一启动/语言刷新不会重新注入。现在 `EquipmentConfiguratorBootstrap` 登记其专属配置器并按 TypeID 过滤；共享 `PhantomWitchScytheLocalization` 挂进扩展本地化入口，配置器在模型/数值操作前先注入实际 raw key。保留 Item_500044、旧名字和 prefab 名，补大小写/反馈拼写别名，不改 TypeID、存档和资源身份。
 
 真实本地化、统一注入入口与配置入口顺序由 `tests/fixtures/PhantomScytheLocalization` 执行回归；Unity 物品/资源和其他组件为宿主替身，真实 UI、战斗与旧存档仍需实机验收。
+
+## 2026-12-22 招牌打法（只对玩家）
+
+实现在 [PhantomWitchAbilityController_Signature.cs](file://Integration/PhantomWitch/PhantomWitchAbilityController_Signature.cs)，演出在 [WitchSignatureFx.cs](file://Integration/BossSignature/WitchSignatureFx.cs)。本节数值覆盖上面几节里的旧值。
+
+共用件在 `Integration/BossSignature/`：[BossSignatureRules.cs](file://Integration/BossSignature/BossSignatureRules.cs)（纯判据，夹具 `BestiaryRules` 直接编译）、[BossSignatureStrike.cs](file://Integration/BossSignature/BossSignatureStrike.cs)（落刀口）、[BossSignatureFx.cs](file://Integration/BossSignature/BossSignatureFx.cs)（火、烟、裂纹、笔刷冲击圈与「眼里朱砂光」预告）。
+
+- 新招和新伤害只对主角本人用；鸭王杯、阵营战里和别的 Boss 互打时一律走旧数值、旧顺序。血量、护甲、抗性不动。
+- 重招原始伤害 52：6 级头甲、40 血，竞技场每下 10.4（4 下），岚潮后地图版 ×2（2 下），地图版技能上限因此从旧值抬到 28。
+- 必杀不看护甲、难度、抗性，约 12 秒一次，放完停 1.5 秒，不在画面里不放，不能打断，翻滚能穿。
+- 判定几何与画面共用同一份函数，改半径或角度只改 `BossSignatureRules`。
+- 对玩家时招式范围 ×1.16、起手 ×0.85；主要镰斩 52、连段快刀 36；攻击间隔一 / 二 / 三阶段 1.0 / 0.7 / 0.9 秒。
+- 瞬移斩后接一刀快的，二阶段起再接一刀重的（有意拉开快慢）。
+- 回旋镰：掷出 9 米、悬停 0.28 秒、沿弧线飞回手里，去回各算一次命中；飞行期间手里的镰刀隐藏，回手、换阶段、被打断都要还回来。
+- 必杀「谢幕」（二阶段起）：三个身影围住玩家，跟 1 秒、锁 0.6 秒，三道 5.5 米 / 76° 的扇形一起落下，最多算一次，扣七成血。
+- 影子由 `BossFxMirror` 照真身现身后的网格画，统一放在 `Character` 层：官方会把视野外的敌人挪到不渲染的层，照抄层号影子会跟着消失；真身站在玩家背后时也由影子补上。

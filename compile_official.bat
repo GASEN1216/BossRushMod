@@ -1087,6 +1087,12 @@ echo(MapSelection\BossRushMapSelectionHelper.cs
 echo(MapSelection\BossRushMapRuntime.cs
 echo(MapSelection\MapThumbnailCache.cs
 echo(MapSelection\BossRushInitialSpawn.cs
+echo(Integration\BossSignature\BossSignatureRules.cs
+echo(Integration\BossSignature\BossSignatureStrike.cs
+echo(Integration\BossSignature\BossSignatureFx.cs
+echo(Integration\BossSignature\DescendantSignatureFx.cs
+echo(Integration\BossSignature\WitchSignatureFx.cs
+echo(Integration\BossSignature\KingSignatureFx.cs
 echo(Integration\DragonDescendant\DragonDescendantConfig.cs
 echo(Integration\DragonDescendant\DragonDescendantRocketMarker.cs
 echo(Integration\DragonDescendant\DragonDescendantAbilities.cs
@@ -1094,6 +1100,7 @@ echo(Integration\DragonDescendant\DragonDescendantAbilities_ProjectilesAndGrenad
 echo(Integration\DragonDescendant\DragonDescendantAbilities_ResurrectionAndPhase.cs
 echo(Integration\DragonDescendant\DragonDescendantAbilities_Phase2Combat.cs
 echo(Integration\DragonDescendant\DragonDescendantAbilities_CollisionAndIce.cs
+echo(Integration\DragonDescendant\DragonDescendantAbilities_Signature.cs
 echo(Integration\DragonDescendant\DragonDescendantBoss.cs
 echo(Integration\DragonDescendant\DragonDescendantRuntimeModuleHostBridge.cs
 echo(Integration\DragonDescendant\DragonDescendantBoss_RuntimeAndCleanup.cs
@@ -1113,6 +1120,7 @@ echo(Integration\DragonKing\DragonKingAbilityController_AttackFlow.cs
 echo(Integration\DragonKing\DragonKingAbilityController_ProjectileAndMovement.cs
 echo(Integration\DragonKing\DragonKingAbilityController_SpecialAttacks.cs
 echo(Integration\DragonKing\DragonKingAbilityController_ChildProtection.cs
+echo(Integration\DragonKing\DragonKingAbilityController_Signature.cs
 echo(Integration\DragonKing\DragonKingAbilityHelpers.cs
 echo(Integration\DragonKing\DragonKingShockwaveEffect.cs
 echo(Integration\DragonKing\DragonKingBoss.cs
@@ -1150,6 +1158,7 @@ echo(Integration\PhantomWitch\PhantomWitchAssetManager_RuntimeComponents.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_PackageScheduler.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_StealthAndAttacks.cs
+echo(Integration\PhantomWitch\PhantomWitchAbilityController_Signature.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_Minions.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_RuntimeTicks.cs
 echo(Integration\PhantomWitch\PhantomWitchAbilityController_PhaseAndLifecycle.cs
@@ -1878,6 +1887,8 @@ echo(Bestiary\StormSurge\StormSurgeRules.cs
 echo(Bestiary\StormSurge\StormSurgeState.cs
 echo(Bestiary\StormSurge\StormSurgeBuff.cs
 echo(Bestiary\StormSurge\StormSurgeVariants.cs
+echo(Integration\BossSignature\Storm\StormBossRules.cs
+echo(Integration\BossSignature\Storm\StormBossFx.cs
 echo(Bestiary\StormSurge\StormSurgeRuntime.cs
 echo(Bestiary\StormSurge\BestiaryEcologyStormAffix.cs
 echo(Bestiary\Events\BestiaryEventRules.cs

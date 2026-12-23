@@ -39,6 +39,7 @@ namespace BossRush
                 StopCoroutine(currentAttackCoroutine);
                 currentAttackCoroutine = null;
             }
+            EndSignature();
 
             LogSkillState("PhaseTransition", "before PauseAI", null);
             PauseAI();
@@ -115,21 +116,22 @@ namespace BossRush
                 : bossCharacter.transform.position + bossCharacter.transform.forward * 2f;
             groundPoint = SampleNavMeshOrFallback(groundPoint, bossCharacter.transform.position);
 
-            float scaledRadius = PhantomWitchConfig.BossCurseRealmRadius * radiusScale;
+            float scaledRadius = PhantomWitchConfig.BossCurseRealmRadius * radiusScale * Reach(target);
+            float warning = PhantomWitchConfig.CurseRealmWarningDuration * Haste(target);
             float warningStartedAt = Time.time;
             PlaySkillWindupCue();
             GameObject warningCircle = CreateCurseRealmWarningCircle(
                 groundPoint,
                 scaledRadius,
-                PhantomWitchConfig.CurseRealmWarningDuration);
+                warning);
             if (warningCircle != null)
             {
                 TrackEffect(warningCircle);
             }
             realmWarningCount++;
-            EmitTelemetry("realm_warning_spawn", "origin=" + groundPoint + ",warningMs=" + (PhantomWitchConfig.CurseRealmWarningDuration * 1000f).ToString("0"));
+            EmitTelemetry("realm_warning_spawn", "origin=" + groundPoint + ",warningMs=" + (warning * 1000f).ToString("0"));
 
-            yield return new WaitForSeconds(PhantomWitchConfig.CurseRealmWarningDuration);
+            yield return new WaitForSeconds(warning);
 
             if (!CanContinueAttacking())
             {

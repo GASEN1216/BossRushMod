@@ -21,6 +21,7 @@
     <Compile Include="CritterTests.cs" />
     <Compile Include="FishingTests.cs" />
     <Compile Include="BossEncounterTests.cs" />
+    <Compile Include="BossSignatureTests.cs" />
     <Compile Include="ConsumableTests.cs" />
     <Compile Include="PropTests.cs" />
     <Compile Include="../../../Bestiary/BestiaryCatalog.cs" />
@@ -33,6 +34,7 @@
     <Compile Include="../../../Bestiary/StormSurge/StormSurgeRules.cs" />
     <Compile Include="../../../Bestiary/BossEncounters/BossEncounterRules.cs" />
     <Compile Include="../../../Bestiary/BossEncounters/MapBossRules.cs" />
+    <Compile Include="../../../Integration/BossSignature/BossSignatureRules.cs" />
     <Compile Include="../../../Integration/EclipseBloom/EclipseBloomRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryEcologyRules.cs" />

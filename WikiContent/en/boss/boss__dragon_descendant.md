@@ -14,9 +14,10 @@
 ### Combat Phases
 
 #### Phase 1 (Full HP ~ First Lethal Hit)
-- Damage multiplier 0.3x.
+- Bullet damage multiplier 0.45x.
 - **Ground blast**: every 10th shot, if you're within 5m, a ring lights under you for 0.8s, then explodes (10 fire, 1.6m radius). Step away or stay 5m+ out.
-- **Incendiary Grenade**: one every 5 seconds at your feet; move when you see the throw.
+- **Incendiary Grenade**: one every 3 seconds at your feet; move when you see the throw.
+- **Dash**: about every 9 seconds. A burning brushstroke lights up on the ground, then 0.6s later it charges down it for 52 damage; step sideways.
 
 #### Revival Mechanic
 - The first lethal hit doesn't kill it: HP locks at 1, it says **"I... my fire's not out!"**, throws incendiaries eight ways, then returns at 50% HP in Phase 2.
@@ -26,8 +27,10 @@
 
 #### Phase 2 (After Revival)
 - Damage multiplier 1.1x, contact damage on touch, incendiaries every 1 second.
-- Fixed loop: **10 straight shots → 0.3s dust-kicking windup → 0.5s rush → 30-shot fan sweep (60°, 3 seconds)**.
-- Strafe the straight shots; clear the front at the dust, roll through the rush; hit it after the fan sweep.
+- 10 straight shots, a triple dash and a 30-shot fan sweep (60°, 3 seconds) come in mixed order; get too far away and it triple dashes after you.
+- **Triple Dash**: three charges, 52 damage each. The first two are quick, the third waits half a beat, so don't roll early.
+- **Return to Ash** (ultimate): its eyes flare red and embers rush in from all around; about 1.6s later fire bursts out 7m, taking 70% of your health through any armor.
+- It comes about every 12 seconds and can't be interrupted. Run past the ring of fire, or roll as the flames reach you; it then stands still for 1.5s, so hit it.
 - **Ice Vulnerability**: after cumulative ice damage equal to 10% of max HP, it's slowed for 10 seconds.
 
 ### Drops
@@ -41,15 +44,15 @@
 - It grows Dragonbreath Fruit: 30 seconds as the Dragon Descendant, +30% gun and melee damage, fire breath.
 
 ### Combat Strategy
-- Ice weapons/ammo work best: in Phase 2 hit the slow, attack from the side or back, leave before the rush.
+- Ice weapons/ammo work best: in Phase 2 hit the slow, attack from the side or back, move off when the ground lights up.
 - Melee should wait for the slow and never facetank.
-- Dragon Set or Dragon King Set refunds 80% of fire damage you take.
+- Dragon Set or Dragon Lord Set refunds 80% of fire damage you take.
 
 ### Spawn Limits
 - Standard BossRush: normally placed beyond the first 20 candidate positions; short pools or filtering can bring it earlier.
 - Infinite Hell: eligible for weighted draws from wave 1.
 - Faction War, Blood Hunt: max 1 per session.
-- Black Market Duck Cup: at most one per team, 360 power, health not scaled, no ground blast.
+- Black Market Duck Cup: at most one per team, 360 power, health not scaled, no ground blast, Triple Dash or Return to Ash.
 
 ### Meeting It in Maps
 - After the Storm Surge it appears **outside the cave mouth in Ground Zero**: there 30% of raids, and marked on the map from the start when present.

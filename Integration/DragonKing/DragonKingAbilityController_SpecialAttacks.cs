@@ -268,10 +268,13 @@ namespace BossRush
             // 螺旋运动
             float startTime = Time.time;
             float halfDuration = duration * 0.5f;
+            RainbowBurstFx burst = null;
 
             while (Time.time - startTime < duration && bossCharacter != null)
             {
                 float elapsed = Time.time - startTime;
+                // 收回来的最后一段亮圈，收完爆一下（只对玩家）
+                if (burst == null && elapsed >= duration - BossSignatureRules.RainbowBurstWarn && CanSignature()) burst = RainbowBurstFx.Begin(bossCharacter, this);
 
                 // 实时获取龙王位置作为中心点（跟随龙王移动）
                 Vector3 currentCenter = bossCharacter.transform.position;
@@ -318,6 +321,8 @@ namespace BossRush
 
                 yield return null;
             }
+
+            StrikeRainbowBurst(burst);
 
             // 清理星星
             foreach (var star in stars)
@@ -584,7 +589,7 @@ namespace BossRush
             // 近距离命中仍保留旧逻辑，避免改变玩家体感
             if (toPlayerSqr < lanceLengthSqr)
             {
-                ApplyDamageToPlayer(DragonKingConfig.EtherealLanceDamage);
+                ApplyLanceDamage();
                 DragonKingFxShared.HitBurst(lancePos, LanceHitColor);
                 return true;
             }
@@ -599,7 +604,7 @@ namespace BossRush
             float toPlayerDistance = Mathf.Sqrt(toPlayerSqr);
             if (toPlayerDistance <= 0.001f)
             {
-                ApplyDamageToPlayer(DragonKingConfig.EtherealLanceDamage);
+                ApplyLanceDamage();
                 DragonKingFxShared.HitBurst(lancePos, LanceHitColor);
                 return true;
             }
@@ -615,7 +620,7 @@ namespace BossRush
                 if (hit.collider.gameObject == targetCharacter.gameObject ||
                     hit.collider.transform.IsChildOf(targetCharacter.transform))
                 {
-                    ApplyDamageToPlayer(DragonKingConfig.EtherealLanceDamage);
+                    ApplyLanceDamage();
                     DragonKingFxShared.HitBurst(hit.point, LanceHitColor);
                     return true;
                 }
@@ -751,6 +756,7 @@ namespace BossRush
             {
                 if (player == null) return;
                 if (BossSkillDamageRules.IsDodging(player)) return;
+                if (Time.time < contactMutedUntil) return;
 
                 // 创建伤害信息
                 DamageInfo dmgInfo = new DamageInfo(bossCharacter);

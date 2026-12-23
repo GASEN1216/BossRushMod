@@ -102,6 +102,10 @@ namespace BossRush
                     attackType = DragonKingConfig.DebugAttackType;
                     ModBehaviour.DevLog($"[DragonKing] [DEBUG] 执行调试技能 {attackType}");
                 }
+                else if (PickSignature(out attackType))
+                {
+                    ModBehaviour.DevLog($"[DragonKing] 对玩家出招: {attackType}");
+                }
                 else
                 {
                     // 正常模式：按序列执行
@@ -519,6 +523,10 @@ namespace BossRush
                     yield return StartCoroutine(ExecutePrismaticBolts2());
                     break;
 
+                case DragonKingAttackType.FlameSweep:
+                    yield return StartCoroutine(ExecuteFlameSweep());
+                    break;
+
                 case DragonKingAttackType.Dash:
                     yield return StartCoroutine(ExecuteDash());
                     break;
@@ -554,6 +562,7 @@ namespace BossRush
         private static bool IsHoldFireAttack(DragonKingAttackType attackType)
         {
             return attackType == DragonKingAttackType.Dash
+                || attackType == DragonKingAttackType.FlameSweep
                 || attackType == DragonKingAttackType.SunDance
                 || attackType == DragonKingAttackType.EtherealLance
                 || attackType == DragonKingAttackType.EtherealLance2;
