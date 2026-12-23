@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib
 import tempfile
-from run import ROOT, SOURCE, run
+from run import ROOT, SOURCE, RUNTIME, run
 
 
 def main():
@@ -27,6 +27,7 @@ def main():
         (isolated / ".bossrush-fixture-run").write_text(str(isolated.resolve()), encoding="utf-8")
         target = isolated / SOURCE
         target.parent.mkdir(parents=True)
+        (isolated / RUNTIME).write_bytes((ROOT / RUNTIME).read_bytes())
         target.write_bytes(source.replace(old, new).encode("utf-8"))
         code, text = run(isolated, isolated / "execution")
         assert code != 0 and expected in text, (name, code, expected)

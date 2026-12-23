@@ -9,6 +9,7 @@
 4. 转枪组件只动枪代理的子节点；autoReload 离手还原；停用和销毁都把枪摆回握持姿势。
 5. 任务 590370：老吴（Xavier）、去过农场镇才给；一枪爆头用沙漠之鹰打倒神秘商人；死亡事件幂等订阅、OnDestroy 退订。
 6. 配方：三种武器零件各 3 个，只认本 Mod 的「已交」事实，不写官方配方存档键；进掉落黑名单，注册计划有兜底。
+7. 模组不能重铸（owner 2026-12-23）：洗低了爆头不到 100，洗满了换弹 0.2 秒；以前洗过的走清理路径恢复原值。
 """
 import io
 import json
@@ -151,6 +152,16 @@ def main():
             compact(read("Integration/BossRushDynamicItemRegistry.cs")), "[注册] 注册计划缺少转枪模组的兜底")
     require("500521" in json.dumps(json.loads(read("Assets/Data/LootBlacklist.json"))), "[掉落] 500521 要在掉落黑名单里")
 
+    # 7 不能重铸
+    reforge = read("Integration/Reforge/ReforgeSystem.cs")
+    require(body(reforge, "public static bool IsItemSupportedForReforge(Item item)") ==
+            "returnitem==null||item.TypeID!=BossRushItemIds.DeagleSpinModule;", "[重铸] 转枪模组要整件排除")
+    require("IsItemSupportedForReforge(item)&&" in body(reforge, "public static bool IsModifierEligibleForReforge(Item item, Item prefab, ModifierDescription mod)"),
+            "[重铸] 准入判断要先看整件能不能重铸")
+    require("if(ReforgeSystem.IsItemSupportedForReforge(item)&&ReforgeSystem.IsPropertySupportedForReforge(propertyKey,propertyType)){continue;}"
+            in body(read("Integration/Reforge/ReforgeDataPersistenceCleanup.cs"), "public static void CleanupUnsupportedReforgeData(Item item)"),
+            "[重铸] 以前洗过的模组要恢复原值")
+
     # 夹具替身与生产同一个配方号、同一句告警
     stubs = read("tests/fixtures/BestiaryItems/Stubs.cs")
     for pattern in (r'const string FormulaId = ("BossRush_DeagleSpin");', r'ListMissingWarning = ("[^"]*转枪模组[^"]*")'):
@@ -158,8 +169,8 @@ def main():
         require(real and fake and real.group(1) == fake.group(1), "[夹具] BestiaryItems 替身与生产对不上: " + pattern)
 
     # 百科数字
-    for path, tokens in (("WikiContent/zh/equipment/equipment__deagle_spin_module.md", ("152", "1.2 秒", "40")),
-                         ("WikiContent/en/equipment/equipment__deagle_spin_module.md", ("152", "1.2", "40"))):
+    for path, tokens in (("WikiContent/zh/equipment/equipment__deagle_spin_module.md", ("152", "1.2 秒", "40", "**不能重铸**")),
+                         ("WikiContent/en/equipment/equipment__deagle_spin_module.md", ("152", "1.2", "40", "**can't be reforged**"))):
         page = read(path)
         for token in tokens:
             require(token in page, "[百科] %s 缺少 %s" % (path, token))

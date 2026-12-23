@@ -15,6 +15,8 @@
 - 完整生产 `DuckNpcMovement` / `DuckNpcRuntimeMarker` 加完整官方 `AI_PathControl`。
   替身 Seeker 故意在取消后仍投递成功回调，覆盖暂停、取消异常、恢复后旧请求、停用、
   移动中 0.6 秒重规划、慢请求避免饥饿、寻路超时、近距离停步、远距离追赶、驻留与对话独立所有权。
+  直接提取生产 `NPCInteractionGroupHelper.HasInteractionFocus`，以主角查找、交互目标和层级替身驱动。
+  验证选菜单即停步、切换附近 NPC、子任务执行时持续停步、交互结束或目标销毁后恢复跟随。
 - 直接提取官方 `Health.Hurt` 完整方法体，保持算式、分支、事件顺序不变，
   用真实 Harmony 安装完整生产观察补丁，生产 helper 通过真实 `OnHurt` 回调读取贡献。
   与未打补丁的官方方法分别执行每种元素所得结果对照，验证混合抗性、免疫、最低 1 点、

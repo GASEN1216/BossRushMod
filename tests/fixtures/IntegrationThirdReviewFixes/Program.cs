@@ -95,7 +95,53 @@ internal static class Program
         Check(path.path == null && seeker.Requests[0].Cancelled, "disable cancels and invalidates pending path");
         movement.enabled = true; Time.time = 20; Invoke(movement, "Update"); seeker.Deliver(1);
         Check(path.path != null, "re-enabled movement can issue fresh request");
+        TestInteractionFocus();
         Console.WriteLine("PASS: NPC cancellation, stale owners, pause priority, follow replanning, timeout and resident/dialogue ownership");
+    }
+
+    private static void TestInteractionFocus()
+    {
+        AI_PathControl path; Seeker seeker; CharacterMainControl npc;
+        var movement = NewMovement(out path, out seeker, out npc);
+        var action = new CA_Interact();
+        CharacterMainControl.Main = new CharacterMainControl { interactAction = action };
+        var group = new GameObject().AddComponent<InteractableBase>();
+        group.transform.parent = movement.transform;
+        group.interactableGroup = true;
+        var quest = new GameObject().AddComponent<InteractableBase>();
+        quest.transform.parent = group.transform;
+        var other = new GameObject().AddComponent<InteractableBase>();
+        other.interactableGroup = true;
+
+        // Keep a walking path and a replacement request alive simultaneously.
+        movement.EnablePlayerFollow(new Transform { position = new Vector3(10, 0, 0) });
+        action.MasterInteractableAround = other;
+        Invoke(movement, "Update"); seeker.Deliver(0); path.Update();
+        Time.time = 1; Invoke(movement, "Update");
+        Check(npc.LastMove.sqrMagnitude > 0 && seeker.Requests.Count == 2, "focus on a nearby NPC leaves this one walking");
+        action.MasterInteractableAround = group;
+        Invoke(movement, "Update"); seeker.Deliver(1); path.Update();
+        Check(npc.LastMove.sqrMagnitude == 0 && path.path == null && seeker.Requests[1].Cancelled,
+            "selecting the group before pressing interact stops motion and rejects queued replans");
+        int cancels = seeker.Cancels;
+        Time.time = 20; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == 2 && seeker.Cancels == cancels, "browsing options holds without repeated cancellation");
+        action.MasterInteractableAround = other;
+        action.InteractingTarget = quest;
+        action.Running = true;
+        Invoke(movement, "Update");
+        Check(seeker.Requests.Count == 2, "active child quest keeps its NPC still after the scan changes");
+        action.Running = false;
+        Invoke(movement, "Update");
+        Check(seeker.Requests.Count == 3, "stale official InteractingTarget cannot block following after the quest closes");
+        action.MasterInteractableAround = movement.gameObject.AddComponent<InteractableBase>();
+        action.MasterInteractableAround.interactableGroup = true;
+        Invoke(movement, "Update");
+        Check(seeker.Requests[2].Cancelled, "a group on the NPC root also owns focus");
+        UnityEngine.Object.Destroy(action.MasterInteractableAround);
+        Time.time = 21; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == 4, "destroyed interaction owner cannot keep the NPC paused");
+        CharacterMainControl.Main = null;
     }
 
     private sealed class HitCase

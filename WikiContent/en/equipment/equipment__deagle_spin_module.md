@@ -18,6 +18,7 @@ A red module for the Desert Eagle: one round in the magazine, one spin round you
 - The magazine always holds **1 round**, extended magazines included. Extra rounds go back to your bag when you fit it.
 - It spins and reloads by itself after every shot, no key needed. A quick magazine makes the spin faster.
 - Take it off and the Desert Eagle goes back to normal.
+- The module **can't be reforged**; its numbers are fixed. The Desert Eagle itself still can.
 
 ### Numbers
 

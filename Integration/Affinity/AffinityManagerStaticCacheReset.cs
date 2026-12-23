@@ -4,11 +4,10 @@ namespace BossRush
     {
         public static void ResetStaticCaches()
         {
-            npcDataMap.Clear();
+            affinityStore.ResetAll();
+            ResetSaveState();
             npcConfigMap.Clear();
             isInitialized = false;
-            isDirty = false;
-            lastSaveTime = 0f;
             silentChangeNpcId = null;
             OnAffinityChanged = null;
             OnLevelUp = null;

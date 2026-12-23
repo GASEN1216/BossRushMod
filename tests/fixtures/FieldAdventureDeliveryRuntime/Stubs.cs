@@ -19,8 +19,12 @@ namespace UnityEngine
         public override bool Equals(object other) { return ReferenceEquals(this, other); }
         public override int GetHashCode() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }
         public static T FindObjectOfType<T>() where T : Object { return FindObjectsOfType<T>().FirstOrDefault(); }
+        public static int CourierScans;
         public static T[] FindObjectsOfType<T>() where T : Object
-        { return All.OfType<T>().Where(x => x && (!(x is Component) || ((Component)(Object)x).gameObject.activeInHierarchy)).ToArray(); }
+        {
+            if (typeof(T) == typeof(CourierInteractable)) CourierScans++;
+            return All.OfType<T>().Where(x => x && (!(x is Component) || ((Component)(Object)x).gameObject.activeInHierarchy)).ToArray();
+        }
         public static void Destroy(Object value)
         {
             if (ReferenceEquals(value, null)) return;
@@ -262,7 +266,11 @@ namespace BossRush.Utils
 }
 namespace BossRush
 {
-    public class ModBehaviour { public static void DevLog(string m) { Console.WriteLine(m); } }
+    public class ModBehaviour
+    {
+        public GameObject GoblinCourierNpcInstanceForRuntime;
+        public static void DevLog(string m) { Console.WriteLine(m); }
+    }
     public struct SceneRuntimeContext { }
     public abstract class BossRushRuntimeModuleBase
     {

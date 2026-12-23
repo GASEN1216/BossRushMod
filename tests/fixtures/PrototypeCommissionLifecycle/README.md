@@ -8,6 +8,8 @@
 
 2026-12-22 起还覆盖叮当报到：叮当不在时连跑 120 次检查，场景扫描次数必须是 0（`FindObjectsOfType` 替身只计数）；好感不够不挂、隐藏的不挂、只挂一次，叮当销毁后换到另一位，切图后重挂。
 
+局内借测直接提取生产 `TryCreateEntries`、`TryAttachGoblin` 与 `ClearEntries`。替身模拟试验台持续找不到落点。用尽 15 次机会后，迟到的同区域叮当仍能挂上借测选项。后续检查保留同一选项，切区时验证对话取消、退组和新区域重新挂入。
+
 加载开始用真实模块所订阅的 `SceneLoader.onStartedLoadingScene` 替身事件驱动，期间不调用模块 Tick，与宿主加载时跳过模块 Update 的门保持一致；销毁后检查订阅归零。
 
 每次用独立目录显式构建并只执行本次 TargetPath，保存生产源码 SHA-256 与结果日志。反向验证见 `negative_probes.py`。

@@ -59,8 +59,8 @@ namespace BossRush
         // 状态
         // ============================================================================
 
-        /// <summary>所有NPC的好感度数据</summary>
-        private static Dictionary<string, AffinityData> npcDataMap = new Dictionary<string, AffinityData>();
+        /// <summary>读取时也核对槽位，防止漏收 OnSetFile 后继续使用上一槽的关系。</summary>
+        private static Dictionary<string, AffinityData> npcDataMap { get { return affinityStore.Current; } }
 
         /// <summary>已注册的NPC配置</summary>
         private static Dictionary<string, INPCAffinityConfig> npcConfigMap = new Dictionary<string, INPCAffinityConfig>();
@@ -76,9 +76,16 @@ namespace BossRush
         /// <summary>数据是否有变更（脏标记）</summary>
         private static bool isDirty = false;
 
-        // 已存在的存档无法读取时保持写屏障，只有再次成功 Load 才解除。
-        private static bool loadWriteBlocked;
-        public static bool CanWrite { get { return !loadWriteBlocked; } }
+        // 好感延迟到首个游戏场景才初始化。主菜单期间的清理、过图回调不能写未读过的存档。
+        public static bool CanWrite
+        {
+            get
+            {
+                if (!isInitialized) return false;
+                affinityStore.LoadOrInit();
+                return !affinityStore.HasWriteBarrier && !affinityStore.IsStoreFaulted;
+            }
+        }
 
         /// <summary>上次保存时间</summary>
         private static float lastSaveTime = 0f;
@@ -114,18 +121,8 @@ namespace BossRush
 
             ModBehaviour.DevLog("[Affinity] 初始化好感度管理器...");
 
-            // 清空配置（数据不清空，等待存档加载）
             npcConfigMap.Clear();
-
-            // 重置脏标记
-            isDirty = false;
-            lastSaveTime = Time.realtimeSinceStartup;
-
-            // 订阅游戏存档系统事件（与 CommonVariables 一致）
-            Saves.SavesSystem.OnSetFile += OnSetSaveFile;
-            Saves.SavesSystem.OnCollectSaveData += OnCollectSaveData;
-
-            // 立即尝试加载数据（如果存档已经加载）
+            affinityStore.EnsureSubscribed();
             Load();
 
             isInitialized = true;
@@ -137,19 +134,20 @@ namespace BossRush
         /// </summary>
         public static void Shutdown()
         {
-            // 取消订阅事件
-            Saves.SavesSystem.OnSetFile -= OnSetSaveFile;
-            Saves.SavesSystem.OnCollectSaveData -= OnCollectSaveData;
+            affinityStore.ShutdownSubscription();
+            if (!isInitialized) return;
 
             // 强制保存并写入磁盘
             // 注意：SaveImmediate() 只保存到 ES3 缓存，需要调用 SaveFile() 才能写入磁盘
             // 在 Mod 卸载时强制写入，确保数据不会因游戏关闭而丢失
             try
             {
-                if (CanWrite) SaveImmediate();
-                // 强制将缓存写入磁盘文件（不更新保存时间戳）
-                if (CanWrite) BossRushSaveFileThrottle.RunSaveFile(() => { Saves.SavesSystem.SaveFile(false); });
-                ModBehaviour.DevLog("[Affinity] 好感度数据已强制写入磁盘");
+                FlushSave();
+                if (CanWrite && hasCachedChanges)
+                {
+                    BossRushSaveFileThrottle.RunSaveFile(() => { Saves.SavesSystem.SaveFile(false); });
+                    ModBehaviour.DevLog("[Affinity] 好感度数据已强制写入磁盘");
+                }
             }
             catch (System.Exception e)
             {
@@ -158,27 +156,6 @@ namespace BossRush
 
             isInitialized = false;
             ModBehaviour.DevLog("[Affinity] 好感度管理器已关闭");
-        }
-
-        /// <summary>
-        /// 存档文件切换时调用（加载数据）
-        /// </summary>
-        private static void OnSetSaveFile()
-        {
-            ModBehaviour.DevLog("[Affinity] 检测到存档切换，重新加载数据...");
-            Load();
-        }
-
-        /// <summary>
-        /// 游戏收集保存数据时调用：只把好感度写进官方存档缓存，落盘交给官方紧随其后的 SaveFile。
-        /// 不能在这里自己 SaveFile：采集还没走完（别的订阅者的数据还没写进缓存），
-        /// 提前写盘会让官方随后那次 SaveFile 把这份半成品复制成 .bac / 定时备份，每次存档还多写一遍整个文件；
-        /// 官方 NotifySaveBeforeLoadScene(false) 这种只采集不落盘的路径也会被它强行落盘。
-        /// </summary>
-        private static void OnCollectSaveData()
-        {
-            if (!CanWrite) return;
-            SaveImmediate();
         }
 
         /// <summary>
@@ -194,7 +171,7 @@ namespace BossRush
         /// </summary>
         public static void UpdateDeferredSave()
         {
-            if (!isDirty) return;
+            if (!isDirty || affinityStore.IsStoreFaulted) return;
 
             float currentTime = Time.realtimeSinceStartup;
             if (currentTime - lastSaveTime >= SAVE_DELAY)
@@ -366,6 +343,7 @@ namespace BossRush
             // 触发事件
             if (newPoints != oldPoints)
             {
+                MarkDirty();
                 NotifyAffinityChanged(npcId, oldPoints, newPoints);
 
                 // 检查等级提升
@@ -375,9 +353,6 @@ namespace BossRush
                     OnLevelUp?.Invoke(npcId, newLevel);
                     ModBehaviour.DevLog("[Affinity] " + npcId + " 等级提升: " + oldLevel + " -> " + newLevel);
                 }
-
-                // 标记需要保存（延迟保存）
-                MarkDirty();
             }
         }
 
@@ -407,6 +382,7 @@ namespace BossRush
             // 触发事件
             if (newPoints != oldPoints)
             {
+                MarkDirty();
                 NotifyAffinityChanged(npcId, oldPoints, newPoints);
 
                 // 检查等级提升
@@ -415,9 +391,6 @@ namespace BossRush
                 {
                     OnLevelUp?.Invoke(npcId, newLevel);
                 }
-
-                // 标记需要保存（延迟保存）
-                MarkDirty();
             }
         }
 

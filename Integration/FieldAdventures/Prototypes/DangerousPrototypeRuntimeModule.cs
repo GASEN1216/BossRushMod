@@ -110,9 +110,9 @@ namespace BossRush
                 // 换同一趟内的区域时，试验台重新随机落在新区域，验收/领奖状态不动。
                 ClearEntries(); entrySceneHandle = scene.handle; entryAttempts = 0; entryTimer = 6f;
             }
-            if (benchPlanned && entryAttempts < 15 && (entryTimer -= deltaTime) <= 0f)
+            if (benchPlanned && (entryTimer -= deltaTime) <= 0f)
             {
-                entryTimer = 4f; entryAttempts++;
+                entryTimer = 4f;
                 TryCreateEntries(player, scene);
             }
             if (!rules.Active)
@@ -188,50 +188,69 @@ namespace BossRush
                 return !dialogueOpen && owner != null && FieldAdventureSupport.TryGetRaid(owner, out player, out scene);
             }
         }
+        private void TryAttachGoblin(GoblinInteractable goblin)
+        {
+            // 重复装配会让交互体先停用再激活，打断玩家当前选择。
+            Transform parent = goblin.transform;
+            foreach (var entry in entries)
+                if (entry != null && entry.GroupMember && entry.transform.parent == parent) return;
+
+            var list = NPCInteractionGroupHelper.GetOrCreateGroupList(goblin, "[DangerousPrototype]");
+            var option = NPCInteractionGroupHelper.AddSubInteractable<DangerousPrototypeInteractable>(
+                parent, "DangerousPrototypeOption", list, x => { x.Runtime = this; x.GroupMember = true; });
+            if (option != null) entries.Add(option);
+        }
+
         private void TryCreateEntries(CharacterMainControl player, Scene scene)
         {
             try
             {
-                GoblinInteractable[] goblins = UnityEngine.Object.FindObjectsOfType<GoblinInteractable>();
-                for (int i = 0; i < goblins.Length; i++)
+                var goblins = DangerousPrototypeCommission.RegisteredGoblins;
+                if (goblins != null)
                 {
-                    GoblinInteractable goblin = goblins[i];
-                    if (goblin == null || !goblin.gameObject.activeInHierarchy || goblin.gameObject.scene.handle != scene.handle) continue;
-                    var list = NPCInteractionGroupHelper.GetOrCreateGroupList(goblin, "[DangerousPrototype]");
-                    var option = NPCInteractionGroupHelper.AddSubInteractable<DangerousPrototypeInteractable>(
-                        goblin.transform, "DangerousPrototypeOption", list, x => { x.Runtime = this; x.GroupMember = true; });
-                    if (option != null && !entries.Contains(option)) entries.Add(option);
-                }
-                // 试验台随机落在玩家附近较远处并标在地图上；同趟内一直留着，方便回来交还。
-                if (station != null) return;
-                Vector3 position;
-                // 远档整轮落空就退到近档，避免 15 次尝试全落空、掷中的试验台整趟不出现。
-                float[] bands = BenchBands;
-#if BOSSRUSH_DEV
-                if (devNearBench) bands = DevBenchBands;
-#endif
-                if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, bands, out position)) return;
-                station = DangerousPrototypeVisuals.CreateStation(position, offeredKind);
-                SceneManager.MoveGameObjectToScene(station, scene);
-                var entry = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<DangerousPrototypeInteractable>(
-                    station.transform, "PrototypeConsole", new Vector3(0f, 0.35f, 0f), x =>
+                    for (int i = 0; i < goblins.Count; i++)
                     {
-                        x.Runtime = this;
-                        // 官方从脚边检索交互，台面上的小球无法从桌边可靠触及。
-                        SphereCollider sensor = x.GetComponent<SphereCollider>();
-                        if (sensor != null) { sensor.radius = 1.3f; sensor.isTrigger = true; }
-                    });
-                if (entry != null) entries.Add(entry);
-                else
-                {
-                    UnityEngine.Object.Destroy(station); station = null;
-                    return;
+                        GoblinInteractable goblin = goblins[i];
+                        if (goblin != null && goblin.gameObject.activeInHierarchy && goblin.gameObject.scene.handle == scene.handle)
+                            TryAttachGoblin(goblin);
+                    }
                 }
-                AddBenchMapPoint(station);
-                FieldAdventureSupport.Notify("叮当的危险试验台出现在附近（地图已标记），这次放的是「" + DangerousPrototypeCatalog.Name(offeredKind) + "」。",
-                    "Dingdang's prototype bench has turned up nearby (marked on the map). This time it holds the " + DangerousPrototypeCatalog.Name(offeredKind) + ".");
+                // 限制的是试验台找落点的次数，迟到的叮当随时可以补挂。
+                if (station != null || entryAttempts >= 15) return;
+                entryAttempts++;
+                TryCreateStation(player, scene);
             }
             catch (Exception e) { ModBehaviour.DevLog("[DangerousPrototype] 入口创建失败: " + e.Message); }
+        }
+
+        private void TryCreateStation(CharacterMainControl player, Scene scene)
+        {
+            Vector3 position;
+            // 远档整轮落空就退到近档，避免 15 次尝试全落空、掷中的试验台整趟不出现。
+            float[] bands = BenchBands;
+#if BOSSRUSH_DEV
+            if (devNearBench) bands = DevBenchBands;
+#endif
+            if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, bands, out position)) return;
+            station = DangerousPrototypeVisuals.CreateStation(position, offeredKind);
+            SceneManager.MoveGameObjectToScene(station, scene);
+            var entry = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<DangerousPrototypeInteractable>(
+                station.transform, "PrototypeConsole", new Vector3(0f, 0.35f, 0f), x =>
+                {
+                    x.Runtime = this;
+                    // 官方从脚边检索交互，台面上的小球无法从桌边可靠触及。
+                    SphereCollider sensor = x.GetComponent<SphereCollider>();
+                    if (sensor != null) { sensor.radius = 1.3f; sensor.isTrigger = true; }
+                });
+            if (entry != null) entries.Add(entry);
+            else
+            {
+                UnityEngine.Object.Destroy(station); station = null;
+                return;
+            }
+            AddBenchMapPoint(station);
+            FieldAdventureSupport.Notify("叮当的危险试验台出现在附近（地图已标记），这次放的是「" + DangerousPrototypeCatalog.Name(offeredKind) + "」。",
+                "Dingdang's prototype bench has turned up nearby (marked on the map). This time it holds the " + DangerousPrototypeCatalog.Name(offeredKind) + ".");
         }
 
         internal async void Open(DangerousPrototypeInteractable entry)

@@ -213,7 +213,7 @@ namespace BossRush
             nextAttempt = Time.unscaledTime + 1;
             attempts--;
             bool boatSeen = false;
-            foreach (InteractableBase candidate in UnityEngine.Object.FindObjectsOfType<InteractableBase>(true))
+            foreach (InteractableBase candidate in owner.GetBaseHubBoatCandidates())
             {
                 if (!owner.IsBaseHubBoatInteractable(candidate)) continue;
                 boatSeen = true;

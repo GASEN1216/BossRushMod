@@ -54,6 +54,12 @@ namespace BossRush
             if (!current.goblins.Contains(goblin)) current.goblins.Add(goblin);
         }
 
+        /// <summary>局内借测也从这里找叮当。由委托模块维护，使用时仍要检查实例和当前子场景。</summary>
+        internal static IReadOnlyList<GoblinInteractable> RegisteredGoblins
+        {
+            get { return current != null ? current.goblins : null; }
+        }
+
         public override void OnAwake(ModBehaviour hostBehaviour)
         {
             owner = hostBehaviour;

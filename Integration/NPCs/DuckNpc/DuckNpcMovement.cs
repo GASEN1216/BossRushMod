@@ -25,6 +25,7 @@
 // ============================================================================
 
 using System;
+using BossRush.Utils;
 using Pathfinding;
 using UnityEngine;
 
@@ -173,6 +174,13 @@ namespace BossRush
 
                 if (IsHeld || Time.time < _pauseUntil)
                 {
+                    return;
+                }
+
+                if (NPCInteractionGroupHelper.HasInteractionFocus(this))
+                {
+                    // 官方 AI_PathControl 会自行逐帧驱动角色，须同时停下现有路线并作废在途回调。
+                    if (_pathPending || _pathControl.path != null) CancelMovement();
                     return;
                 }
 

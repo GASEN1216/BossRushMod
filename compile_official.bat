@@ -618,6 +618,7 @@ echo(Integration\DeathWraith\DeathWraithOriginalDeadBodyBridge.cs
 echo(Integration\DeathWraith\DeathWraithSpawnFlow.cs
 echo(Integration\DeathWraith\DeathWraithCombatLoadout.cs
 echo(Integration\DeathWraith\DeathWraithLifecycleAndPersistence.cs
+echo(Patches\Compatibility\SaveFileCompletionPatch.cs
 echo(Patches\BaseHub\BaseHubShopAwakePatch.cs
 echo(Patches\BaseHub\BaseHubBoatPatch.cs
 echo(Patches\BaseHub\BaseHubPatchGroup.cs

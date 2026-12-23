@@ -549,6 +549,15 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 这件物品整件能不能参与重铸。孤鹰回旋的数值是捐赠者定稿：洗低了爆头不到 100，洗满了换弹 0.2 秒看不清转枪
+        /// （owner 2026-12-23）。以前洗过的由 CleanupUnsupportedReforgeData 恢复原值。
+        /// </summary>
+        public static bool IsItemSupportedForReforge(Item item)
+        {
+            return item == null || item.TypeID != BossRushItemIds.DeagleSpinModule;
+        }
+
+        /// <summary>
         /// 判断 Modifier 是否可参与重铸。
         /// 对同 Key 的重复 Modifier 使用更保守的原生判定，避免误伤其他 Mod 的动态词缀。
         /// </summary>
@@ -556,6 +565,7 @@ namespace BossRush
         {
             return mod != null &&
                    mod.Display &&
+                   IsItemSupportedForReforge(item) &&
                    IsNativeModifier(item, prefab, mod) &&
                    IsPropertySupportedForReforge(mod.Key, PropertyType.Modifier);
         }

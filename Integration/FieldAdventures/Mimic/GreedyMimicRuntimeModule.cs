@@ -35,7 +35,7 @@ namespace BossRush
                 Scene scene;
                 if (encounter != null)
                 {
-                    if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene) || scene.handle != encounter.Scene.handle)
+                    if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out player, out scene) || scene.handle != encounter.Scene.handle)
                     { Cleanup(); return; }
                     encounter.SyncHudVisibility();
                     if (BossRushUI.IsGamePaused()) return;

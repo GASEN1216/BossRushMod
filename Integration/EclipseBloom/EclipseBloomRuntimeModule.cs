@@ -45,7 +45,7 @@ namespace BossRush
         public override void OnSceneLoaded(SceneRuntimeContext context)
         {
             // 同一关卡的主/子场景、资源 additive 回调都不构成新出击。
-            RefreshLevelOwner();
+            RefreshLevelOwner(context.NoLevelManager);
             if (active && !IsCurrent(generation)) Cleanup();
         }
 
@@ -63,10 +63,10 @@ namespace BossRush
                 && owner.ModeHRuntime.RunState.Lifecycle != ModeHLifecycle.None;
         }
 
-        private bool RefreshLevelOwner()
+        private bool RefreshLevelOwner(bool noLevelManager = false)
         {
             Scene current;
-            if (!EclipseBloomEncounterPlacement.TryGetLevelOwnerScene(out current))
+            if (noLevelManager || !EclipseBloomEncounterPlacement.TryGetLevelOwnerScene(out current))
             {
                 if (levelOwner != null || levelScene.IsValid())
                 {
@@ -180,7 +180,7 @@ namespace BossRush
             if (created != null)
             {
                 consumed = true;
-                // 百兽志 P10：打地图版标记（岚潮后按加强表加强、倒下另给岚晶），图钉挪到它身上。
+                // 百兽志 P10：打地图版标记（倒下另给岚晶；岚潮后不加强，照原数值），图钉挪到它身上。
                 BestiaryMapBoss.Adopt(created, MapBossIds.EclipseBloom, false, true);
                 if (!EclipseBloomIntroduction.EncounterIsQuestObjective) BossEncounterPins.OnBoss(MapBossIds.EclipseBloom, EclipseBloomBoss.NameKey, created);
                 return;

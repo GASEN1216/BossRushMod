@@ -260,7 +260,8 @@ namespace BossRush
     {
         internal Scene Scene;
         internal string SceneName;
-        internal SceneRuntimeContext(Scene scene, LoadSceneMode mode) { Scene = scene; SceneName = scene.name; }
+        internal bool NoLevelManager;
+        internal SceneRuntimeContext(Scene scene, LoadSceneMode mode) { Scene = scene; SceneName = scene.name; NoLevelManager = false; }
     }
     internal enum ZombieModeLifecyclePhase { None, Active }
     internal sealed class ZombieRun { internal ZombieModeLifecyclePhase LifecyclePhase; }
@@ -368,6 +369,9 @@ namespace BossRush
         internal static bool TryResolveReachableFrom(Vector3 raw, Vector3 from, float radius, float lift, out Vector3 result)
         { result = raw; return !Reject; }
     }
+    // 真算路 + 沿路扫墙的替身（生产在 Integration/FieldAdventures/FieldAdventureRoute.cs）：Blocked 模拟落点在空气墙外。
+    internal static class FieldAdventureRoute
+    { internal static bool Blocked; internal static bool IsWalkable(Vector3 from, Vector3 to, bool throughDoors = false) { return !Blocked; } }
     internal static class EclipseBloomAssetManager
     { internal static void BuildAltar(GameObject altar) { } }
     internal sealed class EclipseBloomInteractable : MonoBehaviour

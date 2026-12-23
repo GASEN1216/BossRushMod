@@ -394,7 +394,8 @@ namespace BossRush
 
             try
             {
-                PetNestPetProxyBridge.RemoveCapacityBonus(CharacterMainControl.Main);
+                if (PetNestPetProxyBridge.HasCapacityBonus)
+                    PetNestPetProxyBridge.RemoveCapacityBonus(CharacterMainControl.Main);
             }
             catch (Exception e)
             {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BossRush
@@ -300,6 +301,55 @@ namespace BossRush
         // 存档
         // ============================================================================
 
+        private static readonly BossRushSlotJsonStore<Dictionary<string, AffinityData>> affinityStore =
+            new BossRushSlotJsonStore<Dictionary<string, AffinityData>>(
+                new BossRushSlotJsonStoreSpec<Dictionary<string, AffinityData>>
+                {
+                    StorageKey = AffinityConfig.SAVE_KEY,
+                    LogPrefix = "[Affinity] ",
+                    DisplayName = "好感度",
+                    // NPCAffinity 历来没有版本字段，旧档结构和字段类型由原解码器整份校验。
+                    SchemaVersion = 0,
+                    ReadSchemaVersion = raw => 0,
+                    Encode = AffinityJsonSerializer.Serialize,
+                    Decode = DecodeSnapshot,
+                    CreateDefault = () => new Dictionary<string, AffinityData>(),
+                    NotifySlotChanged = ResetSaveState,
+                    BeforeCollectSaveData = QueueChanges,
+                    AfterPendingWriteFlushed = OnCacheWritten
+                });
+
+        private static bool hasCachedChanges;
+
+        private static Dictionary<string, AffinityData> DecodeSnapshot(string json)
+        {
+            var data = new Dictionary<string, AffinityData>();
+            return AffinityJsonSerializer.Deserialize(json, data) ? data : null;
+        }
+
+        private static void ResetSaveState()
+        {
+            isDirty = false;
+            hasCachedChanges = false;
+            lastSaveTime = Time.realtimeSinceStartup;
+        }
+
+        // 官方采集只写 ES3 缓存。NotifySaveBeforeLoadScene(false) 不一定紧接着落盘，
+        // 所以直到换槽或关停，都要记住本槽有过实际写入。
+        private static void OnCacheWritten()
+        {
+            isDirty = false;
+            hasCachedChanges = true;
+            lastSaveTime = Time.realtimeSinceStartup;
+        }
+
+        private static bool QueueChanges()
+        {
+            // CanWrite 会检查槽位，漏收切档事件时会同时撤销上一槽的脏标记。
+            if (!CanWrite || !isDirty || Saves.SavesSystem.IsSaving) return false;
+            return affinityStore.Store(npcDataMap);
+        }
+
         /// <summary>
         /// 标记数据已变更，需要保存
         /// </summary>
@@ -324,25 +374,7 @@ namespace BossRush
         /// </summary>
         private static void SaveImmediate()
         {
-            if (!CanWrite) return;
-            try
-            {
-                // 使用专用序列化器
-                string json = AffinityJsonSerializer.Serialize(npcDataMap);
-
-                // 保存到游戏存档系统
-                Saves.SavesSystem.Save<string>(AffinityConfig.SAVE_KEY, json);
-
-                // 重置脏标记和保存时间
-                isDirty = false;
-                lastSaveTime = Time.realtimeSinceStartup;
-
-                ModBehaviour.DevLog("[Affinity] 好感度数据已保存，NPC数量: " + npcDataMap.Count);
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[Affinity] [WARNING] 保存失败: " + e.Message);
-            }
+            if (QueueChanges()) affinityStore.FlushPending();
         }
 
         /// <summary>
@@ -351,45 +383,9 @@ namespace BossRush
         /// </summary>
         public static void Load()
         {
-            // 先清空数据，确保存档隔离
-            npcDataMap.Clear();
-            isDirty = false;
-            loadWriteBlocked = true;
-
-            try
-            {
-                // 检查是否存在存档数据
-                if (!Saves.SavesSystem.KeyExisits(AffinityConfig.SAVE_KEY))
-                {
-                    loadWriteBlocked = false;
-                    ModBehaviour.DevLog("[Affinity] 没有找到存档数据，使用默认值");
-                    return;
-                }
-
-                // 加载JSON字符串
-                string json = Saves.SavesSystem.Load<string>(AffinityConfig.SAVE_KEY);
-
-                if (string.IsNullOrEmpty(json))
-                {
-                    ModBehaviour.DevLog("[Affinity] 存档数据为空，使用默认值");
-                    return;
-                }
-
-                // 使用专用序列化器反序列化
-                if (AffinityJsonSerializer.Deserialize(json, npcDataMap))
-                {
-                    loadWriteBlocked = false;
-                    ModBehaviour.DevLog("[Affinity] 好感度数据已加载，NPC数量: " + npcDataMap.Count);
-                }
-                else
-                {
-                    ModBehaviour.DevLog("[Affinity] [WARNING] JSON解析失败");
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[Affinity] [WARNING] 加载失败: " + e.Message);
-            }
+            ResetSaveState();
+            affinityStore.ResetForSlotChange();
+            affinityStore.LoadOrInit();
         }
 
         /// <summary>
@@ -399,6 +395,7 @@ namespace BossRush
         {
             if (!CanWrite) return;
             npcDataMap.Clear();
+            MarkDirty();
             SaveImmediate();  // 重置时立即保存
             ModBehaviour.DevLog("[Affinity] 所有好感度数据已重置");
         }

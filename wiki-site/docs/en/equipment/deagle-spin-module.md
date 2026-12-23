@@ -13,6 +13,7 @@ This is a **Donor Item**, dedicated to 「卢敖」, who also came up with the i
 
 </div>
 
+
 ## Where to get it
 
 - Visit **Farm Town** once, then take **Xavier's** quest "**Once Round the Palm**" at base.
@@ -27,6 +28,7 @@ This is a **Donor Item**, dedicated to 「卢敖」, who also came up with the i
 - The magazine always holds **1 round**, extended magazines included. Extra rounds go back to your bag when you fit it.
 - It spins and reloads by itself after every shot, no key needed. A quick magazine makes the spin faster.
 - Take it off and the Desert Eagle goes back to normal.
+- The module **can't be reforged**; its numbers are fixed. The Desert Eagle itself still can.
 
 ## Numbers
 

@@ -113,7 +113,8 @@ namespace BossRush
 
             UpdateGravityVelocity();
 
-            if (controller != null && controller.IsInDialogue)
+            if ((controller != null && controller.IsInDialogue)
+                || NPCInteractionGroupHelper.HasInteractionFocus(this))
             {
                 if (IsRunningToPlayer) StopMoveForDialogue();
                 UpdateMoveAnimation(0f);

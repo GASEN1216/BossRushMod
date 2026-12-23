@@ -68,7 +68,7 @@ def main():
         "AffinityManager.cs", "AffinityManagerPersistenceAndDecay.cs", "AffinityManagerStaticCacheReset.cs",
         "AffinityManagerGiftJournal.cs", "AffinityJsonSerializer.cs", "AffinityData.cs", "AffinityConfig.cs", "INPCAffinityConfig.cs", "NPCShopStockLedger.cs")]
     affinity += ["Utilities/SimpleJsonHelper.cs", "Common/Data/BossRushJsonValue.cs",
-                 "Common/Lifecycle/BossRushSaveFileThrottle.cs"]
+                 "Common/Lifecycle/BossRushSlotJsonStore.cs", "Common/Lifecycle/BossRushSaveFileThrottle.cs"]
     daily = ["Integration/DailyReport/" + file for file in (
         "DailyReportService.cs", "DailyReportModels.cs", "DailyReportTuning.cs", "DailyReportCodec.cs",
         "DailyReportBounty.cs", "DailyReportPersistence.cs", "DailyReportSaveCoordinator.cs")]

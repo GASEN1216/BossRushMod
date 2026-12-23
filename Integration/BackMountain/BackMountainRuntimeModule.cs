@@ -147,8 +147,8 @@ namespace BossRush
                 // additive 场景也会触发 sceneLoaded；不能把换区当作出击结束。
                 ShowcaseDisplayScanner.ClearSubscriptions();
                 GardenConstructionSite.NotifySceneChanged(_sceneGeneration);
-                if (CharacterMainControl.Main == null) ShowcaseService.ClearBonuses();
-                RefreshFacilitiesForScene(context.SceneName);
+                if (context.NoLevelManager || CharacterMainControl.Main == null) ShowcaseService.ClearBonuses();
+                if (!context.NoLevelManager) RefreshFacilitiesForScene(context.SceneName);
             }
             catch (Exception e)
             {

@@ -15,6 +15,12 @@ namespace UnityEngine
         public override bool Equals(object value) { return ReferenceEquals(this, value); }
         public override int GetHashCode() { return base.GetHashCode(); }
         public static void DontDestroyOnLoad(Object value) { }
+        internal static Func<Duckov.Quests.QuestGiver[]> GiverQuery = () => Array.Empty<Duckov.Quests.QuestGiver>();
+        public static T[] FindObjectsOfType<T>(bool includeInactive)
+        {
+            if (!includeInactive || typeof(T)!=typeof(Duckov.Quests.QuestGiver)) throw new NotSupportedException();
+            return (T[])(object)GiverQuery();
+        }
         public static void Destroy(Object value)
         {
             if (value == null) return;
@@ -48,6 +54,7 @@ namespace UnityEngine
     public enum HideFlags { HideAndDontSave }
     public class GameObject : Object
     {
+        public SceneManagement.Scene scene;
         public string name;
         public bool activeSelf = true;
         public HideFlags hideFlags;
@@ -65,6 +72,8 @@ namespace UnityEngine
         public static int frameCount { get { return (int)unscaledTime; } }
     }
 }
+namespace UnityEngine.SceneManagement { public struct Scene { public string name; } }
+public class InteractableBase : UnityEngine.MonoBehaviour { }
 namespace HarmonyLib
 {
     [AttributeUsage(AttributeTargets.Class)] public class HarmonyPatch : Attribute
@@ -73,6 +82,7 @@ namespace HarmonyLib
     public class HarmonyPostfix : Attribute { }
     public static class AccessTools
     {
+        public static MethodInfo Method(Type t, string name) { return t.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic); }
         public static FieldInfo Field(Type t, string name)
         {
             while (t != null) { FieldInfo field = t.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static); if (field != null) return field; t = t.BaseType; }
@@ -185,13 +195,19 @@ namespace Duckov.Quests
         public struct SaveData { public int id; }
     }
     public class QuestCollection : List<Quest> { public Quest Get(int id) { return this.FirstOrDefault(q => q != null && q.ID == id); } }
-    public class QuestGiver : UnityEngine.Component { }
+    public class QuestGiver : InteractableBase
+    {
+        public QuestGiverID ID;
+        public int MarkerRefreshes;
+        private void RefreshInspectionIndicator() { MarkerRefreshes++; }
+    }
     public class QuestManager
     {
         public static QuestManager Instance;
         private List<int> completedQuests = new List<int>();
         private List<Quest> active = new List<Quest>();
-        public List<Quest> ActiveQuests { get { active.Sort((a,b) => (b.AreTasksFinished()?1:0)-(a.AreTasksFinished()?1:0)); return active; } }
+        public int ActiveSorts;
+        public List<Quest> ActiveQuests { get { ActiveSorts++; active.Sort((a,b) => (b.AreTasksFinished()?1:0)-(a.AreTasksFinished()?1:0)); return active; } }
         public List<Quest> HistoryQuests = new List<Quest>();
         public List<int> EverInspectedQuest = new List<int>();
         public QuestManager() { Instance = this; Quest.onQuestCompleted += Completed; }
@@ -351,10 +367,10 @@ namespace BossRush
         internal static bool IsTokenGranted(string token) { return Tokens.Contains(token); }
     }
     internal static class CampaignAssetCache { internal static object GetChapterPoster(int order) { return null; } }
-    internal static class OfficialQuestGiverLocator { internal static void RefreshMarkerFor(int id) { } internal static void RefreshMarker(Duckov.Quests.QuestGiver giver) { } }
     internal class ModBehaviour : UnityEngine.Object
     {
         internal static ModBehaviour Instance = new ModBehaviour();
+        internal bool TryInjectBaseHubBoatInteractable(InteractableBase target) { return false; }
         internal ModeHRuntimeModule ModeHRuntime = new ModeHRuntimeModule();
         internal RandomEventsRuntimeModule RandomEventsRuntime = new RandomEventsRuntimeModule();
         internal string Mode;

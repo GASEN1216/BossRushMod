@@ -137,7 +137,8 @@ namespace BossRush
                 }
 
                 // 延迟注册召唤法杖能力到玩家角色
-                if (owner != null && ModBehaviour.IsGameplaySceneName(scene.name))
+                bool gameplay = ModBehaviour.IsGameplaySceneName(scene.name);
+                if (owner != null && gameplay)
                 {
                     owner.StartCoroutine(DelayedSetupSummonStaffAbility());
                 }
@@ -151,11 +152,23 @@ namespace BossRush
                 // 重置雷电戒指状态
                 ThunderRingRuntime.ResetStaticCaches();
                 EmptyMagazineMineRuntime.ResetStaticCaches();
-                RollCallLedgerRuntime.SetupForScene();
-                PassTheBombRuntime.SetupForScene();
-                ResidualSunShieldRuntime.SetupForScene();
-                SilenceBellRuntime.SetupForScene();
-                ZhurongRuntime.SetupForScene();
+                // 无关卡的幕布只解绑旧装备。此时每次刷新装备都会经 Main 全场搜索。
+                if (gameplay || SceneRuntimeGate.HasLevelManagerThrottled(scene.name))
+                {
+                    RollCallLedgerRuntime.SetupForScene();
+                    PassTheBombRuntime.SetupForScene();
+                    ResidualSunShieldRuntime.SetupForScene();
+                    SilenceBellRuntime.SetupForScene();
+                    ZhurongRuntime.SetupForScene();
+                }
+                else
+                {
+                    RollCallLedgerRuntime.ResetStaticCaches();
+                    PassTheBombRuntime.ResetStaticCaches();
+                    ResidualSunShieldRuntime.ResetStaticCaches();
+                    SilenceBellRuntime.ResetStaticCaches();
+                    ZhurongRuntime.SetupForScene(refresh: false);
+                }
                 ReloadMetronomeRuntime.ResetStaticCaches();
 
                 // 重置冰霜长矛的命中特效去重表（键是上一张图敌人的 InstanceID，留着没意义）

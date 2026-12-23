@@ -126,7 +126,7 @@ def main():
             member(old_membership["OddParcelRuntimeModule.cs"], "private void SyncCourierOption(bool clearing = false)"),
             "        private void SyncCourierOption(bool clearing = false) { }")
         old_membership["OddParcelRuntimeModule.cs"] = once(old_membership["OddParcelRuntimeModule.cs"],
-            "                    group.Remove(courierOption);", "                    // Prior behavior: helper keeps its member attached.")
+            "            group.Remove(courierOption);", "            // Prior behavior: helper keeps its member attached.")
         code, output = execute("prior-courier-membership", old_membership)
         if code == 0 or "removed selected offer converges to Awen master" not in output or "error CS" in output:
             raise AssertionError("Prior courier membership did not fail at the official selected entry")

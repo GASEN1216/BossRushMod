@@ -90,9 +90,45 @@ internal static class Program
         Check(second.Group.Count == 0 && UnityEngine.Object.SceneScans == 0, "shutdown detaches and no path ever scanned the scene");
         Check(ModBehaviour.Errors.Count == 0, "registration path raised no swallowed exception");
     }
+    private static void RaidRegistration()
+    {
+        var commission = new DangerousPrototypeCommission();
+        commission.OnAwake(new ModBehaviour());
+        var raid = new DangerousPrototypeRuntimeModule();
+        for (int i = 0; i < 24; i++) raid.Poll(1);
+        Check(raid.GroundAttempts == 15, "missing host does not extend the bench placement budget");
+        var first = new GoblinInteractable();
+        first.gameObject.scene.handle = 1;
+        first.gameObject.activeInHierarchy = false;
+        var other = new GoblinInteractable();
+        other.gameObject.scene.handle = 2;
+        DangerousPrototypeCommission.RegisterHost(first);
+        DangerousPrototypeCommission.RegisterHost(other);
+        raid.Poll(1);
+        Check(first.Group.Count == 0 && other.Group.Count == 0, "skip inactive and different-scene raid hosts");
+        first.gameObject.activeInHierarchy = true;
+        raid.Poll(1);
+        Check(first.Group.Count == 1, "late raid host gets option after placement retries ended");
+        var option = (DangerousPrototypeInteractable)first.Group[0];
+        raid.Poll(1);
+        Check(first.Group.Count == 1 && first.Group[0] == option && option.Runtime == raid, "later polls preserve the same entry");
+        var token = raid.BeginDialogue();
+        raid.Leave();
+        Check(token.IsCancellationRequested && !raid.DialogueOpen, "scene exit cancels the old test dialogue");
+        Check(option == null && first.Group.Count == 0, "scene exit detaches and destroys the old raid option");
+        UnityEngine.Object.Destroy(first.gameObject);
+        raid.Poll(2);
+        Check(other.Group.Count == 1, "new area picks its registered host");
+        raid.Leave();
+        commission.OnDestroy();
+        raid.Poll(2);
+        Check(other.Group.Count == 0 && UnityEngine.Object.SceneScans == 0, "no stale host or scene scan after shutdown");
+        Check(ModBehaviour.Errors.Count == 0, "raid registration raised no swallowed exception");
+    }
     private static void Main()
     {
         HostRegistration();
+        RaidRegistration();
         DangerousPrototypeCommissionInteractable option;
         var module = Setup(out option);
         module.Accept(new DangerousPrototypeCommissionInteractable { Owner = module });

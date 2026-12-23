@@ -32,16 +32,20 @@ namespace UnityEngine
     public sealed class GameObject : Object
     {
         public bool activeInHierarchy = true;
+        public Scene scene;
+        public void SetActive(bool value) { activeInHierarchy = value; }
         internal readonly List<Object> Components = new List<Object>();
     }
     public class Component : Object
     {
         public readonly GameObject gameObject = new GameObject();
         public readonly Transform transform = new Transform();
-        public Component() { gameObject.Components.Add(this); }
+        public Component() { gameObject.Components.Add(this); transform.owner = this; }
         public T GetComponent<T>() where T : class { return null; }
+        public T GetComponentInParent<T>() where T : class { return transform.parent?.owner as T; }
     }
-    public sealed class Transform : Object { }
+    public sealed class Transform : Object { public Transform parent; public Component owner; }
+    public struct Scene { public int handle; }
     public struct Vector3 { public Vector3(float x, float y, float z) { } }
     public static class Time { public static float unscaledTime; }
 }
@@ -102,13 +106,37 @@ namespace BossRush
         internal DangerousPrototypeCommission Owner;
         internal bool GroupMember;
     }
+    internal sealed class DangerousPrototypeInteractable : InteractableBase
+    {
+        internal DangerousPrototypeRuntimeModule Runtime;
+        internal bool GroupMember;
+    }
+    internal sealed partial class DangerousPrototypeRuntimeModule
+    {
+        private readonly List<DangerousPrototypeInteractable> entries = new List<DangerousPrototypeInteractable>();
+        private GameObject station;
+        private int entryAttempts, generation;
+        private CancellationTokenSource dialogueCancellation;
+        private bool dialogueOpen;
+        internal int GroundAttempts;
+        internal CancellationToken BeginDialogue()
+        {
+            dialogueOpen = true;
+            dialogueCancellation = new CancellationTokenSource();
+            return dialogueCancellation.Token;
+        }
+        internal bool DialogueOpen { get { return dialogueOpen; } }
+        internal void Poll(int handle) { TryCreateEntries(CharacterMainControl.Main, new Scene { handle = handle }); }
+        internal void Leave() { ClearEntries(); }
+        private void TryCreateStation(CharacterMainControl player, Scene scene) { GroundAttempts++; }
+    }
     internal static class GoblinAffinityConfig { internal const string NPC_ID = "goblin"; }
     internal static class AffinityManager { internal static int Level = 10; internal static int GetLevel(string id) { return Level; } }
     internal static class NPCInteractionGroupHelper
     {
         internal static List<InteractableBase> GetOrCreateGroupList(GoblinInteractable host, string label) { return host.Group; }
         internal static T AddSubInteractable<T>(Transform parent, string name, List<InteractableBase> group, Action<T> setup) where T : InteractableBase, new()
-        { var value = new T(); setup(value); group.Add(value); return value; }
+        { var value = new T(); value.transform.parent = parent; setup(value); group.Add(value); return value; }
     }
     internal static class DialogueActorFactory
     {

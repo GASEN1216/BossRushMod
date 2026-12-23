@@ -1,5 +1,11 @@
 # NPC 交互系统
 
+## 2026-12-22 选择交互菜单时停步（COMPAT）
+
+官方 `CA_Interact` 在按键前就选出整组交互主体。`NPCInteractionGroupHelper.HasInteractionFocus` 按 `MasterInteractableAround` 所在层级判断当前选中了谁，滚动菜单不会换人。交互动作执行期间改认 `InteractingTarget`，动作结束后忽略该字段留下的上次目标。
+
+叮当、羽织和阿稳选中时只更新重力及待机动画，阿稳的扫箱路线和战斗避让仍有优先权。考古学家、天空岛居民等使用 `DuckNpcMovement` 的角色还会停掉官方路径及待回调的请求。菜单移开后按原有跟随、漫步、对话和驻留状态继续活动。`IntegrationThirdReviewFixes` 隔离回归覆盖交互组、子选项和迟到的寻路回调。
+
 ## 2026-10-21 NPC 接回官方战争迷雾（COMPAT / WIRE+）
 
 阿稳、叮当、羽织的 bundle 只有模型和 Standard 材质，既无 FOW hider，也无原版角色显隐组件；换成游戏 shader 并固定 Default 层不会自动获得玩家视野判据。三者在材质 / 层设置完成后装配 [ModEntityFogVisibility.cs](file://Utilities/ModEntityFogVisibility.cs)。捏脸 NPC 在工厂完成外形配置后装配同一绑定，保留原阵营；官方 CharacterModel 对非敌对角色豁免隐藏，因此单调 `Hide()` 不足以让友好模型遵循迷雾。

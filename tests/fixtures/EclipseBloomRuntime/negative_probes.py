@@ -66,7 +66,7 @@ def main():
          "consumed = true;", "consumed = false;",
          "temporary same owner additive loading preserves an already committed encounter"),
         ("additive_callback_cancels_encounter", module,
-         "RefreshLevelOwner();\n            if (active", "Cleanup();\n            RefreshLevelOwner();\n            if (active",
+         "RefreshLevelOwner(context.NoLevelManager);\n            if (active", "Cleanup();\n            RefreshLevelOwner(context.NoLevelManager);\n            if (active",
          "duplicate main and target loaded callbacks preserve the same in-flight raid encounter"),
         ("late_generation_reenters_successor", module,
          "token == generation &&", "",

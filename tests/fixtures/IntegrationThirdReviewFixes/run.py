@@ -53,6 +53,9 @@ def main():
     generated += "public struct DamageInfo {\n" + fields
     generated += member(damage, "public DamageInfo(CharacterMainControl fromCharacter = null)")
     generated += member(damage, "public void AddElementFactor(ElementTypes _type, float _factor)") + "}\n"
+    group_path = ROOT / "Integration/Utils/NPCInteractionGroupHelper.cs"
+    generated += "namespace BossRush.Utils { internal static class NPCInteractionGroupHelper {\n"
+    generated += member(group_path.read_text(encoding="utf-8-sig"), "internal static bool HasInteractionFocus(") + "}}\n"
     # The actual production helper and ownership predicate are included, too.
     visuals_path = ROOT / "Integration/Bonus/SetBonusVisuals.cs"
     visuals = visuals_path.read_text(encoding="utf-8-sig")
@@ -123,7 +126,7 @@ def main():
     response.write_text("\n".join(args), encoding="utf-8-sig")
     (OUT / "source-hashes.txt").write_text("\n".join(
         hashlib.sha256(path.read_bytes()).hexdigest() + "  " + str(path)
-        for path in sources + [visuals_path, bridge_path, combat_bridge_path, boss_runtime_path, boss_path,
+        for path in sources + [group_path, visuals_path, bridge_path, combat_bridge_path, boss_runtime_path, boss_path,
                                pollution_path, components_path, tuning_path,
                                official / "Health.cs", official / "DamageInfo.cs", harmony]), encoding="utf-8")
     result = subprocess.call(["dotnet", str(compiler), "/noconfig", "@" + str(response)], cwd=ROOT)

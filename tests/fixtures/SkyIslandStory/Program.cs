@@ -272,9 +272,13 @@ internal static class Program
         Apply(story, SkyIslandStoryAction.FindRouteChart);
         SavesSystem.IsSaving = true;
         var host = new UnityEngine.GameObject("ModBehaviour");
+        int scans = UnityEngine.Object.SceneScans;
+        Check(SkyIslandStorySaveRecovery.PendingCurrent() == null, "a normal map has no pending island progress");
         SkyIslandStorySaveRecovery.CloseOrRetain(story);
         Check(SkyIslandStorySaveRecovery.IsPending(), "busy official storage hands the pending save to a standalone owner");
         SkyIslandStorySaveRecovery.CloseOrRetain(story);
+        Check(ReferenceEquals(SkyIslandStorySaveRecovery.PendingCurrent(), story.Current)
+            && UnityEngine.Object.SceneScans == scans, "journal and handover resolve the pending story without global scans");
         Check(UnityEngine.Object.FindObjectsOfType<SkyIslandStorySaveRecovery>(true).Length == 1, "repeat handover never creates a second owner");
         UnityEngine.Object.Destroy(host);
         Check(SkyIslandStorySaveRecovery.IsPending(), "recovery owner survives Mod host destruction");

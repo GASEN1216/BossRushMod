@@ -153,7 +153,7 @@ def check_module(errors):
                           "未开开关的玩家不得付出全量预设扫描成本")
         if "_owner.EnsureEnemyPresetsReadyForGameplayCatalogs()" not in prime_body:
             errors.append("[目录时序] 预热必须经 owner 侧的幂等入口，不得自行重扫预设")
-    if not re.search(r"if \(IsBaseScene\(\)\)\s*\{\s*"
+    if not re.search(r"if \(!context\.NoLevelManager && IsBaseScene\(\)\)\s*\{\s*"
                      r"string returningPetId = PetNestCompanionRuntime.ActiveCompanionPetId;\s*"
                      r"if \(!string.IsNullOrEmpty\(returningPetId\)\) _homecomingPetId = returningPetId;\s*"
                      r"PetNestCompanionRuntime.CleanupOnce\(\);\s*PetNestBaseIdleSpawner.CleanupAll\(\);\s*"

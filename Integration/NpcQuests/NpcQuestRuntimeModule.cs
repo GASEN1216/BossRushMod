@@ -535,7 +535,7 @@ namespace BossRush
         private bool BeginDelivery(NpcQuestDef q, Func<bool> collect, out string message)
         {
             message = Later(q.Chain);
-            if (!CanDeliver(q) || !persistence.BeginDelivery(collect)) return false;
+            if (!CanDeliver(q) || !persistence.BeginDelivery(collect, OutsideBase())) return false;
             message = null;
             return true;
         }

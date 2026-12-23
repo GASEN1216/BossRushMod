@@ -947,8 +947,12 @@ def main() -> int:
             "ScanAndInject();",
             'ModBehaviour.DevLog("[BossRush] 场景扫描成功，已注入 BossRush 交互点，停止扫描。");',
         ],
+        "internal bool IsBaseHubBoatInteractable(InteractableBase interactable)": [
+            "GetGameObjectPath(interactable.gameObject);",
+            'path.IndexOf("Boat", StringComparison.OrdinalIgnoreCase)',
+        ],
         "private bool ScanAndInject()": [
-            "GetGameObjectPath(interact.gameObject);",
+            "GetBaseHubBoatCandidates()",
             "owner.TryInjectBaseHubBoatInteractable(boatInteract)",
         ],
         "internal string GetGameObjectPath(GameObject obj)": [

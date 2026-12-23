@@ -30,6 +30,7 @@ def main():
                          + source[start:end] + '\n}}', encoding='utf-8')
     paths = [ROOT / name for name in (
         'Utilities/OfficialQuests/OfficialQuestProjection.cs',
+        'Utilities/OfficialQuests/OfficialQuestGiverLocator.cs', 'Patches/BaseHub/BaseHubBoatPatch.cs',
         'Utilities/OfficialQuests/OfficialQuestBinding.cs',
         'Utilities/OfficialQuests/OfficialQuestComponents.cs',
         'Utilities/OfficialQuests/OfficialQuestItemRules.cs', 'Campaign/CampaignRewardTable.cs',

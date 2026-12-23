@@ -172,13 +172,18 @@ namespace BossRush
         internal void Read(string name, bool readable, out Mesh mesh, out Texture2D texture, string folder = ChunkDir)
         {
             string path = Path.Combine(ModBehaviour.GetModPath(), folder, name + ".brcm");
-            bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "BeastHollow_" + name, out mesh, out texture, readable);
-            if (mesh != null) owned.Add(mesh);
-            if (texture != null) owned.Add(texture);
-            if (!ok) throw new InvalidDataException("地景块格式不对：" + name);
+            Upload(name, CollectibleShowcaseModels.Decode(File.ReadAllBytes(path)), out mesh, out texture, readable);
         }
 
-        internal Material Lit(string name, Texture texture, string glow)
+        internal void Upload(string name, CollectibleShowcaseModels.DecodedModel model, out Mesh mesh, out Texture2D texture, bool readable = false)
+        {
+            if (model == null) throw new InvalidDataException("地景块格式不对：" + name);
+            CollectibleShowcaseModels.Upload(model, "BeastHollow_" + name, out mesh, out texture, readable);
+            if (mesh != null) owned.Add(mesh);
+            if (texture != null) owned.Add(texture);
+        }
+
+        internal Material Lit(string name, Texture texture, string glow, CollectibleShowcaseModels.DecodedModel glowModel = null)
         {
             var material = new Material(shader) { name = "BossRush_BeastHollow_" + name };
             owned.Add(material);
@@ -190,7 +195,8 @@ namespace BossRush
             {
                 Mesh carrier;
                 Texture2D light;
-                Read(glow, false, out carrier, out light);
+                if (glowModel != null) Upload(glow, glowModel, out carrier, out light);
+                else Read(glow, false, out carrier, out light);
                 material.SetTexture("_EmissionMap", light);
                 material.SetColor("_EmissionColor", Color.white * 0.8f);
             }

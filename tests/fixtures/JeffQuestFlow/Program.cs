@@ -353,6 +353,122 @@ internal static class Program
             "recovery does not replay an already finished objective");
         Check(quest.TryComplete() && other.Delivered && Given(500080) == 2, "same quest can be delivered once after recovery");
     }
+    private static void GiverLookupLifecycle()
+    {
+        var id = QuestGiverID.Jeff;
+        var other = (QuestGiverID)5901;
+        QuestGiver found;
+        int scans = 0;
+        bool fail = false;
+        var visible = Array.Empty<QuestGiver>();
+        UnityEngine.Object.GiverQuery = () =>
+        {
+            scans++;
+            if (fail) throw new InvalidOperationException("scene not ready");
+            return visible;
+        };
+        OfficialQuestGiverLocator.ResetStaticCaches();
+        try
+        {
+            for (int i=0; i<12; i++)
+            {
+                Time.unscaledTime += 1;
+                Check(!OfficialQuestGiverLocator.TryFind(id, out found) && found==null, "missing giver stays unavailable");
+                Check(!OfficialQuestGiverLocator.RefreshMarkerFor((int)other), "second consumer shares missing result");
+            }
+            Console.WriteLine("Empty scene: 12 retries, two giver IDs, scans="+scans);
+            Check(scans==1, "one successful scan per scene even when it finds no givers");
+            var late = new GameObject("late").AddComponent<QuestGiver>();
+            late.ID = id;
+            BossRushBaseHubInteractableStartPatch.Postfix(late);
+            Check(OfficialQuestGiverLocator.RefreshMarkerFor((int)id) && late.MarkerRefreshes==1 && scans==1,
+                "late Start immediately supplies the giver and refreshes its marker");
+            UnityEngine.Object.Destroy(late.gameObject);
+            var replacement = new GameObject("replacement").AddComponent<QuestGiver>();
+            replacement.ID = id;
+            BossRushBaseHubInteractableStartPatch.Postfix(replacement);
+            Check(OfficialQuestGiverLocator.TryFind(id, out found) && found==replacement && scans==1,
+                "same-scene replacement is registered without another scan");
+
+            OfficialQuestGiverLocator.NotifySceneChanged();
+            var registered = new GameObject("registered").AddComponent<QuestGiver>();
+            registered.ID = other;
+            BossRushBaseHubInteractableStartPatch.Postfix(registered);
+            Check(OfficialQuestGiverLocator.TryFind(other, out found) && found==registered && scans==1,
+                "already registered giver needs no query in the new scene");
+            Check(!OfficialQuestGiverLocator.TryFind(id, out found) && scans==2, "scene change discards even a still-live previous giver");
+            OfficialQuestGiverLocator.ResetStaticCaches();
+            fail = true;
+            Check(!OfficialQuestGiverLocator.TryFind(other, out found) && scans==3, "reset drops registrations and catches scan failure");
+            fail = false;
+            Check(!OfficialQuestGiverLocator.TryFind(other, out found) && scans==3, "failed scan does not spin in the same frame");
+            visible = new[] {replacement, registered};
+            Time.unscaledTime += 2;
+            Check(OfficialQuestGiverLocator.TryFind(other, out found) && found==registered && scans==4, "retry after a thrown scan finds preexisting givers");
+            Check(OfficialQuestGiverLocator.TryFind(id, out found) && found==replacement && scans==4, "one scan caches every discovered giver");
+            var backup = new GameObject("backup").AddComponent<QuestGiver>();
+            backup.ID = id;
+            BossRushBaseHubInteractableStartPatch.Postfix(backup);
+            Check(OfficialQuestGiverLocator.TryFind(id, out found) && found==replacement, "second live copy does not displace the original");
+            UnityEngine.Object.Destroy(replacement.gameObject);
+            visible = new[] {backup, registered};
+            Time.unscaledTime += 2;
+            Check(OfficialQuestGiverLocator.TryFind(id, out found) && found==backup && scans==5,
+                "destroying the first copy allows one lookup for the surviving duplicate");
+            Time.unscaledTime += 2;
+            Check(OfficialQuestGiverLocator.TryFind(id, out found) && found==backup && scans==5, "recovered giver remains cached");
+        }
+        finally
+        {
+            OfficialQuestGiverLocator.ResetStaticCaches();
+            UnityEngine.Object.GiverQuery = () => Array.Empty<QuestGiver>();
+        }
+    }
+    private static void ManyDefinitionsShareOneSort()
+    {
+        Reset();
+        var other = new OtherClient();
+        int checksOfGoal = 0;
+        for (int i = 0; i < 42; i++)
+        {
+            var binding = other.Binding(590224 + i);
+            bool accepted = i < 8;
+            binding.IsAccepted = () => accepted;
+            binding.Tasks[0].Done = () => { checksOfGoal++; return other.Done; };
+            core.Register(binding);
+        }
+        manager.ActiveSorts = 0;
+        Tick();
+        int initial = manager.ActiveSorts;
+        Check(manager.ActiveQuests.Count == 8, "one pass activates every accepted task");
+        var first = Active(590224);
+        var goal = first.Tasks.Single();
+
+        manager.ActiveSorts = checksOfGoal = 0;
+        Tick();
+        int steady = manager.ActiveSorts, reads = checksOfGoal;
+        manager.ActiveSorts = 0;
+        core.PrepareGiver(new GameObject("giver").AddComponent<QuestGiver>());
+        int prepare = manager.ActiveSorts;
+        other.Done = true;
+        manager.ActiveSorts = 0;
+        core.NotifyProgressChanged(other);
+        int notify = manager.ActiveSorts;
+        Check(goal.Notifications == 1, "same-frame progress refreshes the existing task without waiting for Tick");
+        SavesSystem.CurrentSlot++;
+        manager.ActiveSorts = 0;
+        Tick();
+        int switched = manager.ActiveSorts;
+        Check(first == null && manager.ActiveQuests.Count == 8 && Active(590224).Tasks.Single().Notifications == 0,
+            "slot switch removes the old instances before rebuilding, without replaying notifications");
+        manager.ActiveSorts = 0;
+        core.UnregisterClient(other);
+        int release = manager.ActiveSorts;
+        Check(manager.ActiveQuests.Count == 0, "one client can withdraw all its active quests");
+        Console.WriteLine($"62 definitions, 8 active: initial={initial}, steady={steady}, goal reads={reads}, prepare={prepare}, notify={notify}, switch={switched}, release={release}");
+        Check(initial == 1 && steady == 1 && prepare == 1 && notify == 1 && switched == 1 && release == 1,
+            "one official active-list sort per batch, independent of the number of definitions");
+    }
     private static void SharedOwnership()
     {
         Reset();
@@ -376,5 +492,5 @@ internal static class Program
         core.Dispose(); Check(GameplayDataSettings.QuestCollection.Count==1 && foreign!=null,"cleanup retains foreign template");
         Check(manager.ActiveQuests.Count==0 && manager.HistoryQuests.Count==0,"cleanup removes all owned projections");
     }
-    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); FaultyProjectionKeepsQuestList(); SharedOwnership(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
+    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); GiverLookupLifecycle(); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); FaultyProjectionKeepsQuestList(); SharedOwnership(); ManyDefinitionsShareOneSort(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
 }

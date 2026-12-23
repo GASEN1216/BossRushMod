@@ -34,8 +34,7 @@ namespace BossRush
         private bool carried, dialogueOpen;
         private int generation;
         private float gateDelay, sceneAge, sampleElapsed, labelElapsed, noiseElapsed, destinationExitTime;
-        private float courierScanElapsed;
-        private int courierScans;
+        private float courierRetryElapsed;
         private Vector3 lastPlayerPosition;
         public override string ModuleName { get { return "OddParcel"; } }
 
@@ -116,10 +115,10 @@ namespace BossRush
                 destinationExitTime -= deltaTime;
                 if (destinationExitTime <= 0f) ClearDestination();
             }
-            if (courierOption == null && courierScans < 8 && acceptedOrders < MaxOrders)
+            if (courierOption == null && acceptedOrders < MaxOrders)
             {
-                courierScanElapsed += deltaTime;
-                if (courierScanElapsed >= 3f) { courierScanElapsed = 0f; TryAttachCourier(scene); }
+                courierRetryElapsed += deltaTime;
+                if (courierRetryElapsed >= 3f) { courierRetryElapsed = 0f; TryAttachCourier(scene); }
             }
             labelElapsed += deltaTime;
             if (labelElapsed >= .8f)
@@ -163,10 +162,6 @@ namespace BossRush
             worldRoot = new GameObject("BossRush_OddParcel_Raid");
             SceneManager.MoveGameObjectToScene(worldRoot, scene);
             cancellation = new CancellationTokenSource();
-#if BOSSRUSH_DEV
-            // 录制模式只要玩家身边的发件台，不挂到可能很远的阿稳身上。
-            if (!devDispatchOnly)
-#endif
             TryAttachCourier(scene);
             if (courierOption == null)
             {
@@ -193,26 +188,25 @@ namespace BossRush
 
         private void TryAttachCourier(Scene scene)
         {
-            courierScans++;
-            CourierInteractable[] candidates = UnityEngine.Object.FindObjectsOfType<CourierInteractable>();
-            for (int i = 0; i < candidates.Length; i++)
-            {
-                CourierInteractable candidate = candidates[i];
-                if (candidate == null || candidate.gameObject.scene.handle != scene.handle) continue;
-                List<InteractableBase> group = NPCInteractionGroupHelper.GetOrCreateGroupList(candidate, "[OddParcel]");
-                if (group == null) continue;
-                courierOption = NPCInteractionGroupHelper.AddSubInteractable<OddParcelInteractable>(candidate.transform,
-                    "OddParcelOption", group, option => option.Configure(this, OddParcelAction.Offer, true));
-                if (courierOption != null)
-                {
-                    courierGroup = group;
-                    courierMaster = candidate;
-                    // Helper adds new children immediately; let the shared availability gate own membership.
-                    group.Remove(courierOption);
-                    SyncCourierOption();
-                    return;
-                }
-            }
+#if BOSSRUSH_DEV
+            // 录制模式只要玩家身边的发件台，后续重试也不挂阿稳。
+            if (devDispatchOnly) return;
+#endif
+            // 复用 CourierNpcRuntimeModule 持有的阿稳实例，迟到或替换后也能补挂。
+            GameObject courier = owner != null ? owner.GoblinCourierNpcInstanceForRuntime : null;
+            if (courier == null || !courier.activeInHierarchy || courier.scene.handle != scene.handle) return;
+            CourierInteractable candidate = courier.GetComponent<CourierInteractable>();
+            if (candidate == null) return;
+            List<InteractableBase> group = NPCInteractionGroupHelper.GetOrCreateGroupList(candidate, "[OddParcel]");
+            if (group == null) return;
+            courierOption = NPCInteractionGroupHelper.AddSubInteractable<OddParcelInteractable>(candidate.transform,
+                "OddParcelOption", group, option => option.Configure(this, OddParcelAction.Offer, true));
+            if (courierOption == null) return;
+            courierGroup = group;
+            courierMaster = candidate;
+            // Helper adds new children immediately; let the shared availability gate own membership.
+            group.Remove(courierOption);
+            SyncCourierOption();
         }
 
         private void SyncCourierOption(bool clearing = false)
@@ -548,7 +542,7 @@ namespace BossRush
             if (worldRoot != null) UnityEngine.Object.Destroy(worldRoot);
             worldRoot = dispatch = null; dispatchInteract = null;
             player = null; sceneHandle = -1;
-            sceneAge = courierScanElapsed = 0f; courierScans = 0;
+            sceneAge = courierRetryElapsed = 0f;
 #if BOSSRUSH_DEV
             devDispatchOnly = false;
 #endif
@@ -581,7 +575,6 @@ namespace BossRush
             sceneHandle = scene.handle;
             gateDelay = 0f;
             sceneAge = 2f;
-            courierScans = 8;
             devDispatchOnly = true;
             OpenWorld(scene);
             return dispatch != null ? null : "no_clear_ground";

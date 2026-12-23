@@ -127,7 +127,7 @@ namespace BossRush
 
                 ValidateHomecomingSlot();
                 // 回基地：记下这趟是谁跟着回来的，归巢经验给它
-                if (IsBaseScene())
+                if (!context.NoLevelManager && IsBaseScene())
                 {
                     string returningPetId = PetNestCompanionRuntime.ActiveCompanionPetId;
                     if (!string.IsNullOrEmpty(returningPetId)) _homecomingPetId = returningPetId;

@@ -121,7 +121,7 @@ def validate(root=ROOT):
         check(state in other, module + ": 缺并行模式隔离 " + state)
     check("BeginChallenge" not in source(module) and "AddComponent<EclipseBloomInteractable>" not in source(module),
           "探索花冠不得恢复竞技场花苞交互入口")
-    refresh = require(module, "private bool RefreshLevelOwner()", "EclipseBloomEncounterPlacement.TryGetLevelOwnerScene(out current)",
+    refresh = require(module, "private bool RefreshLevelOwner(bool noLevelManager = false)", "noLevelManager || !EclipseBloomEncounterPlacement.TryGetLevelOwnerScene(out current)",
                       "levelOwner != LevelManager.Instance || levelScene.handle != current.handle", "consumed = false;",
                       "levelOwner = LevelManager.Instance;", "levelScene = current;")
     check(refresh.count("consumed = false;") == 2, "只有退出关卡和更换关卡 owner 可以恢复探索名额")
@@ -138,7 +138,7 @@ def validate(root=ROOT):
                      "UnityEngine.Object.Destroy(created.gameObject);", "boss = created;", "consumed = true;", "Cleanup();")
     ordered(commit, module + " 旧结果不可改新状态", "if (!IsCurrent(token))", "UnityEngine.Object.Destroy(created.gameObject);",
             "return;", "boss = created;", "spawning = false;", "if (created != null)", "consumed = true;")
-    require(module, "public override void OnSceneLoaded(", "RefreshLevelOwner();", "if (active && !IsCurrent(generation)) Cleanup();")
+    require(module, "public override void OnSceneLoaded(", "RefreshLevelOwner(context.NoLevelManager);", "if (active && !IsCurrent(generation)) Cleanup();")
     require(module, "private void Cleanup()", "generation++;", "active = false;", "spawning = false;",
             "controller.StopBattle(false);", "UnityEngine.Object.Destroy(boss.gameObject);", "boss = null;")
     check("consumed = false;" not in body(module, "private void Cleanup()"), "取消已提交遭遇不得返还本次出击名额")
@@ -207,7 +207,7 @@ def validate(root=ROOT):
     ordered(abandon, intro + " 死亡先撤销投影再提交", "abandonPending = true;", "Commit(new EclipseBloomIntroductionData())")
     require(intro, "private void OnSlotChanged()", "data = null;", "openedSlot = -1;", "abandonPending = false;", "RemoveMapMarker();")
     require(intro, "private bool BeforeCollectSaveData()", "if (deliveryActive) return false;", "return !abandonPending;")
-    require(intro, "private void RefreshPlayerDeathSubscription()", "if (playerHealth == next) return;",
+    require(intro, "private void RefreshPlayerDeathSubscription(bool noLevelManager = false)", "if (playerHealth == next) return;",
             "playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);", "playerHealth.OnDeadEvent.AddListener(OnPlayerDied);")
     require(intro, "public override void OnDestroy()", "playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);",
             "projection.UnregisterClient(this);", "persistence.Dispose();")

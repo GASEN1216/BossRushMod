@@ -412,7 +412,8 @@ namespace BossRush
                 return;
             }
 
-            if (isInService && !scriptedOverrideActive)
+            if (!scriptedOverrideActive && (isInService
+                || (!isCompleted && !isBossFight && NPCInteractionGroupHelper.HasInteractionFocus(this))))
             {
                 UpdateMoveAnimation(0f);
                 ApplyGravityOnly();

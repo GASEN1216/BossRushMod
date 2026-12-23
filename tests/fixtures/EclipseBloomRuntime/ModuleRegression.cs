@@ -86,7 +86,11 @@ internal static partial class Program
         for (int frame = 0; frame < 40; frame++) ModuleFrame(module);
         Check(!EclipseBloomRuntimeModule.IsEncounterActive && CharacterRandomPreset.CreateCalls == 0,
             "unreachable exploration ground refuses the spawn before claiming the encounter");
-        SpawnPositionHelper.Reject = false; UntilSpawn(module, 1);
+        SpawnPositionHelper.Reject = false; FieldAdventureRoute.Blocked = true;
+        for (int frame = 0; frame < 40; frame++) ModuleFrame(module);
+        Check(!EclipseBloomRuntimeModule.IsEncounterActive && CharacterRandomPreset.CreateCalls == 0,
+            "ground the player cannot walk to (nav mesh leaking past a wall) refuses the spawn");
+        FieldAdventureRoute.Blocked = false; UntilSpawn(module, 1);
         Check(GameObject.Live<EclipseBloomInteractable>().Length == 0,
             "ordinary exploration naturally spawns without adding an arena altar or interaction");
     }

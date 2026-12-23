@@ -47,7 +47,19 @@ namespace UnityEngine
         public static float Dot(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
     }
     public struct Color { }
-    public class Transform : Object { public Vector3 position; public Vector3 forward = new Vector3(0,0,1); public Quaternion rotation; }
+    public class Transform : Object
+    {
+        public Vector3 position;
+        public Vector3 forward = new Vector3(0,0,1);
+        public Quaternion rotation;
+        public Transform parent;
+        public bool IsChildOf(Transform ancestor)
+        {
+            for (Transform t = this; t != null; t = t.parent)
+                if (t == ancestor) return true;
+            return false;
+        }
+    }
     public struct Quaternion { public static Quaternion LookRotation(Vector3 direction, Vector3 up) { return new Quaternion(); } }
     public class GameObject : Object
     {
@@ -117,12 +129,19 @@ namespace Pathfinding
         }
     }
 }
+public class InteractableBase : MonoBehaviour { public bool interactableGroup; }
+public class CA_Interact : UnityEngine.Object
+{
+    public InteractableBase MasterInteractableAround, InteractingTarget;
+    public bool Running;
+}
 public class Movement { public Vector3 CurrentMoveDirectionXZ; }
 public enum Teams { player, wolf }
 public class CharacterRandomPreset : UnityEngine.Object { public float aiCombatFactor = 1f; }
 public class CharacterMainControl : UnityEngine.Object
 {
     public static CharacterMainControl Main;
+    public CA_Interact interactAction;
     public bool IsMainCharacter = true;
     public Transform transform = new Transform();
     public Vector3 LastMove, LastForce;
@@ -254,6 +273,14 @@ namespace BossRush
 }
 namespace BossRush.Utils
 {
+    internal static class NPCPlayerLookupCache
+    {
+        internal static bool TryGetPlayerCharacter(out CharacterMainControl player)
+        {
+            player = CharacterMainControl.Main;
+            return player != null;
+        }
+    }
     public interface INPCController { }
     public static class NPCHeartBubbleHelper
     {
