@@ -23,7 +23,7 @@
 - **Three arena overlords**: Dragon Descendant, Skyburner Dragon Lord, Phantom Witch.
 - **Five zombie bosses**: Titan, Hunter, Splitter, Shielder, Corruptor (Zombie Mode has a boss wave every five waves).
 - **Expedition map bosses**: Qinglan Archipelago lords and chiefs, Tidegate's Leadline, Last Shift Yard's Chief Escort, and all 16 Moonwatch Vale chiefs (6 major and 10 minor).
-- Qualifying kills outside the catalog are kept too, such as the campaign's Champion's Shadow.
+- Qualifying kills outside the catalog are kept too, such as the three Storm Envoys, the Stormlord and the campaign's Champion's Shadow.
 - Disabling a boss in the filter never removes its record.
 
 ### Kill credit and timing

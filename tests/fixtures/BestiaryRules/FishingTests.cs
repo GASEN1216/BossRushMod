@@ -67,7 +67,7 @@ internal static partial class Program
         Check(BestiaryFishingRules.ChampionUnlocked(true, true), "外溢后、征程打赢过 → 能钓");
         Check(!BestiaryFishingRules.ChampionUnlocked(false, true) && !BestiaryFishingRules.ChampionUnlocked(true, false)
             && !BestiaryFishingRules.ChampionUnlocked(false, false), "缺一样都不行");
-        Check(BestiaryFishingRules.ChampionMapHealth == 40000f, "地图版生命 40000（计划 6.11）");
+        Check(BestiaryFishingRules.ChampionMapHealth == 20000f, "地图版生命 20000（2026-12-22 由 40000 下调，四匣打完）");
         Check(BestiaryFishingRules.ChampionEnrageRadius == 40f, "离钓点 40 m 外暴怒");
         // 征程场地 42 / 38：地图版回位圈同样比暴怒圈小 4 m
         Check(Math.Abs(BestiaryFishingRules.ChampionCalmRadius(40f, 42f, 38f) - 36f) < 1e-4, "回位圈 = 暴怒半径 − 4");

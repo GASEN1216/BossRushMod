@@ -68,7 +68,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 每帧至多试一个候选（花冠原判据）：离玩家在靠近带里、能走到玩家那里，三圈净空各自够数。
+        /// 每帧至多试一个候选（花冠原判据）：离玩家在靠近带里、三圈净空各自够数、玩家真走得到。
         /// relaxed 在一整轮候选都失败后由调用方打开，降一档门槛；连通性仍由实际 A* 图证明。
         /// inBand 报这个候选是不是落在靠近带里（玩家确实在旁边），调用方据此决定一轮后换不换备选圈心。
         /// </summary>
@@ -91,7 +91,8 @@ namespace BossRush
             if (!BossEncounterRules.InApproachBand(site, delta.sqrMagnitude)) return false;
             for (int i = 0; i < site.Rings.Length; i++)
                 if (!RingClear(position, site.Rings[i], relaxed)) return false;
-            return true;
+            // 导航网会铺到空气墙、崖壁外面，连通不等于玩家走得到：最后真算一条路、沿路用玩家碰撞层扫墙。
+            return FieldAdventureRoute.IsWalkable(player, position, true);
         }
 
         private static bool RingClear(Vector3 center, BossEncounterRing ring, bool relaxed)

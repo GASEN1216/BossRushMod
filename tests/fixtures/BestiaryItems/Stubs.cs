@@ -204,4 +204,23 @@ namespace BossRush
             };
         }
     }
+
+    /// <summary>生产 StormBellFormula.Entry() 的替身：配方号与告警原句同生产（StormArmsGuard 核），只用来核注册表的条数、顺序与不重名；永远不可进表。</summary>
+    internal static class StormBellFormula
+    {
+        internal const string FormulaId = "BossRush_StormBell";
+
+        internal static CraftingRecipe Entry()
+        {
+            return new CraftingRecipe
+            {
+                Id = FormulaId,
+                LogPrefix = "[StormArms] ",
+                Build = delegate { return new CraftingFormula { id = FormulaId }; },
+                ListMissingWarning = "官方配方表字段 list 不在了，召岚铃配方未登记",
+                IsAvailable = delegate { return false; },
+                BlueprintTypeId = 0,
+            };
+        }
+    }
 }

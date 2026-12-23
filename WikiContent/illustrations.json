@@ -563,15 +563,15 @@
       "asset": "Assets/Items/dragon_king_helm.png",
       "webSrc": "/images/scenes/sc-dragon-king-helm.webp",
       "maxSize": 256,
-      "zh": "龙王之冕（头盔）",
-      "en": "Dragon King's Crown"
+      "zh": "龙皇之冕（头盔）",
+      "en": "Dragon Lord's Crown"
     },
     "sc-dragon-king-armor": {
       "asset": "Assets/Items/dragon_king_armor.png",
       "webSrc": "/images/scenes/sc-dragon-king-armor.webp",
       "maxSize": 256,
-      "zh": "龙王鳞铠（护甲）",
-      "en": "Dragon King's Scale Mail"
+      "zh": "龙皇鳞铠（护甲）",
+      "en": "Dragon Lord's Scale Mail"
     },
     "sc-dragon-cannon": {
       "asset": "Assets/Items/dragon_king_gun.png",
@@ -705,6 +705,97 @@
       "maxSize": 256,
       "zh": "祝融喷火器",
       "en": "Zhurong Flamethrower"
+    },
+    "sc-envoy-anchor": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_stormenvoy_anchor.png",
+      "webSrc": "/images/scenes/sc-envoy-anchor.webp",
+      "maxSize": 512,
+      "zh": "沉锚",
+      "en": "Sunken Anchor"
+    },
+    "sc-envoy-derail": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_stormenvoy_derail.png",
+      "webSrc": "/images/scenes/sc-envoy-derail.webp",
+      "maxSize": 512,
+      "zh": "脱轨",
+      "en": "Derailed"
+    },
+    "sc-envoy-longsail": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_stormenvoy_longsail.png",
+      "webSrc": "/images/scenes/sc-envoy-longsail.webp",
+      "maxSize": 512,
+      "zh": "长帆",
+      "en": "Longsail"
+    },
+    "sc-stormlord": {
+      "asset": "Assets/ui/Codex/codex_portrait_bossrush_stormlord.png",
+      "webSrc": "/images/scenes/sc-stormlord.webp",
+      "maxSize": 512,
+      "zh": "岚君",
+      "en": "The Stormlord"
+    },
+    "sc-anchor-chain-cannon": {
+      "asset": "Assets/Items/bestiary_item_anchor_chain_cannon.png",
+      "webSrc": "/images/scenes/sc-anchor-chain-cannon.webp",
+      "maxSize": 256,
+      "zh": "锚链炮",
+      "en": "Anchor Chain Cannon"
+    },
+    "sc-spike-repeater": {
+      "asset": "Assets/Items/bestiary_item_spike_repeater.png",
+      "webSrc": "/images/scenes/sc-spike-repeater.webp",
+      "maxSize": 256,
+      "zh": "道钉连弩",
+      "en": "Spike Repeater"
+    },
+    "sc-sailblade": {
+      "asset": "Assets/Items/bestiary_item_sailblade.png",
+      "webSrc": "/images/scenes/sc-sailblade.webp",
+      "maxSize": 256,
+      "zh": "帆刃",
+      "en": "Sailblade"
+    },
+    "sc-moonwatcher": {
+      "asset": "Assets/Items/bestiary_item_moonwatcher.png",
+      "webSrc": "/images/scenes/sc-moonwatcher.webp",
+      "maxSize": 256,
+      "zh": "望月",
+      "en": "Moonwatcher"
+    },
+    "sc-moonsquall-helm": {
+      "asset": "Assets/Items/bestiary_item_moonsquall_helm.png",
+      "webSrc": "/images/scenes/sc-moonsquall-helm.webp",
+      "maxSize": 256,
+      "zh": "月岚盔",
+      "en": "Moonsquall Helm"
+    },
+    "sc-moonsquall-armor": {
+      "asset": "Assets/Items/bestiary_item_moonsquall_armor.png",
+      "webSrc": "/images/scenes/sc-moonsquall-armor.webp",
+      "maxSize": 256,
+      "zh": "月岚甲",
+      "en": "Moonsquall Armor"
+    },
+    "sc-storm-bell": {
+      "asset": "Assets/Items/bestiary_item_storm_bell.png",
+      "webSrc": "/images/scenes/sc-storm-bell.webp",
+      "maxSize": 256,
+      "zh": "召岚铃",
+      "en": "Storm Bell"
+    },
+    "sc-moonfold": {
+      "asset": "Assets/Items/zheyue.png",
+      "webSrc": "/images/scenes/sc-moonfold.webp",
+      "maxSize": 256,
+      "zh": "折月",
+      "en": "Moonfold"
+    },
+    "sc-dragon-spine": {
+      "asset": "Assets/Items/dragon_spine.png",
+      "webSrc": "/images/scenes/sc-dragon-spine.webp",
+      "maxSize": 256,
+      "zh": "一截龙脊",
+      "en": "Length of Dragon Spine"
     },
     "sc-deagle-spin-module": {
       "asset": "Assets/Items/deagle_spin_module.png",
@@ -1752,11 +1843,11 @@
     ],
     "boss__dragon_king": [
       { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["boss_dragonking"] },
-      { "at": 15, "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-dragon-king-armor", "sc-halberd", "sc-dragon-cannon", "sc-flight-totem", "sc-reverse-scale"] }
+      { "at": 16, "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-dragon-king-armor", "sc-halberd", "sc-dragon-cannon", "sc-flight-totem", "sc-reverse-scale"] }
     ],
     "boss__phantom_witch": [
       { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["boss_phantomwitch"] },
-      { "at": 18, "mode": "after-heading", "kind": "icon", "keys": ["sc-phantom-scythe"] }
+      { "at": 20, "mode": "after-heading", "kind": "icon", "keys": ["sc-phantom-scythe"] }
     ],
     "boss__eclipse_bloom": [
       { "at": 2, "mode": "section-end", "kind": "figure", "keys": ["diag-eclipse-bloom"] },
@@ -1944,6 +2035,26 @@
     ],
     "equipment__zhurong_flamethrower": [
       { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-zhurong-flamethrower", "boss_dragonking"] }
+    ],
+    "boss__storm_envoys": [
+      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-envoy-anchor", "sc-envoy-derail", "sc-envoy-longsail"] }
+    ],
+    "boss__stormlord": [
+      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["sc-stormlord"] },
+      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-storm-bell"] }
+    ],
+    "equipment__storm_arms": [
+      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-anchor-chain-cannon"] },
+      { "at": 2, "mode": "section-end", "kind": "icon", "keys": ["sc-spike-repeater"] },
+      { "at": 3, "mode": "section-end", "kind": "icon", "keys": ["sc-sailblade"] },
+      { "at": 4, "mode": "section-end", "kind": "icon", "keys": ["sc-moonwatcher"] }
+    ],
+    "equipment__moonsquall_set": [
+      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-moonsquall-helm", "sc-moonsquall-armor"] }
+    ],
+    "equipment__moonfold": [
+      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-moonfold"] },
+      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-dragon-spine"] }
     ],
     "equipment__deagle_spin_module": [
       { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-deagle-spin-module"] }

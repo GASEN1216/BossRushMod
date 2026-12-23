@@ -163,7 +163,7 @@ ICONS = [
     ("eq-dragon-set", "龙裔套装", "Dragon Set",
      icon("A horned crimson dragon-scale helmet beside a matching scaled breastplate, "
           "crimson and bronze palette.")),
-    ("eq-dragon-king-set", "龙王套装", "Dragon King Set",
+    ("eq-dragon-king-set", "龙皇套装", "Dragon Lord Set",
      icon("A golden horned dragon crown above an ornate gold-trimmed scale cuirass, "
           "molten seams glowing between the scales, crimson and gold palette.")),
     ("eq-flight-totem", "腾云驾雾图腾", "Cloud Soar I",

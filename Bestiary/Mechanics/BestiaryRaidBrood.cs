@@ -55,7 +55,7 @@ namespace BossRush
             return true;
         }
 
-        /// <summary>幼体刷点：本体身边按补手下的散列方向取，吸到可走面并与本体连通；都不行就本体脚下。</summary>
+        /// <summary>幼体刷点：本体身边按补手下的散列方向取，吸到可走面、从本体那里真走得到（不隔墙）；都不行就本体脚下。</summary>
         private bool TryBroodPoint(Vector3 at, out Vector3 position)
         {
             for (int k = 0; k < BestiaryRules.MaxFollowerTries; k++)
@@ -63,7 +63,8 @@ namespace BossRush
                 float dx, dz;
                 BestiaryRules.FollowerOffset(Seed, attempts, k, out dx, out dz);
                 float scale = BestiaryMechanicJudge.BroodSpread / Mathf.Max(0.01f, Mathf.Sqrt(dx * dx + dz * dz));
-                if (SpawnPositionHelper.TryResolveReachableFrom(new Vector3(at.x + dx * scale, at.y, at.z + dz * scale), at, 1.5f, 0f, out position))
+                if (SpawnPositionHelper.TryResolveReachableFrom(new Vector3(at.x + dx * scale, at.y, at.z + dz * scale), at, 1.5f, 0f, out position)
+                    && FieldAdventureRoute.IsWalkable(at, position))
                     return true;
                 unreachable++;
             }

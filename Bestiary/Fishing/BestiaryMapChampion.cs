@@ -5,9 +5,9 @@
 //   SandstormChampionBoss.SpawnAsync(owner, 水边落点, isCurrent, false, 钓点所在子场景, 钓点坐标, 40 m)。
 //   后三个参数是工厂与控制器为地图版加的：角色建在钓点子场景，存活判定看这个子场景还在不在（在农场镇里换子场景不提前收场），
 //   场地圆心是钓点、离钓点超过 40 m 就暴怒；工厂不备星阙（控制器没有奖励可插，专属掉落交给 6.11 的统一结算）。征程不传这三个参数，行为不变。
-// isCurrent 绑这一趟的关卡与钓点子场景；工厂返回后把生命重设成 40000（计划 6.11 表；覆盖工厂的 5000），
+// isCurrent 绑这一趟的关卡与钓点子场景；工厂返回后把生命重设成 20000（2026-12-22 由 40000 下调，四匣打完；覆盖工厂的 5000），
 //   再标成地图版 Boss（P10 BestiaryMapBossLoot.MarkMapVersion）：倒下时官方 OnDead 前缀那一行做统一结算——当天没发过才掷星阙、
-//   真放进尸体箱才记当天发过，没出给 3 个岚晶；岚潮后技能 ×2（加强表的生命就是 40000，重设一次不变）。
+//   真放进尸体箱才记当天发过，没出给 3 个岚晶；岚潮后技能 ×2（加强表的生命就是 20000，重设一次不变）。
 // 击杀：和百兽志家族同一口径（只认凶手是主角或伙伴），由 BestiaryLedger.CollectKill 经 KillIdOf 认出这只，记一次「目录外 Boss 击杀」
 //   （稳定 Boss id BossId，不写征程任何存档、不上报征程目标）；鸭皇图鉴那一次由控制器自己的 OnBossDead 记（实例去重）。
 // 每帧只读一次 Health.IsDead（不订死亡事件），倒下记读数、放手。
@@ -140,7 +140,7 @@ namespace BossRush
                 if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(x, y, z), player, 3f, lift, out resolved)) continue;
                 Vector3 gap = resolved - player;
                 gap.y = 0f;
-                if (gap.sqrMagnitude < minimum) continue;
+                if (gap.sqrMagnitude < minimum || !FieldAdventureRoute.IsWalkable(player, resolved)) continue;
                 position = resolved;
                 return true;
             }

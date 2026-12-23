@@ -186,6 +186,9 @@ namespace BossRush
         internal Func<string> ManifestExtra { get; set; }
 
         // ---------------- 每帧 ----------------
+        /// <summary>每推进一步叫一次，给时刻表和车头原来的位置（岚使「脱轨」站在股道上会被撞趴）。谁订谁退。</summary>
+        internal static event Action<LastShiftTimetable, double> Rolled;
+
         /// <summary>推进班次并落到场景；返回 true 表示玩家被车撞死（会话停止本帧其余推进）。</summary>
         internal bool Tick(CharacterMainControl player, float advance)
         {
@@ -195,6 +198,7 @@ namespace BossRush
             float ground = p.y;
             double oldLead = timetable.Tick(advance, px, pz);
             TickTutorialNotes(px, pz);
+            if (Rolled != null) Rolled(timetable, oldLead);
             if (timetable.Training && !timetable.CartHit && timetable.FrontHit(oldLead, LastShiftTimetable.CartX, LastShiftTimetable.CartZ, 0))
             {
                 timetable.MarkCartHit();

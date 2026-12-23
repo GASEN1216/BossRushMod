@@ -28,7 +28,7 @@ namespace BossRush
     internal sealed class BestiaryCritterRuntime
     {
         internal const string LogPrefix = "[Bestiary][Critter] ";
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), TintId = Shader.PropertyToID("_Tint");
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), MaskTintId = Shader.PropertyToID("_MaskTint");
         /// <summary>金色版的主颜色倍率（鎏金，计划 6.13 色板）。</summary>
         internal static readonly Color GildTint = new Color(1f, 0.78f, 0.34f, 1f);
         private const float GroundProbe = 4f, WallProbe = 1.2f;
@@ -332,7 +332,7 @@ namespace BossRush
             Renderer r = body.GetChild(0).GetComponent<Renderer>();
             Material m = r != null ? r.sharedMaterial : null;
             if (m == null) return;
-            int id = m.HasProperty(BaseColorId) ? BaseColorId : m.HasProperty(ColorId) ? ColorId : m.HasProperty(TintId) ? TintId : ColorId;
+            int id = m.HasProperty(BaseColorId) ? BaseColorId : m.HasProperty(ColorId) ? ColorId : MaskTintId;
             Color baseColor = m.HasProperty(id) ? m.GetColor(id) : Color.white;
             r.GetPropertyBlock(block);
             block.SetColor(id, new Color(baseColor.r * GildTint.r, baseColor.g * GildTint.g, baseColor.b * GildTint.b, baseColor.a));

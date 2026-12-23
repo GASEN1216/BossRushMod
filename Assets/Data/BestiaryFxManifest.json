@@ -924,6 +924,30 @@
       ]
     },
     {
+      "id": "storm_cluster_glow",
+      "owner": "P6",
+      "status": "review",
+      "code": "BestiaryFxClusterGlow",
+      "tier": "minion",
+      "particles": 0,
+      "lights": 1,
+      "sound": [],
+      "layers": {
+        "形": "晶簇实物自己就是形（StormSurgeCluster 的网格），这里只补光，不画圈、不画柱",
+        "质": "没有粒子",
+        "光": "一盏不投影的暖琥珀点光（强度 2.2、半径 5 米、离地 1.3 米），3.6 秒一次的慢呼吸，夜里和雨天看得见在哪",
+        "声": "常驻层不出声"
+      },
+      "phases": {
+        "起": 0.8,
+        "承": "常驻，晶簇在就亮着",
+        "收": 0.8
+      },
+      "todo": [
+        "敲碎时跟着晶体下沉一起暗掉"
+      ]
+    },
+    {
       "id": "gait_charge",
       "for": "gait:charge",
       "owner": "P5",

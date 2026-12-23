@@ -13,7 +13,7 @@
 //   p10_kill:<id>:<first|again> 主角一下打倒它：读统一结算的结论、尸体箱里的专属物、地上的岚晶、每日上限记录与「打倒过龙裔」。
 //                              first：当天第一次给专属（女巫 50%，没出则 3 个岚晶、不记）；again：当天第二次只给常规战利品 + 3 个岚晶。
 //   p10_twin:<id>              同一只 Boss 走随机事件那条路（不发地图版请求）生成：没有标记、没加强、倒下不进统一结算、不动每日上限。
-//   p10_garrison:<秒>          潮闸镇：把主角放到沙首守备点 25–75 m 带里，等它刷出，读回沙首按加强表、守备队员按官方杂兵公式加强并读回。
+//   p10_garrison:<秒>          潮闸镇：把主角放到沙首守备点 25–75 m 带里，等它刷出，读回沙首登记进了岚化首领候选、没沾岚染的守备队员一只都没被加强。
 //   p10_restore                撤掉强制在家，把百兽志统计按 p10_home 记的快照整份换回、写进存档缓存并读回核对。
 // 写入纪律（tests/F3AutotestOrchestratorGuard.py 的 MUST_GATE）：p10_home、p10_spawn、p10_kill、p10_twin、p10_garrison、p10_restore
 // 第一句过 AutotestWriteAllowed。证明的只是「这一趟、这台机器上」的行为；手感与画面照旧人看。
@@ -236,13 +236,13 @@ namespace BossRush
             // 技能 ×2：经生产的 Apply 造三下伤害（只改这份 DamageInfo，不打到人）。
             float skill, weapon, effect;
             BestiaryP10ProbeSkill(boss, player, out skill, out weapon, out effect);
-            float expected = BestiaryP10SkillProbe * MapBossRules.SkillHitMultiplier(BestiaryP10SkillProbe, 0f, false);
+            float expected = BestiaryP10SkillProbe * MapBossRules.SkillHitMultiplier(BestiaryP10SkillProbe, 0f, false, MapBossRules.SkillCapFor(id));
             bool skillOk = StormSurgeMapBuff.DevSkillArmedFor(boss) && Mathf.Abs(skill - expected) <= 0.01f
                 && Mathf.Abs(weapon - BestiaryP10SkillProbe) <= 0.001f && Mathf.Abs(effect - BestiaryP10SkillProbe) <= 0.001f;
             record.Assertions.Add(AutotestBool(label + ":skill", skillOk, !StormSurgeMapBuff.DevSkillArmedFor(boss) ? "skill_not_armed" : "skill_factor_differs",
                 "probe=" + BestiaryP10SkillProbe.ToString("F0", CultureInfo.InvariantCulture) + ",skill=" + skill.ToString("F2", CultureInfo.InvariantCulture)
                 + ",expected=" + expected.ToString("F2", CultureInfo.InvariantCulture) + ",weapon=" + weapon.ToString("F2", CultureInfo.InvariantCulture)
-                + ",effect=" + effect.ToString("F2", CultureInfo.InvariantCulture) + ",insurance_cap=" + StormSurgeRules.InsuranceCap.ToString("F0", CultureInfo.InvariantCulture)));
+                + ",effect=" + effect.ToString("F2", CultureInfo.InvariantCulture) + ",insurance_cap=" + MapBossRules.SkillCapFor(id).ToString("F0", CultureInfo.InvariantCulture)));
 
             // 图钉挪到它身上；竞技场掉落登记（bossSpawnTimes）里没有它。
             BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
@@ -600,37 +600,22 @@ namespace BossRush
             if (boss == null) { AutotestFail(record, label, ShouldAbort() ? DescribeAbortReason() : "tidegate_boss_not_spawned", null, true); yield break; }
             yield return WaitAutotestReal(1f);
 
-            // 读回：沙首按加强表；守备队员按官方杂兵公式，而且现在的生命仍是写进去的那个数（没被别处改回）。
+            // 读回：沙首报进了岚化首领候选（没被挑中就照平时的数）；守备队员只有岚眼附近沾上岚染的才动过。
             var members = new HashSet<CharacterMainControl>();
             foreach (TidegateEnemies.DevEnemyInfo info in enemies.DevEnemies())
                 if (info != null && info.Character != null) members.Add(info.Character);
-            StormSurgeMapBuff.DevMapBuffRecord headRecord = null;
-            int grunts = 0, gruntsOk = 0, drifted = 0;
-            var lines = new List<string>();
-            foreach (StormSurgeMapBuff.DevMapBuffRecord r in StormSurgeMapBuff.DevRecords)
-            {
-                if (r == null || r.Character == null || !members.Contains(r.Character)) continue;
-                float now = StormSurgeBuff.BaseValueOf(r.Character, StormSurgeBuff.StatHealth);
-                if (r.Boss && r.Character == boss) headRecord = r;
-                else if (!r.Boss)
-                {
-                    grunts++;
-                    if (r.Ok) gruntsOk++;
-                    if (Mathf.Abs(now - r.Health) > BestiaryP10Tolerance * Mathf.Max(1f, r.Health)) drifted++;
-                }
-                if (lines.Count < 12) lines.Add((r.BossId ?? "grunt") + ":" + r.Ok + ":" + r.Health.ToString("F0", CultureInfo.InvariantCulture) + "->" + now.ToString("F0", CultureInfo.InvariantCulture));
-            }
-            float headNow = StormSurgeBuff.BaseValueOf(boss, StormSurgeBuff.StatHealth);
-            float headTarget = headRecord != null ? MapBossRules.TargetLife(MapBossIds.TidegateHead, headRecord.Before, StormSurgeTuning.LifeFactor) : -1f;
-            bool headOk = headRecord != null && headRecord.Ok && string.Equals(headRecord.BossId, MapBossIds.TidegateHead, StringComparison.Ordinal)
-                && Mathf.Abs(headNow - headTarget) <= BestiaryP10Tolerance * Mathf.Max(1f, headTarget) && StormSurgeMapBuff.DevSkillArmedFor(boss);
-            string metrics = "head_before=" + (headRecord != null ? headRecord.Before.ToString("F0", CultureInfo.InvariantCulture) : "-")
-                + ",head_target=" + headTarget.ToString("F0", CultureInfo.InvariantCulture) + ",head_now=" + headNow.ToString("F0", CultureInfo.InvariantCulture)
-                + ",grunts=" + grunts + ",grunts_ok=" + gruntsOk + ",drifted=" + drifted + ",pending=" + StormSurgeMapBuff.DevPendingCount
-                + ",records=" + string.Join(";", lines.ToArray());
-            record.Assertions.Add(AutotestBool(label + ":head", headOk, headRecord == null ? "head_not_buffed" : "head_life_differs_from_table", metrics));
-            record.Assertions.Add(AutotestBool(label + ":garrison", grunts > 0 && gruntsOk == grunts && drifted == 0,
-                grunts == 0 ? "no_garrison_buff_record" : drifted > 0 ? "garrison_life_changed_back" : "garrison_buff_failed", metrics));
+            BestiaryRaid raid = BestiaryRuntimeModule.Current != null ? BestiaryRuntimeModule.Current.Raid : null;
+            StormSurgeField field = raid != null ? raid.StormField : null;
+            int tainted = 0, stray = 0;
+            foreach (CharacterMainControl c in members) if (field != null && field.IsTainted(c)) tainted++;
+            foreach (StormSurgeBuff.DevBuffRecord r in StormSurgeBuff.DevRecords)
+                if (r.Character != null && members.Contains(r.Character) && (field == null || !field.IsTainted(r.Character))) stray++;
+            string metrics = "members=" + members.Count + ",tainted=" + tainted + ",stray=" + stray
+                + ",head_now=" + StormSurgeBuff.BaseValueOf(boss, StormSurgeBuff.StatHealth).ToString("F0", CultureInfo.InvariantCulture)
+                + (field != null ? field.Summary() : ",field=none");
+            record.Assertions.Add(AutotestBool(label + ":head", StormSurgeMapBuff.IsModHead(boss), "head_not_registered", metrics));
+            record.Assertions.Add(AutotestBool(label + ":garrison", members.Count > 0 && stray == 0,
+                members.Count == 0 ? "no_garrison" : "garrison_buffed_outside_eye", metrics));
         }
 
         private static TidegateEnemies.DevEnemyInfo BestiaryP10TidegateHead(TidegateEnemies enemies)

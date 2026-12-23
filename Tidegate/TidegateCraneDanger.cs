@@ -44,6 +44,8 @@ namespace BossRush
     {
         private const string HookOwner = "Visual/VIS_props/PROP_dockCrane_-44_37";
         private const float CargoHeight = 0.73f, HookBottom = 4.62f;
+        /// <summary>货落地那一下，落在哪（岚使「沉锚」在这底下会被砸趴）。谁订谁退。</summary>
+        internal static event Action<Vector3> CargoLanded;
         private readonly Action<string, bool> announce;
         private readonly TidegateTide tide;
         private GameObject root, load;
@@ -137,6 +139,7 @@ namespace BossRush
             else if (previous < TidegateCraneCycle.Idle + 2f && cycle.Elapsed >= TidegateCraneCycle.Idle + 2f) Ring();
             if (previous > cycle.Elapsed) warned = false;
             Pose();
+            if (impact && CargoLanded != null) CargoLanded(center);
             return impact && TidegateCraneCycle.UnderLoad(local.x, local.y, local.z);
         }
 

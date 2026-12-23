@@ -8,11 +8,11 @@ The Dragon Set, **better in every way**. Dropped by Skyburner Dragon Lord. Same 
 
 <div class="brs-gallery">
 
-![Dragon King's Crown](/images/scenes/sc-dragon-king-helm.webp)
-*Dragon King's Crown*
+![Dragon Lord's Crown](/images/scenes/sc-dragon-king-helm.webp)
+*Dragon Lord's Crown*
 
-![Dragon King's Scale Mail](/images/scenes/sc-dragon-king-armor.webp)
-*Dragon King's Scale Mail*
+![Dragon Lord's Scale Mail](/images/scenes/sc-dragon-king-armor.webp)
+*Dragon Lord's Scale Mail*
 
 </div>
 

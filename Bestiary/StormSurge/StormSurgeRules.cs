@@ -1,13 +1,13 @@
 // ============================================================================
-// StormSurgeRules.cs - 岚潮外溢（P6）的纯判据：翻转、岚染比例与数值、官方杂兵 / 官方 Boss 加强、单次扣扳机保险、岚染词条、风痕
+// StormSurgeRules.cs - 岚潮外溢的纯判据：翻转、岚眼、岚染数值、沾岚染的原版敌人、岚化首领、单次扣扳机保险、岚染词条、风痕
 // ============================================================================
-// 计划 6.1（Q1、Q2、Q25、Q27–Q33、Q41）。全部是纯函数，不碰 UnityEngine：回归 BestiaryRules 夹具直接编译本文件逐条核对。
-// 运行时三处落点各自只调这里：
+// 计划 6.1；2026-12-22 重新设计（原来的敌人照旧，岚潮只占几处地方）。全部是纯函数，不碰 UnityEngine：回归 BestiaryRules 夹具直接编译本文件逐条核对。
+// 运行时的落点各自只调这里：
 //   翻转      StormSurgeRuntime.OnCharacterDead（官方 CharacterMainControl.OnDead 前缀转进来）→ JudgeFlip → BestiaryLedger.TryFlipWorldStage
-//   岚染      BestiaryRaid.Spawn → StormSurgeVariants.Tune / OnCreated（比例、生命、伤害、经验、保险、词条）
-//   官方加强  StormSurgeBuff（新开的写入点：CharacterSpawnerRoot.AddCreatedCharacter 后置）→ GruntBuff；官方 Boss 由 P10 调 BossBuff
-// 「岚潮生命系数」只有 StormSurgeTuning.LifeFactor 一个数，只乘最后得出的生命（五处：岚染各槽、杂兵公式最后的专家系数、巢穴主岚化 ×3、官方 Boss ×14、
-//   6.11 本 Mod Boss 表），不改门槛与保底（改门槛会让 m 跳档）。翻转前的巢穴主不乘。
+//   岚眼等    StormSurgeField（EyeCount、IsEye、BossDue）
+//   岚染      BestiaryRaid.Spawn → StormSurgeVariants.Roll / TuneClone / OnCreated（生命、伤害、经验、保险、词条）
+//   沾岚染、岚化首领  StormSurgeBuff.TryBuffGrunt / TryBuffHead（GruntBuff、BossBuff）
+// 「岚潮生命系数」只有 StormSurgeTuning.LifeFactor 一个数，只乘最后得出的生命，不改门槛与保底（改门槛会让 m 跳档）。翻转前的巢穴主不乘。
 // 岚染词条池（雷爆遗骸 / 风刃 / 导电护壳 / 疾风步 / 招雷）是百兽志自己的招式表，不进共享变异系统（AGENTS.md §4.11）。
 // ============================================================================
 
@@ -16,7 +16,7 @@ using System;
 namespace BossRush
 {
     /// <summary>岚潮整体只留的一个旋钮（计划 6.1「岚潮生命系数」）。不进 ModConfig：实机读击杀秒数后由开发者改这一个数。
-    /// 玩家侧另有一个只管原版七张图官方敌人的旋钮（StormSurgeStrengthConfig，经 StormSurgeRules.Blend 收回加强）。</summary>
+    /// 玩家侧的旋钮是「岚潮强度」（StormSurgeStrengthConfig，经 StormSurgeRules.Blend / Toward 收回）。</summary>
     internal static class StormSurgeTuning
     {
         /// <summary>现在的数对应参考玩家重铸到一半、专家模式的击杀秒数；整体偏离一成以上再按比例调。</summary>
@@ -41,20 +41,20 @@ namespace BossRush
         NotPlayerSide,
     }
 
-    /// <summary>官方杂兵门槛公式的结果（计划 6.1 Q27）。</summary>
+    /// <summary>沾岚染的原版敌人按门槛公式算出来的结果。</summary>
     internal struct StormGruntBuff
     {
         internal int M;
         internal bool Floored;
-        /// <summary>最终生命（含专家系数与生命系数）；HealthFactor = 最终生命 ÷ 原生命。</summary>
+        /// <summary>最终生命（含生命系数）；HealthFactor = 最终生命 ÷ 原生命。</summary>
         internal float Health, HealthFactor;
         /// <summary>乘在枪与近战两个伤害倍率上的系数（m ≤ 1 为 1，封顶 1.3）。</summary>
         internal float DamageFactor;
-        /// <summary>经验系数（只按公式那一步，不跟着 ×2；不低于 1）。</summary>
+        /// <summary>经验系数（不低于 1）。</summary>
         internal float ExpFactor;
     }
 
-    /// <summary>官方 Boss 的加强结果（计划 6.1 Q31、Q33）。</summary>
+    /// <summary>岚化首领的加强结果。</summary>
     internal struct StormBossBuff
     {
         internal float Health;
@@ -109,11 +109,11 @@ namespace BossRush
             return StormFlipVerdict.Flip;
         }
 
-        // ---------------- 加强认哪些图 ----------------
+        // ---------------- 官方出击图名单 ----------------
 
         /// <summary>
-        /// 官方杂兵与官方 Boss 的加强只在这七张图（按主场景认，11-30 离线扫官方关卡配置）：零号区、仓库区、农场镇、J-Lab、37 号、迷宫、风暴区。
-        /// 挑战图、区域 Z、裂谷、囚禁之所、Level_Desert_Main 不加强。本 Mod 图的守备队与 Boss 按 6.11，不走这张单。
+        /// 七张官方出击图（按主场景认，11-30 离线扫官方关卡配置）：零号区、仓库区、农场镇、J-Lab、37 号、迷宫、风暴区。
+        /// 挑战图、区域 Z、裂谷、囚禁之所、Level_Desert_Main 不算。险境档位与护士铃按这张单认官方图。
         /// </summary>
         internal static readonly string[] BuffMainScenes =
         {
@@ -127,12 +127,6 @@ namespace BossRush
             for (int i = 0; i < BuffMainScenes.Length; i++)
                 if (string.Equals(BuffMainScenes[i], mainScene, StringComparison.Ordinal)) return true;
             return false;
-        }
-
-        /// <summary>写入点的总门：世界已翻转（按开图快照）、正常出击、主场景在白名单里。</summary>
-        internal static bool ShouldBuff(bool afterFlip, bool normalRaid, string mainScene)
-        {
-            return afterFlip && normalRaid && IsBuffScene(mainScene);
         }
 
         // ---------------- 同时在场与掉落预算（数据表 ambient.surgeAliveBonus / surgeLootBudget） ----------------
@@ -157,7 +151,7 @@ namespace BossRush
         /// <summary>数据表允许的范围（守卫 StormSurgeGuard 也照这三段核 JSON）：晴、多云约三成，雨雪约五成，暴风全是岚染。</summary>
         internal const float ClearMin = 0.2f, ClearMax = 0.4f, WetMin = 0.4f, WetMax = 0.6f;
 
-        /// <summary>按官方天气取岚染的概率；读不到天气（Any）按晴。</summary>
+        /// <summary>按官方天气取这一趟几成的窝被岚潮占住；读不到天气（Any）按晴。</summary>
         internal static float StormChance(BestiaryWeather weather, BestiaryStormRatios ratios)
         {
             if (ratios == null) return 0f;
@@ -169,17 +163,50 @@ namespace BossRush
             }
         }
 
+        // ---------------- 岚眼（2026-12-22 重新设计：岚潮只占几处地方，别处照旧） ----------------
+
+        /// <summary>离岚眼中心多远以内的原版敌人与 Mod 图守备队员也沾上岚染（水平，米）。</summary>
+        internal const float EyeRadius = 40f;
+        /// <summary>每处岚眼长几簇岚晶；一簇敲下来几颗岚晶、几份本地岚染材料。</summary>
+        internal const int ClustersPerEye = 2, ClusterCrystals = 3, ClusterMaterials = 1;
+
         /// <summary>
-        /// 这一只是不是岚染：翻转前恒否；巢穴主翻转后全部岚化；其余按天气概率掷（roll ∈ [0,1)）。
-        /// 精英的手下跟着领队（调用方传 leaderStorm）；分裂、召唤、蛋孵出来的不另掷（调用方传 brood = true，恒否）。
-        /// 世界事件专属家族（赤月夜九种团、斥候无人机，P8 的 Event 槽位）恒否：名册 1.4、计划 6.9「不出岚染变种」。
+        /// 这一趟几处窝是岚眼：开图那一刻的天气比例（数据表 stormVariant）× 窝数四舍五入，至少一处、不超过窝数。
+        /// 晴、多云约一处，雨雪约一半，暴风天全是。没有窝或没有比例（翻转前调用方传 0）时一处都没有。
         /// </summary>
-        internal static bool IsStorm(bool afterFlip, BestiarySlot slot, bool brood, bool hasLeader, bool leaderStorm, float chance, float roll)
+        internal static int EyeCount(float share, int nests)
+        {
+            if (nests <= 0 || !(share > 0f)) return 0;
+            int n = (int)Math.Floor(share * nests + 0.5f);
+            return Math.Max(1, Math.Min(nests, n));
+        }
+
+        /// <summary>第 nest 处窝是不是岚眼：按种子散列给每处窝排名，前 count 名是（同一趟固定，每趟不同）。</summary>
+        internal static bool IsEye(int nest, int nests, int count, int seed)
+        {
+            if (nest < 0 || nest >= nests || count <= 0) return false;
+            uint mine = BestiaryRules.Mix(seed ^ 0x3C6EF372, nest);
+            int ahead = 0;
+            for (int i = 0; i < nests; i++)
+            {
+                if (i == nest) continue;
+                uint other = BestiaryRules.Mix(seed ^ 0x3C6EF372, i);
+                if (other < mine || (other == mine && i < nest)) ahead++;
+            }
+            return ahead < count;
+        }
+
+        /// <summary>
+        /// 这一只是不是岚染：翻转前恒否；巢穴主翻转后全部岚化；精英的手下跟着领队（调用方传 leaderStorm）；
+        /// 窝里出来的看这处窝是不是岚眼；不在窝里的（兽潮、诱饵引来的）只在暴风天是。
+        /// 分裂、召唤、蛋孵出来的不另算（调用方传 brood = true，恒否）；世界事件专属家族（赤月夜九种团、斥候无人机、风痕）恒否：名册 1.4、计划 6.9。
+        /// </summary>
+        internal static bool IsStorm(bool afterFlip, BestiarySlot slot, bool brood, bool hasLeader, bool leaderStorm, bool nest, bool eye, BestiaryWeather weather)
         {
             if (!afterFlip || brood || slot == BestiarySlot.Event) return false;
             if (slot == BestiarySlot.Lair) return true;
             if (hasLeader) return leaderStorm;
-            return roll < chance;
+            return nest ? eye : weather == BestiaryWeather.Storm;
         }
 
         /// <summary>murmur 散列 → [0,1) 的掷点（与 BestiaryRules.Mix 同一来源，同一趟同一次尝试结果固定）。</summary>
@@ -190,16 +217,18 @@ namespace BossRush
 
         // ---------------- 岚染数值（Q28、Q29） ----------------
 
-        /// <summary>岚染普通家族的生命（参考玩家重铸到一半：官方档约 3 秒、本 Mod 档约 2 秒一只）。</summary>
-        internal const float StormCommonHealth = 900f;
+        /// <summary>岚染普通家族的生命（2026-12-22 由 900 降到 500：本 Mod 的枪约 2 秒一只，原版好枪约 5 秒）。</summary>
+        internal const float StormCommonHealth = 500f;
+        /// <summary>岚染至少是本体几倍的生命：本体自己就厚的家族（精英、风暴区的大个子）染上以后也得更厚。</summary>
+        internal const float StormNativeFloor = 2f;
         /// <summary>伤害倍率取风暴区基准的两倍（1.1 × 2），各槽位相同；只管枪和近战，专属招式仍按受害者生命上限比例算。</summary>
         internal const float StormDamage = 2.2f;
         /// <summary>岚染克隆的弹药品质固定成 2 档（普通弹，穿甲 +1）。</summary>
         internal const int StormBulletQuality = 2;
-        /// <summary>经验：按「被抬到岚染生命的杂兵」算，生命涨的倍数（扣掉专家模式的 ×2 与生命系数）× 0.73，不低于原值。</summary>
-        internal const float StormExpRate = 0.73f;
+        /// <summary>经验：生命涨的倍数 ÷ 2 × 0.73，不低于原值。</summary>
+        internal const float StormExpRate = 0.73f, StormExpDivisor = 2f;
 
-        /// <summary>各槽位相对倍率：夜行、天气 ×1.1（990），稀有 ×0.8（720，会逃），精英 ×2（1800）。巢穴主岚化走 BestiaryLairRules.HealthOf。</summary>
+        /// <summary>各槽位相对倍率：夜行、天气 ×1.1（550），稀有 ×0.8（400，会逃），精英 ×2（1000）。巢穴主岚化走 BestiaryLairRules.HealthOf。</summary>
         internal static float StormSlotFactor(BestiarySlot slot)
         {
             switch (slot)
@@ -212,38 +241,32 @@ namespace BossRush
             }
         }
 
-        /// <summary>岚染变种的生命（官方难度系数之前的数，乘生命系数）。精英的手下按普通家族（900）。</summary>
-        internal static float StormHealth(BestiarySlot slot, float lifeFactor)
+        /// <summary>岚染变种的生命（官方难度系数之前的数，乘生命系数），不低于本体克隆生命的 StormNativeFloor 倍。精英的手下按普通家族。</summary>
+        internal static float StormHealth(BestiarySlot slot, float nativeHealth, float lifeFactor)
         {
-            return StormCommonHealth * StormSlotFactor(slot) * Factor(lifeFactor);
+            float table = StormCommonHealth * StormSlotFactor(slot) * Factor(lifeFactor);
+            return nativeHealth > 0f ? Math.Max(table, nativeHealth * StormNativeFloor) : table;
         }
 
         /// <summary>岚染的经验系数：nativeHealth 是本体克隆（BestiaryActors.Tune 之后）的生命。</summary>
         internal static float StormExpFactor(float stormHealth, float nativeHealth, float lifeFactor)
         {
             if (!(nativeHealth > 0f) || !(stormHealth > 0f)) return 1f;
-            float growth = stormHealth / Factor(lifeFactor) / (GruntExpert * nativeHealth);
+            float growth = stormHealth / Factor(lifeFactor) / (StormExpDivisor * nativeHealth);
             return Math.Max(1f, growth * StormExpRate);
         }
 
-        // ---------------- 官方杂兵与百兽志本体（Q27） ----------------
+        // ---------------- 沾上岚染的原版敌人与 Mod 图守备队员（只有岚眼附近的） ----------------
 
-        internal const float GruntThreshold = 250f, GruntFloor = 225f, GruntExpert = 2f;
-        /// <summary>
-        /// 原版七张图的官方杂兵不乘专家模式的 ×2，按泰拉经典模式（2026-12-20 owner 转玩家反馈「零号区绿皮鸭硬吃 20 发」后拍板）：
-        /// 225–308 血，约是岚染普通家族 900 的三成，伤害与经验照旧。百兽志本体与 Mod 图守备队仍用 GruntExpert。
-        /// </summary>
-        internal const float OfficialGruntExpert = 1f;
+        internal const float GruntThreshold = 250f, GruntFloor = 225f;
         internal const float GruntHealthPerM = 1.1f, GruntDamagePerM = 0.9f, GruntDamageCap = 1.3f, GruntExpPerM = 0.8f, GruntFloorExpRate = 0.73f;
-        /// <summary>百兽志本体的精英：公式算完再乘 2（和岚染精英对岚染普通同一比例）。</summary>
-        internal const float NativeEliteFactor = 2f;
 
         /// <summary>
         /// 门槛公式：强度 = 生命 × 伤害倍率（近战怪用近战倍率，没设按 1），m = ⌊250 ÷ 强度⌋；m ≥ 1 时生命 ×1.1m；不足 225 的补到 225；
-        /// 最后 × 专家系数（expert，默认 GruntExpert = 2；原版图官方杂兵传 OfficialGruntExpert = 1）× 生命系数。
-        /// 伤害 = 0.9m 封顶 1.3，m ≤ 1 不变。经验 ×0.8m，被保底补上来的按「生命涨的倍数 × 0.73」，不低于原值；伤害与经验不看专家系数。护甲不动。
+        /// 最后 × 生命系数（杂兵大多落在 225–308 血）。伤害 = 0.9m 封顶 1.3，m ≤ 1 不变。
+        /// 经验 ×0.8m，被保底补上来的按「生命涨的倍数 × 0.73」，不低于原值。护甲不动。
         /// </summary>
-        internal static StormGruntBuff GruntBuff(float health, float strengthMultiplier, float lifeFactor, float expert = GruntExpert)
+        internal static StormGruntBuff GruntBuff(float health, float strengthMultiplier, float lifeFactor)
         {
             var r = new StormGruntBuff { HealthFactor = 1f, DamageFactor = 1f, ExpFactor = 1f, Health = health };
             if (!(health > 0f) || float.IsInfinity(health)) return r;
@@ -256,7 +279,7 @@ namespace BossRush
             if (floored) h = GruntFloor;
             r.M = m;
             r.Floored = floored;
-            r.Health = (float)(h * (expert > 0f && !float.IsInfinity(expert) ? expert : GruntExpert) * Factor(lifeFactor));
+            r.Health = (float)(h * Factor(lifeFactor));
             r.HealthFactor = r.Health / health;
             r.DamageFactor = m <= 1 ? 1f : Math.Min(GruntDamagePerM * m, GruntDamageCap);
             double exp = floored ? h / health * GruntFloorExpRate : (m >= 1 ? GruntExpPerM * m : 1.0);
@@ -265,8 +288,8 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 玩家旋钮「岚潮外溢：原版地图敌人加强」（0–1）：只按比例收回加强多出来的那部分。1 = 设计值，0 = 原样（倍率 1），
-        /// 中间线性。旋钮超出 0–1 先夹回；倍率本身不合法时原样返回，由写入处的检查拦下。
+        /// 玩家旋钮「岚潮强度」（0–1）：只按比例收回岚潮多加的那部分。1 = 设计值，0 = 原样（倍率 1），中间线性。
+        /// 旋钮超出 0–1 先夹回；倍率本身不合法时原样返回，由写入处的检查拦下。
         /// </summary>
         internal static float Blend(float factor, float strength)
         {
@@ -275,21 +298,54 @@ namespace BossRush
             return 1f + (factor - 1f) * s;
         }
 
-        // ---------------- 官方 Boss（Q31、Q33；P10 调） ----------------
+        /// <summary>同一个旋钮用在绝对值上：从本体的数走到岚染的数，走几成。</summary>
+        internal static float Toward(float native, float storm, float strength)
+        {
+            float s = strength >= 1f ? 1f : (strength > 0f ? strength : 0f);
+            return native + (storm - native) * s;
+        }
 
-        /// <summary>官方 Boss 生命倍数：2026-12-20 owner 拍板 ×30 → ×14，和天空岛、望月川头目同一个倍数（MapBossRules.ModHeadHealthFactor）。</summary>
-        internal const float BossHealthFactor = 14f, BossDamageFactor = 1.3f, BossHeavyDamageFactor = 1.15f, BossHeavyThreshold = 2f, BossExpFactor = 2f;
+        // ---------------- 岚化首领（雨雪、暴风天每趟至多一位；从在场的官方首领与 Mod 图具名首领里挑） ----------------
 
-        /// <summary>生命 ×14 × 生命系数；伤害 ×1.3（套保险）；原倍率不低于 2 的（暴走街机、路障）×1.15、不套保险；经验 ×2。自身掉落不动。</summary>
+        /// <summary>生命 ×6，不低于 7750（当期装备两匣半）、不高于 12000（原本就超过上限的不动）；伤害 ×1.3，原倍率不低于 2 的（暴走街机、路障）×1.15；经验 ×2。</summary>
+        internal const float BossLifeFactor = 6f, BossLifeMin = StormBossRules.HeadHealth, BossLifeMax = 12000f;
+        internal const float BossDamageFactor = 1.3f, BossHeavyDamageFactor = 1.15f, BossHeavyThreshold = 2f, BossExpFactor = 2f;
+        /// <summary>出击状态建立几秒后定这一趟是哪一位（官方刷怪根与 Mod 图守备队这时大多到齐了）。</summary>
+        internal const float BossPickDelay = 3f;
+
+        /// <summary>这一趟有没有岚化首领：岚潮后、雨雪或暴风天。</summary>
+        internal static bool BossDue(bool afterFlip, BestiaryWeather weather)
+        {
+            return afterFlip && (weather == BestiaryWeather.Wet || weather == BestiaryWeather.Storm);
+        }
+
+        /// <summary>岚化首领的数：伤害套单次扣扳机保险（高伤害的 ×1.15、不套）；自身掉落不动。</summary>
         internal static StormBossBuff BossBuff(float health, float originalDamage, float lifeFactor)
         {
             var r = new StormBossBuff { Health = health, DamageTarget = originalDamage, ExpFactor = BossExpFactor };
             if (!(health > 0f)) return r;
-            r.Health = health * BossHealthFactor * Factor(lifeFactor);
+            float f = Factor(lifeFactor);
+            r.Health = Math.Max(health, Math.Min(BossLifeMax * f, Math.Max(BossLifeMin * f, health * BossLifeFactor * f)));
             bool heavy = originalDamage >= BossHeavyThreshold;
             r.DamageTarget = originalDamage * (heavy ? BossHeavyDamageFactor : BossDamageFactor);
             r.Insured = !heavy;
             return r;
+        }
+
+        /// <summary>险境倍率碰上岚潮加过血的首领时折成多少（两边都乘满会到百万血）：1 + (倍率 − 1) × 0.25，封顶 16。</summary>
+        internal static float DampedTier(float tierMultiplier)
+        {
+            return tierMultiplier > 1f ? Math.Min(16f, 1f + (tierMultiplier - 1f) * 0.25f) : 1f;
+        }
+
+        /// <summary>
+        /// 首领身上已经乘着险境倍率 M 时，岚化该把基础生命再乘多少：目标是「岚化后的生命 × 折算后的险境倍率」，
+        /// 现在已经是「原生命 × M」，补差；算出来不到 1 的不减（险境本身已经更厚）。
+        /// </summary>
+        internal static float BossLifeOverTier(float lifeFactor, float tierMultiplier)
+        {
+            float m = tierMultiplier > 1f ? tierMultiplier : 1f;
+            return Math.Max(1f, lifeFactor * DampedTier(m) / m);
         }
 
         // ---------------- 单次扣扳机的保险（Q28，外部复审补口径） ----------------
@@ -397,7 +453,7 @@ namespace BossRush
         // ---------------- 风痕（Q1；名册与经济表 3.6） ----------------
 
         internal const string WindscarId = "all_windscar";
-        /// <summary>和岚染精英一样（乘生命系数）；阵营 Teams.all（谁都打）；倒下掉 3 个岚晶（BestiaryDropSource.Windscar）。</summary>
+        /// <summary>乘生命系数；阵营 Teams.all（谁都打）；倒下掉 3 个岚晶（BestiaryDropSource.Windscar）。</summary>
         internal const float WindscarHealth = 1800f;
         /// <summary>每趟最多一只。</summary>
         internal const int WindscarPerRaid = 1;

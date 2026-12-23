@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace BossRush
 {
-    // 近战原版按碰撞体的 Transform 取朝向和伤害点。只给长虫的节改用实际球心，
+    // 近战原版按碰撞体的 Transform 取朝向和伤害点。只给登记过的球（长虫的节、岚君全身）改用实际球心，
     // 球和头继续共用同一个 GameObject / DamageReceiver，枪弹和爆炸仍按原版去重。
     [HarmonyPatch(typeof(ItemAgent_MeleeWeapon), "CheckCollidersInRange", new Type[] { typeof(bool) })]
     internal static class MeleeColliderContactPatch

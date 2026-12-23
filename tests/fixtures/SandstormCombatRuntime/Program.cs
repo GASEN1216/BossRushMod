@@ -46,6 +46,24 @@ public static class Program
         for (int frame = 900; frame < 960; frame++) { Time.time = frame / 60f; controller.Frame(); }
         Check(controller.DashCounts.Count == count, "death cancels remaining phase work");
 
+        // 地图版的流沙葬插在两招之间：放得出来、放完接着按 1/2/3 冲，倒下时停在半路。
+        var champion = new SandstormChampionController();
+        var burial = champion.GiveBurial(3f, 0.6f);
+        champion.Begin();
+        champion.HealthRatio = 0.1f;
+        for (int frame = 0; frame < 900; frame++) { Time.time = frame / 60f; champion.Frame(); }
+        Check(burial.Casts >= 3 && burial.Finished >= burial.Casts - 1, "流沙葬到点就放，而且每次都演完");
+        Check(champion.NavigationCancels == burial.Casts, "放流沙葬前先停住走位");
+        Check(champion.DashCounts.Count >= 6, "放完流沙葬接着出招");
+        for (int i = 0; i < champion.DashCounts.Count; i++)
+            Check(champion.DashCounts[i] == i % 3 + 1, "流沙葬不吃掉、不打乱原来的招式顺序");
+        burial.ReadyAt = 0f;
+        for (int frame = 900; burial.Finished == burial.Casts && frame < 1200; frame++) { Time.time = frame / 60f; champion.Frame(); }
+        int unfinished = burial.Finished;
+        champion.Alive = false;
+        for (int frame = 1200; frame < 1300; frame++) { Time.time = frame / 60f; champion.Frame(); }
+        Check(burial.Finished == unfinished, "倒下以后流沙葬不再往下演");
+
         foreach (bool bubble in new[] { true, false })
         {
             var orb = SandstormOrb.Spawn(controller, new Vector3(), new Vector3(), 1f, bubble);
@@ -83,6 +101,12 @@ namespace BossRush
         int _phase = 1, _nextMinionCycle = 2;
         bool _enraged, _minionSummoning;
         readonly Minions _minions = new Minions();
+        StormChampionBurial _burial;
+        float _blockedSeconds = 1f;
+        Vector3 _lastMotionPosition;
+        internal int NavigationCancels;
+        void CancelNavigation() { NavigationCancels++; }
+        internal StormChampionBurial GiveBurial(float every, float seconds) { return _burial = new StormChampionBurial { Every = every, Seconds = seconds, Owner = this, ReadyAt = 2f }; }
         internal readonly List<int> DashCounts = new List<int>();
         internal int Teleports;
         internal int Orbs;
@@ -120,6 +144,20 @@ namespace BossRush
         IEnumerator BubbleBelch(int count) { yield return null; }
         IEnumerator SummonTornadoes(bool cyclone) { yield return null; }
         IEnumerator SummonMinions() { yield return null; }
+    }
+    class StormChampionBurial
+    {
+        internal float Every, Seconds, ReadyAt;
+        internal int Casts, Finished;
+        internal SandstormChampionController Owner;
+        internal bool Due(float ratio) { return ratio <= 0.5f && Time.time >= ReadyAt; }
+        internal IEnumerator Cast()
+        {
+            Casts++;
+            ReadyAt = Time.time + Every;
+            for (float until = Time.time + Seconds; Time.time < until && Owner.IsFighting; ) yield return null;
+            if (Owner.IsFighting) Finished++;
+        }
     }
     public class Minions { internal bool CanSummon { get { return false; } } }
     partial class SandstormOrb : MonoBehaviour

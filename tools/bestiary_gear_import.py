@@ -87,6 +87,9 @@ WEARABLES = {
     'WhiteBearCloak':       ('36_white_bear_cloak',        'Armor', CAPE_BOX, True, 10000, 0, 0),
     'InsulatedRaincoat':    ('38_insulated_raincoat',      'Armor', COAT_BOX, True, 10000, 0, 0),
     'CloudSilkCape':        ('40_cloud_silk_cape',         'Armor', CAPE_BOX, True, 10000, 0, 0),
+    # 岚君的头甲（2026-12-22）：盔的宽度算上两只角
+    'MoonsquallHelm':       ('../stormlord/12_moon_helm',  'Helmat', (0.78, 1.0, 1.0), False, 12000, 0, 0),
+    'MoonsquallArmor':      ('../stormlord/13_moon_armor', 'Armor', COAT_BOX, True, 12000, 0, 0),
 }
 
 # 枪：键 -> (GLB, 视图, 枪管朝向角, 枪口 (横, 竖), 握把 (横, 竖), 枪口在握把前几米, 三角面预算, 剪块 [(方式, 横下, 横上, 竖下, 竖上)])
@@ -106,6 +109,19 @@ GUNS = {
     'FloatstoneLauncher': ('49_floatstone_launcher',  'left', 164, (-0.45, 0.66), (0.13, 0.33), 0.50, 10000, []),
 }
 
+# 岚使与岚君的枪（2026-12-22）：Tripo 原件往纵深斜着，按画面平面读点会歪，直接给三维点（Blender 源坐标，正 / 左 / 俯三张视图各量一次）。
+# 键 -> (GLB, 枪管轴上靠后一点, 枪口, 握把, 枪口在握把前几米, 三角面预算)。画面上方取世界 +Z 在枪管法平面里的分量。
+AXIS_GUNS = {
+    'AnchorChainCannon': ('../stormlord/09_chain_cannon', (-0.096, 0.01, 0.4545), (0.275, 0.0, 0.735), (-0.261, 0.03, 0.2675), 0.55, 12000),
+    'SpikeRepeater':     ('../stormlord/10_spike_repeater', (-0.4125, 0.0, 0.1127), (0.385, 0.0, 0.154), (-0.3025, 0.0, 0.085), 0.62, 12000),
+    'Moonwatcher':       ('../stormlord/14_moonwatcher', (-0.44, -0.13, 0.121), (0.42, 0.12, 0.809), (-0.151, -0.045, 0.259), 0.75, 14000),
+}
+
+# 帆刃：刃只在杆的一侧，主成分会被刃带歪，同样直接给杆的两头。键 -> (GLB, 杆尾, 杆头, 刃所在的一侧, 全长米, 原点离杆尾米, 三角面预算)
+AXIS_MELEE = {
+    'Sailblade': ('../stormlord/11_sailblade', (-0.44, -0.096, 0.0655), (0.4455, 0.1375, 0.9675), (1.0, 0.0, -1.0), 1.5, 0.25, 12000),
+}
+
 # 草叉：键 -> (GLB, 视图, 杆朝向角（杆尾指向叉尖，只用来定正负）, 杆尾 (横, 竖)（只作记录）, 全长米, 原点离杆尾米, 三角面预算)
 MELEE = {
     'Pitchfork': ('44_pitchfork', 'front', 47, (-0.47, 0.05), 1.5, 0.25, 8000),
@@ -120,9 +136,9 @@ SLOT_SUFFIX = {'Helmat': '_Helmet', 'Armor': '_Armor'}
 
 
 def base_name(key):
-    if key in GUNS or key in SLINGS:
+    if key in GUNS or key in SLINGS or key in AXIS_GUNS:
         return 'Bestiary' + key + '_Gun'
-    if key in MELEE:
+    if key in MELEE or key in AXIS_MELEE:
         return 'Bestiary' + key + '_Melee'
     return 'Bestiary' + key + SLOT_SUFFIX[WEARABLES[key][1]]
 
@@ -325,6 +341,57 @@ def place_sling(obj, spec):
     }
 
 
+def sockets_of(mesh, scale, muzzle_b):
+    lo, hi = bounds(mesh)
+    to_unity = lambda p: [round(-p[0], 4), round(p[2], 4), round(-p[1], 4)]
+    muzzle_u = to_unity(muzzle_b)
+    return {
+        'scale': round(scale, 5),
+        'muzzle': muzzle_u,
+        'tec': [muzzle_u[0], round(muzzle_u[1] * 0.7, 4), round(muzzle_u[2] * 0.6, 4)],
+        'boundsMin': to_unity((hi.x, hi.y, lo.z)),
+        'boundsMax': to_unity((lo.x, lo.y, hi.z)),
+    }
+
+
+def place_axis_gun(obj, spec):
+    """按三维点摆枪：枪管轴转到 -Y，原点放在握把，等比缩放到枪口在握把前 N 米。返回挂点（Unity 坐标，同 place_gun）。"""
+    _, rear, muzzle, grip, forward, _ = spec
+    rear, muzzle, grip = Vector(rear), Vector(muzzle), Vector(grip)
+    d = (muzzle - rear).normalized()
+    up = (Vector((0, 0, 1)) - d * d.z).normalized()
+    along = (muzzle - grip).dot(d)
+    if along <= 0:
+        raise RuntimeError('枪口不在握把前面：三个点读错了')
+    scale = forward / along
+    rot = basis_rotation((d.cross(up), d, up), (Vector((-1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1))))
+    # 握把点挪到枪管所在的竖直面里，枪不会偏在手的一侧
+    side = d.cross(up)
+    grip = grip + side * (muzzle - grip).dot(side)
+    obj.data.transform(Matrix.Scale(scale, 4) @ rot @ Matrix.Translation(-grip))
+    obj.data.update()
+    return sockets_of(obj.data, scale, scale * (rot.to_3x3() @ (muzzle - grip)))
+
+
+def place_axis_melee(obj, spec):
+    """按杆的两头摆：杆转到 +Z（Unity +Y），刃所在的一侧朝 -Y（Unity 前），原点在离杆尾 grip 米处，全长 length 米。"""
+    _, tail, tip, blade, length, grip, _ = spec
+    tail, tip = Vector(tail), Vector(tip)
+    d = (tip - tail).normalized()
+    face = (Vector(blade) - d * Vector(blade).dot(d)).normalized()
+    up, front = Vector((0, 0, 1)), Vector((0, -1, 0))
+    rot = basis_rotation((d, face, d.cross(face)), (up, front, up.cross(front)))
+    mesh = obj.data
+    mesh.transform(rot @ Matrix.Translation(-tail))
+    lo, hi = bounds(mesh)
+    scale = length / (hi.z - lo.z)
+    mesh.transform(Matrix.Translation((0, 0, -grip)) @ Matrix.Scale(scale, 4) @ Matrix.Translation((0, 0, -lo.z)))
+    mesh.update()
+    lo, hi = bounds(mesh)
+    return {'scale': round(scale, 5), 'boundsMin': [round(-hi.x, 4), round(lo.z, 4), round(-hi.y, 4)],
+            'boundsMax': [round(-lo.x, 4), round(hi.z, 4), round(-lo.y, 4)]}
+
+
 def place_melee(obj, spec):
     """杆转到 +Z（Unity +Y），叉齿展开的那一面朝 -Y（Unity 前），原点在离杆尾 grip 米处，全长 length 米。
 
@@ -417,7 +484,7 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     args = parser.parse_args(argv)
 
-    every = list(WEARABLES) + list(GUNS) + list(MELEE) + list(SLINGS)
+    every = list(WEARABLES) + list(GUNS) + list(MELEE) + list(SLINGS) + list(AXIS_GUNS) + list(AXIS_MELEE)
     wanted = args.only.split(',') if args.only else every
     unknown = set(wanted) - set(every)
     if unknown:
@@ -438,7 +505,7 @@ def main():
     manifest = []
     for key in wanted:
         base = base_name(key)
-        spec = WEARABLES.get(key) or GUNS.get(key) or MELEE.get(key) or SLINGS.get(key)
+        spec = WEARABLES.get(key) or GUNS.get(key) or MELEE.get(key) or SLINGS.get(key) or AXIS_GUNS.get(key) or AXIS_MELEE.get(key)
         source = glb_dir / (spec[0] + '.glb')
         if not source.is_file():
             # 缺件直接失败：owner 否决「资源不对就降级」，缺一件就不该继续打包。
@@ -473,6 +540,18 @@ def main():
             record['sockets'] = sockets
             mu = sockets['muzzle']
             markers = [('muzzle', Vector((0, -mu[2], mu[1]))), ('grip', Vector((0, 0, 0)))]
+        elif key in AXIS_GUNS:
+            budget = spec[5]
+            welded = weld(obj, 1e-4)
+            sockets = place_axis_gun(obj, spec)
+            record['sockets'] = sockets
+            mu = sockets['muzzle']
+            markers = [('muzzle', Vector((-mu[0], -mu[2], mu[1]))), ('grip', Vector((0, 0, 0)))]
+        elif key in AXIS_MELEE:
+            budget = spec[6]
+            welded = weld(obj, 1e-4)
+            record['bounds'] = place_axis_melee(obj, spec)
+            markers = [('grip', Vector((0, 0, 0)))]
         else:
             budget = spec[6]
             welded = weld(obj, 1e-4)
@@ -505,7 +584,7 @@ def main():
             if texture is None:
                 raise RuntimeError(key + ' 没有 base color 贴图：Tripo 要选带贴图的输出，白模不打包')
             gear.export_fbx(obj, out_dir / (base + '.fbx'))
-            if key in GUNS or key in SLINGS:
+            if key in GUNS or key in SLINGS or key in AXIS_GUNS:
                 (out_dir / (base + '_sockets.json')).write_text(json.dumps(record['sockets'], indent=2), encoding='utf-8')
             record.update({'uvGenerated': unwrapped, 'texture': texture})
         manifest.append(record)

@@ -65,7 +65,7 @@ B --> I["ReflectionCache<br/>反射缓存"]
 - [BossRushInteractionScan.cs:16-100](file://UIAndSigns/BossRushInteractionScan.cs#L16-L100)
 
 ## 核心组件
-- BossRushInteractionScan：负责在特定场景（基地入口）中扫描 InteractableBase 并注入 BossRush 选项，支持多次重试并在成功时立即停止
+- BossRushInteractionScan 记录基地船点，供 BossRush 和天空岛共同使用。两种入口各自检查开放条件和重试时机。
 - UIAndSigns：负责创建路牌、垃圾桶、传送气泡；显示消息与大横幅；根据波次与模式生成敌人方位或包围提示
 - BossRushInteractables：定义各类交互组件（难度选择、下一波、弹药补给、传送气泡、清理箱子等），实现交互状态机与本地化名称
 - ModBehaviour：统一入口，暴露 ShowMessage、ShowBigBanner、StartBossRushFromInteraction 等方法，协调 UI 与扫描流程
@@ -112,23 +112,23 @@ end
 
 ## 详细组件分析
 
-### 扫描机制：BossRushInteractionScan
-- 扫描流程：
-  - 获取当前活动场景名，判断是否为基础枢纽场景或竞技场场景
-  - 遍历所有 InteractableBase，过滤掉已注入的 BossRushInteractable
-  - 基于 GameObject 路径与名称匹配“Boat”与主交互点，计算距离选取最近候选
-  - 调用注入方法成功后立即停止扫描，避免重复工作
-- 错误处理：捕获异常并记录日志，保证扫描鲁棒性
-- 反射访问：通过 ReflectionCache 获取 InteractableBase 的私有 group 列表
+### 基地船点登记与重试
+
+官方 `InteractableBase.Start` 结束后，`BaseHubBoatPatch` 按场景、物体名和层级路径筛选船点。符合条件的对象先登记在 `UIAndSignsRuntimeModule`，再尝试挂上 BossRush 入口。Mod 较晚加载时，如果尚无登记，`GetBaseHubBoatCandidates` 会为新加载的基地场景补查一次，包括暂未激活的交互。空结果也会保留。码头所在的 `Base_SceneV2_Sub_01` 加载后可再查，卸载或销毁的对象随即在下一次取用时剔除。
+
+普通入口在启动和切图时分别保留最多 5 次、10 次尝试，从登记的船点中选最近的一处。天空岛在航线已解锁且场景包已部署时，最多尝试 12 次。尝试次数控制交互挂载，两个入口共用查询结果。晚出现的船点可通过 `Start` 直接登记。天空岛撤下航线时只移除自己的选项。
 
 ```mermaid
 flowchart TD
 Start(["开始扫描"]) --> CheckScene["检查场景类型"]
-CheckScene --> |基础枢纽| FindInteractables["查找 InteractableBase"]
+CheckScene --> |基础枢纽| FindInteractables["读取已登记的船点"]
 CheckScene --> |非基础枢纽| EndFail["结束不注入"]
-FindInteractables --> Filter["过滤已注入与子交互"]
-Filter --> MatchPath["匹配路径与名称"]
-MatchPath --> CalcDist["计算距离取最近"]
+FindInteractables --> |已有船点| CalcDist["计算距离取最近"]
+FindInteractables --> |尚无船点| Fallback{"有未查过的基地场景?"}
+Fallback --> |是| MatchPath["补查一次并登记符合条件的船点"]
+MatchPath --> |找到| CalcDist
+MatchPath --> |未找到| Retry
+Fallback --> |否| Retry
 CalcDist --> Inject{"注入成功?"}
 Inject --> |是| Stop["停止扫描"]
 Inject --> |否| Retry["等待并重试"]

@@ -1,11 +1,11 @@
 # Equipment Overview
 
-**45 custom equipment pieces** (sets counted per piece): 28 regular pieces from arena overlords, regional bosses, and NPC shops, plus 17 Sky Islands pieces from island lords and chiefs.
+**52 custom equipment pieces** (sets counted per piece): 35 regular pieces from arena overlords, regional bosses, and NPC shops, plus 17 Sky Islands pieces from island lords and chiefs.
 
 <div class="brs-gallery">
 
-![Dragon King's Crown](/images/scenes/sc-dragon-king-helm.webp)
-*Dragon King's Crown*
+![Dragon Lord's Crown](/images/scenes/sc-dragon-king-helm.webp)
+*Dragon Lord's Crown*
 
 ![Inferno Emperor's Halberd](/images/scenes/sc-halberd.webp)
 *Inferno Emperor's Halberd*
@@ -45,6 +45,10 @@
 - **Lone Eagle** — Desert Eagle module, donor item; visit Farm Town, then take Xavier's quest: one shot, one spin, 152 on a headshot
 - **Soulreaper's Requiem** — Spectral scythe (Phantom Witch, 50%)
 - **Frostmourne** — Ice greatsword, right-click undead summon ("???" Boss, 50%)
+- **Anchor Chain Cannon, Spike Repeater, Sailblade** — From killing the three Storm Envoys; see Envoy Arms & Moonwatcher
+- **Moonwatcher** — The Stormlord's eye and the strongest gun; its last round pulls enemies in, then bursts
+- **Moonsquall Set** (Helm + Armor) — From the Stormlord; level 8, throws enemies back when you're hit
+- **Moonfold** — A sword Dingdang forges from a Length of Dragon Spine, the strongest melee weapon
 
 ## Specialty Weapons & Elemental Sets
 
@@ -87,3 +91,4 @@
 2. Farm **Skyburner Dragon Lord** → Dragon Lord Set + Halberd + Totems + Cannon
 3. Farm **Phantom Witch** → Soulreaper's Requiem (melee crowd control)
 4. Watch for the "???" Boss for **Frostmourne**
+5. After the Storm Surge, beat the three Storm Envoys, then meet the Stormlord in Moonwatch Vale

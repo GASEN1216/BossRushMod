@@ -613,6 +613,23 @@ namespace BossRush
                 FallbackLoader = delegate(int typeId) { return AstralStaffWeaponConfig.EnsureRuntimeRegistration(); }
             }, BossRushItemIds.AstralStaff);
 
+            // 折月与一截龙脊：没有 bundle，只走克隆兜底；漏登记时重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return ZheyueWeaponConfig.EnsureRuntimeRegistration(); }
+            }, BossRushItemIds.Zheyue);
+            Add(plans, new RegistrationPlan
+            {
+                FallbackLoader = delegate(int typeId) { return ZheyueWeaponConfig.EnsureSpineRegistration(); }
+            }, BossRushItemIds.DragonSpine);
+
+            // 岚使三把武器、望月、月岚盔甲、三样信物、召岚铃：模型同在 bestiary_gear，先载包再克隆官方同类；漏登记时重启后会退化成官方 FallbackItem。
+            Add(plans, new RegistrationPlan
+            {
+                EquipmentBundles = new string[] { BestiaryItems.GearBundleName },
+                FallbackLoader = StormArmsConfig.EnsureRegistered
+            }, StormArmsConfig.TypeIds());
+
             Add(plans, SplitWeaponPlan("viperdagger_melee_model", "viperdagger_item",
                 NewWeaponIds.ViperDaggerModelBaseName, true, EnsureNewWeaponPlaceholder), NewWeaponIds.ViperDaggerTypeId);
             Add(plans, SplitWeaponPlan("summonstaff_melee_model", "summonstaff_item",

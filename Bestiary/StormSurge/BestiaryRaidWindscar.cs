@@ -68,6 +68,7 @@ namespace BossRush
         private void OnWindscarSpawned(BestiaryMember member, CharacterMainControl created, int scene, BestiaryFamily family)
         {
             windscar = member;
+            member.StormMight = 1f;   // 岚潮后才有的怪，不跟「岚潮强度」
             windscarSpawned++;
             float r, g, b;
             StormSurgeRules.WindscarTint(Biome.Id, out r, out g, out b);

@@ -250,7 +250,7 @@ namespace BossRush
                 }
                 if (now < latchNext) return;
                 latchNext = now + BestiaryMechanicJudge.LatchBite.Tick;
-                if (HitOne(BestiaryMechanicJudge.LatchBite, v, ReferenceEquals(v, player), by.Character, families[by.FamilyIndex].Damage,
+                if (HitOne(BestiaryMechanicJudge.LatchBite, v, ReferenceEquals(v, player), by.Character, MightOf(by),
                         by.Character.transform.position, false, now))
                     BestiaryAbilityFx.HitPuff(v.transform.position + Vector3.up, BestiaryFxStyle.Aurora);
             }

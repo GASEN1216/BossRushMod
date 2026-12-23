@@ -212,7 +212,7 @@ namespace BossRush
             return TryGetRaidNow(out player, out scene, out modScene);
         }
 
-        /// <summary>普通官方出击（不含三张 Mod 图）：岚潮的翻转判据与官方杂兵加强用（P6），和刷怪走同一个判据入口。</summary>
+        /// <summary>普通官方出击（不含三张 Mod 图）：岚潮的翻转判据、岚眼与岚化首领用（P6），和刷怪走同一个判据入口。</summary>
         internal bool OfficialRaidNow()
         {
             CharacterMainControl player;
@@ -221,7 +221,7 @@ namespace BossRush
             return TryGetRaidNow(out player, out scene, out modScene) && modScene == null;
         }
 
-        /// <summary>三张 Mod 图（潮闸镇、末班编组站、天空岛）的正常出击：Mod 图守备队与 Boss 的岚潮加强用（P10），和刷怪走同一个判据入口。</summary>
+        /// <summary>三张 Mod 图（潮闸镇、末班编组站、天空岛）的正常出击：Mod 图 Boss 的岚潮加强用（P10），和刷怪走同一个判据入口。</summary>
         internal bool ModRaidNow()
         {
             CharacterMainControl player;

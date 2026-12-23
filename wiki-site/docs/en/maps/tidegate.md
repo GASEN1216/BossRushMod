@@ -68,6 +68,7 @@ A seaside town that rises and falls with the tide; every trip lands at a differe
 - **Leadline, the Dredge Boss** (1,500 HP): at ebb tide on the flats he calls **"Gaff sweep"**, step out of the orange ring at his feet.
 - At flood tide by the dredger he calls **"Release the weight"**: sidestep the fixed red landing mark or use cover. Search his body for the **Dredger's Sounding Lead**.
 - Sand Gang members in deep water when the flood comes get swept away.
+- After the Storm Surge, clear a Storm Eye and the envoy **Sunken Anchor** comes to the dock. See "The Three Storm Envoys".
 
 ## Gatekeeper's logs and the pocket watch
 

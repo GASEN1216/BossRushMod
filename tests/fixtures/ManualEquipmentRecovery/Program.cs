@@ -41,7 +41,18 @@ static class Program
         Check(astral.Durability == 17f && AffixForgeSystem.CanAffixForge(astral)
             && astral.ConfigureCalls == 1 && astral.RestoreCalls == 1,
             "Astral Staff repeated restoration neither repairs nor stacks");
+        // 2026-12-22 折月：没有 bundle 模型，读档同样先补配再恢复重铸差值；重复恢复不叠加、不修耐久
+        Check(CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(BossRushItemIds.Zheyue), "Zheyue restore registration survives integration");
+        Check(!CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(BossRushItemIds.DragonSpine), "the dragon spine is a material, not a weapon");
+        var zheyue = new Item { TypeID = BossRushItemIds.Zheyue, MaxDurability = 100f, Durability = 17f, SavedReforgeBonus = 35f };
+        Check(AffixForgeSystem.CanAffixForge(zheyue) && zheyue.Stats.Damage.BaseValue == 135f, "Zheyue restoration preserves saved reforge gain");
+        Check(zheyue.Durability == 17f && AffixForgeSystem.CanAffixForge(zheyue) && zheyue.ConfigureCalls == 1 && zheyue.RestoreCalls == 1,
+            "Zheyue repeated restoration neither repairs nor stacks");
         // 2026-11-27 祝融喷火器：读档补配走枪械判据，先补配、再恢复重铸差值、最后按已装的弹刷新股数；补好之后不再重复。
+        // 2026-12-23 岚使三把武器与望月：同样要先补配再恢复重铸差值
+        foreach (int storm in new[] { BossRushItemIds.AnchorChainCannon, BossRushItemIds.SpikeRepeater, BossRushItemIds.Moonwatcher, BossRushItemIds.Sailblade })
+            Check(CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(storm), "storm arm restore registration survives integration: " + storm);
+        Check(!CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(BossRushItemIds.StormBell), "the storm bell is not a weapon");
         Check(CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(BossRushItemIds.ZhurongFlamethrower), "Zhurong restore registration survives integration");
         var zhurong = new Item { TypeID = BossRushItemIds.ZhurongFlamethrower, SavedReforgeBonus = 35f };
         Check(CustomItemRuntimeStateHelper.RestoreRuntimeState(zhurong) && zhurong.ConfigureCalls == 1 && zhurong.RestoreCalls == 1

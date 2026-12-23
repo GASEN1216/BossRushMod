@@ -88,59 +88,78 @@ internal static partial class Program
         bad = BestiaryCatalog.BuiltIn();
         bad.StormRatios.Storm = 0.9f;
         Check(BestiaryCatalog.Validate(bad) != null, "暴风不是全岚染 → 校验拒绝");
-        // 掷：翻转前恒否；巢穴主全部岚化；手下跟领队；代刷不另掷。
-        Check(!StormSurgeRules.IsStorm(false, BestiarySlot.Common, false, false, false, 1f, 0f), "翻转前不出岚染");
-        Check(!StormSurgeRules.IsStorm(false, BestiarySlot.Lair, false, false, false, 1f, 0f), "翻转前巢穴主不岚化");
-        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Lair, false, false, false, 0f, 0.99f), "翻转后巢穴主全部岚化");
-        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, true, true, 0f, 0.99f), "岚染精英的手下跟着是岚染");
-        Check(!StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, true, false, 1f, 0f), "本体精英的手下是本体");
-        Check(!StormSurgeRules.IsStorm(true, BestiarySlot.Common, true, false, false, 1f, 0f), "代刷出来的不另掷");
-        Check(!StormSurgeRules.IsStorm(true, BestiarySlot.Event, false, false, false, 1f, 0f)
-            && StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, false, false, 1f, 0f), "赤月夜家族、斥候无人机（Event 槽位）暴风天也不出岚染，同样条件的普通家族出");
-        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, false, false, 0.3f, 0.29f)
-            && !StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, false, false, 0.3f, 0.3f), "按概率掷");
+        // 谁是岚染：翻转前恒否；巢穴主全部岚化；手下跟领队；孵出来的不算；窝里的看是不是岚眼，不在窝里的只在暴风天是。
+        Check(!StormSurgeRules.IsStorm(false, BestiarySlot.Common, false, false, false, true, true, BestiaryWeather.Storm), "翻转前不出岚染");
+        Check(!StormSurgeRules.IsStorm(false, BestiarySlot.Lair, false, false, false, false, false, BestiaryWeather.Storm), "翻转前巢穴主不岚化");
+        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Lair, false, false, false, false, false, BestiaryWeather.Any), "翻转后巢穴主全部岚化");
+        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, true, true, true, false, BestiaryWeather.Any), "岚染精英的手下跟着是岚染");
+        Check(!StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, true, false, true, true, BestiaryWeather.Storm), "本体精英的手下是本体");
+        Check(!StormSurgeRules.IsStorm(true, BestiarySlot.Common, true, false, false, true, true, BestiaryWeather.Storm), "孵出来的不另算");
+        Check(!StormSurgeRules.IsStorm(true, BestiarySlot.Event, false, false, false, true, true, BestiaryWeather.Storm), "赤月夜家族、斥候无人机（Event 槽位）恒不是岚染");
+        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, false, false, true, true, BestiaryWeather.Clear)
+            && !StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, false, false, true, false, BestiaryWeather.Storm), "窝里出来的只看这处窝是不是岚眼");
+        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, false, false, false, false, BestiaryWeather.Storm)
+            && !StormSurgeRules.IsStorm(true, BestiarySlot.Common, false, false, false, false, false, BestiaryWeather.Wet), "兽潮、诱饵引来的只在暴风天是岚染");
         int hits = 0;
         for (int i = 0; i < 20000; i++) if (StormSurgeRules.Roll(12345, i) < r.Clear) hits++;
         Check(Math.Abs(hits / 20000f - r.Clear) < 0.02f, "掷点分布接近三成: " + hits);
+        // 岚眼处数：晴约一处、雨雪约一半、暴风全部；至少一处，不超过窝数；没有窝、翻转前（比例 0）没有。
+        Check(StormSurgeRules.EyeCount(r.Clear, 3) == 1 && StormSurgeRules.EyeCount(r.Clear, 5) == 2 && StormSurgeRules.EyeCount(r.Wet, 3) == 2
+            && StormSurgeRules.EyeCount(r.Wet, 4) == 2 && StormSurgeRules.EyeCount(r.Storm, 5) == 5, "岚眼处数按天气");
+        Check(StormSurgeRules.EyeCount(0.01f, 3) == 1 && StormSurgeRules.EyeCount(0f, 3) == 0 && StormSurgeRules.EyeCount(1f, 0) == 0
+            && StormSurgeRules.EyeCount(float.NaN, 3) == 0, "至少一处；没有窝或没有比例时没有");
+        var firsts = new HashSet<int>();
+        for (int seed = 0; seed < 200; seed++)
+            for (int nests = 1; nests <= 5; nests++)
+                for (int count = 0; count <= nests; count++)
+                {
+                    int marked = 0;
+                    for (int n = 0; n < nests; n++) if (StormSurgeRules.IsEye(n, nests, count, seed)) { marked++; if (nests == 5 && count == 1) firsts.Add(n); }
+                    if (marked != count) Check(false, "挑出来的岚眼数不对: seed=" + seed + " " + marked + "/" + count);
+                }
+        Check(firsts.Count == 5, "换一趟换一处，五处都轮得到");
+        Check(!StormSurgeRules.IsEye(-1, 3, 3, 1) && !StormSurgeRules.IsEye(3, 3, 3, 1), "越界的窝号不是岚眼");
+        Check(StormSurgeRules.EyeRadius == 40f && StormSurgeRules.ClustersPerEye == 2 && StormSurgeRules.ClusterCrystals == 3 && StormSurgeRules.ClusterMaterials == 1,
+            "岚眼管 40 米；每处两簇，一簇 3 岚晶 + 1 份本地岚染材料");
     }
 
     private static void StormNumbers()
     {
         Check(StormSurgeTuning.LifeFactor == 1f, "现行生命系数 1.0");
-        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 1f) == 900f, "岚染普通 900");
-        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Night, 1f) - 990f) < 0.01f
-            && Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Weather, 1f) - 990f) < 0.01f, "夜行、天气 990");
-        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Rare, 1f) - 720f) < 0.01f, "稀有 720");
-        Check(StormSurgeRules.StormHealth(BestiarySlot.Elite, 1f) == 1800f, "精英 1800");
-        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Common, 1.2f) - 1080f) < 0.01f, "生命系数只乘最后的生命");
-        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 0f) == 900f, "系数非法按 1");
+        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 1f) == 500f, "岚染普通 500");
+        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Night, 27f, 1f) - 550f) < 0.01f
+            && Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Weather, 27f, 1f) - 550f) < 0.01f, "夜行、天气 550");
+        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Rare, 27f, 1f) - 400f) < 0.01f, "稀有 400");
+        Check(StormSurgeRules.StormHealth(BestiarySlot.Elite, 27f, 1f) == 1000f, "精英 1000");
+        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 420f, 1f) == 840f, "本体自己就厚的，染上以后不低于两倍");
+        Check(Math.Abs(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 1.2f) - 600f) < 0.01f, "生命系数只乘表里的生命");
+        Check(StormSurgeRules.StormHealth(BestiarySlot.Common, 27f, 0f) == 500f, "系数非法按 1");
         Check(StormSurgeRules.StormDamage == 2.2f, "岚染伤害倍率 2.2（风暴区基准 1.1 的两倍）");
-        // 经验：零号区拾荒雏鸭（拾荒者 45 × 0.6 = 27）抬到 900：900 ÷ 2 ÷ 27 × 0.73 ≈ 12.2；不随生命系数变。
-        float e = StormSurgeRules.StormExpFactor(900f, 27f, 1f);
-        Check(Math.Abs(e - 900f / 54f * 0.73f) < 1e-3f, "岚染经验系数: " + e);
-        Check(Math.Abs(StormSurgeRules.StormExpFactor(1080f, 27f, 1.2f) - e) < 1e-3f, "经验不跟着生命系数变");
-        Check(StormSurgeRules.StormExpFactor(900f, 2000f, 1f) == 1f, "经验不低于原值");
-        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1f) - 12000f) < 0.01f, "风暴区巢穴主岚化 4000 × 3 = 12000");
-        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1.5f) - 18000f) < 0.01f, "岚化跟着生命系数");
+        // 经验：零号区拾荒雏鸭（拾荒者 45 × 0.6 = 27）抬到 500：500 ÷ 2 ÷ 27 × 0.73 ≈ 6.8；不随生命系数变。
+        float e = StormSurgeRules.StormExpFactor(500f, 27f, 1f);
+        Check(Math.Abs(e - 500f / 54f * 0.73f) < 1e-3f, "岚染经验系数: " + e);
+        Check(Math.Abs(StormSurgeRules.StormExpFactor(600f, 27f, 1.2f) - e) < 1e-3f, "经验不跟着生命系数变");
+        Check(StormSurgeRules.StormExpFactor(500f, 2000f, 1f) == 1f, "经验不低于原值");
+        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1f) - 10000f) < 0.01f, "风暴区巢穴主岚化 10000");
+        Check(Math.Abs(BestiaryLairRules.HealthOf(5, true, 1.5f) - 15000f) < 0.01f, "岚化跟着生命系数");
         Check(BestiaryLairRules.HealthOf(5, false, 1.5f) == 4000f, "翻转前的巢穴主不乘系数");
     }
 
     private static void StormGruntFormula()
     {
-        // 计划 6.1 表（官方底模，门槛 250、保底 225、再 ×2）：生命 × 倍率 → 最终生命、伤害乘数、经验（表里经验截到两位小数）。
-        // ×2 这一档现在给百兽志本体与 Mod 图守备队；原版七图的官方杂兵 2026-12-20 改经典模式（OfficialGruntExpert = 1），生命是表里的一半。
+        // 沾岚染的原版敌人与守备队员（门槛 250、保底 225，官方底模）：生命 × 倍率 → 最终生命、伤害乘数、经验（表里经验截到两位小数）。
         var rows = new[]
         {
-            new { Name = "低配拾荒者", H = 35f, Mul = 0.82f, M = 8, Final = 616f, Dmg = 1.3f, Exp = 6.4f },
-            new { Name = "拾荒者", H = 45f, Mul = 0.9f, M = 6, Final = 594f, Dmg = 1.3f, Exp = 4.8f },
-            new { Name = "狼（近战 1.0）", H = 40f, Mul = 1f, M = 6, Final = 528f, Dmg = 1.3f, Exp = 4.8f },
-            new { Name = "暴走拾荒者（近战 1.0）", H = 60f, Mul = 1f, M = 4, Final = 528f, Dmg = 1.3f, Exp = 3.2f },
-            new { Name = "农场镇拾荒者", H = 55f, Mul = 1.1f, M = 4, Final = 484f, Dmg = 1.3f, Exp = 3.2f },
-            new { Name = "丧尸（近战没设，按 1.0）", H = 70f, Mul = 1f, M = 3, Final = 462f, Dmg = 1.3f, Exp = 2.4f },
-            new { Name = "机械蜘蛛", H = 75f, Mul = 1.2f, M = 2, Final = 450f, Dmg = 1.3f, Exp = 2.18f },
-            new { Name = "风暴区雇佣兵", H = 94f, Mul = 1.1f, M = 2, Final = 450f, Dmg = 1.3f, Exp = 1.74f },
-            new { Name = "37 号雇佣兵", H = 110f, Mul = 1.3f, M = 1, Final = 450f, Dmg = 1f, Exp = 1.49f },
-            new { Name = "风暴区冰狼（近战 1.5）", H = 107f, Mul = 1.5f, M = 1, Final = 450f, Dmg = 1f, Exp = 1.53f },
+            new { Name = "低配拾荒者", H = 35f, Mul = 0.82f, M = 8, Final = 308f, Dmg = 1.3f, Exp = 6.4f },
+            new { Name = "拾荒者", H = 45f, Mul = 0.9f, M = 6, Final = 297f, Dmg = 1.3f, Exp = 4.8f },
+            new { Name = "狼（近战 1.0）", H = 40f, Mul = 1f, M = 6, Final = 264f, Dmg = 1.3f, Exp = 4.8f },
+            new { Name = "暴走拾荒者（近战 1.0）", H = 60f, Mul = 1f, M = 4, Final = 264f, Dmg = 1.3f, Exp = 3.2f },
+            new { Name = "农场镇拾荒者", H = 55f, Mul = 1.1f, M = 4, Final = 242f, Dmg = 1.3f, Exp = 3.2f },
+            new { Name = "丧尸（近战没设，按 1.0）", H = 70f, Mul = 1f, M = 3, Final = 231f, Dmg = 1.3f, Exp = 2.4f },
+            new { Name = "机械蜘蛛", H = 75f, Mul = 1.2f, M = 2, Final = 225f, Dmg = 1.3f, Exp = 2.18f },
+            new { Name = "风暴区雇佣兵", H = 94f, Mul = 1.1f, M = 2, Final = 225f, Dmg = 1.3f, Exp = 1.74f },
+            new { Name = "37 号雇佣兵", H = 110f, Mul = 1.3f, M = 1, Final = 225f, Dmg = 1f, Exp = 1.49f },
+            new { Name = "风暴区冰狼（近战 1.5）", H = 107f, Mul = 1.5f, M = 1, Final = 225f, Dmg = 1f, Exp = 1.53f },
         };
         foreach (var r in rows)
         {
@@ -150,28 +169,20 @@ internal static partial class Program
             Check(Math.Abs(b.HealthFactor * r.H - b.Health) < 0.01f, r.Name + " 生命系数自洽");
             Check(Math.Abs(b.DamageFactor - r.Dmg) < 1e-4f, r.Name + " 伤害乘数 " + b.DamageFactor);
             Check(b.ExpFactor >= r.Exp - 1e-4f && b.ExpFactor < r.Exp + 0.011f, r.Name + " 经验 " + b.ExpFactor);
-            Check(b.Health >= 450f && b.Health <= 616f, r.Name + " 落在 450–616");
-            StormGruntBuff o = StormSurgeRules.GruntBuff(r.H, r.Mul, 1f, StormSurgeRules.OfficialGruntExpert);
-            Check(o.M == b.M && Math.Abs(o.Health - r.Final * 0.5f) < 0.5f && Math.Abs(o.HealthFactor * r.H - o.Health) < 0.01f,
-                r.Name + " 原版图官方杂兵是一半（经典模式）: " + o.Health);
-            Check(o.DamageFactor == b.DamageFactor && o.ExpFactor == b.ExpFactor, r.Name + " 原版图官方杂兵伤害与经验不跟专家系数");
-            Check(o.Health >= 225f && o.Health <= 308f, r.Name + " 原版图官方杂兵落在 225–308");
+            Check(b.Health >= 225f && b.Health <= 308f, r.Name + " 落在 225–308");
         }
-        Check(StormSurgeRules.OfficialGruntExpert == 1f && StormSurgeRules.GruntExpert == 2f, "原版图官方杂兵 ×1、百兽志本体与守备队 ×2");
-        Check(StormSurgeRules.GruntBuff(45f, 0.9f, 1f, 0f).Health == StormSurgeRules.GruntBuff(45f, 0.9f, 1f).Health, "专家系数不合法按 ×2");
         // 生命系数只乘最后的生命：m、保底、伤害、经验都不动。
         StormGruntBuff a = StormSurgeRules.GruntBuff(45f, 0.9f, 1f), c = StormSurgeRules.GruntBuff(45f, 0.9f, 1.5f);
         Check(a.M == c.M && a.DamageFactor == c.DamageFactor && a.ExpFactor == c.ExpFactor && Math.Abs(c.Health - a.Health * 1.5f) < 0.01f,
             "生命系数不让 m 跳档");
-        // 强度够门槛的（m = 0）：伤害、经验不变；生命仍按保底 225 再 ×2。
+        // 强度够门槛的（m = 0）：伤害、经验不变；生命也不动（已经过了保底）。
         StormGruntBuff strong = StormSurgeRules.GruntBuff(300f, 1f, 1f);
-        Check(strong.M == 0 && strong.DamageFactor == 1f && strong.ExpFactor == 1f && strong.Health == 600f, "强度够门槛的只 ×2");
+        Check(strong.M == 0 && strong.DamageFactor == 1f && strong.ExpFactor == 1f && strong.Health == 300f, "强度够门槛的不动");
         StormGruntBuff edge = StormSurgeRules.GruntBuff(50f, 1f, 1f);
         Check(edge.M == 5, "整除边界不掉档（强度 50 → m = 5）");
         Check(StormSurgeRules.GruntBuff(0f, 1f, 1f).HealthFactor == 1f, "生命为 0 不改");
-        Check(Math.Abs(StormSurgeRules.GruntBuff(45f, 0.9f, 1f).Health * StormSurgeRules.NativeEliteFactor - 1188f) < 0.5f, "本体精英公式算完再 ×2");
-        // 玩家旋钮「岚潮外溢：原版地图敌人加强」（2026-12-20）：只收回多出来的部分，100% 照旧、0 回到原版、中间线性，超出 0–1 夹回。
-        StormGruntBuff gz = StormSurgeRules.GruntBuff(35f, 0.82f, 1f, StormSurgeRules.OfficialGruntExpert);
+        // 玩家旋钮「岚潮强度」：只收回多出来的部分，100% 照旧、0 回到原样、中间线性，超出 0–1 夹回。
+        StormGruntBuff gz = StormSurgeRules.GruntBuff(35f, 0.82f, 1f);
         Check(StormSurgeRules.Blend(gz.HealthFactor, 1f) == gz.HealthFactor && Math.Abs(gz.Health - 308f) < 0.5f, "旋钮 100%：零号区拾荒者照旧 308");
         Check(StormSurgeRules.Blend(gz.HealthFactor, 0f) == 1f && StormSurgeRules.Blend(gz.DamageFactor, 0f) == 1f && StormSurgeRules.Blend(gz.ExpFactor, 0f) == 1f,
             "旋钮 0：生命、伤害、经验都回到原版");
@@ -179,21 +190,30 @@ internal static partial class Program
         Check(StormSurgeRules.Blend(1.3f, 2f) == 1.3f && StormSurgeRules.Blend(1.3f, -1f) == 1f && StormSurgeRules.Blend(1.3f, float.NaN) == 1f, "旋钮超出 0–1 夹回");
         Check(StormSurgeRules.Blend(0f, 0f) == 0f, "倍率不合法原样返回，由写入处拦下");
         StormBossBuff warden = StormSurgeRules.BossBuff(135f, 1f, 1f);
-        Check(Math.Abs(135f * StormSurgeRules.Blend(warden.Health / 135f, 0.25f) - 573.75f) < 0.5f, "区域首领 ×14 在 25% 时是 ×4.25");
+        Check(Math.Abs(135f * StormSurgeRules.Blend(warden.Health / 135f, 0.25f) - 2038.75f) < 0.5f, "典狱长岚化 7750，旋钮 25% 时约 2039");
+        Check(StormSurgeRules.Toward(27f, 500f, 1f) == 500f && StormSurgeRules.Toward(27f, 500f, 0f) == 27f && Math.Abs(StormSurgeRules.Toward(27f, 500f, 0.5f) - 263.5f) < 0.01f
+            && StormSurgeRules.Toward(27f, 500f, 2f) == 500f && StormSurgeRules.Toward(27f, 500f, float.NaN) == 27f, "岚染怪按旋钮从本体走向岚染的数");
     }
 
     private static void StormBossAndInsurance()
     {
         StormBossBuff k = StormSurgeRules.BossBuff(792f, 1f, 1f);
-        Check(Math.Abs(k.Health - 11088f) < 0.5f && Math.Abs(k.DamageTarget - 1.3f) < 1e-5f && k.Insured && k.ExpFactor == 2f, "口口口口 792 → 11088（×14）、×1.3 套保险、经验 ×2");
-        Check(Math.Abs(StormSurgeRules.BossBuff(135f, 1f, 1f).Health - 1890f) < 0.5f, "典狱长 135 → 1890");
-        Check(Math.Abs(StormSurgeRules.BossBuff(800f, 1f, 1f).Health - 11200f) < 0.5f, "艾力克斯 800 → 11200");
-        Check(StormSurgeRules.BossHealthFactor == MapBossRules.ModHeadHealthFactor, "官方 Boss 与天空岛、望月川头目同一个倍数 ×14");
+        Check(Math.Abs(k.Health - 7750f) < 0.5f && Math.Abs(k.DamageTarget - 1.3f) < 1e-5f && k.Insured && k.ExpFactor == 2f, "口口口口 792 ×6 不到下限，补到 7750、×1.3 套保险、经验 ×2");
+        Check(StormSurgeRules.BossBuff(135f, 1f, 1f).Health == 7750f && Math.Abs(StormSurgeRules.BossBuff(1500f, 1f, 1f).Health - 9000f) < 0.5f, "典狱长 135 补到下限 7750，1500 照 ×6");
+        Check(StormSurgeRules.BossBuff(3000f, 1f, 1f).Health == 12000f, "本来就厚的封顶 12000");
+        Check(StormSurgeRules.BossBuff(15000f, 1f, 1f).Health == 15000f, "原本就超过上限的不往下压");
+        Check(StormSurgeRules.BossDue(true, BestiaryWeather.Wet) && StormSurgeRules.BossDue(true, BestiaryWeather.Storm)
+            && !StormSurgeRules.BossDue(true, BestiaryWeather.Any) && !StormSurgeRules.BossDue(true, BestiaryWeather.Clear) && !StormSurgeRules.BossDue(false, BestiaryWeather.Storm),
+            "岚化首领只在岚潮后的雨雪、暴风天");
+        // 碰上险境：岚化后的生命 × 折算倍率，减掉已经乘上去的险境倍率；险境本身更厚时不减。
+        Check(StormSurgeRules.DampedTier(1f) == 1f && StormSurgeRules.DampedTier(5f) == 2f && StormSurgeRules.DampedTier(1000f) == 16f, "险境倍率折成四分之一、封顶 16");
+        Check(StormSurgeRules.BossLifeOverTier(6f, 1f) == 6f && Math.Abs(StormSurgeRules.BossLifeOverTier(6f, 5f) - 2.4f) < 1e-4f && StormSurgeRules.BossLifeOverTier(2f, 20f) == 1f,
+            "已经乘着险境的首领只补差，不往下减");
         StormBossBuff arcade = StormSurgeRules.BossBuff(300f, 12f, 1f);
         Check(!arcade.Insured && Math.Abs(arcade.DamageTarget - 13.8f) < 1e-4f, "暴走街机（×12）×1.15、不套保险");
         StormBossBuff barricade = StormSurgeRules.BossBuff(300f, 3f, 1f);
         Check(!barricade.Insured && Math.Abs(barricade.DamageTarget - 3.45f) < 1e-4f, "路障（×3）×1.15、不套保险");
-        Check(Math.Abs(StormSurgeRules.BossBuff(792f, 1f, 0.5f).Health - 5544f) < 0.5f, "官方 Boss ×14 跟着生命系数");
+        Check(Math.Abs(StormSurgeRules.BossBuff(792f, 1f, 0.5f).Health - 3875f) < 0.5f, "岚化首领跟着生命系数（上下限也跟）");
 
         // 护甲公式：伤害 × 2 ÷ (护甲 − 穿甲 + 2)。
         Check(Math.Abs(StormSurgeRules.ArmorFactor(6f, 0f) - 0.25f) < 1e-6f, "6 级甲对穿甲 0 吃 25%");
@@ -271,15 +291,13 @@ internal static partial class Program
         bad.BiomeForScene("Level_GroundZero_Main").SurgeLootBudget = 998;
         Check(BestiaryCatalog.Validate(bad) != null, "岚潮后掉落预算比翻转前少 → 校验拒绝");
 
-        // 加强认哪些图：七张白名单，挑战图、区域 Z、裂谷、囚禁之所、没上线的图都不加强。
+        // 官方出击图名单：七张，挑战图、区域 Z、裂谷、囚禁之所、没上线的图都不算。
         Check(StormSurgeRules.BuffMainScenes.Length == 7, "白名单七张");
         foreach (string s in new[] { "Level_GroundZero_Main", "Level_HiddenWarehouse_Main", "Level_Farm_Main", "Level_JLab_Main",
             "Level_SnowMilitaryBase_Main", "Level_SnowMilitaryBase_ColdStorage_Main", "Level_StormZone_Main" })
-            Check(StormSurgeRules.IsBuffScene(s), "加强: " + s);
+            Check(StormSurgeRules.IsBuffScene(s), "官方出击图: " + s);
         foreach (string s in new[] { StormSurgeRules.RiftMainScene, "Level_Desert_Main", "Level_DemoChallenge_Main", "Level_SurivalChallenge", "Base_SceneV2", null, "" })
-            Check(!StormSurgeRules.IsBuffScene(s), "不加强: " + s);
-        Check(StormSurgeRules.ShouldBuff(true, true, "Level_Farm_Main") && !StormSurgeRules.ShouldBuff(false, true, "Level_Farm_Main")
-            && !StormSurgeRules.ShouldBuff(true, false, "Level_Farm_Main"), "加强只在岚潮后、正常出击");
+            Check(!StormSurgeRules.IsBuffScene(s), "不算官方出击图: " + s);
 
         Check(StormSurgeRules.WindscarDue(true, BestiaryWeather.Storm, 0), "岚潮后暴风天出风痕");
         Check(!StormSurgeRules.WindscarDue(false, BestiaryWeather.Storm, 0) && !StormSurgeRules.WindscarDue(true, BestiaryWeather.Wet, 0)

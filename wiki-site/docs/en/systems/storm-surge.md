@@ -8,21 +8,54 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - That raid plays out as usual; the surge takes effect **from your next raid**.
 - At that moment clouds gather on the horizon, thunder rolls in the distance, and a banner appears.
 
-## Wild creatures
+## Storm Eyes
 
-- Bestiary families now include **storm-touched variants**: about a third in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so everything there is storm-touched.
-- Storm-touched creatures are tougher and hit harder, each with one storm trait: Thunder Remains, Wind Blade, Conductive Shell, Gust Step or Call Thunder.
-- Every lair lord becomes **stormbound**: 3× its old health, home 60% of the time.
-- During events like a beast tide, 2 more creatures can be out at once, 3 more in the Storm Zone.
+- The surge only holds a few Beast Dens on each map, called **Storm Eyes**: 1–2 in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so every den there is a Storm Eye.
+- They show up as slate-blue "Storm Eye" marks on the M map. Enemies away from a Storm Eye are the same as before the surge.
+- **Storm-touched variants** live inside: around **500** health (rare 400, elite 1,000, more if they were already tough), harder hits, and one storm trait each: Thunder Remains, Wind Blade, Conductive Shell, Gust Step or Call Thunder.
+- Enemies within **40 m** of a Storm Eye get storm-touched too: weak ones go up to about **225–308** health, give more experience and always drop **1** Storm Crystal.
+- Each Storm Eye grows **2** crystal clusters. Walk up and hold to shatter one: **3** Storm Crystals plus 1 of the region's storm-touched material.
+- Clear the den and shatter both clusters, and the Storm Eye is gone.
+
+## The stormbound boss
+
+- In rain, snow or storms, one boss on the map becomes **stormbound** and is marked on the map. At most one per raid.
+- **×6** health (7,750–12,000), harder hits, **×2** experience, and **5–20** extra Storm Crystals; the more health, the more crystals.
+- Regional kill quests still count.
+- Every so often it draws in the wind and slashes **three gales** at you; the third is the widest and comes half a beat late. The gold glow takes turns between its front and its side; deal 400 damage from that side to interrupt it for **4** Storm Crystals and 3 seconds on the ground.
+
+## Lair lords and events
+
+- Every lair lord becomes **stormbound**: **10,000** health each, home 60% of the time, and they have all learned new moves; see the next section.
+- During events like a beast tide, 2 more creatures can be out at once, 3 more in the Storm Zone. In storms, those creatures are storm-touched too.
 - Red moon families, the scout drone and the Windscar have no storm-touched variants.
+- Moves from storm-touched enemies and lair lords are tuned for level 6 armor on every map. Level 7 storm-touched armor or the level 8 Moonsquall Set takes noticeably less.
 
-## Regional enemies
+## Fighting stormbound lair lords
 
-- Regional grunts in Ground Zero, Warehouse, Farm Town, J-Lab, Test Area 37, the Labyrinth and the Storm Zone get tougher, hit harder and give more experience; each also has a **30%** chance to drop 1 Storm Crystal.
-- Grunts end up with about **225–308** health: a Ground Zero scavenger goes from 35 to 308, a Test Area 37 mercenary from 110 to 225. The weaker they were, the more they gain.
-- Regional bosses get **×14** health (the same as Sky Island and Moonwatch bosses) and **×2** experience, and drop Storm Crystals; the more health, the more crystals.
-- Regional kill quests still count. Challenge maps, Zone Z and the Rift are unaffected.
-- Too tough? Turn down "Storm Surge: vanilla map enemy boost" in the mod settings: 100 is the numbers above, 50 halves the boost, 0 brings back vanilla strength and these enemies stop dropping extra Storm Crystals. Enemies that spawn after the change use the new value.
+- Each one gains a move or two, plus an **ultimate** once it drops to half health, about every 12 seconds. Red light in its eyes means it is coming. Ultimates can't be interrupted, and it stands still for 1.5 seconds afterwards.
+
+- **Rust Slime:** **Roll**: balls up and rolls straight at you. Ultimate, **Flatten**: spreads out wide, pauses, then snaps shut from the outside in. Weak to the weapon from Test Area 37.
+- **Stack Worm:** **Coil**: runs a lap around you and squeezes once the ring closes; leave through the gap early. Ultimate, **Fall Apart**: crates land where you stand, one after another; the head comes half a beat late. Weak to the weapon from Farm Town.
+- **Coal Golem:** **Drag the Furnace**: three long strides that leave a trail of fire. Ultimate, **Stoke**: sucks air in, then blasts it back out. Weak to the weapon from Tidegate.
+- **Haystack Brute:** **Rolling Bales**: three bales, stand between two; **Chaff**: dodge when a spark shows in the cloud. Ultimate, **Wildfire**: a ring of fire burns inward with one gap. Weak to the weapon from Last Shift Yard.
+- **Mudflat Eel:** **Triple Bite**: three bites, the third half a beat late. Ultimate, **Ebb**: the mud drains away, a moment of silence, then a wall of mud; roll into it. Weak to the weapon from Storm Zone.
+- **Floating Vat:** **Spawnling**: drifts after you and bursts on contact, or against a wall. Ultimate, **Rupture**: blows up at the fifth crack; run, or get behind a wall. Weak to the weapon from Warehouse.
+- **Ice Worm:** **Ice Ridge**: raises an ice wall behind you. Ultimate, **Collapse**: the ice under you falls in three beats, first cracked, first to go; walk where it has already fallen. Weak to the weapon from Ground Zero.
+- **Thundercloud:** **Swap**: blinks to your far side and leaves charged clouds on the way. Ultimate, **Final Thunder**: its shadow follows you, three drumbeats, and the bolt lands on the third. Weak to the weapon from Sky Islands.
+- **Floatstone Colossus:** **Stone Stomp**: a ring of stones flips outward; roll through it. Ultimate, **Hanging Mountain**: lifts every stone and drops them all at once; stand between the shadows. Weak to the weapon from J-Lab.
+
+- Fire, mud and stone rolling along the ground can't reach you through a solid wall. Waist-high cover won't stop them. The Haystack Brute's **Wildfire** is the exception: walls don't block it, so stand in the gap.
+- While it uses a new move, one side of it glows **gold** and it turns slowly, so you can get around it. Deal **400** damage from that side and the move breaks, leaving it on the ground for **3** seconds. The weapon it is weak to needs only half.
+- Each **interrupt** drops 3 Storm Crystals and 1 storm-touched material, up to 6 payouts per lair.
+- **Killing** one drops a random piece of the map's storm-touched gear. Land the last hit from the front and the weapon is likelier (60%); from the side, the body armor; from behind, the helmet.
+
+## If it's too tough
+
+- With ModConfig installed, the settings list has "**Storm Surge strength**" (0-100%).
+- It covers storm-touched variants, enemies near a Storm Eye, the stormbound boss and stormbound lair lords. At 0 their health and damage go back to pre-surge values, and nearby enemies and bosses are left alone.
+- Their moves stay: variants keep their traits, lair lords' new moves deal half damage, and ultimates still take 70% of your health.
+- Enemies that spawn after the change use the new value. The Windscar, the three Storm Envoys, the Stormlord and the arena overlords don't follow it.
 
 ## The Windscar
 
@@ -36,16 +69,22 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - **Phantom Witch**: the Farm Town wheat field, at night only.
 - Each is there **30%** of raids, at most one per raid, and marked on the map from the start when present.
 - Signature drops at most **once per in-game day** per boss: the Dragon Descendant and Dragon Lord always drop one, the Phantom Witch 50%; later kills that day give normal loot and 3 Storm Crystals.
-- Bosses and garrisons in Tidegate, Last Shift Yard, the Sky Islands and Moonwatch Vale, the Death Wraith and the Eclipse Bloom also get stronger; the Eclipse Bloom drops 3 extra Storm Crystals. Sky Island and Moonwatch bosses get ×14 health (about 14,000; the Moonwatch Captain 25,200).
+- After the surge, the Eclipse Bloom drops 3 extra Storm Crystals.
 
 ## Storm drops
 
-- Storm-touched variants drop their normal share, plus a **60%** chance of the region's storm-touched material and a guaranteed Storm Crystal; plain Bestiary families also drop 1 extra Storm Crystal.
+- Storm-touched variants drop their normal share, plus a **60%** chance of the region's storm-touched material and a guaranteed Storm Crystal. Plain families drop what they always did.
 - Stormbound lair lords: **4** lair cores, **15** Storm Crystals and the stormbound blueprint (guaranteed on the first kill, 25% each time until recorded).
 - If you haven't recorded the region's lair blueprint yet, a stormbound lord also drops one, by the same rule.
 
 ## Storm-touched gear
 
+- Every stormbound lair lord you kill drops one piece. You can also make them yourself.
 - Recording a stormbound blueprint unlocks the region's storm-touched head, body and weapon: the original ×1 + Storm Crystal ×10 + the region's storm-touched material ×12 + lair core ×2.
 - Storm-touched head and body armor are always **level 7**; the 2-piece bonus gains an extra electric effect, and the weapons are stronger and last longer.
 - Storm-touched pieces are new items: reforges and forging on the original don't carry over.
+
+## The Storm Envoys and the Stormlord
+
+- Tidegate, Last Shift Yard and the Sky Islands each hold one **Storm Envoy**. Clear a Storm Eye and it comes. Kill it for its weapon and a keepsake; see "The Three Storm Envoys".
+- Beat all three once and a column of wind rises from the water in Moonwatch Vale. Walk up to it and you meet **the Stormlord**; see "The Stormlord".

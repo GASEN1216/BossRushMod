@@ -13,7 +13,7 @@
 //   各自一份记录、到点 / 注销 / 倒下 / 关闭摘掉；盲听只改克隆 preset 的视距与听力（BestiaryRaid 造怪时，随克隆销毁，不用还原）。
 //   打到玩家的糊泥挂在玩家 CharacterItem 上、到点与关闭摘掉，吸附到点或翻滚甩掉。
 // 伤害都借招式管线：落招先预警（StartStrike → BestiaryFxTelegraph）、区域（CreateArea）、扑击（StartRush）、吸附一跳（HitOne），
-//   伤害只经 BestiaryAbilityRules.DamageFor 按生命上限比例算。表现只调特效库 BestiaryAbilityFx / BestiaryFx*（计划 6.13），不震屏、不改时间。
+//   伤害和招式表同一条路（HitOne：玩家固定伤害吃护甲，怪按生命上限比例）。表现只调特效库 BestiaryAbilityFx / BestiaryFx*（计划 6.13），不震屏、不改时间。
 // 分裂、下蛋、召唤要刷的幼体排进代刷队列（定长环），由 BestiaryRaid 每秒取一只、经同一个 Spawn 与 CanSpawnFollower（性能上限、存活上限、
 //   在途、冻结照挡），不掉箱、不算掉落预算、不再分裂 / 下蛋 / 召唤（习性层不引用 BestiaryRaid，见 BestiaryEcologyGuard A4）。
 // 闻声而来：只订一个官方静态事件 AIMainBrain.OnSoundSpawned（这一趟有拾荒类家族才订；私有布尔防重复；Dispose 退订——
@@ -378,7 +378,7 @@ namespace BossRush
                 BestiaryFxFuseSwell.Launch(null, at, BestiaryMechanicJudge.ExplodeStrike.Warn);
             }
             if (st.DeathField != null
-                && CreateArea(FieldFor(m.FamilyIndex), m.Team, null, families[m.FamilyIndex].Damage, at, st.DeathField.Radius, null, now + st.DeathField.Duration, false, now) != null)
+                && CreateArea(FieldFor(m.FamilyIndex), m.Team, null, MightOf(m), at, st.DeathField.Radius, null, now + st.DeathField.Duration, false, now) != null)
             {
                 RecordMechanicUse(m, BestiaryMechanic.DeathField);
                 BestiaryAbilityFx.AffixDeathField(at, st.DeathField.Radius, FieldFor(m.FamilyIndex).Style);

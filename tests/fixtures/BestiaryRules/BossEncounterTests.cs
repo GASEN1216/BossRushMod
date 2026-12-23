@@ -98,13 +98,13 @@ internal static partial class Program
         Check(d.SceneName == "Level_GroundZero_1" && d.MainSceneName == "Level_GroundZero_Main", "龙裔遗族在零号区");
         Check(k.SceneName == "Level_StormZone_1" && k.MainSceneName == "Level_StormZone_Main", "焚天龙皇在风暴区");
         Check(w.SceneName == "Level_Farm_01" && w.MainSceneName == "Level_Farm_Main", "幽灵女巫在农场镇");
-        Check(Anchor(d, 0, 355f, 187f) && Anchor(d, 1, 367f, 237f) && d.AnchorCount == 2, "龙裔圈心 (355, 187)，备选 (367, 237)");
-        Check(Anchor(k, 0, 369f, 244f) && Anchor(k, 1, 635f, 244f) && Anchor(k, 2, 557f, 236f) && k.AnchorCount == 3,
-            "龙皇圈心 (369, 244)，备选 (635, 244)、(557, 236)");
-        Check(Anchor(w, 0, 245f, 687f) && Anchor(w, 1, 273f, 723f) && w.AnchorCount == 2, "女巫圈心 (245, 687)，备选 (273, 723)");
+        Check(Anchor(d, 0, 260f, 240f) && Anchor(d, 1, 356f, 124f) && d.AnchorCount == 2, "龙裔圈心 (260, 240)，备选 (356, 124)");
+        Check(Anchor(k, 0, 640f, 564f) && Anchor(k, 1, 460f, 416f) && Anchor(k, 2, 532f, 412f) && k.AnchorCount == 3,
+            "龙皇圈心 (640, 564)，备选 (460, 416)、(532, 412)");
+        Check(Anchor(w, 0, 273f, 723f) && Anchor(w, 1, 840f, 680f) && w.AnchorCount == 2, "女巫圈心 (273, 723)，备选 (840, 680)");
         float x, y, z;
         BossEncounterRules.AnchorOf(k, 7, out x, out y, out z);
-        Check(x == 369f && z == 244f, "圈心编号越界取首选");
+        Check(x == 640f && z == 564f, "圈心编号越界取首选");
         foreach (BossEncounterSite s in BossEncounterTable.MapBosses)
         {
             Check(s.Chance == 0.3f && s.AfterFlipOnly && s.ProbeGround && !s.RequiresMapConfig, s.BossId + "：30%、岚潮后、圈心高度运行时打地面");
@@ -200,46 +200,49 @@ internal static partial class Program
         Check(MapBossRules.TargetLife(MapBossIds.DragonDescendant, 3000f, 1f) == 7500f, "龙裔 7500");
         Check(MapBossRules.TargetLife(MapBossIds.DragonKing, 9000f, 1f) == 22000f, "龙皇 22000");
         Check(MapBossRules.TargetLife(MapBossIds.PhantomWitch, 6000f, 1f) == 18000f, "女巫 18000");
-        Check(MapBossRules.TargetLife(MapBossIds.EclipseBloom, 9000f, 1f) == 26000f, "花冠 26000");
-        Check(MapBossRules.TargetLife(MapBossIds.SandstormChampion, 9000f, 1f) == 40000f, "冠军之影 40000");
-        Check(MapBossRules.TargetLife(MapBossIds.SkyIslandStorm, 9000f, 1f) == 42000f, "噬风 42000");
-        Check(MapBossRules.TargetLife(MapBossIds.TidegateHead, 900f, 1f) == 18000f, "潮闸镇沙首 18000");
-        Check(MapBossRules.TargetLife(MapBossIds.LastShiftChief, 900f, 1f) == 14000f, "末班押运长 14000");
-        Check(MapBossRules.TargetLife(MapBossIds.GreedyMimic, 900f, 1f) == 9000f, "宝箱怪整条公式 ×10");
-        Check(MapBossRules.TargetLife(MapBossIds.DeathWraith, 45f, 1f) == 45f * 30f, "亡魂 ×30（官方 Boss 改 ×14 后单独留着）");
-        Check(MapBossRules.TargetLife(MapBossIds.SkyIslandHead, 1000f, 1f) == 14000f, "天空岛头目 / 岛主 ×14");
-        Check(MapBossRules.TargetLife(MapBossIds.MoonwatchCaptain, 1800f, 1f) == 25200f, "望月川卫队长 ×14（不是官方的 ×30）");
-        Check(MapBossRules.TargetLife(MapBossIds.MoonwatchWangshu, 1600f, 1f) == 22400f, "望月川望舒 ×14");
-        Check(MapBossRules.TargetLife(MapBossIds.MoonwatchSignalman, 1000f, 1f) == 14000f, "望月川小头目 ×14，与地盘头目同");
+        Check(MapBossRules.TargetLife(MapBossIds.SandstormChampion, 9000f, 1f) == 20000f, "冠军之影 20000");
+        Check(MapBossRules.BuffTable.Length == 4, "加强表只有岚潮后才进地图的四只");
+        foreach (string old in new[] { MapBossIds.EclipseBloom, MapBossIds.SkyIslandStorm, MapBossIds.TidegateHead, MapBossIds.LastShiftChief, MapBossIds.DeathWraith,
+            MapBossIds.SkyIslandHead, MapBossIds.MoonwatchCaptain, MapBossIds.MoonwatchWangshu, MapBossIds.MoonwatchSignalman })
+            Check(MapBossRules.TargetLife(old, 3000f, 1f) == 3000f, "岚潮之前就在图里的照平时的数: " + old);
         Check(MapBossRules.TargetLife(MapBossIds.DragonKing, 9000f, 1.2f) == 22000f * 1.2f, "岚潮生命系数乘在最后");
         Check(MapBossRules.TargetLife(MapBossIds.DragonKing, 9000f, 0f) == 22000f && MapBossRules.TargetLife(MapBossIds.DragonKing, 9000f, float.PositiveInfinity) == 22000f,
             "系数不合法按 1");
         Check(MapBossRules.TargetLife("nope", 123f, 1f) == 123f && MapBossRules.TargetLife(MapBossIds.DragonKing, 0f, 1f) == 0f, "表里没有 / 生命不合法：不动");
         Check(Math.Abs(MapBossRules.LifeMultiplier(MapBossIds.DragonDescendant, 3000f, 1f) - 2.5f) < 1e-6f && MapBossRules.LifeMultiplier("nope", 5f, 1f) == 1f,
             "写进去的倍数 = 目标 ÷ 现值");
-        // 竞技场、各模式、征程里的同名 Boss：没有地图版标记就不加强；地图版也要岚潮后、正常出击。
-        Check(MapBossRules.ShouldBuff(true, true, true), "地图版、岚潮后、正常出击：加强");
-        Check(!MapBossRules.ShouldBuff(false, true, true), "竞技场 / 模式里的同名 Boss（没有地图版标记）不加强");
-        Check(!MapBossRules.ShouldBuff(true, false, true) && !MapBossRules.ShouldBuff(true, true, false), "岚潮前、非正常出击不加强");
     }
 
     private static void MapBossSkillInsurance()
     {
         Check(MapBossRules.SkillDamageFactor == 2f, "技能伤害 ×2");
-        Check(MapBossRules.SkillHitMultiplier(0f, 0f, false) == 1f && MapBossRules.SkillHitMultiplier(-3f, 0f, false) == 1f, "没伤害不放大");
-        Check(MapBossRules.SkillHitMultiplier(1f, 0f, true) == 2f, "小伤害整 ×2");
+        Check(MapBossRules.SkillCapFor(MapBossIds.SandstormChampion) == StormSurgeRules.InsuranceCap && MapBossRules.SkillCapFor("nope") == 20f, "冠军之影单次上限仍是基础生命的一半");
+        foreach (string id in new[] { MapBossIds.DragonDescendant, MapBossIds.DragonKing, MapBossIds.PhantomWitch })
+        {
+            Check(MapBossRules.SkillCapFor(id) == 28f, "三只自定义 Boss 放宽到 28: " + id);
+            float heavy = BossSignatureRules.HeavyDamage, through = heavy * StormSurgeRules.ArmorFactor(StormSurgeRules.PlayerArmor, 0f);
+            float m = MapBossRules.SkillHitMultiplier(heavy, 0f, false, MapBossRules.SkillCapFor(id));
+            // 难度承伤 0.8、主角 40 血、6 级甲：竞技场 4 下、地图 2 下
+            Check(Math.Ceiling(40f / (through * 0.8f)) == 4 && Math.Ceiling(40f / (through * m * 0.8f)) == 2, "重招竞技场 4 下、地图 2 下");
+        }
+        foreach (float cap in new[] { 20f, 28f }) MapBossSkillInsurance(cap);
+    }
+
+    private static void MapBossSkillInsurance(float cap)
+    {
+        Check(MapBossRules.SkillHitMultiplier(0f, 0f, false, cap) == 1f && MapBossRules.SkillHitMultiplier(-3f, 0f, false, cap) == 1f, "没伤害不放大");
+        Check(MapBossRules.SkillHitMultiplier(1f, 0f, true, cap) == 2f, "小伤害整 ×2");
         float[] damages = { 1f, 4f, 8f, 10f, 12f, 15f, 20f, 25f, 40f, 80f };
         float[] piercings = { 0f, 2f, 4f, 6f, 8f };
         foreach (float d in damages)
             foreach (float ap in piercings)
                 foreach (bool ignore in new[] { false, true })
                 {
-                    float m = MapBossRules.SkillHitMultiplier(d, ap, ignore);
+                    float m = MapBossRules.SkillHitMultiplier(d, ap, ignore, cap);
                     float after = d * (ignore ? 1f : StormSurgeRules.ArmorFactor(StormSurgeRules.PlayerArmor, ap));
                     Check(m >= 1f && m <= 2f, "倍数在 1–2 之间 d=" + d + " ap=" + ap);
-                    Check(after >= StormSurgeRules.InsuranceCap || after * m <= StormSurgeRules.InsuranceCap + 1e-3f,
-                        "加上去的部分不超过主角基础生命一半 d=" + d + " ap=" + ap + " ignore=" + ignore);
-                    if (after >= StormSurgeRules.InsuranceCap) Check(m == 1f, "原本就超过一半的不再加、也不减");
+                    Check(after >= cap || after * m <= cap + 1e-3f, "加上去的部分不超过上限 d=" + d + " ap=" + ap + " ignore=" + ignore);
+                    if (after >= cap) Check(m == 1f, "原本就超过上限的不再加、也不减");
                 }
     }
 }

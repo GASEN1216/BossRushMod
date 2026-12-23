@@ -58,6 +58,10 @@ internal static partial class Program
         FishingTests();
         BossEncounterTests();
         BossSignatureTests();
+        StormBossTests();
+        StormLordTests();
+        StormEnvoyTests();
+        StormArmsTests();
         ConsumableTests();
         Console.WriteLine("PASS: " + checks + " production-linked BestiaryRules assertions");
     }
@@ -308,8 +312,8 @@ internal static partial class Program
         Check(gz != null && gz.Wired && gz.Official, "零号区按主场景名找得到，接入了刷怪规则");
         Check(gz.AliveCap == 4 && gz.NearbyHostileCap == 10 && gz.FirstDelay == 60f
             && gz.RingMin == 35f && gz.RingMax == 60f && gz.RecallDistance == 80f && gz.LootBudget == 999, "零号区规则：代刷同时 4 只、首只 60 秒、每只掉箱（2026-12-19）");
-        Check(gz.HabitatCount == 3 && gz.HabitatSizeMin == 3 && gz.HabitatSizeMax == 4 && gz.HabitatRadius == 7f && gz.HabitatSites.Count == 12,
-            "零号区一趟 3 处窝、每窝 3–4 只、散在 7 m 内，12 处候选窝址（2026-12-19 改固定栖息地）");
+        Check(gz.HabitatCount == 3 && gz.HabitatSizeMin == 3 && gz.HabitatSizeMax == 4 && gz.HabitatRadius == 7f && gz.HabitatSites.Count == 10,
+            "零号区一趟 3 处窝、每窝 3–4 只、散在 7 m 内，10 处候选窝址（2026-12-22 按实机可走区重取）");
         Check(parsed.BiomeForScene("Base") == null, "基地不是群系");
         Check(parsed.Biomes.Count == 9, "9 个群系");
         int wired = 0;

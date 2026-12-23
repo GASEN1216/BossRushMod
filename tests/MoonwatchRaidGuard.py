@@ -409,6 +409,22 @@ def check_turf_bosses():
     assert "other.Boss ||" in body("Moonwatch/MoonwatchMap.cs", "private void Flush()"), "次要标注不能并进头目标记"
 
 
+def check_chief_strikes():
+    # 护甲生效（owner 2026-12-22）：头目亲手打到你的都吃护甲；机关、急流、窑火、塌方仍不看护甲。
+    strike = body("Moonwatch/MoonwatchScenery.cs", "private static void Strike(")
+    assert "BestiaryAbilityRules.Geared(fraction, MoonwatchCrewRules.GearTier, 0f)" in strike and "DamageTypes.normal" in strike \
+        and "ignoreArmor" not in strike, "头目的招走固定伤害、吃护甲"
+    crew = body("Moonwatch/MoonwatchCrewChief.cs", "private void Hit(")
+    assert "BestiaryAbilityRules.Geared(MoonwatchCrewRules.HitFraction, MoonwatchCrewRules.GearTier, 0f)" in crew and "ignoreArmor" not in crew, \
+        "合龙班的夯地吃护甲"
+    resolve = body("Moonwatch/MoonwatchChiefs.cs", "private void ResolveMove(")
+    assert resolve.count("Strike(playerHealth,") == 4 and resolve.count("Impact(playerHealth,") == 1, "头目亲手的四招吃护甲，只有塌方不吃"
+    assert "Strike(playerHealth," in body("Moonwatch/MoonwatchGround.cs", "private void Stalk("), "扑过来那一下吃护甲"
+    assert "Impact(playerHealth," not in source("Moonwatch/MoonwatchCanopy.cs"), "飞猫落地那一下吃护甲"
+    tier = json.loads((ROOT / "Assets/Data/Bestiary.json").read_text(encoding="utf-8-sig"))["visitorMap"]["tier"]
+    assert "internal const int GearTier = %d;" % tier in source("Moonwatch/MoonwatchCrewRules.cs"), "望月川的装备档位和百兽志一个数"
+
+
 def check_crew_chiefs():
     # owner 2026-12-18：照断风游猎的板子新做望月川原创头目「合龙班」，顶替原来借来的三位断风游猎。
     tuning = source("Moonwatch/MoonwatchCombatTuning.cs")
@@ -470,6 +486,7 @@ def main():
     check_surge_ashore()
     check_turf_bosses()
     check_crew_chiefs()
+    check_chief_strikes()
     check_interact_reach()
     scene = "Moonwatch/MoonwatchRaidScene.cs"
     assert "private const bool Released = true;" in source(scene), "正式入口须已放行（2026-12-15 owner 认可）"
@@ -554,7 +571,7 @@ def main():
         copy = ('copy /Y "Assets\\arenas\\%s" "%%GAME_PATH%%\\Duckov_Data\\Mods\\%%MOD_NAME%%\\Assets\\arenas\\%s" >nul 2>nul'
                 % (name, name))
         assert bat.count(copy) == 1, "compile_official.bat 须部署 " + name
-    assert bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (") == 1 and bat.count(
+    assert bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade moonwatch_surface moonwatch_greens.bytes) do (") == 1 and bat.count(
         'copy /Y "Assets\\Moonwatch\\%%F" "%GAME_PATH%\\Duckov_Data\\Mods\\%MOD_NAME%\\Assets\\Moonwatch\\%%F" >nul') == 1, (
         "compile_official.bat 须部署望月川特效与动作包")
     manifest = json.loads((ROOT / "tools/resource_release_manifest.json").read_text(encoding="utf-8-sig"))

@@ -55,6 +55,24 @@
       "en": "Captain Breaker"
     },
     {
+      "key": "bossrush_moonwatch_crewbrace",
+      "src": "/images/codex/bossrush-moonwatch-crewbrace.webp",
+      "zh": "bossrush_moonwatch_crewbrace",
+      "en": "bossrush_moonwatch_crewbrace"
+    },
+    {
+      "key": "bossrush_moonwatch_crewcloser",
+      "src": "/images/codex/bossrush-moonwatch-crewcloser.webp",
+      "zh": "bossrush_moonwatch_crewcloser",
+      "en": "bossrush_moonwatch_crewcloser"
+    },
+    {
+      "key": "bossrush_moonwatch_crewrammer",
+      "src": "/images/codex/bossrush-moonwatch-crewrammer.webp",
+      "zh": "bossrush_moonwatch_crewrammer",
+      "en": "bossrush_moonwatch_crewrammer"
+    },
+    {
       "key": "bossrush_moonwatch_jinlaba",
       "src": "/images/codex/bossrush-moonwatch-jinlaba.webp",
       "zh": "金喇叭",
@@ -209,6 +227,30 @@
       "src": "/images/codex/bossrush-skyisland-lord-sickle.webp",
       "zh": "穗镰",
       "en": "Grain Sickle"
+    },
+    {
+      "key": "bossrush_stormenvoy_anchor",
+      "src": "/images/codex/bossrush-stormenvoy-anchor.webp",
+      "zh": "bossrush_stormenvoy_anchor",
+      "en": "bossrush_stormenvoy_anchor"
+    },
+    {
+      "key": "bossrush_stormenvoy_derail",
+      "src": "/images/codex/bossrush-stormenvoy-derail.webp",
+      "zh": "bossrush_stormenvoy_derail",
+      "en": "bossrush_stormenvoy_derail"
+    },
+    {
+      "key": "bossrush_stormenvoy_longsail",
+      "src": "/images/codex/bossrush-stormenvoy-longsail.webp",
+      "zh": "bossrush_stormenvoy_longsail",
+      "en": "bossrush_stormenvoy_longsail"
+    },
+    {
+      "key": "bossrush_stormlord",
+      "src": "/images/codex/bossrush-stormlord.webp",
+      "zh": "bossrush_stormlord",
+      "en": "bossrush_stormlord"
     },
     {
       "key": "bossrush_tidegatemap_boss",
@@ -981,8 +1023,8 @@
     {
       "key": "eq-dragon-king-set",
       "src": "/images/ui/eq-dragon-king-set.webp",
-      "zh": "龙王套装",
-      "en": "Dragon King Set"
+      "zh": "龙皇套装",
+      "en": "Dragon Lord Set"
     },
     {
       "key": "eq-flight-totem",
@@ -1229,6 +1271,12 @@
     {
       "key": "it-deagle-spin-module",
       "src": "/images/items/it-deagle-spin-module.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
+      "key": "it-moonfold",
+      "src": "/images/items/it-moonfold.webp",
       "zh": "",
       "en": ""
     },
@@ -1603,6 +1651,48 @@
       "src": "/images/items/it-lastshift-ticket-stub.webp",
       "zh": "末班票根",
       "en": "Last Shift Ticket Stub"
+    },
+    {
+      "key": "it-anchor-chain-cannon",
+      "src": "/images/items/it-anchor-chain-cannon.webp",
+      "zh": "锚链炮",
+      "en": "Anchor Chain Cannon"
+    },
+    {
+      "key": "it-spike-repeater",
+      "src": "/images/items/it-spike-repeater.webp",
+      "zh": "道钉连弩",
+      "en": "Spike Repeater"
+    },
+    {
+      "key": "it-sailblade",
+      "src": "/images/items/it-sailblade.webp",
+      "zh": "帆刃",
+      "en": "Sailblade"
+    },
+    {
+      "key": "it-moonwatcher",
+      "src": "/images/items/it-moonwatcher.webp",
+      "zh": "望月",
+      "en": "Moonwatcher"
+    },
+    {
+      "key": "it-moonsquall-helm",
+      "src": "/images/items/it-moonsquall-helm.webp",
+      "zh": "月岚盔",
+      "en": "Moonsquall Helm"
+    },
+    {
+      "key": "it-moonsquall-armor",
+      "src": "/images/items/it-moonsquall-armor.webp",
+      "zh": "月岚甲",
+      "en": "Moonsquall Armor"
+    },
+    {
+      "key": "it-storm-bell",
+      "src": "/images/items/it-storm-bell.webp",
+      "zh": "召岚铃",
+      "en": "Storm Bell"
     },
     {
       "key": "it-dragon-helm",
@@ -2253,14 +2343,14 @@
     {
       "key": "sc-dragon-king-helm",
       "src": "/images/scenes/sc-dragon-king-helm.webp",
-      "zh": "龙王之冕（头盔）",
-      "en": "Dragon King's Crown"
+      "zh": "龙皇之冕（头盔）",
+      "en": "Dragon Lord's Crown"
     },
     {
       "key": "sc-dragon-king-armor",
       "src": "/images/scenes/sc-dragon-king-armor.webp",
-      "zh": "龙王鳞铠（护甲）",
-      "en": "Dragon King's Scale Mail"
+      "zh": "龙皇鳞铠（护甲）",
+      "en": "Dragon Lord's Scale Mail"
     },
     {
       "key": "sc-dragon-cannon",
@@ -2375,6 +2465,84 @@
       "src": "/images/scenes/sc-zhurong-flamethrower.webp",
       "zh": "祝融喷火器",
       "en": "Zhurong Flamethrower"
+    },
+    {
+      "key": "sc-envoy-anchor",
+      "src": "/images/scenes/sc-envoy-anchor.webp",
+      "zh": "沉锚",
+      "en": "Sunken Anchor"
+    },
+    {
+      "key": "sc-envoy-derail",
+      "src": "/images/scenes/sc-envoy-derail.webp",
+      "zh": "脱轨",
+      "en": "Derailed"
+    },
+    {
+      "key": "sc-envoy-longsail",
+      "src": "/images/scenes/sc-envoy-longsail.webp",
+      "zh": "长帆",
+      "en": "Longsail"
+    },
+    {
+      "key": "sc-stormlord",
+      "src": "/images/scenes/sc-stormlord.webp",
+      "zh": "岚君",
+      "en": "The Stormlord"
+    },
+    {
+      "key": "sc-anchor-chain-cannon",
+      "src": "/images/scenes/sc-anchor-chain-cannon.webp",
+      "zh": "锚链炮",
+      "en": "Anchor Chain Cannon"
+    },
+    {
+      "key": "sc-spike-repeater",
+      "src": "/images/scenes/sc-spike-repeater.webp",
+      "zh": "道钉连弩",
+      "en": "Spike Repeater"
+    },
+    {
+      "key": "sc-sailblade",
+      "src": "/images/scenes/sc-sailblade.webp",
+      "zh": "帆刃",
+      "en": "Sailblade"
+    },
+    {
+      "key": "sc-moonwatcher",
+      "src": "/images/scenes/sc-moonwatcher.webp",
+      "zh": "望月",
+      "en": "Moonwatcher"
+    },
+    {
+      "key": "sc-moonsquall-helm",
+      "src": "/images/scenes/sc-moonsquall-helm.webp",
+      "zh": "月岚盔",
+      "en": "Moonsquall Helm"
+    },
+    {
+      "key": "sc-moonsquall-armor",
+      "src": "/images/scenes/sc-moonsquall-armor.webp",
+      "zh": "月岚甲",
+      "en": "Moonsquall Armor"
+    },
+    {
+      "key": "sc-storm-bell",
+      "src": "/images/scenes/sc-storm-bell.webp",
+      "zh": "召岚铃",
+      "en": "Storm Bell"
+    },
+    {
+      "key": "sc-moonfold",
+      "src": "/images/scenes/sc-moonfold.webp",
+      "zh": "折月",
+      "en": "Moonfold"
+    },
+    {
+      "key": "sc-dragon-spine",
+      "src": "/images/scenes/sc-dragon-spine.webp",
+      "zh": "一截龙脊",
+      "en": "Length of Dragon Spine"
     },
     {
       "key": "sc-deagle-spin-module",

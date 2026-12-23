@@ -25,6 +25,8 @@ boss	boss__dragon_descendant	龙裔遗族	Dragon Descendant	2
 boss	boss__dragon_king	焚天龙皇	Skyburner Dragon Lord	3
 boss	boss__phantom_witch	幽灵女巫	Phantom Witch	4
 boss	boss__eclipse_bloom	蚀日花冠	Eclipse Bloom	5
+boss	boss__storm_envoys	三只岚使	The Three Storm Envoys	6
+boss	boss__stormlord	岚君	The Stormlord	7
 npc	npc__overview	NPC 总览	NPC Overview	1
 npc	npc__goblin	叮当（哥布林工匠）	Dingdang (Goblin Smith)	2
 npc	npc__nurse	羽织（护士）	Yu Zhi (Nurse)	3
@@ -59,6 +61,9 @@ equipment	equipment__pass_the_bomb	甩锅许可证	License to Pass the Buck	24
 equipment	equipment__silence_bell	止语钟罩	Hushbell Ward	25
 equipment	equipment__zhurong_flamethrower	祝融喷火器	Zhurong Flamethrower	28
 equipment	equipment__deagle_spin_module	孤鹰回旋	Lone Eagle	29
+equipment	equipment__storm_arms	岚使的兵器与望月	Envoy Arms & Moonwatcher	30
+equipment	equipment__moonsquall_set	月岚套	Moonsquall Set	31
+equipment	equipment__moonfold	折月	Moonfold	32
 item	item__overview	物品总览	Item Overview	1
 item	item__key_items	入场与功能物品	Entry & Utility Items	2
 item	item__npc_items	NPC 相关物品	NPC Related Items	3

@@ -197,11 +197,8 @@ namespace BossRush
                 ? RaidTierConfig.BossHealthMultiplier(tier)
                 : RaidTierConfig.GruntHealthMultiplier(tier);
 
-            if (actualBoss && StormSurgeState.AfterFlip)
-            {
-                // 岚潮后官方/Mod Boss 已被大幅乘血：折算并封顶，防止 30×60 百万血撕裂。
-                hpMul = Mathf.Min(16f, 1f + (hpMul - 1f) * 0.25f);
-            }
+            // 岚潮已经给这一只大幅加过血（岚化巢穴主、岚潮后才进地图的 Boss）：折算并封顶，别乘到百万血；没加过的照满倍率。
+            if (actualBoss && StormSurgeBuff.Raised(c)) hpMul = StormSurgeRules.DampedTier(hpMul);
 
             try
             {

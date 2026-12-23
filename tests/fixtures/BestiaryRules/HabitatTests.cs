@@ -286,13 +286,13 @@ internal static partial class Program
             "天空岛窝数 6 通过（出没点够挑）");
         string skyWithSites = json.Replace(skyHabitat, skyHabitat + " \"habitatSites\": [ { \"id\": \"si_nest_x\", \"scene\": \"X\", \"x\": 1, \"y\": 0, \"z\": 1 } ],");
         Check(!BestiaryCatalog.TryParse(skyWithSites, out parsed, out error), "用出没点当窝址的天空岛另写候选窝址拒收");
-        string gzFew = System.Text.RegularExpressions.Regex.Replace(json, "\\{ \"id\": \"gz_nest_(0[3-9]|1[0-2])\"[^}]*\\},?\\s*", "");
+        string gzFew = System.Text.RegularExpressions.Regex.Replace(json, "\\{ \"id\": \"gz_nest_(0[3-9]|10)\"[^}]*\\},?\\s*", "");
         Check(gzFew != json, "探针替换生效：零号区只留两处候选");
-        Check(!BestiaryCatalog.TryParse(gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 },",
-            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 }"), out parsed, out error),
+        Check(!BestiaryCatalog.TryParse(gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 332, \"y\": -8.01, \"z\": 161 },",
+            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 332, \"y\": -8.01, \"z\": 161 }"), out parsed, out error),
             "候选窝址比一趟的窝数少拒收");
-        string gzTwo = gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 },",
-            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 623.57, \"y\": -0.01, \"z\": 35.87 }");
+        string gzTwo = gzFew.Replace("\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 332, \"y\": -8.01, \"z\": 161 },",
+            "\"id\": \"gz_nest_02\", \"scene\": \"Level_GroundZero_1\", \"x\": 332, \"y\": -8.01, \"z\": 161 }");
         Check(BestiaryCatalog.TryParse(gzTwo.Replace(GzHabitat, GzHabitat.Replace("\"count\": 3", "\"count\": 2")), out parsed, out error),
             "候选窝址等于一趟的窝数通过（边界）");
         Check(!BestiaryCatalog.TryParse(json.Replace("{ \"id\": \"gz_nest_05\", \"scene\": \"Level_GroundZero_1\",", "{ \"id\": \"gz_nest_05\","), out parsed, out error),

@@ -19,6 +19,7 @@ namespace BossRush {
  class DragonDescendantAbilityController { }
  enum ZombieModeBossKind { Titan,Hunter,Splitter,Shielder,Corruptor }
     internal static class MoonwatchRaidScene { internal static bool Enabled { get { return false; } } }
+    internal static class StormEnvoyHost { internal static bool OwnKey(string key) { return false; } internal static string DisplayName(string key) { return ""; } }
     internal static class MoonwatchCombatTuning
     {
         internal sealed class Identity

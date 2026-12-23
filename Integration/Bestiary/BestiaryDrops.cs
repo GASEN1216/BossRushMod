@@ -30,6 +30,11 @@ namespace BossRush
         {
             bool headshot = BestiaryEcology.IsHeadshotKill(info, CharacterMainControl.Main);
             BestiaryDropContext context = ContextFor(family.Id, (int)family.Slot, headshot, member.Storm);
+            if (info.fromCharacter != null)
+            {
+                Vector3 facing = character.CurrentAimDirection, to = info.fromCharacter.transform.position - character.transform.position;
+                context.FavoredGear = 1 << StormBossRules.GearSlotOf(StormBossRules.SiteOf(facing.x, facing.z, to.x, to.z));   // 只有岚化巢穴主用得上
+            }
             Vector3 at = character.transform.position;
             Inventory inventory = character.dropBoxOnDead && character.CharacterItem != null ? character.CharacterItem.Inventory : null;
             Grant(context, at, family.Id, member, inventory);
@@ -83,6 +88,7 @@ namespace BossRush
         {
             var drops = new List<BestiaryDrop>(8);
             BestiaryDropRules.Roll(c, UnityRoll, drops);
+            BestiaryDropRules.Add(drops, BestiaryDropRules.FinishGear(c, UnityRoll()), 1);
             int dropped = 0;
 #if BOSSRUSH_DEV
             if (!ReferenceEquals(member, null))

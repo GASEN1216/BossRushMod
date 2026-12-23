@@ -24,7 +24,7 @@ B. 改过的字段在结束与 Dispose 时还原：
    4. Dispose 先置 disposed、先关招式（AbilityDispose）、对活着的成员 RestoreMember、逐个退订并清引用，再清空登记与尸体；不销毁任何东西。
 C. 不做运行时查找、不用反射、不加 Harmony Prefix（整个 Bestiary/）；习性层三个文件、纯判据与成员里不 GetComponent。
    例外两处（P9，计划 6.10，由 tests/BestiaryFishingGuard.py 单独钉）：Fishing/BestiaryFishingPatches.cs 是钓鱼写入点，
-   只放行 Prefix；Critters/BestiaryCrownworm.cs 只放行 SetHiddenMember（写官方交互读条私有字段 interactTime 并读回核对）。
+   只放行 Prefix；Critters/BestiaryCrownworm.cs 与 StormSurge/StormSurgeCluster.cs 只放行 SetHiddenMember（写官方交互读条私有字段 interactTime 并读回核对）。
 D. 事件订阅幂等且有退订：只订阅成员自己的官方 Health 实例事件 OnHurtEvent / OnDeadEvent，AddListener / RemoveListener
    全目录各四处：两处在 BestiaryMember，一处是招式层看玩家挨打（WatchPlayer / UnwatchPlayer，只在这一趟有命中附带的家族时订阅，
    换了玩家先退旧的、AbilityDispose 退订），一处是 P6 岚潮看风暴区那只官方 Boss 自己挨打（StormSurgeRuntime.Watch / Unwatch，
@@ -278,7 +278,7 @@ def main():
     # ---------------- C. 不做运行时查找、不用反射、不加 Prefix ----------------
     # P9 的两处例外按文件名放行（BestiaryFishingGuard 钉它们只出现在该出现的地方、只出现一次）
     exempt = {"BestiaryFishingPatches.cs": {r"\bHarmonyPrefix\b", r"(?<![\w.])Prefix\s*\("},
-              "BestiaryCrownworm.cs": {r"\bSetHiddenMember\b"}}
+              "BestiaryCrownworm.cs": {r"\bSetHiddenMember\b"}, "StormSurgeCluster.cs": {r"\bSetHiddenMember\b"}}
     for name, src in sources.items():
         for banned in (r"\bFindObjectsOfType\b", r"\bFindObjectOfType\b", r"\bGetComponentsInChildren\b", r"\bGetComponentInChildren\b",
                        r"\bGameObject\.Find", r"\bFindWithTag\b", r"\bResources\.FindObjectsOfTypeAll\b",

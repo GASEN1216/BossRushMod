@@ -582,6 +582,8 @@ namespace BossRush
     internal static class CollectionBookItem { internal static bool EnsureRuntimeRegistration() { return false; } }
     internal static class ZhurongBlueprint { internal static bool EnsureRuntimeRegistration() { return false; } }
     internal static class DeagleSpinItem { internal static bool EnsureRuntimeRegistration() { return false; } }
+    internal static class ZheyueWeaponConfig { internal static bool EnsureRuntimeRegistration() { return false; } internal static bool EnsureSpineRegistration() { return false; } }
+    internal static class StormArmsConfig { internal static int[] TypeIds() { return new[] { 500524, 500525, 500526, 500527, 500528, 500529, 500530, 500531, 500532, 500533 }; } internal static bool EnsureRegistered(int id) { return false; } }
     internal static class NpcBlueprints { internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static class BestiaryItems { internal const string GearBundleName = "bestiary_gear"; internal static bool EnsureRuntimeRegistration(int id) { return false; } }
     internal static partial class BestiarySlingshot { internal static bool EnsureRuntimeRegistration(int id) { return false; } }

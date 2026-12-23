@@ -4,6 +4,8 @@
 
 [蚀日花冠与残日盾片](蚀日花冠与残日盾片.md) 记录兼容 Boss 池、杰夫官方任务引导及 37 号实验区自然刷新、四瓣部位破坏、三阶段扇区攻击、独立程序化外形与专属图腾奖励。引导任务死亡自动放弃，可回基地重接；专门 runtime owner 保证模式互斥与每趟出击名额；核心可直接攻击，拆瓣形成安全缺口。实现与验收边界见专题，尚无实机画面与碰撞证据。
 
+[岚君与三只岚使](岚君与三只岚使.md) 记录岚潮后三只岚使与岚君的来路、掉落和专属装备。
+
 ## 2026-10-21 自定义外观与原版迷雾接线（COMPAT / WIRE+）
 
 原版敌人按 FOW hider → DuckovHider → CharacterMainControl.Hide / Show → CharacterSubVisuals 切换 Character / SpecialCamera 层。自定义龙王 / 龙裔装备和女巫镰刀、焚皇戟的实际 bundle 缺少 CharacterSubVisuals；工厂现在为缺组件的装备 / 近战模型补齐并收集渲染器，实例 SetParent 时沿官方链登记，已有组件保留。枪械 BuildAgent 原本会补组件，继续使用原链。近战渲染准备会重设 Default，因此准备完成后再调用持有者 CharacterModel.SyncHiddenToMainCharacter，恢复当前迷雾层。

@@ -7,6 +7,7 @@
     { "icon": "it-reload-metronome", "src": "Items/reload_metronome.png", "for": "/equipment/reload-metronome" },
     { "icon": "it-zhurong-flamethrower", "src": "Items/zhurong_flamethrower.png", "for": "/equipment/zhurong-flamethrower" },
     { "icon": "it-deagle-spin-module", "src": "Items/deagle_spin_module.png", "for": "/equipment/deagle-spin-module" },
+    { "icon": "it-moonfold", "src": "Items/zheyue.png", "for": "/equipment/moonfold" },
     { "icon": "it-empty-magazine-mine", "src": "Items/empty_magazine_mine_icon.png", "for": "/equipment/empty-magazine-mine" },
     { "icon": "it-residual-sun-shield", "src": "Items/residual_sun_shield_icon.png", "for": "/equipment/residual-sun-shield" }
   ],
@@ -79,6 +80,13 @@
     { "kind": "item", "zh": "押运钢印", "en": "Escort Steel Stamp", "page": "/maps/last-shift-yard", "icon": "it-lastshift-stamp", "src": "Items/lastshift_stamp.png" },
     { "kind": "item", "zh": "末班票根", "en": "Last Shift Ticket Stub", "page": "/maps/last-shift-yard", "icon": "it-lastshift-ticket-stub", "src": "Items/lastshift_ticket_stub.png" },
 
+    { "kind": "gear", "zh": "锚链炮", "en": "Anchor Chain Cannon", "page": "/equipment/storm-arms", "icon": "it-anchor-chain-cannon", "src": "Items/bestiary_item_anchor_chain_cannon.png", "tier": 7 },
+    { "kind": "gear", "zh": "道钉连弩", "en": "Spike Repeater", "page": "/equipment/storm-arms", "icon": "it-spike-repeater", "src": "Items/bestiary_item_spike_repeater.png", "tier": 7 },
+    { "kind": "gear", "zh": "帆刃", "en": "Sailblade", "page": "/equipment/storm-arms", "icon": "it-sailblade", "src": "Items/bestiary_item_sailblade.png", "tier": 7 },
+    { "kind": "gear", "zh": "望月", "en": "Moonwatcher", "page": "/equipment/storm-arms", "icon": "it-moonwatcher", "src": "Items/bestiary_item_moonwatcher.png", "tier": 8 },
+    { "kind": "gear", "zh": "月岚盔", "en": "Moonsquall Helm", "page": "/equipment/moonsquall-set", "icon": "it-moonsquall-helm", "src": "Items/bestiary_item_moonsquall_helm.png", "tier": 8 },
+    { "kind": "gear", "zh": "月岚甲", "en": "Moonsquall Armor", "page": "/equipment/moonsquall-set", "icon": "it-moonsquall-armor", "src": "Items/bestiary_item_moonsquall_armor.png", "tier": 8 },
+    { "kind": "item", "zh": "召岚铃", "en": "Storm Bell", "page": "/bosses/stormlord", "anchorZh": "怎么见到它", "anchorEn": "How to meet it", "icon": "it-storm-bell", "src": "Items/bestiary_item_storm_bell.png" },
     { "kind": "gear", "zh": "赤龙首", "en": "Crimson Dragon Helm", "page": "/equipment/dragon-set", "icon": "it-dragon-helm", "src": "Items/dragon_helm.png", "tier": 6 },
     { "kind": "gear", "zh": "焰鳞甲", "en": "Flame Scale Armor", "page": "/equipment/dragon-set", "icon": "it-dragon-armor", "src": "Items/dragon_armor.png", "tier": 6 },
     { "kind": "gear", "zh": "龙皇之冕", "en": "Dragon Lord's Crown", "page": "/equipment/dragon-king-set", "icon": "it-dragon-king-helm", "src": "Items/dragon_king_helm.png", "tier": 8 },

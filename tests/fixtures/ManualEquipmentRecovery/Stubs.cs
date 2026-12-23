@@ -116,6 +116,14 @@ namespace BossRush
         }
         public static void PrepareRuntimeHoldAgentVisual(GameObject holdAgent) { }
     }
+    static class ZheyueConfig { public const int TypeId = BossRushItemIds.Zheyue; }
+    static class ZheyueWeaponConfig
+    {
+        // 生产版自己写品质和售价（不走 NewWeaponItemAttributes），词缀资格和「还要不要补配」都读它们
+        public static bool TryConfigure(Item item) { ConfigAdapter.Configure(item, "Zheyue", "Zheyue"); item.Quality = 6; item.Value = 1; return true; }
+    }
+    static class ZheyueHandVisual { public static void Attach(GameObject holdAgent) { } }
+    static class StormArmsConfig { public static void Configure(Item item) { ConfigAdapter.Configure(item, "Storm", "Storm"); } }
     static class SummonStaffConfig { public const float TotalActionDuration = 1.2f; }
     static class ZhurongConfig
     {

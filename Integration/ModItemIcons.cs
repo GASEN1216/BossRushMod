@@ -39,6 +39,18 @@ namespace BossRush
                 // 与官方蓝图同一张图（从官方 Blueprint 图标导出），一眼认得是蓝图
                 case BossRushItemIds.ZhurongBlueprint: return "zhurong_blueprint";
                 case BossRushItemIds.DeagleSpinModule: return "deagle_spin_module";
+                case BossRushItemIds.Zheyue: return "zheyue";
+                case BossRushItemIds.DragonSpine: return "dragon_spine";
+                case BossRushItemIds.Moonwatcher: return "bestiary_item_moonwatcher";
+                case BossRushItemIds.MoonsquallHelm: return "bestiary_item_moonsquall_helm";
+                case BossRushItemIds.MoonsquallArmor: return "bestiary_item_moonsquall_armor";
+                case BossRushItemIds.StormBell: return "bestiary_item_storm_bell";
+                case BossRushItemIds.EnvoyTokenTide: return "bestiary_item_envoy_token_tide";
+                case BossRushItemIds.EnvoyTokenIron: return "bestiary_item_envoy_token_iron";
+                case BossRushItemIds.EnvoyTokenCloud: return "bestiary_item_envoy_token_cloud";
+                case BossRushItemIds.AnchorChainCannon: return "bestiary_item_anchor_chain_cannon";
+                case BossRushItemIds.SpikeRepeater: return "bestiary_item_spike_repeater";
+                case BossRushItemIds.Sailblade: return "bestiary_item_sailblade";
                 // NPC 委托与 Boss 额外掉落给的蓝图 / 配方 / 设计图：同一张官方蓝图图（原版的蓝图也共用一张）
                 case BossRushItemIds.BlueprintDragonHelm: return "zhurong_blueprint";
                 case BossRushItemIds.BlueprintDragonArmor: return "zhurong_blueprint";

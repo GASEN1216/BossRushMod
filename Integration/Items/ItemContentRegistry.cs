@@ -44,6 +44,8 @@ namespace BossRush
             ItemFactory.RegisterConfigurator(PhantomWitchConfig.ReservedScytheTypeId, OnPhantomWitchScytheLoaded);
             NewWeaponItemConfigurators.RegisterAll();
             ItemFactory.RegisterConfigurator(AstralStaffConfig.TypeId, item => AstralStaffWeaponConfig.TryConfigure(item));
+            ItemFactory.RegisterConfigurator(ZheyueConfig.TypeId, item => ZheyueWeaponConfig.TryConfigure(item));
+            foreach (int typeId in StormArmsConfig.TypeIds()) ItemFactory.RegisterConfigurator(typeId, StormArmsConfig.Configure);
             NurseBellConfig.RegisterConfigurator();
             RandomTeleportPotionConfig.RegisterConfigurator();
             EquipmentConfiguratorBootstrap.RegisterAll();

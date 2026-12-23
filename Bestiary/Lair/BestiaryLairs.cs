@@ -64,6 +64,7 @@ namespace BossRush
             internal bool Home, Defeated;
             internal int Pin;
             internal BestiaryMember Boss;
+            internal readonly StormBreakTally Breaks = new StormBreakTally();
         }
 
         private sealed class Lair
@@ -72,6 +73,8 @@ namespace BossRush
             internal BestiaryMember Member;
             internal BestiaryBody Body;
             internal BestiaryLairAct Act;
+            /// <summary>岚化的新招与必杀（Integration/BossSignature/Storm）；没岚化的为 null。</summary>
+            internal StormBossPilot Moves;
             internal Vector3 Center;
             internal float Radius;
             internal bool Down, Burning;
@@ -257,7 +260,9 @@ namespace BossRush
                 Act = BestiaryLairAct.For(boss.Id, member, body),
                 Center = member.LairCenter,
                 Radius = member.LairRadius,
+                Moves = member.Storm ? StormBossPilot.For(boss.Id, member, body, member.LairCenter, member.LairRadius, anchored ? sites[site].Breaks : null) : null,
             });
+            if (member.Storm && body != null) body.SetTint(StormBossActor.Weathered);
             if (anchored) sites[site].Boss = member;
             Spawned++;
             BestiaryFxLairPresence.Attach(member, c.transform, boss.Id, member.Storm, lairs[lairs.Count - 1].Center, lairs[lairs.Count - 1].Radius + BestiaryLairRules.LeashSlack);
@@ -321,7 +326,16 @@ namespace BossRush
             CharacterMainControl target = l.Member.LairTarget;
             bool chase = CanTarget(l.Member, target, true);
             if (!chase) l.Member.LairTarget = null;
-            bool breach = l.Body.Breaching, scattered = l.Act != null && l.Act.Drive(l.Center, l.Radius, now);
+            bool busy = l.Moves != null && l.Moves.Holding(now);
+            bool breach = l.Body.Breaching, scattered = l.Act != null && !(busy && l.Act.Drifts) && l.Act.Drive(l.Center, l.Radius, now);
+            if (l.Moves != null && l.Moves.Drive(chase && ReferenceEquals(target, player),
+                !breach && !scattered && !l.Body.Underground && l.Member.RushPhase == 0 && !l.Body.Attacking(now), now, dt))
+            {
+                l.Body.Frame(now, dt, l.Moves.Actor.Velocity.sqrMagnitude > 0.04f, 0f);
+                Push(c, l.Moves.Actor.Velocity, l.Moves.Actor.Facing);
+                TrackPresence(l, player);
+                return;
+            }
             // 扔东西的（培养舱、浮石）隔着一段距离，被逼近就往后飘；别的直接贴上去。
             bool thrower = chase && l.Member.Ability != null && l.Member.Ability.Kind == BestiaryAbilityKind.Lob;
             Vector3 hunt = chase ? target.transform.position : l.Center, off = pos - hunt;
@@ -336,21 +350,33 @@ namespace BossRush
             float speed = breach ? BestiaryLairRules.BreachSpeed(distance, dt) : scattered ? BestiaryLairRules.ScatterSpeed
                 : BestiaryBodyGaits.SpeedOf(l.Body.Kind) * BestiaryLairRules.MoveSpeedFactor(l.Burning) * (1f + l.Body.ShedCount * BestiaryLairRules.LinkSpeedBonus);
             Vector3 velocity = moving && factor > 0f && distance > 1e-3f ? to / distance * (speed * factor) : Vector3.zero;
+            Push(c, velocity, chase && !breach && !scattered ? target.transform.position - pos : to);
+            TrackPresence(l, player);
+        }
+
+        /// <summary>这一帧往哪走、朝哪：都交给官方移动。</summary>
+        private static void Push(CharacterMainControl c, Vector3 velocity, Vector3 face)
+        {
             try
             {
                 c.SetForceMoveVelocity(velocity);
-                Vector3 face = chase && !breach && !scattered ? target.transform.position - pos : to;
                 face.y = 0f;
                 if (face.sqrMagnitude > 0.01f && c.movementControl != null) c.movementControl.ForceTurnTo(face.normalized);
             }
             catch (Exception) { }
-            BestiaryFxLairPresence.Track(l.Member, c.Health != null && c.Health.MaxHealth > 0f ? c.Health.CurrentHealth / c.Health.MaxHealth : 1f, player != null ? player.transform : null);
+        }
+
+        private static void TrackPresence(Lair l, CharacterMainControl player)
+        {
+            Health h = l.Member.Character.Health;
+            BestiaryFxLairPresence.Track(l.Member, h != null && h.MaxHealth > 0f ? h.CurrentHealth / h.MaxHealth : 1f, player != null ? player.transform : null);
         }
 
         private void OnDown(Lair l, float now)
         {
             l.Down = true;
             if (l.Act != null) l.Act.End();
+            if (l.Moves != null) l.Moves.End();
             Defeated++;
             l.Member.LairTarget = null;
             CharacterMainControl c = l.Member.Character;
@@ -374,6 +400,7 @@ namespace BossRush
         private void Release(Lair l)
         {
             if (l.Act != null) l.Act.End();
+            if (l.Moves != null) l.Moves.End();
             if (l.Member != null)
             {
                 l.Member.LairTarget = null;

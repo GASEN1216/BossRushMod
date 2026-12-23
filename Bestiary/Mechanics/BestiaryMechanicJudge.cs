@@ -4,8 +4,8 @@
 // 表（走法、被动词条的参数）在 Bestiary/BestiaryMechanicRules.cs；这里是按 id 分发时要用的判断，以及机制借用招式管线时的招式定义。
 // 运行时在 Bestiary/Mechanics/BestiaryEcologyMechanics*.cs（BestiaryEcology 的 partial），所有「该不该」都走这里的函数，
 //   夹具 MechanicTests 逐条测边界与反例。
-// 机制借招式管线（StartStrike / CreateArea / StartRush / Blink / HitOne）：落招先预警、伤害经 BestiaryAbilityRules.DamageFor、
-//   按受害者生命上限的比例，永远打不出一击必杀（与招式表同一套公平性）。这些招式不在招式表 Catalog 里，不进数据表。
+// 机制借招式管线（StartStrike / CreateArea / StartRush / Blink / HitOne）：落招先预警、伤害经 HitOne，
+//   玩家吃固定伤害、过护甲，怪按生命上限的比例（与招式表同一套公平性）。这些招式不在招式表 Catalog 里，不进数据表。
 // P11（2026-12-01）补做 P5 留下的三条：拟态（9 只拟态家族，现形判据与封箱胶带）、骑乘（农场主骑牧狼，坐骑倒下骑手落地步战）、
 //   偷东西（失物状态机：小偷倒下 / 被收回落地，撤离、切图、阵亡送回，每件只结算一次）；吸附遮视野的遮挡比例也在这里。
 //   运行时在 BestiaryEcologyMechanics*.cs 与 BestiaryMimics / BestiaryMounts / BestiaryLostItems / BestiaryFxLatchVeil。

@@ -272,5 +272,25 @@ namespace BossRush
         public const int MoonwatchCrewToolBag = 500520; // 合龙工具包
         /// <summary>孤鹰回旋（沙漠之鹰转枪模组）：官方沙漠之鹰（785）特殊槽的配件（捐赠物品）。老吴任务 590370 的奖励，之后工作台能做。配置在 Integration/NewWeapons/DeagleSpin/。</summary>
         public const int DeagleSpinModule = 500521;
+        /// <summary>折月（近战武器）：一截龙脊加岚晶 ×20 找叮当打成。配置在 Integration/NewWeapons/Zheyue/。</summary>
+        public const int Zheyue = 500522;
+        /// <summary>一截龙脊：打断岚君背脊掉的材料，只用来打折月。</summary>
+        public const int DragonSpine = 500523;
+
+        // 岚潮：岚君与三只岚使掉的东西。配置在 Integration/NewWeapons/StormArms/。
+        /// <summary>望月（步枪）：打断岚君额上那只眼时掉。</summary>
+        public const int Moonwatcher = 500524;
+        /// <summary>月岚盔：打断岚君的爪子时掉。</summary>
+        public const int MoonsquallHelm = 500525;
+        /// <summary>月岚甲：打断岚君背脊时，和一截龙脊里掉一样。</summary>
+        public const int MoonsquallArmor = 500526;
+        /// <summary>召岚铃：三种信物各一件加岚晶在工作台做，带到望月川摇响，岚君就来。</summary>
+        public const int StormBell = 500527;
+        public const int EnvoyTokenTide = 500528; // 潮信（沉锚）
+        public const int EnvoyTokenIron = 500529; // 铁信（脱轨）
+        public const int EnvoyTokenCloud = 500530; // 云信（长帆）
+        public const int AnchorChainCannon = 500531; // 锚链炮（沉锚）
+        public const int SpikeRepeater = 500532; // 道钉连弩（脱轨）
+        public const int Sailblade = 500533; // 帆刃（长帆）
     }
 }

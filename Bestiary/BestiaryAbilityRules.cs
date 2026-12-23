@@ -8,7 +8,8 @@
 //   精英号令手下、照明弹标记、伏击潜伏、闪现、警报、撒谷粒诱饵、命中附带减速 / 流血 / 电 / 毒。
 // 公平性（招式表校验与守卫钉住）：
 //   - 落在目标点上的伤害一律先有预警（地面符环从中心长满），落点锁定、走开就躲得过；抛物的飞行时间就是预警。
-//   - 伤害按受害者生命上限的比例算、乘群系档位，永远打不出一击必杀（单招上限 MaxDamage）；打别的怪按 FoeShare 折半。
+//   - 打玩家是固定伤害、吃护甲（DamageToPlayer）：按这张图该有的护甲和生命反推，穿到位的人挨打次数照比例表，穿得更好更肉，光着更疼；
+//     打别的怪按对方生命上限的比例（DamageFor），再按 FoeShare 折半。单招比例上限 MaxDamage，真实数据里光着身子也没有一下倒的。
 //   - 翻滚无敌帧躲得过落点伤害与冲撞（dodgeable）；减速同一个人只取最强的一份、按时长续，不叠加。
 // 范围：只有离玩家 ActiveRadius 以内、醒着的成员放招；招式只读写百兽志成员自己的官方字段，打到的人按阵营判敌我（官方 Team.IsEnemy）。
 // ============================================================================
@@ -110,7 +111,7 @@ namespace BossRush
         internal float Duration;
         /// <summary>区域与光环多久结算一次。</summary>
         internal float Tick;
-        /// <summary>伤害：受害者生命上限的比例（乘群系档位，见 DamageFor）。</summary>
+        /// <summary>伤害：穿到位的人掉生命上限的几成（乘群系档位；打玩家换算成固定伤害见 DamageToPlayer，打怪见 DamageFor）。</summary>
         internal float Damage;
         internal BestiaryAbilityElement Element;
         internal BestiaryAbilityBuff Buff;
@@ -155,6 +156,13 @@ namespace BossRush
         internal bool FirstHurt, HurtNow;
         internal bool Night;
         internal int Crowd;
+    }
+
+    /// <summary>出手的人有多疼：家族伤害倍率，加上按岚潮后的装备算的成数（0 = 按这张图该有的装备，1 = 6 级甲、47 血）。招式结算时人可能已经倒了，所以随招式一起带走。</summary>
+    internal struct BestiaryMight
+    {
+        internal readonly float Family, Storm;
+        internal BestiaryMight(float family, float storm) { Family = family; Storm = storm; }
     }
 
     internal static class BestiaryAbilityRules
@@ -555,6 +563,31 @@ namespace BossRush
             float share = Math.Min(a.Damage, MaxDamage) * TierFactor(tier) * Clamp(familyDamage, 0.5f, 1.5f);
             if (!victimIsPlayer) share *= FoeShare;
             return Math.Max(1f, victimMaxHealth * share);
+        }
+
+        /// <summary>各档地图该有的护甲：和同档群系头甲一个数（名册 2.3，2–6 级）。</summary>
+        internal static float GearArmor(int tier) { return 1f + Clamp(tier, 1f, 5f); }
+
+        /// <summary>打到那一档时主角大概有多少生命：40 起步，最高一档 47。</summary>
+        internal static float GearHealth(int tier) { return 40f + 1.75f * (Clamp(tier, 1f, 5f) - 1f); }
+
+        /// <summary>
+        /// 「穿到位的人掉几成」换成固定伤害，之后走官方护甲公式（伤害 × 2 ÷ (护甲 + 2)）。
+        /// storm 是按岚潮后的装备算的成数：岚染的敌人不看在哪张图，一律按最高一档的护甲和生命。
+        /// </summary>
+        internal static float Geared(float share, int tier, float storm)
+        {
+            storm = Clamp(storm, 0f, 1f);
+            float armor = GearArmor(tier), health = GearHealth(tier);
+            armor += (GearArmor(5) - armor) * storm;
+            health += (GearHealth(5) - health) * storm;
+            return share * health * (armor + 2f) * 0.5f;
+        }
+
+        /// <summary>一招打在玩家身上的固定伤害（还没过护甲）。比例为 0 的招式不打伤害。</summary>
+        internal static float DamageToPlayer(BestiaryAbility a, int tier, BestiaryMight might)
+        {
+            return Geared(DamageFor(a, 1000f, tier, might.Family, true) / 1000f, tier, might.Storm);
         }
 
         // ---------------- 几何 ----------------

@@ -120,6 +120,17 @@ namespace BossRush
             rackPeriod = 15;
         }
 
+        /// <summary>
+        /// 具名头目亲手打到你：fraction 是穿着这张图该有的护甲时掉几成，换成固定伤害走官方护甲，穿得更好就更肉。
+        /// 机关、急流、窑火、塌方这些场地伤害仍走 Impact，不看护甲。
+        /// </summary>
+        private static void Strike(Health health, float fraction, Vector3 at)
+        {
+            if (!health || health.IsDead || health.Invincible) return;
+            health.Hurt(new DamageInfo(null) { damageType = DamageTypes.normal,
+                damageValue = BestiaryAbilityRules.Geared(fraction, MoonwatchCrewRules.GearTier, 0f), ignoreDifficulty = true, damagePoint = at });
+        }
+
         private static void Impact(Health health, float fraction, Vector3 at)
         {
             if (!health || health.IsDead || health.Invincible) return;

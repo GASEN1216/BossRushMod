@@ -366,8 +366,9 @@ namespace BossRush
             Vector3 at = player.transform.position;
             target.Hurt(new DamageInfo(null)
             {
-                damageType = DamageTypes.realDamage, damageValue = target.MaxHealth * MoonwatchCrewRules.HitFraction,
-                ignoreArmor = true, ignoreDifficulty = true, damagePoint = at
+                damageType = DamageTypes.normal,
+                damageValue = BestiaryAbilityRules.Geared(MoonwatchCrewRules.HitFraction, MoonwatchCrewRules.GearTier, 0f),
+                ignoreDifficulty = true, damagePoint = at
             });
             push.y = 0f;
             if (push.sqrMagnitude > 0.0001f)

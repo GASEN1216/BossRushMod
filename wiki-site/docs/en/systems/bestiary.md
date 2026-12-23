@@ -135,7 +135,8 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - **Storm Zone**: Insulated Rain Hat, Insulated Raincoat (electric resistance, faster in storms), Arc Pistol (chains).
 - **Sky Islands**: Cloud Silk Headscarf, Cloud Silk Cape (slower falls, longer rolls), Floatstone Launcher (shots burst on impact with splash damage).
 - Head and body armor run from level 2 to 6 with map difficulty; the brackets list the 2-piece bonus and the weapon's trait.
-- Storm-touched versions arrive after the Storm Surge; see "Storm Surge".
+- Their moves are reduced by armor too. Level 2 is enough for Ground Zero; the Storm Zone and Sky Islands call for level 6. Better armor takes more punishment, and going without hurts a lot.
+- After the Storm Surge some dens turn into Storm Eyes full of storm-touched versions; see "Storm Surge".
 
 ## Banners
 

@@ -426,7 +426,7 @@ namespace BossRush
 
         internal static bool IsCustomBossKey(string key)
         {
-            if (MoonwatchCombatTuning.ByKey(key) != null) return true;
+            if (MoonwatchCombatTuning.ByKey(key) != null || StormEnvoyHost.OwnKey(key)) return true;
             for (int i = 0; i < CustomBossKeys.Length; i++)
                 if (string.Equals(key, CustomBossKeys[i], StringComparison.Ordinal)) return true;
             return false;
@@ -484,6 +484,7 @@ namespace BossRush
         private static CodexBossFaction ResolveCustomFaction(string key)
         {
             if (MoonwatchCombatTuning.ByKey(key) != null) return CodexBossFaction.Scav;
+            if (StormEnvoyHost.OwnKey(key)) return CodexBossFaction.Wolf;
             if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal)
                 || string.Equals(key, DragonDescendantConfig.BOSS_NAME_KEY, StringComparison.Ordinal))
             {
@@ -548,6 +549,7 @@ namespace BossRush
         {
             var row = MoonwatchCombatTuning.ByKey(key);
             if (row != null) return row.Name;
+            if (StormEnvoyHost.OwnKey(key)) return StormEnvoyHost.DisplayName(key);
             if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal))
             {
                 return L10n.T(DragonKingConfig.BossNameCN, DragonKingConfig.BossNameEN);

@@ -62,7 +62,7 @@ namespace BossRush
             CharacterMainControl c = m.Character;
             if (c == null || !c.gameObject.activeInHierarchy) return;
             if (a.Kind != BestiaryAbilityKind.Field) return;
-            if (CreateArea(a, m.Team, c, families[m.FamilyIndex].Damage, c.transform.position, a.Radius, m, now + a.Duration, false, now) == null) return;
+            if (CreateArea(a, m.Team, c, MightOf(m), c.transform.position, a.Radius, m, now + a.Duration, false, now) == null) return;
             StormAffixUsed(m, a, now);
             StormAffixCue(a, c.transform.position, c.transform.position);
         }

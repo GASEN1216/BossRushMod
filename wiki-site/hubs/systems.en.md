@@ -30,7 +30,7 @@ What happens after the arena: loot, gear, hatchlings, story. Grouped by **what y
 ## Out in the wild
 
 - **Duckov Bestiary** — Wild packs, lair lords and critters: gather local materials for gear, earn banners with enough kills
-- **Storm Surge** — Beat Koko Koko and the storm spills out of the Storm Zone: tougher enemies, and Storm Crystals
+- **Storm Surge** — Beat Koko Koko and a few dens on every map become Storm Eyes: tougher creatures, and Storm Crystals
 - **Red Moon, Beast Tides & Scouts** — Surprises in the wild once you've beaten a lair lord
 - **Bestiary Consumables** — Fourteen single-purpose tools
 

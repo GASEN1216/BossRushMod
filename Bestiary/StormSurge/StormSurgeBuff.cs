@@ -1,45 +1,25 @@
 // ============================================================================
-// StormSurgeBuff.cs - 岚潮后的官方敌人加强写入点（计划 6.1「实现」、13.4：两处新 Harmony 之一）
+// StormSurgeBuff.cs - 给一只原版敌人（或 Mod 图守备队员、具名首领）写岚潮加强的唯一写法
 // ============================================================================
-// 现有记录官方角色的后置（BestiarySpawnerPatches.cs）被守卫钉成只读；加强另开这一个写入点、单独守卫（tests/StormSurgeGuard.py）：
-//   CharacterSpawnerRoot.AddCreatedCharacter 后置 → StormSurgeBuff.OnOfficialSpawned。官方每创建一个角色都经这里。
+// 2026-12-22 起不再对整张图的官方敌人动手：谁沾岚染、谁是岚化首领由 StormSurgeField 从只读名单里挑，这里只管写数。
 // 只改这只角色自己的角色物品，不换、不改共享的官方 preset，也不改名字键：官方击杀任务按 characterPreset.nameKey 计数
 //   （QuestTask_KillCount.cs:408），加强后照常计数。三处落点（11-30 用 il_refs 核过官方 CreateCharacterAsync 的状态机）：
 //   生命      角色物品 MaxHealth 的 BaseValue（官方写入时已乘难度规则 EnemyHealthFactor）再乘一次，补满。
 //   伤害      GunDamageMultiplier / MeleeDamageMultiplier 两个属性的 BaseValue 再乘一次，枪伤新增部分套单次扣扳机保险。
 //   经验      角色物品的 Exp（官方创建时 SetInt("Exp")，主角打倒时 EXPManager.AddExp 读它）重写一次。
 //   每样写完都读回核对，对不上记一次警告。
-// 门：世界已翻转（StormSurgeState 开图快照）+ 正常出击（FieldAdventureSupport.TryGetRaid 的口径）+ 主场景在七张图的白名单里。
-// 跳过：官方 Boss（isBoss，由 P10 的 StormSurgeMapBuff.OnOfficialSpawned 接手、按 BossBuff 调 TryBuffOfficialBoss）、百兽志成员（不走官方刷怪根）、本 Mod 自己的 preset（名字键
-//   BossRush_ 开头）、队伍是玩家的、主角。Boss 带的手下不是 Boss，照杂兵公式走。
-// 系统关闭（翻转前）时每个新角色只多一次 O(1) 早返。
-// 玩家旋钮（2026-12-20，owner 转玩家反馈「原版装备打不动图」）：ModConfig「岚潮外溢：原版地图敌人加强」0–100%，
-//   只作用于这里的官方杂兵与 TryBuffOfficialBoss 的区域首领，按 StormSurgeRules.Blend 收回加强多出来的部分；
-//   百兽志岚染、巢穴主、风痕、Mod 图头目与守备队不看它。新刷出的生效，已在场的不回改。
-// 同日 owner 拍板「按方案改」：原版图官方杂兵的门槛公式不乘专家 ×2（StormSurgeRules.OfficialGruntExpert，225–308 血），
-//   官方 Boss ×30 → ×14；伤害不动。都走 TryBuffOfficialGrunt / TryBuffOfficialBoss 这两个口。
+// 玩家旋钮「岚潮强度」（StormSurgeStrengthConfig，0–100%）：岚染怪、岚化巢穴主、沾岚染的原版敌人、岚化首领多出来的血和伤害
+//   都按 StormSurgeRules.Blend / Toward 收回。新刷出的生效，已在场的不回改。
 // ============================================================================
 
 using System;
-using Duckov.Scenes;
-using HarmonyLib;
 using ItemStatsSystem;
 using ItemStatsSystem.Items;
 using UnityEngine;
 
 namespace BossRush
 {
-    [HarmonyPatch(typeof(CharacterSpawnerRoot), nameof(CharacterSpawnerRoot.AddCreatedCharacter))]
-    internal static class StormSurgeOfficialBuffPatch
-    {
-        [HarmonyPostfix]
-        private static void Postfix(CharacterMainControl c)
-        {
-            StormSurgeBuff.OnOfficialSpawned(c);
-        }
-    }
-
-    /// <summary>官方角色加强的读写口（也给 P10：官方 Boss、本 Mod Boss、Mod 图守备队调同一套写法）。</summary>
+    /// <summary>加强的读写口（StormSurgeField 与地图版 Boss 的 StormSurgeMapBuff 共用）。</summary>
     internal static class StormSurgeBuff
     {
         internal const string StatHealth = "MaxHealth", StatGun = "GunDamageMultiplier", StatMelee = "MeleeDamageMultiplier", ExpKey = "Exp";
@@ -51,75 +31,55 @@ namespace BossRush
         private static readonly int BulletCritHash = "CritDamageFactorGain".GetHashCode(), BulletExplosionHash = "ExplosionDamage".GetHashCode();
         private static bool warned;
 
-        /// <summary>
-        /// 写入点：官方刷怪根登记了一个新角色。翻转前 O(1) 早返。官方刷怪根在关卡初始化时就开刷，早于出击状态建立
-        /// （FieldAdventureSupport.TryGetRaid 要关卡初始化完、主角就位）：那时造出来的先记进岚潮运行时，出击状态建立后的第一次 Tick 补上
-        /// （StormSurgeRuntime.DrainPendingBuff，换关卡清空）。
-        /// </summary>
-        internal static void OnOfficialSpawned(CharacterMainControl c)
-        {
-            if (c == null || !StormSurgeState.AfterFlip) return;
-            try
-            {
-                BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
-                // 官方 Boss（isBoss）归 P10：StormSurgeMapBuff 接手按 TryBuffOfficialBoss 写（出击状态没建立时它自己记下补）。
-                if (module == null || StormSurgeMapBuff.OnOfficialSpawned(c) || !Eligible(c)) return;
-                if (!module.Surge.NormalRaid()) { module.Surge.DeferBuff(c); return; }
-                if (!InBuffRaid()) return;
-                TryBuffOfficialGrunt(c);
-            }
-            catch (Exception e) { WarnOnce("官方杂兵加强出错（这只照原版）", e); }
-        }
-
-        /// <summary>这一趟加不加强：正常出击、主场景在白名单里（世界阶段由调用方先看）。</summary>
-        internal static bool InBuffRaid()
-        {
-            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
-            bool raid = module != null && module.Surge.NormalRaid();
-            return StormSurgeRules.ShouldBuff(true, raid, MultiSceneCore.MainSceneID);
-        }
-
-        /// <summary>
-        /// 原版七张图官方杂兵与区域首领的加强留几成（ModConfig「岚潮外溢：原版地图敌人加强」，0–1）。读不到按设计值 1。
-        /// </summary>
-        internal static float OfficialStrength()
+        /// <summary>岚潮强度（ModConfig 滑条，0–1）。读不到按设计值 1。</summary>
+        internal static float Strength()
         {
             return StormSurgeStrengthConfig.Current;
         }
 
-        /// <summary>
-        /// 原版七张图的官方杂兵（写入点与 DrainPendingBuff 两处调，调用方先过 InBuffRaid）：门槛公式按经典模式
-        /// （StormSurgeRules.OfficialGruntExpert，不乘专家 ×2），再按玩家旋钮 OfficialStrength() 收回。
-        /// </summary>
-        internal static bool TryBuffOfficialGrunt(CharacterMainControl c)
+        /// <summary>能沾上岚染的：和玩家敌对的原版敌人或 Mod 图守备队员；首领、百兽志成员、地图版 Boss 不算。</summary>
+        internal static bool IsGuard(CharacterMainControl c)
         {
-            return TryBuffGrunt(c, 1f, OfficialStrength(), StormSurgeRules.OfficialGruntExpert);
+            CharacterRandomPreset preset = c != null ? c.characterPreset : null;
+            return preset != null && !preset.isBoss && Hostile(c) && !StormSurgeMapBuff.IsModHead(c);
         }
 
-        /// <summary>官方杂兵：不是 Boss、不是百兽志成员、不是本 Mod 的 preset、不是玩家方。</summary>
-        internal static bool Eligible(CharacterMainControl c)
+        /// <summary>能当岚化首领的：和玩家敌对的官方首领（isBoss），或 Mod 图报进来的具名首领。</summary>
+        internal static bool IsHead(CharacterMainControl c)
         {
-            CharacterRandomPreset preset = c.characterPreset;
-            if (preset == null || preset.isBoss || c.IsMainCharacter || c.Team == Teams.player) return false;
-            if (c.GetComponent<BestiaryMember>() != null) return false;
-            string key = preset.nameKey;
-            return !string.IsNullOrEmpty(key) && !key.StartsWith("BossRush_", StringComparison.Ordinal);
+            CharacterRandomPreset preset = c != null ? c.characterPreset : null;
+            return preset != null && (preset.isBoss || StormSurgeMapBuff.IsModHead(c)) && Hostile(c);
+        }
+
+        private static bool Hostile(CharacterMainControl c)
+        {
+            return !c.IsMainCharacter && Team.IsEnemy(c.Team, Teams.player)
+                && c.GetComponent<BestiaryMember>() == null && BestiaryMapBoss.MarkOf(c) == null;
+        }
+
+        /// <summary>岚潮给这一只加过血没有（险境倍率据此折算）：岚化的百兽志成员，或加强表里的地图版 Boss。</summary>
+        internal static bool Raised(CharacterMainControl c)
+        {
+            if (c == null || !StormSurgeState.AfterFlip) return false;
+            BestiaryMember member = c.GetComponent<BestiaryMember>();
+            if (member != null) return member.Storm;
+            BestiaryMapBossMark mark = BestiaryMapBoss.MarkOf(c);
+            MapBossBuffRow row;
+            return mark != null && MapBossRules.TryRow(mark.BossId, out row);
         }
 
         /// <summary>
-        /// 门槛公式（StormSurgeRules.GruntBuff）写进这只角色：生命 × 系数 × extra（百兽志本体精英传 2）并补满，
-        /// 枪伤新增部分套单次扣扳机保险，近战伤害与经验照门槛公式。近战怪（手上没枪）的强度按近战倍率。
-        /// strength：原版图的官方杂兵传 OfficialStrength()（玩家旋钮），其余（Mod 图守备队、百兽志）用默认 1。
-        /// expert：门槛公式最后的专家系数，原版图官方杂兵经 TryBuffOfficialGrunt 传 1，其余用默认 GruntExpert（×2）。
+        /// 门槛公式（StormSurgeRules.GruntBuff）写进这只角色：生命 × 系数并补满，枪伤新增部分套单次扣扳机保险，近战伤害与经验照门槛公式。
+        /// 近战怪（手上没枪）的强度按近战倍率。strength 是玩家旋钮（Strength()）。
         /// </summary>
-        internal static bool TryBuffGrunt(CharacterMainControl c, float extra, float strength = 1f, float expert = StormSurgeRules.GruntExpert)
+        internal static bool TryBuffGrunt(CharacterMainControl c, float strength)
         {
             CharacterRandomPreset preset = c != null ? c.characterPreset : null;
             Item item = c != null ? c.CharacterItem : null;
             if (preset == null || item == null) return false;
             bool melee = !HasGun(c);
             float strengthMul = melee ? (preset.setMeleeDamageMultiplier ? preset.meleeDamageMultiplier : 1f) : preset.damageMultiplier;
-            StormGruntBuff b = StormSurgeRules.GruntBuff(preset.health, strengthMul, StormSurgeTuning.LifeFactor, expert);
+            StormGruntBuff b = StormSurgeRules.GruntBuff(preset.health, strengthMul, StormSurgeTuning.LifeFactor);
             float gunPull = 0f, gunFactor = b.DamageFactor;
             if (!melee && b.DamageFactor > 1f)
             {
@@ -133,9 +93,9 @@ namespace BossRush
             }
             // 玩家旋钮：只收回加强多出来的那部分（保险压过的枪伤也按同一比例往原样收）
             gunFactor = StormSurgeRules.Blend(gunFactor, strength);
-            float healthFactor = StormSurgeRules.Blend(b.HealthFactor * (extra > 0f ? extra : 1f), strength);
+            float healthFactor = StormSurgeRules.Blend(b.HealthFactor, strength);
 #if BOSSRUSH_DEV
-            DevBuffRecord record = DevBegin(c, preset, item, b, extra, gunPull);
+            DevBuffRecord record = DevBegin(c, preset, item, b, gunPull);
 #endif
             bool ok = ScaleHealth(c, item, healthFactor);
             if (b.DamageFactor != 1f)
@@ -152,23 +112,23 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 官方 Boss（P10 调；计划 6.1 Q31、Q33）：生命 ×14（2026-12-20 由 ×30 改）× 生命系数并补满；伤害 ×1.3 套单次扣扳机保险（高伤害 Boss ×1.15 不套）；经验 ×2。
-        /// 只看「正常出击、世界阶段为 1」，不读官方任务状态（Q40）。返回是否写成并读回一致。
-        /// 只有原版七张图上的区域首领走这里（调用方先过 InBuffRaid），按玩家旋钮 OfficialStrength() 收回加强。
+        /// 岚化首领（StormSurgeRules.BossBuff）：生命 ×6、夹在 7750–12000 之间并补满，险境倍率已经乘上的按折算后的数补差；
+        /// 伤害 ×1.3 套单次扣扳机保险（高伤害首领 ×1.15 不套），经验 ×2。返回是否写成并读回一致。
         /// </summary>
-        internal static bool TryBuffOfficialBoss(CharacterMainControl c)
+        internal static bool TryBuffHead(CharacterMainControl c, float strength)
         {
-            CharacterRandomPreset preset = c != null ? c.characterPreset : null;
             Item item = c != null ? c.CharacterItem : null;
-            if (preset == null || item == null) return false;
-            float strength = OfficialStrength();
-            StormBossBuff b = StormSurgeRules.BossBuff(preset.health, preset.damageMultiplier, StormSurgeTuning.LifeFactor);
-            bool ok = ScaleHealth(c, item, StormSurgeRules.Blend(b.Health / preset.health, strength));
-            float target = b.DamageTarget;
-            if (b.Insured) target = StormSurgeRules.InsuredMultiplier(preset.damageMultiplier, target, PullPerMultiplier(c));
-            if (preset.damageMultiplier > 0f) ok &= ScaleStat(item, GunHash, StormSurgeRules.Blend(target / preset.damageMultiplier, strength));
+            float native = BaseValueOf(c, StatHealth);
+            if (item == null || !(native > 0f)) return false;
+            float gun = BaseValueOf(c, StatGun);
+            StormBossBuff b = StormSurgeRules.BossBuff(native, gun, StormSurgeTuning.LifeFactor);
+            float tier = c.GetComponent<RaidTierScaledMark>() != null ? RaidTierConfig.BossHealthMultiplier(RaidTierRuntimeModule.ActiveTier) : 1f;
+            bool ok = ScaleHealth(c, item, StormSurgeRules.Blend(StormSurgeRules.BossLifeOverTier(b.Health / native, tier), strength));
+            float target = b.Insured ? StormSurgeRules.InsuredMultiplier(gun, b.DamageTarget, PullPerMultiplier(c)) : b.DamageTarget;
+            if (gun > 0f) ok &= ScaleStat(item, GunHash, StormSurgeRules.Blend(target / gun, strength));
             ok &= ScaleStat(item, MeleeHash, StormSurgeRules.Blend(b.Insured ? StormSurgeRules.BossDamageFactor : StormSurgeRules.BossHeavyDamageFactor, strength));
             ok &= ScaleExp(item, StormSurgeRules.Blend(b.ExpFactor, strength));
+            if (!ok) WarnOnce("岚化首领写完读回对不上: " + (c.characterPreset != null ? c.characterPreset.nameKey : c.name), null);
             return ok;
         }
 
@@ -308,21 +268,20 @@ namespace BossRush
             internal CharacterRandomPreset Preset;
             internal string NameKey;
             internal StormGruntBuff Buff;
-            internal float Extra, GunPull;
+            internal float GunPull;
             internal float HealthBefore, HealthAfter, GunBefore, GunAfter, MeleeBefore, MeleeAfter;
             internal int ExpBefore, ExpAfter;
             internal bool Ok;
         }
 
-        /// <summary>一趟风暴区的官方杂兵一百来只，留够整趟的（Dev 构建，验收核漏没漏）。</summary>
         internal const int DevRecordCap = 256;
         internal static readonly System.Collections.Generic.List<DevBuffRecord> DevRecords = new System.Collections.Generic.List<DevBuffRecord>(DevRecordCap);
 
-        private static DevBuffRecord DevBegin(CharacterMainControl c, CharacterRandomPreset preset, Item item, StormGruntBuff b, float extra, float gunPull)
+        private static DevBuffRecord DevBegin(CharacterMainControl c, CharacterRandomPreset preset, Item item, StormGruntBuff b, float gunPull)
         {
             var r = new DevBuffRecord
             {
-                Character = c, Preset = preset, NameKey = preset.nameKey, Buff = b, Extra = extra, GunPull = gunPull,
+                Character = c, Preset = preset, NameKey = preset.nameKey, Buff = b, GunPull = gunPull,
                 HealthBefore = StatBase(item, HealthHash), GunBefore = StatBase(item, GunHash), MeleeBefore = StatBase(item, MeleeHash),
                 ExpBefore = item.GetInt(ExpKey, 0),
             };

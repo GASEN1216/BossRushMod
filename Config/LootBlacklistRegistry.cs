@@ -130,6 +130,13 @@ namespace BossRush
                 BossRushItemIds.ZhurongFlamethrower,
                 BossRushItemIds.ZhurongBlueprint,
                 BossRushItemIds.DeagleSpinModule,
+                // 折月与一截龙脊：只从岚君背脊和叮当手里出
+                BossRushItemIds.Zheyue,
+                BossRushItemIds.DragonSpine,
+                // 岚君与三只岚使的专属掉落、信物、召岚铃：只从它们身上和工作台出
+                BossRushItemIds.Moonwatcher, BossRushItemIds.MoonsquallHelm, BossRushItemIds.MoonsquallArmor, BossRushItemIds.StormBell,
+                BossRushItemIds.EnvoyTokenTide, BossRushItemIds.EnvoyTokenIron, BossRushItemIds.EnvoyTokenCloud,
+                BossRushItemIds.AnchorChainCannon, BossRushItemIds.SpikeRepeater, BossRushItemIds.Sailblade,
                 500053, 500054, 500055, 500056,
 
                 FactionFlagConfig.RANDOM_FLAG_TYPE_ID,

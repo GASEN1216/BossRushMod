@@ -26,7 +26,7 @@
    岸上落点（2026-12-01）：冠军之影与赤月夜家族共用 BestiaryMapChampion.TryRiseAt，候选只取 BestiaryFishingRules.RiseCandidate
    （高度取主角脚下；落钩点在水面，农场镇比岸低约 3.5 m，按水面高度吸导航面超出 2 m 高差、全部落空）；
    TrySpawnFished 不再按落钩点直接吸附。候选几何由执行回归 BestiaryRules（FishingTests.cs）实跑。
-6. 冠菌蚓：Bestiary/ 里唯一一处 SetHiddenMember 在 BestiaryCrownwormPickup.Bind，写 "interactTime" 后读回 InteractTime 核对；
+6. 冠菌蚓：Bestiary/ 里 SetHiddenMember 只有两处（冠菌蚓读条、2026-12-22 的岚晶簇读条），冠菌蚓那处在 BestiaryCrownwormPickup.Bind，写 "interactTime" 后读回 InteractTime 核对；
    出没只经 BestiaryCritterRules.CrownwormRolls（岚潮外溢、农场镇、夜里、掷骰），坐标取 CrownwormX/Y/Z；打死不掉东西
    （冠菌蚓文件里没有 BestiaryDrops）。
 7. 小动物：掉落只经 BestiaryDrops.OnCritterDown（Bestiary/ 里一处，在 BestiaryCritters.Down）；Critters/ 与 Fishing/ 不造官方角色
@@ -52,6 +52,7 @@ EVENTS = "Bestiary/Events/BestiaryRaidEvents.cs"
 RULES = "Bestiary/Fishing/BestiaryFishingRules.cs"
 CRITTERS = "Bestiary/Critters/BestiaryCritters.cs"
 CROWNWORM = "Bestiary/Critters/BestiaryCrownworm.cs"
+STORM_CLUSTER = "Bestiary/StormSurge/StormSurgeCluster.cs"
 FACTORY = "Integration/SandstormChampion/SandstormChampionBoss.cs"
 CONTROLLER = "Integration/SandstormChampion/SandstormChampionAbilityController.cs"
 FINAL = "Campaign/CampaignFinalBoss.cs"
@@ -360,8 +361,11 @@ def check(texts, raws):
 
     # ---- 6. 冠菌蚓 ----
     hidden = [(rel, m.start()) for rel, src in bestiary.items() for m in re.finditer(r"\bSetHiddenMember\s*\(", src)]
-    if [r for r, _ in hidden] != [CROWNWORM]:
-        err("6 Bestiary/ 里 SetHiddenMember 只许冠菌蚓读条一处，实际 %s" % hidden)
+    if sorted(r for r, _ in hidden) != sorted([CROWNWORM, STORM_CLUSTER]):
+        err("6 Bestiary/ 里 SetHiddenMember 只许冠菌蚓与岚晶簇的读条各一处，实际 %s" % hidden)
+    cluster = compact(body_after(bestiary.get(STORM_CLUSTER, ""), r"internal\s+void\s+Bind\s*\(\s*StormSurgeCluster\s+owner\s*\)") or "")
+    if in_order(cluster, ['ModeFItemConfigHelper.SetHiddenMember(this, "interactTime", StormSurgeCluster.StrikeSeconds);', "if (Mathf.Abs(InteractTime - StormSurgeCluster.StrikeSeconds) > 0.01f)"]):
+        err("6 岚晶簇读条写 interactTime 后要读回 InteractTime 核对")
     bind = compact(body_after(crownworm, r"internal\s+void\s+Bind\s*\(\s*BestiaryCrownworm\s+owner\s*,\s*float\s+seconds\s*\)"))
     if in_order(bind, ['ModeFItemConfigHelper.SetHiddenMember(this, "interactTime", seconds);', "if (Mathf.Abs(InteractTime - seconds) > 0.01f)"]):
         err("6 冠菌蚓读条写 interactTime 后要读回 InteractTime 核对")

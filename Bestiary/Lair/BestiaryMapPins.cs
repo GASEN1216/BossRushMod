@@ -23,6 +23,8 @@ namespace BossRush
     {
         private static readonly Color WarmGray = new Color(0.66f, 0.61f, 0.54f, 1f);
         private static readonly Color FadedGray = new Color(0.66f, 0.61f, 0.54f, 0.42f);
+        /// <summary>岚潮占住的地方：压暗的灰青，和暖灰的兽窝一眼分开。</summary>
+        private static readonly Color StormSlate = new Color(0.36f, 0.58f, 0.60f, 1f);
 
         private sealed class Pin
         {
@@ -60,6 +62,7 @@ namespace BossRush
                 case BestiaryPinStyle.Head: return BossRushInkColors.Cinnabar;
                 case BestiaryPinStyle.Rare: return BossRushInkColors.Gold;
                 case BestiaryPinStyle.Faded: return FadedGray;
+                case BestiaryPinStyle.Storm: return StormSlate;
                 default: return WarmGray;
             }
         }

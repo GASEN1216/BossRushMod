@@ -81,7 +81,7 @@ namespace BossRush
                     return cached;
                 }
 
-                if (MoonwatchCombatTuning.ByKey(bossKey) != null)
+                if (MoonwatchCombatTuning.ByKey(bossKey) != null || StormEnvoyHost.OwnKey(bossKey))
                     return ModSprites.Get("Assets/ui/Codex/" + BuildAssetName(bossKey) + ".png");
                 Sprite sprite = LoadBundleSprite(BuildAssetName(bossKey));
 

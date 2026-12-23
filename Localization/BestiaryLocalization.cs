@@ -32,6 +32,11 @@ namespace BossRush
         internal const string PinHorde = "BossRush_Bestiary_Pin_Horde";
         /// <summary>栖息地的窝（2026-12-19 改固定栖息地）。</summary>
         internal const string PinHabitat = "BossRush_Bestiary_Pin_Habitat";
+        // ---- 岚潮（2026-12-22）：岚眼、岚化首领的图钉，岚晶簇的交互名 ----
+        internal const string PinStormEye = "BossRush_Bestiary_Pin_StormEye";
+        internal const string PinStormHead = "BossRush_Bestiary_Pin_StormHead";
+        internal const string PinStormEnvoy = "BossRush_Bestiary_Pin_StormEnvoy", PinStormLord = "BossRush_Bestiary_Pin_StormLord";
+        internal const string InteractStormCluster = "BossRush_Bestiary_Interact_StormCluster";
         // ---- P11 偷东西：小偷身上的图钉、失物落地处的图钉、被摸走时的提示 ----
         internal const string PinThief = "BossRush_Bestiary_Pin_Thief";
         internal const string PinLostItem = "BossRush_Bestiary_Pin_LostItem";
@@ -63,6 +68,11 @@ namespace BossRush
             HudHordeProgress, "兽潮 {0} / {1}", "Beast Tide {0} / {1}",
             PinHorde, "兽潮", "Beast Tide",
             PinHabitat, "兽窝", "Beast Den",
+            PinStormEye, "岚眼", "Storm Eye",
+            PinStormHead, "岚化首领", "Stormbound Boss",
+            PinStormEnvoy, "岚使", "Storm Envoy",
+            PinStormLord, "风柱", "Wind Column",
+            InteractStormCluster, "敲碎晶簇", "Shatter the crystal cluster",
             PinThief, "小偷", "Thief",
             PinLostItem, "失物", "Lost Item",
             NoticeStolen, "包里少了一件东西。", "Something's missing from your pack.",

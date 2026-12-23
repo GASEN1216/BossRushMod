@@ -1,14 +1,13 @@
 // ============================================================================
-// StormSurgeVariants.cs - 岚染变种与岚潮后的百兽志本体（BestiaryRaid.Spawn 的三行转发进来，P6）
+// StormSurgeVariants.cs - 岚染变种（BestiaryRaid.Spawn 的三行转发进来，P6；2026-12-22 改成看窝是不是岚眼）
 // ============================================================================
-// 计划 6.1「翻转后的百兽志」：
-//   掷不掷岚染  Roll：翻转前恒否；按官方天气取数据表 stormVariant 的概率（晴约三成、雨雪约五成、暴风全是）；巢穴主翻转后全部岚化；
-//               精英的手下跟着领队；分裂 / 蛋 / 召唤代刷出来的不另掷。
-//   造之前      TuneClone（在克隆上，官方创建之前）：岚染生命按槽位绝对值（900 / 990 / 720 / 1800，乘生命系数），枪与近战伤害倍率 2.2，
-//               经验按「抬到这个生命的杂兵」算；岚化巢穴主生命 = BestiaryLairRules.HealthOf(档位, 岚化, 生命系数)。
-//   造之后      OnCreated（Adopt 之后）：标 BestiaryMember.Storm、抽 1 条岚染词条（和家族招式合得上的）；岚染按这只实际拿的枪和子弹
-//               套单次扣扳机保险（只压加上去的部分）；岚潮后的本体（不是岚染、不是巢穴主、不是代刷的）照官方杂兵门槛公式写进
-//               这只角色自己的属性，精英领队再 ×2。岚染（巢穴主以外）挂上贴身的暖灰雾与鎏金细弧（特效库 BestiaryFxStormTaint，PC2；
+//   是不是岚染  Roll：翻转前恒否；岚眼里的窝整窝是；巢穴主翻转后全部岚化；精英的手下跟着领队；不在窝里的（兽潮、诱饵引来的）
+//               只在暴风天是；分裂 / 蛋 / 召唤代刷出来的不另算。没岚染的本体照翻转前的数，不加强。
+//   造之前      TuneClone（在克隆上，官方创建之前）：生命按槽位（500 / 550 / 400 / 1000，乘生命系数，不低于本体两倍），枪与近战伤害倍率 2.2，
+//               经验按生命涨的倍数；岚化巢穴主生命 = BestiaryLairRules.HealthOf(档位, 岚化, 生命系数)。
+//               玩家旋钮「岚潮强度」把多出来的部分按比例收回（StormSurgeRules.Toward / Blend）。
+//   造之后      OnCreated（Adopt 之后）：标 BestiaryMember.Storm、抽 1 条岚染词条（和家族招式合得上的）；按这只实际拿的枪和子弹
+//               套单次扣扳机保险（只压加上去的部分）；巢穴主以外挂上贴身的暖灰雾与鎏金细弧（特效库 BestiaryFxStormTaint，PC2；
 //               岚化巢穴主的外观归巢穴包）。
 // 配弹仍由官方按各底模生成，定制武器使用自己的兜底弹药。保险按实际武器和弹药估算。
 // ============================================================================
@@ -21,21 +20,19 @@ namespace BossRush
     internal static class StormSurgeVariants
     {
 #if BOSSRUSH_DEV
-        /// <summary>F3：-1 照规则掷；0 一律本体；1 一律岚染（只在内存，验收结束由 F3 还原）。翻转前仍恒否。</summary>
+        /// <summary>F3：-1 照规则；0 一律本体；1 一律岚染（只在内存，验收结束由 F3 还原）。翻转前仍恒否。</summary>
         internal static int DevForceStorm = -1;
 #endif
 
-        /// <summary>这一只是不是岚染（BestiaryRaid.Spawn 第一步调）。</summary>
-        internal static bool Roll(BestiaryStormRatios ratios, BestiaryFamily family, BestiaryMember leader, bool brood, int seed, int salt)
+        /// <summary>这一只是不是岚染（BestiaryRaid.Spawn 第一步调）。nest：窝里出来的；eye：那处窝是岚眼。</summary>
+        internal static bool Roll(BestiaryFamily family, BestiaryMember leader, bool brood, bool nest, bool eye)
         {
             if (family == null) return false;
             bool afterFlip = StormSurgeState.AfterFlip;
-            float chance = StormSurgeRules.StormChance(CurrentWeather(), ratios);
 #if BOSSRUSH_DEV
             if (DevForceStorm >= 0 && afterFlip && !brood && leader == null && family.Slot != BestiarySlot.Lair && family.Slot != BestiarySlot.Event) return DevForceStorm >= 1;
 #endif
-            return StormSurgeRules.IsStorm(afterFlip, family.Slot, brood, leader != null, leader != null && leader.Storm, chance,
-                StormSurgeRules.Roll(seed, salt));
+            return StormSurgeRules.IsStorm(afterFlip, family.Slot, brood, leader != null, leader != null && leader.Storm, nest, eye, CurrentWeather());
         }
 
         /// <summary>BestiaryRuntimeModule.OnDestroy 调（静态缓存单 owner）。</summary>
@@ -64,43 +61,38 @@ namespace BossRush
                 return;
             }
             if (!storm || clone == null || family == null) return;
-            float factor = StormSurgeTuning.LifeFactor;
+            float factor = StormSurgeTuning.LifeFactor, strength = StormSurgeBuff.Strength();
             if (family.Slot == BestiarySlot.Lair)
             {
-                clone.health = BestiaryLairRules.HealthOf(tier, true, factor);
+                clone.health = StormSurgeRules.Toward(BestiaryLairRules.HealthOf(tier, false, factor), BestiaryLairRules.HealthOf(tier, true, factor), strength);
                 return;
             }
             float native = clone.health;
-            float health = StormSurgeRules.StormHealth(family.Slot, factor);
-            clone.exp = Mathf.RoundToInt(clone.exp * StormSurgeRules.StormExpFactor(health, native, factor));
-            clone.health = health;
-            clone.damageMultiplier = StormSurgeRules.StormDamage;
+            float health = StormSurgeRules.StormHealth(family.Slot, native, factor);
+            clone.exp = Mathf.RoundToInt(clone.exp * StormSurgeRules.Blend(StormSurgeRules.StormExpFactor(health, native, factor), strength));
+            clone.health = StormSurgeRules.Toward(native, health, strength);
+            float melee = clone.setMeleeDamageMultiplier ? clone.meleeDamageMultiplier : 1f;
+            clone.damageMultiplier = StormSurgeRules.Toward(clone.damageMultiplier, StormSurgeRules.StormDamage, strength);
             clone.setMeleeDamageMultiplier = true;
-            clone.meleeDamageMultiplier = StormSurgeRules.StormDamage;
+            clone.meleeDamageMultiplier = StormSurgeRules.Toward(melee, StormSurgeRules.StormDamage, strength);
         }
 
-        /// <summary>官方创建、Adopt 之后：标岚染、抽词条、套保险、挂贴身特效；岚潮后的本体照杂兵公式。</summary>
+        /// <summary>官方创建、Adopt 之后：标岚染、抽词条、套保险、挂贴身特效。不是岚染什么都不做。</summary>
         internal static void OnCreated(CharacterMainControl created, BestiaryMember member, BestiaryFamily family, CharacterRandomPreset source,
-            bool storm, bool leaderless, bool brood, int seed, int salt)
+            CharacterRandomPreset clone, bool storm, int seed, int salt)
         {
             if (created == null || member == null || family == null) return;
             member.Storm = storm;
-            if (storm)
-            {
-                member.StormAffix = StormSurgeRules.PickAffix(BestiaryAbilityRules.Find(family.Ability), seed, salt);
-                if (family.Slot == BestiarySlot.Lair) return;
-                float original = source != null ? source.damageMultiplier : 1f;
-                float insured = StormSurgeRules.InsuredMultiplier(original, StormSurgeRules.StormDamage, StormSurgeBuff.PullPerMultiplier(created));
-                if (insured < StormSurgeRules.StormDamage)
-                    StormSurgeBuff.ScaleStat(created.CharacterItem, StormSurgeBuff.StatGun.GetHashCode(), insured / StormSurgeRules.StormDamage);
-                CharacterMainControl main = CharacterMainControl.Main;
-                member.StormFx = BestiaryFxStormTaint.Attach(created.transform, main != null ? main.transform : null);
-                return;
-            }
-            // 风痕的生命是绝对值（TuneClone），不再套杂兵门槛公式。
-            if (!StormSurgeState.AfterFlip || brood || family.Slot == BestiarySlot.Lair
-                || string.Equals(family.Id, StormSurgeRules.WindscarId, StringComparison.Ordinal)) return;
-            StormSurgeBuff.TryBuffGrunt(created, family.Slot == BestiarySlot.Elite && leaderless ? StormSurgeRules.NativeEliteFactor : 1f);
+            if (!storm) return;
+            member.StormMight = StormSurgeBuff.Strength();
+            member.StormAffix = StormSurgeRules.PickAffix(BestiaryAbilityRules.Find(family.Ability), seed, salt);
+            if (family.Slot == BestiarySlot.Lair) return;
+            float original = source != null ? source.damageMultiplier : 1f, target = clone != null ? clone.damageMultiplier : StormSurgeRules.StormDamage;
+            float insured = StormSurgeRules.InsuredMultiplier(original, target, StormSurgeBuff.PullPerMultiplier(created));
+            if (insured < target)
+                StormSurgeBuff.ScaleStat(created.CharacterItem, StormSurgeBuff.StatGun.GetHashCode(), insured / target);
+            CharacterMainControl main = CharacterMainControl.Main;
+            member.StormFx = BestiaryFxStormTaint.Attach(created.transform, main != null ? main.transform : null);
         }
     }
 }

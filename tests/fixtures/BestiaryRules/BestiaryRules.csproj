@@ -22,6 +22,10 @@
     <Compile Include="FishingTests.cs" />
     <Compile Include="BossEncounterTests.cs" />
     <Compile Include="BossSignatureTests.cs" />
+    <Compile Include="StormBossTests.cs" />
+    <Compile Include="StormLordTests.cs" />
+    <Compile Include="StormEnvoyTests.cs" />
+    <Compile Include="StormArmsTests.cs" />
     <Compile Include="ConsumableTests.cs" />
     <Compile Include="PropTests.cs" />
     <Compile Include="../../../Bestiary/BestiaryCatalog.cs" />
@@ -35,6 +39,10 @@
     <Compile Include="../../../Bestiary/BossEncounters/BossEncounterRules.cs" />
     <Compile Include="../../../Bestiary/BossEncounters/MapBossRules.cs" />
     <Compile Include="../../../Integration/BossSignature/BossSignatureRules.cs" />
+    <Compile Include="../../../Integration/BossSignature/Storm/StormBossRules.cs" />
+    <Compile Include="../../../Integration/BossSignature/Storm/StormLordRules.cs" />
+    <Compile Include="../../../Integration/BossSignature/Storm/StormEnvoyRules.cs" />
+    <Compile Include="../../../Integration/NewWeapons/StormArms/StormArmsRules.cs" />
     <Compile Include="../../../Integration/EclipseBloom/EclipseBloomRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryRules.cs" />
     <Compile Include="../../../Bestiary/BestiaryEcologyRules.cs" />

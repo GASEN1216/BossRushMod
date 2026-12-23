@@ -111,3 +111,7 @@ Each one also pays EXP and money. Clues and the stub are handed in as above; onc
 - **Escort Steel Stamp**: dropped by the chief escort; opens the sealed side cabinet once on your next trip.
 - **Last Shift Ticket Stub**: from all three clues; give it to Yu Xiang. Can't be sold.
 - Neither item appears in random reward pools.
+
+## After the Storm Surge
+
+- Clear a Storm Eye and the envoy **Derailed** comes to the tracks. See "The Three Storm Envoys".

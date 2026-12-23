@@ -648,14 +648,14 @@ namespace BossRush
                         show?.Act(p.Actor, "boss_taosuo", "lasso_yank");
                         show?.Prop(p.Actor, "lasso_rope", "yank", feet, .6f);
                         sounds.Play("lasso_yank", p.Actor.transform);
-                        Impact(playerHealth, .1f, feet);
+                        Strike(playerHealth, .1f, feet);
                     }
                     break;
                 case "pounce":
                     StartPounce(p, a.At);
                     break;
                 case "wood":
-                    if (!player.Dashing && miss < 2.25f && Sees(p, feet)) Impact(playerHealth, .12f, feet);
+                    if (!player.Dashing && miss < 2.25f && Sees(p, feet)) Strike(playerHealth, .12f, feet);
                     break;
                 case "shovel":
                 case "saw":
@@ -672,11 +672,11 @@ namespace BossRush
                     if (!inFan || vec.magnitude > (horn ? 8 : 5) || !Sees(p, feet)) break;
                     shove = a.Aim * (horn ? 3 : 2);
                     if (horn) MoonwatchRuntimeModule.Gear?.Tools.Hold(player, 1, false);
-                    else Impact(playerHealth, .18f, feet);
+                    else Strike(playerHealth, .18f, feet);
                     break;
                 case "mark":
                 case "glint":
-                    if (!player.Dashing && miss <= 1.44f && Sees(p, feet)) Impact(playerHealth, .22f, feet);
+                    if (!player.Dashing && miss <= 1.44f && Sees(p, feet)) Strike(playerHealth, .22f, feet);
                     break;
             }
         }

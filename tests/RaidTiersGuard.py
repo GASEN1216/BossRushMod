@@ -169,14 +169,22 @@ def main() -> int:
     if not compact(method_body(vfx, "private void Update()")).startswith("if(!running)return;"):
         errors.append("RaidTierHellfireUiFx.Update 第一句必须 if (!running) return")
 
-    surge = read_clean("Bestiary/BossEncounters/StormSurgeMapBuff.cs")
-    buff_official = compact(method_body(surge, "private static bool BuffOfficialBoss("))
+    # 2026-12-22 岚潮只占几处地方：岚化首领在险境倍率之后才加血，岚晶按 BaseValue 计（不吃险境倍率以外的装备修正），
+    # 两边都加过血的要折算，没被岚潮动过的首领照满倍率。
+    surge = read_clean("Bestiary/StormSurge/StormSurgeField.cs")
+    pick_head = compact(method_body(surge, "private void PickHead("))
     if (
-        "floatafter=StormSurgeBuff.BaseValueOf(c,StormSurgeBuff.StatHealth);" not in buff_official
-        or "BestiaryDropRules.OfficialBossCrystals(after," not in buff_official
-        or "health.MaxHealth" in buff_official
+        "floatafter=StormSurgeBuff.BaseValueOf(chosen,StormSurgeBuff.StatHealth);" not in pick_head
+        or "BestiaryDropRules.StormedBossCrystals(after," not in pick_head
+        or "Health.MaxHealth" in pick_head
     ):
-        errors.append("StormSurgeMapBuff.BuffOfficialBoss 必须只按 StormSurgeBuff.BaseValueOf 计岚晶，避免险境血量倍率抬高岚晶")
+        errors.append("StormSurgeField.PickHead 必须只按 StormSurgeBuff.BaseValueOf 计岚晶")
+    buff_head = compact(method_body(read_clean("Bestiary/StormSurge/StormSurgeBuff.cs"), "internal static bool TryBuffHead("))
+    if "GetComponent<RaidTierScaledMark>()!=null?RaidTierConfig.BossHealthMultiplier(RaidTierRuntimeModule.ActiveTier):1f" not in buff_head \
+            or "StormSurgeRules.BossLifeOverTier(b.Health/native,tier)" not in buff_head:
+        errors.append("岚化首领加血要按已经乘上的险境倍率折算（RaidTierScaledMark → BossLifeOverTier）")
+    if "if(actualBoss&&StormSurgeBuff.Raised(c))hpMul=StormSurgeRules.DampedTier(hpMul);" not in compact(read_clean("RaidTiers/RaidTierEnemyScaling.cs")):
+        errors.append("险境倍率只对岚潮加过血的首领折算（StormSurgeBuff.Raised → DampedTier），其余照满倍率")
 
     persist = read_clean("RaidTiers/RaidTierPersistence.cs")
     if (
