@@ -92,6 +92,15 @@ namespace BossRush
             }, alreadyLoaded: () => bundle != null);
         }
 
+        /// <summary>
+        /// 切图时放下借出记录：只清字典、不动包。没人再引用的图由引擎在切图时回收，
+        /// 之后再要就向包里按名字重取（还活着的拿回同一个对象）。只由 <see cref="ModSprites.ReleaseBorrowed"/> 调。
+        /// </summary>
+        internal static void ReleaseSprites()
+        {
+            sprites.Clear();
+        }
+
         internal static void ResetStaticCaches()
         {
             sprites.Clear();

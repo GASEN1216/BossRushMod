@@ -237,7 +237,9 @@ namespace BossRush
             internal int Size, MipCount;
             /// <summary>1 DXT1（底色）、2 DXT5（金属度与光滑度）、3 BC5（法线）。后两种只有百兽厅的地景在用。</summary>
             internal int Format;
-            internal byte[] TextureData;
+            /// <summary>贴图字节就留在读进来的文件缓冲里，不另拷一份；上传时按偏移直接喂给贴图。</summary>
+            internal byte[] TextureSource;
+            internal int TextureOffset, TextureLength;
         }
 
         /// <summary>单件物品仍可同步创建。百兽厅批量加载会分开调 Decode 和 Upload。</summary>
@@ -256,7 +258,10 @@ namespace BossRush
             return data[offset] | (data[offset + 1] << 8);
         }
 
-        /// <summary>解析 .brcm（布局见 tools/collectible_showcase_pack.py）。只用托管数组与向量值类型。</summary>
+        /// <summary>
+        /// 解析 .brcm（布局见 tools/collectible_showcase_pack.py）。只用托管数组与向量值类型。
+        /// 返回的模型一直引用 <paramref name="data"/>（贴图字节不再另拷），上传前调用方不能改写或复用这块缓冲。
+        /// </summary>
         internal static DecodedModel Decode(byte[] data)
         {
             if (data == null || data.Length < 64) return null;
@@ -265,7 +270,7 @@ namespace BossRush
             Vector2[] uvs;
             int[] indices;
             int width, height, mipCount, format;
-            byte[] textureData;
+            int textureOffset, textureLength;
             using (MemoryStream stream = new MemoryStream(data, false))
             using (BinaryReader reader = new BinaryReader(stream))
             {
@@ -320,12 +325,15 @@ namespace BossRush
                 int textureBytes = reader.ReadInt32();
                 if (format < 1 || format > 3 || width < 4 || width > 2048 || height != width || mipCount < 1 || mipCount > 12) return null;
                 if (textureBytes != BlockBytes(width, height, mipCount, format == 1 ? 8 : 16) || stream.Length - stream.Position != textureBytes) return null;
-                textureData = reader.ReadBytes(textureBytes);
+                // 上面已核对贴图块正好占到文件末尾：记下位置就够了，不用 ReadBytes 再拷一份。
+                textureOffset = (int)stream.Position;
+                textureLength = textureBytes;
             }
             return new DecodedModel
             {
                 Vertices = vertices, Normals = normals, UV = uvs, Indices = indices,
-                Size = width, MipCount = mipCount, Format = format, TextureData = textureData
+                Size = width, MipCount = mipCount, Format = format,
+                TextureSource = data, TextureOffset = textureOffset, TextureLength = textureLength
             };
         }
 
@@ -348,7 +356,11 @@ namespace BossRush
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Trilinear;
             texture.anisoLevel = 2;
-            texture.LoadRawTextureData(model.TextureData);
+            // 钉住文件缓冲，从贴图块的位置直接喂给贴图；LoadRawTextureData 当场拷进贴图，钉住只需盖住这一次调用。
+            System.Runtime.InteropServices.GCHandle pinned = System.Runtime.InteropServices.GCHandle.Alloc(
+                model.TextureSource, System.Runtime.InteropServices.GCHandleType.Pinned);
+            try { texture.LoadRawTextureData(IntPtr.Add(pinned.AddrOfPinnedObject(), model.TextureOffset), model.TextureLength); }
+            finally { pinned.Free(); }
             texture.Apply(false, true);
         }
 

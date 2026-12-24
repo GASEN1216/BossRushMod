@@ -16,6 +16,19 @@
 - **没测到：** 真人手感；岩壁换图后的帧时与显存；萤光最后一版参数只过了编译。
 - **提交拆成两次：** 厅里的岚君（`BeastHollowStorm.cs` 的 `HollowDragon`）借用岚君第三版的 `StormLordRig`、`StormLordSilk`、`StormLordBody.Parts`，那批还没提交。先提交其余部分，保证提交版自己编得过；岚君这段、M 地图上它的名字和日志里提它的半句，等第三版提交后再补。上面的编译、守卫和局内检查都是带着岚君的工作区版本。
 
+## 2026-12-24 内存占用：界面美术切图时放手、模型贴图少拷一份、折月输入改委托（CR-2026-12-24-MEM01～03，COMPAT，未部署）
+
+- **起因：** owner 说机器内存不够，要求只看代码能优化的地方。
+- **MEM01 界面美术：** `IntegrationRuntimeModule` 订阅 `SceneLoader.onStartedLoadingScene`（幂等，`OnDestroy` 退订），回调依次调 `CodexView.ReleaseHiddenCards`、`CodexPortraitCache.ReleasePortraits`、`ModSprites.ReleaseBorrowed`，逐项 `SafeRuntime.Run` 隔离。只放引用：自己解码的散图带 `DontSave`、留在缓存里，包不卸，还有人用的图原样留着，再要就向包里按名字重取。
+- **MEM02 模型贴图：** `CollectibleShowcaseModels.DecodedModel` 改记贴图块在文件缓冲里的偏移和长度，`Upload` 钉住缓冲后调 `LoadRawTextureData(IntPtr, int)`。
+- **MEM03 折月：** `aimPressed` 从 `MethodInfo` 换成 `Func<bool>`，解析频率和失败回退不变。
+- **验证（L2）：** 隔离真编译（`build_dll.py`，不写 `Build/`、不部署）正式版 0 错 0 警告，Dev 版 0 错、1 条 CS0649 在别的会话的 `StormLordSound.cs`。新增 `UiArtSceneReleaseGuard`，14 处故意改坏都在对应断言转红；AchievementIcons 新增 `CheckSceneRelease`，3 处改坏生产代码都转红；`LegacyArenaEntry` 夹具补两个替身。全量守卫 857 条过 855，红的 `SkyIslandSceneCleanlinessPropertyTest`、`SkyIslandStreetLampGuard` 来自另一会话正在重做的天空岛地表。回归只跑了编到这些文件的三组（AchievementIcons、ResourceProduction、LegacyArenaEntry），全过；没跑全量回归。
+- **实机（L3，隔离副本、正式版 DLL，12-24 17:11–17:30）：** 探针先把图鉴两页真翻一遍，再把立绘包和图标包里物品图标以外的图各取一次，共 675 张、估 151 MB。不放手切图（基地去零号区、零号区回基地各一趟）675 张都还在；放手切图两个方向都只剩 5 张仍有人用的。同在零号区比，贴图少 670 张、估少 152 MB；把这批图一次重取回来，进程私有内存涨 145 MB 和 158 MB（两次）。放手后 383 条路径、292 张立绘逐张重取都成功，重开图鉴正常；约 1.3 万个界面图片组件、166 个已建物品 prefab 的图标、Mod 全部静态字段里没有死引用。图鉴开着时切图，面板会被关掉，卡片和那一页 108 张立绘留到下一次切图才放。
+- **谁拿着图才留得住（同一副本，18 种拿法各拿一张别处没人用的图）：** 静态字段、从静态能走到的对象和闭包、MonoBehaviour 的字段（公开、私有、不序列化、集合、停用物体上的都算）、Image、材质贴图、协程和 UniTask 方法里的局部变量，切图后都在、能用。只靠 `GCHandle` 或弱引用拿着的被回收，引用判 `== null`，硬用抛空引用，不会自己读回来。
+- **代价（同一副本，冷热各三轮，看相对值）：** 切图后第一次重开图鉴要把这一页立绘重新读出来，首领页多 24–95 毫秒，百兽页多约 180 毫秒；平时建一页本来就要 100–230 毫秒。之后恢复，和开游戏后第一次打开一样。
+- **MEM02 / MEM03 实机：** 690 个 `.brcm` 比了 214 个（DXT1 133 个，DXT5 41 个和 BC5 40 个全比），新办法和「另拷一份再上传」的贴图回读像素逐字节一致。生产入口 `LoadModel` 18 件、`AcquireFile` 19 件同样一致、没有黑图；线程池解码、强制回收几次后隔帧上传的 24 件也一致。折月：真实 `InputAction` 上委托绑成功，塞三次右键按下，29 帧里委托和反射读数全同、各命中 3 帧。
+- **还没测到：** 只走了基地和零号区，Mod 地图没走；363 个还没建 prefab 的物品图标没查；真人长时间游玩、改键后的折月、百兽厅整厅观感没看。探针脚本只在会话临时目录，没进仓库。百科无需改。
+
 ## 2026-12-24 孤鹰回旋：转枪音效第四版（COMPAT，未部署）
 
 - **起因：** owner 嫌第三版「太 AI 了」。查出来是录音切成 0.03 秒碎片、降调叠自己、一圈塞十几响、每枪一模一样，最响处比官方换弹声高约 5 dB。

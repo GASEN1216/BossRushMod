@@ -113,6 +113,17 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 官方切图开始时调：面板关着就把上次留下的卡片拆掉，藏着的卡片不再压着立绘不放
+        /// （面板常驻、关闭只是隐藏）。Open 一律走 RefreshAll 全量重建，玩家看不出差别；开着的时候不动。
+        /// </summary>
+        internal static void ReleaseHiddenCards()
+        {
+            CodexView view = _instance;
+            if (view == null || view._isOpen) return;
+            view.ClearCards();
+        }
+
+        /// <summary>
         /// 静态缓存重置：销毁实例并清引用（宿主销毁 / Mod 卸载）。
         ///
         /// **必须先走 Close()**：面板打开时占了模态租约（输入占用 + 时停），

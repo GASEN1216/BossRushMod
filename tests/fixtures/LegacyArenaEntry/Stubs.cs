@@ -191,6 +191,9 @@ namespace BossRush
         private object _deferredBootstrapActions;
         private static bool IsCustomTeleportOfficialReady() { return false; }
         public override string ModuleName { get { return "Integration"; } }
+        // 切图放手界面美术缓存的订阅在 SceneLifecycle 分部里，和入场流程无关；这里只接住 OnAwake / OnDestroy 的调用。
+        private void SubscribeUiArtRelease() { }
+        private void UnsubscribeUiArtRelease() { }
         private void StopRuntimeStateMonitor() { }
         private void CleanupDeferredIntegrationBootstrap() { }
         private void CleanupRuntimeEvents() { }

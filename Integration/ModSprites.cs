@@ -14,6 +14,8 @@
 //      要改采样参数的调用方（云蚋精灵表改点采样）改的是共享贴图，同一路径只给一个用途。
 //   5. ResetStaticCaches 挂在 ItemFactory.Shutdown，先于 ProductionIconCache.ResetStaticCaches。
 //      缓存里的图变成 Unity-null（Mod 停用后重新启用）时按路径重新取，不留「试过一次」的静态标记。
+//   6. 官方切图开始时 ReleaseBorrowed 放下借来的压缩图（UiArtSceneReleaseGuard 守卫），
+//      翻过的界面美术不再占到进程结束；本类只放引用、不销毁，谁还在用就原样留着。
 // ============================================================================
 
 using System;
@@ -150,6 +152,27 @@ namespace BossRush
                     if (texture != null) UnityEngine.Object.Destroy(texture);
                 }
             }
+        }
+
+        /// <summary>
+        /// 官方切图开始时调：放下借来的压缩图。紧接着官方用 Single 模式载入幕布场景，引擎顺带回收没人再引用的资源；
+        /// 还挂在物品、界面或别的缓存上的图原样留着，下次 Get 向包里按名字重取，拿回的是同一个对象。
+        /// 自己解码的散图带 DontSave，引擎不回收，丢了记录再取就会多解一份，所以留在缓存里。
+        /// </summary>
+        internal static void ReleaseBorrowed()
+        {
+            List<string> borrowed = null;
+            foreach (KeyValuePair<string, Sprite> pair in sprites)
+            {
+                if (pair.Value != null && ownedSprites.Contains(pair.Value)) continue;
+                if (borrowed == null) borrowed = new List<string>();
+                borrowed.Add(pair.Key);
+            }
+            if (borrowed != null)
+            {
+                for (int i = 0; i < borrowed.Count; i++) sprites.Remove(borrowed[i]);
+            }
+            ProductionIconCache.ReleaseSprites();
         }
 
         /// <summary>Mod 卸载：销毁本类解码出来的 Sprite / Texture，清缓存。借来的压缩图归 ProductionIconCache。</summary>

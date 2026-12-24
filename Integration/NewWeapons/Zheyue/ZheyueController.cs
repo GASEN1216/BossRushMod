@@ -503,9 +503,8 @@ namespace BossRush
         // ====================================================================
 
         private object aim;
-        private MethodInfo aimPressed;
+        private Func<bool> aimPressed;
         private float nextResolve;
-        private static readonly object[] None = new object[0];
 
         /// <summary>这一帧按下了官方的瞄准键（跟着玩家的改键走）。编译清单没有输入系统的引用，按名字取一次。</summary>
         private bool Pressed()
@@ -520,7 +519,9 @@ namespace BossRush
                     object actions = control != null && field != null ? field.GetValue(control) : null;
                     FieldInfo ads = actions != null ? actions.GetType().GetField("ADS", BindingFlags.Public | BindingFlags.Instance) : null;
                     aim = ads != null ? ads.GetValue(actions) : null;
-                    aimPressed = aim != null ? aim.GetType().GetMethod("WasPressedThisFrame", BindingFlags.Public | BindingFlags.Instance) : null;
+                    MethodInfo pressed = aim != null ? aim.GetType().GetMethod("WasPressedThisFrame", BindingFlags.Public | BindingFlags.Instance) : null;
+                    // 只在这里绑成委托一次：拿着折月时每帧都要问，直接调不走反射、不装箱返回值。
+                    aimPressed = pressed != null ? (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), aim, pressed) : null;
                     if (aimPressed == null) aim = null;
                 }
                 catch (Exception e)
@@ -530,7 +531,7 @@ namespace BossRush
                 }
             }
             if (aim == null) return Input.GetMouseButtonDown(1);
-            try { return (bool)aimPressed.Invoke(aim, None); }
+            try { return aimPressed(); }
             catch { aim = null; return false; }
         }
 

@@ -44,12 +44,14 @@ namespace BossRush
         {
             _owner = owner;
             SubscribeArenaEntryEvents();
+            SubscribeUiArtRelease();
             _deferredBootstrapActions = owner.CreateIntegrationDeferredBootstrapActions();
         }
 
         public override void OnDestroy()
         {
             CleanupArenaEntry();
+            UnsubscribeUiArtRelease();
             StopRuntimeStateMonitor();
             CleanupDeferredIntegrationBootstrap();
             _deferredBootstrapActions = null;

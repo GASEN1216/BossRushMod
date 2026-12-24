@@ -26,6 +26,7 @@ internal static class ResourceOwnershipTests
         CheckRejectedPaths();
         CheckFailures(root);
         CheckReleaseWithBundle(root);
+        CheckSceneRelease(root);
         CheckMapThumbnails(root);
         Console.WriteLine("ResourceOwnership: " + assertions + " PASS (production ModSprites + MapThumbnailCache, Unity doubles)");
     }
@@ -124,6 +125,64 @@ internal static class ResourceOwnershipTests
         {
             AssetBundle.FileResult = null;
             File.Delete(bundleFile);
+            ProductionIconCache.ResetStaticCaches();
+        }
+    }
+
+    private static void CheckSceneRelease(string root)
+    {
+        // 官方切图开始：借来的压缩图放手（之后回包里按名字重取），自己解码的散图留在缓存里，不多解一份。
+        ModSprites.ResetStaticCaches();
+        ProductionIconCache.ResetStaticCaches();
+        string bundleFile = Path.Combine(root, ProductionIconCache.BundleRelativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(bundleFile));
+        File.WriteAllText(bundleFile, "fixture");
+        AssetBundle pack = new AssetBundle { name = "production_icons" };
+        Texture2D packedTexture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+        Sprite packed = new Sprite { texture = packedTexture, name = "packed" };
+        pack.Sprites["assets/items/packed.png"] = packed;
+        AssetBundle.FileResult = pack;
+        try
+        {
+            File.WriteAllBytes(Path.Combine(root, "Assets", "Items", "art.jpg"), new byte[] { 1 });
+            Check(ReferenceEquals(packed, ModSprites.Get("Assets/Items/packed.png")), "packed sprite is borrowed before the scene change");
+            Sprite art = ModSprites.GetUnpacked("Assets/Items/art.jpg");
+            Check(art != null, "unpacked art is decoded before the scene change");
+            int loads = pack.AssetLoads, decodes = Texture2D.DecodeCalls;
+            Check(ReferenceEquals(packed, ModSprites.Get("Assets/Items/packed.png")) && pack.AssetLoads == loads, "a cached borrow does not ask the bundle");
+
+            ModSprites.ReleaseBorrowed();
+            Check(packed.destroyCalls == 0 && packedTexture.destroyCalls == 0 && art.destroyCalls == 0 && art.texture.destroyCalls == 0,
+                "scene release never destroys anything");
+            Check(pack.UnloadCalls == 0, "scene release keeps the production bundle loaded");
+            Check(ReferenceEquals(art, ModSprites.GetUnpacked("Assets/Items/art.jpg")) && Texture2D.DecodeCalls == decodes,
+                "decoded art stays cached across the scene change (no second decode)");
+            Check(ReferenceEquals(packed, ModSprites.Get("Assets/Items/packed.png")) && pack.AssetLoads == loads + 1,
+                "a released borrow is asked from the bundle again and a live sprite comes back as the same object");
+            Check(ReferenceEquals(packed, ModSprites.Get("Assets/Items/packed.png")) && pack.AssetLoads == loads + 1,
+                "the borrow is cached again after the first request");
+
+            // 引擎在切图时把没人用的图回收了：之前的对象成了 Unity-null，包给出新对象。
+            ModSprites.ReleaseBorrowed();
+            UObject.Destroy(packed);
+            Sprite fresh = new Sprite { texture = packedTexture, name = "packed" };
+            pack.Sprites["assets/items/packed.png"] = fresh;
+            Check(ReferenceEquals(fresh, ModSprites.Get("Assets/Items/packed.png")), "a collected sprite is reloaded from the bundle");
+
+            // 自己解码的图被外面销毁后，放手时顺带丢掉死记录，下次照常重解一份。
+            UObject.Destroy(art);
+            ModSprites.ReleaseBorrowed();
+            Sprite redecoded = ModSprites.GetUnpacked("Assets/Items/art.jpg");
+            Check(redecoded != null && !ReferenceEquals(art, redecoded) && Texture2D.DecodeCalls == decodes + 1, "a dead decoded entry is dropped and decoded again");
+            ModSprites.ReleaseBorrowed();
+            ModSprites.ReleaseBorrowed();
+            Check(ReferenceEquals(redecoded, ModSprites.GetUnpacked("Assets/Items/art.jpg")) && Texture2D.DecodeCalls == decodes + 1, "repeated release is harmless");
+        }
+        finally
+        {
+            AssetBundle.FileResult = null;
+            File.Delete(bundleFile);
+            ModSprites.ResetStaticCaches();
             ProductionIconCache.ResetStaticCaches();
         }
     }

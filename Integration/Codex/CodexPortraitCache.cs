@@ -189,6 +189,16 @@ namespace BossRush
 
         #region 卸载
 
+        /// <summary>
+        /// 官方切图开始时调：放下立绘的借出记录，包不卸。没人再引用的立绘由引擎在切图时回收，
+        /// 下次再要按资产名向包里重取。官方图标与 preset 表不是本包的东西，留着。
+        /// </summary>
+        internal static void ReleasePortraits()
+        {
+            _portraits.Clear();
+            _bestiaryPortraits.Clear();
+        }
+
         /// <summary>幂等卸载。宿主销毁调用。</summary>
         internal static void Unload()
         {

@@ -574,3 +574,7 @@ owner：「最终是帮助agent更好工作以及省token同时又不降低任�
 ## 2026-12-04 AGENTS.md §10：考古学家百兽志任务
 
 owner 同意新增 5 条官方任务，§10 已授权例外追加 590219–590223；`docs/contracts.md` 补存档键与任务行，`Common/UI/AGENTS.md` 的授权范围同步。
+
+## 2026-12-24 Integration/AGENTS.md「新增物品 / 装备要接的地方」第 10 条：取图缓存切图时放手
+
+owner：「由于现在机器内存不够，请你看看我们项目代码有什么需要优化的地方」。`ModSprites` 与 `ProductionIconCache` 改为官方切图开始时放下借出的图，第 10 条补一句：要跨图用的图由调用方自己拿住引用。守卫 `UiArtSceneReleaseGuard`，台账 CR-2026-12-24-MEM01。
