@@ -19,9 +19,10 @@ namespace BossRush
 {
     internal sealed class DeagleSpinFx
     {
-        private const string TurnSound = "deagle_spin_turn.wav";
-        private const string TurnSoundLow = "deagle_spin_turn2.wav";
-        private const string CatchSound = "deagle_spin_catch.wav";
+        /// <summary>每一声各有三个变体，下标相同的三声是一套；连着两枪不放同一套，听着不像复读。</summary>
+        private static readonly string[] TurnSounds = { "deagle_spin_turn.wav", "deagle_spin_turn_b.wav", "deagle_spin_turn_c.wav" };
+        private static readonly string[] BackSounds = { "deagle_spin_turn2.wav", "deagle_spin_turn2_b.wav", "deagle_spin_turn2_c.wav" };
+        private static readonly string[] CatchSounds = { "deagle_spin_catch.wav", "deagle_spin_catch_b.wav", "deagle_spin_catch_c.wav" };
         private const float SmokeRate = 70f;
         /// <summary>量不到枪口挂点时用的半径（官方沙漠之鹰，米）。</summary>
         private const float DefaultRadius = 0.325f;
@@ -38,6 +39,8 @@ namespace BossRush
         private ParticleSystem glint;
         /// <summary>枪口到转轴的距离、枪口高出转轴正前方的角度、枪口的左右偏移，每次起转时现量。</summary>
         private float radius = DefaultRadius, lift, side;
+        /// <summary>这一枪放哪一套声音，每次起转时换。</summary>
+        private int take;
 
         private DeagleSpinFx(GameObject root, Vector3 pivot)
         {
@@ -91,6 +94,7 @@ namespace BossRush
         /// <param name="muzzle">枪口相对转轴的位置（枪代理坐标系）；弧光、烟都从这一点拖出来。</param>
         internal void Begin(Vector3 muzzle)
         {
+            take = (take + UnityEngine.Random.Range(1, TurnSounds.Length)) % TurnSounds.Length;
             SetSmoke(false);
             bool valid = muzzle.z > 0.1f;
             radius = valid ? new Vector2(muzzle.z, muzzle.y).magnitude : DefaultRadius;
@@ -121,13 +125,13 @@ namespace BossRush
 
         internal void PlayTurn(int index)
         {
-            Play(index <= 1 ? TurnSound : TurnSoundLow);
+            Play((index <= 1 ? TurnSounds : BackSounds)[take]);
         }
 
         /// <summary>接住：枪口亮一颗小反光。挂在枪口上按本地坐标放，压枪、走动时都不离开枪口。</summary>
         internal void PlayCatch(Transform muzzle)
         {
-            Play(CatchSound);
+            Play(CatchSounds[take]);
             if (muzzle == null) return;
             if (glint == null)
             {

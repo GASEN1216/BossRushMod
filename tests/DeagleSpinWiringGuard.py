@@ -10,6 +10,7 @@
 5. 任务 590370：老吴（Xavier）、去过农场镇才给；一枪爆头用沙漠之鹰打倒神秘商人；死亡事件幂等订阅、OnDestroy 退订。
 6. 配方：三种武器零件各 3 个，只认本 Mod 的「已交」事实，不写官方配方存档键；进掉落黑名单，注册计划有兜底。
 7. 模组不能重铸（owner 2026-12-23）：洗低了爆头不到 100，洗满了换弹 0.2 秒；以前洗过的走清理路径恢复原值。
+8. 转枪声三段各三个变体，每次起转换一套、连着两枪不重样；文件名与混音脚本产出的一一对应（owner 2026-12-24 嫌旧版太 AI）。
 """
 import io
 import json
@@ -161,6 +162,22 @@ def main():
     require("if(ReforgeSystem.IsItemSupportedForReforge(item)&&ReforgeSystem.IsPropertySupportedForReforge(propertyKey,propertyType)){continue;}"
             in body(read("Integration/Reforge/ReforgeDataPersistenceCleanup.cs"), "public static void CleanupUnsupportedReforgeData(Item item)"),
             "[重铸] 以前洗过的模组要恢复原值")
+
+    # 8 转枪声
+    fx = compact(src["Fx"])
+    sets = dict((name, re.findall(r'"([^"]+)"', found.group(1))) for name, found in
+                ((n, re.search(r"staticreadonlystring\[\]%s=\{([^}]*)\};" % n, fx)) for n in ("TurnSounds", "BackSounds", "CatchSounds")) if found)
+    script = read("tools/gen_deagle_spin_sfx.py")
+    suffixes = re.search(r"^VARIANTS = \(([^)]*)\)", script, re.M)
+    suffixes = re.findall(r'"([^"]*)"', suffixes.group(1)) if suffixes else []
+    require(len(suffixes) == 3 and suffixes[0] == "", "[声音] 混音脚本应产出三个变体")
+    for name, stem in (("TurnSounds", "deagle_spin_turn"), ("BackSounds", "deagle_spin_turn2"), ("CatchSounds", "deagle_spin_catch")):
+        require(sets.get(name) == [stem + s + ".wav" for s in suffixes], "[声音] %s 与混音脚本的变体对不上" % name)
+        require('made["%s%%s.wav" %% suffix]' % stem in script, "[声音] 混音脚本没有产出 " + stem)
+    require("take=(take+UnityEngine.Random.Range(1,TurnSounds.Length))%TurnSounds.Length;" in body(src["Fx"], "internal void Begin(Vector3 muzzle)"),
+            "[声音] 每次起转要换一套声音，且不能和上一枪相同")
+    require(body(src["Fx"], "internal void PlayTurn(int index)") == "Play((index<=1?TurnSounds:BackSounds)[take]);" and catch.startswith("Play(CatchSounds[take]);"),
+            "[声音] 同一枪的三声要取同一套")
 
     # 夹具替身与生产同一个配方号、同一句告警
     stubs = read("tests/fixtures/BestiaryItems/Stubs.cs")
