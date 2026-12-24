@@ -332,3 +332,69 @@ owner：「名字是弹弓啥的武器也应该是弹弓才对」。原来家族
 - `F3GameplayValidationAutotestActions.cs`、`…Bestiary.cs`、`…BestiaryField.cs` 超过 1200 行，代码原样拆到同一 partial 的 `…Asserts.cs`、`…BestiaryZ.cs` 与新文件 `…BestiaryOfficials.cs`，编译清单、守卫与夹具取源路径同步。
 - `BestiarySpawnBudgetGuard` 按现码更新：`BestiaryRaid.Frame` 每帧至多准备一层冲击材质，五层备齐后直接返回。
 - 验证：隔离正式 / Dev 真编译 0 错误 0 警告，相关守卫与 `F3ValidationExecution`、`F3AutotestJudges` 通过。
+
+## 2026-12-02 百兽化外观：Tripo 第五批 33 件（官方没有模型的物品、七个拟态外壳、对照立绘补做）（COMPAT）
+
+- **来由**：煤油灯、电线、对讲机等 12 种官方物品地上只有图标，借不到模型。owner：「用 Tripo 做」「凑够 1000 积分的量」。Tripo 网页版 33 件共 990 积分（H3.5、2K、关 PBR、关超清、去光、3 万面，余额 1260 → 270）；输入图经生图网关从画师立绘抠成单件，原件、输入图、提示词与任务 uuid 存 `ArtSource/Bestiary/tripo/glb_img/`（107–139）。`tools/bestiary_prop_mesh.py` 加第五批（白鸽转 90° 朝前），打成 `Assets/Bestiary/Bodies/prop_<键>/`。
+- **接线**（数据表 `props` 与 `BestiaryCatalogProps` 内置表同步改 32 家）：马灯（提灯鸭、雾中旅人）、手信号灯（信号员）、熄灭的站台灯（站台幽客）、渔灯（提灯渔夫）、对讲机（夜班保安）、电线卷（漏电工）、铜线盘（避雷针鸭）、断电线（漏电变异体）、断束缚带（逃逸实验体）、胶带卷（打包机器蛛）、金蛋窝（金冠母鸭）、金羽（金羽鸭）、望远镜（狙击组长）、冻水壶（冻伤拾荒者）、燃料罐（清扫机器蛛）、蜂蜜罐（养蜂鸭）；七个群系的拟态外壳（行李、谷箱、鱼箱、器材箱、补给箱、电箱、云箱，挂法同零号区、仓库区）；对照立绘换掉借来的件：大帆布包（拾荒雏鸭）、弹丸袋（弹弓顽童）、铺盖卷（提灯鸭）、白鸽（换云雀）、纸箱（纸箱伏兵，原先借带牙的拟态货箱）、报纸帽与破布雨披（避雨流浪汉，原先借粮袋）、荷叶帽（泥塘鸭，换芦苇斗笠）、黄安全帽（雏鸭领班，换叉车工帽）、扇贝壳（拾贝鸭，换官方贝壳 1646）。
+- **运行时**：挂头、背插槽的 Tripo 件顶替同插槽官方帽、背包的外观（`BestiaryProps.ReplacesOfficial`，同群系装备停用官方模型），官方件仍在槽里，护甲与尸体箱不变（雏鸭领班 42、流浪汉锅 59、拾荒雏鸭小学背包 37）；Dev 读回 `officialUnderGear` 一并数这些件。outfit、编号、掉落、数值不动。
+- **结果**：挂招牌件的家族 49 → 63，件数 63 → 91，Tripo 模型 30 → 63，`prop_*` 目录全部有家族在用；同一模型至多两家（马灯、鱼篓、盘点夹板）。`BestiaryRules` PropTests 改计数，加「九个拟态都有外壳」「顶替件的官方件留在槽里」「不再借贝壳与云雀」。
+- **验证**：全量守卫 825/825；百兽志相关守卫 18/18；隔离正式 / Dev 真编译（仅编译）0 错误 0 警告；回归 BestiaryRules、BestiaryItems PASS；Blender 出网格 BODY_PASS 33、打包 BODY_PACK_PASS 33。L2；未部署、未实机。
+- **L3（owner 看）**：部署后在测试台「家族展示」逐家看这 32 家：不合格条件是招牌件漂浮、穿模、朝向反、尺寸离谱，头 / 背顶替件下面还露出官方帽或背包，迷雾里招牌件还露在外面。摆位是按插槽约定估的，尤其要看断电线（背上绕 X 转 −90°）、胶带卷（叠在打包机上）、燃料罐、白鸽、纸箱、报纸帽。
+
+## 2026-12-02 百兽化外观：招牌件第二批（群系装备、收集品、官方物品、小动物、共用 Tripo、招牌特效）（COMPAT）
+
+外观方案第二步剩下的来源全部接上，没有新做 Tripo 模型。招牌件数据 `props` 加来源 `src`（缺省 tripo，旧表照读）：`gear` 百兽志群系装备的头 / 甲模型 13 件挂 11 家，`collectible` 收集品陈列模型 10 件挂 10 家，`item` 官方物品 3 家（夜班保安手电 25、拾贝鸭背贝壳 1646、提灯渔夫背破旧鱼竿 343），`body` 白羽信鸽鸭肩上云雀（另挂收集品信鸽脚环当臂章；云雀没换白羽），`tripo` 已有模型借给第二家（货箱给纸箱伏兵、麻袋给避雨流浪汉、鱼篓给提灯渔夫），`fx` 招牌特效 3 家（极光鸭背后流光、雷鸟鸭头顶雷云、暴风猎犬背脊电火花，特效库新类 `BestiaryFxSignature`，登记表 `family_signature`）。挂招牌件的家族 29 → 49，件数 30 → 63。方案表里喷吐实验体「酸囊用收集品 `jlab_glow_vial` 先试」不用做：第四批已新做 `spitter_acid_sac`。泥塘鸭摘牛仔帽 104、采珠鸭摘滑雪镜 27（换成群系装备头，装饰件不留在槽里藏着掉落）。
+
+做法：不在运行时查找。官方物品与群系装备不实例化预制体，只按离线读出的子物体下标复制网格与材质（`BestiaryPropLook.OfficialModel`：手电 [2][3]、贝壳 [1]、鱼竿 [1]；bestiary_gear 18 件头甲都是空根 + [0]，UnityPy 读包核过；手电的光晕球与聚光灯不带）。官方 DisplayNameRaw 运行时再对一次。群系装备照官方 `ChangeEquipmentModel` 挂在插槽原点，同插槽官方装备的模型（带 ItemAgent 的直接子物体）停用，官方件仍在槽里，护甲与尸体箱不变（官方 ItemAgent 没有启用 / 停用回调；头插槽下的 HeadCollider 没有 ItemAgent，不动）。收集品与小动物 `.brcm` 经 `BestiaryBodyAssets.AcquireFile` / `Acquire` 借模板同一套租约。招牌特效被官方迷雾藏起来或离主角 35 米外不画（判据由玩法侧给，表现层不读角色）；`MemberDown` 统一调一次 `BestiaryFxShared.Release`，所有挂在怪身上的持续特效倒下当帧收尾（走法 / 词条那几份原本由 MechanicDown 收，重复调用是空操作）。`tools/Deploy-BestiaryBodies.ps1` 只核 Tripo 招牌件的部件。Dev 读回：家族展示多一项 `officialUnderGear`（挂群系装备的插槽下还开着的官方模型数，应为 0），`props=` 把招牌特效算在内。
+
+验证：`BestiaryRules` 的 PropTests 改成 49 家 63 件、Tripo 仍是 30 个、一件模型最多两家共用、群系装备一件一家、三家挂招牌特效，坏表加 6 条（来源不认识、官方物品不在白名单 / 不是数字、群系装备填武器或岚染版、特效键不认识 / 带旋转 / 太小）；反向 6 处（拿掉白名单、拿掉头甲判定、来源不认识也放行、第三家借麻袋、数据表与内置表不同步、采珠鸭面罩没摘）全部转红并按哈希还原；特效登记表删掉 `family_signature` 后 `BestiaryFxManifestGuard` 报没登记。第一版复制官方模型用了层级搜索，三条守卫（运行时查找、百兽志号段字面量）转红后改成上面的写死下标与按群系前缀算编号。全量守卫 825/825，正式 / Dev 仅编译 0 错误 0 警告，回归 `BestiaryRules`、`BestiaryItems`、`TidegateDrillJudges`、`F3AutotestJudges`、`F3ValidationExecution` PASS。
+
+未部署，未实机。没有 3D 模型、留给 owner 定是否新做的：煤油灯 97（提灯鸭、信号员、站台幽客、提灯渔夫、雾中旅人）、对讲机 64、电线 337（漏电工、避雷针鸭、漏电变异体）、绳子 87、胶带 765、报纸 116、鸭蛋 84、羽毛 368、望远镜 99、水壶 107、金属桶 93、蜂蜜 70；武器弹弓、草叉、信号枪、鱼叉枪仍待 weapon。L3 清单（owner，Dev 构建测试台「家族展示」）：群系装备 11 家是否盖住官方帽 / 甲、没有两层叠穿；手电、贝壳、鱼竿、夹板、标本罐、避雷针、信号旗、臂章、头灯、哨子、铜铃、云雀的位置与大小；三种特效的高度与颜色（极光的月白 + 苔绿要 owner 拍板）。不合格条件：招牌件浮空、穿模、朝向反；官方帽甲还露在外面（`officialUnderGear` 不为 0）；迷雾里招牌件或特效还露着；受击不闪；击杀后特效还在尸体上跳。
+
+## 2026-12-02 百兽化外观：官方装备位一批（帽子五家、背包三家）（COMPAT）
+
+外观方案（`docs/design/bestiary/百兽化外观方案-2026-12-02.md`）第二步的「官方装备位」来源。`outfit` 新增 `Backpack` 槽（官方槽名，官方 `CharacterEquipmentController` 照这个槽在 `BackpackSocket` 建外观），`EnemyOutfitKit.OfficialKey` 加 36 / 37 / 38 背包与 1312 毛帽、1635 头巾、1636 草帽，`BestiaryDataRegistryGuard.OUTFIT_SLOTS` 加 `Backpack`。编号与官方名经离线探针 `probe_item_typeid.py` 核对，价值、品质、标签从 resources.assets 解出。换装：弹弓顽童 104 → 头巾 1635，泥田鸭、拾贝鸭 104 → 草帽 1636，冻伤拾荒者 104 → 毛帽 1312，扳道工 1143 → 毛帽 1312；拾荒雏鸭背小学背包 37，雾中旅人背旅行包 38，白羽信鸽鸭背装饰包 36。内置表与 `Bestiary.json` 同改，背包排在各家 `outfit` 末位。
+
+与方案表不同的两处及理由：鸭舌帽 1136 带 `Special` / `ShowCase`、5 级、价值 965，是陈列品，挂在零号区常见家族身上就成了能刷的陈列品，弹弓顽童改戴头巾 1635（价值 678，与草帽同为 `DecorateEquipment`）；拾荒雏鸭原定旅行包 38（价值 995），新手图常见家族、成群刷，改小学背包 37（价值 338）。官方件照常进尸体箱（官方只在主角死亡时过滤 `DontDropOnDeadInSlot`），同现有帽子；每只多掉的价值：帽子 +142～+511，背包 87 / 338 / 995，不改存档键、TypeID 与掉落表。
+
+验证：BestiaryDataRegistryGuard 反向 4 处（JSON 槽名改 `Bag`、背包编号改 39、对照表删草帽、守卫不认 `Backpack`）全部转红并按字节还原；`BestiaryRules` 夹具加「三家背上官方背包」「头巾、草帽、毛帽换掉牛仔帽，鸭舌帽不进普通家族」两条。全量守卫 825/825，正式 / Dev 仅编译（不部署）0 错误，回归 `BestiaryRules`、`TidegateDrillJudges` PASS。
+顺手修两个回归夹具（只动测试，SAFE）：`TidegateDrillJudges` 编译 `EnemyOutfitKit.cs`，同日固定武器加了 `RandomItemGenerateDescription` / `Tag` / `ItemSetting_Gun` 等用法后夹具一直编不过（固定武器两批只跑了别的回归），补齐桩类型后 PASS；`BestiaryItems` 的 csproj 漏登记招牌件新文件 `Bestiary/BestiaryCatalogProps.cs`（同日招牌件只跑了守卫与编译），补登记后 PASS。全量回归 172/177 → 修后余下 4 项：`AuditCombatSeptember`（要官方 ItemStatsSystem.dll 环境变量）、`SkyIslandCombatRuntime`（要 BOSSRUSH_HARMONY_DLL），本机环境原因；`AuditModeLifecycle`、`ModeEFEnemySpawnRuntime` 编不过，报 `TryFindModeFRespawnPosition`、`SpawnPositionHelper.TryFindReachableCombatPoint` 不存在，是工作区里另一写入方正在改的 Mode F / `SpawnPositionHelper`，本会话未动。
+未部署，未实机。L3 清单（owner）：Dev 构建进零号区、农场镇、37 号、末班编组站、潮闸镇、天空岛，测试台各家「家族展示」；看弹弓顽童头巾、泥田鸭与拾贝鸭草帽、冻伤拾荒者与扳道工毛帽、雏鸭 / 雾中旅人 / 信鸽鸭背包是否在头 / 背上；不合格条件：仍是牛仔帽或光头、背包悬空或穿进招牌件（泥田鸭秧苗在背、拾贝鸭鱼篓在胸）、迷雾里背包还露着、击杀后尸体箱里没有这件或多出两件。
+
+## 2026-12-05 百兽厅卡脚、M 地图、考古学家第三项与不再退开（COMPAT / SCHEMA+，L2 + 隔离进程 L3）
+
+- **来由**：owner 实机：「发现有很多地方还是会卡脚」「记得加上地图，要好看一点」「考古学家的聊天改成第一次就触发并且触发了之后增加一个排在第三位选项“百兽厅”」「靠近考古学家它会离开一步导致和他交互比较困难」。
+- **卡脚**：新加贴墙滑测试（`docs/design/beast-hall/live/check.py snag`）。直着跑不卡；贴墙按键 5542 次卡住 242 次。原因是墙线按 0.25 米格子描的锯齿、115 圈墙朝向反了（单面碰撞）、几处只比人宽一点的窄兜。`tools/beast_hall_collision.py` 改成墙线先抹圆、朝向按抹圆前多数线段定、可走范围做一次开运算（封掉 6.2 平方米窄兜）。复查：直跑 20318 次卡住 0，贴墙滑 94 次（多是死角），边界外冲 0 漏出。
+- **地图**：Blender 正上方渲厅的俯视图，`tools/beast_hall_map.py` 转世界北向、沿外圈羽化、描墨色虚线，出 `Assets/Bestiary/Hollow/hall_map.png`。`BeastHollowMap` 进厅时租官方地图数据（复用石堡前哨的租约），标九处群系「认得几种」和官方的「你」，第一次打开把整个厅缩放到标题下面；出厅还原基地地图、标题和玩家原来的缩放。不写官方地图标记，右键不落点。
+- **地图钩子合并**：石堡前哨的四个官方地图补丁挪到 `Utilities/MiniMapLeaseHooks.cs`，前哨和百兽厅共用，同一时刻一个 owner。
+- **顺手修**：官方地图点登记表是 List，前哨的点在停用状态下 Setup 再启用，每个点登记两回；离场只退一回，地图上留下目标已销毁的条目，每帧空引用。百兽厅第一版也犯了，实测抓到后两边都改成先启用再 Setup，守卫加了这一条。
+- **考古学家**：第一次聊天就邀请去百兽厅；邀请过（或去过、聊过两次以上的旧档）以后，身上多一项「百兽厅」，排在「聊天」「任务」后面，在厅里不显示。存档加 `invited` 键，旧档默认 false。
+- **同行者**：厅里考古学家离你 1.15 米以内就退一步的逻辑删掉，走到身边就站住。
+- **验证**：全量守卫 825 通过；`StoneOutpostMapOwnershipGuard` 4 处破坏全部转红（拆景顺序、Release、部署 png、停用着 Setup）。全量执行回归 176 / 1，唯一红 `TidegateExportOrigin` 是本地 HTTP 夹具连接被 Windows 中止（WinError 10053，此前已记为环境问题，本次没碰相关文件）。隔离副本：进厅开地图看过标题、九处标签、「你」、取景；开着地图出厅，地图点全部退还、无空引用，基地地图、标题、缩放复原；第一次聊天出邀请、记下 invited，之后选项为「聊天」「任务」「百兽厅」，点「百兽厅」弹确认框。正式编译 0 错误 0 警告，DLL 9F250527 已部署，`BeastHollow.json`、`hall_map.png`、墙体碰撞与游戏目录逐字节一致。未提交。真人手感（贴墙走、和考古学家说话）待 owner 实机。
+- **待办**：下一版更新日志要写（地图、第一次聊天就邀请、第三项「百兽厅」、卡脚）。
+
+## 2026-12-02 血猎刷怪后消失、出征令龙皇护卫失联（COMPAT）
+
+血猎接管即停止普通竞技场的待机和直接清场。大兴兴专项清理按 E/F 存活表保护血猎已登记实例。出征令每只龙皇在自己的起飞点附近召唤龙裔，若该点与玩家导航区隔绝则改在玩家附近选点。保护期间沿用三秒棱彩弹节拍，唤醒停用的龙裔，连续两次不可达才移动原实例。子亡父随按各自实例幂等结算。
+
+扩展修复覆盖同类失效路径。血猎先初始化再登记，首批生成等到有可达点才占用预设，过期会话自动放弃等候。一旦整批结案仍为空且没有待补或在途工作，自检只申请一个应急名额。场上只剩停用角色时，连续两次确认后唤醒一只；若原地隔断则移动该实例，保留血量和击杀归属。出征令的词缀大兴兴在激活前登记为本局实例。龙裔死亡或召唤超时遇到官方场景加载时，龙皇保留结算请求，直至普通出征令的官方死亡完成；托管对决只接收一次有效淘汰。
+
+交付 DLL 由 Windows 正式编译生成，已核对 1608 个源码输入，其中 10 个为此次修复，其余匹配 `9fb2e969`。全量守卫 825/825 通过。独立复测件 `Build/hotfix-bloodhunt-expedition-9fb2e969-r2/BossRush.dll`，SHA-256 为 `14510da2a5d8f60c93365ff7abd60373d6dad64c5d9f6753049b421b9086cf21`。
+
+L2 执行回归 13 组通过：`ArenaHostRemainder`、`AuditCombatSeptember`、`AuditModeLifecycle`、`ModeEFEnemySpawnRuntime`、`LegacyArenaEntry`、`BossHealthScaling`、`SpawnPositionPolicy`、`EnemyRecoveryRuntime`、`ModeEFEnemyRegistry`、`ModeEFSpawnPostprocessScheduler`、`CampaignPlayability`、`ZombieModeSpawnRuntime`、`ModeDestroyLifecycle`。隔离撤掉待机清场门控、词缀归属、空场补位、延后结算、等待导航、龙裔失联恢复、血猎全停用恢复，七项均在对应行为断言失败。另在隔离源码中分别断开初始化、空场检查、活体恢复，三次守卫均转红，按字节还原后通过。
+
+L3 待验（正式构建未部署）。BH-01：裸装携船票与血猎收发器进 DEMO，沿地图标记找到首批敌人，击杀后再找补位敌人；抵达标记处仍反复空场为失败。DK-49：在玩家反馈的出征令第 49 波把龙皇打到飞升，观察对应地面护卫出现并可受击；同场有两只龙皇时，击杀一只龙裔应只结束对应龙皇，清完本波敌人应推进波次或进入通关结算。记录失败时的地图、战帖、加码和 `Player.log`。
+
+## 2026-12-01 百兽志文案审核全修（物品 225 件、NPC 见闻、图鉴词条与招式名、飘字、日报、Wiki；COMPAT，不改 TypeID、存档键、本地化键与数值；L2 + 隔离正式真编译；L3 待 owner）
+
+- 起因：owner 审百兽志文案，结论是事件横幅、飘字、日报、图鉴破法好，物品说明与 NPC 见闻像策划表且有人设穿帮。按「同条数改写、数值保留」全修。
+- 人设穿帮（`Bestiary/BestiaryNews.cs`）：无声钟守不再开口，岚潮见闻改成写铜牌，也不传 Boss 闲话；叮当改回自称「叮当」、砧子和锤子，不再说「我货架上的瓶瓶罐罐」；Boss 传闻只有跑外勤的阿稳说亲眼见的，叮当用自称转述，其余驻守的人转述「听跑腿的说」。
+- 跨表不一致：六个巢穴主的英文名统一到数据表（Rust Slime、Coal Golem、Haystack Brute、Mudflat Eel、Floating Vat、Ice Worm），物品、蓝图、旗帜跟着改；捞尸人英文 Body Hooker 有俚语歧义，改 Corpse Gaffer，金冠母鸭 Gold-Crest Hen 改 Gold-Crest Duck（`Bestiary.json` 与 `BestiaryCatalogBuiltIn` 两边同改）。岚潮横幅英文两份不一致，`BestiaryLocalization` 改为引 `StormSurgeRuntime.BannerCN / BannerEN` 同一处。
+- 物品 225 件（`Integration/Bestiary/BestiaryItemCatalogText.cs`，仍两行、中文每行 ≤ 30 字，脚本逐行核过）：材料第一行写东西本身，不再写「普通家族 / 夜行家族 / 稀有家族和拟态掉的」；装备第一行写来历与护甲等级，武器第二行写「连射 / 连挥每秒约 X 伤害」；「重铸和锻造不继承」从 27 件岚染装上挪到 9 张岚化蓝图（升级前就看得到），去掉岚染装的 27 次重复；防化、绝缘两套岚染甲「电抗，另加一档电抗」的自相矛盾改成「电抗更强」，其余写「外加电抗」；英文 `the three the Warehouse` 等 3 处笔误随模板一并消除；岚染注射枪第二行超 30 字已缩；旗帜 89 面第一行按档位（普通 / 精英 / 稀有 / 巢穴主 / 拟态 / 赤月夜 / 风痕 / 斥候）、第二行按群系写收旗人的缘由，收旗人与 `GifteeOf` 不变；蓝图第一行补纸面细节；诱饵写「碰上稀客的机会翻倍」（35% → 70% 的具体数留在 Wiki）；蜂蜡烛「夜行家族」改「夜里出没的野兽」；烤肉补一句物感；金毛团改写成「毛、羽、壳都有」的金屑，兼容螃蟹、海鸥等；中文「37 号」写全「37 号实验区」；「实验层蓝图」补成「废弃实验层蓝图」。
+- 图鉴：习性里的词条显示名改「施法闪身、死后不散、残血发狂、入夜发狂（EN Night Frenzy）、啃护甲」；五个过短的招式名改「箱底偷袭、甩一身泥、破罐扑出、脚下结冰、闪到背后」；只改 NameCN / NameEN，id 不变。冠菌蚓出没写「钓点旁林边的土里」。
+- 飘字与日报：诱饵用不了的两句改说「稀客」，账本暂不可写的「现在记不上」改「现在用不了，过一会儿再试」；蜂蜡烛点着的飘字改「烟里一股焦蜜味」，不再和驱兽烟重复「呛人」；巢穴易主的头条正文改成不挑群系的「地上只剩一圈压塌的印子」；稀客落网的主语「猎手」改成日报惯用的「某鸭」。
+- Wiki：三对中文页（WikiContent 与 wiki-site 生成页）「37 号」写全；Wiki 是攻略，诱饵概率等数字保留。repowiki「鸭科夫百兽志」改招式表四行并补「文案复审」一段。
+- 守卫：`BestiaryBannerGuard` 第 5 条原来钉死第二行整句，改钉第二行开头（「叮当很喜欢收这面旗，」等）并要求只有两行；反向验证把零号区一面旗改写成羽织 → 转红，按 SHA-256 还原。
+- 验证：`run_guards.py --changed-only` 343 / 0；回归 `BestiaryItems`、`BestiaryRules`、`ContentThirdReviewFixes`、`DailyReportHostUI` 4 / 0；隔离正式真编译（`GAME_PATH` 指 scratchpad 的 Managed 拷贝）Build succeeded，游戏目录 DLL 哈希不变、未部署；`vitepress build` 通过。Dev 构建没跑（没改 Dev 代码）。
+- L3 待 owner（英文界面同样看）：出击岚潮外溢后找无声钟守问候，应是括号里写铜牌，不是开口说话；找叮当问候，应自称「叮当」；物品栏悬停任一百兽志材料 / 岚染装备 / 岚化蓝图 / 旗帜，说明两行不出框；图鉴百兽志页签里提灯鸭、搬运鸭等的「习性」不再出现「亡语留场」「半血变身」。不合格：字出框、显示键名、英文界面有中文。

@@ -61,9 +61,10 @@ namespace BossRush
         {
             Mesh whole;
             Texture2D texture;
-            scenery.Read("Moving", true, out whole, out texture);
+            scenery.Read("Moving", true, out whole, out texture, BeastHollowScenery.ChunkDir, true);
             var source = new BeastHollowScenery.SliceSource(whole);
             Material material = scenery.Lit("Moving", texture, scenery.Layout.GetString("movingGlow", null));
+            if (scenery.Layout.GetBool("movingDetail", false)) scenery.Dress(material, "Moving");
             foreach (BossRushJsonValue row in scenery.Layout.GetArray("moving"))
             {
                 float[] at = BeastHollowScenery.Numbers(row.GetProperty("at")), axis = BeastHollowScenery.Numbers(row.GetProperty("axis"));
@@ -184,8 +185,8 @@ namespace BossRush
         {
             List<BossRushJsonValue> rows = scenery.Layout.GetArray("gems");
             int lit = Mathf.Min(known, rows.Count);
-            GemRow("Gems_lit", rows, 0, lit, new Color(0.75f, 0.35f, 0.1f), new Color(5f, 1.3f, 0.25f));
-            GemRow("Gems_dark", rows, lit, rows.Count, new Color(0.29f, 0.21f, 0.14f), Color.black);
+            GemRow("Gems_lit", rows, 0, lit, new Color(0.86f, 0.44f, 0.14f), new Color(5.6f, 1.9f, 0.42f), 0.35f);
+            GemRow("Gems_dark", rows, lit, rows.Count, new Color(0.74f, 0.58f, 0.41f), new Color(0.34f, 0.18f, 0.07f), 0f);
             if (lit == 0) return;
             Material halo = BossRushFxKit.GetShapeMaterial(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, 1f);
             gemGlow = BossRushFxKit.CreateEmitter("GemHalos", scenery.Root.transform, Vector3.zero, halo, lit, false);
@@ -215,42 +216,72 @@ namespace BossRush
             gemGlow.SetParticles(halos, halos.Length);
         }
 
-        private void GemRow(string name, List<BossRushJsonValue> rows, int from, int to, Color color, Color glow)
+        /// <summary>六棱的琥珀，尖上透、腰上沉。每个切面深浅不一；灭着的芯子里留一点余温，看得出是石头，不是一个洞。</summary>
+        private void GemRow(string name, List<BossRushJsonValue> rows, int from, int to, Color color, Color glow, float floor)
         {
             if (to <= from) return;
+            const int sides = 6, tones = 16;
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
+            var uv = new List<Vector2>();
             for (int i = from; i < to; i++)
             {
                 float[] v = BeastHollowScenery.Numbers(rows[i]);
                 Vector3 c = BeastHollowScenery.Point(v), x = BeastHollowScenery.Point(v, 3), y = BeastHollowScenery.Point(v, 6), z = BeastHollowScenery.Point(v, 9);
-                const float wide = 0.16f, tall = 0.34f;
-                Vector3[] corner = { c + x * wide, c + z * wide, c - x * wide, c - z * wide };
-                for (int k = 0; k < 4; k++)
+                var upper = new Vector3[sides];
+                var lower = new Vector3[sides];
+                for (int k = 0; k < sides; k++)
                 {
-                    Face(vertices, triangles, c, c + y * tall, corner[k], corner[(k + 1) % 4]);
-                    Face(vertices, triangles, c, c - y * tall, corner[k], corner[(k + 1) % 4]);
+                    float turn = (k + 0.13f * (i * 7 % 5)) * Mathf.PI * 2f / sides, wide = 0.17f + 0.025f * ((i + k * 3) % 3);
+                    Vector3 way = x * (Mathf.Cos(turn) * wide) + z * (Mathf.Sin(turn) * wide);
+                    upper[k] = c + way * 0.86f + y * 0.13f;
+                    lower[k] = c + way - y * 0.09f;
+                }
+                for (int k = 0; k < sides; k++)
+                {
+                    int next = (k + 1) % sides;
+                    float tone = ((i * 5 + k * 7) % tones + 0.5f) / tones;
+                    Facet(vertices, triangles, uv, tone, c, c + y * 0.4f, upper[k], upper[next], 1f, 0.42f, 0.42f);
+                    tone = ((i * 5 + k * 7 + 9) % tones + 0.5f) / tones;
+                    Facet(vertices, triangles, uv, tone, c, upper[k], lower[k], lower[next], 0.42f, 0.12f, 0.12f);
+                    Facet(vertices, triangles, uv, tone, c, upper[k], lower[next], upper[next], 0.42f, 0.12f, 0.42f);
+                    Facet(vertices, triangles, uv, tone, c, c - y * 0.34f, lower[k], lower[next], 0.5f, 0.12f, 0.12f);
                 }
             }
             Mesh mesh = scenery.Own(new Mesh { name = name });
             mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uv);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            Texture2D flat = scenery.Own(new Texture2D(1, 1, TextureFormat.RGBA32, false));
-            flat.SetPixel(0, 0, color);
-            flat.Apply();
-            Material material = scenery.Lit(name, flat, null);
-            material.SetTexture("_EmissionMap", Texture2D.whiteTexture);
+            Texture2D skin = scenery.Own(new Texture2D(tones, tones, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp });
+            Texture2D core = scenery.Own(new Texture2D(tones, tones, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp });
+            for (int row = 0; row < tones; row++)
+            {
+                float tone = Mathf.Lerp(0.72f, 1.08f, (row * 11 % tones) / (tones - 1f));
+                for (int k = 0; k < tones; k++)
+                {
+                    float clear = k / (tones - 1f), inner = Mathf.Lerp(floor, 1f, clear * clear) * tone;
+                    Color body = color * (Mathf.Lerp(0.62f, 1.18f, clear) * tone);
+                    skin.SetPixel(k, row, new Color(body.r, body.g, body.b, 1f));
+                    core.SetPixel(k, row, new Color(inner, inner, inner, 1f));
+                }
+            }
+            skin.Apply();
+            core.Apply();
+            Material material = scenery.Lit(name, skin, null);
+            material.SetFloat("_Smoothness", 0.62f);
+            material.SetTexture("_EmissionMap", core);
             material.SetColor("_EmissionColor", glow);
             scenery.Piece(name, scenery.Root.transform, mesh, material);
         }
 
-        private static void Face(List<Vector3> vertices, List<int> triangles, Vector3 centre, Vector3 a, Vector3 b, Vector3 c)
+        private static void Facet(List<Vector3> vertices, List<int> triangles, List<Vector2> uv, float tone, Vector3 centre, Vector3 a, Vector3 b, Vector3 c, float ua, float ub, float uc)
         {
-            if (Vector3.Dot(Vector3.Cross(b - a, c - a), a + b + c - centre * 3f) < 0f) { Vector3 t = b; b = c; c = t; }
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), a + b + c - centre * 3f) < 0f) { Vector3 t = b; b = c; c = t; float u = ub; ub = uc; uc = u; }
             int n = vertices.Count;
             vertices.Add(a); vertices.Add(b); vertices.Add(c);
+            uv.Add(new Vector2(ua, tone)); uv.Add(new Vector2(ub, tone)); uv.Add(new Vector2(uc, tone));
             triangles.Add(n); triangles.Add(n + 1); triangles.Add(n + 2);
         }
 

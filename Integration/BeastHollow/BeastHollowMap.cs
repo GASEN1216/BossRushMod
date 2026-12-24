@@ -42,6 +42,7 @@ namespace BossRush
         }
 
         private readonly int known, total;
+        private readonly BeastHollowStorm storm;
         private readonly List<Zone> zones = new List<Zone>();
         private StoneOutpostMapDataLease lease;
         private GameObject pointsRoot;
@@ -52,8 +53,9 @@ namespace BossRush
         private bool disposed;
 
         /// <summary>官方地图服务不在、底图缺了都抛出；会话记一笔，厅照常逛，只是按 M 还是基地那张。</summary>
-        internal BeastHollowMap(BeastHollowScenery scenery, BeastHollowExhibits exhibits)
+        internal BeastHollowMap(BeastHollowScenery scenery, BeastHollowExhibits exhibits, BeastHollowStorm storm)
         {
+            this.storm = storm;
             known = exhibits.KnownCount;
             total = exhibits.Spots.Count;
             MiniMapSettings settings = MiniMapSettings.Instance;
@@ -134,11 +136,20 @@ namespace BossRush
             if (disposed) return;
             foreach (Zone zone in zones)
             {
-                string name = L10n.T(zone.Biome.NameCN, zone.Biome.NameEN);
-                int cut = name.IndexOf('·');
-                if (cut > 0) name = name.Substring(0, cut).Trim();
-                LocalizationHelper.InjectLocalization(KeyPrefix + zone.Biome.Id, name + "\n" + zone.Known + " / " + zone.Total);
+                string label = Short(zone.Biome) + "\n" + zone.Known + " / " + zone.Total;
+                // 岚潮来的另写一行：没打倒过的是问号。
+                int guest = storm != null ? BeastHollowStorm.In(zone.Biome.Id) : -1;
+                if (guest >= 0) label += "\n" + storm.Name(guest);
+                LocalizationHelper.InjectLocalization(KeyPrefix + zone.Biome.Id, label);
             }
+        }
+
+        /// <summary>群系名的前半截。</summary>
+        internal static string Short(BestiaryBiome biome)
+        {
+            string name = L10n.T(biome.NameCN, biome.NameEN);
+            int cut = name.IndexOf('·');
+            return cut > 0 ? name.Substring(0, cut).Trim() : name;
         }
 
         public bool OwnsDisplay(MiniMapDisplay display)

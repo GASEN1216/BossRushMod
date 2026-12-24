@@ -333,6 +333,29 @@ namespace BossRush
             return string.Format(line[zh ? 0 : 1], zh ? family.NameCN : family.NameEN);
         }
 
+        private static readonly string[][] StormUnknown =
+        {
+            L("这艘船自己走上来的。我没请它。", "This boat walked in on its own. I didn't invite it."),
+            L("时刻表上没有这趟车。我问过站台，站台没吭声。", "This train isn't on the timetable. I asked the platform. It didn't answer."),
+            L("风一停它就抬头。咱们小声点。", "It looks up whenever the wind stops. Quietly, now."),
+            L("别往下看。……好吧，你已经看了。", "Don't look down. ...All right, you already did.")
+        };
+
+        private static readonly string[][] StormMet =
+        {
+            L("沉锚！锚上那道新印子，是你留的吧？", "Sunken Anchor! That fresh dent in the anchor is yours, isn't it?"),
+            L("脱轨。它见了你，往后挪了半个轮子。", "Derailed. It saw you and rolled back half a wheel."),
+            L("长帆把翅膀收了收，给你让路呢。", "Longsail tucked its wings in a little. It's making room for you."),
+            L("岚君在底下转圈。你一来，它就转得慢些。", "The Stormlord is circling down there. It slows down when you're here.")
+        };
+
+        /// <summary>岚潮来的四位跟前说的一句：沉锚、脱轨、长帆、岚君。</summary>
+        internal static string StormRemark(int who, bool known)
+        {
+            string[] line = (known ? StormMet : StormUnknown)[who];
+            return L10n.T(line[0], line[1]);
+        }
+
         // ---------------- 图鉴 ----------------
 
         internal static string NotedSeal { get { return L10n.T("手记", "NOTED"); } }

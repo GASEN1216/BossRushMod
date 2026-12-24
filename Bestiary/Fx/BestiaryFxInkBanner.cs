@@ -49,8 +49,8 @@ namespace BossRush
         internal float Alpha { get { return inkGroup != null ? inkGroup.alpha : 0f; } }
         internal bool CanvasVisible { get { return canvas != null && canvas.enabled; } }
 
-        /// <summary>出一句（已按当前语言解析好）。前一句还在就排队；空串不演。</summary>
-        internal static void Show(string text)
+        /// <summary>出一句（已按当前语言解析好）。前一句还在就排队；空串不演。anchorY 是屏幕上多高。</summary>
+        internal static void Show(string text, float anchorY = AnchorY)
         {
             if (string.IsNullOrEmpty(text)) return;
             if (current != null)
@@ -59,17 +59,17 @@ namespace BossRush
                 else Dropped++;
                 return;
             }
-            Open(text);
+            Open(text, anchorY);
         }
 
-        private static void Open(string text)
+        private static void Open(string text, float anchorY = AnchorY)
         {
             Canvas root = null;
             try
             {
                 root = BossRushUI.CreateCanvasRoot("BossRush_BestiaryInkBanner", BossRushUILayers.Hud, false);
                 if (root == null) return;
-                GameObject holder = ZombieModeUIHelper.CreateRect("Banner", root.transform, new Vector2(0.5f, AnchorY), new Vector2(900f, FontSize * 2.4f));
+                GameObject holder = ZombieModeUIHelper.CreateRect("Banner", root.transform, new Vector2(0.5f, anchorY), new Vector2(900f, FontSize * 2.4f));
                 RectTransform rect = holder.GetComponent<RectTransform>();
                 RectTransform title = BossRushInkSkin.CreateBrushTitle(holder.transform, text, null, FontSize, onScene: true);
                 title.anchoredPosition = Vector2.zero;

@@ -56,6 +56,8 @@ namespace BossRush
         private bool closed, stopped, building;
         private float nextBuild, nextSweep;
         internal int Failed { get; private set; }
+        /// <summary>没认识的那一身黑。岚潮来的几位也穿它。</summary>
+        internal Material Shadow { get { return shadow; } }
         internal int Ready { get; private set; }
         internal int KnownCount { get; private set; }
 
@@ -381,6 +383,8 @@ namespace BossRush
                 spot.Phase = style[4].AsFloat(0f);
                 spot.Hover = style[5].AsFloat(0f);
                 piece.localPosition = spot.Pivot;
+                // 羽毛皮毛几乎不反光，黏糊糊的才湿亮。
+                surface.SetFloat("_Smoothness", spot.Motion == "ooze" ? 0.5f : 0.12f);
                 if (job.Glow != null) surface.SetColor("_EmissionColor", Color.white * 1.6f);
             }
 

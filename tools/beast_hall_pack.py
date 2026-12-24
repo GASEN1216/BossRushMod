@@ -6,22 +6,25 @@
 读 ArtSource/BeastHall/export/{pack,bake,scene}，写 Assets/Bestiary/Hollow/*.brcm 和 Assets/Data/BeastHollow.json。
 运行时由 Integration/BeastHollow/BeastHollowScenery.cs 读。坐标从原型的 (x, y, z) 换成 (x, y, -z)。
 """
+import io
 import json
 import math
+import os
 import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collectible_showcase_pack as csp  # noqa: E402
-from bestiary_body_pack import write_brcm  # noqa: E402
+import beast_hall_exhibits as models  # noqa: E402
+import beast_hall_fx as effects  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC, OUT = ROOT / 'ArtSource/BeastHall/export', ROOT / 'Assets/Bestiary/Hollow'
@@ -76,6 +79,17 @@ def blank():
     return csp.build_texture(Image.new('RGB', (4, 4)), 4)
 
 
+def write_brcm(path, mesh, levels, size, fmt=1):
+    """fmt：1 DXT1（底色），2 DXT5（金属度与光滑度），3 BC5（法线）。"""
+    data = b''.join(levels)
+    path.write_bytes(b'BRCM' + struct.pack('<i', 1) + mesh + struct.pack('<iiiii', size, size, len(levels), fmt, len(data)) + data)
+
+
+def carrier():
+    """只带贴图的文件也要有一个三角形。"""
+    return mesh_bytes(np.eye(3), np.tile([0.0, 1.0, 0.0], (3, 1)), np.zeros((3, 2)), np.array([[0, 1, 2]]))
+
+
 # ---------------- 贴图 ----------------
 
 def fill(a):
@@ -86,25 +100,68 @@ def fill(a):
     return a[j, i]
 
 
+def halve(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
+
+
+def blocks(a, kind):
+    """逐级缩小并压块。a 是 0–1 的数据图，行序从上往下；每 4 行 4 列一块。"""
+    levels, size = [], len(a)
+    while True:
+        px = np.clip(a[::-1] * 255 + 0.5, 0, 255).astype(np.uint8)
+        if size < 4: px = np.pad(px, ((0, 4 - size), (0, 4 - size), (0, 0)), 'edge')
+        f = io.BytesIO(); Image.fromarray(px).save(f, 'DDS', pixel_format=kind)
+        raw = f.getvalue(); need = max(1, (size + 3) // 4) ** 2 * 16
+        levels.append(raw[-need:]); assert len(raw) - need in (128, 148), (kind, size, len(raw))
+        if size == 1: return levels
+        a = halve(a); size //= 2
+        if kind == 'BC5': a = upright(a)
+
+
+def upright(a):
+    """平均过的法线重新拉回单位长。"""
+    v = a * 2 - 1; return v / np.maximum(np.linalg.norm(v, axis=2, keepdims=True), 1e-6) * 0.5 + 0.5
+
+
+SKYLIGHT = 0.55         # 太阳全照为 1 时，天光算多少
+
+
 def texture(name):
-    """一张图：本色乘上天光遮蔽。有自发光的另出一张。"""
-    made = []
-    color = fill(np.asarray(Image.open(SRC / 'bake' / (name + '_color.png')).convert('RGB')))
-    sky = SRC / 'bake' / (name + '_sky.png')
-    if sky.exists():
-        c = color / 255.0
-        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-        c *= 1 - SHADE + SHADE * np.asarray(Image.open(sky).convert('L'))[..., None] / 255.0
-        color = np.clip(np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055) * 255 + 0.5, 0, 255).astype(np.uint8)
+    """一块地景的四张图：本色（乘上天光遮蔽和细一级的受光）、自发光、半尺寸法线、半尺寸金属度与光滑度。
+
+    厅里太阳方向固定，法线细到一个像素的那部分受光直接乘进本色，法线贴图只管一半尺寸看得见的起伏，省下一多半显存。
+    """
+    made, bake = [], SRC / 'bake'
+    read = lambda key, mode='RGB': np.asarray(Image.open(bake / ('%s_%s.png' % (name, key))).convert(mode))
+    color = fill(read('color'))
+    c = color / 255.0
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    detail = (bake / (name + '_sun.png')).exists() and name not in ('Deep', 'Back', 'Eyes')
+    if detail:
+        sun = read('sun', 'L').astype(np.float32) / 255 * 2 - 1
+        rough = np.asarray(Image.fromarray(halve(sun)).resize(sun.shape, Image.BILINEAR))
+        c = c * np.clip((SKYLIGHT + np.maximum(sun, 0)) / (SKYLIGHT + np.maximum(rough, 0)), 0.5, 1.7)[..., None]
+    if (bake / (name + '_sky.png')).exists(): c = c * (1 - SHADE + SHADE * read('sky', 'L')[..., None] / 255.0)
+    color = np.clip(np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055) * 255 + 0.5, 0, 255).astype(np.uint8)
+    shade = None
+    if name.startswith(('Ground_', 'Cliff_')):
+        shade = cave_shade(name)
+        if shade is not None:
+            made.append((name + '_rim', 1024, np.asarray(Image.fromarray(color).resize((1024, 1024), Image.BOX))[::-1], 0))
+            color = np.round(color * wide(shade, len(color))).astype(np.uint8)
     size = 1024 if name in ('Eyes', 'Ground_00', 'Ground_20', 'Ground_10') else 2048
-    made.append((name, size, csp.build_texture(Image.fromarray(color), size)))
-    glow = SRC / 'bake' / (name + '_glow.png')
-    if glow.exists():
-        img = Image.open(glow).convert('RGB').resize((1024, 1024), Image.LANCZOS)
+    made.append((name, size, csp.build_texture(Image.fromarray(color), size), 1))
+    if (bake / (name + '_glow.png')).exists():
+        img = Image.fromarray(read('glow')).resize((1024, 1024), Image.LANCZOS)
+        if shade is not None: img = Image.fromarray(np.round(np.asarray(img) * wide(shade, 1024)).astype(np.uint8))
         soft = img.resize((512, 512), Image.LANCZOS)
         loss = np.abs(np.asarray(soft.resize((1024, 1024), Image.BILINEAR), float) - np.asarray(img, float)).mean()
         size = 1024 if loss > 0.6 else 512
-        made.append((name + '_glow', size, csp.build_texture(img, size)))
+        made.append((name + '_glow', size, csp.build_texture(img, size), 1))
+    if detail:
+        nrm = read('nrm').astype(np.float32) / 255; nrm = np.where(nrm.max(2, keepdims=True) == 0, np.float32([.5, .5, 1]), nrm)
+        nrm = upright(halve(nrm)); made.append((name + '_nrm', len(nrm), blocks(nrm, 'BC5'), 3))
+        msk = halve(read('msk').astype(np.float32) / 255); pair = np.dstack([msk[..., 0], msk[..., 0] * 0, msk[..., 0] * 0, msk[..., 1]])
+        made.append((name + '_msk', len(pair), blocks(pair, 'DXT5'), 2))
     return made
 
 
@@ -151,6 +208,7 @@ def clear(layout):
         step = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
         color = np.array(c['color'], float)
         if fire: level, color = (0.35 + 0.65 * x ** 1.5) * (1 - 0.75 * y), np.minimum(color, 1.0)
+        elif c.get('shader') and c['zone'] == 'LastShift': level, color = 0.4 * x ** 1.3 * y ** 1.7, np.array([0.96, 0.72, 0.41])      # 车头灯：近处亮，越远越淡
         elif c.get('shader'): level = np.sqrt(c['alpha']) * x ** 2.2 * step(0, 0.22, y) * (1 - step(0.45, 1.0, y)); level = level * (1.6 if k in (0, 10) else 1.0)
         else: level = c['alpha'] * (0.25 + 0.5 * (1 - x) ** 2)        # 玻璃边上亮，中间透
         cx, cy = k % cells, k // cells
@@ -213,55 +271,37 @@ def pack_stackworm(forms, colors):
     parted('Stackworm', parts, csp.build_texture(Image.fromarray(tile), len(tile)), len(tile))
 
 
+def known_display(job):
+    """认识了的展品：原网格、原贴图。网格相对脚下支点，运行时可以转头、跳跃和呼吸。"""
+    ident, style, resting = job
+    p, normals, uv, colour, light = models.build(ident)
+    p, normals = p.reshape(-1, 3), normals.reshape(-1, 3)
+    if 'spark' in style:
+        # 风痕正中那道电光：借贴图里新添的一格亮色。
+        spark = np.asarray(style['spark']).reshape(-1, 3)
+        face = np.cross(spark[1::3] - spark[::3], spark[2::3] - spark[::3]); face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-10)
+        side = len(colour); tile = lambda a, v: np.concatenate([a, np.full((side, side, 3), v, np.uint8)], 1)
+        colour, light = tile(colour, [255, 238, 147]), tile(light if light is not None else np.zeros_like(colour), [255, 238, 147])
+        colour, light = [np.concatenate([a, np.zeros_like(a)], 0) for a in (colour, light)]
+        p, normals = np.vstack((p, spark)), np.vstack((normals, np.repeat(face, 3, axis=0)))
+        uv = np.concatenate([uv * 0.5, np.tile([0.75, 0.25], (len(spark) // 3, 3, 1))])
+    matrix = np.asarray(resting).reshape(-1, 4, 4).transpose(0, 2, 1); pivot = matrix[0, :3, 3]
+    parts = []
+    for m in matrix:
+        points = p @ m[:3, :3].T + (m[:3, 3] - pivot); normal = normals @ np.linalg.inv(m[:3, :3])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+        parts.append((points.reshape(-1, 3, 3), normal.reshape(-1, 3, 3), uv))
+    pack = lambda a: (csp.build_texture(Image.fromarray(a[::-1]), len(a)), len(a))      # 拼图的行序是 v 往上，存盘按图片从上往下
+    parted('Known_' + ident, parts, *pack(colour))
+    if light is not None: write_brcm(OUT / ('Known_%s_glow.brcm' % ident), carrier(), *pack(light))
+    return ident, [*flip(pivot), style['motion'], round(style['phase'], 5), style['hover'], light is not None], len(p) // 3 * len(matrix)
+
+
 def known_displays(layout):
-    """定稿着色器实际使用的顶点色与发光通道。网格相对脚下支点，运行时可以转头、跳跃和呼吸。"""
-    data = ROOT / 'docs/design/beast-hall/v3/data'
-    positions_raw = (data / 'beasts.bin').read_bytes()
-    pigments = (SRC / 'scene/exhibit-colors.bin').read_bytes()
-    rows = {}
-    for b in json.loads((data / 'beasts.json').read_text(encoding='utf-8')):
-        ident, n = b['id'], b['n']
-        style = layout['exhibits'][ident]
-        rgba = np.frombuffer(pigments, 'u1', n * 4, style['at']).reshape(-1, 3, 4)
-        p = np.frombuffer(positions_raw, '<u2', n * 3, b['at']).reshape(-1, 3) / 65535 * b['size'] + b['lo']
-        normals = np.frombuffer(positions_raw, 'i1', n * 3, b['at'] + n * 6).reshape(-1, 3) / 127
-        if 'spark' in style:
-            spark = np.asarray(style['spark']).reshape(-1, 3)
-            face = np.cross(spark[1::3] - spark[::3], spark[2::3] - spark[::3])
-            face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-10)
-            p = np.vstack((p, spark))
-            normals = np.vstack((normals, np.repeat(face, 3, axis=0)))
-            rgba = np.concatenate((rgba, np.tile([255, 238, 147, 255], (len(spark) // 3, 3, 1))))
-        matrix = np.asarray(layout['resting'][ident]).reshape(-1, 4, 4).transpose(0, 2, 1)
-        pivot = matrix[0, :3, 3]
-        # 每个面有独立色格，避免不相邻的面在线性采样或缩图时渗色。
-        palette, indices = np.unique(np.round(rgba.mean(axis=1) / 3).astype(np.uint8), axis=0, return_inverse=True)
-        width = 1 << math.ceil(math.log2(math.ceil(math.sqrt(len(palette)))))
-        palette = np.minimum(255, palette.astype(int) * 3).astype(np.uint8)
-        if ident == 'sz_lair_thundercloud':
-            # 风暴室的 SodaLit 环境光会把云体提成粉色。按两套渲染实拍的云身亮部校色，保留电光本色。
-            body = palette[:, 3] == 0
-            palette[body, :3] = np.rint(palette[body, :3] * [.64, .68, .88]).astype(np.uint8)
-        def atlas(colors):
-            tile = np.zeros((width * width, 3), np.uint8)
-            tile[:len(colors)] = colors
-            image = Image.fromarray(np.repeat(np.repeat(tile.reshape(width, width, 3), 8, axis=0), 8, axis=1))
-            return csp.build_texture(image, image.width), image.width
-        uv = np.repeat(np.column_stack(((indices % width + .5) / width, 1 - (indices // width + .5) / width)), 3, axis=0)
-        parts = []
-        for m in matrix:
-            points = p @ m[:3, :3].T + (m[:3, 3] - pivot)
-            normal = normals @ np.linalg.inv(m[:3, :3])
-            normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
-            parts.append((points.reshape(-1, 3, 3), normal.reshape(-1, 3, 3), uv.reshape(-1, 3, 2)))
-        name = 'Known_' + ident
-        parted(name, parts, *atlas(palette[:, :3]))
-        glow = bool(palette[:, 3].any())
-        if glow:
-            intensity = (palette[:, 3:4] / 255.) ** (1 / 2.2)
-            write_brcm(OUT / (name + '_glow.brcm'), mesh_bytes(np.eye(3), np.eye(3), np.zeros((3, 2)), np.array([[0, 1, 2]])), *atlas(np.round(palette[:, :3] * intensity).astype(np.uint8)))
-        rows[ident] = [*flip(pivot), style['motion'], round(style['phase'], 5), style['hover'], glow]
-    return rows
+    jobs = [(k, layout['exhibits'][k], layout['resting'][k]) for k in layout['resting']]
+    with ProcessPoolExecutor(4) as pool: rows = list(pool.map(known_display, jobs, chunksize=4))
+    print('展品三角形', sum(r[2] for r in rows), '最多', max((r[2], r[0]) for r in rows))
+    return {k: row for k, row, _ in rows}
 
 
 def cave_edge(points):
@@ -270,32 +310,68 @@ def cave_edge(points):
     return np.linalg.norm(np.maximum(d, 0), axis=1) + np.minimum(d.max(axis=1), 0)
 
 
-def rim_texture(chunk):
-    """复用每块已烘好的实际色图，连同遮蔽、压缩和接缝填色一起取样。"""
+def cave_gain(xz):
+    """外圈岩壁越往外越暗，最后沉进洞色。xz 是原型坐标。"""
+    smooth = lambda t: (lambda t: t * t * (3. - 2. * t))(np.clip(t, 0., 1.))
+    edge = cave_edge(np.column_stack((xz[:, 0], np.zeros(len(xz)), xz[:, 1])))
+    fade = np.maximum(.74 * smooth((edge - 2.5) / 12.5), smooth((edge - 13) / 4.5))
+    # 西壁背阳。运行时不让高崖在自己身上投出阶梯影，改用一段连续的山阴，压到还认得出岩层为止（乘在显示值上，0.76 约等于少一半光）。
+    west = -xz[:, 0] - 30.5
+    end = np.abs(xz[:, 1] + 10) - 74
+    west_shade = smooth((west + 3) / 4.3) * smooth((west - end + 3) / 6)
+    others = smooth((edge + 3) / 4) * (1 - smooth((edge - 4) / 4))
+    return (1 - fade) * (1 - .24 * west_shade) * (1 - .18 * others * (1 - west_shade))
+
+
+def outside(uv):
+    """贴图坐标被夹在投影边上的三角形：自己那张图里没有它，只能取边上的像素。"""
+    return ((uv <= .0012) | (uv >= .9988)).any((1, 2))
+
+
+def cave_shade(name, size=512):
+    """每个像素落在哪块岩壁上，就按那里离洞口多远取明暗；整块都在厅里就不用。行序同 PNG。"""
+    p, _, uv = triangles(SRC / 'pack' / (name + '.-1.npz'))
+    if not (cave_edge(p.mean(1)) > -3.0).any(): return None
+    keep = ~outside(uv); p, uv = p[keep], uv[keep]
+    view = np.array([[1, 1, 0], [0, 1, -1]][int(name[-1]) > 3], float) if name.startswith('Cliff_') else np.array(TO_CAMERA)
+    order = np.argsort((p.mean(1) @ view)); p, uv = p[order], uv[order]      # 近镜头的后画，盖住后面的
+    canvas = Image.new('I', (size, size), -1); pen = ImageDraw.Draw(canvas)
+    for k, t in enumerate(uv * size): pen.polygon([tuple(q) for q in t], fill=k)
+    hit = np.asarray(canvas); y, x = np.nonzero(hit >= 0); k = hit[y, x]
+    a, b = uv[k, 1] - uv[k, 0], uv[k, 2] - uv[k, 0]; q = np.stack([(x + .5) / size, (y + .5) / size], 1) - uv[k, 0]
+    cross = lambda a, b: a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    det = cross(a, b); det[np.abs(det) < 1e-12] = 1e-12
+    u = np.clip(cross(q, b) / det, 0, 1); v = np.clip(cross(a, q) / det, 0, 1 - u)
+    flat = p[:, :, [0, 2]]
+    shade = np.zeros((size, size)); shade[y, x] = cave_gain((1 - u - v)[:, None] * flat[k, 0] + u[:, None] * flat[k, 1] + v[:, None] * flat[k, 2])
+    j, i = ndimage.distance_transform_edt(hit < 0, return_distances=False, return_indices=True)
+    return shade[j, i][::-1].astype(np.float32)
+
+
+def wide(shade, size):
+    return np.asarray(Image.fromarray(shade.copy()).resize((size, size), Image.BILINEAR))[..., None]
+
+
+def tail_of(chunk):
+    """网格后面那一段贴图数据，原样接回去。"""
     data = (OUT / (chunk + '.brcm')).read_bytes()
     v, i, bits = struct.unpack_from('<iii', data, 8)
-    offset = 44 + 14 * v + i * (bits // 8) + (2 if bits == 16 and i % 2 else 0)
-    width, height = struct.unpack_from('<ii', data, offset)
-    pixels = Image.frombytes('RGBA', (width, height), data[offset + 20:], 'bcn', (1,))
-    return np.asarray(pixels.convert('RGB')), data[offset:]
+    return data[44 + 14 * v + i * (bits // 8) + (2 if bits == 16 and i % 2 else 0):]
 
 
-def pack_cave_rim(chunks):
-    """外崖超过原投影贴图边界的部分按厅内坐标展开，再烘定稿的洞壁渐暗。"""
+def pack_cave_rim(chunks, sources):
+    """外崖超出自己那张投影图的部分按厅内坐标展开，并成一张。它们都在渐暗深处，粗一点看不出来。"""
     pieces, charts, surfaces, cliffs = [], [], [], []
     for row in chunks:
         name = row['files'][0]
         if not name.startswith(('Ground_', 'Cliff_')): continue
         p, n, uv = triangles(SRC / 'pack' / (name + '.-1.npz'))
-        if not (cave_edge(p.mean(1)) > -3.0).any(): continue
-        source, _ = rim_texture(name)
-        charts.append(source)
+        if name + '_rim' not in sources or not outside(uv).any(): continue
+        charts.append(sources[name + '_rim'])
         for fn, (verts, norms, tex, idx) in zip(row['files'], split(p, n, uv)):
-            pick = cave_edge(verts[idx].mean(1)) > -3.0
+            pick = outside(tex[idx]) & (cave_edge(verts[idx].mean(1)) > -3.0)
             if not pick.any(): continue
-            _, tail = rim_texture(fn)
-            # 用原始网格重建，每次 --layout 可重复执行，保留原贴图本身。
-            # 整块属于外崖时只留原图作为下一次重打的输入；格式要求至少三个索引。
+            tail = tail_of(fn)
             keep = idx[~pick] if not pick.all() else np.zeros((1, 3), dtype=int)
             (OUT / (fn + '.brcm')).write_bytes(b'BRCM' + struct.pack('<i', 1) + mesh_bytes(verts, norms, tex, keep) + tail)
             tri = idx[pick]
@@ -311,9 +387,6 @@ def pack_cave_rim(chunks):
     tree = cKDTree(tri.mean(1))
     resolution = 2048
     atlas = np.zeros((resolution, resolution, 3), np.uint8)
-    def smooth(t):
-        t = np.clip(t, 0., 1.)
-        return t * t * (3. - 2. * t)
     for y in range(0, resolution, 32):
         xz = np.stack(np.meshgrid(np.arange(resolution) + .5, np.arange(y, y + 32) + .5), -1).reshape(-1, 2)
         xz = origin + xz * size / resolution
@@ -330,16 +403,7 @@ def pack_cave_rim(chunks):
             image = charts[k]
             pixel = np.clip(sample[select] * [image.shape[1], image.shape[0]], [0, 0], [image.shape[1]-1, image.shape[0]-1]).astype(int)
             colors[select] = image[pixel[:, 1], pixel[:, 0]]
-        # 定稿在照明后混到洞色；将同一世界距离的曲线烘进颜色，避免投影 UV 被夹紧后重复边缘的亮像素。
-        point = np.column_stack((xz[:, 0], np.zeros(len(xz)), xz[:, 1]))
-        edge = cave_edge(point)
-        fade = np.maximum(.74*smooth((edge-2.5)/12.5), smooth((edge-13)/4.5))
-        # 西壁背阳。运行时不让高崖在自己身上投出阶梯影，改用同机位测得的连续山阴。
-        west = -xz[:, 0] - 30.5
-        end = np.abs(xz[:, 1] + 10) - 74
-        west_shade = smooth((west + 3) / 4.3) * smooth((west - end + 3) / 6)
-        others = smooth((edge + 3) / 4) * (1 - smooth((edge - 4) / 4))
-        gain = (1 - fade) * (1 - .79 * west_shade) * (1 - .18 * others * (1 - west_shade))
+        gain = cave_gain(xz)
         atlas[y:y+32] = np.round(colors * gain[:, None]).reshape(32, resolution, 3)
     image = Image.fromarray(atlas[::-1])
     cliffs = np.asarray(cliffs)
@@ -414,6 +478,15 @@ def layout_files(textures, doc, layout):
     out['gems'] = [[round(v, 3) for v in flip(m[12:15]) + flip(m[0:3]) + flip(m[4:7]) + flip(m[8:11])] for m in layout['gems']]
     out['lamps'] = [flip(l['at']) + [round(v, 3) for v in l['color']] + [l['power'], l['reach']] for l in layout['lamps']]
     out['motes'] = [flip([m['at'][0] + m['box'][0] / 2, m['at'][1] + m['box'][1] / 2, m['at'][2] + m['box'][2] / 2]) + m['box'] + flip(m['speed']) + m['color'] + [m['size'], m['count'], int(m['streak']), int(m['glow'])] for m in layout['motes']]
+    # 会动的水光和云层；岚使站哪；雷劈在雷暴区哪几处。
+    waves = np.repeat(effects.caustics()[..., None], 3, 2)
+    parts, out['pools'] = effects.water(layout['pools'], height)
+    out['water'] = parted('Water', parts, csp.build_texture(Image.fromarray((waves * 255).astype(np.uint8)[::-1]), 1024), 1024)
+    light, thick = effects.cloud()
+    write_brcm(OUT / 'Cloud.brcm', carrier(), blocks(np.dstack([light, light, light, thick]), 'DXT5'), 1024, 2)
+    out['storm'] = [[k, *flip([x, float(height(x, z)), z]), round(math.degrees(yaw), 1), up] for k, (x, z, yaw, up) in layout['storm'].items()]
+    out['strikes'] = [flip([m[12], float(height(m[12], m[14])) + 1.1, m[14]]) for u in doc['units'] if u['zone'] == 'StormZone' and u['name'].split('/')[-1] in ('crystal_cluster', 'glow_crystal', 'deadTree', 'rune_stone', 'cableSpool') for m in u['mats']][:12]
+    out['arcs'] = [flip(a[:3]) + flip(a[3:6]) + a[6:] for a in layout['arcs']]
     out['bays'] = [b['id'] for b in layout['bays']]      # 前九盏灯照这个顺序各管一处
     # 按 M 的地图：底图边长与中心（厅内坐标，tools/beast_hall_map.py 出），九处群系的标签放在各处百兽的正中。
     frame = json.loads((SRC.parent / 'map/hall_map.json').read_text(encoding='utf-8'))
@@ -429,8 +502,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     only = '--layout' in sys.argv
     names = sorted({p.name.split('.')[0] for p in (SRC / 'pack').glob('*.npz')})
-    with ProcessPoolExecutor(6) as pool: made = {n: (s, l) for rows in pool.map(texture, ['Moving', 'Eyes', 'Wing'] if only else names) for n, s, l in rows}
-    textures = {k: (made[k][1], made[k][0]) for k in made}
+    with ProcessPoolExecutor(int(os.environ.get('BEAST_HALL_WORKERS', 3))) as pool: made = {n: (l, s, f) for rows in pool.map(texture, ['Moving', 'Eyes', 'Wing'] if only else names) for n, s, l, f in rows}
+    textures = {k: v[:2] for k, v in made.items()}
     old = json.loads((ROOT / 'Assets/Data/BeastHollow.json').read_text(encoding='utf-8')) if only else {}
     chunks, stats = old.get('chunks', []), {'triangles': 0, 'vertices': 0}
     if not only:
@@ -442,18 +515,18 @@ def main():
                 name = n if k == 0 else '%s_%d' % (n, k)
                 write_brcm(OUT / (name + '.brcm'), mesh_bytes(*piece), *(textures[n] if k == 0 else (blank(), 4))); files.append(name)
                 stats['triangles'] += len(piece[3]); stats['vertices'] += len(piece[0])
-            chunks.append({'files': files, 'glow': n + '_glow' if n + '_glow' in made else None})
+            chunks.append({'files': files, 'glow': n + '_glow' if n + '_glow' in made else None, 'detail': n + '_nrm' in made})
         for n in made:
-            if n.endswith('_glow'): write_brcm(OUT / (n + '.brcm'), mesh_bytes(np.eye(3), np.tile([0.0, 1.0, 0.0], (3, 1)), np.zeros((3, 2)), np.array([[0, 1, 2]])), *textures[n])
+            if n.endswith(('_glow', '_nrm', '_msk')): write_brcm(OUT / (n + '.brcm'), carrier(), *made[n])
     units = json.loads((SRC / 'scene/units.json').read_text(encoding='utf-8'))
     layout = json.loads((SRC / 'scene/layout.json').read_text(encoding='utf-8'))
     wing, grove = pack_grove(units, layout, textures['Wing'])
     chunks = [row for row in chunks if row['files'][0] != 'Wing']
-    chunks.append({'files': wing, 'glow': 'Wing_glow'})
+    chunks.append({'files': wing, 'glow': 'Wing_glow', 'detail': True})
     chunks = [r for r in chunks if r['files'][0] != 'Cliff_Rim']
-    pack_cave_rim(chunks)
+    if not only: pack_cave_rim(chunks, {k: v[0] for k, v in made.items() if k.endswith('_rim')})
     chunks.append({'files': ['Cliff_Rim', 'Ground_Rim'], 'glow': None})
-    data = {'chunks': chunks, 'grove': grove, 'movingGlow': 'Moving_glow' if (OUT / 'Moving_glow.brcm').exists() else None, **layout_files(textures, units, layout)}
+    data = {'chunks': chunks, 'grove': grove, 'movingGlow': 'Moving_glow' if (OUT / 'Moving_glow.brcm').exists() else None, 'movingDetail': (OUT / 'Moving_nrm.brcm').exists(), **layout_files(textures, units, layout)}
     body = ',\n'.join('  %s: %s' % (json.dumps(k), ('[\n    ' + ',\n    '.join(json.dumps(r, separators=(',', ':')) for r in v) + '\n  ]') if isinstance(v, list) and v and isinstance(v[0], (list, dict)) else json.dumps(v, separators=(',', ':'))) for k, v in data.items())
     (ROOT / 'Assets/Data/BeastHollow.json').write_text('{\n' + body + '\n}\n', encoding='utf-8', newline='\n')
     files = list(OUT.rglob('*.brcm'))

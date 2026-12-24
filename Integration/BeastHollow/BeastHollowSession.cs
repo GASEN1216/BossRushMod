@@ -33,6 +33,8 @@ namespace BossRush
         private BeastHollowScenery scenery;
         private BeastHollowExhibits exhibits;
         private BeastHollowLife life;
+        private BeastHollowStorm storm;
+        private BeastHollowFx fx;
         private BeastHollowGuide escort;
         private BeastHollowSecrets secrets;
         private BeastHollowMap map;
@@ -53,6 +55,7 @@ namespace BossRush
         internal bool Leaving { get; private set; }
         internal BeastHollowExhibits Exhibits { get { return exhibits; } }
         internal BeastHollowScenery Scenery { get { return scenery; } }
+        internal BeastHollowStorm Storm { get { return storm; } }
 
         /// <summary>带着考古学家进厅。onClosed(进去过没有) 在收场后叫一次。</summary>
         internal static BeastHollowSession Enter(CharacterMainControl guide, bool been, Action<bool> onClosed)
@@ -114,6 +117,10 @@ namespace BossRush
             for (IEnumerator step = scenery.Build(); step.MoveNext();) yield return step.Current;
             exhibits = new BeastHollowExhibits(scenery, entryScene.buildIndex);
             life = new BeastHollowLife(scenery, exhibits.KnownCount, exhibits.Spots.Count);
+            fx = new BeastHollowFx(scenery, exhibits, player, guide);
+            yield return null;
+            storm = new BeastHollowStorm(scenery, exhibits.Shadow);
+            for (IEnumerator step = storm.Build(); step.MoveNext();) yield return step.Current;
             yield return null;
             IsolateRecoveryHistory();
             moved = true;
@@ -121,11 +128,11 @@ namespace BossRush
             player.SetPosition(scenery.World(scenery.PlayerSpawn) + Vector3.up * 0.1f);
             if (recoveryManager != null) recoveryManager.BackupCurrentPos();
             guide.SetPosition(scenery.World(scenery.GuideSpawn) + Vector3.up * 0.1f);
-            escort = new BeastHollowGuide(guide, player, scenery, exhibits);
+            escort = new BeastHollowGuide(guide, player, scenery, exhibits, storm);
             secrets = new BeastHollowSecrets(player, scenery);
             Ambience = new HollowAmbience(scenery, exhibits.Spots.Count > 0 && exhibits.KnownCount == exhibits.Spots.Count);
             // 地图接不上不拦人：厅照常逛，按 M 还是基地那张。
-            try { map = new BeastHollowMap(scenery, exhibits); }
+            try { map = new BeastHollowMap(scenery, exhibits, storm); }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "百兽厅地图没接上：" + e.Message); }
             for (int i = 0; i < 20; i++) yield return null;
             for (IEnumerator step = warp.Out(); step.MoveNext();) yield return step.Current;
@@ -158,10 +165,13 @@ namespace BossRush
             float now = Time.time, dt = Time.deltaTime;
             exhibits.Tick(player.transform.position, now, dt);
             life.Tick(player.transform.position, now, dt);
+            storm.Tick(player.transform.position, now, dt);
+            fx.Tick(player.transform.position, now, dt);
             if (!Ready) return;
             if (!Leaving && !BeastHollowScenery.Inside(scenery.Local(player.transform.position))) { Close("out_of_bounds"); return; }
             escort.Tick(now);
             secrets.Tick(now);
+            if (!Leaving) fx.Announce(player.transform.position, now);
             if (Ambience.Enabled) Ambience.Tick(scenery.Local(player.transform.position), now);
         }
 
@@ -297,6 +307,8 @@ namespace BossRush
             Safe("secrets", delegate { if (secrets != null) secrets.Dispose(); });
             Safe("map", delegate { if (map != null) map.Dispose(); });
             Safe("ambience", delegate { if (Ambience != null) Ambience.Set(false); });
+            Safe("fx", delegate { if (fx != null) fx.Dispose(); });
+            Safe("storm", delegate { if (storm != null) storm.Dispose(); });
             Safe("exhibits", delegate { if (exhibits != null) exhibits.Dispose(); });
             Safe("scenery", delegate { if (scenery != null) scenery.Dispose(); });
             Safe("warp", delegate { if (warp != null) warp.Dispose(); });

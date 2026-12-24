@@ -1865,6 +1865,8 @@ echo(Integration\BeastHollow\BestiaryExhibit.cs
 echo(Integration\BeastHollow\BeastHollowScenery.cs
 echo(Integration\BeastHollow\BeastHollowLife.cs
 echo(Integration\BeastHollow\BeastHollowExhibits.cs
+echo(Integration\BeastHollow\BeastHollowFx.cs
+echo(Integration\BeastHollow\BeastHollowStorm.cs
 echo(Integration\BeastHollow\BeastHollowWarp.cs
 echo(Integration\BeastHollow\BeastHollowSession.cs
 echo(Integration\BeastHollow\BeastHollowGuide.cs

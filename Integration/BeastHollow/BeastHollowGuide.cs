@@ -18,6 +18,7 @@ namespace BossRush
         private readonly CharacterMainControl guide, player;
         private readonly BeastHollowScenery scenery;
         private readonly BeastHollowExhibits exhibits;
+        private readonly BeastHollowStorm storm;
         private readonly DuckNpcMovement movement;
         private readonly int wallMask;
         private readonly HashSet<string> told = new HashSet<string>(StringComparer.Ordinal);
@@ -26,8 +27,9 @@ namespace BossRush
         private bool walking, closed;
         private float nextRemark, nextLook, nextGoal;
 
-        internal BeastHollowGuide(CharacterMainControl guide, CharacterMainControl player, BeastHollowScenery scenery, BeastHollowExhibits exhibits)
+        internal BeastHollowGuide(CharacterMainControl guide, CharacterMainControl player, BeastHollowScenery scenery, BeastHollowExhibits exhibits, BeastHollowStorm storm)
         {
+            this.storm = storm;
             this.guide = guide;
             this.player = player;
             this.scenery = scenery;
@@ -116,6 +118,13 @@ namespace BossRush
 
         private void Remark(float now)
         {
+            int guest = storm.Beside(player.transform.position, RemarkWithin + 1f);
+            if (guest >= 0 && told.Add("storm" + guest))
+            {
+                nextRemark = now + RemarkGap;
+                Say(ArchaeologistText.StormRemark(guest, storm.Name(guest) != L10n.T("？？？", "???")));
+                return;
+            }
             HollowSpot near = null;
             float best = RemarkWithin;
             foreach (HollowSpot spot in exhibits.Spots)
@@ -127,8 +136,10 @@ namespace BossRush
             if (near == null) return;
             told.Add(near.Family.Id);
             nextRemark = now + RemarkGap;
-            DialogueBubblesManager.Show(ArchaeologistText.Remark(near.Family, near.Known, L10n.IsChinese, told.Count), guide.transform, -1f, false, false, -1f, 4f).Forget();
+            Say(ArchaeologistText.Remark(near.Family, near.Known, L10n.IsChinese, told.Count));
         }
+
+        private void Say(string line) { DialogueBubblesManager.Show(line, guide.transform, -1f, false, false, -1f, 4f).Forget(); }
 
         public void Dispose()
         {

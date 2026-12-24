@@ -235,6 +235,8 @@ namespace BossRush
             internal Vector2[] UV;
             internal int[] Indices;
             internal int Size, MipCount;
+            /// <summary>1 DXT1（底色）、2 DXT5（金属度与光滑度）、3 BC5（法线）。后两种只有百兽厅的地景在用。</summary>
+            internal int Format;
             internal byte[] TextureData;
         }
 
@@ -262,7 +264,7 @@ namespace BossRush
             Vector3[] normals;
             Vector2[] uvs;
             int[] indices;
-            int width, height, mipCount;
+            int width, height, mipCount, format;
             byte[] textureData;
             using (MemoryStream stream = new MemoryStream(data, false))
             using (BinaryReader reader = new BinaryReader(stream))
@@ -314,21 +316,21 @@ namespace BossRush
                 width = reader.ReadInt32();
                 height = reader.ReadInt32();
                 mipCount = reader.ReadInt32();
-                int format = reader.ReadInt32();
+                format = reader.ReadInt32();
                 int textureBytes = reader.ReadInt32();
-                if (format != 1 || width < 4 || width > 2048 || height != width || mipCount < 1 || mipCount > 12) return null;
-                if (textureBytes != Dxt1Bytes(width, height, mipCount) || stream.Length - stream.Position != textureBytes) return null;
+                if (format < 1 || format > 3 || width < 4 || width > 2048 || height != width || mipCount < 1 || mipCount > 12) return null;
+                if (textureBytes != BlockBytes(width, height, mipCount, format == 1 ? 8 : 16) || stream.Length - stream.Position != textureBytes) return null;
                 textureData = reader.ReadBytes(textureBytes);
             }
             return new DecodedModel
             {
                 Vertices = vertices, Normals = normals, UV = uvs, Indices = indices,
-                Size = width, MipCount = mipCount, TextureData = textureData
+                Size = width, MipCount = mipCount, Format = format, TextureData = textureData
             };
         }
 
         /// <summary>在 Unity 主线程创建网格与贴图，由调用方管理资源寿命。</summary>
-        internal static void Upload(DecodedModel model, string name, out Mesh mesh, out Texture2D texture, bool readable = false)
+        internal static void Upload(DecodedModel model, string name, out Mesh mesh, out Texture2D texture, bool readable = false, bool tangents = false)
         {
             mesh = new Mesh();
             mesh.name = "BossRush_Collectible_" + name;
@@ -337,9 +339,11 @@ namespace BossRush
             mesh.normals = model.Normals;
             mesh.uv = model.UV;
             mesh.triangles = model.Indices;    // 赋值时 Unity 同时重算 bounds
+            if (tangents) mesh.RecalculateTangents();   // 要读法线贴图的才算
             mesh.UploadMeshData(!readable);   // 当碰撞用或还要切开的网格得留着可读
 
-            texture = new Texture2D(model.Size, model.Size, TextureFormat.DXT1, model.MipCount, false);
+            TextureFormat packed = model.Format == 2 ? TextureFormat.DXT5 : model.Format == 3 ? TextureFormat.BC5 : TextureFormat.DXT1;
+            texture = new Texture2D(model.Size, model.Size, packed, model.MipCount, model.Format != 1);   // 底色是 sRGB，另两种是数据
             texture.name = "BossRush_Collectible_" + name;
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Trilinear;
@@ -348,13 +352,13 @@ namespace BossRush
             texture.Apply(false, true);
         }
 
-        private static int Dxt1Bytes(int width, int height, int mipCount)
+        private static int BlockBytes(int width, int height, int mipCount, int block)
         {
             int total = 0;
             for (int i = 0; i < mipCount; i++)
             {
                 int w = Math.Max(1, width >> i), h = Math.Max(1, height >> i);
-                total += Math.Max(1, (w + 3) / 4) * Math.Max(1, (h + 3) / 4) * 8;
+                total += Math.Max(1, (w + 3) / 4) * Math.Max(1, (h + 3) / 4) * block;
             }
             return total;
         }
