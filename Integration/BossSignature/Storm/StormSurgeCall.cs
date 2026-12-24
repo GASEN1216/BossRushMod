@@ -3,6 +3,7 @@
 // ============================================================================
 // 由岚潮野外层（StormSurgeField）每秒问一次。岚使：清干净一处岚眼以后出来，一趟一次，地图上插一枚图钉，带一句听来的动静。
 // 岚君：三只岚使都打倒过、它还没被打赢过，望月川的水面上立着一道风柱，走近了它才睁眼。没打赢，下一趟风柱还在。
+// 打赢它之前，不管在哪张图，隔几分钟有它的影子从脚边掠过去（StormLordShadow）。
 // ============================================================================
 
 using System;
@@ -23,7 +24,8 @@ namespace BossRush
         private readonly bool lordHere;
         private StormEnvoy envoy;
         private StormLordGate gate;
-        private bool came, landed, disposed;
+        private StormLordShadow shadow;
+        private bool came, landed, disposed, noShadow;
         private int pin;
         private string told = "none";
 
@@ -44,6 +46,26 @@ namespace BossRush
                 if (StormEnvoyRules.Due(true, den.Kind, eyeCleared, came) && StormBossActor.Flat(player.transform.position - den.At).magnitude > Away) Call(player);
             }
             else if (lordHere && !came && StormEnvoyRules.LordDue(true, StormEnvoyHost.Beaten())) Raise(player);
+            Overhead(player);
+        }
+
+        private void Overhead(CharacterMainControl player)
+        {
+            if (noShadow) return;
+            if (!StormEnvoyRules.ShadowDue(true, StormEnvoyHost.Beaten())) { noShadow = true; Clear(); return; }
+            float now = Time.time;
+            try
+            {
+                if (shadow == null) shadow = StormLordShadow.Open(now);
+                shadow.Tick(player, StormLord.Active == null && !BestiaryRaid.Indoor(), now);
+            }
+            catch (Exception e) { noShadow = true; Clear(); Debug.LogError("[StormLord] 影子画不出来: " + e.Message); }
+        }
+
+        private void Clear()
+        {
+            if (shadow != null) UnityEngine.Object.Destroy(shadow.gameObject);
+            shadow = null;
         }
 
         private void Call(CharacterMainControl player)
@@ -94,6 +116,7 @@ namespace BossRush
             disposed = true;
             if (envoy != null && !envoy.Dying) UnityEngine.Object.Destroy(envoy.gameObject);
             if (gate != null) UnityEngine.Object.Destroy(gate.gameObject);
+            Clear();
         }
     }
 

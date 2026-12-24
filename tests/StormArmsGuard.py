@@ -6,9 +6,9 @@
 2. 模型借不到、绑不上就报错不出手，不拿别的顶；一件装备绑不上模型就抛异常（不发布没模型的）。
 3. 拽、推、吸都只走 StormArmsCombat.Shove（不动 Boss），不直接挪别人；隔着墙打不到、拽不动。
 4. 丧尸倍率写在武器上并带进每一下伤害，漏了就是 0；霰弹枪底子的散布要压下来，不然链子和子弹飞到两边去。
-5. 望月一匣打空才睁眼，按这一匣打了几发算；中途换弹从头数。
+5. 望月一匣打空才睁一次眼，按这一匣打了几发算；中途换弹从头数。望月和锚链炮使用官方弹体回池前的落点。
 6. 月岚套：穿齐才订受击，脱下、死亡、切图都退掉；只推开，不减伤、不无敌。
-7. 召岚铃：只在望月川露天、岚君没来、没有风柱时摇得响；没请来要还一只；三只岚使都打倒过才有配方。
+7. 召岚铃：只在望月川露天、岚君没来、没有风柱时摇得响；请来以后才消耗原铃；三只岚使都打倒过才有配方。
 8. 注册、运行时补配、常驻物体、静态缓存、配方登记都接上。
 """
 
@@ -101,6 +101,11 @@ def check(src):
     moon = body(ctl, "private void Moon(CharacterMainControl player, ItemAgent_Gun gun, Projectile bullet)")
     need("fired=StormArmsRules.Fired(fired,was,left);was=left;if(left>0||bullet==null)return;" in moon, "5 打空那一发才睁眼，按这一匣打了几发算")
     need("fired*StormArmsRules.EyeShare" in body(src[EYE], "private void Burst()"), "5 炸开按打了几发算")
+    need("onRelease=null;if(release!=null)release(transform);" in body(combat, "private void OnDisable()"), "5 回池时先断开本发的绑定，再采集弹体的最终位置")
+    for path, position in ((EYE, "last"), (CHAIN, "tip")):
+        need("StormArmsProjectileEnd.Watch(bullet,AtRelease)" in flat(src[path])
+             and position + "=projectile.position;" in body(src[path], "private void AtRelease(Transform projectile)"), "5 回池落点没有交给 " + path)
+    need(body(src[EYE], "internal void Follow(float dt)").startswith("if(resolved)return;"), "5 一发只睁一次眼")
 
     # 6 月岚套
     need("if(!worn||character==null){Clear();return;}" in body(worn, "internal void Refresh(CharacterMainControl character, bool worn)"), "6 没穿齐就收掉")
@@ -113,8 +118,19 @@ def check(src):
     welcome = body(bell, "internal static bool Welcome(CharacterMainControl main)")
     need("if(StormLord.Active!=null||StormLordGate.Standing||!MoonwatchRaidScene.IsActiveScene)returnfalse;" in welcome
          and "level.IsBaseLevel" in welcome and "return!Physics.Raycast(" in welcome, "7 只在望月川露天、它没来、没有风柱时摇得响")
-    ring = body(bell, "private static async UniTaskVoid Ring(CharacterMainControl player)")
-    need("if(lord!=null||!here())return;" in ring and ring.endswith("ItemUtilities.SendToPlayer(back,false,false);"), "7 没请来要还一只铃")
+    attach = body(bell, "internal static void Attach(Item item)")
+    usable = body(bell, "public override bool CanBeUsed(Item item, object user)")
+    need('TypeId=BossRushItemIds.StormBell,' in flat(cfg) and "Durability=StormBellUsage.FullDurability," in flat(cfg)
+         and "usage.useDurability=true;usage.durabilityUsage=0;" in attach
+         and "if(item.Durability<=0f)item.Durability=FullDurability;" in usable, "7 官方读条不自动消耗铃，旧档的铃读条前补齐耐久")
+    ring = body(bell, "private async UniTaskVoid Ring(Item item, CharacterMainControl player)")
+    need(usable.startswith("CharacterMainControlmain=CharacterMainControl.Main;if(ringing||")
+         and ring.startswith("ringing=true;try{") and ring.endswith("finally{ringing=false;}"), "7 同一件铃在异步召唤中不能再响")
+    need("CanSummon()=>item!=null&&!item.IsBeingDestroyed" in ring and "item.GetRoot()==player.CharacterItem" in ring
+         and "if(!CanSummon())return;StormLordlord=awaitStormLordHost.SpawnHereAsync(CanSummon);" in ring,
+         "7 延时结束和异步刷怪过程中都要核对原铃还归当前玩家")
+    need("if(lord!=null&&item!=null&&!item.IsBeingDestroyed)item.DestroyTree();" in ring
+         and ring.count("DestroyTree()") == 1 and "Instantiate" not in ring, "7 召唤成功才销毁原铃，失败不用补发")
     need(body(bell, "internal static bool Unlocked()") == "return(StormEnvoyHost.Beaten()&StormEnvoyRules.AllBeaten)==StormEnvoyRules.AllBeaten;", "7 三只岚使都打倒过才有配方")
     cost = body(bell, "internal static CraftingFormula Build()")
     need(all("id=BossRushItemIds.%s,amount=1" % t in cost for t in ("EnvoyTokenTide", "EnvoyTokenIron", "EnvoyTokenCloud")) and "unlockByDefault=false;" in cost, "7 三样信物各一件，默认不解锁")
@@ -149,10 +165,18 @@ REVERSE = [
     ("丧尸倍率漏带", COMBAT, "info.damageFactorToZombie = shot.Zombie;", ""),
     ("链子散开", CONFIG, "Set(s, \"ScatterFactor\", 4f);", ""),
     ("每发都睁眼", CONTROLLER, "if (left > 0 || bullet == null) return;", "if (bullet == null) return;"),
+    ("回池时保留旧回调", COMBAT, "onRelease = null;\n            if (release != null)", "if (release != null)"),
+    ("望月没取回池落点", EYE, "last = projectile.position;", ""),
+    ("锚链炮没取回池落点", CHAIN, "tip = projectile.position;\n            way = projectile.forward;\n            flight = null;", "flight = null;"),
+    ("台子退场后重新睁眼", EYE, "if (resolved) return;", "if (stage != null) return;"),
     ("脱下不退订", SET, "else Health.OnHurt -= OnHurt;", ""),
     ("套装减伤", SET, "Bursts++;", "Bursts++; who.Health.SetInvincible(true);"),
     ("它在场还能再摇", BELL, "StormLord.Active != null || StormLordGate.Standing || ", ""),
-    ("没请来不还铃", BELL, "if (back != null && player != null) ItemUtilities.SendToPlayer(back, false, false);", ""),
+    ("读条自行扣耐久", BELL, "usage.durabilityUsage = 0;", "usage.durabilityUsage = 1;"),
+    ("旧铃不补读档耐久", BELL, "if (item.Durability <= 0f) item.Durability = FullDurability;", ""),
+    ("在同一件铃上重入", BELL, "if (ringing || item == null", "if (item == null"),
+    ("异步刷怪不管原铃", BELL, "SpawnHereAsync(CanSummon)", "SpawnHereAsync(null)"),
+    ("没请来也销毁铃", BELL, "if (lord != null && item != null && !item.IsBeingDestroyed)", "if (item != null && !item.IsBeingDestroyed)"),
     ("没打齐就有配方", BELL, "== StormEnvoyRules.AllBeaten; }", "!= 0; }"),
     ("切图没接", RUNTIME, "if (StormArmsController.Instance != null) StormArmsController.Instance.OnSceneChanged();", ""),
     ("不先载模型包", REGISTRY, "EquipmentBundles = new string[] { BestiaryItems.GearBundleName },\n                FallbackLoader = StormArmsConfig.EnsureRegistered", "FallbackLoader = StormArmsConfig.EnsureRegistered"),

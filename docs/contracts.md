@@ -770,7 +770,7 @@ Breaking/Operational:
 套装时采集，按一次 Hurt 调用持有并由 Finalizer 清理，嵌套调用互不污染。
 
 自定义 Boss 按预定击杀时长减伤是 `Health.Hurt` 上唯一改写伤害的 transpiler：`BossKillPacePatch`
-（2026-12-23，`COMPAT` / `WIRE+`）。插在暴击与护甲之后、元素循环之前，只改那一个局部变量，
+（2026-12-23，`COMPAT` / `WIRE+`）。在暴击与护甲之后、元素循环之前计算预算。仅记入进度表的命中跳过逐元素最低 1 点，防止多弹丸与多元素扣血超出预算。套装观察和限时补丁共用同一处最低伤害定位，
 跳字、累加与掉血因此一致；官方更新后对不上就抛错拒绝安装（Boss 不减伤，其余照常），不能改挂到
 循环之后或 Postfix。`damageType == realDamage` 且不是持续伤害（`isFromBuffOrEffect`）的、以及不是玩家这边打的不减：
 脚本处决、清场一律写 `realDamage`，不要标成持续伤害；龙焰灼烧在资源里也是 `realDamage`，照减。

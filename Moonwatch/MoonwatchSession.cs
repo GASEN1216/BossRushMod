@@ -351,6 +351,8 @@ namespace BossRush
             profile = MoonwatchRaidScene.CreateProfile();
             lease = new ModRaidLease(profile);
             lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
+            bool warmLord = false;
+            Safe("stormlord_check", () => warmLord = StormLordHost.CanMeet());
             MarkLoad("prepare");
             while (lease.StepPreparation()) yield return null;
             MarkLoad("bundle");
@@ -444,6 +446,13 @@ namespace BossRush
                 yield return current;
             }
             Safe("loot_prewarm_release", delegate { (warm as IDisposable)?.Dispose(); });
+            if (warmLord)
+            {
+                var task = StormLordHost.WarmAsync(root.transform, () => !closed && !returnRequested && root != null
+                    && SceneManager.GetActiveScene().handle == entryScene.handle);
+                while (task.Status == Cysharp.Threading.Tasks.UniTaskStatus.Pending) yield return null;
+                task.GetAwaiter().GetResult();
+            }
             MarkLoad("warm");
             navigationReady = true;
             deadline = Time.realtimeSinceStartup + 120;

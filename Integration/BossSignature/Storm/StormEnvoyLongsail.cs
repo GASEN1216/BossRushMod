@@ -21,7 +21,7 @@ namespace BossRush
         private readonly List<StormEnvoyLamp> lamps = new List<StormEnvoyLamp>(StormEnvoyRules.MaxLamps);
         private ParticleSystem wash;
         private GameObject fxRoot;
-        
+
 
         internal override int[] Glow(int move) { return move == 0 ? new[] { 0 } : move == 1 ? new[] { 4 } : new[] { 1 }; }
         internal override bool CanCast(int move) { return true; }

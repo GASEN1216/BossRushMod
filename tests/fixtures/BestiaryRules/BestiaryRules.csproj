@@ -43,6 +43,7 @@
     <Compile Include="../../../Integration/BossSignature/BossKillPaceRules.cs" />
     <Compile Include="../../../Integration/BossSignature/Storm/StormBossRules.cs" />
     <Compile Include="../../../Integration/BossSignature/Storm/StormLordRules.cs" />
+    <Compile Include="../../../Integration/BossSignature/Storm/StormLordChain.cs" />
     <Compile Include="../../../Integration/BossSignature/Storm/StormEnvoyRules.cs" />
     <Compile Include="../../../Integration/NewWeapons/StormArms/StormArmsRules.cs" />
     <Compile Include="../../../Integration/EclipseBloom/EclipseBloomRules.cs" />

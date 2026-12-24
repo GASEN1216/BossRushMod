@@ -183,6 +183,32 @@ namespace BossRush
             }
         }
 
+        /// <summary>
+        /// 首领战定住光照：把某种天气的黄昏和夜里都换成它自己的白天那一档（天光、雾、夜视距离都跟着走），不动游戏里的钟点。
+        /// 返回的动作把原来的还回去；官方字段或时段缺了就什么也不动，返回空。
+        /// </summary>
+        internal static Action HoldDaylight(TimeOfDayConfig config, Weather weather)
+        {
+            TimeOfDayEntry entry = config == null ? null : config.GetCurrentEntry(weather);
+            var phases = entry == null || TimePhases == null ? null : TimePhases.GetValue(entry) as List<TimeOfDayPhase>;
+            if (phases == null || phases.Count == 0) return null;
+            VolumeProfile day = null;
+            foreach (TimeOfDayPhase phase in phases)
+                if (phase.timePhaseTag == TimePhaseTags.day) day = phase.volumeProfile;
+            if (day == null) return null;
+            TimeOfDayPhase[] saved = phases.ToArray();
+            for (int i = 0; i < phases.Count; i++)
+            {
+                TimeOfDayPhase phase = phases[i];
+                phase.volumeProfile = day;
+                phases[i] = phase;
+            }
+            return () =>
+            {
+                for (int i = 0; i < saved.Length && i < phases.Count; i++) phases[i] = saved[i];
+            };
+        }
+
         private static Light FindSource(Scene sourceScene)
         {
             Light configured = RenderSettings.sun;

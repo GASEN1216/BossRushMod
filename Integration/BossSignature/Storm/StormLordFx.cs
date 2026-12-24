@@ -15,6 +15,16 @@ namespace BossRush
     {
         protected StormLord L;
 
+        private float handoff = float.PositiveInfinity;
+        /// <summary>接在后面的那一招；它起手以后，这一招就只剩地上和天上的那一半。</summary>
+        internal StormLordMove Next;
+        internal IEnumerator Rest;
+        /// <summary>身子还归这一招管吗。</summary>
+        protected bool Mine { get { return Next == null; } }
+        /// <summary>用不着身子了：下一招可以起手。</summary>
+        internal bool Free { get { return Age >= handoff; } }
+        internal void Link(float at) { handoff = at; }
+
         /// <summary>打得断吗：不亮金光的那几招不行。</summary>
         internal virtual bool Breakable { get { return true; } }
 
@@ -136,7 +146,7 @@ namespace BossRush
             lord = owner;
             Part = part;
             filled = share;
-            SafetySeconds = 14f;
+            SafetySeconds = 30f;   // 连着的几招里一直亮着
             int n = part == StormLordPart.Ridge ? Ridge : 1;
             halo = new SpriteRenderer[n];
             core = new SpriteRenderer[n];
@@ -177,7 +187,7 @@ namespace BossRush
                 BossRushFxKit.PlayBurst(at, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 4.6f, 0.24f));
                 BossRushFxKit.PlayBurst(at, BossRushFxKit.Sparks(BossSignatureFx.Gold, 30));
             }
-            BossSignatureFx.Sound(BossRushInkSkin.SfxBellShatter, Spot());
+            lord.Sound.Play(StormCue.Break, Spot());
             DragonKingFxShared.Shake(lord.PlayerAt + Vector3.forward * 4f, 0.7f);
             Landed = true;
             End(0.25f);
@@ -232,91 +242,6 @@ namespace BossRush
         }
     }
 
-    /// <summary>
-    /// 顺着地面走的一笔：干笔墨打底，上面压一层颜色，两侧细线是真实判定宽度。地高地低都贴着走，岚君的道、沟、线全用它。
-    /// </summary>
-    internal sealed class StormLordTrace
-    {
-        private const int N = 18;
-        private readonly LineRenderer ink, heat, left, right;
-        private readonly Vector3[] mid = new Vector3[N], at = new Vector3[N];
-        private readonly Color main, hot;
-        private Vector3 side;
-        private float inkNow, heatNow, edgeNow;
-
-        internal StormLordTrace(Transform parent, StormInk palette, int order = 0)
-        {
-            main = palette.Main;
-            hot = palette.Hot;
-            ink = StormFx.Brush(parent, "TraceInk", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 1f, 1 + order);
-            heat = StormFx.Brush(parent, "TraceHeat", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 1f, 2 + order);
-            left = BossSignatureFx.Line(parent, "TraceLeft", BossRushFxBlend.Additive, BossRushFxKit.GainBright, 0.08f, 3 + order);
-            right = BossSignatureFx.Line(parent, "TraceRight", BossRushFxBlend.Additive, BossRushFxKit.GainBright, 0.08f, 3 + order);
-        }
-
-        /// <summary>从 from 沿 dir 铺 run 米。</summary>
-        internal void Lay(StormLord lord, Vector3 from, Vector3 dir, float run)
-        {
-            for (int i = 0; i < N; i++) mid[i] = lord.Floor(from + dir * (run * i / (N - 1)));
-            side = StormFx.Side(dir);
-        }
-
-        /// <summary>grown 是画出来几成；half 是真实判定的半宽；后三个量是墨、颜色、边线各多浓。</summary>
-        internal void Show(float grown, float half, float inkLevel, float heatLevel, float edge, float dt)
-        {
-            Shape(ink, 0f, 0.012f, grown, half * 2f);
-            Shape(heat, 0f, 0.02f, grown * 0.97f, half * 1.5f);
-            Shape(left, half, 0.03f, grown, 0f);
-            Shape(right, -half, 0.03f, grown, 0f);
-            inkNow = Ease(inkNow, inkLevel, dt);
-            heatNow = Ease(heatNow, heatLevel, dt);
-            edgeNow = Ease(edgeNow, edge, dt);
-            Tint();
-        }
-
-        internal void Fade(float dt)
-        {
-            inkNow = Mathf.MoveTowards(inkNow, 0f, dt * 0.9f);
-            heatNow = Mathf.MoveTowards(heatNow, 0f, dt * 1.5f);
-            edgeNow = Mathf.MoveTowards(edgeNow, 0f, dt * 3f);
-            Tint();
-        }
-
-        /// <summary>画在暗场上面（九折的线）。</summary>
-        internal void Lift(int order)
-        {
-            LineRenderer[] all = { ink, heat, left, right };
-            for (int i = 0; i < all.Length; i++) if (all[i] != null) all[i].sortingOrder += order;
-        }
-
-        private static float Ease(float now, float to, float dt) { return Mathf.MoveTowards(now, Mathf.Clamp01(to), dt * (to > now ? 6f : 1.8f)); }
-
-        private void Tint()
-        {
-            ArenaTrialsFx.Tint(ink, BossSignatureFx.Ink, inkNow);
-            ArenaTrialsFx.Tint(heat, Color.Lerp(main, hot, heatNow * heatNow * 0.5f), heatNow);
-            ArenaTrialsFx.Tint(left, Color.Lerp(main, hot, 0.5f), edgeNow);
-            ArenaTrialsFx.Tint(right, Color.Lerp(main, hot, 0.5f), edgeNow);
-        }
-
-        private void Shape(LineRenderer line, float aside, float lift, float grown, float wide)
-        {
-            if (line == null) return;
-            if (line.positionCount != N) line.positionCount = N;
-            // 干笔那张图的笔画高约占整张的四分之一，拉到真实判定宽度
-            if (wide > 0f) line.widthMultiplier = wide * 4.1f;
-            grown = Mathf.Clamp01(grown) * (N - 1);
-            Vector3 off = side * aside + Vector3.up * (ArenaTrialsFx.GroundLift + lift);
-            for (int i = 0; i < N; i++)
-            {
-                float f = grown * i / (N - 1);
-                int k = Mathf.Min(N - 2, (int)f);
-                at[i] = Vector3.Lerp(mid[k], mid[k + 1], f - k) + off;
-            }
-            line.SetPositions(at);
-        }
-    }
-
     /// <summary>整条龙摔在地上那一下，和它倒下时卷上天的那阵风。每次放一场，自己演完自己收。</summary>
     internal sealed class StormLordSplash
     {
@@ -339,7 +264,7 @@ namespace BossRush
                 StormBossStage stage = Open("StormLordGust", at);
                 ParticleSystem mist = StormFx.Puffs(stage.transform, "Mist", new Color(0.6f, 0.68f, 0.72f), 0.5f, 2.1f, 70, 1);
                 ParticleSystem drops = StormFx.Sparks(stage.transform, BossSignatureFx.MoonWhite, 160, 0.6f, 0.06f);
-                BossFxBrushWave.Launch(at, radius, StormLord.Ink.Main, 0.95f);
+                StormLordBurst.Shock(lord, at + Vector3.up * 0.4f, Vector3.up, radius * 1.5f, 0.8f, 0.07f, 0.6f);
                 StormFx.Ring(mist, at, radius * 0.2f, 24, radius * 0.8f, 0.7f, 2.3f, 1.2f);
                 for (int i = 0; i < 70; i++)
                 {
@@ -350,6 +275,63 @@ namespace BossRush
                 stage.Draw = dt => { age += dt; if (age > 1.8f) stage.End(0.3f); };
             }
             catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 风: " + e.Message); }
+        }
+
+        /// <summary>
+        /// 打赢那一刻：它盘旋着往上飞，脚下跟着卷起一根通天的风柱，越收越紧；seconds 秒后一道白光从天上贯下来，
+        /// 风柱炸开，贴地推出去一大圈，水沫像雪一样慢慢落完。只是演出，不伤人。
+        /// </summary>
+        internal void Rise(Vector3 at, float seconds)
+        {
+            try
+            {
+                StormBossStage stage = StormBossStage.Create("StormLordRise", at, lord, lord.Boss, seconds + 6f);
+                stage.Land();
+                Transform root = stage.transform;
+                var pillar = new StormLordVortex(root, lord.Up, 3, 1.4f, 1.9f, 5, StormLordLook.Wind(2f, 1.8f), 0.3f);
+                var bolts = new[] { new StormLordBolt(root, 0.55f, 1.1f, 14), new StormLordBolt(root, 0.2f, 2.2f, 13) };
+                ParticleSystem snow = StormFx.Sparks(root, BossSignatureFx.MoonWhite, 260, 0.1f, 0.02f);
+                ParticleSystem mist = StormFx.Puffs(root, "RiseMist", new Color(0.6f, 0.68f, 0.72f), 0.4f, 2.4f, 40, 2);
+                Light lamp = BossSignatureFx.Lamp(root, at + Vector3.up * 5f, new Color(0.75f, 0.9f, 1f), 26f);
+                float age = 0f, debt = 0f;
+                bool struck = false;
+                stage.Draw = dt =>
+                {
+                    age += dt;
+                    float k = Mathf.Clamp01(age / seconds), after = age - seconds, burst = BossSignatureFx.EaseOut(Mathf.Clamp01(after / 0.7f));
+                    float level = BossSignatureFx.Smooth((age - 0.5f) / 1.6f) * (0.45f + 0.5f * k * k) * (1f - BossSignatureFx.Smooth(after / 0.75f));
+                    pillar.Show(at, Mathf.Lerp(9f, 5.4f, BossSignatureFx.Smooth(k)) + 9f * burst, Mathf.Lerp(1.5f, 15f, k * k) * (1f - 0.55f * burst), level);
+                    if (!struck)
+                    {
+                        // 地上的水沫被卷着往上走
+                        for (debt += dt * 46f * k; debt >= 1f; debt -= 1f)
+                        {
+                            Vector3 d = StormFx.AnyDir(), p = at + d * StormFx.Rnd(4.5f, 8f) + Vector3.up * 0.2f;
+                            BossSignatureFx.Put(snow, p, StormFx.Side(d) * -6f - d * 1.5f + Vector3.up * StormFx.Rnd(5f, 11f), StormFx.Rnd(0.05f, 0.1f), 1f);
+                        }
+                    }
+                    if (!struck && after >= 0f)
+                    {
+                        struck = true;
+                        DragonKingFxShared.Shake(lord.PlayerAt, 1.5f);
+                        lord.Sound.Play(StormCue.Burst, at);
+                        StormLordBurst.Shock(lord, at + Vector3.up * 0.4f, Vector3.up, 24f, 1.1f, 0.09f, 0.8f);
+                        StormLordBurst.Shock(lord, at + Vector3.up * 7f, -(BossSignatureFx.ViewRotation() * Vector3.forward), 13f, 0.7f, 0.1f, 0.5f);
+                        StormFx.Ring(mist, at, 2f, 26, 11f, 0.8f, 3f, 1.6f);
+                        for (int i = 0; i < 150; i++)
+                        {
+                            Vector3 d = StormFx.AnyDir();
+                            BossSignatureFx.Put(snow, at + d * StormFx.Rnd(0f, 11f) + Vector3.up * StormFx.Rnd(3f, 11f), d * StormFx.Rnd(0.2f, 1.6f) + Vector3.down * StormFx.Rnd(0.4f, 1.6f), StormFx.Rnd(0.08f, 0.2f), StormFx.Rnd(1.8f, 3.6f));
+                        }
+                    }
+                    float flash = struck ? Mathf.Clamp01(1.25f - after / 0.42f) : 0f;
+                    bolts[0].Show(at + Vector3.up * 30f, at, flash);
+                    bolts[1].Show(at + Vector3.up * 30f, at, flash * 0.8f);
+                    if (lamp != null) lamp.intensity = 1.6f * level + (struck ? 13f * Mathf.Exp(-after * 4.5f) : 0f);
+                    if (after > 4f) stage.End(0.2f);
+                };
+            }
+            catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 升天: " + e.Message); }
         }
 
         /// <summary>牵着它的那根鸢线：先绷直、发亮，再从颈后断开，抽着弧往天上卷走。</summary>
@@ -367,7 +349,7 @@ namespace BossRush
                 float age = 0f;
                 bool cut = false;
                 Vector3 neck = lord.Body.Joint;
-                BossSignatureFx.Sound(BossRushInkSkin.SfxBellHum, neck);
+                lord.Sound.Play(StormCue.Strain, neck);
                 stage.Draw = dt =>
                 {
                     age += dt;
@@ -375,7 +357,7 @@ namespace BossRush
                     else if (!cut)
                     {
                         cut = true;
-                        BossSignatureFx.Sound(BossRushInkSkin.SfxBellShatter, neck);
+                        lord.Sound.Play(StormCue.Snap, neck);
                         BossRushFxKit.PlayBurst(neck, BossRushFxKit.Sparks(BossSignatureFx.Gold, 34));
                         DragonKingFxShared.Shake(lord.PlayerAt + Vector3.forward * 4f, 0.6f);
                     }
@@ -418,7 +400,7 @@ namespace BossRush
                     float reach = StormFx.Rnd(3.4f, 6.2f) * (Mathf.Abs(dir.x) > 0.5f ? 1.25f : 0.75f);
                     cracks[i] = new BossFxCrack(root, at + dir * 0.6f, at + dir * reach, 0.5f, StormFx.Rnd(0.1f, 0.17f), 9);
                 }
-                StormFx.Thud(at, 8.5f, BossSignatureFx.Gold, 1f);
+                StormLordBurst.Slam(lord, at, 5.5f, 2f);
                 StormFx.Ring(dust, at, 1.6f, 22, 6.5f, 1.1f, 2.4f, 1.3f);
                 StormFx.Ring(dust, at + Vector3.forward * 2.5f, 3.6f, 16, 4f, 1.8f, 2.8f, 1.6f);
                 for (int i = 0; i < 46; i++) BossSignatureFx.Put(chips, at + StormFx.AnyDir() * StormFx.Rnd(0.4f, 2.4f), StormFx.AnyDir() * StormFx.Rnd(3f, 9f) + Vector3.up * StormFx.Rnd(3f, 9f), StormFx.Rnd(0.05f, 0.12f), StormFx.Rnd(0.5f, 1f));

@@ -3,8 +3,8 @@
 数值与几何由执行回归 BestiaryRules 的 StormLordTests 跑；Storm/ 目录的通用规矩（登记清单、只经 BossSignatureStrike 出伤害、
 不 Shader.Find、不直接挪角色）在 StormBossGuard。本守卫只核源码结构，不证明画面与手感。
 
-1. 缺模型就不刷：五件模型加飘带都在 Attach 里取，缺了抛异常；SpawnAsync 收掉那只角色并返回 null，不拿别的 .brcm 顶替。
-2. 十四招一招不少：枚举里每一招都有自己的类；断招只认亮着的那一处、玩家方打的；不亮金光的招都标了断不了；断一次清零那一处的账。
+1. 缺模型就不刷：六件模型、飘带、特效着色器包均在预备阶段取，缺一样就抛异常，不降级；SpawnAsync 收掉那只角色并返回 null，不拿别的 .brcm 顶替。
+2. 十六招一招不少：枚举里每一招都有自己的类；断招只认亮着的那一处、玩家方打的；不亮金光的招都标了断不了；断一次清零那一处的账。
 3. 两个必杀一下倒走 ExecuteShare，只在到了血线、隔够时间放；判定用画圈画线的同一份；掐准翻滚由 BossSignatureStrike 统一放过。
 4. 归还：OnDestroy 退订挨打事件、收招、收场子、收身体；镜头远近、暗场网格、甩下来的大件、纸月亮和三脚架的租约都在 Close 里还。
 5. 官方确认死亡就记当趟击杀，常规退场与死亡同时触发时先处理死亡。变墨影（Ghost）、隐身（Veil）和关受击的招，被打断时都放回来。
@@ -17,9 +17,18 @@
 11. 接缝按 z 那一处的断面量（头上的角伸过颈口，按外框量会接歪）；官方风暴的紫烟开场关喷口、收场开回来；合眼被打断时眼里的光要回来；
     爪子按这一帧的身子收（按上一帧的收，前臂会被拉成长柱子）；
     部署脚本要带上岚君的每一件，缺一件它就刷不出来；飘带不进图标包，按散图读。
+12. 画的就是打的：鸢线割下去那一瞬画的是刚割的那一套；掠顶的身子和尾巴走 StormLordRules 的同一条路程；
+    犁风的沟按趟数开数组；珠子落点的提前量走测试跑的那一份；连招的概率按段走。
+13. 连携（2026-12-24）：哪几招连着放只看 StormLordChain；上一招让出身子以后还在演的那一半（余招）不许再动身子，
+    打断、收场、换关时跟着一起停；缺口冲撞、龙卷截路、雷占帆洞、身子挡雨的判定都走测试跑的那一份。
+14. 天色与声音（2026-12-24）：它在场时光照钉在雨天白昼、再罩一层冷青，走了都还；冷青不带让人失温的那一项。
+    招式的声音只走 StormLordSound（挪到主角跟前放，远处才听得见），每种响动都有落地的声、用到的文件都在；
+    两段配乐登记过、倒下就停；循环声和曲子在 OnDestroy 里收掉。
 """
 
 from pathlib import Path
+import json
+import os
 import re
 import sys
 
@@ -61,33 +70,50 @@ def main():
                 return
 
     lord, arena, shape, host, shell = (read(n) for n in ("StormLord.cs", "StormLordArena.cs", "StormLordBody.cs", "StormLordHost.cs", "StormShell.cs"))
-    rules = read("StormLordRules.cs")
-    moves = " ".join(read("StormLordMoves%s.cs" % n) for n in "ABCD")
+    rules, rig, vfx = read("StormLordRules.cs"), read("StormLordRig.cs"), read("StormLordVfx.cs")
+    moves = " ".join(read("StormLord%s.cs" % n) for n in ("MovesA", "MovesB", "MovesC", "MovesD", "Flood", "Cyclone"))
 
     # 1. 缺模型就不刷
-    need('PartFiles = { "", "", "", "", "" }' in shape or shape.count("PartFiles") >= 3, "1 五件模型的清单不见了")
-    attach = body(shape, "internal static StormLordBody Attach(")
+    need('PartFiles = { "", "", "", "", "", "" }' in shape or shape.count("PartFiles") >= 3, "1 六件模型的清单不见了")
+    attach = body(shape, "internal async UniTask PrepareAsync(")
     need("throw new InvalidOperationException(" in attach, "1 缺飘带要抛异常")
     need("BestiaryBodyAssets.AcquireColliderFile(Folder + PartFiles[i] +" in shape and shape.count("AcquireColliderFile(") == 1 and "AcquireFile(" not in shape,
-         "1 身体只用岚君自己那五件，不拿别的模型顶替")
+         "1 身体只用岚君自己那六件，不拿别的模型顶替")
     spawn = body(host, "internal static async UniTask<StormLord> SpawnAsync(")
+    warm = body(host, "internal static async UniTask WarmAsync(")
+    need("await SpawnAsync(stage, current, true);" in warm, "1 预备与召唤共用装配和归还路径")
+    session = read("../../../Moonwatch/MoonwatchSession.cs")
+    ordered(session, ["warmLord = StormLordHost.CanMeet()", "if (warmLord)", "StormLordHost.WarmAsync(", "task.GetAwaiter().GetResult();", "navigationReady = true;"], "1 仅在能遇到岚君时于读条内完成预备")
+    bell = read("../../NewWeapons/StormArms/StormBell.cs")
+    ordered(body(bell, "private async UniTaskVoid Ring("), ["UniTask.Delay(1600)", "await StormLordHost.WarmAsync(", "await echo;", "if (!CanSummon()) return;", "await StormLordHost.SpawnHereAsync(CanSummon)"], "1 再次摇铃利用回声等待，交接前仍须复核")
+    prepare = body(host, "private static async UniTask PrepareAsync(")
+    ordered(prepare, ["await parts.PrepareAsync(still);", "await StormShell.BorrowAsync(", "if (!still()) throw new OperationCanceledException();", "new StormLordBody(shell.Boss, parts);", "parts = null;", "standby.Body = body;", "body.SetHits(false);", "body.Root.gameObject.SetActive(false);", "body.Prime(at);", "standby.Arena = new StormLordArena(", "shell.Discard();", "parts?.Dispose();"], "1 借壳前备齐资源，未交接的资源由预备任务归还")
+    ordered(spawn, ["if (!Still()) return null;", "if (!standby.Prepared)", "await PrepareAsync(standby, Still);", "if (!Still() || standby == null || !standby.Prepared) return null;", "if (prepareOnly)", "standby = null;", "return null;", "shell.Activate(", "await UniTask.NextFrame();", "if (!Still() || standby == null || !standby.Prepared || CharacterMainControl.Main == null) return null;", "StormLord.Begin(", "shell.ShowHealth();"], "1 预备不唤醒，正式出场分帧并复查原铃和场景")
+    ordered(body(shell, "internal void Activate("), ["Boss.Health.SetInvincible(true);", "Boss.gameObject.SetActive(true);"], "1 唤醒帧不接受伤害")
+    holder = body(host, "class StormLordStandby :")
+    ordered(body(holder, "internal void Clear("), ["Arena?.Close();", "Arena = null;", "Body?.Dispose();", "Body = null;", "Shell?.Discard();", "Shell = null;"], "1 释放未使用的整套预备资源")
+    need(body(holder, "private void OnDestroy()").strip() == "Clear();", "1 场景销毁要释放预备资源")
+    need("await UniTask.NextFrame();" in shape and "if (!current()) throw new OperationCanceledException();" in body(shape, "private static async UniTask Next(")
+         and "parts.Dispose();" in shape and "BestiaryBodyAssets.Release();" in shape, "1 跨帧准备中断时不能遗留租约")
     failed = spawn[spawn.find("catch (Exception e)"):]
-    ordered(failed, ["shell.Discard();", "Debug.LogError(", "return null;", "spawning = false;"], "1 刷不出来要收干净并报错")
+    ordered(failed, ["Debug.LogError(", "return null;", "spawning = false;", "standby.Clear();"], "1 刷不出来要收干净并报错")
     borrow = body(shell, "internal static async UniTask<StormShell> BorrowAsync(")
     ordered(borrow[borrow.rfind("catch {"):], ["shell.Discard();", "throw;"], "1 借角色借到一半出错要自己收干净")
     ordered(body(shell, "internal void Discard()"), ["UnityEngine.Object.Destroy(Boss.gameObject)", "UnityEngine.Object.Destroy(Preset)"], "1 收掉借来的角色和 preset")
     begin = body(lord, "internal static StormLord Begin(")
-    ordered(begin, ["lord.Body = StormLordBody.Attach(boss);", "lord.Arena = new StormLordArena(", "OnHurtEvent.AddListener(lord.Struck);", "lord.listening = true;", "Active = lord;", "Destroy(go); throw;"],
+    ordered(begin, ["lord.Body = standby.Body;", "standby.Body = null;", "lord.Arena = standby.Arena;", "standby.Arena = null;", "lord.Arena.Open(lord);", "OnHurtEvent.AddListener(lord.Struck);", "lord.listening = true;", "standby.Shell = null;", "Active = lord;", "Destroy(go); throw;"],
             "1 先装身体再搭场子，失败整套收掉")
+
+    ordered(body(lord, "private void Update()"), ["if (Time.frameCount == startedFrame) return;", "Body.Step(Time.time, Dt);", "Body.Root.gameObject.SetActive(true);"], "1 首个真实姿态完成后才让模型可见")
 
     # 2. 断招
     struck = body(lord, "private void Struck(DamageInfo info)")
     need("ZombieModeDamageRuntime.IsPlayerSideAttack(from)" in struck, "2 只认玩家方打的")
-    ordered(struck, ["if (Time.time < downUntil)", "return;", "if (spot == null || !Lands(spot.Part, info)) return;", "dealt[i] += BossKillPace.Raw(Boss.Health, info);", "dealt[i] = 0f;", "spot.Shatter();", "Topple();"], "2 断招只认亮着的那一处")
+    ordered(struck, ["if (Time.time < downUntil)", "return;", "if (spot == null || !Lands(spot.Part, info)) return;", "float raw = BossKillPace.Raw(health, info);", "ApplyPartDamage(health, raw, StormLordRules.GlowFactor);", "dealt[i] += raw;", "dealt[i] = 0f;", "spot.Shatter();", "Topple();"], "2 断招只认亮着的那一处")
     lands = body(lord, "private bool Lands(")
     need("info.toDamageReceiver == null || part == StormLordPart.Claw && GlowPaw < 0" in lands and "StormLordRules.Lands(" in lands, "2 爪子的金光灭了就不再攒，判定走测试跑的那一份")
     names = re.findall(r"\b([A-Z]\w+)\b", body(rules, "internal enum StormLordCast"))
-    need(len(names) == 14, "2 招式枚举应有十四招，现在 %d" % len(names))
+    need(len(names) == 16, "2 招式枚举应有十六招，现在 %d" % len(names))
     lit = re.findall(r"case StormLordCast\.(\w+):", body(rules, "internal static StormLordPart PartOf("))
     make = body(lord, "private static StormLordMove Make(")
     for name in names:
@@ -101,6 +127,11 @@ def main():
     need("BossSignatureStrike.Ultimate(Boss, BossSignatureRules.ExecuteShare, from)" in body(lord, "internal bool Execute("), "3 必杀一下倒")
     fight = body(lord, "private IEnumerator Fight()")
     ordered(fight, ["StormLordRules.Ultimate(Life, lastUltimate)", "BossSignatureRules.UltimateReady(ultimate >= 0 && ultimateAt > 0f, true, true, Time.time, ultimateAt)"], "3 到了血线、隔够时间才放必杀")
+    for name, sweep in (("Flood", "WaveContact"), ("Cyclone", "CycloneContact")):
+        move = body(moves, "class StormLord" + name + " :")
+        # 自己建网格的招自己收；只用特效库的，网格由 StormLordPane 跟着物体一起销毁
+        need("StormLordRules." + sweep + "(" in move and "L.Hit(" in move and ("Fx.Closing = ReleaseMeshes;" in move or "new Mesh" not in move and "private void OnDestroy() { if (own != null) Destroy(own); }" in vfx),
+             "3 " + name + " 要衔接扫过判定、护甲伤害和动态网格回收")
     need("StormLordRules.EyeKills(t, PlayerFrom(center))" in body(moves, "class StormLordEye :"), "3 合眼的判定用画月光的同一份")
     need("StormLordRules.NineKills(to.x, to.z, angle[i], offset[i])" in body(moves, "class StormLordNine :"), "3 九折的判定用画线的同一份")
     need(moves.count("L.Execute(") == 2 and moves.count("L.Glare(") == 2, "3 只有两个必杀一下倒，都亮朱砂眼光")
@@ -119,7 +150,7 @@ def main():
     need("ReturnMoon();" in body(arena, "private void TryMoon()"), "4 纸月亮立到一半出错要整套拆掉再来")
     back = body(arena, "private void ReturnLens()")
     need("camera.defaultFOV = homeFov;" in back and "camera.adsFOV = homeAds;" in back, "4 镜头远近还回去")
-    need("for (; leases > 0; leases--) BestiaryBodyAssets.Release();" in body(shape, "internal void Dispose()"), "4 身体的租约全数归还")
+    need("parts.Dispose();" in body(shape, "internal void Dispose()") and "for (; leases > 0; leases--) BestiaryBodyAssets.Release();" in body(shape, "public void Dispose()"), "4 身体的租约全数归还")
     dark = body(arena, "internal sealed class StormLordDark")
     need("RenderPipelineManager.beginCameraRendering += " in dark and "RenderPipelineManager.beginCameraRendering -= " in dark, "4 暗场订阅相机渲染要能退订")
     need("Listen(false);" in body(dark, "internal void Close()"), "4 暗场 Close 里退订相机渲染")
@@ -132,7 +163,7 @@ def main():
         need(token in drop, "5 Drop 缺: " + token)
     update = body(lord, "private void Update()")
     ordered(update, ["catch (Exception e)", "Drop();", "falling = false;", "downUntil = 0f;", "if (dying) Pay();", "Destroy(gameObject);"], "5 出招出错以后还断得了招，收场出错也要补发掉落")
-    need("if (slain || !lost && Boss.Health.IsDead) Die();" in update and "else if (lost) Leave();" in update, "5 没被打死就不见了的，飞走不发掉落")
+    ordered(update, ["if (slain || !lost && Boss.Health.IsDead) Die();", "else if (lost || RoofExpired) Leave();"], "5 先确认击杀，再判定丢失角色或屋檐退场")
     die = body(lord, "private void Die()")
     ordered(die, ["dying = true;", "ConfirmDeath();", "Drop();", "Body.LetGo();"], "5 倒下后确认击杀并关闭受击")
     need("lord.saveSlot = SavesSystem.CurrentSlot;" in begin and "boss.Health.OnDeadEvent.AddListener(lord.OnBossDead);" in begin
@@ -143,7 +174,7 @@ def main():
         need("L.Body.SetHits(true);" in body(body(moves, "class %s :" % name), "protected override void Dropped()"), "5 %s 被打断时把受击放回来" % name)
 
     # 6. 掉落
-    need("boss.dropBoxOnDead = false;" in borrow and "StormLord.Begin(shell.Boss, shell.Preset, stage, Broken, Shower)" in spawn, "6 掉落由收场时落在主角跟前")
+    need("boss.dropBoxOnDead = false;" in borrow and "StormLord.Begin(shell.Boss, shell.Preset, Broken, Shower, standby)" in spawn, "6 掉落由收场时落在主角跟前")
     ascend = body(lord, "private IEnumerator Ascend()")
     need("Pay();" in ascend, "6 收场演到最后要发掉落")
     ordered(body(lord, "private void Pay()"), ["if (paid) return;", "paid = true;", "if (reward != null) reward(this, Floor(PlayerAt"], "6 掉落只发一次，落在主角跟前")
@@ -160,7 +191,7 @@ def main():
     # 8. 量墙、挨打间隔、游龙
     need("if (!t.IsChildOf(Body.Root) && !Arena.Owns(t)) room = Mathf.Min(room, ahead[i].distance);" in body(lord, "internal float Room("), "8 量前面有没有墙要跳过自己的身子和甩下来的大件")
     hit = body(lord, "internal bool Hit(")
-    ordered(hit, ["Time.time < sparedUntil", "BossSignatureStrike.Heavy(Boss, damage, 1f, from)", "sparedUntil = Time.time + StormLordRules.Spare;"], "8 挨一下之后隔一会儿才会再挨一下")
+    ordered(hit, ["Time.time < sparedUntil", "StormLordRules.Pierce(damage, health.MaxHealth, health.BodyArmor, health.ElementFactor(ElementTypes.physics))", "BossSignatureStrike.Heavy(Boss, damage, 1f, from, pierce)", "sparedUntil = Time.time + StormLordRules.Spare;"], "8 挨一下之后隔一会儿才会再挨一下")
     need("Physics." not in read("StormLordMovesA.cs") + read("StormLordMovesC.cs"), "8 甩件、游龙、挂线这些量墙走 L.Room / L.Wall")
     chase = body(moves, "class StormLordChase :")
     need("StormLordRules.ChaseLunges(" in chase and "StormLordRules.ChaseTurns(" in chase, "8 游龙的转弯、扑咬要走测试跑的那一份")
@@ -182,19 +213,113 @@ def main():
     need("BossSignatureStrike.Blocked(" not in moves, "10 挡风挡雨走 L.Wall：自己的身子不替主角挡")
 
     # 11. 新模型的接缝、紫烟、眼里的光
-    need("Radius(mesh[Head], 0f)" in shape and "Mathf.Abs(v[i].z - z) > band" in body(shape, "private static float Radius(") and "bb.center" not in body(shape, "private static Mesh BuildTrunk("), "11 接缝按断面量，不按外框")
+    need("StormLordRig.Radius(Models[Head], 0f)" in shape and "Mathf.Abs(v[i].z - z) > band" in body(rig, "internal static float Radius(") and "bounds.center" not in body(rig, "internal static Mesh BuildTrunk("), "11 接缝按断面量，不按外框")
     need('Safe("smoke", ClearSmoke);' in arena and "jet.enabled = false;" in body(arena, "private void ClearSmoke()") and "jet.enabled = true;" in body(arena, "private void ReturnSmoke()")
          and "ReturnSmoke();" in body(arena, "internal void Close()"), "11 风暴的紫烟开场散、收场还")
-    arm = body(shape, "private void Arm(int side)")
+    arm = body(shape, "private void Arm(int side, float dt)")
     ordered(arm, ["if (ClawTucked[side])", "Spine.Point(4.2f)", "Vector3.ClampMagnitude(ClawAt[side] - chest, TuckReach)", "else if (!ClawPlanted[side])", "Vector3.ClampMagnitude(ClawAt[side] - shoulder, PawReach)", "claw.SetPositionAndRotation("], "11 爪子在这一帧的身子摆好以后才收，前臂不拉长")
-    ordered(body(shape, "internal void Step("), ["Spine.Step(", "Arm(side)"], "11 先摆身子再摆前臂")
+    ordered(body(shape, "internal void Step("), ["Spine.Step(", "Arm(side, dt)"], "11 先摆身子再摆前臂")
     deploy = (ROOT / "tools" / "Deploy-BestiaryBodies.ps1").read_text(encoding="utf-8-sig")
     files = re.search(r"PartFiles = \{([^}]*)\}", shape)
-    names = [n + ".brcm" for n in re.findall(r'"(\w+)"', files.group(1))] + ["ribbon.png"] if files else []
+    names = [n + ".brcm" for n in re.findall(r'"(\w+)"', files.group(1))] + ["ribbon.png", "stormlord_fx", "stormlord_shadow"] if files else []
     listed = re.search(r"(?m)^\s*stormlord\s*=\s*@\(([^)]*)\)", deploy)
-    need(len(names) == 6 and listed and sorted(re.findall(r"'([^']+)'", listed.group(1))) == sorted(names) and deploy.count("foreach ($name in $named[$id])") == 2, "11 部署脚本要带上岚君的每一件")
+    need(len(names) == 9 and listed and sorted(re.findall(r"'([^']+)'", listed.group(1))) == sorted(names) and deploy.count("foreach ($name in $named[$id])") == 2, "11 部署脚本要带上岚君的每一件")
     need('ModSprites.GetUnpacked(Folder + "ribbon.png")' in shape and "ModSprites.Get(" not in shape, "11 飘带散装发布，要用 GetUnpacked 读；用 Get 正式版取不到，岚君刷不出来")
     need(moves.count("L.Body.EyeLight = 1f;") == 2, "11 合眼收尾和被打断时，眼里的光都要回来")
+
+    # 12. 画的就是打的、特效包硬失败
+    paints = body(vfx, "internal static class StormLordPaints")
+    load = body(paints, "internal static void Load()")
+    need("StormLordPaints.Load();" in attach and load.count("throw new InvalidOperationException(") == 5 and "Shader.Find(" not in vfx + rig, "12 特效包缺一样就不刷，不拿别的着色器顶替")
+    need("bundle.Unload(true)" in body(paints, "internal static void ResetStaticCaches()")
+         and "StormLordPaints.ResetStaticCaches();" in clean_source((ROOT / "Bestiary" / "BestiaryRuntimeModule.cs").read_text(encoding="utf-8-sig")), "12 特效包要有人卸")
+    strings = body(moves, "class StormLordStrings :")
+    ordered(body(strings, "protected override void Draw("), ["int now = cutting ? sliced : Mathf.Max(0, pull);", "StormLordRules.StringPair(now, i, out a, out b)"], "12 鸢线割下去画的要是刚割的那一套")
+    passing = body(moves, "class StormLordPass :")
+    need("near + StormLordRules.PassRun(since)" in passing and "StormLordRules.PassSpeed * StormLordRules.PassEase" in passing, "12 掠顶的身子和尾巴走同一条路程，不然尾巴够不着")
+    # 回头看人时颈根和头都有上限，不然第一节对折、头拧到背后，看着就是断开了
+    spine = read("StormLordSpine.cs")
+    need("Vector3.RotateTowards(rear.normalized, Nape.normalized, NapeTurn * Mathf.Deg2Rad, 0f)" in body(spine, "internal void Step(")
+         and "Vector3.RotateTowards(neck, ahead, 82f * Mathf.Deg2Rad, 0f)" in body(lord, "private void Face("), "12 颈根和头的偏转要有上限")
+    need("openAt = new float[Runs]" in body(moves, "class StormLordFurrow :"), "12 犁风的沟按趟数开数组")
+    need("Aim(StormLordRules.PearlLead)" in body(moves, "class StormLordPearl :"), "12 珠子落点的提前量走测试跑的那一份")
+    need("StormLordRules.ComboChance(Phase)" in fight, "12 连招的概率按段走")
+
+    # 13. 连携
+    pick = body(lord, "private int[] Pick()")
+    need("StormLordChain.Fit(" in pick and "StormLordChain.Sets(Phase)" in pick and "StormLordChain.Follows(set, lastMove)" in pick, "13 一组连着放哪几招只看连携表")
+    cast = body(lord, "private IEnumerator Cast(params int[] set)")
+    ordered(cast, ["move.Link(StormLordChain.Handoff(", "!move.Free", "move.Rest = run; echoes.Add(move);", "while (echoes.Count > 0)"], "13 让出身子的招要接着演完，演完才算一组")
+    echo = body(lord, "private void Echoes()")
+    ordered(echo, ["quiet = true;", "echoes[i].Rest.MoveNext()", "finally { quiet = false; }"], "13 演余招时身子的指令要关掉，出错也要放回来")
+    for sig in ("Carry(", "Hover(", "Look(", "Steer(", "Wings(", "Paw(", "Solid("):
+        need(body(lord, "internal void " + sig).strip().startswith("if (quiet) return;"), "13 余招还能动身子: " + sig)
+    need(body(lord, "internal void Barrel(").strip().startswith("if (!quiet && "), "13 余招还能让身子翻个")
+    need("echoes[i].Stop();" in body(lord, "private void StopEchoes()") and "StopEchoes();" in drop and "StopEchoes();" in gone, "13 打断和退场时余招要一起停")
+    flood, cyclone = body(moves, "class StormLordFlood :"), body(moves, "class StormLordCyclone :")
+    need("StormLordChain.RushAim(" in flood and flood.count("StormLordChain.RushFront(") >= 3 and "StormLordRules.Swept(along, across, StormLordChain.RushHalf," in flood, "13 从缺口撞进来的判定和画的道要走测试跑的那一份")
+    need("Aim(StormLordChain.DashLead)" in cyclone and "StormLordChain.DashFront(t)" in cyclone and "StormLordRules.Swept(a, b, StormLordChain.DashHalf," in cyclone, "13 龙卷里截路的判定要走测试跑的那一份")
+    need("StormLordChain.SailAt(along)" in moves and "StormLordChain.RodRight(" in moves and "StormLordChain.Dammed(" in moves, "13 雷占帆洞、身子挡雨要走测试跑的那一份")
+
+    # 14. 天色与声音
+    weather, chill = body(host, "class StormLordWeather :"), body(host, "class StormLordChill :")
+    need("RaidOfficialLighting.HoldDaylight(" in body(weather, "private void Awake()") and "StormLordChill.Open()" in weather, "14 它在场时天色要钉住")
+    left = body(weather, "private void OnDestroy()")
+    need("relight();" in left and "chill.Leave();" in left and "Daylight = false;" in left and "manager.ForceWeather = forced;" in left, "14 它走了天气、光照、冷青都要还")
+    need("volume.priority = 100f;" in chill and "TimeOfDayPost" not in chill and "coldLevel" not in chill, "14 冷青要压过官方头目的光环（99），也不许带失温")
+    need("Destroy(gameObject)" in body(chill, "private void Update()") and "Destroy(look)" in body(chill, "private void OnDestroy()"), "14 冷青散完要自己收走")
+    sound = read("StormLordSound.cs")
+    for path in sorted(STORM.glob("StormLord*.cs")):
+        if path.name != "StormLordSound.cs":
+            need(not re.search(r"BossSignatureFx\.Sound\(|PostCustomSfx|PlaySoundEffect", clean_source(path.read_text(encoding="utf-8-sig"))),
+                 "14 岚君的声音只走 StormLordSound: " + path.name)
+    cues = [c.strip() for c in body(sound, "internal enum StormCue").split(",") if c.strip()]
+    layers = body(sound, "private void Layers(StormCue cue, float t)")
+    need(len(cues) > 30 and cues[0] == "None", "14 响动的清单读不出来")
+    everything = lord + arena + shape + moves + rig + vfx + read("StormLordFx.cs")
+    for cue in cues[1:]:
+        need("case StormCue.%s:" % cue in layers, "14 这种响动没有声: " + cue)
+        need(re.search(r"StormCue\.%s\b" % cue, everything) or "Play(StormCue.%s," % cue in sound, "14 这种响动没有谁会放: " + cue)
+    # 声音文件只在私有仓库，公开仓库的 CI（--source-only）里没有；本机完整模式照查。
+    raw = (STORM / "StormLordSound.cs").read_text(encoding="utf-8-sig")
+    loops = re.findall(r'Loop\("(\w+)"', raw + (STORM / "StormLordCyclone.cs").read_text(encoding="utf-8-sig"))
+    files = set(loops)
+    for name, count in re.findall(r'Own\("(\w+)"(?: \+ Other\(cue, (\d)\))?', raw):
+        files.update([name] if not count else [name + str(i + 1) for i in range(int(count))])
+    need(len(files) >= 28 and len(loops) == 2, "14 声音文件的清单读不出来")
+    tracks = {t["bossKey"]: t["file"] for t in json.loads((ROOT / "Assets/Data/Audio/BgmTracks.json").read_text(encoding="utf-8-sig"))["bossTracks"]}
+    need({"StormLord", "StormLordLoose"} <= set(tracks), "14 两段配乐要登记")
+    if os.environ.get("BOSSRUSH_GUARD_SOURCE_ONLY") != "1":
+        for path in ["Moonwatch/sfx_mw_lord_%s.wav" % f for f in sorted(files)] + [tracks.get(k, "?") for k in ("StormLord", "StormLordLoose")]:
+            need((ROOT / "Assets/Sounds" / path).is_file(), "14 缺声音文件: " + path)
+    need("Sound.Tune(dying || leaving ? null : !snapped ? BossBgmKeys.StormLord : Time.time < looseAt ? null : BossBgmKeys.StormLordLoose);" in lord, "14 断线那一下要静一拍再换曲，倒下就停")
+    need("Sound.Close();" in gone, "14 收场时声音要一起收")
+    closing = body(sound, "internal void Close()")
+    need("Tune(null);" in closing and "Halt(voices[i])" in closing and "BossRushOfficialAudio.TryStopEvent(v.Playing" in body(sound, "private void Halt("), "14 曲子要还掉、循环声要停掉")
+    need("StormLordRules.Hear(far)" in body(sound, "private void Place("), "14 发声点要按距离挪近，不然二十米外听不见")
+    need("Ink(" not in layers and "Game(" not in layers, "14 招式的声全用自己录的那套，不混官方和墨家的")
+    loose_tell = [path.name for path in STORM.glob("*.cs") if re.search(r"Sound\.Play\(StormCue\.Tell(Dive|Crush)\b", clean_source(path.read_text(encoding="utf-8-sig")))]
+    need(not loose_tell, "14 横冲和砸的预告要走 Sound.Tell，按这一招的读秒收尾: %s" % loose_tell)
+    give = body(sound, "private void Yield(float dt)")
+    need("BossBgmCoordinator.Level(tune, want);" in give and "Yield(" in sound.replace("private void Yield(", ""), "14 配乐要给重招让路")
+    need("if (lord.Fighting) want = Mathf.Min(want, 1f - still);" in give and moves.count("L.Arena.Hush(1f);") == 2, "14 两招要命的演着时配乐要断，登场时不能断")
+    need("StormLordSound.Warm();" in body(host, "private static async UniTask PrepareAsync("), "14 声音文件要在它来之前读过一遍，不然头一声晚半拍")
+
+    # 15. 没打赢之前，出击时掠过去的影子：只是影子
+    shade = read("StormLordShadow.cs")
+    call = clean_source((STORM / "StormSurgeCall.cs").read_text(encoding="utf-8-sig"))
+    over = body(call, "private void Overhead(CharacterMainControl player)")
+    ordered(over, ["if (!StormEnvoyRules.ShadowDue(true, StormEnvoyHost.Beaten()))", "noShadow = true;", "Clear();", "return;", "shadow.Tick(player, StormLord.Active == null && !BestiaryRaid.Indoor(), now);"], "15 打赢它就不再来；真的它在场、人在屋里时不来")
+    need("Overhead(player);" in body(call, "internal void Tick(CharacterMainControl player, bool eyeCleared)") and "Clear();" in body(call, "public void Dispose()"), "15 影子每秒问一次，出击结束要收掉")
+    need(not re.search(r"Collider|DamageReceiver|Audio|Banner|NotificationText|StormLordBody\(|CharacterMainControl\.Create", shade), "15 只做影子：不碰人、不出字、不造龙")
+    need(re.findall(r"StormLordSound\.\w+", shade) == ["StormLordSound.Above"] and "StormLordSound.Above(mouth.gameObject, second);" in body(shade, "internal void Fly(") and "Vector3.up * StormLordRules.ShadowHigh" in body(shade, "private static Vector3 Heard("), "15 掠过去时只有云上面那一声低吼，发声点悬在头顶")
+    if os.environ.get("BOSSRUSH_GUARD_SOURCE_ONLY") != "1":
+        for k in (1, 2):
+            need((ROOT / "Assets/Sounds/Moonwatch" / ("sfx_mw_lord_above_%d.wav" % k)).is_file(), "15 缺影子的低吼 %d" % k)
+    load = body(shade, "private void Load()")
+    need(load.count("throw new InvalidOperationException(") == 4 and "Shader.Find(" not in shade, "15 影子的着色器或剪影缺了就不画，不拿别的顶替")
+    need("bundle.Unload(true)" in body(shade, "private void OnDestroy()") and "Destroy(paint)" in body(shade, "private void OnDestroy()"), "15 影子的包和材质要跟着卸")
+    need("if (flying || now < nextAt) return;" in body(shade, "internal void Tick(") and "flying = enabled = pane.enabled = false;" in body(shade, "private void Draw("), "15 没飞过来时不画也不每帧跑")
 
     if errors:
         print("StormLordGuard: FAIL")

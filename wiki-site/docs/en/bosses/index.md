@@ -38,7 +38,7 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 ## After the Storm Surge: Envoys and the Stormlord
 
 - **The Three Storm Envoys** (17,500 HP): Sunken Anchor in Tidegate, Derailed in Last Shift Yard, Longsail in the Sky Islands. After the surge, clear a Storm Eye and one comes. Each drops its own weapon and a keepsake.
-- **The Stormlord** (20,000 HP): a storm dragon over Moonwatch Vale with 14 moves. It comes once you've beaten all three envoys. Drops Moonwatcher, the Moonsquall Set and a Length of Dragon Spine.
+- **The Stormlord** (20,000 HP): a storm dragon over Moonwatch Vale with 16 moves. It comes once you've beaten all three envoys. Drops Moonwatcher, the Moonsquall Set and a Length of Dragon Spine.
 
 ## Hit Too Fast and It Hardens
 

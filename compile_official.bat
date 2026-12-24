@@ -1937,7 +1937,11 @@ echo(Integration\BossSignature\Storm\StormLairMovesC.cs
 echo(Integration\BossSignature\Storm\StormHeadGale.cs
 echo(Integration\BossSignature\Storm\StormChampionBurial.cs
 echo(Integration\BossSignature\Storm\StormLordRules.cs
+echo(Integration\BossSignature\Storm\StormLordChain.cs
+echo(Integration\BossSignature\Storm\StormLordSound.cs
 echo(Integration\BossSignature\Storm\StormLordSpine.cs
+echo(Integration\BossSignature\Storm\StormLordRig.cs
+echo(Integration\BossSignature\Storm\StormLordVfx.cs
 echo(Integration\BossSignature\Storm\StormLordBody.cs
 echo(Integration\BossSignature\Storm\StormLordArena.cs
 echo(Integration\BossSignature\Storm\StormLord.cs
@@ -1946,6 +1950,8 @@ echo(Integration\BossSignature\Storm\StormLordMovesA.cs
 echo(Integration\BossSignature\Storm\StormLordMovesB.cs
 echo(Integration\BossSignature\Storm\StormLordMovesC.cs
 echo(Integration\BossSignature\Storm\StormLordMovesD.cs
+echo(Integration\BossSignature\Storm\StormLordFlood.cs
+echo(Integration\BossSignature\Storm\StormLordCyclone.cs
 echo(Integration\BossSignature\Storm\StormLordHost.cs
 echo(Integration\BossSignature\Storm\StormShell.cs
 echo(Integration\BossSignature\Storm\StormEnvoyRules.cs
@@ -1955,6 +1961,7 @@ echo(Integration\BossSignature\Storm\StormEnvoyAnchor.cs
 echo(Integration\BossSignature\Storm\StormEnvoyDerail.cs
 echo(Integration\BossSignature\Storm\StormEnvoyLongsail.cs
 echo(Integration\BossSignature\Storm\StormEnvoyHost.cs
+echo(Integration\BossSignature\Storm\StormLordShadow.cs
 echo(Integration\BossSignature\Storm\StormSurgeCall.cs
 echo(Bestiary\StormSurge\StormSurgeRuntime.cs
 echo(Bestiary\StormSurge\BestiaryEcologyStormAffix.cs

@@ -98,6 +98,7 @@ namespace BossRush
             new StormArmsPiece
             {
                 TypeId = BossRushItemIds.StormBell, Shape = StormArmsShape.Small, Key = "BossRush_StormBell", Icon = "bestiary_item_storm_bell", Quality = 7, Value = 30000, Weight = 0.6f,
+                Durability = StormBellUsage.FullDurability,
                 NameCN = "召岚铃", NameEN = "Storm Bell",
                 DescCN = "铃舌是一小截龙的骨刺。声音不大，它听得见。\n到望月川，站在露天的地方摇响，岚君会来。只能摇一次。",
                 DescEN = "The clapper is a sliver of dragon spine. It isn't loud, but it carries.\nRing it under open sky in Moonwatch Vale and the Stormlord comes. Good for one ring."

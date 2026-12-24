@@ -16,11 +16,11 @@ namespace BossRush
         private const float Half = 3.3f, Tall = 1.75f;
 
         private readonly CharacterMainControl player;
-        private readonly Projectile bullet;
         private readonly StormArmsShot shot;
         private readonly MonoBehaviour owner;
         private readonly int fired;
         private readonly List<StormArmsTarget> near = new List<StormArmsTarget>(32);
+        private StormArmsProjectileEnd flight;
         private StormBossStage stage;
         private StormMark ground;
         private StormArc upper, lower, iris, ring;
@@ -30,28 +30,46 @@ namespace BossRush
         private Vector3 at, across;
         private Vector3 last;
         private float t, debt;
-        private bool burst, dead;
+        private bool burst, resolved;
 
-        internal bool Done { get { return dead || stage == null && t > 1.2f; } }
+        internal bool Done { get { return resolved && stage == null; } }
 
         internal StormArmsEye(MonoBehaviour owner, CharacterMainControl player, ItemAgent_Gun gun, Projectile bullet, int fired)
         {
             this.owner = owner;
             this.player = player;
-            this.bullet = bullet;
             this.fired = fired;
             shot = StormArmsShot.Of(gun);
             last = bullet.transform.position;
+            flight = StormArmsProjectileEnd.Watch(bullet, AtRelease);
+        }
+
+        private void AtRelease(Transform projectile)
+        {
+            last = projectile.position;
+            flight = null;
+        }
+
+        internal void StopFollowing()
+        {
+            if (flight != null) flight.Forget(AtRelease);
+            flight = null;
         }
 
         /// <summary>子弹还在飞的时候每帧看一眼；停了就在那儿睁眼。</summary>
         internal void Follow(float dt)
         {
-            if (stage != null || dead) return;
+            if (resolved) return;
             t += dt;
-            if (bullet != null && bullet.gameObject.activeSelf && bullet.context.fromWeaponItemID == shot.Weapon && t < 1.2f) { last = bullet.transform.position; return; }
+            if (flight != null)
+            {
+                last = flight.transform.position;
+                if (t < 1.2f) return;
+                StopFollowing();
+            }
+            resolved = true;
             RaycastHit floor;
-            if (!Physics.Raycast(last + Vector3.up * 0.4f, Vector3.down, out floor, 14f, GameplayDataSettings.Layers.groundLayerMask, QueryTriggerInteraction.Ignore)) { dead = true; return; }
+            if (!Physics.Raycast(last + Vector3.up * 0.4f, Vector3.down, out floor, 14f, GameplayDataSettings.Layers.groundLayerMask, QueryTriggerInteraction.Ignore)) return;
             at = floor.point;
             t = 0f;
             Open();

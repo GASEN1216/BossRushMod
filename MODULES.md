@@ -60,6 +60,7 @@
 | `reverse-scale` | 逆鳞 | `Integration/ReverseScale/ReverseScaleBootstrap.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `wedding` | 婚姻 | `Integration/Wedding/WeddingRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `sky-items` | 天空岛物品 | `Integration/SkyIsland/SkyIslandBossGearConfig.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
+| `storm-story` | 岚潮风录与终局任务 | `Integration/StormStory/StormStoryRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |
 | `field-adventures` | 野外趣事：贪吃宝箱、怪件快递与危险试用品 | `Integration/FieldAdventures/ExplorationRuntimeRegistration.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `collectibles` | 收集品与收藏册（开箱额外一格、系列集齐、杰夫引导 590217） | `Integration/Collectibles/CollectiblesRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md`、`Common/UI/AGENTS.md` |
 | `birthday` | 12 月生日活动（每年礼包、随机传送药剂、年礼收集品、活动周的许愿台 / NPC 见闻 / 伙伴蛋糕） | `Integration/Birthday/BirthdayRuntimeModule.cs` | `AGENTS.md`、`Integration/AGENTS.md` |

@@ -305,6 +305,7 @@ namespace BossRush
             StormSurgeVariants.ResetStaticCaches();
             BestiaryFxStormTaint.ResetStaticCaches();
             BestiaryFxAtlas.ResetStaticCaches();
+            StormLordPaints.ResetStaticCaches();
             BestiaryFxShared.ResetStaticCaches();
             BestiaryAbilityFx.ResetFxB2Caches();
             rejectedLevel = null;

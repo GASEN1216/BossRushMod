@@ -11,6 +11,32 @@ using UnityEngine;
 
 namespace BossRush
 {
+    /// <summary>一个池对象只挂一次，停用时把它的最终位置交给这一发的演出。</summary>
+    internal sealed class StormArmsProjectileEnd : MonoBehaviour
+    {
+        private Action<Transform> onRelease;
+
+        internal static StormArmsProjectileEnd Watch(Projectile bullet, Action<Transform> release)
+        {
+            var end = bullet.GetComponent<StormArmsProjectileEnd>();
+            if (end == null) end = bullet.gameObject.AddComponent<StormArmsProjectileEnd>();
+            end.onRelease = release;
+            return end;
+        }
+
+        internal void Forget(Action<Transform> release)
+        {
+            if (onRelease == release) onRelease = null;
+        }
+
+        private void OnDisable()
+        {
+            Action<Transform> release = onRelease;
+            onRelease = null;
+            if (release != null) release(transform);
+        }
+    }
+
     /// <summary>出手那一刻的一发。</summary>
     internal struct StormArmsShot
     {

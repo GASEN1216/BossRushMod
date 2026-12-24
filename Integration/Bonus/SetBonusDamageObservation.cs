@@ -147,8 +147,16 @@ namespace BossRush
         internal static bool TryFindObservationPoint(IList<CodeInstruction> codes,
             out int elementCall, out int sumAt, out string failure)
         {
+            return TryFindObservationPoint(codes, out elementCall, out sumAt, out _, out failure);
+        }
+
+        // 限时减伤与套装观察必须认同一个最低伤害赋值，避免两边各猜一次官方 IL。
+        internal static bool TryFindObservationPoint(IList<CodeInstruction> codes,
+            out int elementCall, out int sumAt, out int minimum, out string failure)
+        {
             elementCall = -1;
             sumAt = -1;
+            minimum = -1;
             failure = "找不到唯一元素抗性调用";
             MethodInfo factorMethod = AccessTools.Method(typeof(Health), nameof(Health.ElementFactor));
             FieldInfo elementField = AccessTools.Field(typeof(ElementFactor), nameof(ElementFactor.elementType));
@@ -191,11 +199,14 @@ namespace BossRush
             if (sumAt < 0) return false;
 
             failure = "元素最低伤害或 finalDamage 赋值结构变化";
-            bool minimumFound = false;
             for (int i = valueStore + 1; i + 1 < sumAt; i++)
             {
                 if (codes[i].opcode == OpCodes.Ldc_R4 && object.Equals(codes[i].operand, 1f)
-                    && LocalIndex(codes[i + 1], true) == damageLocal) minimumFound = true;
+                    && LocalIndex(codes[i + 1], true) == damageLocal)
+                {
+                    if (minimum >= 0) return false;
+                    minimum = i;
+                }
             }
             int totalLocal = LocalIndex(codes[sumAt], false);
             bool finalFound = false;
@@ -204,7 +215,7 @@ namespace BossRush
                 if (LocalIndex(codes[i], false) == totalLocal && codes[i + 1].opcode == OpCodes.Stfld
                     && object.Equals(codes[i + 1].operand, finalField)) finalFound = true;
             }
-            if (!minimumFound || !finalFound) return false;
+            if (minimum < 0 || !finalFound) return false;
             failure = null;
             return true;
         }

@@ -1661,6 +1661,35 @@
       ]
     },
     {
+      "id": "storm-story",
+      "title": "岚潮风录与终局任务",
+      "kind": "content",
+      "paths": [
+        "Integration/StormStory/**/*.cs"
+      ],
+      "entry": "Integration/StormStory/StormStoryRuntimeModule.cs",
+      "state_owner": "StormStoryRuntimeModule / StormStoryPersistence",
+      "public_api": [
+        "StormStoryRuntimeModule.NotifyStormProgress"
+      ],
+      "data": [],
+      "tests": [
+        "tests/StormStoryGuard.py"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/自定义 Boss 系统/岚君与三只岚使.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "bestiary",
+        "utilities"
+      ]
+    },
+    {
       "id": "field-adventures",
       "title": "野外趣事：贪吃宝箱、怪件快递与危险试用品",
       "kind": "content",

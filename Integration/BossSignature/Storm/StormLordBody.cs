@@ -1,18 +1,21 @@
 // ============================================================================
-// StormLordBody.cs - 岚君的身体：把五件模型接成一条 30 米、两对翅膀的龙
+// StormLordBody.cs - 岚君的身体：把六件模型接成一条 30 米、两对翅膀的龙
 // ============================================================================
 // 资源（Assets/Bestiary/Bodies/stormlord/，格式同巢穴主身体 .brcm，每件自带贴图；另加一张飘带贴图）：
 //   head 头（原点在颈口断面中心，朝 +Z，角往后伸过原点）；body 一节直的龙身（顺 Z，两头断面一样，轴线过原点）；tail 尾巴尖（+Z 接身子，轴线过原点）；
-//   wing 右翅（翅根在 x=0，往 +X 展开，后面那对是它缩小）；claw 右前爪（原点在掌心贴地处，指头朝 +Z，前臂朝 −Z）。
+//   wing 右翅（翅根在 x=0，往 +X 展开，后面那对是它缩小）；claw 右前爪（原点在掌心贴地处，指头朝 +Z，前臂朝 −Z）；
+//   limb 一节没有骨刺的龙身，前腿和翅根的筋肉由它变出来；ribbon.png 是尾绸和须的布纹。
 //   缺一件就抛异常，这条龙不刷：不拿别的东西顶替。
-// 装配：四节龙身加尾巴拼成一张蒙皮网格，按离头的距离分给 26 节骨头；粗细按颈口和尾根的断面自动收；
-//   左翅、左爪是右边的镜像；翅膀四节骨，拍起来尖上到得最晚，后面那对比前面那对慢一拍；爪子和身子之间用细一号的龙身当胳膊。
+// 装配：怎么拼、怎么分骨头在 StormLordRig.cs。身上接的每一样东西都是蒙皮，和身子同一刻动，不会各走各的。
+//   左翅、左爪、左腿是右边的镜像；翅膀拍起来尖上到得最晚、膜的后缘再晚一拍，后面那对比前面那对慢；前腿有肩有肘。
+// 镜头之外的力气：头的路线每次换招都接得上（Ease），翅膀往下扇时整条往上一提，收着的爪子被身子带着晃。
 // 不挡人：身子、前翅、后翅各看各的，谁从主角和镜头之间过，谁就换成半透的墨影；地上一直有它的影子。
 // 命中：官方角色藏起来只管血条，整条龙一个官方受击体、挂一串受击球，打哪都算它的血，一下只算一次；贴着地的那几节另有只拦人的实心碰撞。
 // ============================================================================
 
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using Duckov.Utilities;
 using UnityEngine;
 
@@ -21,36 +24,39 @@ namespace BossRush
     internal sealed class StormLordBody : IBestiaryHitBody
     {
         internal const string Folder = "Assets/Bestiary/Bodies/stormlord/";
-        private static readonly string[] PartFiles = { "head", "body", "tail", "wing", "claw" };
-        private const int Head = 0, Trunk = 1, TailPart = 2, Wing = 3, Claw = 4;
-        private const int Segments = 4, Wings = 4, WingBones = 4, RibbonCount = 5, RibbonPoints = 12, FirstRidge = 1, RidgeNodes = 20;
-        private const float TrunkLength = 22.5f, ShoulderAt = 3.8f, TuckReach = 4f, PawReach = 11f, WingSpan = 16f, RibbonLength = 8.5f;
+        private static readonly string[] PartFiles = { "head", "body", "tail", "wing", "claw", "limb" };
+        private const int Head = 0, Trunk = 1, TailPart = 2, Wing = 3, Claw = 4, Limb = 5;
+        private const int Wings = 4, WingBones = StormLordRig.WingBones, SilkCount = 5, FirstRidge = 1, RidgeNodes = 20;
+        private const float TrunkLength = StormLordRig.TrunkLength, ShoulderAt = 4.5f, TuckReach = 4f, PawReach = 9f, WingSpan = StormLordRig.WingSpan;
+        /// <summary>上臂、前臂各多长；够不着时两截一起抻，最多抻到 PawReach。翅根那团筋肉裹住翅骨多长一截。</summary>
+        private const float UpperArm = 2.5f, ForeArm = 2.6f, ArmLength = UpperArm + ForeArm, SleeveLength = 3f, SleeveRoot = 0.9f;
         /// <summary>前后两对翅膀各长在离头几米、用同一张模型的几成大、后面那对慢几拍。</summary>
         private static readonly float[] WingRoots = { 6.2f, 13.6f }, WingScale = { 0.9f, 0.55f }, WingLate = { 0f, 0.19f };
         /// <summary>额头那只竖眼在头的局部坐标里的位置；左右两根须从鼻翼出来；手臂接在右爪的腕上（左爪镜像）。</summary>
         internal static readonly Vector3 EyeLocal = new Vector3(0f, 1.12f, 4.08f);
         private static readonly Vector3 SnoutLocal = new Vector3(0.38f, 0.02f, 4.72f), WristLocal = new Vector3(0.94f, 2.2f, -1.63f), SideEye = new Vector3(0.68f, 0.45f, 3.95f);
-        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), BaseColorId = Shader.PropertyToID("_BaseColor"), AimHoleId = Shader.PropertyToID("OC_AimViewDir"), HoleId = Shader.PropertyToID("ViewRange"), HoleEdgeId = Shader.PropertyToID("ViewFadeRange");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), MainTexId = Shader.PropertyToID("_MainTex"), BaseColorId = Shader.PropertyToID("_BaseColor"), AimHoleId = Shader.PropertyToID("OC_AimViewDir"), HoleId = Shader.PropertyToID("ViewRange"), HoleEdgeId = Shader.PropertyToID("ViewFadeRange");
 
         private readonly CharacterMainControl shell;
         private readonly CharacterShellVisuals shellVisuals;
         private readonly GameObject root;
-        private int leases;
+        private readonly Parts parts;
         internal readonly StormLordSpine Spine = new StormLordSpine();
 
-        private readonly Mesh trunkMesh, leftWingMesh, rightWingMesh, leftClawMesh;
+        private readonly Mesh trunkMesh, headMesh, leftWingMesh, rightWingMesh, leftClawMesh, armMesh, leftArmMesh, sleeveMesh, silkMesh;
         private readonly SkinnedMeshRenderer trunk;
         private readonly Transform[] bones = new Transform[StormLordSpine.Nodes];
-        private readonly Transform head;
-        private readonly Transform[][] wings = new Transform[Wings][];   // 前右、前左、后右、后左
-        private readonly Transform[] claws = new Transform[2], arms = new Transform[2];
+        private readonly Transform head, neck, jaw;
+        private readonly Transform[][] wings = new Transform[Wings][], sleeves = new Transform[Wings][];   // 前右、前左、后右、后左；翅膀前四根是主骨，后四根是膜的后缘
+        private readonly Transform[] claws = new Transform[2];
+        private readonly Transform[][] arms = new Transform[2][];
+        private readonly StormLordSilk[] silks = new StormLordSilk[SilkCount + 2];   // 尾绸五条，右须、左须
+        private readonly Transform[] silkBones;
         private readonly List<Renderer> solid = new List<Renderer>();
         private readonly List<Material> own = new List<Material>();
-        private readonly TrailRenderer[] wakes = new TrailRenderer[4];   // 前翅尖两条，左右眼各一条
+        private readonly TrailRenderer[] wakes = new TrailRenderer[5];   // 前翅尖两条，左右眼各一条
         private readonly SpriteRenderer[] eyes = new SpriteRenderer[3];   // 右眼、左眼、额头那只竖眼
         private float eyeLit;
-        private readonly LineRenderer[] ribbons = new LineRenderer[RibbonCount], whiskers = new LineRenderer[2];
-        private readonly Vector3[][] ribbonAt = new Vector3[RibbonCount][], whiskerAt = new Vector3[2][];
         private readonly float trunkRadius;
         private readonly LineRenderer ghostTrunk, shadeTrunk;
         private readonly LineRenderer[] ghostWings = new LineRenderer[2], shadeWings = new LineRenderer[2];
@@ -93,6 +99,15 @@ namespace BossRush
         internal Func<Vector3, Vector3> Floor;
         private float faded, shade, flap, flashUntil, flashFor, shakeUntil, shakeAmp;
         private Vector3 shakeDir;
+        /// <summary>嘴张几成：0 闭上，1 是模型原来那样大张。出招的一方每帧写想要的，平时自己微微开合着喘气。</summary>
+        internal float Jaw;
+        /// <summary>这一招攒到几成，每帧由招式给；不给就是没在攒。</summary>
+        internal float Charge;
+        private float jawNow, bellow, bellowFor, charged, spark;
+        // 头的路线上突然变速的那一下摊开几分之一秒：换招时不顿
+        private Vector3 ease, easeSpeed, lastJoint, lastPace, nape;
+        private readonly Vector3[] clawSwing = new Vector3[2], clawPace = new Vector3[2];
+        private bool placed;
         private bool hitsOn = true;
 
         internal bool Alive { get { return root != null; } }
@@ -102,67 +117,145 @@ namespace BossRush
         internal Vector3 MouthAt { get { return head.TransformPoint(new Vector3(0f, -0.4f, 4.3f)); } }
         internal Vector3 HeadForward { get { return head.forward; } }
 
-        /// <summary>把龙装到藏起来的那只角色上；缺资源抛异常。</summary>
-        internal static StormLordBody Attach(CharacterMainControl shell)
+        // 先把磁盘读取和蒙皮计算分到不同帧。准备好以后才借角色，避免半装好的龙出现在场景里。
+        internal sealed class Parts : IDisposable
         {
-            Sprite ribbon = ModSprites.GetUnpacked(Folder + "ribbon.png");   // 和模型一起散装发布，不在图标包里；用 Get 的话正式版取不到，整条龙刷不出来
-            if (ribbon == null || ribbon.texture == null) throw new InvalidOperationException("stormlord_ribbon_missing");
-            return new StormLordBody(shell, ribbon.texture);
-        }
+            internal readonly Mesh[] Models = new Mesh[PartFiles.Length];
+            internal readonly Material[] Materials = new Material[PartFiles.Length];
+            internal Mesh Body, Jaw, Right, Left;
+            internal Texture2D Ribbon;
+            internal float Radius;
+            private int leases;
 
-        private StormLordBody(CharacterMainControl shell, Texture2D ribbon)
-        {
-            this.shell = shell;
-            try
+            internal async UniTask PrepareAsync(Func<bool> current)
             {
-                var mesh = new Mesh[PartFiles.Length];
-                var material = new Material[PartFiles.Length];
+                if (!current()) throw new OperationCanceledException();
+                Sprite ribbon = ModSprites.GetUnpacked(Folder + "ribbon.png");
+                if (ribbon == null || ribbon.texture == null) throw new InvalidOperationException("stormlord_ribbon_missing");
+                Ribbon = ribbon.texture;
+                await Next(current);
+                StormLordPaints.Load();
                 for (int i = 0; i < PartFiles.Length; i++)
                 {
+                    await Next(current);
                     GameObject template = BestiaryBodyAssets.AcquireColliderFile(Folder + PartFiles[i] + ".brcm");
                     leases++;
-                    mesh[i] = template.GetComponentInChildren<MeshFilter>(true).sharedMesh;
-                    material[i] = template.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
-                    if (i != Claw) material[i] = Windowed(material[i], own);
+                    Models[i] = template.GetComponentInChildren<MeshFilter>(true).sharedMesh;
+                    Materials[i] = template.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
                 }
+                await Next(current);
+                Radius = StormLordRig.Radius(Models[Trunk], 0f);
+                Body = StormLordRig.BuildTrunk(Models[Trunk], Models[TailPart], StormLordRig.Radius(Models[Head], 0f) / Radius, StormLordRig.Radius(Models[TailPart], Models[TailPart].bounds.max.z) / Radius);
+                Body.UploadMeshData(false);
+                await Next(current);
+                Jaw = StormLordRig.BuildHead(Models[Head]);
+                Jaw.UploadMeshData(false);
+                await Next(current);
+                Right = StormLordRig.BuildWing(Models[Wing], false);
+                Right.UploadMeshData(false);
+                await Next(current);
+                Left = StormLordRig.BuildWing(Models[Wing], true);
+                Left.UploadMeshData(false);
+                await Next(current);
+            }
+
+            private static async UniTask Next(Func<bool> current)
+            {
+                await UniTask.NextFrame();
+                if (!current()) throw new OperationCanceledException();
+            }
+
+            public void Dispose()
+            {
+                if (leases == 0) return;
+                if (Body != null) UnityEngine.Object.Destroy(Body);
+                if (Jaw != null) UnityEngine.Object.Destroy(Jaw);
+                if (Right != null) UnityEngine.Object.Destroy(Right);
+                if (Left != null) UnityEngine.Object.Destroy(Left);
+                for (; leases > 0; leases--) BestiaryBodyAssets.Release();
+            }
+        }
+
+        internal StormLordBody(CharacterMainControl shell, Parts parts)
+        {
+            this.shell = shell;
+            this.parts = parts;
+            try
+            {
+                Mesh[] mesh = parts.Models;
+                Material[] material = parts.Materials;
+                Texture2D ribbon = parts.Ribbon;
+                for (int i = 0; i < material.Length; i++)
+                    if (i != Claw) material[i] = Windowed(material[i], own);
                 shellVisuals = CharacterShellVisuals.Hide(shell);
                 root = new GameObject("BossRush_StormLordBody");
-
-                trunkRadius = Radius(mesh[Trunk], 0f);
-                trunkMesh = BuildTrunk(mesh[Trunk], mesh[TailPart], Radius(mesh[Head], 0f) / trunkRadius, Radius(mesh[TailPart], mesh[TailPart].bounds.max.z) / trunkRadius);
+                trunkRadius = parts.Radius;
+                trunkMesh = parts.Body;
                 for (int i = 0; i < bones.Length; i++) bones[i] = Child(root.transform, "Spine" + i);
                 trunk = Skin(root.transform, "Trunk", trunkMesh, bones, material[Trunk], material[TailPart]);
+                Sheathe(trunk, 0);
 
                 head = Child(root.transform, "Head");
-                Solid(head, mesh[Head], material[Head]);
-                rightWingMesh = BuildWing(mesh[Wing], false);
-                leftWingMesh = BuildWing(mesh[Wing], true);
-                leftClawMesh = Mirror(mesh[Claw]);
+                neck = Child(root.transform, "Neck");
+                jaw = Child(head, "Jaw");
+                headMesh = parts.Jaw;
+                Sheathe(Skin(root.transform, "HeadSkin", headMesh, new[] { head, neck, jaw }, material[Head], null), 1);
+                rightWingMesh = parts.Right;
+                leftWingMesh = parts.Left;
+                leftClawMesh = StormLordRig.Mirror(mesh[Claw]);
+                armMesh = StormLordRig.BuildLimb(mesh[Limb], "BossRush_StormLordArm", ArmLength, 2, UpperArm / ArmLength, ArmShape);
+                leftArmMesh = StormLordRig.Mirror(armMesh);
+                leftArmMesh.boneWeights = armMesh.boneWeights;
+                leftArmMesh.bindposes = armMesh.bindposes;
+                sleeveMesh = StormLordRig.BuildLimb(mesh[Limb], "BossRush_StormLordShoulder", SleeveLength, 1, SleeveRoot / SleeveLength, SleeveShape);
                 for (int w = 0; w < Wings; w++)
                 {
                     int side = w % 2, pair = w / 2;
-                    wings[w] = new Transform[WingBones];
+                    float s = side == 0 ? 1f : -1f;
+                    wings[w] = new Transform[WingBones * 2];
                     for (int b = 0; b < WingBones; b++)
                     {
                         wings[w][b] = Child(b == 0 ? root.transform : wings[w][b - 1], "Wing" + w + b);
-                        if (b > 0) wings[w][b].localPosition = new Vector3((side == 0 ? 1f : -1f) * WingSpan / WingBones, 0f, 0f);
+                        if (b > 0) wings[w][b].localPosition = new Vector3(s * WingSpan / WingBones, 0f, 0f);
+                        wings[w][WingBones + b] = Child(wings[w][b], "Cloth" + w + b);
                     }
                     wings[w][0].localScale = Vector3.one * WingScale[pair];
-                    Skin(root.transform, "Wing" + w, side == 0 ? rightWingMesh : leftWingMesh, wings[w], material[Wing], null);
+                    Skin(root.transform, "WingSkin" + w, side == 0 ? rightWingMesh : leftWingMesh, wings[w], material[Wing], null, SkinQuality.Bone4);
+                    sleeves[w] = new[] { Child(root.transform, "Shoulder" + w), Child(root.transform, "Sleeve" + w) };
+                    Skin(root.transform, "ShoulderSkin" + w, sleeveMesh, sleeves[w], material[Trunk], null);
                 }
                 for (int side = 0; side < 2; side++)
                 {
+                    float s = side == 0 ? 1f : -1f;
                     claws[side] = Child(root.transform, "Claw" + side);
                     Solid(claws[side], side == 0 ? mesh[Claw] : leftClawMesh, material[Claw]);
-                    arms[side] = Child(root.transform, "Arm" + side);
-                    Solid(arms[side], mesh[Trunk], material[Trunk]);
-                    wakes[side] = Wake(wings[side][WingBones - 1], new Vector3((side == 0 ? 1f : -1f) * WingSpan / WingBones, 0f, -0.6f));
-                    wakes[2 + side] = Wake(head, new Vector3((side == 0 ? 1f : -1f) * SideEye.x, SideEye.y, SideEye.z));
+                    arms[side] = new[] { Child(root.transform, "Upper" + side), Child(root.transform, "Fore" + side) };
+                    Skin(root.transform, "ArmSkin" + side, side == 0 ? armMesh : leftArmMesh, arms[side], material[Trunk], null);
+                    wakes[side] = Wake(wings[side][WingBones - 1], new Vector3(s * WingSpan / WingBones, 0f, -0.6f), 1.5f, 0.5f);
+                    wakes[2 + side] = Wake(head, new Vector3(s * SideEye.x, SideEye.y, SideEye.z), 0.34f, 0.4f);
                 }
+                wakes[4] = Wake(bones[StormLordSpine.Nodes - 1], Vector3.zero, 1.9f, 0.55f);
+                // 五条绸从尾尖里长出来，上下左右错开张着；两根须从鼻翼往外、往后飘
+                for (int i = 0; i < SilkCount; i++)
+                {
+                    float k = i - 2f;
+                    silks[i] = new StormLordSilk(14, 11.5f - Mathf.Abs(k) * 1.3f, 0.5f - Mathf.Abs(k) * 0.05f, false, new Vector3(k * 0.035f, -0.2f + (i % 2 == 0 ? 0.13f : -0.13f), 0.75f),
+                        new Vector3(k * 0.2f, i % 2 == 0 ? 0.13f : -0.1f, -1f), i * 1.37f, 0.6f, 70f);
+                }
+                for (int i = 0; i < 2; i++)
+                {
+                    float s = i == 0 ? 1f : -1f;
+                    silks[SilkCount + i] = new StormLordSilk(12, 6.4f, 0.105f, true, new Vector3(SnoutLocal.x * s, SnoutLocal.y, SnoutLocal.z), new Vector3(1.25f * s, 0.3f, -1f), 4f + i * 2.1f, 0.5f, 95f);
+                }
+                silkMesh = StormLordRig.BuildSilks(silks);
+                silkBones = new Transform[silkMesh.bindposes.Length];
+                for (int i = 0; i < silkBones.Length; i++) silkBones[i] = Child(root.transform, "Silk" + i);
+                var silk = new Material(material[TailPart]) { mainTexture = ribbon };
+                if (silk.HasProperty(MainTexId)) silk.SetTexture(MainTexId, ribbon);
+                own.Add(silk);
+                Skin(root.transform, "Silks", silkMesh, silkBones, silk, null);
                 for (int i = 0; i < eyes.Length; i++) eyes[i] = BossSignatureFx.Board(head, "Eye" + i, BossRushFxKit.GetSoftCircleSprite(), BossRushFxBlend.Additive, i == 2 ? BossRushFxKit.GainHot : BossRushFxKit.GainBright);
 
-                for (int i = 0; i < RibbonCount; i++) { ribbons[i] = Ribbon("Ribbon" + i, ribbon, 0.62f - 0.06f * i); ribbonAt[i] = new Vector3[RibbonPoints]; }
-                for (int i = 0; i < 2; i++) { whiskers[i] = Ribbon("Whisker" + i, ribbon, 0.2f); whiskerAt[i] = new Vector3[RibbonPoints]; }
 
                 ghostTrunk = Silhouette("GhostTrunk", LineAlignment.View, 4, 2.6f, false);
                 shadeTrunk = Silhouette("ShadeTrunk", LineAlignment.TransformZ, 1, 3.4f, false);
@@ -193,138 +286,9 @@ namespace BossRush
             }
         }
 
-        // ---------------- 拼网格 ----------------
-
-        /// <summary>z 那一处断面的半径：半宽和轴线以下的深度取平均。轴线以上不量，那里有骨刺和往后伸的角。</summary>
-        private static float Radius(Mesh mesh, float z)
-        {
-            float band = 0.2f, wide = 0.1f, deep = 0.1f;
-            Vector3[] v = mesh.vertices;
-            for (int i = 0; i < v.Length; i++)
-            {
-                if (Mathf.Abs(v[i].z - z) > band) continue;
-                wide = Mathf.Max(wide, Mathf.Abs(v[i].x));
-                deep = Mathf.Max(deep, -v[i].y);
-            }
-            return (wide + deep) * 0.5f;
-        }
-
-        /// <summary>离头 s 米处比那节龙身粗几成：颈口接头、尾根接尾巴，中段最粗。</summary>
-        private static float Girth(float s, float neck, float tail)
-        {
-            if (s < 5.5f) return Mathf.Lerp(neck, 1.06f, Mathf.SmoothStep(0f, 1f, s / 5.5f));   // 胸厚腰细
-            return s < 8f ? 1.06f : Mathf.Lerp(1.06f, tail, Mathf.SmoothStep(0f, 1f, (s - 8f) / (TrunkLength - 8f)));
-        }
-
-        private static Mesh BuildTrunk(Mesh body, Mesh tail, float neck, float end)
-        {
-            neck = Mathf.Clamp(neck, 0.45f, 1.1f);
-            end = Mathf.Clamp(end, 0.3f, 0.95f);
-            Vector3[] bv = body.vertices, bn = body.normals, tv = tail.vertices, tn = tail.normals;
-            Vector2[] bu = body.uv, tu = tail.uv;
-            int[] bi = body.triangles, ti = tail.triangles;
-            int total = bv.Length * Segments + tv.Length;
-            var v = new Vector3[total];
-            var n = new Vector3[total];
-            var u = new Vector2[total];
-            var w = new BoneWeight[total];
-            var trunkIndex = new int[bi.Length * Segments];
-            float run = TrunkLength / Segments;
-            Bounds bb = body.bounds, tb = tail.bounds;
-            for (int s = 0; s < Segments; s++)
-            {
-                int at = s * bv.Length;
-                for (int i = 0; i < bv.Length; i++)
-                {
-                    float from = (s + (bb.max.z - bv[i].z) / bb.size.z) * run, g = Girth(from, neck, end), tuck = Mathf.Clamp01(1f - from / 1.1f);
-                    from -= 0.5f * tuck;   // 最前面一截收细，插进颈口的鳞里，不露断面
-                    g *= 1f - 0.16f * tuck;
-                    v[at + i] = new Vector3(bv[i].x * g, bv[i].y * g, -from);
-                    n[at + i] = bn[i];
-                    u[at + i] = bu[i];
-                    w[at + i] = Weight(from);
-                }
-                for (int i = 0; i < bi.Length; i++) trunkIndex[s * bi.Length + i] = bi[i] + at;
-            }
-            int tailAt = Segments * bv.Length;
-            float tailLong = StormLordSpine.Length - TrunkLength;
-            for (int i = 0; i < tv.Length; i++)
-            {
-                // 尾巴往身子里插进去一小截，接口不露缝
-                float from = TrunkLength - 0.35f + (tb.max.z - tv[i].z) / tb.size.z * (tailLong + 0.35f);
-                v[tailAt + i] = new Vector3(tv[i].x, tv[i].y, -from);
-                n[tailAt + i] = tn[i];
-                u[tailAt + i] = tu[i];
-                w[tailAt + i] = Weight(from);
-            }
-            var tailIndex = new int[ti.Length];
-            for (int i = 0; i < ti.Length; i++) tailIndex[i] = ti[i] + tailAt;
-
-            Mesh mesh = NewMesh("BossRush_StormLordTrunk", total);
-            mesh.vertices = v;
-            mesh.normals = n;
-            mesh.uv = u;
-            mesh.boneWeights = w;
-            var bind = new Matrix4x4[StormLordSpine.Nodes];
-            for (int i = 0; i < bind.Length; i++) bind[i] = Matrix4x4.Translate(new Vector3(0f, 0f, i * StormLordSpine.Spacing));
-            mesh.bindposes = bind;
-            mesh.subMeshCount = 2;
-            mesh.SetTriangles(trunkIndex, 0);
-            mesh.SetTriangles(tailIndex, 1);
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        private static BoneWeight Weight(float from)
-        {
-            float f = Mathf.Clamp(from / StormLordSpine.Spacing, 0f, StormLordSpine.Nodes - 1.001f);
-            int i = (int)f;
-            var w = new BoneWeight { boneIndex0 = i, boneIndex1 = i + 1, weight1 = f - i };
-            w.weight0 = 1f - w.weight1;
-            return w;
-        }
-
-        private static Mesh BuildWing(Mesh source, bool left)
-        {
-            Mesh mesh = left ? Mirror(source) : UnityEngine.Object.Instantiate(source);
-            mesh.name = left ? "BossRush_StormLordWingLeft" : "BossRush_StormLordWingRight";
-            Vector3[] v = mesh.vertices;
-            var w = new BoneWeight[v.Length];
-            float bone = WingSpan / WingBones;
-            for (int i = 0; i < v.Length; i++)
-            {
-                float f = Mathf.Clamp(Mathf.Abs(v[i].x) / bone - 0.5f, 0f, WingBones - 1.001f);
-                int k = (int)f;
-                w[i] = new BoneWeight { boneIndex0 = k, boneIndex1 = Mathf.Min(k + 1, WingBones - 1), weight1 = f - k, weight0 = 1f - (f - k) };
-            }
-            mesh.boneWeights = w;
-            var bind = new Matrix4x4[WingBones];
-            for (int i = 0; i < WingBones; i++) bind[i] = Matrix4x4.Translate(new Vector3((left ? 1f : -1f) * i * bone, 0f, 0f));
-            mesh.bindposes = bind;
-            return mesh;
-        }
-
-        private static Mesh Mirror(Mesh source)
-        {
-            Vector3[] v = source.vertices, n = source.normals;
-            int[] index = source.triangles;
-            for (int i = 0; i < v.Length; i++) { v[i].x = -v[i].x; n[i].x = -n[i].x; }
-            for (int i = 0; i < index.Length; i += 3) { int t = index[i]; index[i] = index[i + 1]; index[i + 1] = t; }
-            Mesh mesh = NewMesh(source.name + "_Left", v.Length);
-            mesh.vertices = v;
-            mesh.normals = n;
-            mesh.uv = source.uv;
-            mesh.triangles = index;
-            mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        private static Mesh NewMesh(string name, int vertices)
-        {
-            var mesh = new Mesh { name = name };
-            if (vertices > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            return mesh;
-        }
+        /// <summary>前腿：肩膀厚、肘细、前臂鼓一下，到腕上收住。翅根：长在肩上粗粗一团，裹到翅骨上收成一圈。</summary>
+        private static readonly AnimationCurve ArmShape = new AnimationCurve(new Keyframe(0f, 0.62f), new Keyframe(0.2f, 0.6f), new Keyframe(0.47f, 0.4f), new Keyframe(0.66f, 0.47f), new Keyframe(1f, 0.38f));
+        private static readonly AnimationCurve SleeveShape = new AnimationCurve(new Keyframe(0f, 0.86f), new Keyframe(0.3f, 0.8f), new Keyframe(0.62f, 0.56f), new Keyframe(0.88f, 0.44f), new Keyframe(1f, 0.17f));
 
         // ---------------- 挂东西 ----------------
 
@@ -339,7 +303,7 @@ namespace BossRush
         internal MeshRenderer Silhouette(Transform parent, int part, int order)
         {
             GameObject go = Child(parent, "Silhouette" + part).gameObject;
-            go.AddComponent<MeshFilter>().sharedMesh = part == 0 ? rightWingMesh : part == 1 ? leftWingMesh : head.GetComponent<MeshFilter>().sharedMesh;
+            go.AddComponent<MeshFilter>().sharedMesh = part == 0 ? rightWingMesh : part == 1 ? leftWingMesh : headMesh;
             MeshRenderer r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = BossRushFxMaterials.Get(BossRushFxBlend.Alpha, Texture2D.whiteTexture);
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -383,18 +347,48 @@ namespace BossRush
             solid.Add(r);
         }
 
-        private SkinnedMeshRenderer Skin(Transform parent, string name, Mesh mesh, Transform[] rig, Material a, Material b)
+        private SkinnedMeshRenderer Skin(Transform parent, string name, Mesh mesh, Transform[] rig, Material a, Material b, SkinQuality quality = SkinQuality.Bone2)
         {
             SkinnedMeshRenderer r = Child(parent, name).gameObject.AddComponent<SkinnedMeshRenderer>();
             r.bones = rig;
             r.rootBone = rig[0];
             r.sharedMesh = mesh;
             r.sharedMaterials = b != null ? new[] { a, b } : new[] { a };
-            r.quality = SkinQuality.Bone2;
+            r.quality = quality;
             r.updateWhenOffscreen = false;
             r.localBounds = new Bounds(Vector3.zero, Vector3.one * 90f);   // 身子盘来盘去，包围盒给足，不逐帧重算
             solid.Add(r);
             return r;
+        }
+
+        private readonly SkinnedMeshRenderer[] glow = new SkinnedMeshRenderer[2];
+        private MaterialPropertyBlock sheen;
+
+        /// <summary>最后一个子网格画罩在外头的那层光。</summary>
+        private void Sheathe(SkinnedMeshRenderer r, int slot)
+        {
+            Material[] now = r.sharedMaterials, more = new Material[now.Length + 1];
+            now.CopyTo(more, 0);
+            more[now.Length] = StormLordPaints.Of(StormLordPaint.Skin);
+            r.sharedMaterials = more;
+            glow[slot] = r;
+        }
+
+        /// <summary>轮廓上一道月光；蓄力时一股电从尾巴往头跑，到头就是出手，出手那一下整条亮一瞬。</summary>
+        private void Sheen(float now, float dt)
+        {
+            if (Charge <= 0f && charged > 0.72f) spark = 1f;
+            charged = Charge > 0f ? Mathf.Clamp01(Charge) : 0f;
+            Charge = 0f;
+            spark = Mathf.MoveTowards(spark, 0f, dt * 2.6f);
+            float lit = Mathf.Clamp01(charged * 5f);
+            if (sheen == null) sheen = new MaterialPropertyBlock();
+            sheen.SetVector(StormLordPaints.MainId, new Color(0.34f, 0.58f, 0.7f));
+            sheen.SetVector(StormLordPaints.HotId, new Color(0.8f, 0.95f, 1f) * 2.2f);
+            sheen.SetVector(StormLordPaints.MixId, new Vector4(0.3f + 0.08f * lit, 0.4f * spark * spark, 0.45f * lit, 0.42f * lit));
+            sheen.SetVector(StormLordPaints.FrontId, new Vector4(1.06f - 1.12f * charged, 0.11f, 0.93f, 0.4f * Mathf.Max(0f, Mathf.Sin(now * 31f)) * lit));
+            sheen.SetFloat(StormLordPaints.LevelId, 1f);
+            for (int i = 0; i < glow.Length; i++) if (glow[i] != null) glow[i].SetPropertyBlock(sheen, glow[i].sharedMesh.subMeshCount - 1);
         }
 
         private DamageReceiver Hit()
@@ -438,39 +432,12 @@ namespace BossRush
             throw new InvalidOperationException("stormlord_wall_layer_missing");
         }
 
-        private LineRenderer Ribbon(string name, Texture2D texture, float width)
-        {
-            LineRenderer line = Child(root.transform, name).gameObject.AddComponent<LineRenderer>();
-            line.sharedMaterial = BossRushFxKit.GetMaterial(BossRushFxBlend.Alpha, texture, 1f);
-            line.useWorldSpace = true;
-            line.alignment = LineAlignment.View;
-            line.textureMode = LineTextureMode.Stretch;
-            line.positionCount = RibbonPoints;
-            line.numCornerVertices = 3;
-            line.widthMultiplier = width;
-            line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(0.35f, 1f), new Keyframe(1f, 0.55f));
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            solid.Add(line);
-            return line;
-        }
-
         /// <summary>飞快了翅膀尖上拖两道白线。</summary>
-        private static TrailRenderer Wake(Transform on, Vector3 tip)
+        private static TrailRenderer Wake(Transform on, Vector3 tip, float wide, float seconds)
         {
-            Transform t = Child(on, "Wake");
-            t.localPosition = tip;
-            TrailRenderer trail = t.gameObject.AddComponent<TrailRenderer>();
-            trail.sharedMaterial = BossRushFxKit.GetShapeMaterial(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainSoft);
-            trail.time = 0.55f;
-            trail.minVertexDistance = 0.35f;
-            trail.widthCurve = new AnimationCurve(new Keyframe(0f, 0.16f), new Keyframe(1f, 0.02f));
-            trail.startColor = BossSignatureFx.A(BossSignatureFx.MoonWhite, 0.5f);
-            trail.endColor = BossSignatureFx.A(BossSignatureFx.MoonWhite, 0f);
-            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            trail.receiveShadows = false;
-            trail.emitting = false;
-            return trail;
+            StormLordLook look = StormLordLook.Wind(1.8f, 0.6f);
+            look.Cover = 0.25f;
+            return StormLordTrail.Open(on, tip, wide, seconds, look, 6);
         }
 
         private LineRenderer Silhouette(string name, LineAlignment alignment, int order, float width, bool wing)
@@ -487,15 +454,48 @@ namespace BossRush
 
         // ---------------- 每帧 ----------------
 
+        // 初次求解所有骨骼、尾绸、材质参数，包含 Mono 第一次执行各分支的代价。此时根节点未激活。
+        // Place 会重铺脊线和尾绸；这里再还原不随传送清零的动作相位，正式入场仍从原来的第一拍开始。
+        internal void Prime(Vector3 at)
+        {
+            // 躯干、头和双翼在各自构建帧上传。这里只交剩余的小网格，保留可读数据和原始蒙皮。
+            armMesh.UploadMeshData(false);
+            leftArmMesh.UploadMeshData(false);
+            sleeveMesh.UploadMeshData(false);
+            leftClawMesh.UploadMeshData(false);
+            silkMesh.UploadMeshData(false);
+            Place(at, Vector3.forward);
+            Step(0f, 1f / 60f);
+            Fix(at);
+            jawNow = flap = eyeLit = shade = 0f;
+            for (int side = 0; side < 2; side++)
+            {
+                clawAnchor[side] = clawPaceWas[side] = Vector3.zero;
+                ClawPitch[side] = ClawYaw[side] = 0f;
+            }
+        }
+
         internal void Step(float now, float dt)
         {
             if (root == null) return;
             Vector3 shake = now < shakeUntil ? shakeDir * (Mathf.Sin(now * 70f) * shakeAmp * (shakeUntil - now) * 5f) : Vector3.zero;
-            Spine.Step(Joint + shake, Speed, now, dt);
+            Vector3 joint = Joint + shake + Ease(dt);
+            // 往下扇的那一下把前半身托起来
+            Spine.Heave = Mathf.Sin((flap - 0.36f) * Mathf.PI * 2f) * 0.0085f * FlapSize * Mathf.Clamp01(1f - Speed / 16f);
+            joint += Vector3.up * Spine.Heave;
+            Vector3 behind = HeadTurn * Vector3.back;
+            nape = nape.sqrMagnitude < 0.5f ? behind : Vector3.Slerp(nape, behind, 1f - Mathf.Exp(-13f * dt));   // 猛一回头，脖子晚一点点才跟过来
+            Spine.Nape = nape;
+            Spine.Step(joint, Speed, now, dt);
             for (int i = 0; i < bones.Length; i++) bones[i].SetPositionAndRotation(Spine.At[i], Spine.Turn[i]);
-            head.SetPositionAndRotation(Joint + shake, HeadTurn);
-            Flap(dt);
-            for (int side = 0; side < 2; side++) Arm(side);
+            head.SetPositionAndRotation(joint, HeadTurn);
+            neck.SetPositionAndRotation(joint, Spine.Turn[0]);
+            jawNow = Mathf.MoveTowards(jawNow, Mathf.Clamp(Mathf.Max(Mathf.Max(Jaw, Bellowing(dt)), 0.07f + 0.05f * Mathf.Sin(now * 2.1f)), 0f, 1.25f), dt * 6.5f);
+            Jaw = 0f;
+            jaw.localPosition = StormLordRig.JawPivot;
+            jaw.localRotation = Quaternion.Euler((jawNow - 1f) * StormLordRig.JawClose, 0f, 0f);
+            Flap(now, dt);
+            for (int side = 0; side < 2; side++) Arm(side, dt);
             for (int i = 0; i < RidgeNodes; i++)
             {
                 float s = (FirstRidge + i) * StormLordSpine.Spacing;
@@ -503,32 +503,78 @@ namespace BossRush
             }
             for (int i = 0; i < HeadBalls; i++) ballAt[i] = head.TransformPoint(new Vector3(0f, 0.35f, 1.1f + 1.25f * i));
             for (int side = 0; side < 2; side++) ballAt[HeadBalls + side] = claws[side].TransformPoint(new Vector3(0f, 0.6f, -0.2f));
-            Trail(dt, now);
+            Trail(now, dt);
             Paint(now, dt);
             Vector3 host = HeadAt;
             if (shell != null) shell.transform.position = host + Vector3.down * 0.9f;   // 倒下以后官方会收走那只角色，龙还在演收场
         }
 
-        private void Flap(float dt)
+        /// <summary>吼一声：嘴张到最大，颤着，再慢慢合上。</summary>
+        internal void Bellow(float seconds) { bellow = bellowFor = seconds; }
+
+        private float Bellowing(float dt)
+        {
+            if (bellow <= 0f) return 0f;
+            bellow -= dt;
+            return Mathf.Clamp01(bellow / bellowFor * 2.2f) * (1.08f + 0.06f * Mathf.Sin(bellow * 47f));
+        }
+
+        /// <summary>
+        /// 头的路线上每次突然变速，把差的那点速度记下来，几分之一秒里慢慢还掉：看着是连着飞的。差得最远也就二三十厘米，不影响打没打中。
+        /// </summary>
+        private Vector3 Ease(float dt)
+        {
+            Vector3 now = (Joint - lastJoint) / dt;
+            lastJoint = Joint;
+            if (!placed) { placed = true; lastPace = now; ease = easeSpeed = Vector3.zero; return ease; }
+            Vector3 jump = now - lastPace;
+            lastPace = now;
+            float allowed = 90f * dt + 0.4f;   // 正常拐弯加速不动它
+            if (jump.sqrMagnitude > allowed * allowed) easeSpeed -= jump * (1f - allowed / jump.magnitude);
+            const float w = 13f;
+            Vector3 pull = (easeSpeed + ease * w) * dt;
+            float fade = Mathf.Exp(-w * dt);
+            Vector3 next = (ease + pull) * fade;
+            easeSpeed = (easeSpeed - pull * w) * fade;
+            ease = Vector3.ClampMagnitude(next, 0.9f);
+            return ease;
+        }
+
+        /// <summary>扇一下：往下快、往上慢。</summary>
+        private static float Beat(float turns) { float a = turns * Mathf.PI * 2f; return Mathf.Sin(a - 0.38f * Mathf.Sin(a)); }
+
+        private void Flap(float now, float dt)
         {
             flap += dt * FlapRate;
-            float open = Mathf.Clamp01(WingOpen), upright = Mathf.Clamp01(WingPitch / 60f);
+            float open = Mathf.Clamp01(WingOpen), upright = Mathf.Clamp01(WingPitch / 60f), live = 1f - upright, rush = Mathf.Clamp01(Speed / 22f);
             for (int w = 0; w < Wings; w++)
             {
                 int pair = w / 2;
-                float s = w % 2 == 0 ? 1f : -1f, phase = flap - WingLate[pair];
+                float s = w % 2 == 0 ? 1f : -1f, phase = flap - WingLate[pair], size = WingScale[pair];
                 Vector3 at = Spine.Point(WingRoots[pair]);
                 Quaternion turn = Spine.Facing(WingRoots[pair]);
-                float beat = Mathf.Sin(phase * Mathf.PI * 2f) * FlapSize * (1f - upright);
+                float beat = Beat(phase) * FlapSize * live;
                 // 收着的时候往上拢、往后掠；张开了微微上翘，冲起来整张往后收成一把刀
                 float lift = Mathf.Lerp(58f, 9f, open) * (1f - 0.7f * upright) + beat, sweep = Mathf.Lerp(38f, 12f, open) + WingSweep;
-                wings[w][0].SetPositionAndRotation(at + turn * new Vector3(s * trunkRadius * 0.55f, trunkRadius * 0.45f, 0f),
-                    turn * Quaternion.Euler(0f, s * sweep, s * lift) * Quaternion.Euler(WingPitch, 0f, 0f));
+                Vector3 shoulder = at + turn * new Vector3(s * trunkRadius * 0.62f, trunkRadius * 0.5f, 0f);
+                Quaternion spread = turn * Quaternion.Euler(0f, s * sweep, s * lift);
+                wings[w][0].SetPositionAndRotation(shoulder, spread * Quaternion.Euler(WingPitch, 0f, 0f));
                 for (int b = 1; b < WingBones; b++)
                 {
-                    float late = Mathf.Sin((phase - b * 0.11f) * Mathf.PI * 2f) * FlapSize * 0.8f * (1f - upright);
+                    float late = Beat(phase - b * 0.1f) * FlapSize * 0.8f * live;
                     wings[w][b].localRotation = Quaternion.Euler(0f, s * (Mathf.Lerp(20f, 5f, open) + WingSweep * 0.16f), s * (Mathf.Lerp(-34f, -4f, open) + late));
                 }
+                // 膜兜着风：往下扇时后缘往上鼓，往上抬时垂下来；冲得快了整张抖
+                for (int b = 0; b < WingBones; b++)
+                {
+                    float push = (Beat(phase - b * 0.1f - 0.06f) - Beat(phase - b * 0.1f + 0.06f)) * FlapSize * 1.15f * live;
+                    wings[w][WingBones + b].localRotation = Quaternion.Euler(push + Mathf.Sin(now * 17f + b * 1.9f + w * 2.3f) * 2.6f * rush, 0f, 0f);
+                }
+                // 筋肉：根埋在肋下，梢裹着翅骨
+                Quaternion bone = spread * Quaternion.Euler(0f, s * 90f, 0f), inner = turn * Quaternion.Euler(0f, s * (sweep * 0.5f + 90f), 0f) * Quaternion.Euler(-lift * 0.4f, 0f, 0f);
+                sleeves[w][0].SetPositionAndRotation(shoulder - inner * Vector3.forward * (SleeveRoot * size), inner);
+                sleeves[w][1].SetPositionAndRotation(shoulder + spread * Vector3.forward * (0.22f * size), bone);
+                sleeves[w][0].localScale = sleeves[w][1].localScale = Vector3.one * size;
             }
             bool fast = Speed > 13f && !Veil;
             for (int i = 0; i < wakes.Length; i++) if (wakes[i] != null && wakes[i].emitting != fast) wakes[i].emitting = fast;
@@ -538,65 +584,88 @@ namespace BossRush
         internal void Place(Vector3 joint, Vector3 heading)
         {
             Joint = joint;
+            lastJoint = joint;
+            placed = false;
+            nape = Vector3.zero;
             Spine.Lay(joint, -heading);
-            for (int i = 0; i < 2; i++) { ClawAt[i] = joint; whiskerAt[i][0] = Vector3.zero; }
+            for (int i = 0; i < 2; i++) { ClawAt[i] = joint; clawSwing[i] = clawPace[i] = Vector3.zero; }
             for (int i = 0; i < wakes.Length; i++) if (wakes[i] != null) wakes[i].Clear();
-            for (int i = 0; i < RibbonCount; i++) ribbonAt[i][0] = Vector3.zero;
+            for (int i = 0; i < silks.Length; i++) silks[i].Reset();
         }
 
-        private void Arm(int side)
+        private const float SweptAt = 11.4f;
+        private static float Smoothly(float speed) { return Mathf.SmoothStep(0f, 1f, (speed - 4.5f) / 6f); }
+
+        private void Arm(int side, float dt)
         {
-            Transform claw = claws[side], arm = arms[side];
-            Vector3 shoulder = Spine.Point(ShoulderAt) + Spine.Facing(ShoulderAt) * new Vector3((side == 0 ? 1f : -1f) * trunkRadius * 0.6f, -trunkRadius * 0.4f, 0f);
+            Transform claw = claws[side];
+            float s = side == 0 ? 1f : -1f;
+            float rush = Smoothly(Speed);
+            Quaternion body = Spine.Facing(ShoulderAt);
+            Vector3 shoulder = Spine.Point(ShoulderAt) + body * new Vector3(s * trunkRadius * 0.62f, -trunkRadius * 0.38f, 0f);
             if (ClawTucked[side])
             {
                 // 冲得快时身子一帧能走好几米：按上一帧的胸口收，前臂会被拉成一根长柱子
+                // 冲起来时两只手顺着肋条往后收，几乎伸直；收在胸口的话，肘子会支出去一个方框
                 Quaternion at = Spine.Facing(4.2f);
-                Vector3 chest = Spine.Point(4.2f) + at * new Vector3(side == 0 ? 1.4f : -1.4f, -1.9f, 0.6f);
+                Vector3 chest = Vector3.Lerp(Spine.Point(4.2f) + at * new Vector3(s * 1.5f, -2.9f, 1.3f), Spine.Point(SweptAt) + Spine.Facing(SweptAt) * new Vector3(s * 0.75f, -1.75f, 0f), rush);
+                at = Quaternion.Slerp(at, Spine.Facing(SweptAt), rush);
+                chest += Swing(side, chest, dt);
                 ClawAt[side] = chest + Vector3.ClampMagnitude(ClawAt[side] - chest, TuckReach) * ClawOut[side];
-                ClawYaw[side] = Mathf.LerpAngle(at.eulerAngles.y, ClawYaw[side], ClawOut[side]);
-                ClawPitch[side] = Mathf.LerpAngle(40f, ClawPitch[side], ClawOut[side]);
+                ClawYaw[side] = Mathf.LerpAngle(at.eulerAngles.y + s * 14f * (1f - rush), ClawYaw[side], ClawOut[side]);
+                ClawPitch[side] = Mathf.LerpAngle(Mathf.Lerp(34f, 118f, rush), ClawPitch[side], ClawOut[side]);
             }
             else if (!ClawPlanted[side]) ClawAt[side] = shoulder + Vector3.ClampMagnitude(ClawAt[side] - shoulder, PawReach);   // 身子还没飞到，举着的爪子不先到
             claw.SetPositionAndRotation(ClawAt[side], Quaternion.Euler(ClawPitch[side], ClawYaw[side], 0f));
-            Vector3 wrist = claw.TransformPoint(new Vector3(side == 0 ? WristLocal.x : -WristLocal.x, WristLocal.y, WristLocal.z));
+            Vector3 wrist = claw.TransformPoint(new Vector3(WristLocal.x * s, WristLocal.y, WristLocal.z));
             Vector3 along = wrist - shoulder;
             float reach = along.magnitude;
             if (reach < 0.2f) return;
-            arm.SetPositionAndRotation((wrist + shoulder) * 0.5f, Quaternion.LookRotation(along / reach, Vector3.up));
-            arm.localScale = new Vector3(0.36f, 0.36f, reach / 6f);   // 比肘头细一圈、不探出去：两头的断面都埋在里面
+            along /= reach;
+            // 两截胳膊：够得着就弯着肘，肘朝外朝后；够不着两截一起抻
+            float stretch = Mathf.Max(1f, reach / (ArmLength * 0.97f)), upper = UpperArm * stretch, fore = ForeArm * stretch;
+            float bend = Mathf.Clamp((reach * reach + upper * upper - fore * fore) / (2f * reach), 0f, upper);
+            Vector3 pole = Vector3.ProjectOnPlane(body * Vector3.Lerp(new Vector3(s * 0.9f, 0.45f, -0.75f), Vector3.Lerp(new Vector3(s * 0.5f, -0.35f, -0.8f), new Vector3(s * 0.55f, -0.8f, 0f), rush), ClawTucked[side] ? 1f - ClawOut[side] : 0f), along);
+            pole = pole.sqrMagnitude > 1e-4f ? pole.normalized : body * Vector3.up;
+            Vector3 elbow = shoulder + along * bend + pole * Mathf.Sqrt(Mathf.Max(0f, upper * upper - bend * bend));
+            // 腿肚朝里：没有鳞的那一面对着身子
+            arms[side][0].SetPositionAndRotation(shoulder, Quaternion.LookRotation(elbow - shoulder, pole));
+            arms[side][1].SetPositionAndRotation(elbow, Quaternion.LookRotation(wrist - elbow, pole));
+            float slim = 1f / Mathf.Sqrt(stretch);
+            arms[side][0].localScale = arms[side][1].localScale = new Vector3(slim, slim, stretch);
         }
 
-        private void Trail(float dt, float now)
+        /// <summary>收着的爪子不是焊在胸口的：身子一冲一停，它晚一点才跟上。</summary>
+        private Vector3 Swing(int side, Vector3 chest, float dt)
         {
-            Vector3 tip = Spine.TailTip, back = Spine.Turn[StormLordSpine.Nodes - 1] * Vector3.back, side = Spine.Turn[StormLordSpine.Nodes - 1] * Vector3.right;
-            for (int i = 0; i < RibbonCount; i++)
-                Sag(ribbons[i], ribbonAt[i], tip + side * ((i - 2) * 0.22f), (back + side * ((i - 2) * 0.16f)).normalized, RibbonLength - i * 0.7f, now + i * 0.9f, dt, 0.5f);
-            for (int i = 0; i < 2; i++)
-            {
-                float s = i == 0 ? 1f : -1f;
-                Vector3 from = head.TransformPoint(new Vector3(SnoutLocal.x * s, SnoutLocal.y, SnoutLocal.z));
-                Sag(whiskers[i], whiskerAt[i], from, (head.right * s * 0.9f - head.forward + Vector3.up * 0.25f).normalized, 4.4f, now + i * 1.7f, dt, 0.35f);
-            }
+            Vector3 pace = (chest - clawAnchor[side]) / dt, push = Vector3.ClampMagnitude(clawPaceWas[side] - pace, 14f);
+            clawAnchor[side] = chest;
+            clawPaceWas[side] = pace;
+            const float w = 9f;
+            clawPace[side] += push * 0.55f;
+            Vector3 pull = (clawPace[side] + clawSwing[side] * w) * dt;
+            float fade = Mathf.Exp(-w * dt);
+            Vector3 next = (clawSwing[side] + pull) * fade;
+            clawPace[side] = (clawPace[side] - pull * w) * fade;
+            return clawSwing[side] = Vector3.ClampMagnitude(next, 0.8f);
         }
 
-        /// <summary>一条飘着的带子：根上跟得紧，梢上过好一会儿才到。</summary>
-        private static void Sag(LineRenderer line, Vector3[] p, Vector3 from, Vector3 back, float length, float phase, float dt, float wave)
+        private readonly Vector3[] clawAnchor = new Vector3[2], clawPaceWas = new Vector3[2];
+
+        private void Trail(float now, float dt)
         {
-            if (line == null) return;
-            bool fresh = p[0].sqrMagnitude < 1e-6f || (p[0] - from).sqrMagnitude > 900f;
-            float step = length / (RibbonPoints - 1);
-            p[0] = from;
-            Vector3 across = new Vector3(-back.z, 0.6f, back.x);
-            for (int i = 1; i < RibbonPoints; i++)
+            Vector3 tip = Spine.TailTip;
+            Quaternion tail = Spine.Turn[StormLordSpine.Nodes - 1];
+            int bone = 0;
+            for (int i = 0; i < silks.Length; i++)
             {
-                float far = i / (float)(RibbonPoints - 1);
-                Vector3 want = p[i - 1] + back * step + across * (Mathf.Sin(phase * 2.6f - i * 0.75f) * wave * step * far) + Vector3.down * (0.12f * step * far);
-                p[i] = fresh ? want : Vector3.Lerp(p[i], want, 1f - Mathf.Exp(-Mathf.Lerp(16f, 3.4f, far) * dt));
-                Vector3 d = p[i] - p[i - 1];
-                p[i] = p[i - 1] + (d.sqrMagnitude > 1e-6f ? d.normalized : back) * step;
+                StormLordSilk silk = silks[i];
+                bool whisker = i >= SilkCount;
+                Quaternion frame = whisker ? HeadTurn : tail;
+                silk.Move(whisker ? head.TransformPoint(silk.Root) : tip + frame * silk.Root, frame, now, dt);
+                silk.Pose(silkBones, bone, frame * Vector3.up, now);
+                bone += silk.Points;
             }
-            line.SetPositions(p);
         }
 
         // ---------------- 观感 ----------------
@@ -619,17 +688,18 @@ namespace BossRush
             }
             Eyes(now, dt);
             float white = now < flashUntil ? 0.55f * (flashUntil - now) / flashFor : 0f;
-            Tone(block, white);
-            for (int i = 0; i < solid.Count; i++) if (solid[i] != null && !(solid[i] is LineRenderer)) solid[i].SetPropertyBlock(block);
+            Tone(block, white, 0.1f, 0.12f);
+            for (int i = 0; i < solid.Count; i++) if (solid[i] != null) solid[i].SetPropertyBlock(block);
+            Sheen(now, dt);
         }
 
         /// <summary>挨打闪白和「透一个洞」的参数；岚使的身体也用这一份。</summary>
-        internal static void Tone(MaterialPropertyBlock block, float white)
+        internal static void Tone(MaterialPropertyBlock block, float white, float hole = 0.15f, float edge = 0.2f)
         {
             block.Clear();
             block.SetVector(AimHoleId, Vector3.right);   // 实测只有改视线方向关得掉准星那个洞
-            block.SetFloat(HoleId, 0.15f);
-            block.SetFloat(HoleEdgeId, 0.2f);
+            block.SetFloat(HoleId, hole);
+            block.SetFloat(HoleEdgeId, edge);
             if (white > 0f) block.SetColor(EmissionId, new Color(white, white * 0.92f, white * 0.75f, 1f));
         }
 
@@ -798,11 +868,11 @@ namespace BossRush
             if (shellVisuals != null) shellVisuals.Restore(shell);
             BestiaryLairAct.Untrack(hits, balls);
             if (root != null) UnityEngine.Object.Destroy(root);
-            Mesh[] made = { trunkMesh, leftWingMesh, rightWingMesh, leftClawMesh };
+            Mesh[] made = { leftClawMesh, armMesh, leftArmMesh, sleeveMesh, silkMesh };
             for (int i = 0; i < made.Length; i++) if (made[i] != null) UnityEngine.Object.Destroy(made[i]);
             for (int i = 0; i < own.Count; i++) if (own[i] != null) UnityEngine.Object.Destroy(own[i]);
             own.Clear();
-            for (; leases > 0; leases--) BestiaryBodyAssets.Release();
+            parts.Dispose();
         }
     }
 }

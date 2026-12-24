@@ -44,6 +44,8 @@ namespace BossRush
         internal const string DragonDescendant = "DragonDescendant";
         internal const string PhantomWitch = "PhantomWitch";
         internal const string EclipseBloom = "EclipseBloom";
+        internal const string StormLord = "StormLord";
+        internal const string StormLordLoose = "StormLordLoose";
     }
 
     /// <summary>场景常驻 BGM 标识常量（BgmTracks.json 的 sceneTracks.sceneKey）。</summary>
@@ -122,6 +124,8 @@ namespace BossRush
             new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         private static MethodInfo _playCustomBgmMethod;
+        /// <summary>正在放的那一首的官方事件实例（装箱），只用来临时压低。</summary>
+        private static object _bgm;
         private static MethodInfo _stopBgmMethod;
         private static bool _audioMethodsResolved;
 
@@ -731,9 +735,8 @@ namespace BossRush
             if (_playCustomBgmMethod == null) return false;
             try
             {
-                // 返回值是 FMOD.Studio.EventInstance?，本程序集没引用 FMOD，
-                // 因此只能忽略返回值——我们也确实不需要它。
-                _playCustomBgmMethod.Invoke(null, new object[] { path, loop });
+                // 返回值是 FMOD.Studio.EventInstance?，本程序集没引用 FMOD，只能装箱留着给 Level 用。
+                _bgm = _playCustomBgmMethod.Invoke(null, new object[] { path, loop });
                 return true;
             }
             catch (Exception e)
@@ -743,8 +746,17 @@ namespace BossRush
             }
         }
 
+        /// <summary>重招落地时把配乐压一压。只动自己正在放的那一首；换曲、重放都从原来的响度起。</summary>
+        internal static void Level(string bossKey, float volume)
+        {
+            Exception error;
+            if (_bgm != null && string.Equals(_playingBossKey, bossKey, StringComparison.Ordinal))
+                BossRushOfficialAudio.TrySetEventVolume(_bgm, volume, out error);
+        }
+
         private static void InvokeStopBgm()
         {
+            _bgm = null;
             EnsureAudioMethodsResolved();
             if (_stopBgmMethod == null) return;
             try

@@ -18,7 +18,6 @@ namespace BossRush
         private readonly CharacterMainControl player;
         private readonly ItemAgent_Gun gun;
         private readonly StormArmsShot shot;
-        private readonly Projectile bullet;
         private readonly StormBossStage stage;
         private readonly Transform hook;
         private readonly Transform[] links;
@@ -27,6 +26,7 @@ namespace BossRush
         private readonly HashSet<int> struck = new HashSet<int>();
         private readonly List<StormArmsTarget> near = new List<StormArmsTarget>(24);
         private readonly List<StormArmsTarget> caught = new List<StormArmsTarget>(12);
+        private StormArmsProjectileEnd flight;
         private Phase phase;
         private Vector3 tip, end, way, foot, dir;
         private float clock, left = 1f, sag, debt, length;
@@ -38,7 +38,6 @@ namespace BossRush
         {
             this.player = player;
             this.gun = gun;
-            this.bullet = bullet;
             shot = StormArmsShot.Of(gun);
             StormInk ink = StormEnvoy.InkOf(StormEnvoyKind.Anchor);
             stage = StormBossStage.Create("StormArmsChain", player.transform.position, owner, player, 3f);
@@ -52,7 +51,22 @@ namespace BossRush
             tip = bullet.transform.position;
             way = bullet.transform.forward;
             stage.Draw = Draw;
+            stage.Closing = StopFollowing;
+            flight = StormArmsProjectileEnd.Watch(bullet, AtRelease);
             StormArmsSound.Play(StormArmsSound.ChainOut, tip);
+        }
+
+        private void AtRelease(Transform projectile)
+        {
+            tip = projectile.position;
+            way = projectile.forward;
+            flight = null;
+        }
+
+        internal void StopFollowing()
+        {
+            if (flight != null) flight.Forget(AtRelease);
+            flight = null;
         }
 
         private Vector3 Muzzle
@@ -71,12 +85,13 @@ namespace BossRush
             switch (phase)
             {
                 case Phase.Fly:
-                    bool flying = bullet != null && bullet.gameObject.activeSelf && bullet.context.fromWeaponItemID == shot.Weapon && clock < 1.2f;
-                    if (flying)
+                    if (flight != null)
                     {
-                        way = bullet.transform.forward;
-                        tip = bullet.transform.position;
-                        break;
+                        Transform projectile = flight.transform;
+                        way = projectile.forward;
+                        tip = projectile.position;
+                        if (clock < 1.2f) break;
+                        StopFollowing();
                     }
                     phase = Phase.Hold;
                     clock = 0f;

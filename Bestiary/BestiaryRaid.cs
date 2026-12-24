@@ -906,7 +906,7 @@ namespace BossRush
         }
 
         /// <summary>玩家所在子场景是不是室内（官方 SubSceneEntry.IsInDoor，官方 AI 夜视与天气特效同一判据）。读不到按户外。</summary>
-        private static bool Indoor()
+        internal static bool Indoor()
         {
             try
             {

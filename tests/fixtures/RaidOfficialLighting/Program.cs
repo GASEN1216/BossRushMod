@@ -23,6 +23,7 @@ internal static class Program
         Run("基地户外模板跨下水道卸载，副本独立使用实时主光", BaseOutdoorTemplate);
         Run("直接进下水道时使用官方运行时组件与阴影资源", NativeSun);
         Run("潮闸镇晴天改用官方户外时段，保留原雨天与原基地配置", OutdoorWeather);
+        Run("首领战把雨天三时段钉在白天，走了原样还回去", HoldDaylight);
         Run("诊断区分官方天气目标、混合值和当前实际渲染参数", DescribeLiveLighting);
     }
 
@@ -312,6 +313,31 @@ internal static class Program
             sunny.GetPhase(TimePhaseTags.night).volumeProfile == rainNight && Debug.Warnings.Count == 2, "缺少官方晴天资源时未按时段回退");
         Check(original.GetPhase(TimePhaseTags.night).volumeProfile == indoor && rain.GetPhase(TimePhaseTags.night).volumeProfile == rainNight,
             "替换晴天资源修改了基地或雨天配置");
+    }
+
+    private static void HoldDaylight()
+    {
+        var day = new VolumeProfile { name = "Volume_Level_GroundZero_Rainy" };
+        var dawn = new VolumeProfile { name = "Volume_Level_GroundZero_Rainy Dawn" };
+        var night = new VolumeProfile { name = "Volume_Level_GroundZero_Rainy Night" };
+        var sunny = new VolumeProfile { name = "Volume_Level_GroundZero_Morning" };
+        var config = new TimeOfDayConfig();
+        var rain = new TimeOfDayEntry(day, dawn, night);
+        config.Entries.Add(Weather.Rainy, rain);
+        config.Entries.Add(Weather.Sunny, new TimeOfDayEntry(sunny, sunny, sunny));
+        Action back = RaidOfficialLighting.HoldDaylight(config, Weather.Rainy);
+        Check(back != null, "雨天白昼资源齐全时应能钉住");
+        foreach (TimePhaseTags tag in new[] { TimePhaseTags.day, TimePhaseTags.dawn, TimePhaseTags.night })
+            Check(rain.GetPhase(tag).volumeProfile == day, "有时段没换成白天");
+        Check(config.GetCurrentEntry(Weather.Sunny).GetPhase(TimePhaseTags.night).volumeProfile == sunny, "动了别的天气");
+        back();
+        Check(rain.GetPhase(TimePhaseTags.day).volumeProfile == day && rain.GetPhase(TimePhaseTags.dawn).volumeProfile == dawn &&
+            rain.GetPhase(TimePhaseTags.night).volumeProfile == night, "原来的时段没还回去");
+
+        config.Entries[Weather.Rainy] = new TimeOfDayEntry(null, dawn, night);
+        Check(RaidOfficialLighting.HoldDaylight(config, Weather.Rainy) == null &&
+            config.GetCurrentEntry(Weather.Rainy).GetPhase(TimePhaseTags.night).volumeProfile == night, "缺白昼资源时不能动原配置");
+        Check(RaidOfficialLighting.HoldDaylight(null, Weather.Rainy) == null, "没有配置时应返回空");
     }
 
     private static void DescribeLiveLighting()

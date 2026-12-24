@@ -306,6 +306,23 @@ namespace BossRush
             Set(edge, center, radius, from, sweep, 0.012f);
         }
 
+        /// <summary>按调用方缓存的地面坐标画整圈，三层沿用同一组高度。</summary>
+        internal void PlaceRing(Vector3[] points, float lift = 0f)
+        {
+            SetRing(ink, points, lift);
+            SetRing(gild, points, lift + 0.006f);
+            SetRing(edge, points, lift + 0.012f);
+        }
+
+        private static void SetRing(LineRenderer line, Vector3[] points, float lift)
+        {
+            if (line == null) return;
+            if (!line.loop) line.loop = true;
+            if (line.positionCount != points.Length) line.positionCount = points.Length;
+            Vector3 offset = Vector3.up * (ArenaTrialsFx.GroundLift + lift);
+            for (int i = 0; i < points.Length; i++) line.SetPosition(i, points[i] + offset);
+        }
+
         private void Set(LineRenderer line, Vector3 center, float radius, float from, float sweep, float lift)
         {
             if (line == null) return;

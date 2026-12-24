@@ -2147,6 +2147,25 @@
       ]
     },
     {
+      "id": "STORM_STORY",
+      "title": "岚潮风录、任务与击杀里程碑",
+      "sources": [
+        "Integration/StormStory"
+      ],
+      "automatic": [],
+      "wiki": [
+        "boss__storm_envoys",
+        "boss__stormlord"
+      ],
+      "manual": [
+        {
+          "id": "M_STORM_STORY_01",
+          "steps": "用隔离存档开启岚潮，查看风录。依次击败三只岚使和岚君，按任务提示交付。中途返回基地并重进，查看任务、日报与风录。换到未开启岚潮的档位，再换回原档。",
+          "expected": "风录随阶段与击杀解锁。任务进度和奖励不会因重进而丢失或重复。日报只记录本期首次达成的里程碑，切档后进度互不影响。"
+        }
+      ]
+    },
+    {
       "id": "STORM_LORDS",
       "title": "岚潮首领：三只岚使与岚君",
       "sources": [

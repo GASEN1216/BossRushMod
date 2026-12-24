@@ -2,10 +2,9 @@
 // StormBell.cs - 召岚铃：三样信物和岚晶打成，在望月川露天的地方摇响，岚君就来
 // ============================================================================
 // 三只岚使都打倒过，工作台才有这条配方。第一次的岚君自己会来（坝那边的风柱，StormSurgeCall），打赢以后靠它再请。
-// 摇响就用掉；岚君没请来（刷不出来、已经离开）把铃还给你。
+// 只在岚君确实被请来后消耗原铃。
 // ============================================================================
 
-using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Duckov.Economy;
@@ -19,7 +18,9 @@ namespace BossRush
     public sealed class StormBellUsage : UsageBehavior
     {
         internal const float UseSeconds = 2.4f;
+        internal const float FullDurability = 1f;
         private const float Sky = 40f;
+        private bool ringing;
 
         public override DisplaySettingsData DisplaySettings
         {
@@ -36,7 +37,11 @@ namespace BossRush
         public override bool CanBeUsed(Item item, object user)
         {
             CharacterMainControl main = CharacterMainControl.Main;
-            return item != null && main != null && user as CharacterMainControl == main && main.Health != null && !main.Health.IsDead && Welcome(main);
+            if (ringing || item == null || item.IsBeingDestroyed || main == null || user as CharacterMainControl != main
+                || main.Health == null || main.Health.IsDead || !Welcome(main)) return false;
+            // 旧铃没有耐久，官方读档可能把旧值盖回 0。现存的铃都还没用过，读条前补齐。
+            if (item.Durability <= 0f) item.Durability = FullDurability;
+            return item.Durability > 0f;
         }
 
         /// <summary>在望月川、头顶没有东西、它还没来、坝那边也没有风柱等着。</summary>
@@ -59,30 +64,41 @@ namespace BossRush
             if (usage.behaviors == null) usage.behaviors = new List<UsageBehavior>();
             else usage.behaviors.Clear();
             usage.behaviors.Add(behavior);
+            usage.useDurability = true;
+            usage.durabilityUsage = 0;
             ModeFItemConfigHelper.BindUsageUtilitiesToItem(item, usage, UseSeconds);
         }
 
         protected override void OnUse(Item item, object user)
         {
             if (!CanBeUsed(item, user)) return;
-            Ring(CharacterMainControl.Main).Forget();
+            Ring(item, (CharacterMainControl)user).Forget();
         }
 
-        private static async UniTaskVoid Ring(CharacterMainControl player)
+        private async UniTaskVoid Ring(Item item, CharacterMainControl player)
         {
-            Vector3 at = player.transform.position;
-            LevelManager level = LevelManager.Instance;
-            Func<bool> here = () => ReferenceEquals(level, LevelManager.Instance) && player != null && player.Health != null && !player.Health.IsDead;
-            BossSignatureFx.Sound(BossRushInkSkin.SfxTempleBell, at);
-            BossFxBrushWave.Launch(at, 14f, StormLord.Ink.Main, 1.6f);
-            DragonKingFxShared.Shake(at, 0.3f);
-            NotificationText.Push(L10n.T("铃声散进风里。水面上有什么翻了个身。", "The bell thins out into the wind. Something turns over beneath the water."));
-            await UniTask.Delay(1600);
-            if (!here()) return;
-            StormLord lord = await StormLordHost.SpawnHereAsync(here);
-            if (lord != null || !here()) return;
-            Item back = BossRushDynamicItemRegistry.EnsureRegistered(BossRushItemIds.StormBell) ? await ItemAssetsCollection.InstantiateAsync(BossRushItemIds.StormBell) : null;
-            if (back != null && player != null) ItemUtilities.SendToPlayer(back, false, false);
+            ringing = true;
+            try
+            {
+                LevelManager level = LevelManager.Instance;
+                bool CanSummon() => item != null && !item.IsBeingDestroyed && item.Durability > 0f
+                    && player != null && player == CharacterMainControl.Main && player.Health != null && !player.Health.IsDead
+                    && ReferenceEquals(level, LevelManager.Instance) && item.GetRoot() == player.CharacterItem && Welcome(player);
+
+                Vector3 at = player.transform.position;
+                BossSignatureFx.Sound(BossRushInkSkin.SfxTempleBell, at);
+                BossFxBrushWave.Launch(at, 14f, StormLord.Ink.Main, 1.6f);
+                DragonKingFxShared.Shake(at, 0.3f);
+                NotificationText.Push(L10n.T("铃声散进风里。水面上有什么翻了个身。", "The bell thins out into the wind. Something turns over beneath the water."));
+                // 同一趟再摇铃或临时拿到铃：用原有铃声的时间补齐资源，不把两段等待串起来。
+                var echo = UniTask.Delay(1600);
+                await StormLordHost.WarmAsync(StormLordHost.Stage(), CanSummon);
+                await echo;
+                if (!CanSummon()) return;
+                StormLord lord = await StormLordHost.SpawnHereAsync(CanSummon);
+                if (lord != null && item != null && !item.IsBeingDestroyed) item.DestroyTree();
+            }
+            finally { ringing = false; }
         }
     }
 
