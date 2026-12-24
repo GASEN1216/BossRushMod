@@ -210,6 +210,11 @@ namespace BossRush
                 }
                 // 延迟1秒后恢复移动
                 ModBehaviour.DevLog("[CourierNPC] 退出快递服务状态，1秒后恢复移动");
+                if (delayedResumeCoroutine != null)
+                {
+                    StopCoroutine(delayedResumeCoroutine);
+                    delayedResumeCoroutine = null;
+                }
                 delayedResumeCoroutine = StartCoroutine(DelayedResumeMovement());
             }
         }
@@ -220,6 +225,10 @@ namespace BossRush
         private IEnumerator DelayedResumeMovement()
         {
             yield return new WaitForSeconds(1f);
+            while (!scriptedOverrideActive && NPCInteractionGroupHelper.HasActiveInteractionUI(this))
+            {
+                yield return null;
+            }
             // 只有在仍处于非服务状态时才恢复移动（双重保险）
             if (!isInService)
             {
@@ -369,7 +378,9 @@ namespace BossRush
         /// </summary>
         private void OnPathComplete(Pathfinding.Path p, int requestId)
         {
-            bool shouldDiscard = isInService || isStationary || isCompleted;
+            bool shouldDiscard = isInService || isStationary || isCompleted
+                || (!scriptedOverrideActive && (NPCInteractionGroupHelper.HasActiveInteractionUI(this)
+                    || (!isBossFight && NPCInteractionGroupHelper.HasInteractionFocus(this))));
 
             NPCPathingHelper.HandlePathComplete(
                 p,
@@ -412,9 +423,19 @@ namespace BossRush
                 return;
             }
 
-            if (!scriptedOverrideActive && (isInService
-                || (!isCompleted && !isBossFight && NPCInteractionGroupHelper.HasInteractionFocus(this))))
+            bool activeInteractionUI = !isCompleted && NPCInteractionGroupHelper.HasActiveInteractionUI(this);
+            bool interactionHeld = activeInteractionUI
+                || (!isCompleted && !isBossFight && NPCInteractionGroupHelper.HasInteractionFocus(this));
+            if (!scriptedOverrideActive && (isInService || interactionHeld))
             {
+                if (interactionHeld)
+                {
+                    if (moving || waitingForPathResult || path != null)
+                    {
+                        StopMove();
+                    }
+                    wanderTimer = 0f;
+                }
                 UpdateMoveAnimation(0f);
                 ApplyGravityOnly();
                 return;

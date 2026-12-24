@@ -208,9 +208,21 @@ namespace BossRush
 
             UpdateGravityVelocity();
 
+            bool interactionHeld = NPCInteractionGroupHelper.HasInteractionFocus(this);
             if ((controller != null && (controller.IsInDialogue || controller.IsIdling))
-                || NPCInteractionGroupHelper.HasInteractionFocus(this))
+                || interactionHeld)
             {
+                if (interactionHeld)
+                {
+                    if (moving || waitingForPathResult || path != null)
+                    {
+                        StopMove();
+                    }
+                    if (!IsFollowingPlayer)
+                    {
+                        wanderTimer = 0f;
+                    }
+                }
                 UpdateMoveAnimation(0f);
                 ApplyGravityOnly();
                 return;
@@ -301,9 +313,10 @@ namespace BossRush
         /// </summary>
         private void OnPathComplete(Pathfinding.Path p, int requestId)
         {
-            bool shouldDiscard = controller != null &&
+            bool shouldDiscard = (controller != null &&
                 (controller.IsInDialogue || controller.IsInStoryDialogue ||
-                 (controller.IsIdling && !controller.IsRunningToPlayer));
+                 (controller.IsIdling && !controller.IsRunningToPlayer)))
+                || NPCInteractionGroupHelper.HasInteractionFocus(this);
 
             NPCPathingHelper.HandlePathComplete(
                 p,

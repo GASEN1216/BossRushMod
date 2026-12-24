@@ -181,6 +181,7 @@ namespace BossRush
                 {
                     // 官方 AI_PathControl 会自行逐帧驱动角色，须同时停下现有路线并作废在途回调。
                     if (_pathPending || _pathControl.path != null) CancelMovement();
+                    if (_followTarget == null) ScheduleNextMove();
                     return;
                 }
 
@@ -344,7 +345,8 @@ namespace BossRush
             {
                 // CancelCurrentPathRequest 不能替代所有权判断：已进入完成队列的旧回调也必须失效。
                 if (revision != _pathRevision || !_ready || !isActiveAndEnabled
-                    || _character == null || IsHeld || Time.time < _pauseUntil) return;
+                    || _character == null || IsHeld || Time.time < _pauseUntil
+                    || NPCInteractionGroupHelper.HasInteractionFocus(this)) return;
                 _pathPending = false;
                 if (path != null && !path.error)
                 {

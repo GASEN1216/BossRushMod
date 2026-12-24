@@ -85,6 +85,16 @@ namespace BossRush
                 && ReferenceEquals(sessionActor, actor) && IsActorAvailable(actor);
         }
 
+        internal static IDialogueActor ActiveSessionActor
+        {
+            get
+            {
+                return isDialogueActive && sessionOwner != 0 && IsActorAvailable(sessionActor)
+                    ? sessionActor
+                    : null;
+            }
+        }
+
         /// <summary>一次发给官方 DialogueUI 的请求。完成回调与「推完 / 放弃」都只把计数减一次。</summary>
         private sealed class OfficialRequest
         {

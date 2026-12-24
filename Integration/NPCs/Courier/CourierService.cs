@@ -682,6 +682,11 @@ namespace BossRush
                    npcTransform.IsChildOf(courierNPCTransform);
         }
 
+        internal static bool IsActiveOwnedBy(Transform npcTransform)
+        {
+            return isServiceActive && IsServiceOwnedBy(npcTransform);
+        }
+
         // ============================================================================
         // 私有方法 - 反射初始化（仅用于按钮）
         // ============================================================================

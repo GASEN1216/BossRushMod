@@ -275,6 +275,11 @@ namespace BossRush
             CloseShop();
         }
 
+        internal static bool IsActiveOwnedBy(Transform npcTransform)
+        {
+            return isServiceActive && IsCurrentShopOwnedBy(npcTransform);
+        }
+
         public static void ResetStaticCaches()
         {
             isServiceActive = false;

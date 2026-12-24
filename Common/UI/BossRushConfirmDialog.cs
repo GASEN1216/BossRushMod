@@ -78,6 +78,16 @@ namespace BossRush
             get { return _instance != null; }
         }
 
+        internal static bool IsOpenForHierarchy(Transform npcRoot)
+        {
+            if (_instance == null || _instance._closing || npcRoot == null) return false;
+            Options options = _instance._options;
+            GameObject anchor = options != null ? options.Anchor : null;
+            if (anchor == null) return false;
+            Transform anchorTransform = anchor.transform;
+            return anchorTransform != null && (anchorTransform.IsChildOf(npcRoot) || npcRoot.IsChildOf(anchorTransform));
+        }
+
         /// <summary>打开确认弹窗。options 为空或没有 OnConfirm 时不弹。</summary>
         internal static void Show(Options options)
         {

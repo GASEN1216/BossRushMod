@@ -606,6 +606,17 @@ namespace BossRush
             return activeServiceMovement != null && IsTransformOwnedBy(activeServiceMovement.transform, npcTransform);
         }
 
+        internal static bool IsPromptActiveOwnedBy(Transform npcTransform)
+        {
+            return sweepPromptInProgress && IsActiveServiceOwnedBy(npcTransform);
+        }
+
+        internal static bool IsResultViewOwnedBy(Transform npcTransform, Inventory targetInventory)
+        {
+            return targetInventory != null && targetInventory == pendingResultInventory
+                && IsTransformOwnedBy(pendingResultNpcTransform, npcTransform);
+        }
+
         private static bool IsTransformOwnedBy(Transform candidate, Transform owner)
         {
             if (candidate == null || owner == null)

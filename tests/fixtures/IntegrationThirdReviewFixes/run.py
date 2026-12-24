@@ -46,7 +46,7 @@ def main():
     damage = (official / "DamageInfo.cs").read_text(encoding="utf-8-sig")
     fields = damage[damage.index("public DamageTypes damageType;"):damage.rfind("}")]
     fields = re.sub(r"\[(SerializeField|HideInInspector|ItemTypeID)\]\s*", "", fields)
-    generated = "using System; using System.Collections.Generic; using UnityEngine; using Random = UnityEngine.Random;\n"
+    generated = "using System; using System.Collections.Generic; using System.Reflection; using Dialogues; using Duckov.Economy.UI; using Duckov.Quests; using Duckov.Quests.UI; using Duckov.UI; using ItemStatsSystem; using NodeCanvas.DialogueTrees; using UnityEngine; using Random = UnityEngine.Random;\n"
     generated += "public partial class Health {\n"
     generated += "[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
     generated += member(health, "public bool Hurt(DamageInfo damageInfo)") + "}\n"
@@ -54,8 +54,29 @@ def main():
     generated += member(damage, "public DamageInfo(CharacterMainControl fromCharacter = null)")
     generated += member(damage, "public void AddElementFactor(ElementTypes _type, float _factor)") + "}\n"
     group_path = ROOT / "Integration/Utils/NPCInteractionGroupHelper.cs"
+    group_text = group_path.read_text(encoding="utf-8-sig")
     generated += "namespace BossRush.Utils { internal static class NPCInteractionGroupHelper {\n"
-    generated += member(group_path.read_text(encoding="utf-8-sig"), "internal static bool HasInteractionFocus(") + "}}\n"
+    generated += re.search(r"private static readonly FieldInfo QuestGiverViewTargetField =[^;]+;", group_text).group(0) + "\n"
+    for signature in (
+        "internal static bool HasActiveInteractionUI(",
+        "internal static bool HasInteractionFocus(",
+        "private static bool IsInteractionPageOpenFor(",
+        "private static bool IsDialogueActiveForHierarchy(",
+        "private static QuestGiver GetQuestGiverViewTarget(",
+        "private static bool IsLastInteractTargetOf(",
+    ):
+        generated += member(group_text, signature) + "\n"
+    generated += "}}\n"
+    sweep_path = ROOT / "Integration/NPCs/Courier/CourierPaidLootSweepService.cs"
+    sweep_text = sweep_path.read_text(encoding="utf-8-sig")
+    generated += "namespace BossRush { internal static partial class CourierPaidLootSweepService {\n"
+    for signature in (
+        "internal static bool IsPromptActiveOwnedBy(",
+        "internal static bool IsResultViewOwnedBy(",
+        "private static bool IsTransformOwnedBy(",
+    ):
+        generated += member(sweep_text, signature) + "\n"
+    generated += "}}\n"
     # The actual production helper and ownership predicate are included, too.
     visuals_path = ROOT / "Integration/Bonus/SetBonusVisuals.cs"
     visuals = visuals_path.read_text(encoding="utf-8-sig")
@@ -127,7 +148,7 @@ def main():
     response.write_text("\n".join(args), encoding="utf-8-sig")
     (OUT / "source-hashes.txt").write_text("\n".join(
         hashlib.sha256(path.read_bytes()).hexdigest() + "  " + str(path)
-        for path in sources + [group_path, visuals_path, bridge_path, combat_bridge_path, boss_runtime_path, boss_path,
+        for path in sources + [group_path, sweep_path, visuals_path, bridge_path, combat_bridge_path, boss_runtime_path, boss_path,
                                pollution_path, components_path, tuning_path,
                                official / "Health.cs", official / "DamageInfo.cs", harmony]), encoding="utf-8")
     result = subprocess.call(["dotnet", str(compiler), "/noconfig", "@" + str(response)], cwd=ROOT)

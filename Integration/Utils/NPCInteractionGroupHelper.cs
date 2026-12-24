@@ -4,6 +4,13 @@
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using Dialogues;
+using Duckov.Economy.UI;
+using Duckov.Quests;
+using Duckov.Quests.UI;
+using Duckov.UI;
+using NodeCanvas.DialogueTrees;
 using UnityEngine;
 
 namespace BossRush.Utils
@@ -13,19 +20,147 @@ namespace BossRush.Utils
     /// </summary>
     public static class NPCInteractionGroupHelper
     {
-        /// <summary>选菜单时认整组，按下交互键后认实际执行的选项。官方结束交互后仍保留上次的 InteractingTarget。</summary>
+        private static readonly FieldInfo QuestGiverViewTargetField =
+            typeof(QuestGiverView).GetField("target", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>玩家是否正在与该 NPC 进行交互（官方持续交互、任务/商店/礼物/快递/寄存/锻造/对话/确认框）。</summary>
+        internal static bool HasActiveInteractionUI(MonoBehaviour movement)
+        {
+            if (movement == null) return false;
+            Transform npcRoot = movement.transform;
+            if (npcRoot == null) return false;
+
+            try
+            {
+                CharacterMainControl player = null;
+                NPCPlayerLookupCache.TryGetPlayerCharacter(out player);
+                if (player != null)
+                {
+                    CA_Interact action = player.interactAction;
+                    if (action != null && action.Running)
+                    {
+                        InteractableBase interacting = action.InteractingTarget;
+                        if (interacting != null && interacting.isActiveAndEnabled && interacting.transform.IsChildOf(npcRoot))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return IsInteractionPageOpenFor(npcRoot, player);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>选菜单时认整组，打开交互页或按下交互键后认实际归属的 NPC。官方结束交互后仍保留上次的 InteractingTarget。</summary>
         internal static bool HasInteractionFocus(MonoBehaviour movement)
         {
+            if (movement == null) return false;
+            if (HasActiveInteractionUI(movement)) return true;
+
             if (!NPCPlayerLookupCache.TryGetPlayerCharacter(out CharacterMainControl player)) return false;
             CA_Interact action = player.interactAction;
-            if (action == null) return false;
+            if (action == null || action.Running) return false;
 
-            bool running = action.Running;
-            InteractableBase target = running ? action.InteractingTarget : action.MasterInteractableAround;
+            InteractableBase target = action.MasterInteractableAround;
             // 忽略路过时的单项提示（例如同用捏脸移动组件的宠物背包）。
-            if (target == null || (!running && !target.interactableGroup)) return false;
+            if (target == null || !target.interactableGroup) return false;
             // 叮当等把交互组挂在本体，捏脸 NPC 则挂在子物体，任务选项还要再下一层。
             return target.isActiveAndEnabled && target.transform.IsChildOf(movement.transform);
+        }
+
+        private static bool IsInteractionPageOpenFor(Transform npcRoot, CharacterMainControl player)
+        {
+            try
+            {
+                if (CourierPaidLootSweepService.IsPromptActiveOwnedBy(npcRoot)) return true;
+
+                View activeView = View.ActiveView;
+                if (activeView != null)
+                {
+                    QuestGiverView questView = activeView as QuestGiverView;
+                    if (questView != null && questView.open)
+                    {
+                        QuestGiver giver = GetQuestGiverViewTarget(questView);
+                        return giver != null
+                            ? giver.transform.IsChildOf(npcRoot)
+                            : IsLastInteractTargetOf(player, npcRoot);
+                    }
+
+                    StockShopView shopView = activeView as StockShopView;
+                    if (shopView != null && shopView.open)
+                    {
+                        return NPCShopSystem.IsActiveOwnedBy(npcRoot)
+                            || StorageDepositService.IsActiveOwnedBy(npcRoot)
+                            || (shopView.Target != null && shopView.Target.transform.IsChildOf(npcRoot))
+                            || IsLastInteractTargetOf(player, npcRoot);
+                    }
+
+                    LootView lootView = activeView as LootView;
+                    if (lootView != null && lootView.open)
+                    {
+                        return NPCGiftContainerService.IsActiveOwnedBy(npcRoot)
+                            || CourierService.IsActiveOwnedBy(npcRoot)
+                            || CourierPaidLootSweepService.IsResultViewOwnedBy(npcRoot, lootView.TargetInventory);
+                    }
+                }
+
+                if (IsDialogueActiveForHierarchy(npcRoot)) return true;
+                if (DialogueUI.Active && IsLastInteractTargetOf(player, npcRoot)) return true;
+                if (BossRushConfirmDialog.IsOpenForHierarchy(npcRoot)) return true;
+                if (ReforgeUIManager.IsOpenForHierarchy(npcRoot)) return true;
+            }
+            catch
+            {
+                return false;
+            }
+
+            return false;
+        }
+
+        private static bool IsDialogueActiveForHierarchy(Transform npcRoot)
+        {
+            if (npcRoot == null) return false;
+            IDialogueActor actor = DialogueManager.ActiveSessionActor;
+            if (actor == null) return false;
+
+            Transform actorTransform = null;
+            try
+            {
+                Component actorComponent = actor as Component;
+                actorTransform = actorComponent != null ? actorComponent.transform : actor.transform;
+            }
+            catch
+            {
+                return false;
+            }
+
+            return actorTransform != null && (actorTransform.IsChildOf(npcRoot) || npcRoot.IsChildOf(actorTransform));
+        }
+
+        private static QuestGiver GetQuestGiverViewTarget(QuestGiverView view)
+        {
+            if (view == null || QuestGiverViewTargetField == null) return null;
+            try
+            {
+                return QuestGiverViewTargetField.GetValue(view) as QuestGiver;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool IsLastInteractTargetOf(CharacterMainControl player, Transform npcRoot)
+        {
+            if (player == null || npcRoot == null) return false;
+            CA_Interact action = player.interactAction;
+            if (action == null) return false;
+            InteractableBase lastTarget = action.InteractingTarget;
+            return lastTarget != null && lastTarget.isActiveAndEnabled && lastTarget.transform.IsChildOf(npcRoot);
         }
 
         /// <summary>

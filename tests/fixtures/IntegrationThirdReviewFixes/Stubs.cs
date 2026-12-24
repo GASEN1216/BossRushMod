@@ -72,12 +72,15 @@ namespace UnityEngine
         public T AddComponent<T>() where T : MonoBehaviour, new() { T p = new T(); p.gameObject = this; parts[typeof(T)] = p; return p; }
         public void SetActive(bool value) { activeSelf = value; }
     }
-    public class MonoBehaviour : Object
+    public class Component : Object
     {
         public GameObject gameObject;
+        public Transform transform { get { return gameObject.transform; } }
+    }
+    public class MonoBehaviour : Component
+    {
         public bool enabled = true;
         public bool isActiveAndEnabled { get { return enabled && gameObject != null && gameObject.activeSelf; } }
-        public Transform transform { get { return gameObject.transform; } }
         public T GetComponent<T>() where T : MonoBehaviour { return gameObject.GetComponent<T>(); }
     }
     public class LineRenderer : MonoBehaviour { public void SetPosition(int index, Vector3 position) { } }
@@ -224,8 +227,121 @@ public partial class Health : MonoBehaviour
     public void SetHealth(float value) { CurrentHealth = value; }
     public object DestroyOnDelay() { return null; }
 }
+namespace NodeCanvas.DialogueTrees
+{
+    public interface IDialogueActor { UnityEngine.Transform transform { get; } }
+}
+namespace Dialogues
+{
+    public static class DialogueUI { public static bool Active; }
+}
+namespace Duckov.UI
+{
+    public class View : MonoBehaviour
+    {
+        public static View ActiveView;
+        public bool open;
+    }
+    public class LootView : View { public ItemStatsSystem.Inventory TargetInventory; }
+}
+namespace ItemStatsSystem
+{
+    public class Inventory : MonoBehaviour { }
+}
+namespace Duckov.Quests
+{
+    public class QuestGiver : InteractableBase { }
+}
+namespace Duckov.Quests.UI
+{
+    public class QuestGiverView : Duckov.UI.View
+    {
+        private Duckov.Quests.QuestGiver target;
+        public void Setup(Duckov.Quests.QuestGiver giver) { target = giver; }
+    }
+}
+namespace Duckov.Economy
+{
+    public class StockShop : MonoBehaviour { }
+}
+namespace Duckov.Economy.UI
+{
+    public class StockShopView : Duckov.UI.View
+    {
+        public Duckov.Economy.StockShop Target;
+    }
+}
 namespace BossRush
 {
+    internal sealed class TestDialogueActor : MonoBehaviour, NodeCanvas.DialogueTrees.IDialogueActor { }
+    internal static class DialogueManager
+    {
+        internal static NodeCanvas.DialogueTrees.IDialogueActor ActiveSessionActor;
+    }
+    internal static class BossRushConfirmDialog
+    {
+        internal static Transform OpenHierarchy;
+        internal static bool IsOpenForHierarchy(Transform npcRoot)
+        {
+            return OpenHierarchy != null && npcRoot != null && (OpenHierarchy.IsChildOf(npcRoot) || npcRoot.IsChildOf(OpenHierarchy));
+        }
+    }
+    internal static class ReforgeUIManager
+    {
+        internal static Transform OpenHierarchy;
+        internal static bool IsOpenForHierarchy(Transform npcRoot)
+        {
+            return OpenHierarchy != null && npcRoot != null && (OpenHierarchy.IsChildOf(npcRoot) || npcRoot.IsChildOf(OpenHierarchy));
+        }
+    }
+    internal static class NPCShopSystem
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static class NPCGiftContainerService
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static class CourierService
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static class StorageDepositService
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static partial class CourierPaidLootSweepService
+    {
+        private static bool sweepPromptInProgress;
+        private static Transform promptOwner, pendingResultNpcTransform;
+        private static ItemStatsSystem.Inventory pendingResultInventory;
+
+        internal static void SetInteractionForTest(Transform prompt, Transform result, ItemStatsSystem.Inventory inventory)
+        {
+            promptOwner = prompt;
+            sweepPromptInProgress = prompt != null;
+            pendingResultNpcTransform = result;
+            pendingResultInventory = inventory;
+        }
+
+        private static bool IsActiveServiceOwnedBy(Transform npcRoot) { return IsTransformOwnedBy(promptOwner, npcRoot); }
+    }
     // 尸团演出只记次数：精英自适应词缀切换时叫一声 + 脚下墨晕（不再往头顶冒字）。
     internal static class ZombieModeHordeFx
     {
