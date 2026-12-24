@@ -186,6 +186,8 @@ namespace BossRush
                 case 0:
                     if (fair) return new[] { "满街放炮仗，眼线全都散去看戏了——快看看我摊角，压箱底的好货刚掀了布。",
                         "Firecrackers popping all down the street and the lookouts all wandered off to watch — quick, check the crate corners while the tarp is off." };
+                    if (done && Zones.Completed(18)) return new[] { "三段话全对上号喽，那盏「假月亮」真不是我想多了。下回街口再有风声，我头一个告诉你。",
+                        "All three whispers line up—I wasn't imagining that fake moon lamp after all. Next time word blows down the street, you'll hear it from me first." };
                     if (done && Zones.Completed(0)) return new[] { "算你手稳没打草惊蛇。以后老街当铺外头摆的好货，见了能收就收，别外传。",
                         "Steady hands, didn't rattle a soul. Any clean goods laid out by the pawnshop corner are yours to deal — just keep quiet." };
                     return new[] { "别问来路。麻袋口没动过之前，东西好不好先看你的胆色——摸不摸？",
@@ -207,6 +209,8 @@ namespace BossRush
                 case 3:
                     if (fair) return new[] { "逢场三日茶水免钱，我这半担山货也挑下来凑个热闹——难得整条街响一遭铜锣。",
                         "Market days mean free tea down the block, so I carried half my mountain goods down too — rare enough to hear the gongs ring out." };
+                    if (done && Zones.Completed(17)) return new[] { "三座庙的香都接上了，这趟挑担上山腿都不觉得沉。山里头风调雨顺，比什么都强。",
+                        "All three shrines are lit and my packs felt lighter coming up the ridge. Kind weather beats anything in the valley." };
                     if (done && Zones.Completed(5)) return new[] { "下回进老街歇脚，记得去孙婆摊上讨碗热姜茶，老婆子刚添了红糖。",
                         "Next time you stop in Old Street, grab a mug of hot ginger tea from Granny Sun's stall — she just stirred in fresh brown sugar." };
                     return new[] { "哎呀这个成色……算了算了，牌子上写了就收，山里跑一趟也不容易。",
@@ -252,6 +256,8 @@ namespace BossRush
                 case 8:
                     if (fair) return new[] { "把茶台都搬到街边来啦，连我爹那张老戏台也拉上了亮灯——零食饮料管够！",
                         "Hauled the tea stall right onto the street, and Dad's old stage even has lights strung up — plenty of snacks and cold drinks!" };
+                    if (done && Zones.Completed(19)) return new[] { "石板路五盏月亮灯夜夜都亮着，连馆门口的石阶都映得发白，夜里走山路再也不慌了。",
+                        "All five moon lamps shine along the flagstones every night now—lights up the museum steps and takes the chill out of walking after dark." };
                     if (done && Zones.Completed(12)) return new[] { "山腰柜台今儿摆出几枚多印的冰箱贴，省得真有迷路的游客找过来扑个空。",
                         "Put a few extra fridge magnets out on the ridge counter so no stray hiker walks up empty-handed." };
                     return new[] { "来都来了，盖个章嘛！五个点全是我和老头子连夜刷好印泥的，集齐了有礼物。",
@@ -259,6 +265,12 @@ namespace BossRush
                 case 9:
                     if (fair) return new[] { "不念沙盘讲解词喽，难得下山啃麻花看戏！反正那一套，全川早没人当真了。",
                         "Skipping sand-table speeches — down here with fried twists watching the opera! Not a soul in the valley still buys that old brochure anyway." };
+                    if ((StormEnvoyHost.Beaten() & StormEnvoyRules.LordBeaten) != 0)
+                        return new[] { "各位游客，今儿不用指东山头了——云散了，水面上倒着的才是真月亮！",
+                            "Visitors, no need to point up East Hill today—the clouds broke, and that's the real moon in the water!" };
+                    if ((StormEnvoyHost.Beaten() & StormEnvoyRules.AllBeaten) == StormEnvoyRules.AllBeaten)
+                        return new[] { "坝顶水面立起那么粗一道风柱，我那张讲解词可没写这一出……",
+                            "A column of wind right off the dam water... none of my old tour cards covered that one." };
                     if (done && Zones.Completed(13)) return new[] { "底稿撕也晚喽，沙盘那只喇叭到点还自个儿往外念呢。下回我进馆顺手把那根线扯了。",
                         "Too late to tear the draft — that sand-table speaker still plays itself on the hour. Next trip inside, I'm yanking that cord." };
                     return new[] { "各位游客，请看坝顶——那轮月亮，从来不落……唉，念了十几年，我自己有时候都要信了。",
@@ -266,6 +278,12 @@ namespace BossRush
                 case 10:
                     if (fair) return new[] { "十九年零十一个月的表先歇一天！戏台正热闹，有人递了颗薄荷糖过来，竟比测月台清净。",
                         "Pause that nineteen-year clock for one day! Stage is lively tonight and somebody slipped a peppermint into my hand — sweeter than East Hill's wind." };
+                    if ((StormEnvoyHost.Beaten() & StormEnvoyRules.LordBeaten) != 0)
+                        return new[] { "乌云退净了，表也走满了二十年。今夜不用戴目镜，站窗边就能瞧见真的月亮。",
+                            "The clouds are gone and the clock finally cleared twenty years. No goggles tonight—just the real moon outside the window." };
+                    if ((StormEnvoyHost.Beaten() & StormEnvoyRules.AllBeaten) == StormEnvoyRules.AllBeaten)
+                        return new[] { "坝顶风柱里那只眼睛一直盯着岭上的假月亮……要是真打起来，记得把山腰那盏灯点亮，它准会怔住。",
+                            "The eye in that dam column stays fixed on East Hill's fake moon... if you fight it, light that ridge lamp—it'll freeze right up staring." };
                     if (done && Zones.Completed(15)) return new[] { "圆顶昨晚又吱呀转了半圈，我懒得上去瞄了——嗓子眼含颗薄荷糖比算仰角自在。",
                         "The dome creaked half a turn last night and I didn't bother climbing up — a peppermint under the tongue beats checking elevation angles." };
                     return new[] { "不是二十年，是十九年零十一个月。差那一个月，整座站里的人都不敢先摘下目镜。",

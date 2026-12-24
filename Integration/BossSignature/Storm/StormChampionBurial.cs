@@ -56,6 +56,7 @@ namespace BossRush
             float total = StormBossRules.FunnelSink + StormBossRules.FunnelHush;
             Funnel funnel = Funnel.Open(center, owner, boss);
             BossSignatureTell.Begin(boss, owner, 0.45f);
+            BossSignatureTell.Say(boss, L10n.T("沙底见吧。", "See you beneath the sand."));
             SandstormChampionAssetManager.PlaySandBurst(boss.transform.position, 1.6f, 14, SandstormChampionConfig.WarningColor);
             if (body != null) body.SetVisibility(0f);
             boss.Health.SetInvincible(true);

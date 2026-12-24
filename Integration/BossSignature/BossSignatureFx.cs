@@ -14,6 +14,7 @@
 // ============================================================================
 
 using System;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace BossRush
@@ -410,6 +411,13 @@ namespace BossRush
         private SpriteRenderer streak, core, halo, star;
         private Light lamp;
         private float seconds;
+
+        internal static void Say(CharacterMainControl boss, string line, float duration = 2.2f)
+        {
+            if (boss == null) return;
+            try { Duckov.UI.DialogueBubbles.DialogueBubblesManager.Show(line, boss.transform, 2.2f, false, false, -1f, duration).Forget(); }
+            catch (Exception e) { ModBehaviour.DevLog("[BossSignature] [WARNING] 首领台词显示失败: " + e.Message); }
+        }
 
         internal static BossSignatureTell Begin(CharacterMainControl boss, MonoBehaviour owner, float seconds)
         {

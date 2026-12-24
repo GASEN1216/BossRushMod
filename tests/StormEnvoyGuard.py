@@ -5,7 +5,7 @@
 1. 模型：StormEnvoyRig 里每一件都在部署表里，挂点与拆件脚本写的 report 对得上；缺一件就不刷，借来的数目全数归还。
 2. 每只四招都有类；普通招亮金光，必杀不亮；断招只认亮着的那块、玩家方打的。
 3. 自己图里的东西能断它一招：吊机落货、进站的车头、航标灯；三处都经 Knock，必杀时不算；脱轨撞上自己扔的车厢走 Crash。订了的都退。
-4. 掉落：断招只给岚晶；兵器、信物、岚君那一件装备都在打死后掉。收场只发一次，角色被别处收走不发。打倒记进击杀数。
+4. 掉落：断招只给岚晶；兵器、信物、岚君那一件装备都在打死后掉。收场只发一次，角色被别处收走不发。确认死亡时立即记当档击杀。
 5. 出场：岚潮后、清干净一处岚眼、一趟一次；岚君要三只都打过；离图全部收掉。
 6. 岚君在时下雨，走了把天气还回去。
 """
@@ -94,16 +94,25 @@ def main():
     need("if (Rolled != null) Rolled(timetable, oldLead);" in read("LastShiftYard/LastShiftTrains.cs"), "3 列车每推进一步要叫一声")
 
     # 4. 掉落
-    need("if (Gait != null) Gait.Dispose();" in body(envoy, "private void OnDestroy()") and "OnHurtEvent.RemoveListener(Struck)" in body(envoy, "private void OnDestroy()"), "4 收场归还")
+    destroy = body(envoy, "private void OnDestroy()")
+    need("if (Gait != null) Gait.Dispose();" in destroy and "OnHurtEvent?.RemoveListener(Struck)" in destroy, "4 收场归还")
+    begin = body(envoy, "internal static StormEnvoy Begin(")
+    need("e.saveSlot = SavesSystem.CurrentSlot;" in begin and "boss.Health.OnDeadEvent.AddListener(e.OnBossDead);" in begin
+         and "Boss.Health.OnDeadEvent?.RemoveListener(OnBossDead);" in destroy
+         and body(envoy, "private void OnBossDead(").strip() == "ConfirmDeath();", "4 岚使在官方死亡回调记击杀，收场退订")
+    ordered(body(envoy, "private void Fell()"), ["dying = true;", "ConfirmDeath();", "Drop();"], "4 收场开始时补确认击杀")
+    ordered(body(envoy, "private void ConfirmDeath()"), ["if (slain) return;", "slain = true;", "LevelManager.Instance == level", "StormEnvoyHost.RecordDefeat(StormEnvoyHost.DenOf(Kind).Id, saveSlot)"], "4 岚使只记一次同一趟的击杀")
+    ordered(body(host, "internal static bool RecordDefeat("), ["if (slot < 0 || SavesSystem.CurrentSlot != slot) return false;", "BestiaryLedger.RecordKill(id, false, BestiarySlot.Common)", "StormStoryRuntimeModule.NotifyStormProgress();"], "4 校验出击的存档槽，入账后才同步剧情")
     ordered(body(envoy, "private void Pay()"), ["if (paid) return;", "paid = true;", "reward(this,"], "4 掉落只发一次")
     need(envoy.count("reward(this,") == 1 and "else if (lost) { Destroy(gameObject); return; }" in envoy, "4 被别处收走的不发掉落")
     snapped = body(host, "private static void Broken(")
     need("BestiaryItemIds.StormCrystal" in snapped and "Weapon" not in snapped and "Token" not in snapped, "4 断招只给岚晶，不掉兵器")
     beat = body(host, "private static void Beat(")
-    need("BestiaryDrops.DropStack(den.Weapon, 1," in beat and "BestiaryDrops.DropStack(den.Token, 1," in beat and "BestiaryLedger.RecordKill(den.Id," in beat, "4 打死后掉兵器和信物，并记进击杀数")
+    need("BestiaryDrops.DropStack(den.Weapon, 1," in beat and "BestiaryDrops.DropStack(den.Token, 1," in beat, "4 打死后掉兵器和信物")
     shower = body(lord_host, "private static void Shower(")
     need("Prizes = { BossRushItemIds.Moonwatcher, BossRushItemIds.MoonsquallHelm, BossRushItemIds.MoonsquallArmor, BossRushItemIds.DragonSpine };" in lord_host, "4 岚君四件的顺序要和 StormLordPrize 对上")
-    need(shower.count("Prizes[") == 1 and "Prizes[(int)StormLordRules.PrizeOf(lord.LastPart, UnityEngine.Random.value)], 1," in shower and "BestiaryLedger.RecordKill(StormEnvoyHost.LordId" in shower, "4 岚君打死后四件里掉一件，看最后打在哪一处，并记进击杀数")
+    need(shower.count("Prizes[") == 1 and "Prizes[(int)StormLordRules.PrizeOf(lord.LastPart, UnityEngine.Random.value)], 1," in shower, "4 岚君打死后四件里掉一件，看最后打在哪一处")
+    need(host.count("BestiaryLedger.RecordKill(") == 1 and "BestiaryLedger.RecordKill(" not in lord_host, "4 击杀只在确认死亡时入账")
     broken = body(lord_host, "private static void Broken(")
     need("BestiaryItemIds.StormCrystal" in broken and "BossRushItemIds." not in broken and "Prizes" not in broken, "4 岚君断招只给岚晶，不掉装备")
 

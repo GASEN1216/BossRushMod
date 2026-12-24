@@ -133,8 +133,8 @@ namespace BossRush
                     L("照着做一身，它们会以为你是亲戚。远房的。", "Make a set from it and they'll take you for family. Distant family.") },
             // 6 岚潮翻过来以后
             new[] { L("你听见了没？风换调了。", "Hear that? The wind changed key."),
-                    L("风暴区那位倒下的时候，天上裂了一道。从那以后，哪儿的野兽身上都沾了点蓝。", "When that one fell in the storm zone, the sky cracked. Ever since, beasts everywhere have had a little blue on them."),
-                    L("我本来想写「原因不明」。写到一半，笔尖也蓝了。", "I was going to write 'cause unknown'. Halfway through, the nib turned blue.") },
+                    L("风暴区那位倒下的时候，天上裂了一道。从那以后，灰云漫过每一张图，野外还立起了会转的风眼，兽群一卷进去就泛岚光。", "When that one fell in the storm zone, the sky cracked. Ever since, grey clouds spill across every map and turning wind-eyes draw beasts into the gale."),
+                    L("我本来想写「原因不明」。写到一半，风眼把我的墨水瓶也吸歪了。", "I was going to write 'cause unknown'. Halfway through, a gust tilted my inkwell.") },
             // 7 逮着过小家伙
             new[] { L("你鞋上有毛，小的。你遇上那些溜边儿跑的了。", "There's fluff on your boot, the small kind. You met the ones that run along the edges."),
                     L("别看它们小，我的地图就是它们啃的。啃完路线倒是对了。", "Small, sure. They chewed up my map. After that the route was actually right.") },
@@ -154,10 +154,22 @@ namespace BossRush
                     L("后半本都是难见的。我不催你，我就是……翻得比以前勤。", "The back half is all the hard-to-find ones. I'm not rushing you. I just... turn the pages a lot more often.") },
             // 12 攒到十面旗（2026-12-09）
             new[] { L("十面旗。你知道它们现在管你叫什么吗？", "Ten banners. Do you know what they call you now?"),
-                    L("我也不知道，听不懂。可它们说起你的时候，都压低了嗓子。", "Neither do I. Can't understand a word. But when they talk about you, they lower their voices.") }
+                    L("我也不知道，听不懂。可它们说起你的时候，都压低了嗓子。", "Neither do I. Can't understand a word. But when they talk about you, they lower their voices.") },
+            // 13 岚潮后：风眼与金光
+            new[] { L("我刚发现一件事，得趁墨没干记下来：风眼里的那些家伙，出招前身上亮起金光的那一块，才是能打断势头的软肋。", "Found something worth writing before the ink dries: when those storm-touched beasts wind up, the spot glowing gold is where you can break their momentum."),
+                    L("至于大得跟云似的大家伙……它们倒下前，你最后落手在哪一处，往往决定了它留下来哪一截骨血。", "As for the ones as big as clouds... whichever part takes your last blow often decides what relic they leave behind.") },
+            // 14 岚潮后：三处旧物
+            new[] { L("潮闸镇、编组站、天空岛，三处地方刚托人捎来消息：风眼散干净后，水底的铁锚、废掉的车头、焦黑的旧帆，全都自个儿动起来了。", "Word just came in from Tidegate, Last Shift Yard, and Sky Island: once a wind-eye clears, an old anchor, a dead locomotive, and a scorched sail start moving on their own."),
+                    L("它们不是野兽，是借风喘气的旧物。路过那几处时，多听听闸伯、余响和浮舟怎么说。", "They aren't beasts—they're old relics breathing on the gale. Listen to Old Zha, Yu Xiang, and Fuzhou when you pass through.") },
+            // 15 三岚使全倒：三风指北
+            new[] { L("等等——你把潮信、铁信、云信全拿回来了？我刚拿尺子把三处余风偏转的方向画在图上……", "Hold on—you brought back Tide, Iron, and Cloud? I just plotted all three compass drifts on my map..."),
+                    L("三条线全汇在北边的望月川！三风俱散，大坝水面上这会儿定立起一道风柱。去看看那片山谷吧。", "All three lines meet at Moonwatch Vale up north! With all three winds scattered, a column must be standing on the dam's water right now. Go see what's in that valley.") },
+            // 16 岚君倒下：第二本笔记的句号
+            new[] { L("望月川的云真的散了……我刚把第二本笔记合上，最后一页写的还是那句老话：天上有真月亮。", "The clouds over Moonwatch really parted... I just closed my second notebook. The last line says what I always hoped: the real moon is still up there."),
+                    L("你要是带回了一截带雷的龙脊，拿去地堡给叮当瞧瞧。往后若还想再听那声龙啸，把三样信物和岚晶凑齐，上工作台打一只召岚铃就行。", "If you kept a thunder-humming length of dragon spine, show it to Dingdang. And if you ever want to hear that dragon roar again, three keepsakes and Storm Crystals craft a Storm Bell at the workbench.") }
         };
 
-        internal const int TopicCount = 13;
+        internal const int TopicCount = 17;
         internal static string[][] Topic(int index) { return Topics[index]; }
 
         // ---------------- 官方任务（五条，一条交了才有下一条） ----------------

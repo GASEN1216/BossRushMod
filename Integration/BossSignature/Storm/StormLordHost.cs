@@ -93,7 +93,13 @@ namespace BossRush
             Vector3 up = at + Vector3.up * 0.5f;
             BestiaryDrops.DropStack(Prizes[(int)StormLordRules.PrizeOf(lord.LastPart, UnityEngine.Random.value)], 1, up);
             BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, Crystals, up);
-            BestiaryLedger.RecordKill(StormEnvoyHost.LordId, false, BestiarySlot.Common);
+            try
+            {
+                BestiaryFxInkBanner.Show(lord.FirstKill
+                    ? L10n.T("乌云散开，这一回照进望月川水面的，是真的月亮。", "The storm clouds part. This time, the moon shining on Moonwatch's water is real.")
+                    : L10n.T("风铃余音散尽，云龙重归高天。", "The Storm Bell's echo fades, and the storm dragon dissolves back into the high clouds."));
+            }
+            catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 收场横幅失败: " + e.Message); }
         }
     }
 

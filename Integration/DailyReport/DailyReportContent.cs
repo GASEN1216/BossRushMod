@@ -69,6 +69,9 @@ namespace BossRush
     /// <summary>日报版面生成。纯函数，无状态。</summary>
     internal static class DailyReportContent
     {
+        /// <summary>可选外部里程碑头条挂钩（岚使 / 岚君期号）；由 StormStoryRuntimeModule 绑定并在销毁时清零。</summary>
+        internal static Func<int, string[]> ExtraMilestoneHeadline;
+
         #region 确定性随机域
 
         private const string NewsDomain = "bossrush_daily_news";
@@ -180,12 +183,21 @@ namespace BossRush
                     ? L10n.T("风暴区的云漫出来了", "Storm Zone Clouds Spill Over")
                     : L10n.T("天边那团云，不走了", "The Cloud on the Horizon Isn't Leaving");
                 string surgeNews = surgePick == 0
-                    ? L10n.T("昨夜各处都听得见闷雷，野外的兽群毛色发暗，身上闪着金光。",
-                        "Thunder rolled through every district last night, and wild packs now have dark coats flecked with gold.")
+                    ? L10n.T("昨夜各处都听得见闷雷，灰云漫过每一张地图，野外立起了会转的风眼，受卷的野兽皮色泛岚光。",
+                        "Thunder rolled through every district last night as grey clouds spilled across the maps, raising wind-eyes that tint the packs drawn inside.")
                     : L10n.T("气象站连夜改了三次预报，最后只写了四个字：出门带伞。",
                         "The weather station revised its forecast three times overnight, then settled on three words: bring an umbrella.");
                 issue.HeadlineBody = surgeNews + L10n.T("有拾荒者看见零号区洞口外闪着火光。",
                     " A scavenger reported flashes of fire outside the Ground Zero cave.");
+                return;
+            }
+
+            Func<int, string[]> milestoneProvider = ExtraMilestoneHeadline;
+            string[] milestone = milestoneProvider != null ? milestoneProvider(reportedDay) : null;
+            if (milestone != null && milestone.Length >= 2)
+            {
+                issue.Headline = milestone[0];
+                issue.HeadlineBody = milestone[1];
                 return;
             }
 

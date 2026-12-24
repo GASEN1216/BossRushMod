@@ -39,6 +39,9 @@ namespace BossRush
         /// <summary>官方止血绷带（物品库 #10）。</summary>
         private const int BandageTypeId = 10;
 
+        /// <summary>可选外部叙事挂钩（岚潮余响回应）；由 StormStoryRuntimeModule 绑定并在销毁时清零。</summary>
+        internal static Func<string[]> ExtraStormLine;
+
         internal bool IsPresent { get { return owned != null && actor != null && owned.gameObject.activeInHierarchy; } }
         internal bool IsTalking { get { return conversation != null; } }
 
@@ -221,6 +224,11 @@ namespace BossRush
 
             if (!await request.Show(lines.ToArray(), "_Talk")) return;
             LastShiftStory.MarkTold(fresh);
+            if (!canHandIn && ExtraStormLine != null)
+            {
+                string[] stormLine = ExtraStormLine();
+                if (stormLine != null) await request.Show(new[] { stormLine }, "_Storm");
+            }
             if (!canHandIn || !await request.Choose(LastShiftText.YuXiangHandInChoices, "_HandInChoice")) return;
             if (LastShiftStory.TryHandIn(request.Player)) await request.Ending();
             else await request.Show(LastShiftText.YuXiangHandInFailure, "_HandInFailure");

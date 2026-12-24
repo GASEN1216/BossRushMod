@@ -242,6 +242,7 @@ namespace BossRush
                 HoldScythe();
                 fx.Appear(curtainSlots);
                 BossSignatureTell.Begin(bossCharacter, this, BossSignatureRules.CurtainFollow + BossSignatureRules.CurtainLock);
+                BossSignatureTell.Say(bossCharacter, L10n.T("这一出，该落幕了。", "Curtain call."));
             }
 
             const float total = BossSignatureRules.CurtainFollow + BossSignatureRules.CurtainLock;

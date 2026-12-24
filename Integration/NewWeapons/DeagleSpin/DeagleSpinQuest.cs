@@ -68,8 +68,8 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization(NameKey, L10n.T("掌心转一圈", "Once Round the Palm"));
             LocalizationHelper.InjectLocalization(DescriptionKey, L10n.T(
-                "农场镇你去过了吧？碰没碰见一个神神秘秘做买卖的？他摊上的货，有一半是从我库房里顺走的。里头有套零件我最心疼，是我给沙漠之鹰配的，叫孤鹰回旋，打一枪，枪在手心里转一圈，下一发就上了膛。你拿把沙漠之鹰去找他，最后那枪打在脑门上，替我把账结了。我手里还剩一套，归你。",
-                "You've been out to Farm Town, right? Ever run into a cagey fellow with something to sell? Half of what he's got walked out of my storeroom. The part I miss most is a kit I built for the Desert Eagle. I call it Lone Eagle: fire, let it spin once round your palm, and the next round is in. Take a Desert Eagle and settle my account with him. Put the last shot right in his forehead. I've got one kit left, and it's yours."));
+                "农场镇你去过了吧？碰没碰见一个神神秘秘做买卖的？他摊上的货，有一半是从我库房里顺走的。里头有套改件我最心疼，是老友卢敖托我照看的手艺，叫「孤鹰回旋」——装在沙漠之鹰上，打一枪，枪在手心里转一圈，下一发就上了膛。你拿把沙漠之鹰去找他，最后那枪打在脑门上，替我把这笔账结了，也算没辱没卢敖的名头。我手里还留着最后一套，归你。",
+                "You've been out to Farm Town, right? Ever run into a cagey fellow with something to sell? Half of what he's got walked out of my storeroom. The piece I miss most is a kit my old friend Lu Ao entrusted to me—he called it Lone Eagle. Fit it to a Desert Eagle: fire, spin it once round your palm, and the next round is in. Take a Desert Eagle and settle my account with him, finishing with a clean shot to the forehead. Do Lu Ao's work justice, and the last kit I've got is yours."));
         }
 
         private OfficialQuestBinding BuildBinding()
@@ -199,10 +199,24 @@ namespace BossRush
                 if (health == null || info.fromCharacter == null || !info.fromCharacter.IsMainCharacter) return;
                 CharacterMainControl victim = health.TryGetCharacter();
                 string victimKey = victim != null && victim.characterPreset != null ? victim.characterPreset.nameKey : null;
-                if (!CountsAsKill(victimKey, info.fromWeaponItemID, info.crit > 0, CurrentScene())) return;
+                string scene = CurrentScene();
+                bool headshot = info.crit > 0;
+                if (!CountsAsKill(victimKey, info.fromWeaponItemID, headshot, scene))
+                {
+                    if (victimKey == MerchantNameKey && (scene == FarmScene || scene == FarmMainScene))
+                    {
+                        string miss = info.fromWeaponItemID != DeagleSpinConfig.OfficialDeagleTypeId
+                            ? L10n.T("老吴要的是沙漠之鹰——这把不算。", "Xavier asked for a Desert Eagle—that one doesn't count.")
+                            : L10n.T("差一点，老吴要的是爆头一击。", "Close—Xavier wanted a clean headshot.");
+                        Duckov.UI.NotificationText.Push(miss);
+                    }
+                    return;
+                }
                 if (!EnsureData() || !data.Accepted || data.Killed) return;
                 if (!Commit(DeagleSpinQuestData.Of(true, true, false)))
                     Debug.LogWarning(LogTag + " 打倒神秘商人没写进本槽存档");
+                else
+                    Duckov.UI.NotificationText.Push(L10n.T("漂亮的一枪！回基地找老吴交差吧。", "Clean shot! Head back to base and report to Xavier."));
             }
             catch (Exception e)
             {

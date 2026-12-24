@@ -104,6 +104,7 @@ namespace BossRush
                 LastFailure = null;
                 // 水面鼓起、沙柱升起（计划 6.13「小动物与彩蛋」，FX-B2）。
                 BestiaryAbilityFx.ChampionRise(bobber, position);
+                BossSignatureTell.Say(created, L10n.T("连水底下的沙，你也敢往外扯？", "Even the sand beneath the water—you dare haul it up?"), 3.0f);
                 Debug.Log(BestiaryFishingRuntime.LogPrefix + "钓出冠军之影 at=" + position.ToString("F1") + " hp=" + BestiaryFishingRules.ChampionMapHealth);
             }
             catch (Exception e)

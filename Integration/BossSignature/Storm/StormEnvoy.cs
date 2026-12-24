@@ -9,6 +9,7 @@
 
 using System;
 using System.Collections;
+using Saves;
 using Duckov.Utilities;
 using UnityEngine;
 
@@ -94,6 +95,7 @@ namespace BossRush
 
         private CharacterRandomPreset ownedPreset;
         private LevelManager level;
+        private int saveSlot;
         private Action<StormEnvoy, Vector3> breakDrop;
         private Action<StormEnvoy, Vector3> reward;
         private IEnumerator routine;
@@ -117,6 +119,7 @@ namespace BossRush
         internal readonly int[] Uses = new int[StormEnvoyRules.Casts];
         internal int Breaks, Knocks, Hits;
         internal bool Dying { get { return dying; } }
+        internal bool FirstKill { get; private set; }
 
         internal static StormEnvoy Active { get; private set; }
 
@@ -136,6 +139,7 @@ namespace BossRush
                 e.Home = home;
                 e.Ink = InkOf(kind);
                 e.level = LevelManager.Instance;
+                e.saveSlot = SavesSystem.CurrentSlot;
                 e.breakDrop = breakDrop;
                 e.reward = reward;
                 e.lastPlayer = e.PlayerAt;
@@ -145,6 +149,7 @@ namespace BossRush
                 if (boss.movementControl != null) boss.movementControl.enabled = false;
                 boss.Health.SetInvincible(true);
                 boss.Health.OnHurtEvent.AddListener(e.Struck);
+                boss.Health.OnDeadEvent.AddListener(e.OnBossDead);
                 e.listening = true;
                 e.Gait.Place(home, yaw);
                 e.Gait.Sleep();
@@ -341,11 +346,31 @@ namespace BossRush
                 {
                     roared = true;
                     Roar();
+                    ShowWakeBanner();
                 }
                 yield return null;
             }
             Body.EyeLight = 1f;
             Open(true);
+        }
+
+        private void ShowWakeBanner()
+        {
+            string line;
+            switch (Kind)
+            {
+                case StormEnvoyKind.Anchor:
+                    line = L10n.T("铁链绷紧的声音从水下炸开——「沉锚」立起来了。", "Iron chains snap taut beneath the water—Sunken Anchor rises.");
+                    break;
+                case StormEnvoyKind.Derail:
+                    line = L10n.T("一声不在时刻表上的汽笛撕破站台——「脱轨」冲出了断轨。", "An unscheduled whistle tears through the yard—Derailed surges off the dead track.");
+                    break;
+                default:
+                    line = L10n.T("云头骤然压低，一面焦黑的旧帆迎风鼓满——「长帆」降临了。", "The clouds drop low as a scorched sail snaps full—Longsail descends.");
+                    break;
+            }
+            try { BestiaryFxInkBanner.Show(line); }
+            catch (Exception e) { ModBehaviour.DevLog("[StormEnvoy] [WARNING] 横幅失败: " + e.Message); }
         }
 
         private void Roar()
@@ -474,7 +499,6 @@ namespace BossRush
 
         private void Struck(DamageInfo info)
         {
-            if (Boss != null && Boss.Health != null && Boss.Health.CurrentHealth <= 0f) slain = true;
             CharacterMainControl from = info.fromCharacter;
             if (dying || from == null || !(info.finalDamage > 0f) || !ZombieModeDamageRuntime.IsPlayerSideAttack(from)) return;
             Body.Flash(BestiaryHitTier.Light);
@@ -547,9 +571,20 @@ namespace BossRush
 
         // ---------------- 收场 ----------------
 
+        private void OnBossDead(DamageInfo info) { ConfirmDeath(); }
+
+        private void ConfirmDeath()
+        {
+            if (slain) return;
+            slain = true;
+            if (level != null && LevelManager.Instance == level)
+                FirstKill = StormEnvoyHost.RecordDefeat(StormEnvoyHost.DenOf(Kind).Id, saveSlot);
+        }
+
         private void Fell()
         {
             dying = true;
+            ConfirmDeath();
             Fighting = false;
             Drop();
             falling = false;
@@ -583,7 +618,11 @@ namespace BossRush
         private void OnDestroy()
         {
             if (Active == this) Active = null;
-            if (listening && Boss != null && Boss.Health != null && Boss.Health.OnHurtEvent != null) Boss.Health.OnHurtEvent.RemoveListener(Struck);
+            if (listening && Boss != null && Boss.Health != null)
+            {
+                Boss.Health.OnHurtEvent?.RemoveListener(Struck);
+                Boss.Health.OnDeadEvent?.RemoveListener(OnBossDead);
+            }
             listening = false;
             routine = null;
             if (current != null) current.Stop();

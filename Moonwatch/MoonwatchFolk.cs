@@ -31,8 +31,8 @@ namespace BossRush
                 "孙婆那摊也算？……算。", "Granny Sun's stall too? ...Hers too."),
             new Gossip("套索昨晚又送来一车肉，没挂牌。", "Lasso sent another cartload of meat last night. No tags.",
                 "没挂牌你还吃？", "No tags, and you ate it?"),
-            new Gossip("上头又来问那盏灯。", "They're asking about that light again.",
-                "问我呗，灯泡还是我换的。", "Should've asked me. I changed the bulb.")
+            new Gossip("上头又来问坝顶那盏「假月亮」了。", "They're asking about that fake moon lamp on the dam again.",
+                "大灯泡是我换的，问我呗。", "I changed the bulb myself. Should've asked me.")
         };
 
         private static readonly Gossip[] Chatter =
@@ -44,6 +44,38 @@ namespace BossRush
             new Gossip("再站半个钟头，我就坐着站。", "Half an hour more and I'm standing guard sitting down."),
             new Gossip("我妈问我在外头干什么，我说看水库。", "My mum asked what I do out here. I told her I watch a reservoir.")
         };
+
+        private static readonly Gossip[] WindColumnChatter =
+        {
+            new Gossip("坝顶水面立着根风柱，看一眼脊背都发凉。", "There's a wind column standing on the water by the dam. Gives me the chills."),
+            new Gossip("雨下成这样，岭上那盏灯倒越发亮了。", "Even in rain this thick, the lamp up on the ridge only glows brighter."),
+            new Gossip("云里像有东西在盯着山腰，昨晚狗都不叫了。", "Something in the clouds keeps watching the ridge. Even the dogs stopped barking last night.")
+        };
+
+        private static readonly Gossip[] CalmMoonChatter =
+        {
+            new Gossip("云散了，昨晚水库里映的像是真月亮。", "The clouds parted. The moon on the reservoir last night looked like the real one."),
+            new Gossip("风一停，大坝底下倒清净得叫人不习惯。", "Now the wind's stopped, it's almost too quiet beneath the dam."),
+            new Gossip("老观测员昨晚没戴目镜，站窗边看了一宿。", "The old observer took his goggles off and stared out the window all night.")
+        };
+
+        private static readonly Gossip[] LampLitChatter =
+        {
+            new Gossip("石板路那五盏灯全亮着，夜里走起来脚底下踏实。", "All five lamps along the flagstones are lit. Feels steadier walking at night."),
+            new Gossip("山谷好多年没在夜里亮成这样了。", "The valley hasn't been this bright at night in years.")
+        };
+
+        private static Gossip PickAmbientChatter(int seed)
+        {
+            int beaten = StormEnvoyHost.Beaten();
+            if ((beaten & StormEnvoyRules.LordBeaten) != 0)
+                return CalmMoonChatter[seed % CalmMoonChatter.Length];
+            if ((beaten & StormEnvoyRules.AllBeaten) == StormEnvoyRules.AllBeaten)
+                return WindColumnChatter[seed % WindColumnChatter.Length];
+            if (TourLit != 0 && SkyIslandNight.IsNight(SkyIslandLighting.ClockHours()))
+                return LampLitChatter[seed % LampLitChatter.Length];
+            return null;
+        }
 
         private readonly HashSet<Post> overheard = new HashSet<Post>();
         private Post talker;
@@ -163,7 +195,10 @@ namespace BossRush
                     Status(string.Format(L10n.T("记下一段。（{0}/{1}）", "One more to remember. ({0}/{1})"), heard + 1, GossipWanted), false);
                 }
             }
+            bool secret = line != null;
+            if (line == null && UnityEngine.Random.value < 0.35f) line = PickAmbientChatter(chatterNext);
             if (line == null) line = Chatter[chatterNext++ % Chatter.Length];
+            else if (!secret) chatterNext++;
             Shout(near, L10n.T(line.Zh, line.En));
             if (line.ReplyZh == null) return;
             reply = L10n.T(line.ReplyZh, line.ReplyEn);

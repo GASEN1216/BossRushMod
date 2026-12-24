@@ -13,6 +13,7 @@
 using System;
 using System.Collections;
 using Duckov.Utilities;
+using Saves;
 using UnityEngine;
 
 namespace BossRush
@@ -26,6 +27,7 @@ namespace BossRush
         internal StormLordBody Body;
         internal StormLordArena Arena;
         private LevelManager level;
+        private int saveSlot;
         private Action<StormLord, Vector3> breakDrop, reward;
         private CharacterRandomPreset ownedPreset;
 
@@ -33,6 +35,7 @@ namespace BossRush
         internal Vector3 PlayerVelocity { get; private set; }
         internal int Phase { get; private set; }
         internal bool Fighting { get; private set; }
+        internal bool FirstKill { get; private set; }
 
         private IEnumerator routine;
         private StormLordMove current;
@@ -66,6 +69,7 @@ namespace BossRush
             {
                 lord.Boss = boss;
                 lord.level = LevelManager.Instance;
+                lord.saveSlot = SavesSystem.CurrentSlot;
                 lord.breakDrop = breakDrop;
                 lord.reward = reward;
                 lord.Body = StormLordBody.Attach(boss);
@@ -76,6 +80,7 @@ namespace BossRush
                 lord.Arena = new StormLordArena(lord, stage);
                 boss.Health.SetInvincible(true);
                 boss.Health.OnHurtEvent.AddListener(lord.Struck);
+                boss.Health.OnDeadEvent.AddListener(lord.OnBossDead);
                 lord.listening = true;
                 lord.Place(lord.PlayerAt + lord.Up * 48f + Vector3.up * 30f, (-lord.Up * 2f + Vector3.down).normalized);
                 lord.Body.SetHits(false);
@@ -454,6 +459,8 @@ namespace BossRush
         private IEnumerator Snap()
         {
             State = "snap";
+            try { BestiaryFxInkBanner.Show(L10n.T("牵着云龙的那根鸢线绷断了，风势骤烈！", "The kite-line tethering the dragon snaps—the gale runs wild!")); }
+            catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 断线横幅失败: " + e.Message); }
             StormLordSplash.Thread(this);
             Vector3 at = Body.Joint;
             for (float t = 0f; t < 0.95f; t += Dt)
@@ -670,7 +677,6 @@ namespace BossRush
 
         private void Struck(DamageInfo info)
         {
-            if (Boss != null && Boss.Health != null && Boss.Health.CurrentHealth <= 0f) slain = true;
             CharacterMainControl from = info.fromCharacter;
             if (dying || leaving || from == null || !(info.finalDamage > 0f) || !ZombieModeDamageRuntime.IsPlayerSideAttack(from)) return;
             Body.Flash(BestiaryHitTier.Light);
@@ -817,6 +823,8 @@ namespace BossRush
         {
             State = "stare";
             Stares++;
+            try { BestiaryFxInkBanner.Show(L10n.T("纸月亮亮了——那双风眼撇下一切，怔怔望向山腰。", "The paper moon lights up—the storm-eye drops everything to stare at the ridge.")); }
+            catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 纸月亮横幅失败: " + e.Message); }
             BossSignatureFx.Sound(BossRushInkSkin.SfxChimeStone, Body.HeadAt);
             Vector3 moon = Arena.MoonPoint, beyond = StormBossActor.Flat(moon - PlayerAt);
             beyond = beyond.sqrMagnitude > 0.5f ? beyond.normalized : Up;
@@ -840,9 +848,20 @@ namespace BossRush
 
         // ---------------- 收场 ----------------
 
+        private void OnBossDead(DamageInfo info) { ConfirmDeath(); }
+
+        private void ConfirmDeath()
+        {
+            if (slain) return;
+            slain = true;
+            if (level != null && LevelManager.Instance == level)
+                FirstKill = StormEnvoyHost.RecordDefeat(StormEnvoyHost.LordId, saveSlot);
+        }
+
         private void Die()
         {
             dying = true;
+            ConfirmDeath();
             Fighting = false;
             Drop();
             falling = false;
@@ -926,7 +945,11 @@ namespace BossRush
         private void OnDestroy()
         {
             if (Active == this) Active = null;
-            if (listening && Boss != null && Boss.Health != null && Boss.Health.OnHurtEvent != null) Boss.Health.OnHurtEvent.RemoveListener(Struck);
+            if (listening && Boss != null && Boss.Health != null)
+            {
+                Boss.Health.OnHurtEvent?.RemoveListener(Struck);
+                Boss.Health.OnDeadEvent?.RemoveListener(OnBossDead);
+            }
             listening = false;
             routine = null;
             if (current != null) current.Stop();

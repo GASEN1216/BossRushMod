@@ -1694,6 +1694,7 @@ echo(Integration\Codex\CodexCodec.cs
 echo(Integration\Codex\CodexPersistence.cs
 echo(Integration\Codex\CodexSaveCoordinator.cs
 echo(Integration\Codex\CodexBossCatalog.cs
+echo(Integration\Codex\CodexBossNotes.cs
 echo(Integration\Codex\CodexOfficialBossRegistry.cs
 echo(Integration\Codex\CodexSceneNames.cs
 echo(Integration\Codex\CodexKillCollector.cs
@@ -1874,6 +1875,12 @@ echo(Integration\Archaeologist\ArchaeologistPersistence.cs
 echo(Integration\Archaeologist\ArchaeologistTalk.cs
 echo(Integration\Archaeologist\ArchaeologistQuests.cs
 echo(Integration\Archaeologist\ArchaeologistRuntimeModule.cs
+echo(Integration\StormStory\StormStoryData.cs
+echo(Integration\StormStory\StormStoryPersistence.cs
+echo(Integration\StormStory\StormStoryNoteBridge.cs
+echo(Integration\StormStory\StormStoryText.cs
+echo(Integration\StormStory\StormStoryQuests.cs
+echo(Integration\StormStory\StormStoryRuntimeModule.cs
 echo(Bestiary\Body\BestiaryProps.cs
 echo(Bestiary\Body\BestiaryBody.cs
 echo(Bestiary\BestiarySpawnerPatches.cs

@@ -682,6 +682,13 @@ namespace BossRush
                     locked ? "—" : CodexBestiaryText.KillLine(kills, storm, zh));
                 CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 7f, "Banner", L10n.T("旗帜", "Banner"), BestiaryBanners.ProgressLine(family.Id, kills, zh));
 
+                if (family.Slot == BestiarySlot.Lair && !locked && (storm > 0 || StormSurgeState.FlippedNow))
+                {
+                    string stormNote = CodexBestiaryText.StormLairNote(family.Id, zh);
+                    if (!string.IsNullOrEmpty(stormNote))
+                        CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 8f, "StormLair", L10n.T("岚化", "Storm"), stormNote);
+                }
+
                 Button closeButton = ZombieModeUIHelper.CreateButton("DetailClose", surface.transform, L10n.T("关闭", "Close"),
                     new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(140f, 38f), BossRushUIColors.SurfaceRaised, BodyFontSize,
                     new Vector2(140f, 38f), HideDetail, true);

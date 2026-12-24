@@ -163,7 +163,28 @@ namespace BossRush
             blessings += Blessed;
             sounds.Play("offering", player.transform);
             if (CountShrine(id)) return;
-            Status(L10n.T("香灰落了一截，庙后头的草自己动了动。", "A length of ash drops from the incense. Something stirs in the grass behind the shrine."), false);
+            Status(ShrineReaction(id), false);
+        }
+
+        private static string ShrineReaction(string id)
+        {
+            switch (id)
+            {
+                case "field-fill-98":
+                    return L10n.T("香炉里还压着别人留下的新灰，你的这一炷刚好接上。", "Fresh ash from someone else still lies in the censer. Your stick joins it neatly.");
+                case "field-fill-198":
+                    return L10n.T("庙比膝盖还矮，得蹲下来才塞得进香。", "The shrine sits lower than your knees. You have to crouch just to fit the incense in.");
+                case "field-fill-508":
+                    return L10n.T("檐上旧红布被山风掀了一下，像有人点了点头。", "The faded red cloth on the eaves flips once in the mountain breeze, like a quiet nod.");
+                case "field-fill-320":
+                    return L10n.T("只剩半面墙，风从缺口灌进来，香烟却笔直往上走。", "Only half a wall remains. Wind pours through the gap, yet the incense smoke rises straight.");
+                case "field-fill-427":
+                    return L10n.T("供台上早摆着块干透的月饼，不知是谁逢年过节留下的。", "A dry mooncake already sits on the ledge, left from some festival long past.");
+                case "field-fill-485":
+                    return L10n.T("前一根香还没烧完，火头在山雾里一明一暗。", "The last stick is still burning, its ember waxing and waning in the valley mist.");
+                default:
+                    return L10n.T("香灰落了一截，庙后头的草自己动了动。", "A length of ash drops from the incense. Something stirs in the grass behind the shrine.");
+            }
         }
 
         /// <summary>供过土地公以后，接下来开的几只箱子各多一样东西，档次按本圈再高一档。</summary>

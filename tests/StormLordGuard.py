@@ -7,7 +7,7 @@
 2. 十四招一招不少：枚举里每一招都有自己的类；断招只认亮着的那一处、玩家方打的；不亮金光的招都标了断不了；断一次清零那一处的账。
 3. 两个必杀一下倒走 ExecuteShare，只在到了血线、隔够时间放；判定用画圈画线的同一份；掐准翻滚由 BossSignatureStrike 统一放过。
 4. 归还：OnDestroy 退订挨打事件、收招、收场子、收身体；镜头远近、暗场网格、甩下来的大件、纸月亮和三脚架的租约都在 Close 里还。
-5. 变墨影（Ghost）、隐身（Veil）和关受击的招，被打断时都放回来。
+5. 官方确认死亡就记当趟击杀，常规退场与死亡同时触发时先处理死亡。变墨影（Ghost）、隐身（Veil）和关受击的招，被打断时都放回来。
 6. 掉落不进尸体箱（会挂在半空），由收场时落在主角跟前，只发一次；最后打中哪一处要记到打死的那一下。
 7. 不绑场地：岚君的代码里没有写死的坐标常量，也不认坝顶。
 8. 量前面有没有墙不算它自己的身子和它甩下来的大件；挨一下之后隔一会儿才会再挨一下；游龙的转弯、扑咬走 StormLordRules 里测试跑的那一份。
@@ -107,7 +107,7 @@ def main():
 
     # 4. 归还
     gone = body(lord, "private void OnDestroy()")
-    for token in ("OnHurtEvent.RemoveListener(Struck);", "current.Stop();", "spot.End(", "Arena.Close();", "Body.Dispose();", "Destroy(ownedPreset);", "Active = null;"):
+    for token in ("OnHurtEvent?.RemoveListener(Struck);", "current.Stop();", "spot.End(", "Arena.Close();", "Body.Dispose();", "Destroy(ownedPreset);", "Active = null;"):
         need(token in gone, "4 OnDestroy 缺: " + token)
     need("LevelManager.Instance != level) { Destroy(gameObject); return; }" in lord, "4 换关当场收掉")
     close = body(arena, "internal void Close() { if (closed)")
@@ -134,7 +134,11 @@ def main():
     ordered(update, ["catch (Exception e)", "Drop();", "falling = false;", "downUntil = 0f;", "if (dying) Pay();", "Destroy(gameObject);"], "5 出招出错以后还断得了招，收场出错也要补发掉落")
     need("if (slain || !lost && Boss.Health.IsDead) Die();" in update and "else if (lost) Leave();" in update, "5 没被打死就不见了的，飞走不发掉落")
     die = body(lord, "private void Die()")
-    ordered(die, ["dying = true;", "Drop();", "Body.LetGo();"], "5 倒下后不再挨打")
+    ordered(die, ["dying = true;", "ConfirmDeath();", "Drop();", "Body.LetGo();"], "5 倒下后确认击杀并关闭受击")
+    need("lord.saveSlot = SavesSystem.CurrentSlot;" in begin and "boss.Health.OnDeadEvent.AddListener(lord.OnBossDead);" in begin
+         and "Boss.Health.OnDeadEvent?.RemoveListener(OnBossDead);" in body(lord, "private void OnDestroy()")
+         and body(lord, "private void OnBossDead(").strip() == "ConfirmDeath();", "5 岚君在官方死亡回调记击杀，收场退订")
+    ordered(body(lord, "private void ConfirmDeath()"), ["if (slain) return;", "slain = true;", "LevelManager.Instance == level", "StormEnvoyHost.RecordDefeat(StormEnvoyHost.LordId, saveSlot)"], "5 岚君只记一次同一趟的击杀")
     for name in ("StormLordEye", "StormLordDecoy", "StormLordNine"):
         need("L.Body.SetHits(true);" in body(body(moves, "class %s :" % name), "protected override void Dropped()"), "5 %s 被打断时把受击放回来" % name)
 

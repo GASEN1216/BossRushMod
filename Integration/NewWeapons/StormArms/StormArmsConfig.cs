@@ -57,8 +57,8 @@ namespace BossRush
             {
                 TypeId = BossRushItemIds.Moonwatcher, Source = Rifle, Shape = StormArmsShape.Gun, Key = "BossRush_Moonwatcher", Model = "BestiaryMoonwatcher_Gun",
                 Icon = "bestiary_item_moonwatcher", Quality = 8, Value = 120000, Weight = 4.6f, Durability = 160f, NameCN = "望月", NameEN = "Moonwatcher",
-                DescCN = "岚君的一只眼睛，还没闭上。\n一匣的最后一发会在落点睁开：先把周围的怪吸过去，再炸开。这一匣打得越多，炸得越重。",
-                DescEN = "One of the Stormlord's eyes. It hasn't closed yet.\nThe last round of a magazine opens where it lands: it pulls everything nearby in, then bursts. The more of the magazine you fired, the harder it hits."
+                DescCN = "岚君尚未闭上的一只眼睛。与「折月」龙脊折风相对，这一管将高天月色凝在弹尖。\n一匣的最后一发会在落点睁开：先把周围的怪吸过去，再炸开。这一匣打得越多，炸得越重。",
+                DescEN = "One of the Stormlord's eyes, still open. Where Moonfold bends the wind through dragon bone, Moonwatcher gathers the high moon into a single round.\nThe last round of a magazine opens where it lands: it pulls everything nearby in, then bursts. The more of the magazine you fired, the harder it hits."
             },
             new StormArmsPiece
             {
@@ -78,22 +78,22 @@ namespace BossRush
             {
                 TypeId = BossRushItemIds.EnvoyTokenTide, Shape = StormArmsShape.Small, Key = "BossRush_EnvoyTokenTide", Icon = "bestiary_item_envoy_token_tide", Quality = 6, Value = 6000, Weight = 0.4f,
                 NameCN = "潮信", NameEN = "Tide Keepsake",
-                DescCN = "沉锚身上的船名牌，字早磨没了，还挂着一小截链子。\n三样信物各一件，加上岚晶，能在工作台打成召岚铃。",
-                DescEN = "Sunken Anchor's nameplate. The name wore off long ago; a bit of chain is still attached.\nOne of each keepsake plus Storm Crystals makes a Storm Bell at the workbench."
+                DescCN = "沉锚身上的船名牌，字早磨没了，还挂着一小截链子。\n三只岚使俱倒后，望月川水面自会立起风柱引出岚君；收齐三样信物与岚晶，亦可在工作台打成召岚铃，日后再请它现身。",
+                DescEN = "Sunken Anchor's nameplate. The name wore off long ago; a bit of chain is still attached.\nOnce all three envoys fall, a wind column rises over Moonwatch Dam to call the Stormlord; all three keepsakes plus Storm Crystals can also forge a Storm Bell for rematches."
             },
             new StormArmsPiece
             {
                 TypeId = BossRushItemIds.EnvoyTokenIron, Shape = StormArmsShape.Small, Key = "BossRush_EnvoyTokenIron", Icon = "bestiary_item_envoy_token_iron", Quality = 6, Value = 6000, Weight = 0.3f,
                 NameCN = "铁信", NameEN = "Iron Keepsake",
-                DescCN = "脱轨驾驶室里的怀表，表链上扣着一枚道钉。它还在走，只是没有一刻是准的。\n三样信物各一件，加上岚晶，能在工作台打成召岚铃。",
-                DescEN = "The pocket watch from Derailed's cab, a rail spike on its chain. Still ticking, never right.\nOne of each keepsake plus Storm Crystals makes a Storm Bell at the workbench."
+                DescCN = "脱轨驾驶室里的怀表，表链上扣着一枚道钉。它还在走，只是没有一刻是准的。\n三只岚使俱倒后，望月川水面自会立起风柱引出岚君；收齐三样信物与岚晶，亦可在工作台打成召岚铃，日后再请它现身。",
+                DescEN = "The pocket watch from Derailed's cab, a rail spike on its chain. Still ticking, never right.\nOnce all three envoys fall, a wind column rises over Moonwatch Dam to call the Stormlord; all three keepsakes plus Storm Crystals can also forge a Storm Bell for rematches."
             },
             new StormArmsPiece
             {
                 TypeId = BossRushItemIds.EnvoyTokenCloud, Shape = StormArmsShape.Small, Key = "BossRush_EnvoyTokenCloud", Icon = "bestiary_item_envoy_token_cloud", Quality = 6, Value = 6000, Weight = 0.2f,
                 NameCN = "云信", NameEN = "Cloud Keepsake",
-                DescCN = "长帆翅膀里夹着的一只铜羽毛，从哪座风向标上掰下来的。\n三样信物各一件，加上岚晶，能在工作台打成召岚铃。",
-                DescEN = "A copper feather caught in Longsail's wing, snapped off a weathervane somewhere.\nOne of each keepsake plus Storm Crystals makes a Storm Bell at the workbench."
+                DescCN = "长帆翅膀里夹着的一只铜羽毛，从哪座风向标上掰下来的。\n三只岚使俱倒后，望月川水面自会立起风柱引出岚君；收齐三样信物与岚晶，亦可在工作台打成召岚铃，日后再请它现身。",
+                DescEN = "A copper feather caught in Longsail's wing, snapped off a weathervane somewhere.\nOnce all three envoys fall, a wind column rises over Moonwatch Dam to call the Stormlord; all three keepsakes plus Storm Crystals can also forge a Storm Bell for rematches."
             },
             new StormArmsPiece
             {

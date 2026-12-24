@@ -77,9 +77,72 @@ namespace BossRush
                 {
                     return UnityEngine.Random.value < SurgeLineChance ? SurgeLine(npcId) : null;
                 }
+                string milestone = TryMilestoneLine(npcId);
+                if (milestone != null && UnityEngine.Random.value < 0.38f) return milestone;
                 return UnityEngine.Random.value < RumorLineChance ? RumorLine(npcId) : null;
             }
             catch (Exception) { return null; }
+        }
+
+        private static string TryMilestoneLine(string npcId)
+        {
+            int beaten = StormEnvoyHost.Beaten();
+            bool allEnvoys = (beaten & StormEnvoyRules.AllBeaten) == StormEnvoyRules.AllBeaten;
+            bool lordDone = (beaten & StormEnvoyRules.LordBeaten) != 0;
+            bool anchorDone = (beaten & (1 << (int)StormEnvoyKind.Anchor)) != 0;
+
+            if (npcId == BellkeeperNpcId)
+            {
+                return lordDone
+                    ? L10n.T("（他望向北面晴空，在铜牌上写了两个字：风平。）",
+                        "(He looks toward the clear northern sky and writes two words on his brass plate: Wind calm.)")
+                    : null;
+            }
+            if (npcId == TidegateZhabo.BlueprintId)
+            {
+                if (!anchorDone)
+                    return L10n.T("风眼扫过码头那阵，水底下老有铁链响。那具老锚要是借风立起来了，别忘了上头老吊机那根钩子——砸下去能叫它吃个大亏。",
+                        "Ever since the wind-eye hit the wharf, chains rattle beneath the water. If that old anchor stands up, remember the crane overhead—a dropped load knocks it flat.");
+                if (!lordDone)
+                    return L10n.T("水底下的铁链总算消停了，可闸门外的风还一个劲往北拽。",
+                        "The chains below finally stopped rattling, yet the wind outside the sluice keeps pulling north.");
+                return L10n.T("闸口的水今儿真稳，好久没见它这么平过了。",
+                    "The water by the sluice is calm today. Haven't seen it lie this flat in a long while.");
+            }
+            if (npcId == GoblinAffinityConfig.NPC_ID)
+            {
+                if (ItemUtilities.GetItemCount(BossRushItemIds.Zheyue) > 0)
+                    return L10n.T("那把折月顺不顺手？叮当敲的时候没敢磨掉金线，收剑可得抓稳喽！",
+                        "How does Moonfold feel in your hand? Dingdang didn't dare grind off that gold line—hold tight when you sheathe it!");
+                if (lordDone)
+                    return L10n.T("外头的风安静啦！你要是捡着带雷的龙脊，快拿来给叮当开开眼，炉子一直热着呢！",
+                        "The wind outside went quiet! If you find a thunder-humming length of dragon spine, show Dingdang—the forge is still hot!");
+                if (allEnvoys)
+                    return L10n.T("三处信物凑齐啦？叮当听跑腿的说北边坝顶起了一根大风柱，锤子都跟着嗡嗡震！",
+                        "Got all three keepsakes? Runners say a giant wind column stands over the northern dam—even Dingdang's hammer is humming!");
+                return null;
+            }
+            if (npcId == CourierNpcId)
+            {
+                if (lordDone)
+                    return L10n.T("北边望月川上头的黑云散干净了，昨晚送件我头一回瞧见真月亮。",
+                        "The black clouds over Moonwatch cleared right up. First time I've seen the real moon on a night route.");
+                if (allEnvoys)
+                    return L10n.T("三处旧地的风全往北卷，我在路口老远就瞧见望月川那边立起一道通天风柱。",
+                        "Winds from all three old sites are dragging north. I saw a column rising right over Moonwatch from miles off.");
+                return null;
+            }
+            if (npcId == NurseAffinityConfig.NPC_ID)
+            {
+                if (lordDone)
+                    return L10n.T("今天回来的伤员身上没那股焦风味了，药房终于能开窗透口气。",
+                        "Nobody brought in today smells of burnt gale. I can finally crack the infirmary window.");
+                if (allEnvoys)
+                    return L10n.T("听说望月川那头起风柱了，要去的话多带两卷绷带。",
+                        "Word is a wind column rose at Moonwatch. Pack an extra bandage or two if you head up.");
+                return null;
+            }
+            return null;
         }
 
 #if BOSSRUSH_DEV

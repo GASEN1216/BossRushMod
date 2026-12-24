@@ -23,13 +23,13 @@ namespace BossRush
         internal const string NameCN = "折月";
         internal const string NameEN = "Moonfold";
         internal const string DescriptionCN =
-            "叮当拿岚君的一截龙脊打的剑。它记得自己从哪儿飞过。\n"
+            "叮当拿岚君的一截龙脊打的剑。与「望月」龙目凝月相对，这一柄折风回刃，记得自己飞过的每一道线。\n"
             + "<color=#E9A48F>【画线】</color>左键朝准星突进，穿过敌人，身后留下一道折痕，最多九道。\n"
             + "<color=#F3D9A0>【九折】</color>三道以上按右键收剑：踩着龙影，照先后沿折痕一道道飞回去，越飞越快。\n"
             + "<color=#E8EEF6>【劈碎】</color>画满九道，最后一剑是重劈，折痕随后全部碎开。\n"
             + "飞的时候照样会受伤。翻滚可以随时跳下来，没飞完的折痕当场散掉。";
         internal const string DescriptionEN =
-            "Dingdang forged it from a length of the Stormlord's spine. It remembers every line it has flown.\n"
+            "Dingdang forged it from a length of the Stormlord's spine. Where Moonwatcher gathers the moon in a dragon's eye, Moonfold bends the wind along the blade and remembers every line it has flown.\n"
             + "<color=#E9A48F>[Draw]</color> Left-click lunges toward the crosshair, cuts through enemies and leaves a fold behind, up to nine.\n"
             + "<color=#F3D9A0>[Ninefold]</color> With three or more folds, right-click to ride the dragon's shadow back along each one in order, faster and faster.\n"
             + "<color=#E8EEF6>[Shatter]</color> With all nine, the last pass is a heavy cleave, then every fold breaks apart.\n"
@@ -38,10 +38,10 @@ namespace BossRush
         internal const string SpineNameCN = "一截龙脊";
         internal const string SpineNameEN = "Length of Dragon Spine";
         internal const string SpineDescriptionCN =
-            "从岚君背上断下来的一节，三根金刺还带着雷声。拿在手里，它总往起雾的方向偏。\n带给叮当看看，他也许知道能打成什么。";
+            "从岚君背脊上断下来的一节，三根金刺里还留着云端未散的雷。握在手里，它总往起雾的方向微偏。\n拿给叮当看看——他的锤子或许认得这副风骨。";
         internal const string SpineDescriptionEN =
-            "A single joint broken from the Stormlord's back. Thunder still hums in its three golden spines, and it keeps leaning toward the fog.\n"
-            + "Show it to Dingdang. He may know what it wants to become.";
+            "A single joint broken from the Stormlord's back. Thunder from the high clouds still hums in its three golden spines, and it keeps leaning toward the fog.\n"
+            + "Show it to Dingdang—his hammer may know what this bone wants to become.";
 
         // ========== 物品属性 ==========
         internal const int Quality = 6;

@@ -58,12 +58,12 @@ namespace BossRush
 
         internal static string DescriptionCN
         {
-            get { return DonorItems.WithTagCN("装上后沙漠之鹰一次只上一发，打完在掌心转一圈就上好了膛。腰射更稳，打得更远，爆头更疼。"); }
+            get { return DonorItems.WithTagCN("老友卢敖留下的转枪改件。装进沙漠之鹰后，一次只压一发，开火后在掌心旋一圈便重新上膛。腰射更稳，弹道更远，正中眉心时尤其要命。"); }
         }
 
         internal static string DescriptionEN
         {
-            get { return DonorItems.WithTagEN("Once fitted, the Desert Eagle takes one round at a time. Fire, spin it round your palm, and the next one is chambered. Steadier from the hip, longer reach, nastier headshots."); }
+            get { return DonorItems.WithTagEN("A spin-kit passed down from old friend Lu Ao. Fitted to a Desert Eagle, it chambers one round at a time—fire, roll it once round your palm, and the next is seated. Steadier from the hip, longer reach, and vicious on a clean headshot."); }
         }
 
         internal static string Description { get { return L10n.T(DescriptionCN, DescriptionEN); } }

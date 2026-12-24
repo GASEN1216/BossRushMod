@@ -679,6 +679,36 @@ namespace BossRush
                 CreateDetailRow(surface.transform, rowTop + 136f, L10n.T("初见场景", "First seen at"),
                     locked ? "—" : FormatFirstScene(entry));
 
+                string note = CodexBossNotes.ResolveBossNote(info.Key, !locked);
+                if (!string.IsNullOrEmpty(note))
+                {
+                    RectTransform noteBrush = BossRushInkSkin.CreateBrushStroke(
+                        surface.transform, "NoteDivider", new Vector2(DetailPanelWidth - 84f, 4f),
+                        new Vector2(0f, -(rowTop + 170f)), BossRushUIColors.Stroke);
+                    if (noteBrush != null) noteBrush.anchorMin = noteBrush.anchorMax = new Vector2(0.5f, 1f);
+
+                    TextMeshProUGUI noteLabel = ZombieModeUIHelper.CreateText(
+                        "NoteHeading", surface.transform,
+                        locked ? L10n.T("见闻线索", "Field Lead") : L10n.T("考古手记", "Field Note"),
+                        NoteFontSize, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                        new Vector2(0f, -(rowTop + 188f)), new Vector2(-44f, 20f),
+                        TextAlignmentOptions.Left, BossRushUIColors.Accent);
+                    noteLabel.fontStyle = FontStyles.Bold;
+                    noteLabel.raycastTarget = false;
+
+                    TextMeshProUGUI noteBody = ZombieModeUIHelper.CreateText(
+                        "NoteBody", surface.transform, note,
+                        NoteFontSize, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                        new Vector2(0f, -(rowTop + 238f)), new Vector2(-44f, 76f),
+                        TextAlignmentOptions.TopLeft, BossRushUIColors.TextSecondary);
+                    noteBody.enableWordWrapping = true;
+                    noteBody.enableAutoSizing = true;
+                    noteBody.fontSizeMin = 12f;
+                    noteBody.fontSizeMax = NoteFontSize;
+                    noteBody.overflowMode = TextOverflowModes.Ellipsis;
+                    noteBody.raycastTarget = false;
+                }
+
                 Button closeButton = ZombieModeUIHelper.CreateButton(
                     "DetailClose",
                     surface.transform,
@@ -871,6 +901,10 @@ namespace BossRush
         {
             if (info == null) return "—";
             if (info.IsZombieBoss) return L10n.T("末日尸潮 · 首领", "Zombie Tide · Chief");
+            if (StormEnvoyHost.OwnKey(info.Key))
+                return info.Key == StormLordHost.NameKey
+                    ? L10n.T("岚潮 · 终末之龙", "Storm Surge · Apex Dragon")
+                    : L10n.T("岚潮 · 岚使", "Storm Surge · Envoy");
             if (info.IsCustomBoss) return L10n.T("域外强敌", "Outsider Boss");
             if (CodexOfficialBossRegistry.IsOfficialBoss(info.Key)) return L10n.T("区域首领", "Regional Boss");
             if (CodexOfficialBossRegistry.IsOfficialCreature(info.Key)) return L10n.T("区域精英", "Regional Elite");

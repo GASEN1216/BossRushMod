@@ -190,6 +190,8 @@ namespace BossRush
             opening = 0f;
             BossSignatureFx.Sound(BossRushInkSkin.SfxSoulRise, Foot);
             BossSignatureFx.Sound(BossRushInkSkin.SfxTempleBell, Foot);
+            try { BestiaryFxInkBanner.Show(L10n.T("水面骤暗，云隙里睁开一只盯着岭上月亮的眼睛。", "The water darkens; an eye opens in the clouds, fixed on the moon above the ridge.")); }
+            catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 风柱横幅失败: " + e.Message); }
             Call().Forget();
         }
 

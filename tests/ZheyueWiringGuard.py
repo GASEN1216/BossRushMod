@@ -156,6 +156,9 @@ def main():
             and "if(!paid){if(sword!=null)sword.DestroyTree();" in forge, "[打造] 先造剑、再扣钱和材料、最后给；没付成要销毁剑")
     require("UnlockFormula(" not in whole and "SavesSystem." not in whole, "[打造] 不写官方存档键")
     require("ZheyueForge.RegisterHost(" in compact(read("Integration/Reforge/GoblinReforgeInteractable.cs")), "[打造] 叮当整理选单时没有报到")
+    sync = body(src["Forge"], "private void Sync()")
+    require(sync and "talking" not in sync and "return!talking&&" in body(src["Forge"], "internal bool CanForge"),
+            "[打造] 对白期间保留组内选项，只暂停交互")
     runtime = read("Integration/NewWeapons/Common/NewWeaponRuntime.cs")
     flat_runtime = compact(runtime)
     for name in ("Controller", "Combat", "Sound", "Textures"):

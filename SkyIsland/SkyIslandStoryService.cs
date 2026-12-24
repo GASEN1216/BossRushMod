@@ -632,7 +632,7 @@ namespace BossRush
                         (SkyIslandLetters.Collected(data, "Letter_01")
                             ? L10n.T("\n阿潮的缆绳，我挂回最高那根桩上了。打结的手法还是老样子。",
                             "\nAchao's mooring line is back on the tallest post. Same old knots.")
-                            : string.Empty) + FuzhouLampLine(data) + SkyIslandBossRules.ResidentLine("sky_fuzhou", data);
+                            : string.Empty) + FuzhouLampLine(data) + SkyIslandBossRules.ResidentLine("sky_fuzhou", data) + StormResidentLine("sky_fuzhou");
                 case "sky_miantai":
                     return MiantaiLine(data) + MiantaiItchLine + SkyIslandBossRules.ResidentLine("sky_miantai", data);
                 case "sky_zheling":
@@ -644,8 +644,8 @@ namespace BossRush
                             (SkyIslandMosquitoRules.FrogsComplete(data)
                                 ? L10n.T("\n夜里敲钟，蛙鸣池也有蛙应声了。",
                             "\nAt night, frogs at Frogsong Pool answer the bell.")
-                                : string.Empty) + BellKeeperEchoLine(data);
-                    return data.BellKeeperResolved
+                                : string.Empty) + BellKeeperEchoLine(data) + StormResidentLine("sky_bellkeeper");
+                    return (data.BellKeeperResolved
                         ? L10n.T("（他递来木牌：）去敲归航钟吧。让他们知道，岛上还有人在等。",
                             "(He hands you a slate:) Ring the Homecoming Bell. Let them know we're still here.")
                         // 官方对话先放两屏就问「办事 / 告辞 / 再聊」：怎么过他这一关必须落在这两屏里（每条正好两屏）。
@@ -653,9 +653,18 @@ namespace BossRush
                             ? L10n.T("（他递来木牌：）栈道那阵风是你打散的？那我信航路安全了。",
                                 "(He hands you a slate:) You broke up the wind on the boardwalk? Then I believe the lanes are safe.")
                             : L10n.T("（他递来木牌：）钟一响又会有人出海送命，栈道上的「噬风」还在呢。打掉它我就放行，不想等就来打停我那台守钟装置。",
-                                "(He hands you a slate:) Ring it and people sail out to die, and the Windeater is still on the boardwalk. Beat it and I'll allow it; if you won't wait, stop my bell engine.");
+                                "(He hands you a slate:) Ring it and people sail out to die, and the Windeater is still on the boardwalk. Beat it and I'll allow it; if you won't wait, stop my bell engine.")) + StormResidentLine("sky_bellkeeper");
                 default: return CurrentObjective;
             }
+        }
+
+        /// <summary>可选外部叙事挂钩（岚潮居民回应）；由 StormStoryRuntimeModule 绑定并在销毁时清零。</summary>
+        internal static Func<string, string> ExtraResidentLine;
+
+        private static string StormResidentLine(string id)
+        {
+            Func<string, string> provider = ExtraResidentLine;
+            return provider != null ? (provider(id) ?? string.Empty) : string.Empty;
         }
 
         private static string MiantaiLine(SkyIslandStoryData data)
