@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""沙漠之鹰模组「孤鹰回旋」的转枪音效：整段真实动作录音，单声道 48 kHz / PCM16。
+"""沙漠之鹰模组「沙鹰刺客模组」的转枪音效：整段真实动作录音，单声道 48 kHz / PCM16。
 
 python tools/gen_deagle_spin_sfx.py --src <素材目录>            生成到 Assets/Sounds/NewWeapons/
 python tools/gen_deagle_spin_sfx.py --src <素材目录> --check    只核对磁盘上的文件与重新混音的一致
@@ -11,6 +11,7 @@ deagle_spin_turn.wav   往前翻：枪口两次朝下各磕一下，第二下重
 deagle_spin_turn2.wav  往回转：碰一下掉头，转到底磕实
 deagle_spin_catch.wav  落回掌心：手里一沉，滑套一拉一合
 每段另有 _b、_c 两个变体，游戏里换着放，不会每枪一模一样。
+turn、turn2 另有 _slow 一套：同样的录音、同样的轻重，只把几下磕碰隔开，配 1.8 秒的换弹（没重铸时）；换弹快于 1.5 秒放原来那套。
 
 前三版都被退回（全合成「有点塑料」；真实录音拼的「太 AI 了」，owner 2026-12-22、12-24）。教训写在这里：
   - 别把录音切成几十毫秒的碎片再排密：频谱上是一格一格的砖，尾音全断，一圈十几响也不是真枪的疏密；
@@ -18,7 +19,7 @@ deagle_spin_catch.wav  落回掌心：手里一沉，滑套一拉一合
   - 一段就用一口气录下来的动作，切口落在录音本来就安静的地方，尾音留全，不加失真和假混响；
   - 响度贴着官方换弹声走，别盖过它；要枪身的分量就垫一记真的大件金属声，垫得很轻；
   - 气枪的录音别用，它本来就是塑料壳。
-时间点按 DeagleSpinMotion 的角度曲线（1.2 秒一次换弹）定，和画面同拍。上膛声仍由官方换弹完成音接在后面。
+时间点按 DeagleSpinMotion 的角度曲线（1.2 秒一次换弹，_slow 按 1.8 秒）定，和画面同拍。上膛声仍由官方换弹完成音接在后面。
 
 Bank、Track 与 SOURCES 由 tools/gen_zheyue_sfx.py 复用，改它们要连折月一起核对。
 """
@@ -130,6 +131,7 @@ SPIN_SOURCES.update({
 VARIANTS = ("", "_b", "_c")
 # 枪口朝下、磕在手指上的时刻，从各段起点算（秒）；RACK 是滑套合上
 DOWN_FIRST, DOWN_SECOND, DOWN_BACK, RACK = 0.117, 0.420, 0.282, 0.112
+SLOW = 1.8 / 1.2
 
 # 每一条：(录音, 起, 止, 录音里对准画面的那一刻, 落在哪一刻, 轻重)。同一行里的几响是同一口气录下来的，不拆开。
 FORWARD = (
@@ -160,15 +162,15 @@ def place(track, clip, mark, at, gain):
     track[start:start + n] += clip[skip:skip + n] * gain
 
 
-def moves(bank, seconds, rows):
-    """整段动作按原速、原调放上去，只在两头各留一点淡入淡出。"""
+def moves(bank, seconds, rows, pace=1.0):
+    """整段动作按原速、原调放上去，只在两头各留一点淡入淡出；pace 只挪落点，不拉长录音。"""
     track = np.zeros(int(seconds * RATE))
     head, tail = int(0.004 * RATE), int(0.03 * RATE)
     for name, begin, end, mark, at, gain in rows:
         clip = bank.read(name)[int(begin * RATE):int(end * RATE)].copy()
         clip[:head] *= np.linspace(0, 1, head)
         clip[-tail:] *= np.cos(np.linspace(0, np.pi / 2, tail)) ** 2
-        place(track, clip, mark - begin, at, gain)
+        place(track, clip, mark - begin, at * pace, gain)
     return track
 
 
@@ -182,16 +184,16 @@ def finish(track, peak_db):
     return np.round(track * 32767).astype("<i2").tobytes()
 
 
-def turn_forward(bank, k):
-    track = moves(bank, 0.80, FORWARD[k])
-    whole(bank, track, *BODIES[k], DOWN_FIRST, 0.13)
-    whole(bank, track, *BODIES[k], DOWN_SECOND, 0.22)
+def turn_forward(bank, k, seconds=0.80, pace=1.0):
+    track = moves(bank, seconds, FORWARD[k], pace)
+    whole(bank, track, *BODIES[k], DOWN_FIRST * pace, 0.13)
+    whole(bank, track, *BODIES[k], DOWN_SECOND * pace, 0.22)
     return finish(track, -8.0)
 
 
-def turn_back(bank, k):
-    track = moves(bank, 0.62, BACK[k])
-    whole(bank, track, *BODIES[(k + 1) % 3], DOWN_BACK, 0.22)
+def turn_back(bank, k, seconds=0.62, pace=1.0):
+    track = moves(bank, seconds, BACK[k], pace)
+    whole(bank, track, *BODIES[(k + 1) % 3], DOWN_BACK * pace, 0.22)
     return finish(track, -8.5)
 
 
@@ -210,6 +212,8 @@ def build(bank):
         made["deagle_spin_turn%s.wav" % suffix] = turn_forward(bank, k)
         made["deagle_spin_turn2%s.wav" % suffix] = turn_back(bank, k)
         made["deagle_spin_catch%s.wav" % suffix] = catch(bank, k)
+        made["deagle_spin_turn_slow%s.wav" % suffix] = turn_forward(bank, k, 1.01, SLOW)
+        made["deagle_spin_turn2_slow%s.wav" % suffix] = turn_back(bank, k, 0.76, SLOW)
     return made
 
 

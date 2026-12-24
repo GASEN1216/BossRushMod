@@ -1,4 +1,4 @@
-## Lone Eagle
+## Desert Eagle Assassin Module
 
 A red module for the Desert Eagle: one round in the magazine, one spin round your palm, and the next shot is ready.
 
@@ -18,23 +18,24 @@ A red module for the Desert Eagle: one round in the magazine, one spin round you
 - The magazine always holds **1 round**, extended magazines included. Extra rounds go back to your bag when you fit it.
 - It spins and reloads by itself after every shot, no key needed. A quick magazine makes the spin faster.
 - Take it off and the Desert Eagle goes back to normal.
-- The module **can't be reforged**; its numbers are fixed. The Desert Eagle itself still can.
+- The module **can be reforged**, and every number on it rolls. Watch for bad rolls: at the lowest headshot multiplier, a headshot drops to **80**.
 
 ### Numbers
 
-- **Headshot**: **152** against an unarmored target with plain Magnum rounds.
-- **Damage**: 28.5 → **40**.
-- **Headshot multiplier**: 1.6 → **3.8**.
-- **Reload**: 3 s → **1.2 s**.
+- **Headshot**: **114** against an unarmored target with plain Magnum rounds; **148** with the module fully reforged, **257** with the gun fully reforged too.
+- **Headshot multiplier**: 1.6 → **4.0**. Body damage is unchanged.
+- **Reload**: 3 s → **1.8 s**; **1.2 s** with the module fully reforged, **0.6 s** with the gun fully reforged too.
 - **Range**: 25.2 m → **33.2 m**, full damage all the way out.
-- **Hip-fire spread**: **-60%**.
+- **Hip-fire spread**: **-50%**.
 - **Armor piercing**: **+1**.
+- **Gunshot range**: 32.4 m → **16.2 m**, with a muffled shot; about **4 m** with a pistol silencer on top.
+- **Aim time**: 0.65 s → **0.46 s**.
 
 ### Base stats
 
 - **Type**: Attachment (Desert Eagle only)
 - **Rarity**: Red
-- **Weight**: 0.16
+- **Weight**: 0
 - **Base value**: 5,000 (item valuation)
 
-[tip] One shot, one spin. Line up the head before you fire, and keep cover close while it turns.
+[tip] One shot, one spin. Line up the head before you fire, and keep cover close while it turns. Against level 3 helmets and up, load Magnum **armor-piercing rounds** first.

@@ -1,7 +1,8 @@
 """转枪模组执行回归：生产的数值表、动作曲线、击杀判定与存档编解码，数值用官方 ItemStatsSystem.Stat 实算。
 
 真实生产代码：DeagleSpinConfig.BuildModifiers、DeagleSpinMotion.cs 整份、DeagleSpinQuest.CountsAsKill 与场景 / 名字常量、
-DeagleSpinPersistence 的 Encode / Decode / ReadSchemaVersion 与 DeagleSpinQuestData、DeagleSpinFormula 的材料常量、BossRushJsonValue.cs。
+DeagleSpinPersistence 的 Encode / Decode / ReadSchemaVersion 与 DeagleSpinQuestData、DeagleSpinFormula 的材料常量、BossRushJsonValue.cs，
+ReforgeSystem 的 GetPropertyValueBounds（重铸上下限）。
 官方程序集：ItemStatsSystem.dll 的 Stat / Modifier / ModifierDescription、UnityEngine.CoreModule.dll 的 Mathf（只读，不启动游戏）。
 宿主替身：L10n、LocalizationHelper、DonorItems 的标签包裹（Program.cs 里各一行）。
 不覆盖：官方枪代理、交互、存档落盘与任务界面，这些只能在隔离副本里跑。
@@ -65,6 +66,14 @@ def main():
         quest, ("MerchantNameKey", "FarmMainScene", "FarmScene")) + "\n" + member(quest, "internal static bool CountsAsKill(") + "\n}\n"
     extracted += "internal static class DeagleSpinFormula {\n" + constants(
         quest, ("PartsTypeId", "MidPartsTypeId", "AdvancedPartsTypeId", "PartsCount")) + "\n}\n}\n"
+    reforge = read("Integration/Reforge/ReforgeSystem.cs")
+    extracted = extracted.replace("using System;\n", "using System;\nusing System.Collections.Generic;\n", 1)
+    extracted += "namespace BossRush {\ninternal static class ReforgeSystem {\n" + "\n".join(
+        re.search(r"private const float " + n + r" = [^;]+;", reforge).group(0)
+        for n in ("MAX_DELTA_ABSOLUTE", "MAX_VALUE_OFFSET_PERCENT", "ZERO_VALUE_RANGE", "BOUNDARY_EPSILON")) + "\n"
+    extracted += member(reforge, "private static readonly HashSet<string> FORCE_ABSOLUTE_RANGE_KEYS") + ";\n" + "\n".join(
+        member(reforge, s) for s in ("private static bool IsIntegerProperty(float prefabValue)",
+                                     "public static void GetPropertyValueBounds(string key, float prefabValue, out float minValue, out float maxValue)")) + "\n}\n}\n"
     generated = OUT / "Extracted.cs"
     generated.write_text(extracted, encoding="utf-8")
     paths = [ROOT / p for p in (BASE + "DeagleSpinConfig.cs", BASE + "DeagleSpinMotion.cs", "Config/ConfigItemIds.cs",

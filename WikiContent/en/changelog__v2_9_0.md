@@ -4,7 +4,7 @@
 - 2026-12-23
 
 ### New
-- **Lone Eagle** (Desert Eagle module, donor item, dedicated to 「卢敖」): one round in the magazine, and the gun spins round your palm to load the next. Reload drops from 3s to 1.2s and headshots hit unarmored enemies for 152. Visit Farm Town, then take Xavier's quest "Once Round the Palm"; after that you can craft it at the Workbench. The module can't be reforged; the gun can.
+- **Desert Eagle Assassin Module** (donor item, dedicated to 「卢敖」): one round in the magazine, and the gun spins round your palm to load the next. Reload drops from 3s to 1.8s, headshots hit unarmored enemies for 114, and the shot carries half as far. Visit Farm Town, then take Xavier's quest "Once Round the Palm"; after that you can craft it at the Workbench. Both the module and the gun can be reforged.
 - **The Beast Hall** has been done up: new ground, bones, trees and water, and exhibits you can see much more clearly. The three Storm Envoys have moved in too, and you only get a proper look at the ones you've beaten.
 
 ### Storm Surge reworked

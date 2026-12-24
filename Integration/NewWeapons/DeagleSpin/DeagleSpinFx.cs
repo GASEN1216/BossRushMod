@@ -22,6 +22,10 @@ namespace BossRush
         /// <summary>每一声各有三个变体，下标相同的三声是一套；连着两枪不放同一套，听着不像复读。</summary>
         private static readonly string[] TurnSounds = { "deagle_spin_turn.wav", "deagle_spin_turn_b.wav", "deagle_spin_turn_c.wav" };
         private static readonly string[] BackSounds = { "deagle_spin_turn2.wav", "deagle_spin_turn2_b.wav", "deagle_spin_turn2_c.wav" };
+        /// <summary>同样的录音，磕碰隔得开一些：换弹 1.8 秒（没重铸）时和画面同拍；快于 SlowFrom 秒用上面那套（按 1.2 秒对的）。</summary>
+        private static readonly string[] SlowTurnSounds = { "deagle_spin_turn_slow.wav", "deagle_spin_turn_slow_b.wav", "deagle_spin_turn_slow_c.wav" };
+        private static readonly string[] SlowBackSounds = { "deagle_spin_turn2_slow.wav", "deagle_spin_turn2_slow_b.wav", "deagle_spin_turn2_slow_c.wav" };
+        private const float SlowFrom = 1.5f;
         private static readonly string[] CatchSounds = { "deagle_spin_catch.wav", "deagle_spin_catch_b.wav", "deagle_spin_catch_c.wav" };
         private const float SmokeRate = 70f;
         /// <summary>量不到枪口挂点时用的半径（官方沙漠之鹰，米）。</summary>
@@ -41,6 +45,7 @@ namespace BossRush
         private float radius = DefaultRadius, lift, side;
         /// <summary>这一枪放哪一套声音，每次起转时换。</summary>
         private int take;
+        private bool slow;
 
         private DeagleSpinFx(GameObject root, Vector3 pivot)
         {
@@ -92,9 +97,11 @@ namespace BossRush
         }
 
         /// <param name="muzzle">枪口相对转轴的位置（枪代理坐标系）；弧光、烟都从这一点拖出来。</param>
-        internal void Begin(Vector3 muzzle)
+        /// <param name="reloadSeconds">这次换弹总共几秒，决定放快的还是慢的那套声音。</param>
+        internal void Begin(Vector3 muzzle, float reloadSeconds)
         {
             take = (take + UnityEngine.Random.Range(1, TurnSounds.Length)) % TurnSounds.Length;
+            slow = reloadSeconds >= SlowFrom;
             SetSmoke(false);
             bool valid = muzzle.z > 0.1f;
             radius = valid ? new Vector2(muzzle.z, muzzle.y).magnitude : DefaultRadius;
@@ -125,7 +132,8 @@ namespace BossRush
 
         internal void PlayTurn(int index)
         {
-            Play((index <= 1 ? TurnSounds : BackSounds)[take]);
+            if (index <= 1) Play((slow ? SlowTurnSounds : TurnSounds)[take]);
+            else Play((slow ? SlowBackSounds : BackSounds)[take]);
         }
 
         /// <summary>接住：枪口亮一颗小反光。挂在枪口上按本地坐标放，压枪、走动时都不离开枪口。</summary>

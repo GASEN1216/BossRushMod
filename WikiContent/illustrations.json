@@ -801,8 +801,8 @@
       "asset": "Assets/Items/deagle_spin_module.png",
       "webSrc": "/images/scenes/sc-deagle-spin-module.webp",
       "maxSize": 256,
-      "zh": "孤鹰回旋",
-      "en": "Lone Eagle"
+      "zh": "沙鹰刺客模组",
+      "en": "Desert Eagle Assassin Module"
     },
     "sc-reload-metronome": {
       "asset": "Assets/Items/reload_metronome.png",
