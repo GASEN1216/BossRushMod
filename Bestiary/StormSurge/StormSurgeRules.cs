@@ -342,13 +342,25 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 首领身上已经乘着险境倍率 M 时，岚化该把基础生命再乘多少：目标是「岚化后的生命 × 折算后的险境倍率」，
-        /// 现在已经是「原生命 × M」，补差；算出来不到 1 的不减（险境本身已经更厚）。
+        /// 巢穴主的克隆已经按强度混合了本体和岚化生命。只折算其中岚化那份的险境倍率，
+        /// 使最终生命在「本体生命 × 原倍率」和「岚化生命 × 折算倍率」之间线性变化。
         /// </summary>
-        internal static float BossLifeOverTier(float lifeFactor, float tierMultiplier)
+        internal static float LairTierMultiplier(float tierMultiplier, float tunedHealth, float strength)
         {
-            float m = tierMultiplier > 1f ? tierMultiplier : 1f;
-            return Math.Max(1f, lifeFactor * DampedTier(m) / m);
+            if (!(strength > 0f) || !(tunedHealth > 0f)) return tierMultiplier;
+            if (strength >= 1f) return DampedTier(tierMultiplier);
+            float stormShare = StormBossRules.LairHealth * StormSurgeTuning.LifeFactor * strength / tunedHealth;
+            return Toward(tierMultiplier, DampedTier(tierMultiplier), stormShare);
+        }
+
+        /// <summary>
+        /// 岚化目标按首领档位折算，只扣除实际挂上的险境生命倍率（如冰原掠夺者挂的是杂兵倍率）。
+        /// 险境本身已经更厚时不减。
+        /// </summary>
+        internal static float BossLifeOverTier(float lifeFactor, float bossTier, float appliedTier)
+        {
+            float applied = appliedTier > 1f ? appliedTier : 1f;
+            return Math.Max(1f, lifeFactor * DampedTier(bossTier) / applied);
         }
 
         // ---------------- 单次扣扳机的保险（Q28，外部复审补口径） ----------------

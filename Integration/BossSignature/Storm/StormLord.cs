@@ -752,7 +752,6 @@ namespace BossRush
         {
             CharacterMainControl from = info.fromCharacter;
             if (dying || leaving || from == null || !(info.finalDamage > 0f) || !ZombieModeDamageRuntime.IsPlayerSideAttack(from)) return;
-            Body.Flash(BestiaryHitTier.Light);
             if (info.toDamageReceiver != null) LastPart = PartHit(info);
             Health health = Boss.Health;
             if (Time.time < downUntil)
@@ -800,7 +799,7 @@ namespace BossRush
         {
             Tangles++;
             Sound.Play(StormCue.Break, Body.MouthAt);
-            BossRushFxKit.PlayBurst(Body.MouthAt, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 4.6f, 0.24f));
+            StormLordBurst.Glint(Body.MouthAt, BossSignatureFx.GoldWhite, 4.6f, 0.24f);
             BossRushFxKit.PlayBurst(Body.MouthAt, BossRushFxKit.Sparks(BossSignatureFx.Gold, 40));
             Topple();
         }
@@ -999,6 +998,7 @@ namespace BossRush
                     Sound.Play(StormCue.Scatter, Body.HeadAt);
                     StormLordSound.Won();
                 }
+                Arena.Scatter(t - gone);
                 if (t >= gone + 0.3f) Pay();
                 yield return null;
             }
@@ -1023,6 +1023,7 @@ namespace BossRush
             {
                 float k = t / seconds;
                 Fly(path, path.Total * (0.4f * k + 0.6f * k * k));
+                Arena.Scatter(t - (seconds - 1.2f));
                 yield return null;
             }
         }

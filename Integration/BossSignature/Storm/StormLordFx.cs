@@ -184,7 +184,7 @@ namespace BossRush
             for (int i = 0; i < n; i++)
             {
                 Vector3 at = n == 1 ? Spot() : lord.Body.RidgePoint(0.25f + i * 0.14f, 1.25f);
-                BossRushFxKit.PlayBurst(at, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 4.6f, 0.24f));
+                StormLordBurst.Glint(at, BossSignatureFx.GoldWhite, 4.6f, 0.24f);
                 BossRushFxKit.PlayBurst(at, BossRushFxKit.Sparks(BossSignatureFx.Gold, 30));
             }
             lord.Sound.Play(StormCue.Break, Spot());

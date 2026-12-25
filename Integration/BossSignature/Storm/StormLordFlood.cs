@@ -39,6 +39,7 @@ namespace BossRush
         private Light splashLight;
         private Vector3 center, gap;
         private int groundRead, nextFoam;
+        private float swell;   // 量过的地，最高的比圆心高多少
         private bool locked, finished, again, rushing, laid;
         private float foamDebt, ringAt, rushed = -1f;
         private Vector3 rush;   // 从砸点指向它冲进来的那个道口
@@ -289,8 +290,12 @@ namespace BossRush
                 int ray = groundRead % Samples;
                 float radius = GroundReach * (groundRead / Samples + 1) / GroundRows;
                 ground[groundRead] = L.Floor(center + directions[ray] * radius).y - center.y;
+                swell = Mathf.Max(swell, ground[groundRead]);
             }
         }
+
+        /// <summary>红圈盖到量过的最高处再多一点就够：盖高了，站在圈里的人和趴下来的龙都会被画成红的。</summary>
+        private float Cover { get { return Mathf.Min(swell + 0.3f, 1.9f); } }
 
         private float Ground(int ray, float radius)
         {
@@ -331,11 +336,13 @@ namespace BossRush
 
         private void Impact()
         {
-            StormLordBurst.Slam(L, center, StormLordRules.FloodInner * 1.6f, 1.9f, StormCue.Flood);
-            StormFx.Ring(mist, center, 0.85f, 15, 4.6f, 1.9f, 2.1f, 0.77f);
+            // 灰和水沫都不往缺口里喷：那一扇是安全的，得看得见
+            StormLordBurst.Slam(L, center, StormLordRules.FloodInner * 1.6f, 1.9f, StormCue.Flood, gap, StormLordRules.FloodGapHalf);
+            StormFx.Ring(mist, center, 0.85f, 15, 4.6f, 1.9f, 2.1f, 0.77f, 0.35f, gap, Mathf.Cos(StormLordRules.FloodGapHalf * Mathf.Deg2Rad));
             for (int i = 0; i < 62; i++)
             {
                 Vector3 outwards = StormFx.AnyDir();
+                if (StormLordRules.FloodGap(Vector3.Dot(outwards, gap))) continue;
                 Vector3 p = center + outwards * StormFx.Rnd(0.2f, 1.6f) + Vector3.up * 0.4f;
                 Vector3 velocity = outwards * StormFx.Rnd(2.5f, 9f) + Vector3.up * StormFx.Rnd(4.5f, 14f);
                 BossSignatureFx.Put(foam, p, velocity, StormFx.Rnd(0.12f, 0.27f), StormFx.Rnd(0.34f, 0.81f));
@@ -362,7 +369,7 @@ namespace BossRush
             if (!Landed || warned)
             {
                 float k = warned ? due : BossSignatureFx.Smooth((Age - StormLordRules.FloodLock) / (StormLordRules.FloodImpact - StormLordRules.FloodLock));
-                danger.Ring(center, StormLordRules.FloodRadius, StormLordRules.FloodInner);
+                danger.Ring(center, StormLordRules.FloodRadius, StormLordRules.FloodInner, Cover);
                 danger.Gap(gap, StormLordRules.FloodGapHalf);
                 danger.Show(k, 0.5f, 0.35f + 0.65f * k, 0.55f + 0.35f * k, 0f, Mathf.Clamp01(k * 5f));
                 MarkGap(8.7f, 0.44f + 0.45f * k, false);
@@ -377,7 +384,7 @@ namespace BossRush
             DrawWave(time, front, present);
             // 浪推到哪，哪以外还是红的
             float ahead = Mathf.Min(StormLordRules.FloodRadius - 0.2f, front + StormLordRules.FloodHalf);
-            danger.Ring(center, StormLordRules.FloodRadius, ahead);
+            danger.Ring(center, StormLordRules.FloodRadius, ahead, Cover);
             danger.Show(1.2f, 0.4f, 0.55f, 0.3f, 0f, present * (1f - BossSignatureFx.Smooth((front - StormLordRules.FloodRadius + 5f) / 5f)));
             MarkGap(front, present, true);
             DrawColumn(time);

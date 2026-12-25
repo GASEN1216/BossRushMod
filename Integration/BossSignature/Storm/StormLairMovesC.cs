@@ -269,6 +269,8 @@ namespace BossRush
                 ice.Return();
                 for (int i = 0; i < Shapes; i++) if (shapes[i] != null) UnityEngine.Object.Destroy(shapes[i]);
             };
+            // 塌到一半它倒下了：还浮着的冰板一齐沉回地里
+            Fx.After = (dt, left) => { for (int i = 0; i < count; i++) tiles[i].Slab.position += Vector3.down * (dt * 3f); };
             center = A.PlayerAt;
             yaw = UnityEngine.Random.Range(0f, 90f);
             int turn = UnityEngine.Random.Range(0, StormBossRules.SlabBeats);
@@ -786,6 +788,7 @@ namespace BossRush
         protected override void Build()
         {
             center = A.At;
+            Fx.After = (dt, left) => { for (int i = 0; i < Count; i++) StormFx.Shed(stones[i], dt, left, 6f); };   // 石浪被打断：石头落地、缩没
             turn = UnityEngine.Random.Range(0f, 360f);
             rim = new StormArc(Root, 0.8f, 0.12f, 84);
             ring = BossSignatureFx.Flat(Root, "Ring", BestiaryFxTex.BrushRing, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 1f, 0.02f, out ringRadius);
@@ -892,6 +895,7 @@ namespace BossRush
         protected override void Build()
         {
             center = A.PlayerAt;
+            Fx.After = (dt, left) => { for (int i = 0; i < Count; i++) StormFx.Shed(stones[i], dt, left, 14f); };   // 提到半空它倒下了：石头松手往下掉、缩没
             wash = BossSignatureFx.Wash(Root, StormBossRules.HangSpread * 1.35f);
             if (wash != null) wash.transform.position = center + Vector3.up * ArenaTrialsFx.GroundLift;
             dust = StormFx.Dust(Root, A.Ink, 170);

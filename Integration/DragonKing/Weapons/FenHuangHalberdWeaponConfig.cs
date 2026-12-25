@@ -120,7 +120,7 @@ namespace BossRush
                 }
 
                 // 5. 注入本地化
-                InjectLocalization(item);
+                InjectLocalization();
                 SyncItemValueFromRawValue(item);
 
                 // 6. 修复运动模糊（禁用 MotionVector 使武器不会在移动时模糊）
@@ -469,7 +469,7 @@ namespace BossRush
         // 缓存配置实例，避免每次本地化注入都创建新对象
         private static FenHuangHalberdConfig _cachedConfig;
 
-        private static void InjectLocalization(Item item)
+        internal static void InjectLocalization()
         {
             try
             {
@@ -478,7 +478,7 @@ namespace BossRush
                 string description = L10n.T(_cachedConfig.DescriptionCN, _cachedConfig.DescriptionEN);
 
                 // 使用多种键注入，确保游戏各处都能正确显示
-                string itemKey = "Item_" + item.TypeID;
+                string itemKey = "Item_" + FenHuangHalberdIds.WeaponTypeId;
                 LocalizationHelper.InjectLocalization(itemKey, displayName);
                 LocalizationHelper.InjectLocalization(itemKey + "_Desc", description);
                 LocalizationHelper.InjectLocalization("fenhuang_halberd", displayName);

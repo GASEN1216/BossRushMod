@@ -6,6 +6,7 @@
 2. 每只四招都有类；普通招亮金光，必杀不亮；断招只认亮着的那块、玩家方打的。
 3. 自己图里的东西能断它一招：吊机落货、进站的车头、航标灯；三处都经 Knock，必杀时不算；脱轨撞上自己扔的车厢走 Crash。订了的都退。
 4. 掉落：断招只给岚晶；兵器、信物、岚君那一件装备都在打死后掉。收场只发一次，角色被别处收走不发。确认死亡时立即记当档击杀。
+   岚使和自制身体的怪，烧着、中着毒的那几跳不闪白：一秒跳好几下，跟着闪就成了一直闪。
 5. 出场：岚潮后、清干净一处岚眼、一趟一次；岚君要三只都打过；离图全部收掉。
 6. 岚君在时下雨，走了把天气还回去。
 """
@@ -83,6 +84,8 @@ def main():
     need("if (!ultimate) spot = StormEnvoySpot.Begin(" in envoy, "2 必杀不亮金光")
     struck = body(envoy, "private void Struck(DamageInfo info)")
     ordered(struck, ["ZombieModeDamageRuntime.IsPlayerSideAttack(from)", "!Lands(info)", "StormEnvoyRules.BreakDamage", "Topple();"], "2 断招只认玩家方、打在亮着的那块上")
+    need("if (info.toDamageReceiver != null || !info.isFromBuffOrEffect) Body.Flash(BestiaryHitTier.Light);" in struck and struck.count("Body.Flash(") == 1, "4 岚使烧着的那几跳不闪白")
+    need("if (m.Body != null && (info.toDamageReceiver != null || !info.isFromBuffOrEffect)) BestiaryHitFeel.Play(BestiaryHitScene.PlayerHitsMinion," in body(read("Bestiary/BestiaryEcology.cs"), "internal void OnMemberHurt("), "4 自制身体的怪烧着的那几跳不闪也不抖")
 
     # 3. 图里的东西
     need("if (!Fighting || falling || ultimate) return false;" in body(envoy, "internal bool Knock()"), "3 必杀时图里的东西断不了它")

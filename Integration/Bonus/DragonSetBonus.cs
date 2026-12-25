@@ -2,15 +2,15 @@
 // DragonSetBonus.cs - 龙套装效果系统
 // ============================================================================
 // 模块说明：
-//   实现龙头 + 龙甲的套装效果：
-//   - 同时穿戴时免疫火焰伤害
+//   实现龙裔套装（赤龙首 + 焰鳞甲）与龙皇套装（龙皇之冕 + 龙皇鳞铠）的套装效果：
+//   - 同时穿戴时，受到的火焰伤害照扣，随后补回八成
 //   - 火焰伤害转化为治疗（吸收火焰能量）
 //   - 眼睛发出红色光芒特效
-//   - 物理伤害减少 20%（通过 Modifier 系统）
+//   - 物理减伤写在头甲自己的属性里，这里不另加
 //
-// 套装组成：
-//   - 龙头（Dragon Helm）- 7级头盔，HeadArmor = 7
-//   - 龙甲（Dragon Armor）- 7级护甲，BodyArmor = 7
+// 套装组成（头甲按 TypeID 认，见 Integration/Bestiary/GearSetRegistry.cs；四件都是 7 级）：
+//   - 龙裔：赤龙首 500003 + 焰鳞甲 500004
+//   - 龙皇：龙皇之冕 500011 + 龙皇鳞铠 500012
 //
 // 实现方式：
 //   监听 CharacterMainControl.OnMainCharacterSlotContentChangedEvent 事件
@@ -35,9 +35,6 @@ namespace BossRush
     internal partial class SetBonusRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 龙套装配置
-
-        // 龙套装 / 龙王套装按名称匹配：名字片段与判式在套装注册表（Integration/Bestiary/GearSetRegistry.cs 的 Dragon*Token、
-        // DragonHelmKind / DragonArmorKind），先认龙头 / 龙甲、认不上再认龙王，次序与原判式一致。
 
         // 装备槽名称
         private const string ARMOR_SLOT_NAME = "Armor";
@@ -302,61 +299,15 @@ namespace BossRush
                     return;
                 }
 
-                // 检测装备状态
-                bool hasDragonHelm = false;
-                bool hasDragonArmor = false;
-                bool hasDragonKingHelm = false;
-                bool hasDragonKingArmor = false;
-
-                // 获取头盔
                 Item helmetItem = character.GetHelmatItem();
-                if (helmetItem != null)
-                {
-                    string helmNameRaw = helmetItem.DisplayNameRaw;
-                    string helmName = helmetItem.DisplayName;
-                    DevLog("[DragonSet] 当前头盔: " + (helmName ?? "null"));
-
-                    int helmKind = GearSetRegistry.DragonHelmKind(helmNameRaw, helmName);
-                    // 检测标准龙头
-                    if (helmKind == 1)
-                    {
-                        hasDragonHelm = true;
-                        DevLog("[DragonSet] ✓ 匹配龙头!");
-                    }
-                    // 检测龙王之冕
-                    else if (helmKind == 2)
-                    {
-                        hasDragonKingHelm = true;
-                        DevLog("[DragonSet] ✓ 匹配龙王之冕!");
-                    }
-                }
-
-                // 获取护甲
                 Item armorItem = character.GetArmorItem();
-                if (armorItem != null)
-                {
-                    string armorNameRaw = armorItem.DisplayNameRaw;
-                    string armorName = armorItem.DisplayName;
-                    DevLog("[DragonSet] 当前护甲: " + (armorName ?? "null"));
+                int helmetId = helmetItem != null ? helmetItem.TypeID : 0;
+                int armorId = armorItem != null ? armorItem.TypeID : 0;
 
-                    int armorKind = GearSetRegistry.DragonArmorKind(armorNameRaw, armorName);
-                    // 检测标准龙甲
-                    if (armorKind == 1)
-                    {
-                        hasDragonArmor = true;
-                        DevLog("[DragonSet] ✓ 匹配龙甲!");
-                    }
-                    // 检测龙王鳞铠
-                    else if (armorKind == 2)
-                    {
-                        hasDragonKingArmor = true;
-                        DevLog("[DragonSet] ✓ 匹配龙王鳞铠!");
-                    }
-                }
-
-                // 判断套装是否激活
-                bool hasFullDragonSet = hasDragonHelm && hasDragonArmor;
-                bool hasFullDragonKingSet = hasDragonKingHelm && hasDragonKingArmor;
+                // 判断套装是否激活（按 TypeID 认，不看名字）
+                bool hasFullDragonSet = GearSetRegistry.IsWorn(GearSetRegistry.Dragon, helmetId, armorId);
+                bool hasFullDragonKingSet = GearSetRegistry.IsWorn(GearSetRegistry.DragonKing, helmetId, armorId);
+                DevLog("[DragonSet] 头盔 " + helmetId + "，护甲 " + armorId + "，龙裔 " + hasFullDragonSet + "，龙皇 " + hasFullDragonKingSet);
                 bool shouldBeActive = hasFullDragonSet || hasFullDragonKingSet;
 
                 if (shouldBeActive && !dragonSetActive)
@@ -552,7 +503,7 @@ namespace BossRush
 
                 // 眼位两颗暗红 HDR 亮点 + 一盏 0.6 m 弱补光（旧版两盏 5–15 强度、25 cm 的点光看不见眼睛，
                 // 只在头盔正面烫一块红斑）
-                dragonEyeEffect = SetBonusEyeGlow.Create(headTransform, new Color(1f, 0.22f, 0.08f), 1.6f, false);
+                dragonEyeEffect = SetBonusEyeGlow.Create(character, headTransform, new Color(1f, 0.22f, 0.08f), 1.6f, false);
 
                 DevLog("[DragonSet] 龙眼特效已创建，挂载到: " + headTransform.name);
             }

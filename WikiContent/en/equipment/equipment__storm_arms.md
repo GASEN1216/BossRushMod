@@ -16,7 +16,7 @@ The winch from Sunken Anchor's chest. It fires a hooked chain that stops at full
 
 The first shot nails 12 m of track to the ground. Fire again within 4 seconds and an engine runs down it.
 
-- The engine deals 1.6x damage and throws everyone aside.
+- The engine deals 1.6x damage and throws everyone aside. Bosses don't budge but still take the hit.
 - Lay the track toward the crowd, let them step on it, then fire again.
 - **Damage** 92, **magazine** 16, **reload** 2.4s, uses bolts.
 - **Range** 26 m, **armor piercing** 2, **weight** 5.
@@ -26,7 +26,7 @@ The first shot nails 12 m of track to the ground. Fire again within 4 seconds an
 A length of Longsail's mast, edged with its own canvas.
 
 - Each swing slides you 2.7 m the way you're walking and blows bullets within 3.6 m in front of you off course.
-- Every third swing in a row opens the whole sail: a 6.5 m gust that shoves enemies back.
+- Every third swing in a row opens the whole sail: a 6.5 m gust that shoves enemies back. Bosses don't budge.
 - Best against shooters: keep walking and swinging, and their bullets miss.
 - **Damage** 130, **speed** 2.2, **reach** 2.4 m.
 - **Crit** 15% at 1.6x, **armor piercing** 2, **stamina** 3, **weight** 2.8.

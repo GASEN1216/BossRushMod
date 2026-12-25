@@ -494,6 +494,8 @@ namespace BossRush
             lamp = BossSignatureFx.Lamp(Root, Vector3.zero, BossSignatureFx.Ember, 9f);
             beacon = new StormEnvoyLamp(E);
             Fx.Closing = () => { if (beacon != null) beacon.Close(); };
+            // 灯还提在手里、或飞在半路就被打断：松手往下掉、缩没，不定在半空
+            Fx.After = (dt, left) => { if (beacon != null) StormFx.Shed(beacon.Transform, dt, left, 14f); };
         }
 
         protected override IEnumerator Run()

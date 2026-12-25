@@ -501,7 +501,7 @@ namespace BossRush
         {
             CharacterMainControl from = info.fromCharacter;
             if (dying || from == null || !(info.finalDamage > 0f) || !ZombieModeDamageRuntime.IsPlayerSideAttack(from)) return;
-            Body.Flash(BestiaryHitTier.Light);
+            if (info.toDamageReceiver != null || !info.isFromBuffOrEffect) Body.Flash(BestiaryHitTier.Light); // 灼烧一秒跳好几下，跟着闪就成了一直闪
             if (spot == null || falling || lastMove < 0 || lastMove >= dealt.Length || !Lands(info)) return;
             dealt[lastMove] += BossKillPace.Raw(Boss.Health, info);
             spot.Feed(dealt[lastMove] / StormEnvoyRules.BreakDamage);
@@ -707,7 +707,7 @@ namespace BossRush
 
         internal static void Burst(StormEnvoy envoy, Vector3 at)
         {
-            BossRushFxKit.PlayBurst(at, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 4.6f, 0.24f));
+            StormLordBurst.Glint(at, BossSignatureFx.GoldWhite, 4.6f, 0.24f);
             BossRushFxKit.PlayBurst(at, BossRushFxKit.Sparks(BossSignatureFx.Gold, 40));
             BossFxBrushWave.Launch(envoy.Floor(envoy.Gait.At), 5.5f, BossSignatureFx.Gold, 0.8f);
             BossSignatureFx.Sound(BossRushInkSkin.SfxBellShatter, at);

@@ -107,6 +107,8 @@ namespace BossRush
             if (loadedBundle != null)
             {
                 assetBundleRefCount++;
+                // 龙皇套装可能先载了包、没建对象池，龙皇出场时在这里补齐；已经够数时不做事
+                if (warmPools) WarmEffectPools();
                 return true;
             }
             if (loadAttempted) return loadSucceeded;
@@ -148,15 +150,18 @@ namespace BossRush
             }
         }
 
-        /// <summary>手持武器 owner 可随时撤销预载；池扩容每帧最多 8 个，预算约 2 ms。</summary>
-        internal static async UniTask<bool> PrepareForHeldWeapon(string modBasePath, Func<bool> cancelled)
+        /// <summary>
+        /// 手持武器 owner 可随时撤销预载；池扩容每帧最多 8 个，预算约 2 ms。
+        /// 龙皇套装的熔浆轨迹不走对象池，传 warmPools=false 只载包和预制体。
+        /// </summary>
+        internal static async UniTask<bool> PrepareForHeldWeapon(string modBasePath, Func<bool> cancelled, bool warmPools = true)
         {
             int epoch = assetGeneration;
             Func<bool> stopped = () => epoch != assetGeneration || cancelled();
             bool acquired = false;
             System.Collections.IEnumerator load = ResourceBundleLoader.Prepare(
                 Path.Combine(modBasePath, DragonKingConfig.AssetBundlePath), true, stopped,
-                () => acquired = LoadAssetBundleSync(modBasePath, false));
+                () => acquired = LoadAssetBundleSync(modBasePath, false), alreadyLoaded: () => loadedBundle != null);
             try
             {
                 if (loadedBundle == null)
@@ -164,6 +169,7 @@ namespace BossRush
                     await load.ToUniTask();
                 }
                 if (stopped() || loadedBundle == null) return false;
+                if (!warmPools) return true;
                 int createdThisFrame = 0;
                 double frameStart = Time.realtimeSinceStartupAsDouble;
                 foreach (var pair in initialPoolSizes)

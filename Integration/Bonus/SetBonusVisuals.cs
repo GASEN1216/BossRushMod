@@ -91,7 +91,7 @@ namespace BossRush
                 }
 
                 SetEyeLightState state = new SetEyeLightState();
-                state.Root = SetBonusEyeGlow.Create(head, color, baseIntensity * 0.3f, mode == SetEyePulseMode.Flicker);
+                state.Root = SetBonusEyeGlow.Create(character, head, color, baseIntensity * 0.3f, mode == SetEyePulseMode.Flicker);
                 return state;
             }
             catch (Exception e)

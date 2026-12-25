@@ -71,15 +71,26 @@ namespace BossRush
                 && c.GetComponent<BestiaryMember>() == null && BestiaryMapBoss.MarkOf(c) == null;
         }
 
-        /// <summary>岚潮给这一只加过血没有（险境倍率据此折算）：岚化的百兽志成员，或加强表里的地图版 Boss。</summary>
-        internal static bool Raised(CharacterMainControl c)
+        /// <summary>险境加血前，巢穴主按生成时的强度折算，表内地图版 Boss 始终按满强度折算。</summary>
+        internal static float RaidHealthMultiplier(CharacterMainControl c, float tierMultiplier)
         {
-            if (c == null || !StormSurgeState.AfterFlip) return false;
+            if (c == null || !StormSurgeState.AfterFlip) return tierMultiplier;
             BestiaryMember member = c.GetComponent<BestiaryMember>();
-            if (member != null) return member.Storm;
+            if (member != null)
+                return member.Storm && c.characterPreset != null
+                    ? StormSurgeRules.LairTierMultiplier(tierMultiplier, c.characterPreset.health, member.StormMight)
+                    : tierMultiplier;
             BestiaryMapBossMark mark = BestiaryMapBoss.MarkOf(c);
             MapBossBuffRow row;
-            return mark != null && MapBossRules.TryRow(mark.BossId, out row);
+            return mark != null && MapBossRules.TryRow(mark.BossId, out row) ? StormSurgeRules.DampedTier(tierMultiplier) : tierMultiplier;
+        }
+
+        /// <summary>险境加血后，岚化首领和其余官方首领按这只角色实际挂上的生命倍率补差。</summary>
+        private static float BossLifeOverTier(CharacterMainControl c, float lifeFactor)
+        {
+            RaidTierScaledMark mark = c.GetComponent<RaidTierScaledMark>();
+            if (mark == null) return lifeFactor;
+            return StormSurgeRules.BossLifeOverTier(lifeFactor, RaidTierConfig.BossHealthMultiplier(mark.TierApplied), mark.HealthMultiplier);
         }
 
         /// <summary>
@@ -136,8 +147,7 @@ namespace BossRush
             if (item == null || !(native > 0f)) return false;
             float gun = BaseValueOf(c, StatGun);
             StormBossBuff b = StormSurgeRules.BossBuff(native, gun, StormSurgeTuning.LifeFactor);
-            float tier = c.GetComponent<RaidTierScaledMark>() != null ? RaidTierConfig.BossHealthMultiplier(RaidTierRuntimeModule.ActiveTier) : 1f;
-            bool ok = ScaleHealth(c, item, StormSurgeRules.Blend(StormSurgeRules.BossLifeOverTier(b.Health / native, tier), strength));
+            bool ok = ScaleHealth(c, item, StormSurgeRules.Blend(BossLifeOverTier(c, b.Health / native), strength));
             float target = b.Insured ? StormSurgeRules.InsuredMultiplier(gun, b.DamageTarget, PullPerMultiplier(c)) : b.DamageTarget;
             if (gun > 0f) ok &= ScaleStat(item, GunHash, StormSurgeRules.Blend(target / gun, strength));
             ok &= ScaleStat(item, MeleeHash, StormSurgeRules.Blend(b.Insured ? StormSurgeRules.BossDamageFactor : StormSurgeRules.BossHeavyDamageFactor, strength));
@@ -152,8 +162,7 @@ namespace BossRush
         {
             Item item = c != null ? c.CharacterItem : null;
             if (item == null) return false;
-            float tier = c.GetComponent<RaidTierScaledMark>() != null ? RaidTierConfig.BossHealthMultiplier(RaidTierRuntimeModule.ActiveTier) : 1f;
-            bool ok = ScaleHealth(c, item, StormSurgeRules.Blend(StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, tier), strength));
+            bool ok = ScaleHealth(c, item, StormSurgeRules.Blend(BossLifeOverTier(c, StormSurgeRules.OfficialBossLife), strength));
             if (!ok) WarnOnce("官方首领加血写完读回对不上: " + (c.characterPreset != null ? c.characterPreset.nameKey : c.name), null);
             return ok;
         }

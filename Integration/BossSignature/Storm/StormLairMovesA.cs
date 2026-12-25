@@ -470,6 +470,8 @@ namespace BossRush
         protected override void Build()
         {
             foot = A.At;
+            // 演到一半它倒下了：补上的货箱往下掉、缩没，不定在半空
+            Fx.After = (dt, left) => { for (int i = 0; i < Crates; i++) if (spare[i] != null) StormFx.Shed(spare[i].transform, dt, left, 14f); };
             wash = BossSignatureFx.Wash(Root, 9f);
             dust = StormFx.Dust(Root, A.Ink, 120);
             flakes = StormFx.Flakes(Root, A.Ink.Main, 120);
@@ -798,12 +800,14 @@ namespace BossRush
         private ParticleSystem embers, flames, smokes, ash, sparks;
         private Light lamp;
         private Vector3 dir;
-        private float debt, before;
+        private float debt, before, shade, glow;   // shade、glow：两层扇面现在多浓
+        private Color fire;
         private bool blown;
 
         protected override void Build()
         {
             dir = A.ToPlayer;
+            Fx.After = (dt, left) => Fans(left);   // 吸到一半它倒下了：两层扇面跟着淡掉
             wash = BossSignatureFx.Wash(Root, StormBossRules.StokeReach * 1.1f);
             ink = new BossFxFan(Root, "FanInk", StormBossRules.StokeReach, StormBossRules.StokeHalfAngle, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 0.004f, 1);
             heat = new BossFxFan(Root, "FanHeat", StormBossRules.StokeReach, StormBossRules.StokeHalfAngle, BossRushFxBlend.Additive, BossRushFxKit.GainBright, 0.015f, 2, BestiaryFxTex.BrushRing);
@@ -885,6 +889,12 @@ namespace BossRush
             }
         }
 
+        private void Fans(float left)
+        {
+            ink.Paint(BossSignatureFx.Ink, shade * left, 1f, 0f);
+            heat.Paint(fire, glow * left, 1f, 0f);
+        }
+
         protected override void Draw(float dt)
         {
             if (flames == null) flames = BossSignatureFx.Flames(Root, "Flames", 380, 1.35f, 1.7f);
@@ -897,8 +907,10 @@ namespace BossRush
             {
                 float k = Mathf.Clamp01(Age / StormBossRules.StokePull), open = BossSignatureFx.Smooth(Age / 0.3f), hush = Age > StormBossRules.StokePull ? 0.25f : 1f;
                 ArenaTrialsFx.Tint(wash, BossSignatureFx.Ink, 0.5f * open);
-                ink.Paint(BossSignatureFx.Ink, 0.75f * open, 1f, 0f);
-                heat.Paint(BossSignatureFx.Coal, open * Mathf.Lerp(0.05f, 0.3f, k * k) * hush, 1f, 0f);
+                shade = 0.75f * open;
+                fire = BossSignatureFx.Coal;
+                glow = open * Mathf.Lerp(0.05f, 0.3f, k * k) * hush;
+                Fans(1f);
                 rim.Tint(BossSignatureFx.Cinnabar, 0.5f * open, open * Mathf.Lerp(0.25f, 0.75f, k));
                 if (lamp != null) { lamp.transform.position = Mouth; lamp.intensity = Mathf.Lerp(0.6f, 6f, k * k) * hush; }
                 if (hush < 1f) return;
@@ -914,8 +926,10 @@ namespace BossRush
                 return;
             }
             float t = Since, cool = BossSignatureFx.Smooth(t / 1.7f);
-            ink.Paint(BossSignatureFx.Ink, 0.8f * (1f - BossSignatureFx.Smooth((t - 1f) / 1.7f)), 1f, 0f);
-            heat.Paint(Color.Lerp(BossSignatureFx.Ember, BossSignatureFx.Coal, BossSignatureFx.Smooth(t / 0.5f)), 0.3f * (1f - cool), 1f, 0f);
+            shade = 0.8f * (1f - BossSignatureFx.Smooth((t - 1f) / 1.7f));
+            fire = Color.Lerp(BossSignatureFx.Ember, BossSignatureFx.Coal, BossSignatureFx.Smooth(t / 0.5f));
+            glow = 0.3f * (1f - cool);
+            Fans(1f);
             rim.Tint(BossSignatureFx.Ember, 0.5f * (1f - cool), 0.7f * (1f - BossSignatureFx.Smooth(t / 0.3f)));
             ArenaTrialsFx.Tint(wash, BossSignatureFx.Ink, 0.5f * (1f - cool));
             if (lamp != null) lamp.intensity = 8f * Mathf.Pow(1f - Mathf.Clamp01(t / 1f), 2f);

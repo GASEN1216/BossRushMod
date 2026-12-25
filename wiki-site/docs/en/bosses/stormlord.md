@@ -16,6 +16,7 @@ A storm dragon that flies over Moonwatch Vale, the last thing the Storm Surge ha
 - **After you win:** the wind stops rising and you need a **Storm Bell**, made at the Workbench from **1** of each keepsake (Tide, Iron, Cloud) and **20** Storm Crystals.
 - Ring it under open sky in Moonwatch Vale. Each bell rings once.
 - Whatever the hour, the sky sinks to a deep teal when it arrives, and the rain lasts until it leaves. Hide indoors for more than 20 seconds and it flies off.
+- Scout drones and beast tides stay out of this fight, and a Gluttonous Mimic you haven't disturbed sinks into the ground.
 
 <div class="brs-icon">
 

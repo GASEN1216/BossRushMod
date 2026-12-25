@@ -302,7 +302,7 @@ namespace BossRush
         private StormArc safe, rim, lead;
         private ParticleSystem dust;
         private Vector3 hub;
-        private float start, sign = 1f, angle, swungAt = -1f, debt;
+        private float start, sign = 1f, angle, swungAt = -1f, debt, shade;   // shade：地上那片墨现在多浓
         private bool swinging;
 
         protected override bool Rolling { get { return swinging; } }
@@ -315,6 +315,7 @@ namespace BossRush
             lead = new StormArc(Root, 0f, 0.9f, 60, BossRushFxKit.GainSoft);
             dust = StormFx.Dust(Root, E.Ink, 150, 0.55f, 1.8f);
             Fx.Closing = band.Release;
+            Fx.After = (dt, left) => band.Paint(BossSignatureFx.Ink, shade * left, 1f, 1f, sign);   // 甩到一半被打断：墨跟着淡掉
         }
 
         private float PlayerYaw()
@@ -377,7 +378,8 @@ namespace BossRush
             if (!Landed)
             {
                 float k = Mathf.Clamp01(Age / StormEnvoyRules.SweepWind), on = BossSignatureFx.Smooth(k * 2.4f), done = angle / StormEnvoyRules.SweepArc;
-                band.Paint(BossSignatureFx.Ink, 0.5f * on, 1f, 1f, sign);
+                shade = 0.5f * on;
+                band.Paint(BossSignatureFx.Ink, shade, 1f, 1f, sign);
                 rim.Place(c, StormEnvoyRules.SweepFar, start, sign * StormEnvoyRules.SweepArc * BossSignatureFx.EaseOut(k * 1.4f));
                 rim.Taper(E.Ink.Main, 0.85f * on, 0.35f * on);
                 safe.Place(c, StormEnvoyRules.SweepNear, start, sign * StormEnvoyRules.SweepArc);
@@ -398,7 +400,8 @@ namespace BossRush
                 return;
             }
             float gone = 1f - BossSignatureFx.Smooth((Age - swungAt) / 1.3f);
-            band.Paint(BossSignatureFx.Ink, 0.5f * gone, 1f, 1f, sign);
+            shade = 0.5f * gone;
+            band.Paint(BossSignatureFx.Ink, shade, 1f, 1f, sign);
             rim.Tint(E.Ink.Main, 0.4f * gone, 0.3f * gone);
             safe.Tint(E.Ink.Hot, 0f, 0f);
             lead.Tint(E.Ink.Main, 0f, 0.5f * gone * gone);

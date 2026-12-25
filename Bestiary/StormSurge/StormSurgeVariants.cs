@@ -53,19 +53,20 @@ namespace BossRush
         /// 官方创建之前，在克隆上调岚染数值（BestiaryActors.Tune 与巢穴主定数之后、机制库之前）。不是岚染什么都不做；
         /// 风痕（不出岚染）生命按绝对值写：StormSurgeRules.WindscarHealthOf(岚潮生命系数)，和岚染精英一样（PC2）。
         /// </summary>
-        internal static void TuneClone(CharacterRandomPreset clone, BestiaryFamily family, bool storm, int tier)
+        /// <returns>克隆调参时的岚潮强度，供异步创建完成后沿用。</returns>
+        internal static float TuneClone(CharacterRandomPreset clone, BestiaryFamily family, bool storm, int tier)
         {
             if (clone != null && family != null && string.Equals(family.Id, StormSurgeRules.WindscarId, StringComparison.Ordinal))
             {
                 clone.health = StormSurgeRules.WindscarHealthOf(StormSurgeTuning.LifeFactor);
-                return;
+                return 0f;
             }
-            if (!storm || clone == null || family == null) return;
+            if (!storm || clone == null || family == null) return 0f;
             float factor = StormSurgeTuning.LifeFactor, strength = StormSurgeBuff.Strength();
             if (family.Slot == BestiarySlot.Lair)
             {
                 clone.health = StormSurgeRules.Toward(BestiaryLairRules.HealthOf(tier, false, factor), BestiaryLairRules.HealthOf(tier, true, factor), strength);
-                return;
+                return strength;
             }
             float native = clone.health;
             float health = StormSurgeRules.StormHealth(family.Slot, native, factor);
@@ -75,16 +76,17 @@ namespace BossRush
             clone.damageMultiplier = StormSurgeRules.Toward(clone.damageMultiplier, StormSurgeRules.StormDamage, strength);
             clone.setMeleeDamageMultiplier = true;
             clone.meleeDamageMultiplier = StormSurgeRules.Toward(melee, StormSurgeRules.StormDamage, strength);
+            return strength;
         }
 
         /// <summary>官方创建、Adopt 之后：标岚染、抽词条、套保险、挂贴身特效。不是岚染什么都不做。</summary>
         internal static void OnCreated(CharacterMainControl created, BestiaryMember member, BestiaryFamily family, CharacterRandomPreset source,
-            CharacterRandomPreset clone, bool storm, int seed, int salt)
+            CharacterRandomPreset clone, bool storm, int seed, int salt, float strength)
         {
             if (created == null || member == null || family == null) return;
             member.Storm = storm;
             if (!storm) return;
-            member.StormMight = StormSurgeBuff.Strength();
+            member.StormMight = strength;
             member.StormAffix = StormSurgeRules.PickAffix(BestiaryAbilityRules.Find(family.Ability), seed, salt);
             if (family.Slot == BestiarySlot.Lair) return;
             float original = source != null ? source.damageMultiplier : 1f, target = clone != null ? clone.damageMultiplier : StormSurgeRules.StormDamage;

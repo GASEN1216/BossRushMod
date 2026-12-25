@@ -47,6 +47,8 @@ namespace BossRush
     internal sealed class StormBossStage : BossSignatureStage
     {
         internal Action<float> Draw;
+        /// <summary>收掉以后那零点几秒接着画：这一帧多久、还剩几成。统一的淡出只管图片、线、粒子和灯，自己建的网格不接着画就会定在原地，再一帧没掉。</summary>
+        internal Action<float, float> After;
         /// <summary>收尾时招式要还的东西（借来的碰撞体、网格副本）。</summary>
         internal Action Closing;
 
@@ -62,6 +64,12 @@ namespace BossRush
         internal void Land() { Landed = true; }
 
         protected override void Tick(float dt) { if (Draw != null) Draw(dt); }
+        protected override void OnEnding()
+        {
+            // 撤离、换图那一刻身上可能已经挂不上东西：挂不上就照旧直接收，别挡住后面的收场
+            try { if (After != null) gameObject.AddComponent<StormBossAfter>().Draw = After; }
+            catch (Exception) { }
+        }
 
         // 淡出时还看得见借来的网格，真销毁那一刻才还。
         private void OnDestroy()
@@ -72,12 +80,42 @@ namespace BossRush
         }
     }
 
+    /// <summary>演出收掉以后接着画几帧，快慢同 StormLordPane，两样一起淡干净。</summary>
+    internal sealed class StormBossAfter : MonoBehaviour
+    {
+        internal const float Rate = 3.4f;
+        internal Action<float, float> Draw;
+        private float left = 1f;
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f || left <= 0f) return;
+            left = Mathf.MoveTowards(left, 0f, dt * Rate);
+            try { Draw(dt, left); }
+            catch (Exception e)
+            {
+                // 画不下去就当场收掉，别留半截在半空
+                ModBehaviour.DevLog("[StormBoss] [WARNING] " + name + " 淡出出错: " + e.Message);
+                Destroy(gameObject);
+            }
+        }
+    }
+
     internal static class StormFx
     {
         internal static float Rnd(float a, float b) { return UnityEngine.Random.Range(a, b); }
         internal static Vector3 Dir(float degrees) { return Quaternion.Euler(0f, degrees, 0f) * Vector3.forward; }
         internal static Vector3 AnyDir() { return Dir(UnityEngine.Random.Range(0f, 360f)); }
         internal static Vector3 Side(Vector3 dir) { return new Vector3(dir.z, 0f, -dir.x); }
+
+        /// <summary>招被打断，手里的石头、货箱松了劲：越掉越快，边掉边缩没。left 是还剩几成（见 StormBossAfter）。</summary>
+        internal static void Shed(Transform thing, float dt, float left, float fall)
+        {
+            if (thing == null) return;
+            thing.position += Vector3.down * (fall * (1f - left) * dt);
+            thing.localScale *= left / (left + dt * StormBossAfter.Rate);
+        }
 
         /// <summary>同一张手绘图撒一大把时，每颗深浅不同、左右随机翻，叠起来才有层次。</summary>
         internal static ParticleSystem Vary(ParticleSystem ps, float darkest)
@@ -176,12 +214,13 @@ namespace BossRush
         }
 
         /// <summary>沿半径 r 的一圈撒 n 颗，往外（out 为负则往里）走。</summary>
-        internal static void Ring(ParticleSystem ps, Vector3 center, float r, int n, float outward, float up, float size, float life, float height = 0.35f)
+        internal static void Ring(ParticleSystem ps, Vector3 center, float r, int n, float outward, float up, float size, float life, float height = 0.35f, Vector3 gap = default(Vector3), float gapCos = 2f)
         {
             float turn = Rnd(0f, 360f);
             for (int i = 0; i < n; i++)
             {
                 Vector3 d = Dir(turn + (i + Rnd(-0.35f, 0.35f)) * 360f / n);
+                if (Vector3.Dot(d, gap) > gapCos) continue;   // 朝 gap 留着缺口的，那一扇不放
                 Lay(ps, center + d * r + Vector3.up * height * Rnd(0.5f, 1.5f), d * outward * Rnd(0.6f, 1.2f) + Vector3.up * up * Rnd(0.5f, 1.3f), size * Rnd(0.75f, 1.25f), life * Rnd(0.75f, 1.2f));
             }
         }
@@ -525,7 +564,7 @@ namespace BossRush
         {
             if (this == null) return;
             Vector3 at = Spot(1f);
-            BossRushFxKit.PlayBurst(at, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 4.2f, 0.22f));
+            StormLordBurst.Glint(at, BossSignatureFx.GoldWhite, 4.2f, 0.22f);
             BossRushFxKit.PlayBurst(at, BossRushFxKit.Sparks(BossSignatureFx.Gold, 34));
             BossFxBrushWave.Launch(boss.transform.position, 3.6f, BossSignatureFx.Gold, 0.8f);
             BossSignatureFx.Sound(BossRushInkSkin.SfxBellShatter, at);

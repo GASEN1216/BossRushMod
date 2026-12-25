@@ -792,11 +792,7 @@ namespace BossRush
         /// </summary>
         internal bool IsDragonKingPreset(EnemyPresetInfo preset)
         {
-            return ModBossPresetLookup.Matches(
-                preset,
-                DragonKingConfig.BossNameKey,
-                DragonKingConfig.BossNameCN,
-                DragonKingConfig.BossNameEN);
+            return ModBossPresetLookup.Matches(preset, DragonKingConfig.BossNameKey);
         }
         
         /// <summary>

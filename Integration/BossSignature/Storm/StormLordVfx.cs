@@ -213,7 +213,7 @@ namespace BossRush
             return new StormLordLook
             {
                 Main = new Color(0.42f, 0.62f, 1f) * 1.6f, Hot = new Color(0.85f, 0.93f, 1f) * 3f, Ink = Color.black, Cover = 0f, Meet = 0f,
-                Tiling = new Vector4(1.2f, 0.4f, 2f, 1.5f), Scroll = new Vector4(-3f, 0f, -2f, 0.3f), Edge = new Vector4(0.5f, 0.5f, 0f, 0f), Shape = new Vector4(0.15f, 0.7f, 0.5f, 0.3f)
+                Tiling = new Vector4(1.2f, 0.4f, 2f, 1.5f), Scroll = new Vector4(-3f, 0f, -2f, 0.3f), Edge = new Vector4(0.5f, 0.5f, 0f, 0.07f), Shape = new Vector4(0.15f, 0.7f, 0.5f, 0.3f)   // 落地那头淡开，不齐齐切平
             };
         }
     }
@@ -246,14 +246,15 @@ namespace BossRush
         /// <summary>纹理流多快；0 就是静的。</summary>
         internal void Flow(float speed) { pane.Block.SetFloat(StormLordPaints.RunId, speed); }
 
-        internal void Disc(Vector3 at, float radius) { Round(at, 0f, radius, 0f); }
-        internal void Ring(Vector3 at, float outer, float inner) { Round(at, 2f, outer, inner); }
+        internal void Disc(Vector3 at, float radius) { Round(at, 0f, radius, 0f, 0f); }
+        /// <summary>rise 是图案最高爬到圆心以上几米，不给就按半径估。圈很大的时候要给：估出来的高度够把站在圈里的人也画上。</summary>
+        internal void Ring(Vector3 at, float outer, float inner, float rise = 0f) { Round(at, 2f, outer, inner, rise); }
 
-        private void Round(Vector3 at, float kind, float outer, float inner)
+        private void Round(Vector3 at, float kind, float outer, float inner, float rise)
         {
             float half = outer + Margin;
             box.SetPositionAndRotation(at, Quaternion.identity);
-            up = 0.4f + outer * 0.06f;
+            up = rise > 0f ? rise : 0.4f + outer * 0.06f;
             Fit(kind, half, half, outer, inner);
         }
 
@@ -722,6 +723,12 @@ namespace BossRush
 
     internal static class StormLordBurst
     {
+        /// <summary>一颗星芒。往镜头这边挪半个身位再亮：贴着地亮的话，下半截会被地面齐齐切掉。</summary>
+        internal static void Glint(Vector3 at, Color color, float size, float seconds)
+        {
+            BossRushFxKit.PlayBurst(at - BossSignatureFx.ViewRotation() * Vector3.forward * (size * 0.5f), BossRushFxKit.Glint(color, size, seconds));
+        }
+
         /// <summary>空气被推开的一圈。facing 是圈朝哪（朝上就是贴地推开，朝镜头就是吼）。</summary>
         internal static void Shock(StormLord lord, Vector3 at, Vector3 facing, float radius, float seconds, float bend, float light)
         {
@@ -761,9 +768,9 @@ namespace BossRush
 
         /// <summary>
         /// 重东西砸在地上：一圈空气推开，一圈灰贴着地翻出去，地面裂开、缝里的光慢慢凉，碎石往上崩。
-        /// power 1 是一爪子的分量；整条身子砸下来给到 2。
+        /// power 1 是一爪子的分量；整条身子砸下来给到 2。给了 half，朝 gap 那一扇（半角 half 度）不起灰。
         /// </summary>
-        internal static void Slam(StormLord lord, Vector3 at, float radius, float power, StormCue cue = StormCue.Slam)
+        internal static void Slam(StormLord lord, Vector3 at, float radius, float power, StormCue cue = StormCue.Slam, Vector3 gap = default(Vector3), float half = 0f)
         {
             DragonKingFxShared.Shake(at, 0.85f * power);
             lord.Sound.Play(cue, at);
@@ -782,11 +789,13 @@ namespace BossRush
                 billow.Edge = new Vector4(0.45f, 0.35f, 0f, 0f);
                 billow.Shape = new Vector4(0.1f, 0.34f, 0.5f, 0.05f);
                 var ring = new StormLordSheet(root, "SlamDust", cols, 6, 3, billow);
+                var open = new float[cols];
+                for (int c = 0; c < cols; c++) open[c] = half <= 0f ? 1f : BossSignatureFx.Smooth((Vector3.Angle(StormFx.Dir(c * 360f / (cols - 1)), gap) - half * 0.7f) / (half * 0.6f));
                 ParticleSystem dust = StormFx.Puffs(root, "SlamSmoke", new Color(0.46f, 0.46f, 0.45f), 0.8f, 2.2f, 40, 2);
                 ParticleSystem chips = StormFx.Sparks(root, BossSignatureFx.Ember, 70, 1.5f, 0.05f);
                 ParticleSystem rocks = StormFx.Flakes(root, new Color(0.24f, 0.23f, 0.22f), 40, 1f);
                 Light lamp = BossSignatureFx.Lamp(root, at + Vector3.up * 1.6f, new Color(0.72f, 0.88f, 1f), radius * 3f);
-                StormFx.Ring(dust, at, radius * 0.4f, Mathf.RoundToInt(12 * power), radius * 1.6f, 1.2f, radius * 0.5f, 1f);
+                StormFx.Ring(dust, at, radius * 0.4f, Mathf.RoundToInt(12 * power), radius * 1.6f, 1.2f, radius * 0.5f, 1f, 0.35f, gap, half <= 0f ? 2f : Mathf.Cos(half * Mathf.Deg2Rad));
                 for (int i = 0; i < 34 * power; i++)
                 {
                     Vector3 d = StormFx.AnyDir(), p = at + d * StormFx.Rnd(0.2f, radius * 0.5f) + Vector3.up * 0.2f;
@@ -808,7 +817,7 @@ namespace BossRush
                         for (int i = 0; i < 6; i++)
                         {
                             float a = i / 5f * Mathf.PI;
-                            ring.Set(c, i, at + d * (r - Mathf.Cos(a) * radius * (0.2f + 0.34f * roll) * lump) + Vector3.up * (Mathf.Sin(a) * high * lump + 0.05f));
+                            ring.Set(c, i, at + d * (r - Mathf.Cos(a) * radius * (0.2f + 0.34f * roll) * lump) + Vector3.up * (Mathf.Sin(a) * high * lump + 0.05f), open[c]);
                         }
                     }
                     ring.Upload(dusty * Mathf.Clamp(power, 0.4f, 1f));

@@ -25,16 +25,17 @@ namespace BossRush
     {
         internal const string Folder = "Assets/Bestiary/Bodies/stormlord/";
         private static readonly string[] PartFiles = { "head", "body", "tail", "wing", "claw", "limb" };
-        private const int Head = 0, Trunk = 1, TailPart = 2, Wing = 3, Claw = 4, Limb = 5;
+        internal const int Head = 0, Trunk = 1, TailPart = 2, Wing = 3, Claw = 4, Limb = 5;
         private const int Wings = 4, WingBones = StormLordRig.WingBones, SilkCount = 5, FirstRidge = 1, RidgeNodes = 20;
-        private const float TrunkLength = StormLordRig.TrunkLength, ShoulderAt = 4.5f, TuckReach = 4f, PawReach = 9f, WingSpan = StormLordRig.WingSpan;
+        private const float TrunkLength = StormLordRig.TrunkLength, TuckReach = 4f, PawReach = 9f, WingSpan = StormLordRig.WingSpan;
+        internal const float ShoulderAt = 4.5f;
         /// <summary>上臂、前臂各多长；够不着时两截一起抻，最多抻到 PawReach。翅根那团筋肉裹住翅骨多长一截。</summary>
-        private const float UpperArm = 2.5f, ForeArm = 2.6f, ArmLength = UpperArm + ForeArm, SleeveLength = 3f, SleeveRoot = 0.9f;
+        internal const float UpperArm = 2.5f, ForeArm = 2.6f, ArmLength = UpperArm + ForeArm, SleeveLength = 3f, SleeveRoot = 0.9f;
         /// <summary>前后两对翅膀各长在离头几米、用同一张模型的几成大、后面那对慢几拍。</summary>
-        private static readonly float[] WingRoots = { 6.2f, 13.6f }, WingScale = { 0.9f, 0.55f }, WingLate = { 0f, 0.19f };
+        internal static readonly float[] WingRoots = { 6.2f, 13.6f }, WingScale = { 0.9f, 0.55f }, WingLate = { 0f, 0.19f };
         /// <summary>额头那只竖眼在头的局部坐标里的位置；左右两根须从鼻翼出来；手臂接在右爪的腕上（左爪镜像）。</summary>
         internal static readonly Vector3 EyeLocal = new Vector3(0f, 1.12f, 4.08f);
-        private static readonly Vector3 SnoutLocal = new Vector3(0.38f, 0.02f, 4.72f), WristLocal = new Vector3(0.94f, 2.2f, -1.63f), SideEye = new Vector3(0.68f, 0.45f, 3.95f);
+        internal static readonly Vector3 SnoutLocal = new Vector3(0.38f, 0.02f, 4.72f), WristLocal = new Vector3(0.94f, 2.2f, -1.63f), SideEye = new Vector3(0.68f, 0.45f, 3.95f);
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), MainTexId = Shader.PropertyToID("_MainTex"), BaseColorId = Shader.PropertyToID("_BaseColor"), AimHoleId = Shader.PropertyToID("OC_AimViewDir"), HoleId = Shader.PropertyToID("ViewRange"), HoleEdgeId = Shader.PropertyToID("ViewFadeRange");
 
         private readonly CharacterMainControl shell;
@@ -54,7 +55,15 @@ namespace BossRush
         private readonly Transform[] silkBones;
         private readonly List<Renderer> solid = new List<Renderer>();
         private readonly List<Material> own = new List<Material>();
-        private readonly TrailRenderer[] wakes = new TrailRenderer[5];   // 前翅尖两条，左右眼各一条
+        private const int WakeSpots = 5, WakePens = 3;   // 拖光的五处：前翅尖两处、左右眼各一处、尾巴尖一处；一处三支笔轮着用
+        private readonly TrailRenderer[] wakes = new TrailRenderer[WakeSpots * WakePens];
+        private readonly Transform[] wakeOn = new Transform[WakeSpots];
+        private readonly Vector3[] wakeTip = new Vector3[WakeSpots], wakeAt = new Vector3[WakeSpots];
+        private readonly Vector3[] wakeRope = new Vector3[WakeSpots];   // 跟在尖后面的一小截绳头，用来认它是不是在往回折
+        private readonly float[] wakeWide = new float[WakeSpots], wakeFrom = new float[WakeSpots];   // 甩过头的那处，到 wakeFrom 才接着拖
+        private readonly int[] wakePen = new int[WakeSpots];
+        private Vector3 wakeJoint;
+        private bool wakeFresh = true;
         private readonly SpriteRenderer[] eyes = new SpriteRenderer[3];   // 右眼、左眼、额头那只竖眼
         private float eyeLit;
         private readonly float trunkRadius;
@@ -97,7 +106,7 @@ namespace BossRush
         internal const float QuietShade = 0.3f;
         /// <summary>这一点的地面在哪（影子要贴着地走）。</summary>
         internal Func<Vector3, Vector3> Floor;
-        private float faded, shade, flap, flashUntil, flashFor, shakeUntil, shakeAmp;
+        private float faded, shade, flap, shakeUntil, shakeAmp;
         private Vector3 shakeDir;
         /// <summary>嘴张几成：0 闭上，1 是模型原来那样大张。出招的一方每帧写想要的，平时自己微微开合着喘气。</summary>
         internal float Jaw;
@@ -231,10 +240,10 @@ namespace BossRush
                     Solid(claws[side], side == 0 ? mesh[Claw] : leftClawMesh, material[Claw]);
                     arms[side] = new[] { Child(root.transform, "Upper" + side), Child(root.transform, "Fore" + side) };
                     Skin(root.transform, "ArmSkin" + side, side == 0 ? armMesh : leftArmMesh, arms[side], material[Trunk], null);
-                    wakes[side] = Wake(wings[side][WingBones - 1], new Vector3(s * WingSpan / WingBones, 0f, -0.6f), 1.5f, 0.5f);
-                    wakes[2 + side] = Wake(head, new Vector3(s * SideEye.x, SideEye.y, SideEye.z), 0.34f, 0.4f);
+                    Wake(side, wings[side][WingBones - 1], new Vector3(s * WingSpan / WingBones, 0f, -0.6f), 1.5f, 0.5f);
+                    Wake(2 + side, head, new Vector3(s * SideEye.x, SideEye.y, SideEye.z), 0.34f, 0.4f);
                 }
-                wakes[4] = Wake(bones[StormLordSpine.Nodes - 1], Vector3.zero, 1.9f, 0.55f);
+                Wake(4, bones[StormLordSpine.Nodes - 1], Vector3.zero, 1.9f, 0.55f);
                 // 五条绸从尾尖里长出来，上下左右错开张着；两根须从鼻翼往外、往后飘
                 for (int i = 0; i < SilkCount; i++)
                 {
@@ -287,8 +296,8 @@ namespace BossRush
         }
 
         /// <summary>前腿：肩膀厚、肘细、前臂鼓一下，到腕上收住。翅根：长在肩上粗粗一团，裹到翅骨上收成一圈。</summary>
-        private static readonly AnimationCurve ArmShape = new AnimationCurve(new Keyframe(0f, 0.62f), new Keyframe(0.2f, 0.6f), new Keyframe(0.47f, 0.4f), new Keyframe(0.66f, 0.47f), new Keyframe(1f, 0.38f));
-        private static readonly AnimationCurve SleeveShape = new AnimationCurve(new Keyframe(0f, 0.86f), new Keyframe(0.3f, 0.8f), new Keyframe(0.62f, 0.56f), new Keyframe(0.88f, 0.44f), new Keyframe(1f, 0.17f));
+        internal static readonly AnimationCurve ArmShape = new AnimationCurve(new Keyframe(0f, 0.62f), new Keyframe(0.2f, 0.6f), new Keyframe(0.47f, 0.4f), new Keyframe(0.66f, 0.47f), new Keyframe(1f, 0.38f));
+        internal static readonly AnimationCurve SleeveShape = new AnimationCurve(new Keyframe(0f, 0.86f), new Keyframe(0.3f, 0.8f), new Keyframe(0.62f, 0.56f), new Keyframe(0.88f, 0.44f), new Keyframe(1f, 0.17f));
 
         // ---------------- 挂东西 ----------------
 
@@ -309,6 +318,7 @@ namespace BossRush
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             r.sortingOrder = order;
+            r.enabled = false;   // 等 Stain 给了浓淡再开：开着建，第一帧是一整条纯白的龙
             return r;
         }
 
@@ -374,6 +384,16 @@ namespace BossRush
             glow[slot] = r;
         }
 
+        /// <summary>没在攒招时轮廓上那道月光。百兽厅里游着的那条也用这一组。</summary>
+        internal static void QuietSheen(MaterialPropertyBlock block)
+        {
+            block.SetVector(StormLordPaints.MainId, new Color(0.34f, 0.58f, 0.7f));
+            block.SetVector(StormLordPaints.HotId, new Color(0.8f, 0.95f, 1f) * 2.2f);
+            block.SetVector(StormLordPaints.MixId, new Vector4(0.3f, 0f, 0f, 0f));
+            block.SetVector(StormLordPaints.FrontId, new Vector4(1.06f, 0.11f, 0.93f, 0f));
+            block.SetFloat(StormLordPaints.LevelId, 1f);
+        }
+
         /// <summary>轮廓上一道月光；蓄力时一股电从尾巴往头跑，到头就是出手，出手那一下整条亮一瞬。</summary>
         private void Sheen(float now, float dt)
         {
@@ -383,11 +403,9 @@ namespace BossRush
             spark = Mathf.MoveTowards(spark, 0f, dt * 2.6f);
             float lit = Mathf.Clamp01(charged * 5f);
             if (sheen == null) sheen = new MaterialPropertyBlock();
-            sheen.SetVector(StormLordPaints.MainId, new Color(0.34f, 0.58f, 0.7f));
-            sheen.SetVector(StormLordPaints.HotId, new Color(0.8f, 0.95f, 1f) * 2.2f);
+            QuietSheen(sheen);
             sheen.SetVector(StormLordPaints.MixId, new Vector4(0.3f + 0.08f * lit, 0.4f * spark * spark, 0.45f * lit, 0.42f * lit));
             sheen.SetVector(StormLordPaints.FrontId, new Vector4(1.06f - 1.12f * charged, 0.11f, 0.93f, 0.4f * Mathf.Max(0f, Mathf.Sin(now * 31f)) * lit));
-            sheen.SetFloat(StormLordPaints.LevelId, 1f);
             for (int i = 0; i < glow.Length; i++) if (glow[i] != null) glow[i].SetPropertyBlock(sheen, glow[i].sharedMesh.subMeshCount - 1);
         }
 
@@ -432,12 +450,21 @@ namespace BossRush
             throw new InvalidOperationException("stormlord_wall_layer_missing");
         }
 
-        /// <summary>飞快了翅膀尖上拖两道白线。</summary>
-        private static TrailRenderer Wake(Transform on, Vector3 tip, float wide, float seconds)
+        /// <summary>飞快了翅膀尖上拖两道白线。几支笔都挂在根上、不跟骨头走，停下的那支才能留在原处。</summary>
+        private void Wake(int spot, Transform on, Vector3 tip, float wide, float seconds)
         {
+            wakeOn[spot] = on;
+            wakeTip[spot] = tip;
+            wakeWide[spot] = wide;
             StormLordLook look = StormLordLook.Wind(1.8f, 0.6f);
             look.Cover = 0.25f;
-            return StormLordTrail.Open(on, tip, wide, seconds, look, 6);
+            for (int k = 0; k < WakePens; k++)
+            {
+                TrailRenderer trail = StormLordTrail.Open(root.transform, Vector3.zero, wide, seconds, look, 6);
+                // 翅尖和尾巴尖那三处起头收尖，像一笔的笔锋；不收，慢下来的时候头上就是一块白方片
+                if (wide > 1f) trail.widthCurve = new AnimationCurve(new Keyframe(0f, 0.1f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0.35f));
+                wakes[spot + k * WakeSpots] = trail;
+            }
         }
 
         private LineRenderer Silhouette(string name, LineAlignment alignment, int order, float width, bool wing)
@@ -576,8 +603,51 @@ namespace BossRush
                 sleeves[w][1].SetPositionAndRotation(shoulder + spread * Vector3.forward * (0.22f * size), bone);
                 sleeves[w][0].localScale = sleeves[w][1].localScale = Vector3.one * size;
             }
+            Wakes(now, dt);
+        }
+
+        /// <summary>
+        /// 飞快了才拖光，一处三支笔轮着画。扇到头往回折、慢下来、被打下来一帧甩出去十来米，手上那支就停在原处，越来越细地淡完；接着换下一支起笔。
+        /// 一支用到底不行：往回折的拐角会叠成一块白方片；甩出去的那一截会横过整个画面（上一个点在拖，它到下一个点 Unity 就照画，当帧停也没用）。
+        /// </summary>
+        private void Wakes(float now, float dt)
+        {
             bool fast = Speed > 13f && !Veil;
-            for (int i = 0; i < wakes.Length; i++) if (wakes[i] != null && wakes[i].emitting != fast) wakes[i].emitting = fast;
+            float most = 180f * dt + (Joint - wakeJoint).magnitude * 1.5f;   // 扇翅膀最快也就一秒一百多米
+            Vector3 sight = BossSignatureFx.ViewRotation() * Vector3.forward;
+            for (int i = 0; i < WakeSpots; i++)
+            {
+                TrailRenderer wake = wakes[i + wakePen[i] * WakeSpots];
+                if (wake == null) continue;
+                Vector3 tip = wakeOn[i].TransformPoint(wakeTip[i]), step = tip - wakeAt[i], back = wakeAt[i] - wakeRope[i];
+                bool flung = !wakeFresh && step.sqrMagnitude > most * most;
+                if (flung) wakeFrom[i] = now + wake.time;
+                bool on = fast && !wakeFresh && now >= wakeFrom[i];
+                // 折没折只看画面上的方向：朝镜头来回的那一下看不出来
+                bool fold = on && back.sqrMagnitude > 1e-4f && Vector3.Dot(Vector3.ProjectOnPlane(step, sight), Vector3.ProjectOnPlane(back, sight)) < 0f;
+                if (on && (fold || !wake.emitting))
+                {
+                    wake.emitting = false;
+                    wakePen[i] = (wakePen[i] + 1) % WakePens;
+                    wake = wakes[i + wakePen[i] * WakeSpots];
+                    wake.widthMultiplier = wakeWide[i];
+                    wake.transform.position = tip;
+                    wake.Clear();
+                    wake.emitting = true;
+                }
+                else if (on) wake.transform.position = tip;
+                else if (wake.emitting) wake.emitting = false;
+                float rope = wakeWide[i] * 0.5f;
+                wakeRope[i] = !on || fold ? tip : tip + Vector3.ClampMagnitude(wakeRope[i] - tip, rope);
+                wakeAt[i] = tip;
+                for (int k = 0; k < WakePens; k++)
+                {
+                    TrailRenderer rest = wakes[i + k * WakeSpots];
+                    if (!rest.emitting && rest.widthMultiplier > 0f) rest.widthMultiplier = Mathf.Max(0f, rest.widthMultiplier - wakeWide[i] / rest.time * dt);
+                }
+            }
+            wakeJoint = Joint;
+            wakeFresh = false;
         }
 
         /// <summary>换了个地方重新出现：拖着的线和飘带不从老地方甩过来。</summary>
@@ -590,11 +660,13 @@ namespace BossRush
             Spine.Lay(joint, -heading);
             for (int i = 0; i < 2; i++) { ClawAt[i] = joint; clawSwing[i] = clawPace[i] = Vector3.zero; }
             for (int i = 0; i < wakes.Length; i++) if (wakes[i] != null) wakes[i].Clear();
+            System.Array.Clear(wakeFrom, 0, wakeFrom.Length);
+            wakeFresh = true;
             for (int i = 0; i < silks.Length; i++) silks[i].Reset();
         }
 
-        private const float SweptAt = 11.4f;
-        private static float Smoothly(float speed) { return Mathf.SmoothStep(0f, 1f, (speed - 4.5f) / 6f); }
+        internal const float SweptAt = 11.4f;
+        internal static float Smoothly(float speed) { return Mathf.SmoothStep(0f, 1f, (speed - 4.5f) / 6f); }
 
         private void Arm(int side, float dt)
         {
@@ -687,8 +759,7 @@ namespace BossRush
                 Draw(shadeWings[pair], pair, shade * 0.8f, true);
             }
             Eyes(now, dt);
-            float white = now < flashUntil ? 0.55f * (flashUntil - now) / flashFor : 0f;
-            Tone(block, white, 0.1f, 0.12f);
+            Tone(block, 0f, Hole, HoleEdge);
             for (int i = 0; i < solid.Count; i++) if (solid[i] != null) solid[i].SetPropertyBlock(block);
             Sheen(now, dt);
         }
@@ -703,6 +774,23 @@ namespace BossRush
             if (white > 0f) block.SetColor(EmissionId, new Color(white, white * 0.92f, white * 0.75f, 1f));
         }
 
+        private const float Hole = 0.1f, HoleEdge = 0.12f;
+
+        /// <summary>
+        /// 官方从镜头朝主角脚下挖一个圆筒，头伸进去就溶掉，眼里的光跟着一起淡；成了墨影本来就没有身子，光留着。
+        /// 两样都照着头量过：偏开多少和官方着色器同一个算法；离脚底 3 米往下越低溶得越少，贴着地不溶。
+        /// </summary>
+        private float Kept(Vector3 at)
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            GameCamera camera = GameCamera.Instance;
+            if (!OcclusionFadeManager.FadeEnabled || player == null || camera == null || camera.renderCamera == null) return 1f;
+            Vector3 feet = player.transform.position, eye = camera.renderCamera.transform.position;
+            float off = 200f * (1f - Vector3.Dot((at - eye).normalized, (feet - eye).normalized));
+            float left = Mathf.Max(Mathf.Clamp01((off - Hole) / HoleEdge), Mathf.Clamp01((3.1f - at.y + feet.y) / 2.2f));
+            return Mathf.Max(faded, left);
+        }
+
         /// <summary>眼里的光：两边的眼朝着镜头，额头那只贴着额骨竖着。成了墨影也看得见这三点。</summary>
         private void Eyes(float now, float dt)
         {
@@ -711,10 +799,11 @@ namespace BossRush
             Quaternion view = BossSignatureFx.ViewRotation();
             for (int side = 0; side < 2; side++)
             {
-                BossSignatureFx.Face(eyes[side], view, 0.85f, 0.6f, BossSignatureFx.MoonWhite, 0.75f * level);
-                if (eyes[side] != null) eyes[side].transform.position = head.TransformPoint(new Vector3((side == 0 ? 1f : -1f) * SideEye.x, SideEye.y, SideEye.z)) + view * Vector3.back * 0.5f;
+                Vector3 at = head.TransformPoint(new Vector3((side == 0 ? 1f : -1f) * SideEye.x, SideEye.y, SideEye.z));
+                BossSignatureFx.Face(eyes[side], view, 0.85f, 0.6f, BossSignatureFx.MoonWhite, 0.75f * level * Kept(at));
+                if (eyes[side] != null) eyes[side].transform.position = at + view * Vector3.back * 0.5f;
             }
-            BossSignatureFx.Face(eyes[2], head.rotation * BrowTilt, 0.26f, 1.05f * Mathf.Max(0.05f, eyeLit), BossSignatureFx.MoonWhite, 0.9f * level);
+            BossSignatureFx.Face(eyes[2], head.rotation * BrowTilt, 0.26f, 1.05f * Mathf.Max(0.05f, eyeLit), BossSignatureFx.MoonWhite, 0.9f * level * Kept(head.TransformPoint(EyeLocal)));
             if (eyes[2] != null) eyes[2].transform.position = head.TransformPoint(EyeLocal + BrowTilt * Vector3.back * 0.08f);
         }
 
@@ -768,11 +857,8 @@ namespace BossRush
             }
         }
 
-        public void Flash(BestiaryHitTier tier)
-        {
-            flashFor = tier == BestiaryHitTier.Heavy ? 0.16f : 0.08f;
-            flashUntil = Time.time + flashFor;
-        }
+        /// <summary>挨打不闪白：这么大一条龙，连着中弹就是满屏白光。打没打中看弹着点、血条和声音。</summary>
+        public void Flash(BestiaryHitTier tier) { }
 
         public void Shake(Vector3 direction, BestiaryHitTier tier)
         {

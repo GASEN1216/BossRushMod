@@ -21,8 +21,8 @@ namespace BossRush
         public override int ItemTypeId => FenHuangHalberdIds.WeaponTypeId;
         public override string DisplayNameCN => "焚皇断界戟";
         public override string DisplayNameEN => "Skyburner Dragon Lord's Halberd";
-        public override string DescriptionCN => "龙核余焰锻成的重戟，龙纹间还渗着火。\n<color=#FF6347>【三段连招】</color>横扫、挑击、重劈。每击附带灼烧，末击拉拽敌人。\n<color=#FF4500>【龙皇裂地】</color>右键跃起砸落，向前引出六道火柱。\n<color=#FFD700>【龙焰印记】</color>攻击叠加印记，最多5层。右键砸落引爆，层数越多伤害越高。";
-        public override string DescriptionEN => "A heavy halberd forged in a dragon core's embers. Fire seeps through its runes.\n<color=#FF6347>[3-Hit Combo]</color> Sweep, launch, slam. Each hit burns; the last pulls enemies in.\n<color=#FF4500>[Dragon Lord Fissure]</color> Right-click to leap and slam, raising six fire pillars ahead.\n<color=#FFD700>[Dragon Flame Mark]</color> Attacks apply up to 5 marks. The slam detonates them; more marks deal more damage.";
+        public override string DescriptionCN => "龙核余焰锻成的重戟，龙纹间还渗着火。\n<color=#FF6347>【三段连招】</color>横扫、挑击、重劈。每击附带灼烧，末击拉拽敌人。\n<color=#FF4500>【龙皇裂地】</color>按瞄准键（默认右键）跃起砸落，落点周围窜起六道火柱。\n<color=#FFD700>【龙焰印记】</color>攻击叠加印记，最多5层。瞄准键砸落引爆，层数越多伤害越高。";
+        public override string DescriptionEN => "A heavy halberd forged in a dragon core's embers. Fire seeps through its runes.\n<color=#FF6347>[3-Hit Combo]</color> Sweep, launch, slam. Each hit burns; the last pulls enemies in.\n<color=#FF4500>[Dragon Lord Fissure]</color> Press the aim key (right-click by default) to leap and slam, raising six fire pillars around where you land.\n<color=#FFD700>[Dragon Flame Mark]</color> Attacks apply up to 5 marks. The slam detonates them; more marks deal more damage.";
         public override int ItemQuality => 7;
         public override string[] ItemTags => new string[] { "Weapon", "MeleeWeapon", "DontDropOnDeadInSlot", "Special", "DragonKing" };
 

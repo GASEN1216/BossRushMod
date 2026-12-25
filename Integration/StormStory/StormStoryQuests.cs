@@ -132,10 +132,20 @@ namespace BossRush
                 case 5: return LordBeaten();
                 case 6:
                     return BestiaryLedger.Kills(StormEnvoyHost.LordId) >= 2
+                        || HasEquippedZheyue()
                         || ItemUtilities.GetItemCount(BossRushItemIds.StormBell) > 0
                         || ItemUtilities.GetItemCount(BossRushItemIds.Zheyue) > 0;
                 default: return false;
             }
+        }
+
+        // 官方 GetItemCount 只查仓库、背包和宠物栏，装备后折月会离开背包。
+        private static bool HasEquippedZheyue()
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            var slot = player != null ? player.MeleeWeaponSlot() : null;
+            var weapon = slot != null ? slot.Content : null;
+            return weapon != null && weapon.TypeID == BossRushItemIds.Zheyue;
         }
 
         private static string TaskDescription(int i)

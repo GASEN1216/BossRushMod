@@ -9,6 +9,7 @@
 4. 归还：OnDestroy 退订挨打事件、收招、收场子、收身体；镜头远近、暗场网格、甩下来的大件、纸月亮和三脚架的租约都在 Close 里还。
 5. 官方确认死亡就记当趟击杀，常规退场与死亡同时触发时先处理死亡。变墨影（Ghost）、隐身（Veil）和关受击的招，被打断时都放回来。
 6. 掉落不进尸体箱（会挂在半空），由收场时落在主角跟前，只发一次；最后打中哪一处要记到打死的那一下。
+   打赢以后，场上的大件赶在胜利的曲子起头之前一件件碎完，散成风那一下纸月亮收走，不留到拆场子时一帧没掉。
 7. 不绑场地：岚君的代码里没有写死的坐标常量，也不认坝顶。
 8. 量前面有没有墙不算它自己的身子和它甩下来的大件；挨一下之后隔一会儿才会再挨一下；游龙的转弯、扑咬走 StormLordRules 里测试跑的那一份。
 9. 整条龙一个受击体、一串球：一枪、一刀（含断界戟）、一次爆炸只算一次；受击球在物理步里挪；打中哪一块按弹着点认；
@@ -17,10 +18,14 @@
 11. 接缝按 z 那一处的断面量（头上的角伸过颈口，按外框量会接歪）；官方风暴的紫烟开场关喷口、收场开回来；合眼被打断时眼里的光要回来；
     爪子按这一帧的身子收（按上一帧的收，前臂会被拉成长柱子）；
     部署脚本要带上岚君的每一件，缺一件它就刷不出来；飘带不进图标包，按散图读。
+    疑影铺在地上的剪影关着建，等 Stain 给了浓淡才亮：开着建，起手头一帧脚下闪一整条纯白的龙。
+    头伸进官方给主角挖的那个洞里会溶掉，眼里的光按同一个洞跟着淡；成了墨影照旧亮着。
+    翅尖一帧甩过头就停下不拖光，等旧的散完；换地方重新出现的头一帧不算甩。翅尖、尾巴尖的拖光起头收尖，往回折就换一支笔。
+    暴洪的红圈不画到人身上，灰和水沫让开安全的缺口；断招的星芒不让地面切掉下半截。
 12. 画的就是打的：鸢线割下去那一瞬画的是刚割的那一套；掠顶的身子和尾巴走 StormLordRules 的同一条路程；
     犁风的沟按趟数开数组；珠子落点的提前量走测试跑的那一份；连招的概率按段走。
 13. 连携（2026-12-24）：哪几招连着放只看 StormLordChain；上一招让出身子以后还在演的那一半（余招）不许再动身子，
-    打断、收场、换关时跟着一起停；缺口冲撞、龙卷截路、雷占帆洞、身子挡雨的判定都走测试跑的那一份。
+    打断、收场、换关时跟着一起停；自己建网格的招（雨针、地上的剪影）收掉以后要接着画到淡干净，统一的淡出不管网格；缺口冲撞、龙卷截路、雷占帆洞、身子挡雨的判定都走测试跑的那一份。
 14. 天色与声音（2026-12-24）：它在场时光照钉在雨天白昼、再罩一层冷青，走了都还；冷青不带让人失温的那一项。
     招式的声音只走 StormLordSound（挪到主角跟前放，远处才听得见），每种响动都有落地的声、用到的文件都在；
     两段配乐登记过、倒下就停；循环声和曲子在 OnDestroy 里收掉。
@@ -156,6 +161,38 @@ def main():
     need("Listen(false);" in body(dark, "internal void Close()"), "4 暗场 Close 里退订相机渲染")
     need("UnityEngine.Object.Destroy(own[i])" in body(shape, "internal void Dispose()"), "4 身体自建的材质要销毁")
     need(moves.count("Fx.Closing = () => Object.Destroy(own);") == 1, "4 悬雨的网格跟着演出一起销毁")
+    # 演出收掉以后 Draw 不再跑，统一的淡出只管图片、线、粒子和灯：自己建网格的招不接着画，网格就定在原地，再一帧没掉
+    show = read("StormBossFx.cs")
+
+    def lets_go(move):
+        """接了 After，而且里面真的动了东西；写个空的不算。"""
+        at = move.find("Fx.After = ")
+        return at >= 0 and any(k in move[at:at + 420] for k in ("Shed(", "Slab.position", ".Paint(", "Fans(", "Draw(dt)", "Stain("))
+
+    need(body(show, "protected override void OnEnding()").strip() == "try { if (After != null) gameObject.AddComponent<StormBossAfter>().Draw = After; } catch (Exception) { }", "13 收掉演出时没接上淡出，或者挂不上时会挡住后面的收场")
+    ordered(body(show, "internal sealed class StormBossAfter :"), ["left = Mathf.MoveTowards(left, 0f, dt * Rate);", "try { Draw(dt, left); }", "Destroy(gameObject);"], "13 收掉以后接着画，画不下去就当场收掉")
+    for name in re.findall(r"internal sealed class (StormLord\w+) : StormLordMove", moves):
+        move = body(moves, "class %s :" % name)
+        if "AddComponent<MeshRenderer>" in move or "Body.Silhouette(" in move:
+            need(lets_go(move), "13 %s 自己建了网格，被打断时没人把它淡掉" % name)
+    need("thing.localScale *= left / (left + dt * StormBossAfter.Rate);" in body(show, "internal static void Shed("), "13 掉下去的实物要跟着淡出一起缩没")
+    lairs = " ".join(read("StormLairMoves%s.cs" % n) for n in "ABC")
+    for name in re.findall(r"internal sealed class (\w+) : StormBossMove", lairs):
+        move = body(lairs, "class %s :" % name)
+        if name == "IceRidge":
+            ordered(body(move, "protected override IEnumerator Run()"), ["Land();", "spikes[i].gameObject.SetActive(true);"], "13 冰脊先算落地再冒头：冒出来以后打断不收它，自己碎")
+        elif "AddComponent<MeshRenderer>" in move or "CopyPart(" in move or "new BossFxFan(" in move:
+            need(lets_go(move), "13 %s 手里有实物或地上铺着扇面，被打断时没人收它" % name)
+    envoys = " ".join(read("StormEnvoy%s.cs" % n) for n in ("Anchor", "Derail", "Longsail"))
+    for name in re.findall(r"internal sealed class (\w+) : StormEnvoyMove", envoys):
+        move = body(envoys, "class %s :" % name)
+        if any(k in move for k in ("AddComponent<MeshRenderer>", "CopyPart(", "new BossFxFan(", "new StormEnvoyLamp(")):
+            need(lets_go(move), "13 %s 地上铺着扇面或手里提着灯，被打断时没人收它" % name)
+    need("ink.Paint(BossSignatureFx.Ink, shade * left, 1f, 0f); heat.Paint(fire, glow * left, 1f, 0f);" in body(lairs, "private void Fans(float left)"), "13 添煤的两层扇面要按剩几成淡")
+    need("Arena.Scatter(t - (seconds - 1.2f));" in body(lord, "private IEnumerator Away()"), "13 等不到人飞走时，场上的大件也要一件件收")
+    rain = body(moves, "class StormLordRain :")
+    need("Fx.After = (dt, left) => { limp = true; ebb = left; Draw(dt); };" in rain and "if (limp) { p.y -= sunk;" in rain and "? 0f : here) * ebb;" in rain and "? 0f : ebb * here * spin" in rain, "13 悬雨被打断时雨针要掉下来、连落影一起淡")
+    need("L.Body.Stain(parts[i][k], shade[i] * left);" in body(moves, "class StormLordDecoy :") and "shade[i] = 0.55f * show;" in body(moves, "class StormLordDecoy :"), "13 疑影演到一半它倒下，地上的剪影要跟着淡")
 
     # 5. 打断时放回来
     drop = body(lord, "private void Drop()")
@@ -177,6 +214,9 @@ def main():
     need("boss.dropBoxOnDead = false;" in borrow and "StormLord.Begin(shell.Boss, shell.Preset, Broken, Shower, standby)" in spawn, "6 掉落由收场时落在主角跟前")
     ascend = body(lord, "private IEnumerator Ascend()")
     need("Pay();" in ascend, "6 收场演到最后要发掉落")
+    need("Arena.Scatter(t - gone);" in ascend and "if (scattered) Arena.Scatter" not in ascend, "6 打赢以后大件要一件件碎，别留到拆场子时一帧没掉")
+    need("private float scatterNext = -1.1f;" in arena, "6 大件要赶在胜利的曲子起头之前碎完")
+    ordered(body(arena, "internal void Scatter(float since)"), ["if (since < scatterNext) return;", "scatterNext = since + 0.16f;", "Shatter(Debris.Count - 1);", "if (moon == null || since < 0f) return;", "ReturnMoon();"], "6 大件碎完、它散成风了才收纸月亮")
     ordered(body(lord, "private void Pay()"), ["if (paid) return;", "paid = true;", "if (reward != null) reward(this, Floor(PlayerAt"], "6 掉落只发一次，落在主角跟前")
     need(lord.count("reward(this, Floor(") == 1, "6 掉落只在打赢时发")
     # 躺着、没亮金光时打死的也要记：记在这两个提前返回的前面
@@ -224,8 +264,40 @@ def main():
     names = [n + ".brcm" for n in re.findall(r'"(\w+)"', files.group(1))] + ["ribbon.png", "stormlord_fx", "stormlord_shadow"] if files else []
     listed = re.search(r"(?m)^\s*stormlord\s*=\s*@\(([^)]*)\)", deploy)
     need(len(names) == 9 and listed and sorted(re.findall(r"'([^']+)'", listed.group(1))) == sorted(names) and deploy.count("foreach ($name in $named[$id])") == 2, "11 部署脚本要带上岚君的每一件")
+    # 部署步骤先于最终清单校验。每个无扩展名的包都必须恰好登记一次。
+    released = json.loads((ROOT / "tools" / "resource_release_manifest.json").read_text(encoding="utf-8-sig"))["bundles"]
+    for name in names:
+        if not Path(name).suffix:
+            bundle = "Assets/Bestiary/Bodies/stormlord/" + name
+            need(released.count(bundle) == 1, "11 岚君部署包必须在发布清单中登记一次 " + bundle)
     need('ModSprites.GetUnpacked(Folder + "ribbon.png")' in shape and "ModSprites.Get(" not in shape, "11 飘带散装发布，要用 GetUnpacked 读；用 Get 正式版取不到，岚君刷不出来")
     need(moves.count("L.Body.EyeLight = 1f;") == 2, "11 合眼收尾和被打断时，眼里的光都要回来")
+    ordered(body(shape, "internal MeshRenderer Silhouette("), ["AddComponent<MeshRenderer>();", "r.enabled = false;", "return r;"], "11 疑影的剪影要关着建")
+    need("bool on = alpha > 0.01f; if (r.enabled != on) r.enabled = on; if (!on) return;" in body(shape, "internal void Stain("), "11 剪影给了浓淡才亮、没浓淡就关")
+    eyes, kept = body(shape, "private void Eyes("), body(shape, "private float Kept(")
+    need(eyes.count("level * Kept(") == 2 and "Tone(block, 0f, Hole, HoleEdge);" in shape and "OcclusionFadeManager.FadeEnabled" in kept
+         and "float off = 200f * (1f - Vector3.Dot((at - eye).normalized, (feet - eye).normalized));" in kept
+         and "float left = Mathf.Max(Mathf.Clamp01((off - Hole) / HoleEdge), Mathf.Clamp01((3.1f - at.y + feet.y) / 2.2f));" in kept
+         and "return Mathf.Max(faded, left);" in kept, "11 头溶在洞里时三点眼光跟着淡，洞从镜头那头算、和身子用同一份大小，贴着地不溶，墨影照亮")
+    need("public void Flash(BestiaryHitTier tier) { }" in shape and "Body.Flash(" not in lord, "11 子弹打中岚君不闪白")
+    trails = body(shape, "private void Wakes(")
+    ordered(trails, ["float most = 180f * dt + (Joint - wakeJoint).magnitude * 1.5f;", "bool flung = !wakeFresh && step.sqrMagnitude > most * most;", "if (flung) wakeFrom[i] = now + wake.time;",
+                     "bool on = fast && !wakeFresh && now >= wakeFrom[i];", "Vector3.Dot(Vector3.ProjectOnPlane(step, sight), Vector3.ProjectOnPlane(back, sight)) < 0f;",
+                     "if (on && (fold || !wake.emitting))", "wake.emitting = false;", "wakePen[i] = (wakePen[i] + 1) % WakePens;", "wake.transform.position = tip;", "wake.Clear();", "wake.emitting = true;",
+                     "rest.widthMultiplier = Mathf.Max(0f,", "wakeFresh = false;"], "11 翅尖甩过头就停下不拖光；往回折、停过再起都换一支笔，先挪到尖上清干净再起笔，换下来的越来越细")
+    need("WakePens = 3;" in shape and "StormLordTrail.Open(root.transform, Vector3.zero," in body(shape, "private void Wake("), "11 拖光的笔挂在根上，换下来的那支才留在原处；少于三支，扇得快时会把还亮着的那支擦掉")
+    need("wakeFresh = true;" in body(shape, "internal void Place(") and shape.count("Wakes(now, dt);") == 1, "11 换地方重新出现的头一帧不算甩")
+    need("if (wide > 1f) trail.widthCurve = new AnimationCurve(new Keyframe(0f, 0.1f)," in body(shape, "private void Wake("), "11 翅尖的拖光起头收尖")
+    flood, hit = read("StormLordFlood.cs"), body(read("StormLordFlood.cs"), "private void Impact(")
+    slam = body(vfx, "internal static void Slam(")
+    need("swell = Mathf.Max(swell, ground[groundRead]);" in body(flood, "private void ReadGround()") and "Mathf.Min(swell + 0.3f," in flood
+         and flood.count("danger.Ring(") == flood.count(", Cover);") == 2 and "up = rise > 0f ? rise :" in vfx, "11 暴洪的红圈只盖到量过的地面再高一点，不画到站在圈里的人身上")
+    need("StormCue.Flood, gap, StormLordRules.FloodGapHalf)" in hit and "gap, Mathf.Cos(StormLordRules.FloodGapHalf * Mathf.Deg2Rad))" in hit
+         and "if (StormLordRules.FloodGap(Vector3.Dot(outwards, gap))) continue;" in hit, "11 暴洪砸下来的灰、水沫、水花都让开安全的缺口")
+    need("+ 0.05f), open[c]);" in slam and "0.35f, gap, half <= 0f ? 2f : Mathf.Cos(half * Mathf.Deg2Rad))" in slam
+         and "if (Vector3.Dot(d, gap) > gapCos) continue;" in body(read("StormBossFx.cs"), "internal static void Ring("), "11 尘墙和贴地的灰都认缺口")
+    need("BossSignatureFx.ViewRotation() * Vector3.forward * (size * 0.5f)" in body(vfx, "internal static void Glint(")
+         and "StormLordBurst.Glint(Body.MouthAt," in body(lord, "internal void Tangle(") and all("StormLordBurst.Glint(at," in read(f) for f in ("StormLordFx.cs", "StormBossFx.cs", "StormEnvoy.cs")), "11 断招和打碎的星芒往镜头这边挪，不让地面切掉下半截")
 
     # 12. 画的就是打的、特效包硬失败
     paints = body(vfx, "internal static class StormLordPaints")

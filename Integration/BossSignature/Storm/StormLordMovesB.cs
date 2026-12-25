@@ -30,6 +30,7 @@ namespace BossRush
         private Vector3 landedDir;
         private float locked, hangFor, fall = -1f, burstAt = -9f;
         private bool mirrored, limp;
+        private float ebb = 1f, sunk;   // 被打断以后还剩几成、掉下去多少
         private StormLordWhip dam;   // 最后一丛从横躺的身子那边吹过来
 
         protected override float Safety { get { return 14f; } }
@@ -64,6 +65,7 @@ namespace BossRush
             view.sortingOrder = 6;
             Mesh own = mesh;
             Fx.Closing = () => Object.Destroy(own);
+            Fx.After = (dt, left) => { limp = true; ebb = left; Draw(dt); };   // 被打断：雨针一齐掉下来，边掉边淡
         }
 
         /// <summary>这一丛从龙头那边指着人来，再偏开一点。</summary>
@@ -236,11 +238,12 @@ namespace BossRush
             Vector3 eye = BossSignatureFx.ViewRotation() * Vector3.forward, flight = (dir - Vector3.up * Slope).normalized, across = StormFx.Side(dir);
             float now = Age, turn = Mathf.Clamp01((now - (locked - StormLordRules.RainTurn)) / StormLordRules.RainTurn), quiver = now >= locked && fall < 0f ? 1f : 0f;
             float shot = fall >= 0f ? (now - fall) / StormLordRules.RainFlight : 0f, low = L.PlayerAt.y - 1f;
+            if (limp) sunk += dt * 22f;
             for (int i = 0; i < Needles; i++)
             {
                 float here = Mathf.Clamp01((now - born[i]) / 0.22f);
                 Vector3 p = home[i], land = Fall(i);
-                if (limp) { home[i].y -= dt * 22f; here *= home[i].y > low ? 1f : 0f; }
+                if (limp) { p.y -= sunk; here *= p.y > low ? 1f : 0f; }
                 else if (Landed) here = 0f;
                 // 停住之前还在往下掉一小截；停住以后轻轻浮着
                 p.y += (1f - BossSignatureFx.EaseOut(here)) * 3f + Mathf.Sin(now * 1.7f + seed[i]) * 0.05f;
@@ -248,7 +251,7 @@ namespace BossRush
                 float k = Mathf.Clamp01(shot + seed[i] * 0.012f * (shot > 0f ? 1f : 0f));
                 if (shot > 0f) p = Vector3.Lerp(home[i], land, k);
                 bool blocked = cut[i] && k > 0.55f;
-                float show = shot >= 1.02f || blocked ? 0f : here;
+                float show = (shot >= 1.02f || blocked ? 0f : here) * ebb;
                 float spin = BossSignatureFx.Smooth(turn * 1.5f - seed[i] * 0.05f);
                 axis = Vector3.Slerp(Vector3.down, flight, spin).normalized;
                 float len = Long * (shot > 0f ? 3.2f : Mathf.Lerp(0.6f, 1.25f, spin));
@@ -265,11 +268,11 @@ namespace BossRush
                 else Quad(v, p, axis * (len * 0.5f), side, new Color(0.8f, 0.9f, 1f), show * Mathf.Lerp(0.55f, 1f, spin), Mathf.Lerp(0.8f, 0.05f, spin));
                 // 落影：越快射越清楚；有东西挡着的地方没有
                 bool dry = shot > 0f ? cut[i] : wall[i] || here > 0f && Behind(land);
-                float warn = dry || limp || Landed ? 0f : here * spin * (shot > 0f ? 1f - 0.7f * Mathf.Clamp01(shot) : Mathf.Lerp(0.4f, 0.85f, quiver));
+                float warn = dry || Landed ? 0f : ebb * here * spin * (shot > 0f ? 1f - 0.7f * Mathf.Clamp01(shot) : Mathf.Lerp(0.4f, 0.85f, quiver));
                 land.y += ArenaTrialsFx.GroundLift;
                 Quad(v + 4, land - dir * 0.5f, dir * 1.05f, across * 0.12f, quiver > 0f || shot > 0f ? new Color(0.62f, 0.78f, 0.86f) : new Color(0.05f, 0.06f, 0.08f), warn, 0.15f);
                 // 砸在地上的那一下：贴着地顺着雨的方向犁出一道，满地一起亮
-                float open = (now - burstAt) / 0.5f, wet = burst[i] && open < 1f ? (1f - open) * (1f - open) : 0f, r = BossSignatureFx.EaseOut(Mathf.Clamp01(open * 1.6f));
+                float open = (now - burstAt) / 0.5f, wet = burst[i] && open < 1f ? ebb * (1f - open) * (1f - open) : 0f, r = BossSignatureFx.EaseOut(Mathf.Clamp01(open * 1.6f));
                 Quad(v + 8, landed[i] + landedDir * (1.5f * r), landedDir * (0.35f + 1.5f * r), StormFx.Side(landedDir) * (0.13f + 0.12f * r), new Color(0.72f, 0.9f, 1f), wet, 0.12f);
             }
             mesh.vertices = at;

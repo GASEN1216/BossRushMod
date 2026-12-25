@@ -757,6 +757,15 @@ namespace BossRush
                 {
                     return true;
                 }
+
+                // 其它 Boss 和巢穴主同样只吃伤害、灼烧和印记（owner 2026-12-25 定）；认法只有 BestiaryWeaponTraits.ImmuneToPlayerDisplacement 一份。
+                // 挑飞和拉扯每帧用官方 SetPosition 搬人，那个函数会把角色物体关掉再打开，官方开火任务一停就松开扳机，
+                // 连着打 Boss 就一直出不了招。小怪照旧被挑飞和拉扯：天空岛和望月川的普通守备借的是官方首领的身子，
+                // 标记关了、血条图标还在，所以不能按图标认（CR-2026-12-25-BC02）。
+                if (BestiaryWeaponTraits.ImmuneToPlayerDisplacement(targetChar))
+                {
+                    return true;
+                }
             }
             catch
             {

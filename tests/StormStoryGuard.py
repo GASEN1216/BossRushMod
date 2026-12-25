@@ -77,6 +77,20 @@ def main():
             "StormStoryQuests 必须通过 OfficialQuestGiverLocator 刷新给予者标记")
     require("new OfficialQuestProjection(" not in quests_src, "StormStoryQuests 不得自建第二套任务投影")
 
+    # 590356 的三种达成途径。折月进近战槽后脱离 ItemUtilities.GetItemCount 的查找范围。
+    quests = re.sub(r"\s+", "", quests_src)
+    done = quests.partition("privatestaticboolDone(inti){")[2].partition("}")[0]
+    goal = done.partition("case6:")[2].partition(";")[0]
+    equipped = quests.partition("privatestaticboolHasEquippedZheyue(){")[2].partition("}")[0]
+    require("BestiaryLedger.Kills(StormEnvoyHost.LordId)>=2" in goal
+            and "||ItemUtilities.GetItemCount(BossRushItemIds.StormBell)>0" in goal
+            and "||ItemUtilities.GetItemCount(BossRushItemIds.Zheyue)>0" in goal,
+            "StormStoryQuests 590356 需保留两次击杀、召岚铃及库存折月的达成途径")
+    require("||HasEquippedZheyue()" in goal and "player=CharacterMainControl.Main;" in equipped
+            and "player.MeleeWeaponSlot():null;" in equipped and "slot.Content:null;" in equipped
+            and "weapon.TypeID==BossRushItemIds.Zheyue;" in equipped,
+            "StormStoryQuests 590356 需单独识别主角近战槽里的折月")
+
     note_src = clean_source(read("Integration/StormStory/StormStoryNoteBridge.cs"))
     require('NoteKeyPrefix = "BossRushStorm_"' in note_src, "StormStoryNoteBridge 前缀必须为 BossRushStorm_")
     require("BestiaryLedger.HasWriteBarrier" in note_src and "BestiaryLedger.IsStoreFaulted" in note_src

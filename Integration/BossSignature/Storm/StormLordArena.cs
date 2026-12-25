@@ -326,6 +326,23 @@ namespace BossRush
             Clear(i);
         }
 
+        private float scatterNext = -1.1f;
+
+        /// <summary>打赢以后，它盘到头顶、快要散成风的时候，场上的大件一件接一件碎掉，赶在胜利的曲子起头之前响完；散成风那一下纸月亮收走。都留到收场才拆的话，几只大箱子会在眼前一帧里没掉。since 从散成风那一刻算起，之前是负的。</summary>
+        internal void Scatter(float since)
+        {
+            if (Debris.Count > 0)
+            {
+                if (since < scatterNext) return;
+                scatterNext = since + 0.16f;
+                Shatter(Debris.Count - 1);
+                return;
+            }
+            if (moon == null || since < 0f) return;
+            BossRushFxKit.PlayBurst(MoonPoint, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 3f, 0.35f));
+            ReturnMoon();
+        }
+
         // ---------------- 雨和它带起来的风 ----------------
 
         private void BuildRain()

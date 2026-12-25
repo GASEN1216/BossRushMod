@@ -3,6 +3,7 @@
 // ============================================================================
 
 using System;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace BossRush
@@ -58,6 +59,9 @@ namespace BossRush
         // 残影列表
         private System.Collections.Generic.List<GameObject> afterimages = new System.Collections.Generic.List<GameObject>();
 
+        // 龙皇冲刺的熔浆轨迹取自龙皇特效包，同一时间只有一个载入请求
+        private bool dashTrailLoading = false;
+
         /// <summary>
         /// 龙影冲刺 Update 检测（在主 Update 中调用）
         /// </summary>
@@ -77,11 +81,18 @@ namespace BossRush
 
             // 检查配置是否启用冲刺（龙套装需要配置，龙王套装始终启用）
             if (!dragonKingSetActive && !_owner.IsDragonDashEnabledForRuntime) return;
+            if (dragonKingSetActive) EnsureDashTrailLoaded();
+
+            // 冲到一半主角被拆掉（撤离、换图）：协程断在半路，不清掉就再也冲不出去
+            if (isDragonDashing && dragonDashCharacter == null) CancelDragonDash();
+
+            // 开着背包、对话、输入框或暂停时按方向键不是在走路，不算双击
+            if (!InputManager.InputActived) return;
 
             // 冷却中不检测（但龙王套装连续冲刺窗口期内可以触发）
             // 龙王套装使用独立的冷却时间
             float currentCooldown = dragonKingSetActive ? DRAGON_KING_DASH_COOLDOWN : DASH_COOLDOWN;
-            if (!isInChainDashWindow && Time.time - lastDashTime < currentCooldown) return;
+            if (!(dragonKingSetActive && isInChainDashWindow) && Time.time - lastDashTime < currentCooldown) return;
 
             // 冲刺中不检测新输入
             if (isDragonDashing) return;
@@ -105,6 +116,44 @@ namespace BossRush
 
             // 检测双击
             CheckDoubleTapDash();
+        }
+
+        /// <summary>
+        /// 穿齐龙皇套才异步载入熔浆轨迹用的特效包；包已在手时每帧只有一次 O(1) 判断。
+        /// 切图会把包卸掉（龙皇退场不卸），所以按「包在不在」补载，不按「请求过没有」。
+        /// </summary>
+        private void EnsureDashTrailLoaded()
+        {
+            if (dashTrailLoading || DragonKingAssetManager.IsLoaded || DragonKingAssetManager.LoadFailedThisScene) return;
+            CharacterMainControl main = CharacterMainControl.Main;
+            string modPath = ModBehaviour.GetModPath();
+            if (string.IsNullOrEmpty(modPath) || IsDashTrailLoadCancelled(main)) return;
+            dashTrailLoading = true;
+            LoadDashTrail(modPath, main).Forget();
+        }
+
+        /// <summary>脱套、死亡、换图、换主角时撤销还没做完的载入。</summary>
+        private bool IsDashTrailLoadCancelled(CharacterMainControl main)
+        {
+            return !dragonKingSetActive || main == null || main != CharacterMainControl.Main
+                || main.Health == null || main.Health.IsDead
+                || SceneLoader.IsSceneLoading || !ModBehaviour.CanRunGameplayRuntimeCached();
+        }
+
+        private async UniTaskVoid LoadDashTrail(string modPath, CharacterMainControl main)
+        {
+            try
+            {
+                await DragonKingAssetManager.PrepareForHeldWeapon(modPath, () => IsDashTrailLoadCancelled(main), false);
+            }
+            catch (Exception e)
+            {
+                DevLog("[DragonKingSet] 载入熔浆轨迹失败: " + e.Message);
+            }
+            finally
+            {
+                dashTrailLoading = false;
+            }
         }
 
         /// <summary>
@@ -194,6 +243,7 @@ namespace BossRush
                 {
                     lastForwardPressTime = currentTime;
                 }
+                lastBackPressTime = -999f; // 按过反方向就不算连着两下，左右左这样躲不会冲出去
             }
 
             // 后 - 检测按下瞬间
@@ -209,6 +259,7 @@ namespace BossRush
                 {
                     lastBackPressTime = currentTime;
                 }
+                lastForwardPressTime = -999f;
             }
 
             // 左 - 检测按下瞬间
@@ -224,6 +275,7 @@ namespace BossRush
                 {
                     lastLeftPressTime = currentTime;
                 }
+                lastRightPressTime = -999f;
             }
 
             // 右 - 检测按下瞬间
@@ -239,6 +291,7 @@ namespace BossRush
                 {
                     lastRightPressTime = currentTime;
                 }
+                lastLeftPressTime = -999f;
             }
 
             // 更新上一帧状态
@@ -468,8 +521,8 @@ namespace BossRush
             {
                 CharacterMainControl main = CharacterMainControl.Main;
 
-                // 使用龙王Boss的冲刺轨迹预制体作为视觉特效
-                var effect = DragonKingAssetManager.InstantiateEffect(
+                // 使用龙王Boss的冲刺轨迹预制体作为视觉特效；包还没载好时这一段不画轨迹，不摆红色占位光团
+                GameObject effect = !DragonKingAssetManager.IsLoaded ? null : DragonKingAssetManager.InstantiateEffect(
                     DragonKingConfig.DashTrailPrefab,
                     position,
                     main != null ? main.transform.rotation : Quaternion.identity
@@ -490,7 +543,7 @@ namespace BossRush
                 }
                 else
                 {
-                    // 如果预制体加载失败，使用简单的备用方案
+                    // 没有轨迹时伤害照旧
                     GameObject lavaZone = new GameObject("PlayerLavaZone");
                     lavaZone.transform.position = position;
 

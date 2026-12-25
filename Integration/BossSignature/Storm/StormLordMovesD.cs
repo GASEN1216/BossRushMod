@@ -435,6 +435,7 @@ namespace BossRush
         private const float High = 2.6f;
         private readonly LineRenderer[] body = new LineRenderer[Count];
         private readonly MeshRenderer[][] parts = new MeshRenderer[Count][];   // 前右、前左、后右、后左、头
+        private readonly float[] shade = new float[Count];   // 每条影子现在多浓
         private readonly StormLordTrace[] lanes = new StormLordTrace[Count];
         private readonly Vector3[] spine = new Vector3[Bones];
         private SpriteRenderer gold, star;
@@ -464,6 +465,12 @@ namespace BossRush
             motes = StormFx.Sparks(Root, BossSignatureFx.Gold, 60, -0.1f, 0.03f);
             fog = StormFx.Puffs(Root, "Fog", new Color(0.42f, 0.46f, 0.52f), 0.5f, 2f, 130, 3);
             grit = StormFx.Sparks(Root, BossSignatureFx.MoonWhite, 140, 0.4f, 0.07f);
+            // 演到一半它倒下了：地上的剪影和画出来的身子一起淡，不定在地上
+            Fx.After = (dt, left) =>
+            {
+                for (int i = 0; i < Count; i++)
+                    for (int k = 0; k < parts[i].Length; k++) L.Body.Stain(parts[i][k], shade[i] * left);
+            };
         }
 
         /// <summary>第 i 片影子绕到第几度了：转到锁住那一刻停下。</summary>
@@ -588,9 +595,10 @@ namespace BossRush
                     spine[k] = (k % 4 == 0 || k == Bones - 1 ? L.Floor(spine[k]) : spine[k]) + lift;
                 }
                 for (int k = 1; k < Bones - 1; k++) if (k % 4 != 0) { int p = k / 4 * 4, q = Mathf.Min(Bones - 1, p + 4); spine[k].y = Mathf.Lerp(spine[p].y, spine[q].y, (k - p) / (float)(q - p)); }
+                shade[i] = 0.55f * show;
                 Paint(body[i], spine, Bones, 0.95f * show);
-                for (int k = 0; k < 4; k++) Press(parts[i][k], spine[k < 2 ? 3 : 7], spine[k < 2 ? 3 : 7] - spine[k < 2 ? 4 : 8], (k < 2 ? 0.4f : 0.25f), i + k * 0.2f, 0.55f * show);
-                Press(parts[i][4], spine[0], spine[0] - spine[1], 0.62f, 0f, 0.55f * show);
+                for (int k = 0; k < 4; k++) Press(parts[i][k], spine[k < 2 ? 3 : 7], spine[k < 2 ? 3 : 7] - spine[k < 2 ? 4 : 8], (k < 2 ? 0.4f : 0.25f), i + k * 0.2f, shade[i]);
+                Press(parts[i][4], spine[0], spine[0] - spine[1], 0.62f, 0f, shade[i]);
                 if (aimed && strike < 1f && !Landed) { float k = Mathf.Clamp01((Age - StormLordRules.DecoyLock) / StormLordRules.DecoyAim); lanes[i].Show(k * 1.6f, StormLordRules.DecoyHalf, 0.65f * k, 0.8f * k, 0.9f * k, dt, k); }
                 else lanes[i].Fade(dt * 2f);
                 if (i != real) continue;
