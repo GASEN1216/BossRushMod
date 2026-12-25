@@ -11,7 +11,7 @@
 | 目录 | 放什么 | 读者什么时候来 |
 | --- | --- | --- |
 | [architecture/](architecture) | 长期有效的架构约定与系统设计说明 | 动一个子系统之前 |
-| [guides/](guides) | 制作教程、操作手册、接线清单；天空岛专项在 [guides/sky-island/](guides/sky-island)，新地图全流程在 [guides/new-map/](guides/new-map/README.md) | 要做一件具体的事 |
+| [guides/](guides) | 制作教程、操作手册、接线清单；天空岛专项在 [guides/sky-island/](guides/sky-island)，新地图全流程在 [guides/new-map/](guides/new-map/README.md)，各方向的质量基准在 [guides/quality-bar/](guides/quality-bar/README.md) | 要做一件具体的事 |
 | [reference/](reference) | 物品 ID 表、官方本地化表、官方机制笔记、参考图 | 查表 |
 | [contracts.md](contracts.md) | 外部契约与 breaking 边界、TypeID 台账（§1，被守卫解析）、官方 API 静默失败类陷阱（§7.1） | 改存档 / 配置 / TypeID / Harmony 之前 |
 | [design/](design) | 设计稿与提案，文首有「已实现 / 部分实现 / 未实现」状态行；[zombie-mode/](design/zombie-mode)、[roadmap/](design/roadmap)（未实现的拓展） | 想知道为什么这样设计，或要开新系统 |
@@ -38,6 +38,12 @@
 - [仓库入口实体、余响官方对话与重进修复](reports/testing/仓库入口_2026-11-13_实体对话与重进.md)（2026-11-13）：本批证据、产物身份与实机步骤。
 
 ## guides/ — 教程与操作手册
+
+质量基准（做新地图、新敌人、新首领、新特效、新声音、宣传片之前，先读对应的一份）：
+
+- [质量基准总则与索引](guides/quality-bar/README.md)：2026-12-24 到 12-25 集中优化定下来的水准，每个方向一份规范，写了要做到什么、怎么验、踩过哪些坑
+- [创意确定与拍板流程](guides/quality-bar/创意确定与拍板流程.md) · [地图美术规范](guides/quality-bar/地图美术规范.md) · [地图可玩性规范](guides/quality-bar/地图可玩性规范.md) · [特效制作规范](guides/quality-bar/特效制作规范.md) · [敌人设计与外观规范](guides/quality-bar/敌人设计与外观规范.md) · [大型 Boss 制作规范](guides/quality-bar/大型Boss制作规范.md)
+- [声音制作规范](guides/quality-bar/声音制作规范.md) · [性能与内存的量法和底线](guides/quality-bar/性能与内存的量法和底线.md) · [宣传片与投稿规范](guides/quality-bar/宣传片与投稿规范.md) · [多会话协作与发版收口](guides/quality-bar/多会话协作与发版收口.md)
 
 - [Windows 隔离游戏进程与无窗口采样](guides/Windows隔离游戏进程与无窗口采样.md) — 后台跑真实游戏，不影响玩家用电脑：截图、模拟按键、改代码 2–5 秒见效，附现成脚本与踩过的坑；打开即静音，见[约定](architecture/隔离游戏自动化测试约定.md)；另有计时采样样例。
 
@@ -108,6 +114,7 @@ Boss、武器与 NPC：[焚天龙皇](design/龙王boss设计文档.md) · [焚�
 全部是带日期的历史快照：结论与修复状态以根目录 `FIX_TRACKER.md` / `CODE_REVIEW_FINDINGS.md` 为准。每个专题只留结论件，批次过程件与中间轮次已删。
 
 - [reports/reviews/](reports/reviews)：代码审查与复审。最近一次全仓审计是 [2026-09-21 全仓审计报告](reports/reviews/2026-09-21_full_audit_report.md) + [修复闭环](reports/reviews/2026-09-22_full_audit_fixes.md)；官方更新后的 Harmony 同步清单也放这里（[2026-06-30](reports/reviews/官方更新同步清单-2026-06-30.md)）
+- [2026-12-25 两日优化总记录](reports/reviews/2026-12-25_两日优化总记录/00_总览与索引.md)：2.9.0 发版前两天各会话做的全部优化和修改，按方向分章（创意怎么定的、四张图和百兽厅怎么重做的、岚君怎么做的、敌人与特效、内存与手感、发版与投稿、多会话怎么协作）；提炼出来的通用规范在 [guides/quality-bar/](guides/quality-bar/README.md)
 - [testing](reports/testing)：人工实测与修复记录、F3 复测、全自动实机验收、性能分析、资源交付
 - [reports/sky-island/](reports/sky-island)：天空岛各轮内容交付、评估、审核（时长模型脚本在 `时长模型/`）
 

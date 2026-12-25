@@ -548,7 +548,9 @@
         "tests/AudioRuntimeOwnershipGuard.py",
         "tests/fixtures/AudioRuntime"
       ],
-      "docs": [],
+      "docs": [
+        "docs/guides/quality-bar/声音制作规范.md"
+      ],
       "rules": [
         "AGENTS.md"
       ],
@@ -678,7 +680,9 @@
       ],
       "docs": [
         ".qoder/repowiki/zh/content/游戏模式系统/天空岛剧情与持久化.md",
-        ".qoder/repowiki/zh/content/游戏模式系统/天空岛生产复核与交付前置.md"
+        ".qoder/repowiki/zh/content/游戏模式系统/天空岛生产复核与交付前置.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -715,7 +719,9 @@
       ],
       "docs": [
         ".qoder/repowiki/zh/content/游戏模式系统/潮闸镇独立出击地图.md",
-        "WikiContent/zh/map__tidegate.md"
+        "WikiContent/zh/map__tidegate.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -750,7 +756,9 @@
         "tests/fixtures/MoonwatchRules"
       ],
       "docs": [
-        ".qoder/repowiki/zh/content/游戏模式系统/望月川独立出击地图.md"
+        ".qoder/repowiki/zh/content/游戏模式系统/望月川独立出击地图.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -783,7 +791,9 @@
         "tests/LastShift*"
       ],
       "docs": [
-        ".qoder/repowiki/zh/content/游戏模式系统/末班编组站独立出击地图.md"
+        ".qoder/repowiki/zh/content/游戏模式系统/末班编组站独立出击地图.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -1311,7 +1321,9 @@
         "tests/fixtures/BestiaryRules"
       ],
       "docs": [
-        ".qoder/repowiki/zh/content/自定义 Boss 系统/幽灵女巫 Boss.md"
+        ".qoder/repowiki/zh/content/自定义 Boss 系统/幽灵女巫 Boss.md",
+        "docs/guides/quality-bar/大型Boss制作规范.md",
+        "docs/guides/quality-bar/特效制作规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -1677,7 +1689,9 @@
         "tests/StormStoryGuard.py"
       ],
       "docs": [
-        ".qoder/repowiki/zh/content/自定义 Boss 系统/岚君与三只岚使.md"
+        ".qoder/repowiki/zh/content/自定义 Boss 系统/岚君与三只岚使.md",
+        "docs/guides/quality-bar/大型Boss制作规范.md",
+        "docs/guides/quality-bar/特效制作规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -1832,7 +1846,10 @@
         "tests/Bestiary*",
         "tests/fixtures/BestiaryRules"
       ],
-      "docs": [],
+      "docs": [
+        "docs/guides/quality-bar/敌人设计与外观规范.md",
+        "docs/guides/quality-bar/特效制作规范.md"
+      ],
       "rules": [
         "AGENTS.md",
         "Utilities/AGENTS.md",

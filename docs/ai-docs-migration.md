@@ -590,3 +590,15 @@ owner：「全面优化一下我们的wiki页面以及其内容展示之类的�
 ## 2026-12-25 SkyIsland/AGENTS.md、知识库《天空岛观感层》：抬脚规矩、脚本顺序、M 图上色
 
 owner 在总控问答里选了「写，由总控代写」。两份各补同样三件事：人抬脚 25 厘米、矮盒子不能凑成台阶（`steps.py` 写盒子、`climb.py` 查）；`sink.py fit` 之后接着跑 `steps.py`、`climb.py`；M 地图的红瓦和池水在 `chart.py` 单独上色。只加不删。同日 `docs/guides/创意工坊上传流程.md` §4 末尾加一句「核心和百兽志内容包同一批传」。
+
+## 2026-12-26 质量基准 `docs/guides/quality-bar/` 与两日优化总记录（SAFE）
+
+owner（12-25 夜）：「请你把我们这两天所有会话做的优化和修改，包括任何细节如创意的确定，地图材质的优化，特效的制作，一个大型boss岚君是怎么做的都整合成文档，除此之外还要更新旧文档，并在此基础上写各个方向的通用文档，确保以后都达到我们这几天优化的水准。」
+
+- 新增 `docs/reports/reviews/2026-12-25_两日优化总记录/`：`00_总览与索引.md` 加 01–12 各章（创意与拍板、望月川、末班编组站、潮闸镇、天空岛、百兽厅、岚君、地图敌人与特效、内存与操作手感、鸭王杯筹码与百科与发版前审查、发版收口与投稿、多会话协作）。历史快照，数字都是当时的。
+- 新增 `docs/guides/quality-bar/`：首页（索引加总则十二条）和十份规范（创意确定与拍板流程、地图美术、地图可玩性、特效、敌人设计与外观、大型 Boss、声音、性能与内存的量法和底线、宣传片与投稿、多会话协作与发版收口）。规范里不写会过期的数字，经过和数字留在总记录。
+- 入口：根 `AGENTS.md` §7 加一句「质量基准：`docs/guides/quality-bar/`」（过了 `RootAgentsBudgetGuard`，根文件只剩几十字节预算，以后别再往里加）；`docs/AGENTS.md`「放哪里」表、`docs/README.md`、`.qoder/repowiki/README.md` 各加一处；`architecture/modules.json` 给四张地图、`storm-story`、`boss-signature`、`bestiary`、`audio` 的专题文档挂上对应规范，`tools/task_context.py --module <id>` 会打印出来。
+- 改正一条过时的规则：`SkyIsland/AGENTS.md` §6.1「光色与天色硬编码在四处……改一处同步四处」改成「只认 `SkyIslandLighting.Presets` 一处」，并写明还留着旧硬编码的三处（作者工程构建器的预览光、仍在画的旧件所用旧着色器里的 haze 与兜底天光、观感包样张模式自带的四档），它们只影响作者预览、旧件和离线样张。依据是现在的 `SkyIsland/SkyIslandLighting.cs`（2026-12-24 换观感层时收的口）。同一行后半句（线性与 sRGB、画风基准）没动。
+- 更新的旧文档（只加不删，换行照原样）：`docs/architecture/BOSS模板约定.md`（指向大型 Boss 规范；顺手改正两处早已失效的路径：天空岛头目在 `SkyIsland/`，专属武器的动态注册在 `Integration/BossRushDynamicItemRegistry.cs`）、`docs/architecture/自研着色器与官方渲染管线约定.md`（新增 §8，几张图重做画面时补记的坑）、`docs/guides/new-map/README.md`、`10_场景自审清单.md`（补七条）、`07_宣传片制作.md`、`docs/guides/Boss宣传片制作与B站投稿流程.md`、`docs/guides/创意工坊上传流程.md`（主 Mod 简介单独写的步骤）、`docs/guides/Windows隔离游戏进程与无窗口采样.md`、`docs/guides/duckov-audio-kit/README.md`。
+- 没动：其余各子系统 `AGENTS.md`、台账、守卫、代码。规范和规则冲突时以规则和代码为准。
+- 注意：质量基准和总记录都在 `docs/` 下，是本地文档，靠私有仓库同步才到别的机器；公开仓库里 `AGENTS.md` 和 `modules.json` 的指向在没同步的机器上是空的，只影响开工提示里那一行。

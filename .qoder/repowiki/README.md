@@ -50,7 +50,7 @@ rg -n "关键词" .qoder/repowiki/knowledge/zh .qoder/repowiki/zh/content
 
 - `AGENTS.md`（根与子系统）：协作规则和不可破坏契约的唯一事实来源。
 - `docs/contracts.md`：外部契约、TypeID 台账、官方 API 陷阱。
-- `docs/`：本地设计、教程、审查与历史资料，默认 local-only。
+- `docs/`：本地设计、教程、审查与历史资料，默认 local-only。各方向的质量基准（地图、敌人、首领、特效、声音、性能、宣传片：做到什么水准、怎么验）在 `docs/guides/quality-bar/`，动手做新内容前先读对应的一份。
 - `WikiContent/`：游戏内百科实际内容；`wiki-site/`：面向玩家的在线 Wiki 站点。
 - `.qoder/repowiki/`：面向实现和维护的详细知识库（本目录）。
 
