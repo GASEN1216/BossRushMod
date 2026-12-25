@@ -2,8 +2,9 @@
 /**
  * WikiFooter — 页脚（MediaWiki 的 #footer）。
  *
- * 三段，顺序照抄目标站：
- *   #footer-info   最后编辑时间 + 版权 + 版式出处
+ * 三段：
+ *   #footer-info   最后编辑时间 + 版权。首页由各处数据拼成，它自己的 index.md 很少改，
+ *                  写出来只会像很久没更新，所以首页不写时间
  *   #footer-places 一排普通链接
  *   #footer-icons  右浮的 88×31 徽标（这里是自制的文字徽标，不用别家的图）
  *
@@ -21,16 +22,16 @@ import { CHANGELOG_CATEGORY } from '../../data/structure.mts'
 const ui = useUiText()
 const { page, theme, lang } = useData()
 const { repo, editPage, issues } = usePageLinks()
-const { href } = useWiki()
+const { href, canonical } = useWiki()
 
 const formatted = ref('')
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
-watch([mounted, () => page.value.lastUpdated, lang], () => {
+watch([mounted, () => page.value.lastUpdated, lang, canonical], () => {
   formatted.value = ''
   if (!mounted.value) return
   const stamp = page.value.lastUpdated
-  if (!stamp) return
+  if (!stamp || canonical.value === '/') return
   formatted.value = new Intl.DateTimeFormat(lang.value.startsWith('en') ? 'en-US' : 'zh-CN', {
     dateStyle: 'long',
     timeStyle: 'short',

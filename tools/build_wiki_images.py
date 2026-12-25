@@ -108,6 +108,13 @@ MOD_BOSS_NAMES = {
     "bossrush_moonwatch_busdriver": ("大巴司机", "Coach Driver"),
     "bossrush_moonwatch_towerscope": ("塔哨", "Tower Scope"),
     "bossrush_moonwatch_signalman": ("信号员", "Signalman"),
+    "bossrush_moonwatch_crewrammer": ("合龙班 · 夯", "Closure Crew · Rammer"),
+    "bossrush_moonwatch_crewcloser": ("合龙班 · 合", "Closure Crew · Closer"),
+    "bossrush_moonwatch_crewbrace": ("合龙班 · 顶", "Closure Crew · Brace"),
+    "bossrush_stormenvoy_anchor": ("沉锚", "Sunken Anchor"),
+    "bossrush_stormenvoy_derail": ("脱轨", "Derailed"),
+    "bossrush_stormenvoy_longsail": ("长帆", "Longsail"),
+    "bossrush_stormlord": ("岚君", "The Stormlord"),
 }
 
 # ── 章节海报与立绘（战役）────────────────────────────────────────────
@@ -132,6 +139,18 @@ ICON_FIGURES = [
     ("Items/affix_forge_stone.png",              "icons/forge-stone",    "词缀熔石", "Affix Forge Stone"),
     ("Items/relic_egg.png",                      "icons/relic-egg",      "遗种蛋", "Relic Egg"),
     ("Items/roll_call_ledger_icon.png",           "icons/eq-roll-call-ledger", "教导主任的点名册", "Headmaster's Roll-Call Ledger"),
+]
+
+# ── 出击地图的实机截图（只给在线站）──────────────────────────────────
+# 源图就是游戏里「快速出发」界面用的预览图，local-only。首页地图卡、类目主页和地图页的
+# 速查框共用这几张；key 写在 structure.mts 的 cover 字段里。
+# 它们不走 WikiContent/illustrations.json：那份清单里的图都要登记进游戏内日志的图标包。
+COVER_MAX = 960
+COVER_FIGURES = [
+    ("preview/skyisland-preview.png", "covers/sky-island", "天空岛 · 晴岚群岛", "Sky Islands · Qinglan"),
+    ("preview/tidegate-preview.png", "covers/tidegate", "潮闸镇", "Tidegate"),
+    ("preview/lastshift-preview.png", "covers/last-shift-yard", "末班编组站", "Last Shift Yard"),
+    ("preview/moonwatch-preview.png", "covers/moonwatch", "望月川", "Moonwatch Vale"),
 ]
 
 
@@ -283,13 +302,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true",
                         help="只校验产物与清单是否齐全，不写文件")
-    parser.add_argument("--only", choices=["codex", "campaign", "icons", "items", "diagrams", "scenes"],
+    parser.add_argument("--only", choices=["codex", "campaign", "icons", "items", "diagrams", "scenes", "covers"],
                         help="只重新转换这一组；其余组按已有产物登记，不重新编码"
                              "（避免换了 Pillow 版本后整批 WebP 字节变化）")
     args = parser.parse_args()
 
     official = load_official_names()
-    manifest = {"codex": [], "campaign": [], "icons": [], "ui": [], "items": [], "diagrams": [], "scenes": []}
+    manifest = {"codex": [], "campaign": [], "icons": [], "ui": [], "items": [], "diagrams": [], "scenes": [],
+                "covers": []}
     total_bytes = 0
     missing = []
     # 某一组「只登记不重转」：沿用 convert() 的 check_only 分支，只认已有产物
@@ -363,6 +383,19 @@ def main():
         total_bytes += size
         manifest[group].append({"key": item_key, "src": url, "zh": zh, "en": en})
 
+    # ── 出击地图的实机截图 ────────────────────────────────────────
+    # 多写一对宽高：组件拿它给 <img> 占位，图没到之前卡片高度也不变
+    for relsrc, rel, zh, en in COVER_FIGURES:
+        url, size = convert(os.path.join(ASSETS, relsrc), rel, COVER_MAX, keep("covers"))
+        if url is None:
+            missing.append(relsrc)
+            continue
+        total_bytes += size
+        with Image.open(os.path.join(OUT_DIR, rel + ".webp")) as im:
+            width, height = im.size
+        manifest["covers"].append({"key": "cover-" + rel.split("/")[-1], "src": url, "zh": zh, "en": en,
+                                   "w": width, "h": height})
+
     ok_icon = build_favicon(args.check or args.only is not None)
 
     if args.check:
@@ -372,10 +405,10 @@ def main():
             for m in missing[:10]:
                 print("  " + m)
             return 1
-        print("build_wiki_images: OK - 产物齐全（%d 图鉴 / %d 战役 / %d 图标 / %d 站点图标 / %d 物品 / %d 机制图 / %d 场景图），共 %.1f MB"
+        print("build_wiki_images: OK - 产物齐全（%d 图鉴 / %d 战役 / %d 图标 / %d 站点图标 / %d 物品 / %d 机制图 / %d 场景图 / %d 地图截图），共 %.1f MB"
               % (len(manifest["codex"]), len(manifest["campaign"]),
                  len(manifest["icons"]), len(manifest["ui"]), len(manifest["items"]),
-                 len(manifest["diagrams"]), len(manifest["scenes"]),
+                 len(manifest["diagrams"]), len(manifest["scenes"]), len(manifest["covers"]),
                  total_bytes / 1048576.0))
         return 0
 
@@ -383,10 +416,10 @@ def main():
         json.dump(manifest, fh, ensure_ascii=False, indent=2, sort_keys=False)
         fh.write("\n")
 
-    print("build_wiki_images: 写出 %d 图鉴立绘 / %d 战役图 / %d 图标 / %d 站点图标 / %d 机制图 / %d 场景图，合计 %.1f MB"
+    print("build_wiki_images: 写出 %d 图鉴立绘 / %d 战役图 / %d 图标 / %d 站点图标 / %d 机制图 / %d 场景图 / %d 地图截图，合计 %.1f MB"
           % (len(manifest["codex"]), len(manifest["campaign"]),
              len(manifest["icons"]), len(manifest["ui"]),
-             len(manifest["diagrams"]), len(manifest["scenes"]),
+             len(manifest["diagrams"]), len(manifest["scenes"]), len(manifest["covers"]),
              total_bytes / 1048576.0))
     print("  产物: wiki-site/docs/public/images/")
     print("  清单: wiki-site/scripts/image-manifest.json")

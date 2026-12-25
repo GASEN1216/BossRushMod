@@ -1,3 +1,4 @@
+import { defineAsyncComponent } from 'vue'
 import type { Theme } from 'vitepress'
 import Layout from './Layout.vue'
 import WikiHome from './components/WikiHome.vue'
@@ -26,12 +27,14 @@ export default {
   enhanceApp({ app }) {
     // 首页 index.md 用 layout: page + <WikiHome />
     app.component('WikiHome', WikiHome)
-    app.component('WikiCardGrid', WikiCardGrid)
-    // 这三个由 config.mts 的 markdown-it 插件在渲染期写进正文（h1 之后 / 首个 h2 之前），
-    // 出现在页面组件的模板里而不是 Layout 的作用域内，所以必须全局注册。
+    // 下面这几个由 config.mts 的 markdown-it 插件在渲染期写进正文，出现在页面组件的
+    // 模板里而不是 Layout 的作用域内，所以必须全局注册。
     app.component('WikiInfobox', WikiInfobox)
     app.component('WikiContentSub', WikiContentSub)
     app.component('WikiToc', WikiToc)
+    app.component('WikiCardGrid', WikiCardGrid)
+    // 只有更新日志总览用，还带着全部版本的要点：拆成单独一块，别的页不下载
+    app.component('WikiTimeline', defineAsyncComponent(() => import('./components/WikiTimeline.vue')))
     app.component('WikiIcon', WikiIcon)
     // 抗性表：config.mts 的 enemyStatsSlotPlugin 按 data/enemy-tables.mts 插进正文
     app.component('WikiEnemyTable', WikiEnemyTable)

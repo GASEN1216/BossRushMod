@@ -1,57 +1,49 @@
 /**
- * useNavbox.ts — 按速查框眉标给类目里的条目分组。
+ * useNavbox.ts — 给类目里的条目分组。
  *
- * 页尾导航盒（WikiNavbox）与类目主页的对比表（WikiCompare）用的是**同一条**
- * 分组规则：眉标第一段就是组名（「近战武器 · 火焰」→「近战武器」）。
- * 两处各写一遍迟早会漂，所以提到这里，两边都从这里取。
+ * 类目主页的宫格（WikiCardGrid）、页尾导航（WikiNavbox）、速查对比表（WikiCompare）
+ * 和首页共用这一份，组名与顺序写在 structure.mts 的 groups 里。
  *
- * 没有速查框的条目归到「其它」组；一个组都没有（Boss、模式、系统这类眉标
- * 首段全相同的类目）时，调用方退回单行「全部条目」。
+ * 条目归哪组：先看它自己的 group；没写就拿速查框眉标的第一段去对组名
+ * （「近战武器 · 火焰」→「近战武器」）；类目没声明 groups 的，眉标第一段直接当组名。
+ * 都对不上的归到「其它」，排在最后。
  */
 import { INFOBOX } from '../../data/infobox.mts'
-import type { WikiCategory, WikiEntry } from '../../data/structure.mts'
+import type { Locale, WikiCategory, WikiEntry } from '../../data/structure.mts'
 
-/** 眉标 -> 组名。对比表与导航盒共用，改这里两处一起变。 */
-export function eyebrowGroupKey(eyebrow: string): string {
-  return eyebrow.split(' · ')[0].trim()
-}
-
-export interface NavboxGroup {
-  key: string
+export interface EntryGroup {
+  id: string
+  label: string
   entries: WikiEntry[]
 }
 
-/**
- * 把类目里的条目按眉标首段分组。
- * @param hubPath 类目主页路径：它自己不进导航盒（读者就在那一页上）
- */
-export function groupByEyebrow(
-  category: WikiCategory,
-  locale: 'zh' | 'en',
-  hubPath?: string,
-  fallbackLabel = '全部条目'
-): NavboxGroup[] {
-  const norm = (p: string) => p.replace(/\/$/, '')
-  const hub = hubPath ? norm(hubPath) : null
+const trim = (path: string) => (path.length > 1 ? path.replace(/\/$/, '') : path)
+const lead = (eyebrow: string) => eyebrow.split(' · ')[0].trim()
 
-  const order: string[] = []
-  const byKey = new Map<string, WikiEntry[]>()
+/** 类目主页自己不进分组：读者就站在那一页上。空组不返回。 */
+export function groupEntries(
+  category: WikiCategory,
+  locale: Locale,
+  otherLabel: string
+): EntryGroup[] {
+  const declared = category.groups ?? []
+  const groups = new Map<string, EntryGroup>(
+    declared.map((g) => [g.id, { id: g.id, label: locale === 'en' ? g.en : g.zh, entries: [] }])
+  )
+  const other: EntryGroup = { id: 'other', label: otherLabel, entries: [] }
 
   for (const entry of category.entries) {
-    if (hub && norm(entry.path) === hub) continue
-    const box = INFOBOX[norm(entry.path)]
-    const key = box
-      ? eyebrowGroupKey(locale === 'en' ? box.eyebrowEn : box.eyebrowZh)
-      : fallbackLabel
-    if (!byKey.has(key)) {
-      byKey.set(key, [])
-      order.push(key)
+    if (trim(entry.path) === trim(category.path)) continue
+    const box = INFOBOX[trim(entry.path)]
+    const zh = box ? lead(box.eyebrowZh) : ''
+    const id =
+      entry.group ?? declared.find((g) => g.zh === zh)?.id ?? (declared.length ? '' : zh)
+
+    if (id && !groups.has(id)) {
+      groups.set(id, { id, label: locale === 'en' && box ? lead(box.eyebrowEn) : zh || id, entries: [] })
     }
-    byKey.get(key)!.push(entry)
+    ;(groups.get(id) ?? other).entries.push(entry)
   }
 
-  const groups = order.map((key) => ({ key, entries: byKey.get(key)! }))
-  // 只分出一个组时不值得写组名，交给调用方按「全部条目」渲染
-  if (groups.length === 1) groups[0].key = fallbackLabel
-  return groups
+  return [...groups.values(), other].filter((group) => group.entries.length)
 }

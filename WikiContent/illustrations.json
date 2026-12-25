@@ -342,6 +342,27 @@
       "zh": "苇白（修灯人与委托）",
       "en": "Weibai (Lamp-keeper & Contracts)"
     },
+    "npc-portrait-goblin": {
+      "asset": "Assets/wiki_icons/npc-goblin.png",
+      "webSrc": "/images/scenes/npc-portrait-goblin.webp",
+      "maxSize": 256,
+      "zh": "叮当",
+      "en": "Dingdang"
+    },
+    "npc-portrait-nurse": {
+      "asset": "Assets/wiki_icons/npc-nurse.png",
+      "webSrc": "/images/scenes/npc-portrait-nurse.webp",
+      "maxSize": 256,
+      "zh": "羽织",
+      "en": "Yu Zhi"
+    },
+    "npc-portrait-courier": {
+      "asset": "Assets/wiki_icons/npc-courier.png",
+      "webSrc": "/images/scenes/npc-portrait-courier.webp",
+      "maxSize": 256,
+      "zh": "阿稳",
+      "en": "Awen"
+    },
     "sky-portrait-fuzhou": {
       "asset": "Assets/ui/SkyIsland/skyisland_portrait_sky_fuzhou.png",
       "webSrc": "/images/scenes/sky-portrait-fuzhou.webp",
@@ -585,7 +606,7 @@
       "webSrc": "/images/scenes/sc-halberd.webp",
       "maxSize": 256,
       "zh": "焚皇断界戟",
-      "en": "Inferno Emperor's Halberd"
+      "en": "Skyburner Dragon Lord's Halberd"
     },
     "sc-flight-totem": {
       "asset": "Assets/Items/flight_totem.png",
@@ -1789,287 +1810,288 @@
   },
   "entries": {
     "start__overview": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["mode-fate-banner", "mode-cup-banner", "sky-scene-dock", "bld-fountain"] }
+      { "at": 0, "section": "Mod 简介", "mode": "section-end", "kind": "gallery", "keys": ["mode-fate-banner", "mode-cup-banner", "sky-scene-dock", "bld-fountain"] }
     ],
     "start__how_to_enter": [
-      { "at": 1, "mode": "section-end", "kind": "gallery", "keys": ["sc-bossrush-ticket", "sc-adventure-journal", "codex-book"] }
+      { "at": 1, "section": "怎么装？", "mode": "section-end", "kind": "gallery", "keys": ["sc-bossrush-ticket", "sc-adventure-journal", "codex-book"] }
     ],
     "map__overview": [
-      { "at": 1, "mode": "section-end", "kind": "gallery", "keys": ["map-preview-zero", "map-preview-demo", "map-preview-maze", "sky-scene-dock"] }
+      { "at": 1, "section": "地图列表", "mode": "section-end", "kind": "gallery", "keys": ["map-preview-zero", "map-preview-demo", "map-preview-maze", "sky-scene-dock"] }
     ],
     "map__sky_island": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["diag-sky-island"] },
-      { "at": 3, "mode": "section-end", "kind": "gallery", "keys": ["sky-scene-dock", "sky-scene-market", "sky-scene-terraces", "sky-scene-roots"] },
-      { "at": 6, "mode": "after-heading", "kind": "icon", "keys": ["cname_stormboss5"] },
-      { "at": 7, "mode": "after-heading", "kind": "gallery", "keys": ["sky-portrait-weibai", "sky-portrait-fuzhou", "sky-portrait-qinghe", "sky-portrait-miantai", "sky-portrait-zheling", "sky-portrait-bellkeeper"] },
-      { "at": 9, "mode": "section-end", "kind": "figure", "keys": ["sky-scene-bellcourt"] },
-      { "at": 11, "mode": "after-heading", "kind": "gallery", "keys": ["sky-scene-temple", "sky-scene-workshop", "sky-scene-boardwalk", "sky-scene-journal"] }
+      { "at": 0, "section": "天空岛 · 晴岚群岛", "mode": "section-end", "kind": "figure", "keys": ["diag-sky-island"] },
+      { "at": 3, "section": "第一段旅程", "mode": "section-end", "kind": "gallery", "keys": ["sky-scene-dock", "sky-scene-market", "sky-scene-terraces", "sky-scene-roots"] },
+      { "at": 6, "section": "噬风", "mode": "after-heading", "kind": "icon", "keys": ["cname_stormboss5"] },
+      { "at": 7, "section": "群岛居民与服务", "mode": "after-heading", "kind": "gallery", "keys": ["sky-portrait-weibai", "sky-portrait-fuzhou", "sky-portrait-qinghe", "sky-portrait-miantai", "sky-portrait-zheling", "sky-portrait-bellkeeper"] },
+      { "at": 9, "section": "居民的委托", "mode": "section-end", "kind": "figure", "keys": ["sky-scene-bellcourt"] },
+      { "at": 11, "section": "信鸽来信", "mode": "after-heading", "kind": "gallery", "keys": ["sky-scene-temple", "sky-scene-workshop", "sky-scene-boardwalk", "sky-scene-journal"] }
     ],
     "map__tidegate": [
-      { "at": 2, "mode": "section-end", "kind": "figure", "keys": ["diag-tidegate"] },
-      { "at": 11, "mode": "after-heading", "kind": "gallery", "keys": ["sc-tidegate-letter", "sc-tidegate-handwheel", "sc-tidegate-watch", "sc-tidegate-lead"] }
+      { "at": 2, "section": "潮汐", "mode": "section-end", "kind": "figure", "keys": ["diag-tidegate"] },
+      { "at": 11, "section": "委托：潮闸旧事", "mode": "after-heading", "kind": "gallery", "keys": ["sc-tidegate-letter", "sc-tidegate-handwheel", "sc-tidegate-watch", "sc-tidegate-lead"] }
     ],
     "map__lastshiftyard": [
-      { "at": 3, "mode": "section-end", "kind": "figure", "keys": ["diag-lastshift"] },
-      { "at": 10, "mode": "after-heading", "kind": "gallery", "keys": ["sc-lastshift-stamp", "sc-lastshift-stub"] }
+      { "at": 3, "section": "道岔与班次", "mode": "section-end", "kind": "figure", "keys": ["diag-lastshift"] },
+      { "at": 10, "section": "委托：末班车", "mode": "after-heading", "kind": "gallery", "keys": ["sc-lastshift-stamp", "sc-lastshift-stub"] }
     ],
     "map__moonwatch": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch"] },
-      { "at": 5, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-film-1", "sc-mw-film-2", "sc-mw-film-3", "sc-mw-film-4"] },
-      { "at": 7, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-col-clapperboard", "sc-mw-col-commuter-ticket", "sc-mw-col-worker-badge", "sc-mw-col-siren-lens", "sc-mw-col-film-splicer", "sc-mw-col-generator-plate", "sc-mw-col-director-megaphone", "sc-mw-col-moon-shard"] },
-      { "at": 7, "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-col-merit-rosette", "sc-mw-col-abacus", "sc-mw-col-vet-stethoscope", "sc-mw-col-fang-string", "sc-mw-col-eave-tile", "sc-mw-col-storyteller-block", "sc-mw-col-souvenir-magnet", "sc-mw-col-model-dam", "sc-mw-col-laser-reflector", "sc-mw-col-moon-chart"] },
-      { "at": 8, "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-ach-count-heads", "sc-mw-ach-attendance", "sc-mw-ach-breaker", "sc-mw-ach-moonfall", "sc-mw-ach-no-tracks", "sc-mw-ach-beasts-loose", "sc-mw-ach-no-toll", "sc-mw-ach-untouched", "sc-mw-ach-face-moon"] }
+      { "at": 0, "section": "望月川", "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch"] },
+      { "at": 6, "section": "钟姨、老胶片与值班簿", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-film-1", "sc-mw-film-2", "sc-mw-film-3", "sc-mw-film-4"] },
+      { "at": 8, "section": "收藏品（18 件）", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-col-clapperboard", "sc-mw-col-commuter-ticket", "sc-mw-col-worker-badge", "sc-mw-col-siren-lens", "sc-mw-col-film-splicer", "sc-mw-col-generator-plate", "sc-mw-col-director-megaphone", "sc-mw-col-moon-shard"] },
+      { "at": 8, "section": "收藏品（18 件）", "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-col-merit-rosette", "sc-mw-col-abacus", "sc-mw-col-vet-stethoscope", "sc-mw-col-fang-string", "sc-mw-col-eave-tile", "sc-mw-col-storyteller-block", "sc-mw-col-souvenir-magnet", "sc-mw-col-model-dam", "sc-mw-col-laser-reflector", "sc-mw-col-moon-chart"] },
+      { "at": 9, "section": "成就（9 项）", "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-ach-count-heads", "sc-mw-ach-attendance", "sc-mw-ach-breaker", "sc-mw-ach-moonfall", "sc-mw-ach-no-tracks", "sc-mw-ach-beasts-loose", "sc-mw-ach-no-toll", "sc-mw-ach-untouched", "sc-mw-ach-face-moon"] }
     ],
     "map__moonwatch_dam": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch-dam"] }
+      { "at": 0, "section": "望月川 · 坝区", "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch-dam"] }
     ],
     "map__moonwatch_chiefs": [
-      { "at": 2, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_captain"] },
-      { "at": 3, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_baitouweng"] },
-      { "at": 4, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_lasso"] },
-      { "at": 5, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_zuodihu"] },
-      { "at": 6, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_jinlaba"] },
-      { "at": 7, "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_wangshu"] },
-      { "at": 8, "mode": "after-heading", "kind": "gallery", "keys": ["bossrush_moonwatch_tailer", "bossrush_moonwatch_blaster", "bossrush_moonwatch_sawyer", "bossrush_moonwatch_whistler", "bossrush_moonwatch_roofcat", "bossrush_moonwatch_pawnbroker", "bossrush_moonwatch_wirer", "bossrush_moonwatch_busdriver", "bossrush_moonwatch_towerscope", "bossrush_moonwatch_signalman"] },
-      { "at": 10, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-access-card", "sc-mw-armory-key", "sc-mw-lift-crank", "sc-mw-duty-armband", "sc-mw-film-canister", "sc-mw-claim-slip", "sc-mw-master-negative", "sc-mw-uncut-reel"] },
-      { "at": 11, "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-breaker-blade", "sc-mw-pressure-lance", "sc-mw-arrival-bell", "sc-mw-flood-vest", "sc-mw-ash-treads", "sc-mw-bear-trap", "sc-mw-bamboo-basket", "sc-mw-guide-bullhorn", "sc-mw-lunar-goggles"] }
+      { "at": 2, "section": "卫队长 · 闸刀", "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_captain"] },
+      { "at": 3, "section": "白头翁", "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_baitouweng"] },
+      { "at": 4, "section": "套索", "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_lasso"] },
+      { "at": 5, "section": "坐地虎", "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_zuodihu"] },
+      { "at": 6, "section": "金喇叭", "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_jinlaba"] },
+      { "at": 7, "section": "望舒", "mode": "after-heading", "kind": "icon", "keys": ["bossrush_moonwatch_wangshu"] },
+      { "at": 8, "section": "十名小头目", "mode": "after-heading", "kind": "gallery", "keys": ["bossrush_moonwatch_tailer", "bossrush_moonwatch_blaster", "bossrush_moonwatch_sawyer", "bossrush_moonwatch_whistler", "bossrush_moonwatch_roofcat", "bossrush_moonwatch_pawnbroker", "bossrush_moonwatch_wirer", "bossrush_moonwatch_busdriver", "bossrush_moonwatch_towerscope", "bossrush_moonwatch_signalman"] },
+      { "at": 11, "section": "钥匙、工具与胶片（8 件）", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-access-card", "sc-mw-armory-key", "sc-mw-lift-crank", "sc-mw-duty-armband", "sc-mw-film-canister", "sc-mw-claim-slip", "sc-mw-master-negative", "sc-mw-uncut-reel"] },
+      { "at": 12, "section": "专属装备（12 件）", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-breaker-blade", "sc-mw-pressure-lance", "sc-mw-arrival-bell", "sc-mw-flood-vest", "sc-mw-ash-treads", "sc-mw-bear-trap", "sc-mw-bamboo-basket", "sc-mw-guide-bullhorn", "sc-mw-lunar-goggles"] }
     ],
     "boss__overview": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["dragondescendant", "boss_dragonking", "boss_phantomwitch", "portrait-champion"] }
+      { "at": 2, "section": "波次原创 Boss", "mode": "after-heading", "kind": "gallery", "keys": ["dragondescendant", "boss_dragonking", "boss_phantomwitch", "portrait-champion"] }
     ],
     "boss__dragon_descendant": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["dragondescendant"] },
-      { "at": 7, "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-helm", "sc-dragon-armor", "sc-dragon-breath"] }
+      { "at": 0, "section": "龙裔遗族", "mode": "section-end", "kind": "icon", "keys": ["dragondescendant"] },
+      { "at": 7, "section": "掉落物", "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-helm", "sc-dragon-armor", "sc-dragon-breath"] }
     ],
     "boss__dragon_king": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["boss_dragonking"] },
-      { "at": 16, "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-dragon-king-armor", "sc-halberd", "sc-dragon-cannon", "sc-flight-totem", "sc-reverse-scale"] }
+      { "at": 0, "section": "焚天龙皇", "mode": "section-end", "kind": "icon", "keys": ["boss_dragonking"] },
+      { "at": 16, "section": "掉落物", "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-dragon-king-armor", "sc-halberd", "sc-dragon-cannon", "sc-flight-totem", "sc-reverse-scale"] }
     ],
     "boss__phantom_witch": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["boss_phantomwitch"] },
-      { "at": 20, "mode": "after-heading", "kind": "icon", "keys": ["sc-phantom-scythe"] }
+      { "at": 0, "section": "幽灵女巫", "mode": "section-end", "kind": "icon", "keys": ["boss_phantomwitch"] },
+      { "at": 20, "section": "掉落物", "mode": "after-heading", "kind": "icon", "keys": ["sc-phantom-scythe"] }
     ],
     "boss__eclipse_bloom": [
-      { "at": 2, "mode": "section-end", "kind": "figure", "keys": ["diag-eclipse-bloom"] },
-      { "at": 5, "mode": "section-end", "kind": "icon", "keys": ["sc-residual-sun"] }
+      { "at": 2, "section": "四瓣与安全缺口", "mode": "section-end", "kind": "figure", "keys": ["diag-eclipse-bloom"] },
+      { "at": 5, "section": "专属掉落", "mode": "section-end", "kind": "icon", "keys": ["sc-residual-sun"] }
     ],
     "mode__overview": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["mode-fate-banner", "mode-cup-banner"] }
+      { "at": 0, "section": "游戏模式总览", "mode": "section-end", "kind": "gallery", "keys": ["mode-fate-banner", "mode-cup-banner"] }
     ],
     "mode__mode_a": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["map-preview-demo"] }
+      { "at": 0, "section": "标准 BossRush", "mode": "section-end", "kind": "figure", "keys": ["map-preview-demo"] }
     ],
     "mode__mode_c": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["map-preview-maze"] }
+      { "at": 0, "section": "无间炼狱", "mode": "section-end", "kind": "figure", "keys": ["map-preview-maze"] }
     ],
     "mode__mode_d": [
-      { "at": 2, "mode": "after-heading", "kind": "icon", "keys": ["sc-bossrush-ticket"] }
+      { "at": 2, "section": "入场条件", "mode": "after-heading", "kind": "icon", "keys": ["sc-bossrush-ticket"] }
     ],
     "mode__mode_e": [
-      { "at": 3, "mode": "after-heading", "kind": "gallery", "keys": ["sc-flag-random", "sc-flag-wolf", "sc-flag-bear", "cname-snowpmc", "myst-merchant"] }
+      { "at": 3, "section": "选阵营", "mode": "after-heading", "kind": "gallery", "keys": ["sc-flag-random", "sc-flag-wolf", "sc-flag-bear", "cname-snowpmc", "myst-merchant"] }
     ],
     "mode__mode_f": [
-      { "at": 2, "mode": "after-heading", "kind": "icon", "keys": ["sc-transponder"] },
-      { "at": 11, "mode": "after-heading", "kind": "gallery", "keys": ["sc-cover-pack", "sc-roadblock-pack", "sc-wire-pack", "sc-repair-spray"] }
+      { "at": 2, "section": "入场条件", "mode": "after-heading", "kind": "icon", "keys": ["sc-transponder"] },
+      { "at": 11, "section": "工事系统", "mode": "after-heading", "kind": "gallery", "keys": ["sc-cover-pack", "sc-roadblock-pack", "sc-wire-pack", "sc-repair-spray"] }
     ],
     "mode__mode_g": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["mode-fate-banner"] },
-      { "at": 4, "mode": "after-heading", "kind": "figure", "keys": ["diag-mode-g"] }
+      { "at": 0, "section": "宿命回响", "mode": "section-end", "kind": "figure", "keys": ["mode-fate-banner"] },
+      { "at": 4, "section": "三轴反制", "mode": "after-heading", "kind": "figure", "keys": ["diag-mode-g"] }
     ],
     "mode__mode_h": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["mode-cup-banner"] }
+      { "at": 0, "section": "百战留痕（黑市鸭王杯）", "mode": "section-end", "kind": "figure", "keys": ["mode-cup-banner"] }
     ],
     "mode__zombie_mode": [
-      { "at": 17, "mode": "after-heading", "kind": "gallery", "keys": ["zombie_boss_titan", "zombie_boss_hunter", "zombie_boss_splitter", "zombie_boss_shielder", "zombie_boss_corruptor"] }
+      { "at": 22, "section": "Boss 体系", "mode": "after-heading", "kind": "gallery", "keys": ["zombie_boss_titan", "zombie_boss_hunter", "zombie_boss_splitter", "zombie_boss_shielder", "zombie_boss_corruptor"] }
     ],
     "system__codex": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["codex-book"] },
-      { "at": 4, "mode": "section-end", "kind": "gallery", "keys": ["dragondescendant", "boss_dragonking", "boss_phantomwitch", "zombie_boss_titan"] }
+      { "at": 0, "section": "鸭皇图鉴", "mode": "section-end", "kind": "icon", "keys": ["codex-book"] },
+      { "at": 4, "section": "哪些对手会收录", "mode": "section-end", "kind": "gallery", "keys": ["dragondescendant", "boss_dragonking", "boss_phantomwitch", "zombie_boss_titan"] }
     ],
     "system__campaign": [
-      { "at": 1, "mode": "after-heading", "kind": "icon", "keys": ["campaign-board"] },
-      { "at": 8, "mode": "section-end", "kind": "figure", "keys": ["poster-ch1"] },
-      { "at": 9, "mode": "section-end", "kind": "figure", "keys": ["poster-ch2"] },
-      { "at": 10, "mode": "section-end", "kind": "figure", "keys": ["poster-ch3"] },
-      { "at": 11, "mode": "section-end", "kind": "figure", "keys": ["poster-ch4"] },
-      { "at": 12, "mode": "section-end", "kind": "figure", "keys": ["poster-ch5"] },
-      { "at": 13, "mode": "section-end", "kind": "figure", "keys": ["poster-ch6"] },
-      { "at": 14, "mode": "after-heading", "kind": "icon", "keys": ["portrait-champion"] },
-      { "at": 15, "mode": "after-heading", "kind": "icon", "keys": ["portrait-broker"] }
+      { "at": 1, "section": "概述", "mode": "after-heading", "kind": "icon", "keys": ["campaign-board"] },
+      { "at": 8, "section": "第 1 章 · 报个名", "mode": "section-end", "kind": "figure", "keys": ["poster-ch1"] },
+      { "at": 9, "section": "第 2 章 · 种地的选手", "mode": "section-end", "kind": "figure", "keys": ["poster-ch2"] },
+      { "at": 10, "section": "第 3 章 · 门面", "mode": "section-end", "kind": "figure", "keys": ["poster-ch3"] },
+      { "at": 11, "section": "第 4 章 · 收钱走人", "mode": "section-end", "kind": "figure", "keys": ["poster-ch4"] },
+      { "at": 12, "section": "第 5 章 · 没人肯去的那场", "mode": "section-end", "kind": "figure", "keys": ["poster-ch5"] },
+      { "at": 13, "section": "第 6 章 · 守擂的那个", "mode": "section-end", "kind": "figure", "keys": ["poster-ch6"] },
+      { "at": 14, "section": "终章决战怎么打", "mode": "after-heading", "kind": "icon", "keys": ["portrait-champion"] },
+      { "at": 15, "section": "完成之后能拿到什么", "mode": "after-heading", "kind": "icon", "keys": ["portrait-broker"] }
     ],
     "system__daily_report": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["daily-mailbox"] },
-      { "at": 4, "mode": "after-heading", "kind": "figure", "keys": ["daily-paper-bg"] }
+      { "at": 0, "section": "鸭科夫日报", "mode": "section-end", "kind": "icon", "keys": ["daily-mailbox"] },
+      { "at": 4, "section": "报纸上有什么", "mode": "after-heading", "kind": "figure", "keys": ["daily-paper-bg"] }
     ],
     "system__back_mountain": [
-      { "at": 4, "mode": "after-heading", "kind": "icon", "keys": ["showcase"] },
-      { "at": 7, "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-seed", "sc-ember-seed", "sc-phantom-spore", "sc-dragon-fruit", "sc-ember-chili", "sc-phantom-mushroom"] }
+      { "at": 4, "section": "陈列加成", "mode": "after-heading", "kind": "icon", "keys": ["showcase"] },
+      { "at": 7, "section": "种子与食材一览", "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-seed", "sc-ember-seed", "sc-phantom-spore", "sc-dragon-fruit", "sc-ember-chili", "sc-phantom-mushroom"] }
     ],
     "system__pet_nest": [
-      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["petnest"] },
-      { "at": 3, "mode": "after-heading", "kind": "icon", "keys": ["relic-egg"] }
+      { "at": 1, "section": "概述", "mode": "section-end", "kind": "icon", "keys": ["petnest"] },
+      { "at": 3, "section": "1. 捡蛋", "mode": "after-heading", "kind": "icon", "keys": ["relic-egg"] }
     ],
     "system__affix_forge": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["forge-stone"] },
-      { "at": 6, "mode": "after-heading", "kind": "gallery", "keys": ["affix-lifesteal", "affix-slaughter", "affix-bulwark", "affix-swifthand", "affix-thorns"] },
-      { "at": 7, "mode": "after-heading", "kind": "gallery", "keys": ["affix-deathburst", "affix-frenzy", "affix-hawkeye", "affix-overcharge"] },
-      { "at": 8, "mode": "after-heading", "kind": "gallery", "keys": ["affix-bloodrage", "affix-glasscannon", "affix-deathpact"] }
+      { "at": 0, "section": "词缀锻造", "mode": "section-end", "kind": "icon", "keys": ["forge-stone"] },
+      { "at": 6, "section": "普通档（5 条）", "mode": "after-heading", "kind": "gallery", "keys": ["affix-lifesteal", "affix-slaughter", "affix-bulwark", "affix-swifthand", "affix-thorns"] },
+      { "at": 7, "section": "稀有档（4 条）", "mode": "after-heading", "kind": "gallery", "keys": ["affix-deathburst", "affix-frenzy", "affix-hawkeye", "affix-overcharge"] },
+      { "at": 8, "section": "诅咒档（3 条，强力但有代价）", "mode": "after-heading", "kind": "gallery", "keys": ["affix-bloodrage", "affix-glasscannon", "affix-deathpact"] }
     ],
     "system__random_events": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["evt-airdrop", "evt-bloodmoon", "evt-intrusion", "evt-merchant", "evt-feint", "evt-fireworks", "evt-duckrain", "evt-parade", "evt-wildchase", "evt-melee", "evt-heavysteps"] }
+      { "at": 2, "section": "事件清单", "mode": "after-heading", "kind": "gallery", "keys": ["evt-airdrop", "evt-bloodmoon", "evt-intrusion", "evt-merchant", "evt-feint", "evt-fireworks", "evt-duckrain", "evt-parade", "evt-wildchase", "evt-melee", "evt-heavysteps"] }
     ],
     "system__wish_fountain": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["bld-fountain"] }
+      { "at": 0, "section": "布满了灰尘的星愿许愿台", "mode": "section-end", "kind": "icon", "keys": ["bld-fountain"] }
     ],
     "system__collectibles": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-collect-book"] },
-      { "at": 4, "mode": "after-heading", "kind": "gallery", "keys": ["sc-rare-king-egg", "sc-rare-star-core", "sc-rare-dragon-pearl"] }
+      { "at": 0, "section": "收集品与收藏册", "mode": "section-end", "kind": "icon", "keys": ["sc-collect-book"] },
+      { "at": 4, "section": "珍品", "mode": "after-heading", "kind": "gallery", "keys": ["sc-rare-king-egg", "sc-rare-star-core", "sc-rare-dragon-pearl"] }
     ],
     "system__donor_items": [
-      { "at": 2, "mode": "section-end", "kind": "icon", "keys": ["sc-zhurong-flamethrower"] }
+      { "at": 2, "section": "物品清单", "mode": "section-end", "kind": "icon", "keys": ["sc-zhurong-flamethrower"] }
     ],
     "system__boss_filter_and_wiki": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-adventure-journal", "codex-book"] }
+      { "at": 0, "section": "Boss 筛选器", "mode": "section-end", "kind": "gallery", "keys": ["sc-adventure-journal", "codex-book"] }
     ],
     "system__reforge_and_achievements": [
-      { "at": 9, "mode": "after-heading", "kind": "gallery", "keys": ["sc-cold-quench", "sc-tempering-solvent", "sc-ach-medal"] }
+      { "at": 9, "section": "冷淬液锁定", "mode": "after-heading", "kind": "gallery", "keys": ["sc-cold-quench", "sc-tempering-solvent", "sc-ach-medal"] }
     ],
     "npc__overview": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sky-portrait-fuzhou", "sky-portrait-bellkeeper", "myst-merchant"] }
+      { "at": 2, "section": "三位伙伴", "mode": "after-heading", "kind": "gallery", "keys": ["npc-portrait-goblin", "npc-portrait-nurse", "npc-portrait-courier"] },
+      { "at": 3, "section": "天空岛与独立地图居民", "mode": "after-heading", "kind": "gallery", "keys": ["sky-portrait-fuzhou", "sky-portrait-bellkeeper", "myst-merchant"] }
     ],
     "npc__affinity_and_marriage": [
-      { "at": 7, "mode": "after-heading", "kind": "gallery", "keys": ["bld-chapel", "sc-diamond-ring", "sc-birthday-cake"] }
+      { "at": 7, "section": "婚姻系统", "mode": "after-heading", "kind": "gallery", "keys": ["bld-chapel", "sc-diamond-ring", "sc-birthday-cake"] }
     ],
     "npc__goblin": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-cold-quench", "sc-tempering-solvent", "forge-stone", "sc-diamond", "sc-brick-stone", "sc-dingdang-drawing"] }
+      { "at": 2, "section": "他能帮你啥？", "mode": "after-heading", "kind": "gallery", "keys": ["sc-cold-quench", "sc-tempering-solvent", "forge-stone", "sc-diamond", "sc-brick-stone", "sc-dingdang-drawing"] }
     ],
     "npc__nurse": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-calming-drops", "sc-peace-charm"] }
+      { "at": 2, "section": "她能帮你啥？", "mode": "after-heading", "kind": "gallery", "keys": ["sc-calming-drops", "sc-peace-charm"] }
     ],
     "npc__courier": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-awen-token", "sc-awen-sweep"] }
+      { "at": 2, "section": "他能帮你啥？", "mode": "after-heading", "kind": "gallery", "keys": ["sc-awen-token", "sc-awen-sweep"] }
     ],
     "item__key_items": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-bossrush-ticket", "sc-adventure-journal", "codex-book", "sc-fate-relic", "sc-zombie-invite", "sc-transponder"] }
+      { "at": 0, "section": "入场与功能物品", "mode": "section-end", "kind": "gallery", "keys": ["sc-bossrush-ticket", "sc-adventure-journal", "codex-book", "sc-fate-relic", "sc-zombie-invite", "sc-transponder"] }
     ],
     "item__consumables": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-birthday-cake", "sc-calming-drops", "sc-cold-quench", "sc-bento", "sc-salve", "sc-lantern", "sc-incense"] }
+      { "at": 0, "section": "消耗品", "mode": "section-end", "kind": "gallery", "keys": ["sc-birthday-cake", "sc-calming-drops", "sc-cold-quench", "sc-bento", "sc-salve", "sc-lantern", "sc-incense"] }
     ],
     "item__npc_items": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-diamond-ring", "sc-brick-stone", "sc-peace-charm", "sc-awen-token", "sc-dingdang-drawing", "sc-wild-horn"] }
+      { "at": 0, "section": "NPC 相关物品", "mode": "section-end", "kind": "gallery", "keys": ["sc-diamond-ring", "sc-brick-stone", "sc-peace-charm", "sc-awen-token", "sc-dingdang-drawing", "sc-wild-horn"] }
     ],
     "item__mode_f_items": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-taunt-smoke", "sc-chaos-detonator", "sc-cover-pack", "sc-roadblock-pack", "sc-portable-safezone"] }
+      { "at": 0, "section": "模式专属物品", "mode": "section-end", "kind": "gallery", "keys": ["sc-taunt-smoke", "sc-chaos-detonator", "sc-cover-pack", "sc-roadblock-pack", "sc-portable-safezone"] }
     ],
     "equipment__overview": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-halberd", "sc-astral-staff", "sc-phantom-scythe", "sc-frost-crown", "sc-thunder-horn"] }
+      { "at": 1, "section": "全家福", "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-halberd", "sc-astral-staff", "sc-phantom-scythe", "sc-frost-crown", "sc-thunder-horn"] }
     ],
     "equipment__dragon_set": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-helm", "sc-dragon-armor"] }
+      { "at": 2, "section": "单件属性", "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-helm", "sc-dragon-armor"] }
     ],
     "equipment__dragon_king_set": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-dragon-king-armor"] }
+      { "at": 2, "section": "套装部件", "mode": "after-heading", "kind": "gallery", "keys": ["sc-dragon-king-helm", "sc-dragon-king-armor"] }
     ],
     "equipment__frost_set": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-frost-crown", "sc-ice-armor"] }
+      { "at": 2, "section": "套装组合", "mode": "after-heading", "kind": "gallery", "keys": ["sc-frost-crown", "sc-ice-armor"] }
     ],
     "equipment__thunder_set": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-thunder-horn", "sc-thunder-armor"] }
+      { "at": 2, "section": "套装组合", "mode": "after-heading", "kind": "gallery", "keys": ["sc-thunder-horn", "sc-thunder-armor"] }
     ],
     "equipment__sky_island_starworks_set": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-starbrass-helm", "sc-starfurnace-harness", "sc-starfurnace-pack", "sc-stargazer-helm"] }
+      { "at": 2, "section": "四件装备", "mode": "after-heading", "kind": "gallery", "keys": ["sc-starbrass-helm", "sc-starfurnace-harness", "sc-starfurnace-pack", "sc-stargazer-helm"] }
     ],
     "equipment__sky_island_lords_gear": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-rootweave-mask", "sc-vinewoven-cuirass", "sc-hangroot-quiver", "sc-greenear-hat", "sc-straw-raincoat", "sc-grain-sack"] }
+      { "at": 2, "section": "六件装备", "mode": "after-heading", "kind": "gallery", "keys": ["sc-rootweave-mask", "sc-vinewoven-cuirass", "sc-hangroot-quiver", "sc-greenear-hat", "sc-straw-raincoat", "sc-grain-sack"] }
     ],
     "equipment__sky_island_chiefs_gear": [
-      { "at": 2, "mode": "after-heading", "kind": "gallery", "keys": ["sc-old-mailbag", "sc-rainhush-earmuffs", "sc-mossgauze-mask", "sc-mirrorgrain-plate", "sc-windbreak-hood", "sc-windbreak-mantle", "sc-windbreak-pack"] }
+      { "at": 2, "section": "七件装备", "mode": "after-heading", "kind": "gallery", "keys": ["sc-old-mailbag", "sc-rainhush-earmuffs", "sc-mossgauze-mask", "sc-mirrorgrain-plate", "sc-windbreak-hood", "sc-windbreak-mantle", "sc-windbreak-pack"] }
     ],
     "equipment__astral_staff": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-astral-staff"] }
+      { "at": 0, "section": "星阙", "mode": "section-end", "kind": "icon", "keys": ["sc-astral-staff"] }
     ],
     "equipment__dragon_breath": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-dragon-breath"] }
+      { "at": 0, "section": "龙息", "mode": "section-end", "kind": "icon", "keys": ["sc-dragon-breath"] }
     ],
     "equipment__dragon_cannon": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-dragon-cannon"] }
+      { "at": 0, "section": "焚天龙铳", "mode": "section-end", "kind": "icon", "keys": ["sc-dragon-cannon"] }
     ],
     "equipment__empty_magazine_mine": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-empty-mine"] }
+      { "at": 0, "section": "空仓地雷盒", "mode": "section-end", "kind": "icon", "keys": ["sc-empty-mine"] }
     ],
     "equipment__energy_shield": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-energy-shield"] }
+      { "at": 0, "section": "能量盾", "mode": "section-end", "kind": "icon", "keys": ["sc-energy-shield"] }
     ],
     "equipment__flight_totem": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-flight-totem"] }
+      { "at": 0, "section": "腾云驾雾图腾", "mode": "section-end", "kind": "icon", "keys": ["sc-flight-totem"] }
     ],
     "equipment__frost_spear": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-frost-spear"] }
+      { "at": 0, "section": "冰霜长矛", "mode": "section-end", "kind": "icon", "keys": ["sc-frost-spear"] }
     ],
     "equipment__frostmourne": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-frostmourne"] }
+      { "at": 0, "section": "霜之哀伤", "mode": "section-end", "kind": "icon", "keys": ["sc-frostmourne"] }
     ],
     "equipment__halberd": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-halberd"] }
+      { "at": 0, "section": "焚皇断界戟", "mode": "section-end", "kind": "icon", "keys": ["sc-halberd"] }
     ],
     "equipment__pass_the_bomb": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-pass-the-bomb"] }
+      { "at": 0, "section": "甩锅许可证", "mode": "section-end", "kind": "icon", "keys": ["sc-pass-the-bomb"] }
     ],
     "equipment__phantom_scythe": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-phantom-scythe"] }
+      { "at": 0, "section": "噬魂挽歌", "mode": "section-end", "kind": "icon", "keys": ["sc-phantom-scythe"] }
     ],
     "equipment__reload_metronome": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-reload-metronome", "cname_speedy"] }
+      { "at": 0, "section": "钟守节拍器", "mode": "section-end", "kind": "gallery", "keys": ["sc-reload-metronome", "cname_speedy"] }
     ],
     "equipment__residual_sun_shield": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-residual-sun"] }
+      { "at": 0, "section": "残日盾片", "mode": "section-end", "kind": "icon", "keys": ["sc-residual-sun"] }
     ],
     "equipment__reverse_scale": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-reverse-scale"] }
+      { "at": 0, "section": "逆鳞", "mode": "section-end", "kind": "icon", "keys": ["sc-reverse-scale"] }
     ],
     "equipment__roll_call_ledger": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["eq-roll-call-ledger"] }
+      { "at": 0, "section": "教导主任的点名册", "mode": "section-end", "kind": "icon", "keys": ["eq-roll-call-ledger"] }
     ],
     "equipment__silence_bell": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sky-portrait-bellkeeper"] }
+      { "at": 0, "section": "止语钟罩", "mode": "section-end", "kind": "icon", "keys": ["sky-portrait-bellkeeper"] }
     ],
     "equipment__zhurong_flamethrower": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-zhurong-flamethrower", "boss_dragonking"] }
+      { "at": 0, "section": "祝融喷火器", "mode": "section-end", "kind": "gallery", "keys": ["sc-zhurong-flamethrower", "boss_dragonking"] }
     ],
     "boss__storm_envoys": [
-      { "at": 0, "mode": "section-end", "kind": "gallery", "keys": ["sc-envoy-anchor", "sc-envoy-derail", "sc-envoy-longsail"] }
+      { "at": 0, "section": "三只岚使", "mode": "section-end", "kind": "gallery", "keys": ["sc-envoy-anchor", "sc-envoy-derail", "sc-envoy-longsail"] }
     ],
     "boss__stormlord": [
-      { "at": 0, "mode": "section-end", "kind": "figure", "keys": ["sc-stormlord"] },
-      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-storm-bell"] }
+      { "at": 0, "section": "岚君", "mode": "section-end", "kind": "figure", "keys": ["sc-stormlord"] },
+      { "at": 1, "section": "怎么见到它", "mode": "section-end", "kind": "icon", "keys": ["sc-storm-bell"] }
     ],
     "equipment__storm_arms": [
-      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-anchor-chain-cannon"] },
-      { "at": 2, "mode": "section-end", "kind": "icon", "keys": ["sc-spike-repeater"] },
-      { "at": 3, "mode": "section-end", "kind": "icon", "keys": ["sc-sailblade"] },
-      { "at": 4, "mode": "section-end", "kind": "icon", "keys": ["sc-moonwatcher"] }
+      { "at": 1, "section": "锚链炮", "mode": "section-end", "kind": "icon", "keys": ["sc-anchor-chain-cannon"] },
+      { "at": 2, "section": "道钉连弩", "mode": "section-end", "kind": "icon", "keys": ["sc-spike-repeater"] },
+      { "at": 3, "section": "帆刃", "mode": "section-end", "kind": "icon", "keys": ["sc-sailblade"] },
+      { "at": 4, "section": "望月", "mode": "section-end", "kind": "icon", "keys": ["sc-moonwatcher"] }
     ],
     "equipment__moonsquall_set": [
-      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-moonsquall-helm", "sc-moonsquall-armor"] }
+      { "at": 1, "section": "两件", "mode": "section-end", "kind": "icon", "keys": ["sc-moonsquall-helm", "sc-moonsquall-armor"] }
     ],
     "equipment__moonfold": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-moonfold"] },
-      { "at": 1, "mode": "section-end", "kind": "icon", "keys": ["sc-dragon-spine"] }
+      { "at": 0, "section": "折月", "mode": "section-end", "kind": "icon", "keys": ["sc-moonfold"] },
+      { "at": 1, "section": "怎么拿", "mode": "section-end", "kind": "icon", "keys": ["sc-dragon-spine"] }
     ],
     "equipment__deagle_spin_module": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-deagle-spin-module"] }
+      { "at": 0, "section": "沙鹰刺客模组", "mode": "section-end", "kind": "icon", "keys": ["sc-deagle-spin-module"] }
     ],
     "equipment__summon_staff": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-summon-staff"] }
+      { "at": 0, "section": "召唤法杖", "mode": "section-end", "kind": "icon", "keys": ["sc-summon-staff"] }
     ],
     "equipment__thunder_ring": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-thunder-ring"] }
+      { "at": 0, "section": "雷电戒指", "mode": "section-end", "kind": "icon", "keys": ["sc-thunder-ring"] }
     ],
     "equipment__viper_dagger": [
-      { "at": 0, "mode": "section-end", "kind": "icon", "keys": ["sc-viper-dagger"] }
+      { "at": 0, "section": "毒蛇匕首", "mode": "section-end", "kind": "icon", "keys": ["sc-viper-dagger"] }
     ],
     "system__bestiary": [
-      { "at": 1, "mode": "section-end", "kind": "gallery", "keys": ["bestiary-biome-groundzero", "bestiary-biome-warehouse", "bestiary-biome-lastshift", "bestiary-biome-farm", "bestiary-biome-tidegate", "bestiary-biome-jlab", "bestiary-biome-testarea37", "bestiary-biome-stormzone", "bestiary-biome-skyisland"] }
+      { "at": 1, "section": "在哪遇到", "mode": "section-end", "kind": "gallery", "keys": ["bestiary-biome-groundzero", "bestiary-biome-warehouse", "bestiary-biome-lastshift", "bestiary-biome-farm", "bestiary-biome-tidegate", "bestiary-biome-jlab", "bestiary-biome-testarea37", "bestiary-biome-stormzone", "bestiary-biome-skyisland"] }
     ]
   }
 }

@@ -362,8 +362,7 @@
 #mw-panel .portal--barmenu {
   display: none;
 }
-#mw-panel .menu-toggle,
-#mw-panel .menu-lang-toggle {
+#mw-panel .menu-bar {
   display: none;
 }
 

@@ -100,7 +100,7 @@ function print() {
         id="p-cactions"
         class="mw-portlet vector-menu vector-menu-dropdown"
         :class="{ 'is-dismissed': moreDismissed }"
-        :aria-label="ui.more"
+        :aria-label="ui.tools"
         @keydown.esc="moreDismiss"
         @focusout="moreFocusOut"
       >

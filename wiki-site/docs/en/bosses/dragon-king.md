@@ -82,8 +82,8 @@
 ![Dragon Lord's Scale Mail](/images/scenes/sc-dragon-king-armor.webp)
 *Dragon Lord's Scale Mail*
 
-![Inferno Emperor's Halberd](/images/scenes/sc-halberd.webp)
-*Inferno Emperor's Halberd*
+![Skyburner Dragon Lord's Halberd](/images/scenes/sc-halberd.webp)
+*Skyburner Dragon Lord's Halberd*
 
 ![Skyburner Dragon Cannon](/images/scenes/sc-dragon-cannon.webp)
 *Skyburner Dragon Cannon*

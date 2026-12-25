@@ -2,8 +2,8 @@
 
 <div class="brs-icon">
 
-![Inferno Emperor's Halberd](/images/scenes/sc-halberd.webp)
-*Inferno Emperor's Halberd*
+![Skyburner Dragon Lord's Halberd](/images/scenes/sc-halberd.webp)
+*Skyburner Dragon Lord's Halberd*
 
 </div>
 

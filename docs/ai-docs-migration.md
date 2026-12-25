@@ -578,3 +578,7 @@ owner 同意新增 5 条官方任务，§10 已授权例外追加 590219–59022
 ## 2026-12-24 Integration/AGENTS.md「新增物品 / 装备要接的地方」第 10 条：取图缓存切图时放手
 
 owner：「由于现在机器内存不够，请你看看我们项目代码有什么需要优化的地方」。`ModSprites` 与 `ProductionIconCache` 改为官方切图开始时放下借出的图，第 10 条补一句：要跨图用的图由调用方自己拿住引用。守卫 `UiArtSceneReleaseGuard`，台账 CR-2026-12-24-MEM01。
+
+## 2026-12-25 wiki-site/AGENTS.md：右栏目录、分组、更新日志时间线、渲染期排版
+
+owner：「全面优化一下我们的wiki页面以及其内容展示之类的。」§3 写明类目分组与实机截图两个字段，更新日志的日期和要点改从日志正文取；§4、§4.7、§4.8.1、§8、§9 按现在的版式改写；新增 §4.13（配图、表格、编号列表的渲染期处理，以及 `illustrations.json` 的 `section`）；§7 守卫表加 `WikiChangelogTimelineGuard`。台账见 `FIX_TRACKER.md` 同日「在线 Wiki 版式与内容展示整体优化」。

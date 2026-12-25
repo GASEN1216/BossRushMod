@@ -2,7 +2,7 @@
 
 An upstream concrete dam cuts across a mountain gorge, splitting the spillway below into West and East Banks around an island powerhouse and Central Control; beyond the dam stretch five valley districts—Cement Works to the west, Forest Farm to the southwest, Old Street to the south, Visitor Center & Museum to the southeast, and the Lunar Station on the east ridge.
 
-See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 20 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 17 unique items.
+See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 20 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 20 unique items.
 
 <div class="brs-figure">
 
@@ -41,23 +41,6 @@ See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonw
 
 ## River Crossings & Ten Extractions
 
-<div class="brs-gallery">
-
-![Old Film Still I](/images/scenes/sc-mw-film-1.webp)
-*Old Film Still I*
-
-![Old Film Still II](/images/scenes/sc-mw-film-2.webp)
-*Old Film Still II*
-
-![Old Film Still III](/images/scenes/sc-mw-film-3.webp)
-*Old Film Still III*
-
-![Old Film Still IV](/images/scenes/sc-mw-film-4.webp)
-*Old Film Still IV*
-
-</div>
-
-
 Your open exits lie on the opposite bank. At the dam, four routes cross the gorge:
 
 - **Island Bridges**: shortest path, straight past Central Control and the Main Powerhouse through heavy fire.
@@ -82,6 +65,23 @@ All ten extractions and hold timers:
 
 ## Auntie Bell, the Old Film & Duty Log
 
+<div class="brs-gallery">
+
+![Old Film Still I](/images/scenes/sc-mw-film-1.webp)
+*Old Film Still I*
+
+![Old Film Still II](/images/scenes/sc-mw-film-2.webp)
+*Old Film Still II*
+
+![Old Film Still III](/images/scenes/sc-mw-film-3.webp)
+*Old Film Still III*
+
+![Old Film Still IV](/images/scenes/sc-mw-film-4.webp)
+*Old Film Still IV*
+
+</div>
+
+
 - **Auntie Bell** (by the bus sign in the base garage): runs the bus, tracks the old film leads, and settles the Moonwatch Dam duty log.
 - **The Old Film Arc**: Once you speak with the Archaeologist about the flood tracks, raids mark three clues in any order—the ***Dam Evacuation Drill* Screening Sheet** by the film set projector, the **Footprinted Concrete Test Slab** in the batching aggregate yard, and the **Uncut Final Reel** at the bottom of the Central Control 1F archives cabinet. Return the **Uncut Final Reel** alive to **Auntie Bell** for the permanent **Freight Lift Crank** and the **Count Heads First** achievement. An optional water-stained shift log also rests in the Central Control 1F north desk drawer.
 - **Moonwatch Dam Duty Log (12 Entries)**: Completing a feat and **extracting alive** stamps the log (viewable in your in-game Notes). Six entries earn the **Arrival Bell**; all twelve unlock **Perfect Attendance**.
@@ -99,6 +99,11 @@ All ten extractions and hold timers:
 - **Answered for the Post**: use a walkie-talkie to answer roll call for a silent post and extract.
 
 ## Old Zha's Jobs & Old Records
+
+- **Old Zha (Tidegate Sewer)**: After completing Old Tidegate's three chapters, he offers three Moonwatch jobs—**Read the Gauge** (read the Hoist House staff gauge; note this counts only for Old Zha and not the duty log; 800 EXP + 1,500), **Downstream Ledger** (pull the spillway lever yourself and return; 3,000 EXP + 6,000), and **Flush the Silt** (exit through the diversion tunnel curtain outlet and return; 5,000 EXP + **Pressure Lance**, unlocking both the **Pressure Lance** and **Flood Life Vest** in his shop).
+- **Twenty Old Records**: Sixteen pages scatter four apiece across the Ash Yard, Forest Pens, Old Street, and Dam Museum; three lie in the Lunar Station and the final page waits at the bottom of the observatory shaft. The **Old Observer** trades one Lunar Station page per raid.
+
+## Collectibles (18 Pieces)
 
 <div class="brs-gallery">
 
@@ -129,8 +134,11 @@ All ten extractions and hold timers:
 </div>
 
 
-- **Old Zha (Tidegate Sewer)**: After completing Old Tidegate's three chapters, he offers three Moonwatch jobs—**Read the Gauge** (read the Hoist House staff gauge; note this counts only for Old Zha and not the duty log; 800 EXP + 1,500), **Downstream Ledger** (pull the spillway lever yourself and return; 3,000 EXP + 6,000), and **Flush the Silt** (exit through the diversion tunnel curtain outlet and return; 5,000 EXP + **Pressure Lance**, unlocking both the **Pressure Lance** and **Flood Life Vest** in his shop).
-- **Twenty Old Records**: Sixteen pages scatter four apiece across the Ash Yard, Forest Pens, Old Street, and Dam Museum; three lie in the Lunar Station and the final page waits at the bottom of the observatory shaft. The **Old Observer** trades one Lunar Station page per raid.
+- Crates across Moonwatch Vale roll once on first opening for a bonus collectible slot (see Collectibles & Album); risk cabinets, the gantry salvage crate, the vault room, and the shattered moon heap have higher odds.
+- The **Moonwatch Dam Night Tour Magnet** is also awarded directly by the Shopkeeper's **Stamp Book** errand.
+- Registering all 18 pays **60,000** and grants a permanent **+10% view distance**.
+- **Dam & Film Set (8)**: Scene 7 Clapperboard, Dam Commuter Pass, Worker Tag No. 41, Spillway Siren Lens, Film Splicer, Unit 3 Nameplate, Director's Megaphone, Shard of the Prop Moon.
+- **Valley Districts (10)**: Dam Builder's Rosette, Factory Director's Abacus, Vet's Stethoscope, Poacher's Fang Necklace, Reservoir Eave Tile, Teahouse Clapper, Moonwatch Dam Night Tour Magnet, Miniature Dam, Laser Reflector, Twenty Years of Moon Charts.
 
 <div class="brs-gallery">
 
@@ -167,13 +175,21 @@ All ten extractions and hold timers:
 </div>
 
 
-## Collectibles (18 Pieces)
+## Achievements (9)
 
-- Crates across Moonwatch Vale roll once on first opening for a bonus collectible slot (see Collectibles & Album); risk cabinets, the gantry salvage crate, the vault room, and the shattered moon heap have higher odds.
-- The **Moonwatch Dam Night Tour Magnet** is also awarded directly by the Shopkeeper's **Stamp Book** errand.
-- Registering all 18 pays **60,000** and grants a permanent **+10% view distance**.
-- **Dam & Film Set (8)**: Scene 7 Clapperboard, Dam Commuter Pass, Worker Tag No. 41, Spillway Siren Lens, Film Splicer, Unit 3 Nameplate, Director's Megaphone, Shard of the Prop Moon.
-- **Valley Districts (10)**: Dam Builder's Rosette, Factory Director's Abacus, Vet's Stethoscope, Poacher's Fang Necklace, Reservoir Eave Tile, Teahouse Clapper, Moonwatch Dam Night Tour Magnet, Miniature Dam, Laser Reflector, Twenty Years of Moon Charts.
+- **Count Heads First**: hand the **Uncut Final Reel** to **Auntie Bell**. Reward `$150,000`
+- **Perfect Attendance**: fill all twelve Moonwatch Dam duty log entries. Reward `$500,000`
+- **Breaker Down**: defeat **Captain Breaker**. Reward `$150,000`
+- **Moonfall**: flatten three enemies in a single prop-moon roll. Reward `$250,000`
+- **No Tracks in the Snow**: open the Director's Safe without leaving ash footprints. Reward `$250,000`
+- **Back to the Wild**: let freed beasts defeat three Poachers. Reward `$250,000`
+- **Not a Penny**: defeat the **Racketeer** without paying protection money. Reward `$150,000`
+- **Untouched**: take the Treasure Case loot without tripping a museum wire (small cases excluded). Reward `$250,000`
+- **Facing the Moon**: defeat **Wangshu** beneath the open observatory dome at night. Reward `$250,000`
+
+::: tip
+Wearing **Ash Treads** lets you cross the ash yard cleanly for No Tracks in the Snow; without them, hug ash-free eaves and stone walkways to reach the old control room.
+:::
 
 <div class="brs-gallery">
 
@@ -206,22 +222,6 @@ All ten extractions and hold timers:
 
 </div>
 
-
-## Achievements (9)
-
-- **Count Heads First**: hand the **Uncut Final Reel** to **Auntie Bell**. Reward `$150,000`
-- **Perfect Attendance**: fill all twelve Moonwatch Dam duty log entries. Reward `$500,000`
-- **Breaker Down**: defeat **Captain Breaker**. Reward `$150,000`
-- **Moonfall**: flatten three enemies in a single prop-moon roll. Reward `$250,000`
-- **No Tracks in the Snow**: open the Director's Safe without leaving ash footprints. Reward `$250,000`
-- **Back to the Wild**: let freed beasts defeat three Poachers. Reward `$250,000`
-- **Not a Penny**: defeat the **Racketeer** without paying protection money. Reward `$150,000`
-- **Untouched**: take the Treasure Case loot without tripping a museum wire (small cases excluded). Reward `$250,000`
-- **Facing the Moon**: defeat **Wangshu** beneath the open observatory dome at night. Reward `$250,000`
-
-::: tip
-Wearing **Ash Treads** lets you cross the ash yard cleanly for No Tracks in the Snow; without them, hug ash-free eaves and stone walkways to reach the old control room.
-:::
 
 ## After the Storm Surge
 

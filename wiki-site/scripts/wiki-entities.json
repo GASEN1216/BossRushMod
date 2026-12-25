@@ -8,8 +8,15 @@
     { "icon": "it-zhurong-flamethrower", "src": "Items/zhurong_flamethrower.png", "for": "/equipment/zhurong-flamethrower" },
     { "icon": "it-deagle-spin-module", "src": "Items/deagle_spin_module.png", "for": "/equipment/deagle-spin-module" },
     { "icon": "it-moonfold", "src": "Items/zheyue.png", "for": "/equipment/moonfold" },
+    { "icon": "it-moonwatcher", "src": "Items/bestiary_item_moonwatcher.png", "for": "/equipment/storm-arms" },
+    { "icon": "it-moonsquall-helm", "src": "Items/bestiary_item_moonsquall_helm.png", "for": "/equipment/moonsquall-set" },
     { "icon": "it-empty-magazine-mine", "src": "Items/empty_magazine_mine_icon.png", "for": "/equipment/empty-magazine-mine" },
-    { "icon": "it-residual-sun-shield", "src": "Items/residual_sun_shield_icon.png", "for": "/equipment/residual-sun-shield" }
+    { "icon": "it-residual-sun-shield", "src": "Items/residual_sun_shield_icon.png", "for": "/equipment/residual-sun-shield" },
+    { "icon": "it-silence-bell", "src": "Items/collectible_sky_bronze_windbell.png", "for": "/equipment/silence-bell" },
+    { "icon": "it-crowncap-worm", "src": "Items/bestiary_item_crowncap_worm.png", "for": "/easter-eggs/crownworm" },
+    { "icon": "it-bestiary-banner", "src": "Items/bestiary_banner_fm_herd_wolf.png", "for": "/systems/bestiary" },
+    { "icon": "it-bestiary-lure", "src": "Items/bestiary_item_lure.png", "for": "/systems/bestiary-consumables" },
+    { "icon": "it-storm-crystal", "src": "Items/bestiary_item_storm_crystal.png", "for": "/systems/storm-surge" }
   ],
   "entities": [
     { "kind": "item", "zh": "BossRush 船票", "en": "BossRush Ticket", "page": "/items/key-items", "icon": "it-bossrush-ticket", "src": "Items/bossrush_ticket.png" },
