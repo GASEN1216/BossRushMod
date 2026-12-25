@@ -584,8 +584,8 @@ namespace BossRush
                 "Something went wrong with this match; restarting it from the same brief");
             Add(map, "Recovery_SameMatchRestart", "同场重开，不判负",
                 "Restarting the same match; this is not a loss");
-            Add(map, "Recovery_ManualIntervention", "需要人工介入，当前只读",
-                "Manual intervention required; read-only for now");
+            Add(map, "Recovery_ManualIntervention", "账目对不上了，先只许看不许动",
+                "Books don't balance—look-only until someone clears the ledger");
             Add(map, "Recovery_Suspended", "已挂起，环境恢复后可从同一场继续",
                 "Suspended; you can resume the same match once the environment recovers");
             Add(map, "Recovery_SnapshotUnusable", "战场没能保存住，只能从开场重打这一场",
@@ -616,12 +616,12 @@ namespace BossRush
             // 旧模式入口被拒时的两句文案：扫描失败与真实风险是两回事，
             // 用同一句会把「读档出错」说成「你有笔押品没结算」。
             Add(map, "LegacyBlocked_Scan",
-                "黑市鸭王杯的资产风险扫描未能完成（读档异常），正在重试；稍后再试其他模式。",
-                "The Black Market Duck Cup asset risk scan could not complete (save read error); retrying. "
-                + "Try other modes again shortly.");
+                "账房还在核对黑市鸭王杯的旧账（刚才读档打了个嗝），马上再试；稍后再开其他场子。",
+                "The Black Market Duck Cup bookkeeper is still checking old slips (a save hiccup). "
+                + "Give the other modes a moment.");
             Add(map, "LegacyBlocked_ActiveJournal",
-                "黑市鸭王杯仍有未结算的真实资产事务，暂时无法开始其他模式。",
-                "The Black Market Duck Cup has unsettled real-asset transactions; other modes are blocked.");
+                "黑市鸭王杯还有笔压着的押品没结清，先回去结账，再开别的场子。",
+                "The Black Market Duck Cup still has an unsettled stake on the books. Settle up before starting other modes.");
 
             // 恢复面板会按 ModeHLifecycle / ModeHStakePhase 的枚举名拼 key，
             // 因此**所有**枚举值都要有对应条目，缺一个就会在面板上显示 raw key。
@@ -632,8 +632,8 @@ namespace BossRush
             Add(map, "State_ProductionCertifying", "擂台准备中", "Getting the ring ready");
             Add(map, "State_ErrorRecoveryPending", "等着处理上次的问题", "Waiting to sort out the last problem");
             Add(map, "State_StakePrepared", "押品已锁盘", "Stake locked in escrow");
-            Add(map, "StakePhase_Unknown", "押品阶段未知", "Stake phase unknown");
-            Add(map, "StakePhase_None", "无押品事务", "No stake transaction");
+            Add(map, "StakePhase_Unknown", "账本页脚糊了", "Ledger line unreadable");
+            Add(map, "StakePhase_None", "账面干净，无押品", "Clean books—no stake");
 
             Add(map, "EntryInteract", "黑市鸭王杯", "Black Market Duck Cup");
 
@@ -641,10 +641,10 @@ namespace BossRush
             // 因此这里的后缀必须与 ModeHAvailability 的 Reason* 常量字面量一一对应。
             Add(map, "Unavailable_Generic", "当前无法进入本模式", "The mode cannot be entered now");
             Add(map, "Unavailable_modeh_disabled", "本模式未启用", "The mode is disabled");
-            Add(map, "Unavailable_modeh_risk_scan_pending", "押品风险扫描未完成",
-                "Stake risk scan has not finished");
-            Add(map, "Unavailable_modeh_external_asset_risk", "存在未终结的押品事务",
-                "An unfinished stake transaction is present");
+            Add(map, "Unavailable_modeh_risk_scan_pending", "账房还在清点押品旧账",
+                "Bookkeeper is still tallying old stakes");
+            Add(map, "Unavailable_modeh_external_asset_risk", "还有笔押品账没结清",
+                "An open stake still sits on the ledger");
             Add(map, "Unavailable_modeh_recovery_only", "上一赛季仍有未结事项待处理",
                 "A previous season still needs wrap-up");
             Add(map, "Unavailable_modeh_content_not_ready", "内容未就绪", "Content not ready");
@@ -775,18 +775,18 @@ namespace BossRush
                 "暂时无法锁盘，请稍后再试",
                 "Cannot lock in right now; try again shortly");
 
-            Add(map, "StakePhase_Prepared", "已冻结计划", "Plan frozen");
-            Add(map, "StakePhase_EscrowSnapshotDurable", "押品已记账", "Stake recorded");
-            Add(map, "StakePhase_EscrowRemovedDurable", "押品已离开仓库", "Stake taken out of storage");
-            Add(map, "StakePhase_MatchLocked", "比赛已锁定", "Match locked");
-            Add(map, "StakePhase_ResultCommitted", "结果已提交", "Result committed");
-            Add(map, "StakePhase_SettlementPending", "结算未完成", "Settlement pending");
-            Add(map, "StakePhase_Terminal", "已结算", "Settled");
-            Add(map, "StakePhase_CancelledTerminal", "已取消（未动仓库）",
+            Add(map, "StakePhase_Prepared", "押单已拟好", "Slip drafted");
+            Add(map, "StakePhase_EscrowSnapshotDurable", "押品已记上黑账", "Stake inked in the ledger");
+            Add(map, "StakePhase_EscrowRemovedDurable", "押品已过柜提走", "Stake pulled from storage");
+            Add(map, "StakePhase_MatchLocked", "盘口已封", "Book closed");
+            Add(map, "StakePhase_ResultCommitted", "输赢已落笔", "Result inked");
+            Add(map, "StakePhase_SettlementPending", "尾账还没结清", "Payout still pending");
+            Add(map, "StakePhase_Terminal", "两清", "Settled");
+            Add(map, "StakePhase_CancelledTerminal", "撤单（仓库原封未动）",
                 "Cancelled (storage untouched)");
-            Add(map, "StakePhase_AbortReturnCommitted", "退还已提交", "Refund committed");
-            Add(map, "StakePhase_RefundedTerminal", "已完整退还", "Fully refunded");
-            Add(map, "StakePhase_ManualIntervention", "需要人工介入", "Manual intervention");
+            Add(map, "StakePhase_AbortReturnCommitted", "退货已批", "Refund logged");
+            Add(map, "StakePhase_RefundedTerminal", "全数退清", "Fully refunded");
+            Add(map, "StakePhase_ManualIntervention", "死账待查", "Frozen ledger—needs a hand");
         }
 
         #endregion

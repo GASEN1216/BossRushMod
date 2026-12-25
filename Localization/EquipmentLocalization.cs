@@ -87,7 +87,7 @@ namespace BossRush
         private static readonly string DragonBreathNameEN = "Dragon's Breath";
         
         // 龙息武器描述
-        private static readonly string DragonBreathDescCN = "J-Lab拿赤龙残骸改的MCX。扣一次扳机你就懂了：\"生存\"和\"撤离\"之外还有第三个选项，把路烤出来。\n<color=#FF7043>【龙焰灼烧】</color>命中有 50% 概率施加灼烧：每层每秒 0.1% 最大生命 + 1 点火焰伤害，最多 10 层，持续 10 秒。";
+        private static readonly string DragonBreathDescCN = "J-Lab拿赤龙残骸改的MCX。扣一次扳机你就懂了：「生存」和「撤离」之外还有第三个选项，把路烤出来。\n<color=#FF7043>【龙焰灼烧】</color>命中有 50% 概率施加灼烧：每层每秒 0.1% 最大生命 + 1 点火焰伤害，最多 10 层，持续 10 秒。";
         private static readonly string DragonBreathDescEN = "J-Lab bolted crimson dragon remains onto an MCX. Pull the trigger once and you'll get it: besides 'survive' and 'extract', there's a third option. Burn your way out.\n<color=#FF7043>[Dragon Burn]</color> Hits have a 50% chance to burn: 0.1% max HP + 1 fire damage per stack per second, up to 10 stacks, 10s.";
         
         #endregion
@@ -602,14 +602,14 @@ namespace BossRush
         // 霜冠（冰霜头盔）
         private static readonly string FrostHelmNameCN = "霜冠";
         private static readonly string FrostHelmNameEN = "Frost Crown";
-        private static readonly string FrostHelmDescCN = "冠沿结着白霜，隔着手套也冷。\n<color=#87CEEB>【寒冰之护】穿齐 2 件</color>\n<color=#AADDFF>冰抗 +50%，受到的冰伤有一半转成治疗。\n命中时追加冰伤，可能冻住目标；被近身打中时，可能把攻击者冻住。</color>\n<color=#BBBBBB>来源：??? Boss / 叮当的小店（好感 6）</color>";
-        private static readonly string FrostHelmDescEN = "Frost rims the crown. Cold even through gloves.\n<color=#87CEEB>[Frost Ward] Requires 2 pieces</color>\n<color=#AADDFF>Ice Resist +50%; half the ice damage you take heals you.\nYour hits add ice damage and may freeze the target. Close-range attackers who hit you may get frozen.</color>\n<color=#BBBBBB>Source: ??? boss / Dingdang's Shop (affinity 6)</color>";
+        private static readonly string FrostHelmDescCN = "冠沿结着白霜，隔着手套也冷。\n<color=#87CEEB>【寒冰之护】穿齐 2 件</color>\n<color=#AADDFF>冰抗 +50%，受到的冰伤有一半转成治疗。\n命中时追加冰伤，可能冻住目标；被近身打中时，可能把攻击者冻住。</color>\n<color=#BBBBBB>来源：「???」首领掉落 / 叮当的小店（好感 6）</color>";
+        private static readonly string FrostHelmDescEN = "Frost rims the crown. Cold even through gloves.\n<color=#87CEEB>[Frost Ward] Requires 2 pieces</color>\n<color=#AADDFF>Ice Resist +50%; half the ice damage you take heals you.\nYour hits add ice damage and may freeze the target. Close-range attackers who hit you may get frozen.</color>\n<color=#BBBBBB>Source: \"???\" boss drop / Dingdang's Shop (affinity 6)</color>";
 
         // 寒冰铠甲
         private static readonly string FrostArmorNameCN = "寒冰铠甲";
         private static readonly string FrostArmorNameEN = "Ice Armor";
-        private static readonly string FrostArmorDescCN = "铠甲内侧凝着冰，走动时簌簌作响。\n<color=#87CEEB>【寒冰之护】穿齐 2 件</color>\n<color=#AADDFF>冰抗 +50%，受到的冰伤有一半转成治疗。\n命中时追加冰伤，可能冻住目标；被近身打中时，可能把攻击者冻住。</color>\n<color=#BBBBBB>来源：??? Boss / 叮当的小店（好感 6）</color>";
-        private static readonly string FrostArmorDescEN = "Ice lines the armor, crackling with each step.\n<color=#87CEEB>[Frost Ward] Requires 2 pieces</color>\n<color=#AADDFF>Ice Resist +50%; half the ice damage you take heals you.\nYour hits add ice damage and may freeze the target. Close-range attackers who hit you may get frozen.</color>\n<color=#BBBBBB>Source: ??? boss / Dingdang's Shop (affinity 6)</color>";
+        private static readonly string FrostArmorDescCN = "铠甲内侧凝着冰，走动时簌簌作响。\n<color=#87CEEB>【寒冰之护】穿齐 2 件</color>\n<color=#AADDFF>冰抗 +50%，受到的冰伤有一半转成治疗。\n命中时追加冰伤，可能冻住目标；被近身打中时，可能把攻击者冻住。</color>\n<color=#BBBBBB>来源：「???」首领掉落 / 叮当的小店（好感 6）</color>";
+        private static readonly string FrostArmorDescEN = "Ice lines the armor, crackling with each step.\n<color=#87CEEB>[Frost Ward] Requires 2 pieces</color>\n<color=#AADDFF>Ice Resist +50%; half the ice damage you take heals you.\nYour hits add ice damage and may freeze the target. Close-range attackers who hit you may get frozen.</color>\n<color=#BBBBBB>Source: \"???\" boss drop / Dingdang's Shop (affinity 6)</color>";
 
         // 冰冻 Buff
         private static readonly string FrostBuffNameCN = "冰冻";

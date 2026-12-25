@@ -41,6 +41,9 @@ namespace BossRush
 
         /// <summary>可选外部叙事挂钩（岚潮余响回应）；由 StormStoryRuntimeModule 绑定并在销毁时清零。</summary>
         internal static Func<string[]> ExtraStormLine;
+        /// <summary>可选外部叙事挂钩（望月川支线呼应）；由 MoonwatchRuntimeModule 绑定并在销毁时清零。</summary>
+        internal static Func<string[]> ExtraMoonwatchLine;
+        private bool moonwatchEchoed;
 
         internal bool IsPresent { get { return owned != null && actor != null && owned.gameObject.activeInHierarchy; } }
         internal bool IsTalking { get { return conversation != null; } }
@@ -228,6 +231,15 @@ namespace BossRush
             {
                 string[] stormLine = ExtraStormLine();
                 if (stormLine != null) await request.Show(new[] { stormLine }, "_Storm");
+            }
+            if (!canHandIn && !moonwatchEchoed && ExtraMoonwatchLine != null)
+            {
+                string[] moonwatchLine = ExtraMoonwatchLine();
+                if (moonwatchLine != null)
+                {
+                    moonwatchEchoed = true;
+                    await request.Show(new[] { moonwatchLine }, "_Moonwatch");
+                }
             }
             if (!canHandIn || !await request.Choose(LastShiftText.YuXiangHandInChoices, "_HandInChoice")) return;
             if (LastShiftStory.TryHandIn(request.Player)) await request.Ending();

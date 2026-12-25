@@ -126,4 +126,6 @@ namespace BossRush {
  static class NpcQuestRuntimeModule {internal static int Reported;internal static CharacterMainControl Source;internal static void OnBossDead(Health target,DamageInfo info,NpcQuestBoss boss){Reported++;Source=info.fromCharacter;}}
  static class BossRushAchievementManager {internal static HashSet<string> Unlocked=new HashSet<string>();internal static void Initialize(){}internal static bool TryUnlock(string id){return Unlocked.Add(id);}}
  static class CodexPortraitCache { internal static CharacterRandomPreset FindPreset(string nameKey) { var presets = ObjectCache.GetCharacterPresets(); if (presets == null || string.IsNullOrEmpty(nameKey)) return null; foreach (var p in presets) if (p != null && p.nameKey == nameKey) return p; return null; } }
+ static class ModeHRuntimeGates { internal static bool IsModeHRunOwnerActive { get { return ModBehaviour.ModeHRunning; } } }
+ static class BossSignatureTell { internal static void Say(CharacterMainControl who, string line) {} }
 }

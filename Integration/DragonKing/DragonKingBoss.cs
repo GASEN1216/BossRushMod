@@ -478,6 +478,10 @@ namespace BossRush
                 
                 DevLog("[DragonKing] 龙王Boss生成完成");
                 ShowMessage(L10n.DragonKingAppeared);
+                if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+                {
+                    BossSignatureTell.Say(character, L10n.T("哪来的尘埃，敢挡本皇？", "What dust dares bar my sky?"));
+                }
 
                 // 播放龙王BGM
                 if (mapSpawn == null) BossRushAudioManager.Instance.PlayDragonKingBGM();
@@ -685,6 +689,10 @@ namespace BossRush
             NpcQuestRuntimeModule.OnBossDead(deadKing.Health, abilities?.DescendantKillingBlow ?? damageInfo, NpcQuestBoss.DragonLord);
             DevLog("[DragonKing] 龙王被击败");
             ShowMessage(L10n.DragonKingDefeated);
+            if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+            {
+                BossSignatureTell.Say(deadKing, L10n.T("云散了……火，不灭。", "Clouds part... embers stay."));
+            }
 
             // 重置BGM播放状态
             BossRushAudioManager.Instance?.ResetDragonKingBGMState();

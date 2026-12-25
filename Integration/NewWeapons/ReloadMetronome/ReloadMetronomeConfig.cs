@@ -9,8 +9,8 @@ namespace BossRush
         internal const string BaseName = "ReloadMetronome";
         internal const string NameCN = "钟守节拍器";
         internal const string NameEN = "Bell Keeper's Metronome";
-        internal const string DescriptionCN = "铜牌上刻着：装填有时，开火有节。\n<color=#FFB25B>【合拍装填】</color>装备在图腾槽，整匣换弹时准星下方出现节拍条。白色指针进入金色窗口时，再按一次换弹键，直接完成换弹，正常消耗背包弹药。\n<color=#FFF1CE>【一拍定音】</color>每轮只有一次机会；按早、按晚或不按都按原速度完成，不额外惩罚。逐发装填及短于 0.75 秒的换弹不触发。切枪、卸下图腾、倒下或离开区域取消本轮机会。\n<color=#BBBBBB>来源：急速团长随身旧物；深交后亦可在无声钟守的旧物匣中以 20 枚随身贝壳换得。婚后基地同样可买，基地也能练习。</color>";
-        internal const string DescriptionEN = "The brass plate reads: A time to reload, a beat to fire.\n<color=#FFB25B>[On Beat]</color> Equip in a totem slot. A timing bar appears below the crosshair during magazine reloads. Press your reload button again while the white marker is inside the gold window to finish early, using ammo from your inventory as normal.\n<color=#FFF1CE>[One Chance]</color> One attempt per reload. Early, late or skipped attempts complete at normal speed without extra penalties. Single-round reloads and reloads shorter than 0.75s are excluded. Switching weapons, unequipping, falling in combat or leaving the area cancel the attempt.\n<color=#BBBBBB>Source: carried by Speedy; or the Silent Bell Keeper's shop once you are close enough, for 20 seashells from your backpack. Available at home after marriage; works in the base for practice.</color>";
+        internal const string DescriptionCN = "铜牌上刻着：装填有时，开火有节。\n<color=#FFB25B>【合拍装填】</color>整匣换弹（满 0.75 秒）时准星下出现节拍条，白针进金窗再按换弹直接装满。每轮一次，按歪按原速，不罚。\n<color=#BBBBBB>来源：急速团长旧物；或天空岛无声钟守好感 5 级以 20 枚随身贝壳换得（基地可练）。</color>";
+        internal const string DescriptionEN = "The brass plate reads: A time to reload, a beat to fire.\n<color=#FFB25B>[On Beat]</color> Magazine reloads (0.75s+) show a bar below the crosshair; tap reload inside the gold window to finish early. One try per reload, zero penalty for missing.\n<color=#BBBBBB>Source: carried by Speedy, or Silent Bell Keeper at affinity Lv.5 for 20 seashells (works in base).</color>";
 
         // 固定在约六成处，窗口按秒限宽；长装填不能随时按，短装填也保留反应余地。
         internal const float MinimumReloadSeconds = 0.75f;

@@ -648,13 +648,17 @@ namespace BossRush
             // 岚潮外溢后，阿稳偶尔说一句百兽志见闻（只读存档；没有就照常随机）。
             string news = BestiaryNews.TryNpcLine(BestiaryNews.CourierNpcId);
             if (!string.IsNullOrEmpty(news)) return news;
+            // 轻量进度传闻：按已解锁的区域偶尔插一句跑腿见闻。
+            string rumor = TryProgressRumor();
+            if (!string.IsNullOrEmpty(rumor)) return rumor;
 
             try
             {
                 int dialogueCount = LocalizationInjector.GetCourierDialogueCount();
                 if (dialogueCount > 0)
                 {
-                    int index = UnityEngine.Random.Range(0, dialogueCount);
+                    int index = DialogueLinePicker.PickIndex("courier_random", dialogueCount);
+                    if (index < 0) index = 0;
                     string key = "BossRush_CourierDialogue_" + index;
                     string localized = LocalizationHelper.GetLocalizedText(key);
                     if (!string.IsNullOrEmpty(localized) && localized != key)
@@ -670,6 +674,45 @@ namespace BossRush
 
             // 回退：保证在本地化注入异常时依然有可显示内容
             return L10n.T("补给到了。可乐给我留一瓶，要有糖的。", "Supplies are here. Save me a cola. With sugar.");
+        }
+
+        private static string TryProgressRumor()
+        {
+            if (UnityEngine.Random.value >= 0.25f) return null;
+            try
+            {
+                var pool = new System.Collections.Generic.List<string>(4);
+                if (TidegateStory.RouteUnlocked)
+                {
+                    pool.Add(L10n.T(
+                        "地堡下水道东头那条筏子道我绕过两回，咸泥味儿冲得包裹都发潮。",
+                        "Swung by that raft line past the east sewer twice—brackish mud nearly dampened my parcels."));
+                }
+                if (LastShiftStory.Journal)
+                {
+                    pool.Add(L10n.T(
+                        "末班编组站的钢印都归位了？听说夜里站台那盏灯终于不闪了。",
+                        "Heard the station stamp's back where it belongs—even the platform lamp stopped flickering."));
+                }
+                if (MoonwatchEntry.Unlocked)
+                {
+                    pool.Add(L10n.T(
+                        "去望月川那班车最近挤得慌，钟姨连我送货的大箱子都得量两遍。",
+                        "Bus line to Moonwatch Vale's packed lately—Auntie Bell measures my crates twice before boarding."));
+                }
+                if (StormSurgeState.FlippedNow)
+                {
+                    pool.Add(L10n.T(
+                        "云层一压下来，我的加急单全得加双层油布，运费都不够买布的。",
+                        "Since those clouds dropped low, every rush crate needs double tarps—hardly covers the cost."));
+                }
+                if (pool.Count == 0) return null;
+                return DialogueLinePicker.Pick("courier:progress_rumor", pool);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         /// <summary>

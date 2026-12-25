@@ -32,6 +32,7 @@ namespace BossRush
             if (Visits == null) Visits = new MoonwatchVisits();
             ModRaidSceneBridge.Register(MoonwatchRaidScene.Identity);
             ModMapTravelRuntimeModule.RegisterDeparture(MoonwatchRaidScene.SceneId, report => MoonwatchSession.Enter(owner, report, PrepareRaidLighting));
+            LastShiftYuXiang.ExtraMoonwatchLine = TryYuXiangMoonwatchEcho;
             if (!subscribed)
             {
                 SceneLoader.onStartedLoadingScene += OnStartedLoading;
@@ -341,8 +342,14 @@ namespace BossRush
             stop = null;
         }
 
+        private static string[] TryYuXiangMoonwatchEcho()
+        {
+            return MoonwatchEntry.Unlocked ? LastShiftText.YuXiangMoonwatchEcho : null;
+        }
+
         public override void OnDestroy()
         {
+            LastShiftYuXiang.ExtraMoonwatchLine = null;
             ModMapTravelRuntimeModule.UnregisterDeparture(MoonwatchRaidScene.SceneId);
             if (subscribed)
             {

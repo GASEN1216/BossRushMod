@@ -60,7 +60,9 @@
       ],
       "canWander": true,
       "wanderRadius": 6.0,
-      "scenes": ["Base_SceneV2"],
+      "scenes": [
+        "Base_SceneV2"
+      ],
       "permanent": {
         "displayNameCn": "小满",
         "displayNameEn": "Xiao Man",
@@ -70,11 +72,26 @@
             "titleCn": "小满的故事（一）",
             "titleEn": "Xiao Man's Story (I)",
             "lines": [
-              { "cn": "你坐。水刚开，我给你倒一杯。", "en": "Sit. The water just boiled. I'll pour you a cup." },
-              { "cn": "我刚来的时候，这屋子只剩四面墙。", "en": "When I first got here, this place was just four walls." },
-              { "cn": "砖是我一块一块垫平的，哪块松我都记着。", "en": "I leveled the bricks one by one. I remember every loose one." },
-              { "cn": "屋子收拾好了，才有人愿意进来坐。", "en": "Once a place is tidy, people want to come in and sit." },
-              { "cn": "你是头一个坐下的。", "en": "You were the first one who sat down." }
+              {
+                "cn": "你坐。水刚开，我给你倒一杯。",
+                "en": "Sit. The water just boiled. I'll pour you a cup."
+              },
+              {
+                "cn": "我刚来的时候，这屋子只剩四面墙。",
+                "en": "When I first got here, this place was just four walls."
+              },
+              {
+                "cn": "砖是我一块一块垫平的，哪块松我都记着。",
+                "en": "I leveled the bricks one by one. I remember every loose one."
+              },
+              {
+                "cn": "屋子收拾好了，才有人愿意进来坐。",
+                "en": "Once a place is tidy, people want to come in and sit."
+              },
+              {
+                "cn": "你是头一个坐下的。",
+                "en": "You were the first one who sat down."
+              }
             ]
           },
           {
@@ -82,11 +99,26 @@
             "titleCn": "小满的故事（二）",
             "titleEn": "Xiao Man's Story (II)",
             "lines": [
-              { "cn": "你出门那几天，我把门口的鞋架修好了。", "en": "While you were out, I fixed the shoe rack by the door." },
-              { "cn": "修完才发现，上面就只放你一双。", "en": "Then I noticed it only ever holds your boots." },
-              { "cn": "我以前有个弟弟，也爱往外跑。", "en": "I had a little brother once. He was always running off too." },
-              { "cn": "有一回他出了门，就再没回来。", "en": "One day he went out and never came back." },
-              { "cn": "所以你每回进门，我都要多看一眼。", "en": "That's why I always look twice when you come through the door." }
+              {
+                "cn": "你出门那几天，我把门口的鞋架修好了。",
+                "en": "While you were out, I fixed the shoe rack by the door."
+              },
+              {
+                "cn": "修完才发现，上面就只放你一双。",
+                "en": "Then I noticed it only ever holds your boots."
+              },
+              {
+                "cn": "我以前有个弟弟，也爱往外跑。",
+                "en": "I had a little brother once. He was always running off too."
+              },
+              {
+                "cn": "有一回他出了门，就再没回来。",
+                "en": "One day he went out and never came back."
+              },
+              {
+                "cn": "所以你每回进门，我都要多看一眼。",
+                "en": "That's why I always look twice when you come through the door."
+              }
             ]
           },
           {
@@ -94,11 +126,26 @@
             "titleCn": "小满的故事（三）",
             "titleEn": "Xiao Man's Story (III)",
             "lines": [
-              { "cn": "今天别急着走，陪我把这锅汤看着。", "en": "Don't rush off today. Help me keep an eye on this soup." },
-              { "cn": "我数过了，你出去那么多趟，每趟都回来了。", "en": "I've counted. All those trips, and you came back every time." },
-              { "cn": "以前我数日子，是因为怕。", "en": "I used to count the days because I was scared." },
-              { "cn": "现在数，是因为盼着。", "en": "Now I count because I'm looking forward to it." },
-              { "cn": "汤好了。头一碗给你。", "en": "Soup's ready. First bowl is yours." }
+              {
+                "cn": "今天别急着走，陪我把这锅汤看着。",
+                "en": "Don't rush off today. Help me keep an eye on this soup."
+              },
+              {
+                "cn": "我数过了，你出去那么多趟，每趟都回来了。",
+                "en": "I've counted. All those trips, and you came back every time."
+              },
+              {
+                "cn": "以前我数日子，是因为怕。",
+                "en": "I used to count the days because I was scared."
+              },
+              {
+                "cn": "现在数，是因为盼着。",
+                "en": "Now I count because I'm looking forward to it."
+              },
+              {
+                "cn": "汤好了。头一碗给你。",
+                "en": "Soup's ready. First bowl is yours."
+              }
             ]
           },
           {
@@ -106,11 +153,26 @@
             "titleCn": "小满的故事（四）",
             "titleEn": "Xiao Man's Story (IV)",
             "lines": [
-              { "cn": "我把弟弟那件旧外套洗了，叠好收起来了。", "en": "I washed my brother's old coat, folded it, and put it away." },
-              { "cn": "放了这么多年，总算舍得了。", "en": "After all these years, I could finally do it." },
-              { "cn": "不是把他忘了。是我有了新的人要等。", "en": "I haven't forgotten him. I just have someone new to wait for." },
-              { "cn": "炉子上的水，以后我天天给你烧着。", "en": "I'll keep the kettle on for you every day from now on." },
-              { "cn": "你走多远都行，记得回这儿就好。", "en": "Go as far as you like. Just remember to come back here." }
+              {
+                "cn": "我把弟弟那件旧外套洗了，叠好收起来了。",
+                "en": "I washed my brother's old coat, folded it, and put it away."
+              },
+              {
+                "cn": "放了这么多年，总算舍得了。",
+                "en": "After all these years, I could finally do it."
+              },
+              {
+                "cn": "不是把他忘了。是我有了新的人要等。",
+                "en": "I haven't forgotten him. I just have someone new to wait for."
+              },
+              {
+                "cn": "炉子上的水，以后我天天给你烧着。",
+                "en": "I'll keep the kettle on for you every day from now on."
+              },
+              {
+                "cn": "你走多远都行，记得回这儿就好。",
+                "en": "Go as far as you like. Just remember to come back here."
+              }
             ]
           }
         ],
@@ -122,96 +184,318 @@
         "positiveItemTypeIds": [],
         "negativeItemTypeIds": [],
         "positiveBubbles": [
-          { "cn": "诶，这个我正好喜欢！", "en": "Oh, I like this!" },
-          { "cn": "谢谢你，我会好好收着的。", "en": "Thank you. I'll keep it safe." },
-          { "cn": "你怎么知道我想要这个呀？", "en": "How did you know I wanted this?" }
+          {
+            "cn": "诶，这个我正好喜欢！",
+            "en": "Oh, I like this!"
+          },
+          {
+            "cn": "谢谢你，我会好好收着的。",
+            "en": "Thank you. I'll keep it safe."
+          },
+          {
+            "cn": "你怎么知道我想要这个呀？",
+            "en": "How did you know I wanted this?"
+          },
+          {
+            "cn": "这个真好看，谢谢你想着我。",
+            "en": "This is lovely. Thanks for thinking of me."
+          }
         ],
         "negativeBubbles": [
-          { "cn": "……这个我大概用不上。", "en": "I don't think I can use this." },
-          { "cn": "唔，谢谢，不过下次不用麻烦了。", "en": "Thanks. No need to bring this one again." }
+          {
+            "cn": "……这个我大概用不上。",
+            "en": "I don't think I can use this."
+          },
+          {
+            "cn": "唔，谢谢，不过下次不用麻烦了。",
+            "en": "Thanks. No need to bring this one again."
+          },
+          {
+            "cn": "唔……这个不太合我用，先放着吧。",
+            "en": "Mm... not really my thing. I'll just leave it there."
+          }
         ],
         "normalBubbles": [
-          { "cn": "谢谢啦。", "en": "Thanks." },
-          { "cn": "收下了，心意我记着。", "en": "I'll keep it. Thanks for thinking of me." }
+          {
+            "cn": "谢谢啦。",
+            "en": "Thanks."
+          },
+          {
+            "cn": "收下了，心意我记着。",
+            "en": "I'll keep it. Thanks for thinking of me."
+          },
+          {
+            "cn": "谢谢啦，我收好了。",
+            "en": "Thanks! I'll put it away safely."
+          }
         ],
         "dialogues": {
           "greeting": [
             {
               "minLevel": 0,
               "lines": [
-                { "cn": "又是你啊，今天外面还太平吗？", "en": "You again. Quiet out there today?" },
-                { "cn": "在这儿待久了，哪块砖松了我都知道。", "en": "Been here so long I know which bricks are loose." },
-                { "cn": "你回来了就好。", "en": "Glad you're back." },
-                { "cn": "外面风大吗？进来暖一暖。", "en": "Windy out there? Come in and warm up." }
+                {
+                  "cn": "又是你啊，今天外面还太平吗？",
+                  "en": "You again. Quiet out there today?"
+                },
+                {
+                  "cn": "在这儿待久了，哪块砖松了我都知道。",
+                  "en": "Been here so long I know which bricks are loose."
+                },
+                {
+                  "cn": "你回来了就好。",
+                  "en": "Glad you're back."
+                },
+                {
+                  "cn": "外面风大吗？进来暖一暖。",
+                  "en": "Windy out there? Come in and warm up."
+                },
+                {
+                  "cn": "门口台阶第三块有点晃，走的时候踩里边。",
+                  "en": "Third step outside rocks a bit. Tread near the inside."
+                },
+                {
+                  "cn": "我刚晒了两件旧外套，太阳落山前得收进去。",
+                  "en": "Just hung two old coats out. Need to pull them in before sundown."
+                }
               ]
             },
             {
               "minLevel": 5,
               "lines": [
-                { "cn": "回来啦？我一直在这儿等着呢。", "en": "Back already? I've been waiting here." },
-                { "cn": "看到你没事，我这一天就算过好了。", "en": "Seeing you safe makes my day." }
+                {
+                  "cn": "回来啦？我一直在这儿等着呢。",
+                  "en": "Back already? I've been waiting here."
+                },
+                {
+                  "cn": "看到你没事，我这一天就算过好了。",
+                  "en": "Seeing you safe makes my day."
+                },
+                {
+                  "cn": "今天风不呛人，坐在檐下发会儿呆正好。",
+                  "en": "Wind's gentle today. Good weather to sit under the eaves."
+                },
+                {
+                  "cn": "你鞋子又磨出白边了，下回挑双厚底的。",
+                  "en": "Boots scuffed pale again. Grab thicker soles next time."
+                },
+                {
+                  "cn": "留了半杯温水，路过进来歇口气吧。",
+                  "en": "Left half a cup of warm water. Duck in for a breather."
+                }
               ]
             },
             {
               "minLevel": 10,
               "lines": [
-                { "cn": "你走的每一趟我都在数。这趟也数完了。", "en": "I count each trip you take. Another one home." },
-                { "cn": "别的我不图，你平安回来就够了。", "en": "Just come home safe. That's enough for me." }
+                {
+                  "cn": "你走的每一趟我都在数。这趟也数完了。",
+                  "en": "I count each trip you take. Another one home."
+                },
+                {
+                  "cn": "别的我不图，你平安回来就够了。",
+                  "en": "Just come home safe. That's enough for me."
+                },
+                {
+                  "cn": "我把你的茶杯摆在最顺手的那格了。",
+                  "en": "Put your cup on the easiest shelf to reach."
+                },
+                {
+                  "cn": "不赶路的时候，就坐在我对面说说话呗。",
+                  "en": "When you're not rushing off, sit across from me and talk."
+                },
+                {
+                  "cn": "听到院子里那声轻响，不用回头我也知道是你。",
+                  "en": "Hear that little step in the yard and I don't even have to look back."
+                }
               ]
             }
           ],
           "idle": [
-            { "cn": "外面的天色又变了。", "en": "Weather's turning again." },
-            { "cn": "这地方待久了，倒也不觉得闷。", "en": "You get used to this place. I don't mind the quiet." },
-            { "cn": "……嗯？没什么，随便看看。", "en": "Hm? Nothing. Just looking around." },
-            { "cn": "炉子上的水该开了。", "en": "The kettle should be boiling by now." }
+            {
+              "cn": "外面的天色又变了。",
+              "en": "Weather's turning again."
+            },
+            {
+              "cn": "这地方待久了，倒也不觉得闷。",
+              "en": "You get used to this place. I don't mind the quiet."
+            },
+            {
+              "cn": "……嗯？没什么，随便看看。",
+              "en": "Hm? Nothing. Just looking around."
+            },
+            {
+              "cn": "炉子上的水该开了。",
+              "en": "The kettle should be boiling by now."
+            }
           ],
           "afterGift": [
-            { "cn": "这个我收下了，真的谢谢你。", "en": "I'll keep this. Thank you." },
-            { "cn": "你总是这样。", "en": "Always thinking of me." }
+            {
+              "cn": "这个我收下了，真的谢谢你。",
+              "en": "I'll keep this. Thank you."
+            },
+            {
+              "cn": "你总是这样。",
+              "en": "Always thinking of me."
+            }
           ],
           "levelUp": [
-            { "cn": "跟你说话越来越自在了。", "en": "It's getting easier to talk to you." },
-            { "cn": "感觉我们……算是熟起来了吧？", "en": "Feels like we know each other a bit now." }
+            {
+              "cn": "跟你说话越来越自在了。",
+              "en": "It's getting easier to talk to you."
+            },
+            {
+              "cn": "感觉我们……算是熟起来了吧？",
+              "en": "Feels like we know each other a bit now."
+            }
           ],
           "farewell": [
-            { "cn": "路上当心。", "en": "Watch yourself out there." },
-            { "cn": "早点回来。", "en": "Come back soon." }
+            {
+              "cn": "路上当心。",
+              "en": "Watch yourself out there."
+            },
+            {
+              "cn": "早点回来。",
+              "en": "Come back soon."
+            }
           ],
           "alreadyGifted": [
-            { "cn": "今天已经收过你的东西啦，够啦。", "en": "You've given me enough today." }
+            {
+              "cn": "今天已经收过你的东西啦，够啦。",
+              "en": "You've given me enough today."
+            }
           ],
           "alreadyGiftedPositive": [
-            { "cn": "今天你已经送过我了，我可不好意思再要。", "en": "You already brought me a gift. I can't take another." }
+            {
+              "cn": "今天你已经送过我了，我可不好意思再要。",
+              "en": "You already brought me a gift. I can't take another."
+            }
           ],
           "alreadyGiftedNormal": [
-            { "cn": "今天的份已经收过了。", "en": "I already have today's gift." }
+            {
+              "cn": "今天的份已经收过了。",
+              "en": "I already have today's gift."
+            }
           ],
           "alreadyGiftedNegative": [
-            { "cn": "今天……就先这样吧。", "en": "Let's leave it there for today." }
+            {
+              "cn": "今天……就先这样吧。",
+              "en": "Let's leave it there for today."
+            }
           ]
         },
         "marriedDialogues": {
           "dialogue_greeting_married": [
-            { "cn": "回来了？饭在锅里温着呢。", "en": "You're home? Dinner's keeping warm." },
-            { "cn": "今天也辛苦了。", "en": "Long day? Take a rest." }
+            {
+              "cn": "回来了？饭在锅里温着呢。",
+              "en": "You're home? Dinner's keeping warm."
+            },
+            {
+              "cn": "今天也辛苦了。",
+              "en": "Long day? Take a rest."
+            },
+            {
+              "cn": "回来了？灯一直给你留着，怕你黑灯瞎火拌脚。",
+              "en": "Home? Kept the lamp on so you wouldn't trip in the dark."
+            },
+            {
+              "cn": "脸这么凉，外头又刮北风了吧？",
+              "en": "Cheeks are freezing—north wind blowing again?"
+            },
+            {
+              "cn": "我刚数到第三十下，你就进门了。",
+              "en": "Just counted to thirty and you walked through the door."
+            },
+            {
+              "cn": "今天有没有好好喝水？别老跟我打哈哈。",
+              "en": "Did you drink enough water today? Don't laugh it off."
+            },
+            {
+              "cn": "包放凳子上吧，我帮你理理里头的东西。",
+              "en": "Drop the pack on the stool. I'll help straighten it out."
+            },
+            {
+              "cn": "只要你在屋里坐着，我就觉得特别踏实。",
+              "en": "Just having you sit in the room makes everything feel steady."
+            }
           ],
           "dialogue_idle_married": [
-            { "cn": "你一出门，屋里就静得慌。", "en": "House gets way too quiet when you're out." }
+            {
+              "cn": "你一出门，屋里就静得慌。",
+              "en": "House gets way too quiet when you're out."
+            },
+            {
+              "cn": "窗户缝我塞了点棉布，今晚不漏风了。",
+              "en": "Stuffed cotton along the window seam. No draft tonight."
+            },
+            {
+              "cn": "明早想吃点软和的还是干巴的？",
+              "en": "Want something soft or crisp for breakfast tomorrow?"
+            },
+            {
+              "cn": "发什么呆呢，过来晒太阳。",
+              "en": "Spacing out? Come catch the sun."
+            },
+            {
+              "cn": "屋里亮堂多了，比以前一个人住的时候强。",
+              "en": "Brighter in here than when I lived alone."
+            }
           ],
           "dialogue_farewell_married": [
-            { "cn": "去吧，我等你。", "en": "Go on. I'll be waiting." }
+            {
+              "cn": "去吧，我等你。",
+              "en": "Go on. I'll be waiting."
+            },
+            {
+              "cn": "早点回来，我等饭凉了再热可麻烦。",
+              "en": "Come back early—hate having to reheat dinner twice."
+            },
+            {
+              "cn": "路上小心，别逞强。",
+              "en": "Careful out there. Don't push your luck."
+            },
+            {
+              "cn": "记得敲两下门，好让我知道是你。",
+              "en": "Knock twice so I know it's you."
+            }
           ],
           "dialogue_after_gift_married": [
-            { "cn": "都成一家人了还这么客气。", "en": "We're family. You don't have to fuss." }
+            {
+              "cn": "都成一家人了还这么客气。",
+              "en": "We're family. You don't have to fuss."
+            }
           ],
           "gift_positive_married": [
-            { "cn": "你还记得我喜欢这个呀。", "en": "You remembered I like these." }
+            {
+              "cn": "你还记得我喜欢这个呀。",
+              "en": "You remembered I like these."
+            }
           ],
           "gift_normal_married": [
-            { "cn": "收下了，谢谢你。", "en": "I'll keep it. Thank you." }
+            {
+              "cn": "收下了，谢谢你。",
+              "en": "I'll keep it. Thank you."
+            }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "这枚戒指……真是拿给我的吗？",
+            "en": "This ring... is it really for me?"
+          },
+          {
+            "cn": "你平时老往外跑，我还担心你早晚把这儿忘了。",
+            "en": "You're always running off out there—I worried you'd forget this place."
+          },
+          {
+            "cn": "既然你都开口了，往后这盏灯，我替你一直守着。",
+            "en": "Since you asked, I'll keep this lamp lit for you from now on."
+          },
+          {
+            "cn": "嗯，我愿意。走，回家吧。",
+            "en": "Yeah. I do. Come on, let's go home."
+          }
+        ]
       }
     },
     {
@@ -244,11 +528,26 @@
             "titleCn": "晴禾的故事（一）",
             "titleEn": "Qinghe's Story (I)",
             "lines": [
-              { "cn": "来，帮我扶一下这根竹竿。对，就这样。", "en": "Here, hold this bamboo pole for me. Yes, like that." },
-              { "cn": "岛上的土薄，风一刮就跑。", "en": "The soil up here is thin. The wind just blows it away." },
-              { "cn": "我只好一筐一筐往上背，再拿篱笆挡着。", "en": "So I haul it up basket by basket and fence it in." },
-              { "cn": "有人说我傻，种菜哪有打仗要紧。", "en": "Some say I'm silly. Growing greens isn't as important as fighting." },
-              { "cn": "可仗打完了，总得有口热饭吃吧？", "en": "But after the fighting, someone still needs a hot meal, right?" }
+              {
+                "cn": "来，帮我扶一下这根竹竿。对，就这样。",
+                "en": "Here, hold this bamboo pole for me. Yes, like that."
+              },
+              {
+                "cn": "岛上的土薄，风一刮就跑。",
+                "en": "The soil up here is thin. The wind just blows it away."
+              },
+              {
+                "cn": "我只好一筐一筐往上背，再拿篱笆挡着。",
+                "en": "So I haul it up basket by basket and fence it in."
+              },
+              {
+                "cn": "有人说我傻，种菜哪有打仗要紧。",
+                "en": "Some say I'm silly. Growing greens isn't as important as fighting."
+              },
+              {
+                "cn": "可仗打完了，总得有口热饭吃吧？",
+                "en": "But after the fighting, someone still needs a hot meal, right?"
+              }
             ]
           },
           {
@@ -256,11 +555,26 @@
             "titleCn": "晴禾的故事（二）",
             "titleEn": "Qinghe's Story (II)",
             "lines": [
-              { "cn": "这顶草帽，是我娘编的。", "en": "My mother wove this straw hat." },
-              { "cn": "风灾那年，家里的田一夜就没了。", "en": "The year of the storm, our fields were gone overnight." },
-              { "cn": "我就抱着这顶帽子，跟着船到了岛上。", "en": "I held on to this hat and followed the boats up here." },
-              { "cn": "所以风一大，我追它追得比谁都急。", "en": "That's why I chase it harder than anyone when the wind picks up." },
-              { "cn": "……这事我没跟别人说过。你替我记着，好不好？", "en": "...I've never told anyone that. Keep it for me, will you?" }
+              {
+                "cn": "这顶草帽，是我娘编的。",
+                "en": "My mother wove this straw hat."
+              },
+              {
+                "cn": "风灾那年，家里的田一夜就没了。",
+                "en": "The year of the storm, our fields were gone overnight."
+              },
+              {
+                "cn": "我就抱着这顶帽子，跟着船到了岛上。",
+                "en": "I held on to this hat and followed the boats up here."
+              },
+              {
+                "cn": "所以风一大，我追它追得比谁都急。",
+                "en": "That's why I chase it harder than anyone when the wind picks up."
+              },
+              {
+                "cn": "……这事我没跟别人说过。你替我记着，好不好？",
+                "en": "...I've never told anyone that. Keep it for me, will you?"
+              }
             ]
           },
           {
@@ -270,10 +584,22 @@
             "rewardTypeId": 500071,
             "rewardCount": 1,
             "lines": [
-              { "cn": "头一茬青穗收了，我做了个便当。", "en": "The first green ears are in, so I made you a lunchbox." },
-              { "cn": "米是自己种的，菜也是。没花一个钱。", "en": "I grew the rice myself, and the greens. Didn't cost a coin." },
-              { "cn": "路上饿了就打开，别省着。", "en": "Open it when you get hungry out there. Don't save it." },
-              { "cn": "吃完把盒子带回来，我再给你装。", "en": "Bring the box back when you're done, and I'll fill it again." }
+              {
+                "cn": "头一茬青穗收了，我做了个便当。",
+                "en": "The first green ears are in, so I made you a lunchbox."
+              },
+              {
+                "cn": "米是自己种的，菜也是。没花一个钱。",
+                "en": "I grew the rice myself, and the greens. Didn't cost a coin."
+              },
+              {
+                "cn": "路上饿了就打开，别省着。",
+                "en": "Open it when you get hungry out there. Don't save it."
+              },
+              {
+                "cn": "吃完把盒子带回来，我再给你装。",
+                "en": "Bring the box back when you're done, and I'll fill it again."
+              }
             ]
           },
           {
@@ -281,11 +607,26 @@
             "titleCn": "晴禾的故事（四）",
             "titleEn": "Qinghe's Story (IV)",
             "lines": [
-              { "cn": "田头那一垄，我空着没种。", "en": "I left the row at the edge of the field empty." },
-              { "cn": "种什么，我想等你来定。", "en": "I wanted you to decide what goes there." },
-              { "cn": "以前我只想着把菜种活。", "en": "I used to only think about keeping the crops alive." },
-              { "cn": "现在会想，明年这时候，你还在不在旁边。", "en": "Now I wonder if you'll still be beside me this time next year." },
-              { "cn": "你在的话，我就多种一点。", "en": "If you are, I'll plant a little more." }
+              {
+                "cn": "田头那一垄，我空着没种。",
+                "en": "I left the row at the edge of the field empty."
+              },
+              {
+                "cn": "种什么，我想等你来定。",
+                "en": "I wanted you to decide what goes there."
+              },
+              {
+                "cn": "以前我只想着把菜种活。",
+                "en": "I used to only think about keeping the crops alive."
+              },
+              {
+                "cn": "现在会想，明年这时候，你还在不在旁边。",
+                "en": "Now I wonder if you'll still be beside me this time next year."
+              },
+              {
+                "cn": "你在的话，我就多种一点。",
+                "en": "If you are, I'll plant a little more."
+              }
             ]
           }
         ],
@@ -297,123 +638,378 @@
         "positiveItemTypeIds": [],
         "negativeItemTypeIds": [],
         "positiveBubbles": [
-          { "cn": "这个好，今晚就下锅。汤里正缺这一味。", "en": "Oh, good. Into the pot tonight. The soup's been missing this." },
-          { "cn": "够煮一大锅了，下一船来的人也有口热的。", "en": "That's a whole potful. The next boat in gets something hot too." }
+          {
+            "cn": "这个好，今晚就下锅。汤里正缺这一味。",
+            "en": "Oh, good. Into the pot tonight. The soup's been missing this."
+          },
+          {
+            "cn": "够煮一大锅了，下一船来的人也有口热的。",
+            "en": "That's a whole potful. The next boat in gets something hot too."
+          },
+          {
+            "cn": "呀，这么新鲜！我这就腾个地方好好存着。",
+            "en": "Oh, how fresh! I'll clear a proper spot for this."
+          },
+          {
+            "cn": "挑得真贴心，今晚咱俩加一道好菜。",
+            "en": "Thoughtful pick. We're adding a good dish tonight."
+          }
         ],
         "negativeBubbles": [
-          { "cn": "心意我领了，这个地里用不上。", "en": "Kind of you, but it's no use in the fields." }
+          {
+            "cn": "心意我领了，这个地里用不上。",
+            "en": "Kind of you, but it's no use in the fields."
+          },
+          {
+            "cn": "哎……这玩意儿放菜篮子里会压坏苗的。",
+            "en": "Ah... that'll bruise the sprouts in my basket."
+          },
+          {
+            "cn": "我不咋用得上这个，下次还是留着自己用吧。",
+            "en": "Not much use for this here. Better keep it for yourself next time."
+          }
         ],
         "normalBubbles": [
-          { "cn": "先搁菜篮里，等我腾出手来。", "en": "Into the basket for now, till my hands are free." }
+          {
+            "cn": "先搁菜篮里，等我腾出手来。",
+            "en": "Into the basket for now, till my hands are free."
+          },
+          {
+            "cn": "谢啦，我先塞围裙兜里，待会儿慢慢看。",
+            "en": "Thanks! Into the apron pocket for now—I'll look proper later."
+          },
+          {
+            "cn": "嗯，收下了。回头洗干净就能用上。",
+            "en": "Got it. Give it a rinse later and it'll come in handy."
+          }
         ],
         "dialogues": {
           "greeting": [
             {
               "minLevel": 0,
               "lines": [
-                { "cn": "鞋底的泥先蹭蹭，别踩着菜苗。", "en": "Wipe your boots. Mind the seedlings." },
-                { "cn": "风一大，我就得追着草帽跑。", "en": "Every strong gust sends me chasing my hat." },
-                { "cn": "种菜急不得，先浇水，再等。", "en": "No rushing a crop. Water it, then wait." }
+                {
+                  "cn": "鞋底的泥先蹭蹭，别踩着菜苗。",
+                  "en": "Wipe your boots. Mind the seedlings."
+                },
+                {
+                  "cn": "风一大，我就得追着草帽跑。",
+                  "en": "Every strong gust sends me chasing my hat."
+                },
+                {
+                  "cn": "种菜急不得，先浇水，再等。",
+                  "en": "No rushing a crop. Water it, then wait."
+                },
+                {
+                  "cn": "早饭吃了没？锅里还闷着点杂粮饭。",
+                  "en": "Had breakfast yet? There's still warm grain in the pot."
+                },
+                {
+                  "cn": "云上的土薄，浇水得勤，偷一天懒苗就打蔫。",
+                  "en": "Soil up here's thin. Miss a watering and the sprouts droop."
+                },
+                {
+                  "cn": "田埂边那几株是我留着明年打籽的，帮我看着点。",
+                  "en": "Those stalks on the ridge are for next year's seed. Mind them."
+                }
               ]
             },
             {
               "minLevel": 5,
               "lines": [
-                { "cn": "回来啦？先坐，我把手上的泥洗掉。", "en": "You're back? Sit down while I wash this mud off." },
-                { "cn": "今天没把菜煮老，你回来得正好。", "en": "The greens aren't overcooked today. Good timing." },
-                { "cn": "帮我尝尝咸淡？这锅可别再放盐了。", "en": "Taste this for me? I think that's enough salt." }
+                {
+                  "cn": "回来啦？先坐，我把手上的泥洗掉。",
+                  "en": "You're back? Sit down while I wash this mud off."
+                },
+                {
+                  "cn": "今天没把菜煮老，你回来得正好。",
+                  "en": "The greens aren't overcooked today. Good timing."
+                },
+                {
+                  "cn": "帮我尝尝咸淡？这锅可别再放盐了。",
+                  "en": "Taste this for me? I think that's enough salt."
+                },
+                {
+                  "cn": "这阵风暖，青穗长得比上旬快了不少。",
+                  "en": "Warm breeze today. The greens are coming up fast."
+                },
+                {
+                  "cn": "袖口又蹭着草汁了？坐着，我那儿有清水。",
+                  "en": "Grass stain on your cuff again? Sit—I've got clean water."
+                },
+                {
+                  "cn": "我留了半根刚拔的甜萝卜，脆得很，拿着路上啃。",
+                  "en": "Saved half a sweet turnip. Crisp one—snack on it on the road."
+                }
               ]
             },
             {
               "minLevel": 10,
               "lines": [
-                { "cn": "听见你的脚步了，和踩田埂一个动静。", "en": "I know those footsteps. Just like you on the field paths." },
-                { "cn": "今天的菜长得好，我想先告诉你。", "en": "The greens came up well today. Wanted to tell you first." },
-                { "cn": "你歇会儿，我也偷个懒。", "en": "Take a break. I'll sneak one in too." }
+                {
+                  "cn": "听见你的脚步了，和踩田埂一个动静。",
+                  "en": "I know those footsteps. Just like you on the field paths."
+                },
+                {
+                  "cn": "今天的菜长得好，我想先告诉你。",
+                  "en": "The greens came up well today. Wanted to tell you first."
+                },
+                {
+                  "cn": "你歇会儿，我也偷个懒。",
+                  "en": "Take a break. I'll sneak one in too."
+                },
+                {
+                  "cn": "你一来，连田里的风车都好像转得轻快些。",
+                  "en": "Even the pinwheel seems to turn lighter when you walk up."
+                },
+                {
+                  "cn": "明年想在南边多翻一垄，等你有空咱俩一起搭篱笆。",
+                  "en": "Thinking of turning one more row on the south side. Help me fence it when you're free?"
+                },
+                {
+                  "cn": "有啥烦心事就坐田头说说，菜苗不会往外传。",
+                  "en": "If something's weighing on you, talk by the beds. Sprouts don't gossip."
+                }
               ]
             }
           ],
           "idle": [
-            { "cn": "这一垄先留种，可别全摘了。", "en": "Leave this row for seed. Don't pick it all." },
-            { "cn": "菜汤得小火煨，火大了准糊底。", "en": "Low heat for the soup, or it will burn." },
-            { "cn": "篱笆又松了一截，明早得补上。", "en": "The fence has come loose again. I'll mend it tomorrow." },
-            { "cn": "菜篮要补个底，不然一路捡菜回来。", "en": "Need to mend this basket, or I'll be picking greens off the path." }
+            {
+              "cn": "这一垄先留种，可别全摘了。",
+              "en": "Leave this row for seed. Don't pick it all."
+            },
+            {
+              "cn": "菜汤得小火煨，火大了准糊底。",
+              "en": "Low heat for the soup, or it will burn."
+            },
+            {
+              "cn": "篱笆又松了一截，明早得补上。",
+              "en": "The fence has come loose again. I'll mend it tomorrow."
+            },
+            {
+              "cn": "菜篮要补个底，不然一路捡菜回来。",
+              "en": "Need to mend this basket, or I'll be picking greens off the path."
+            }
           ],
           "afterGift": [
-            { "cn": "我拿草帽压着了，风刮不走。", "en": "It's under my straw hat. The wind won't get it." }
+            {
+              "cn": "我拿草帽压着了，风刮不走。",
+              "en": "It's under my straw hat. The wind won't get it."
+            }
           ],
           "levelUp": [
-            { "cn": "跟你说话，手上的活儿都做快了。", "en": "Work goes faster with you to talk to." }
+            {
+              "cn": "跟你说话，手上的活儿都做快了。",
+              "en": "Work goes faster with you to talk to."
+            }
           ],
           "farewell": [
-            { "cn": "风要起了，帽子按紧点。", "en": "Wind's coming up. Keep a hand on your hat." }
+            {
+              "cn": "风要起了，帽子按紧点。",
+              "en": "Wind's coming up. Keep a hand on your hat."
+            }
           ],
           "alreadyGifted": [
-            { "cn": "今天的收过啦。再拿，菜篮可装不下了。", "en": "I already took today's. Any more and the basket won't hold it." }
+            {
+              "cn": "今天的收过啦。再拿，菜篮可装不下了。",
+              "en": "I already took today's. Any more and the basket won't hold it."
+            }
           ],
           "alreadyGiftedPositive": [
-            { "cn": "锅里还炖着今天那份呢，够了够了。", "en": "Today's is still simmering in the pot. That's plenty, really." }
+            {
+              "cn": "锅里还炖着今天那份呢，够了够了。",
+              "en": "Today's is still simmering in the pot. That's plenty, really."
+            }
           ],
           "alreadyGiftedNormal": [
-            { "cn": "今天收过啦，给自己留点。", "en": "You gave me something today. Keep some for yourself." }
+            {
+              "cn": "今天收过啦，给自己留点。",
+              "en": "You gave me something today. Keep some for yourself."
+            }
           ],
           "alreadyGiftedNegative": [
-            { "cn": "那件啊……我还没想好搁哪儿，先别送啦。", "en": "That one... I still haven't worked out where to put it. Hold off for now." }
+            {
+              "cn": "那件啊……我还没想好搁哪儿，先别送啦。",
+              "en": "That one... I still haven't worked out where to put it. Hold off for now."
+            }
           ]
         },
         "marriedDialogues": {
           "dialogue_greeting_married": [
-            { "cn": "忙完啦？饿了就歇一会儿，别光顾着赶路。", "en": "Done for now? Rest if you're hungry. Don't spend all day rushing." },
-            { "cn": "鞋又湿了？脱下来，我给你烤烤。", "en": "Wet boots again? Take them off. I'll dry them by the fire." }
+            {
+              "cn": "忙完啦？饿了就歇一会儿，别光顾着赶路。",
+              "en": "Done for now? Rest if you're hungry. Don't spend all day rushing."
+            },
+            {
+              "cn": "鞋又湿了？脱下来，我给你烤烤。",
+              "en": "Wet boots again? Take them off. I'll dry them by the fire."
+            },
+            {
+              "cn": "回来啦？水壶刚烧开，先润润嗓子。",
+              "en": "Back? Kettle just boiled—grab a cup first."
+            },
+            {
+              "cn": "今天风里带点土腥气，怕是要变天，衣裳收进来没？",
+              "en": "Earthy smell on the wind—looks like weather. Did you pull the wash in?"
+            },
+            {
+              "cn": "别急着又往外跑，锅里还温着你爱吃的那碗菜汤。",
+              "en": "Don't rush right back out. Your favorite broth's still warm in the pot."
+            },
+            {
+              "cn": "你看我指甲缝，又全是泥。等我洗干净再拉你手。",
+              "en": "Look at my fingernails—soil again. Let me wash up before I hold your hand."
+            },
+            {
+              "cn": "刚听见篱笆响，我还以为是风，抬头一看果然是你。",
+              "en": "Heard the gate rattle and thought it was wind—looked up, and there you were."
+            },
+            {
+              "cn": "草帽歪了吧？嗯，算了，反正你也只在我面前这样。",
+              "en": "Straw hat crooked? Whatever—you only let it sit like that around me."
+            },
+            {
+              "cn": "外头再冷，一推咱家门总归有口热乎的。",
+              "en": "No matter how cold it gets out there, there's always something hot waiting inside."
+            }
           ],
           "dialogue_idle_married": [
-            { "cn": "明天种点什么？这次听你的。", "en": "What shall we plant tomorrow? Your pick this time." },
-            { "cn": "再忙也得歇歇，陪我说会儿话吧。", "en": "Take a break. Sit and talk with me a while." }
+            {
+              "cn": "明天种点什么？这次听你的。",
+              "en": "What shall we plant tomorrow? Your pick this time."
+            },
+            {
+              "cn": "再忙也得歇歇，陪我说会儿话吧。",
+              "en": "Take a break. Sit and talk with me a while."
+            },
+            {
+              "cn": "这把小锄头柄磨得发亮，比新的还顺手。",
+              "en": "This hoe handle's worn smooth as glass. Better than a new one."
+            },
+            {
+              "cn": "晚点风小了，把窗台上那盆薄荷挪进来些。",
+              "en": "Once the wind eases, bring that mint pot in from the sill."
+            },
+            {
+              "cn": "你笑什么？我脸上沾着锅灰了吗？",
+              "en": "What are you smiling at? Got soot on my cheek?"
+            }
           ],
           "dialogue_farewell_married": [
-            { "cn": "饭给你留着，别赶路赶得忘了吃。", "en": "I'll save you dinner. Don't forget to eat out there." },
-            { "cn": "别太逞强，饭要好好吃，路要慢慢走。", "en": "Don't push yourself too hard. Eat well and take your time." }
+            {
+              "cn": "饭给你留着，别赶路赶得忘了吃。",
+              "en": "I'll save you dinner. Don't forget to eat out there."
+            },
+            {
+              "cn": "别太逞强，饭要好好吃，路要慢慢走。",
+              "en": "Don't push yourself too hard. Eat well and take your time."
+            },
+            {
+              "cn": "外头风硬，领子立起来。路上小心。",
+              "en": "Sharp wind out there. Pop your collar and watch your step."
+            },
+            {
+              "cn": "饭点能赶回来就赶回来，赶不回来也给我捎个信。",
+              "en": "Try to make dinner if you can—and send word if you're running late."
+            }
           ],
           "dialogue_after_gift_married": [
-            { "cn": "又给我带东西？你自己的那份也要留着。", "en": "More gifts? Keep something for yourself too." }
+            {
+              "cn": "又给我带东西？你自己的那份也要留着。",
+              "en": "More gifts? Keep something for yourself too."
+            }
           ],
           "gift_positive_married": [
-            { "cn": "正想买这个呢，你倒先带回来了。", "en": "I was going to buy this. You beat me to it." }
+            {
+              "cn": "正想买这个呢，你倒先带回来了。",
+              "en": "I was going to buy this. You beat me to it."
+            }
           ],
           "gift_normal_married": [
-            { "cn": "我先收好了。你的心意，我记着呢。", "en": "I'll keep it safe. I won't forget this." }
+            {
+              "cn": "我先收好了。你的心意，我记着呢。",
+              "en": "I'll keep it safe. I won't forget this."
+            }
           ],
           "marriage_chapel_required": [
-            { "cn": "先把教堂盖起来吧，庄稼人也认这个礼数。", "en": "Build the chapel first. Even farm folk care about doing things properly." }
+            {
+              "cn": "先把教堂盖起来吧，庄稼人也认这个礼数。",
+              "en": "Build the chapel first. Even farm folk care about doing things properly."
+            }
           ],
           "marriage_divorce": [
-            { "cn": "（晴禾把草帽按低了些。）好，田里的活我自己照看就行。你保重。", "en": "(Qinghe pulls her straw hat down.) Alright. I'll tend the fields myself. Take care of yourself." }
+            {
+              "cn": "（晴禾把草帽按低了些。）好，田里的活我自己照看就行。你保重。",
+              "en": "(Qinghe pulls her straw hat down.) Alright. I'll tend the fields myself. Take care of yourself."
+            }
           ],
           "marriage_bubble_date": [
-            { "cn": "记得清清楚楚呢，{date}那天，风可暖和了。", "en": "I remember {date} clear as day. The breeze was so warm." }
+            {
+              "cn": "记得清清楚楚呢，{date}那天，风可暖和了。",
+              "en": "I remember {date} clear as day. The breeze was so warm."
+            }
           ],
           "marriage_cheat_first": [
-            { "cn": "你把戒指递给旁人的时候，没想过家里灶上还温着汤吗？", "en": "Did you forget there's soup still simmering at home when you handed that ring out?" }
+            {
+              "cn": "你把戒指递给旁人的时候，没想过家里灶上还温着汤吗？",
+              "en": "Did you forget there's soup still simmering at home when you handed that ring out?"
+            }
           ],
           "marriage_cheat_repeat": [
-            { "cn": "……菜园里的事忙得很，我今天不想多说话。", "en": "...There's plenty to do in the garden. I don't feel like talking today." }
+            {
+              "cn": "……菜园里的事忙得很，我今天不想多说话。",
+              "en": "...There's plenty to do in the garden. I don't feel like talking today."
+            }
           ],
           "marriage_follow_refused": [
-            { "cn": "这茬青穗刚抽苔，我得守着浇水，下回再跟你走吧。", "en": "This crop of greenear just sprouted. I need to water them today--maybe next time." }
+            {
+              "cn": "这茬青穗刚抽苔，我得守着浇水，下回再跟你走吧。",
+              "en": "This crop of greenear just sprouted. I need to water them today--maybe next time."
+            }
           ],
           "ring_reject": [
-            { "cn": "这东西太贵重了，咱俩交情还没到这步，快收回去。", "en": "That's far too precious, and we're not quite there yet. Keep it safe." }
+            {
+              "cn": "这东西太贵重了，咱俩交情还没到这步，快收回去。",
+              "en": "That's far too precious, and we're not quite there yet. Keep it safe."
+            }
           ],
           "ring_cheater": [
-            { "cn": "家里有人等着你呢，这戒指别往我手里塞。", "en": "You have someone waiting at home. Don't put this in my hand." }
+            {
+              "cn": "家里有人等着你呢，这戒指别往我手里塞。",
+              "en": "You have someone waiting at home. Don't put this in my hand."
+            }
           ],
           "ring_spouse_repeat": [
-            { "cn": "傻气，手里都戴着你的了，还送第二枚干嘛。", "en": "Silly, I'm already wearing yours. What would I do with a second one?" }
+            {
+              "cn": "傻气，手里都戴着你的了，还送第二枚干嘛。",
+              "en": "Silly, I'm already wearing yours. What would I do with a second one?"
+            }
           ],
           "gift_week_full": [
-            { "cn": "这几日篮子都装满啦，够吃了，留着自己用吧。", "en": "My basket's full enough for this week. Keep the rest for yourself." }
+            {
+              "cn": "这几日篮子都装满啦，够吃了，留着自己用吧。",
+              "en": "My basket's full enough for this week. Keep the rest for yourself."
+            }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "等一下——我先把草帽摘了，手上的泥也还没洗干净呢。",
+            "en": "Wait—let me take off my straw hat first. My hands still have soil on them."
+          },
+          {
+            "cn": "（她擦干净手指接过戒指，指尖轻轻一颤。）真给我戴上呀？",
+            "en": "(She wipes her fingers clean and takes the ring, hands trembling slightly.) Really putting this on me?"
+          },
+          {
+            "cn": "田头空着的那一垄，往后就不只种青穗和蔬菜了。",
+            "en": "That empty row at the edge of the field won't just hold greens anymore."
+          },
+          {
+            "cn": "风再大我也赶不跑的。走，咱回家烧饭去。",
+            "en": "Not even the worst wind could blow me away now. Come on, let's go cook dinner."
+          }
+        ]
       }
     },
     {
@@ -444,11 +1040,26 @@
             "titleCn": "苇白的故事（一）",
             "titleEn": "Weibai's Story (I)",
             "lines": [
-              { "cn": "你听，这串风铃有一只低了半个音。", "en": "Listen. One of these chimes is half a note flat." },
-              { "cn": "别人听不出来，我一听就难受。", "en": "Nobody else can hear it, but it drives me mad." },
-              { "cn": "我打小耳朵就灵，师傅说我天生是修灯的命。", "en": "I've had sharp ears since I was little. My master said I was born to fix lamps." },
-              { "cn": "灯灭了能看见，风铃不对只能听出来。", "en": "You can see when a lamp goes out. A wrong chime you can only hear." },
-              { "cn": "所以两样我都修。你听见哪只不对，就告诉我。", "en": "So I fix both. If you hear one that's off, tell me." }
+              {
+                "cn": "你听，这串风铃有一只低了半个音。",
+                "en": "Listen. One of these chimes is half a note flat."
+              },
+              {
+                "cn": "别人听不出来，我一听就难受。",
+                "en": "Nobody else can hear it, but it drives me mad."
+              },
+              {
+                "cn": "我打小耳朵就灵，师傅说我天生是修灯的命。",
+                "en": "I've had sharp ears since I was little. My master said I was born to fix lamps."
+              },
+              {
+                "cn": "灯灭了能看见，风铃不对只能听出来。",
+                "en": "You can see when a lamp goes out. A wrong chime you can only hear."
+              },
+              {
+                "cn": "所以两样我都修。你听见哪只不对，就告诉我。",
+                "en": "So I fix both. If you hear one that's off, tell me."
+              }
             ]
           },
           {
@@ -456,11 +1067,26 @@
             "titleCn": "苇白的故事（二）",
             "titleEn": "Weibai's Story (II)",
             "lines": [
-              { "cn": "我师傅以前守着岛上所有的灯。", "en": "My master used to look after every lamp on the island." },
-              { "cn": "风灾那晚，他出去点灯，没回来。", "en": "The night of the storm, he went out to light them and never came back." },
-              { "cn": "我在他工具箱里翻到一片铜，上面刻着我的名字。", "en": "I found a brass sheet in his toolbox with my name carved on it." },
-              { "cn": "他早就打算把灯交给我了，只是没来得及说。", "en": "He meant to hand the lamps over to me. He just never got to say it." },
-              { "cn": "所以灯一灭，我比谁都急。", "en": "That's why nobody worries about a dark lamp more than I do." }
+              {
+                "cn": "我师傅以前守着岛上所有的灯。",
+                "en": "My master used to look after every lamp on the island."
+              },
+              {
+                "cn": "风灾那晚，他出去点灯，没回来。",
+                "en": "The night of the storm, he went out to light them and never came back."
+              },
+              {
+                "cn": "我在他工具箱里翻到一片铜，上面刻着我的名字。",
+                "en": "I found a brass sheet in his toolbox with my name carved on it."
+              },
+              {
+                "cn": "他早就打算把灯交给我了，只是没来得及说。",
+                "en": "He meant to hand the lamps over to me. He just never got to say it."
+              },
+              {
+                "cn": "所以灯一灭，我比谁都急。",
+                "en": "That's why nobody worries about a dark lamp more than I do."
+              }
             ]
           },
           {
@@ -468,11 +1094,26 @@
             "titleCn": "苇白的故事（三）",
             "titleEn": "Weibai's Story (III)",
             "lines": [
-              { "cn": "这片铜我磨了好几天，总算不割手了。", "en": "I've been filing this brass for days. It finally won't cut you." },
-              { "cn": "本来想做灯罩，磨着磨着，磨成了你的名字。", "en": "I meant to make a lamp shade. Somehow it turned into your name." },
-              { "cn": "……别笑。我的手比脑子快。", "en": "...Don't laugh. My hands work faster than my head." },
-              { "cn": "以后你出门，我就在这头调风铃。", "en": "When you head out, I'll be over here tuning the chimes." },
-              { "cn": "东边的铃一响，我就知道你快回来了。", "en": "When the east chime rings, I'll know you're nearly home." }
+              {
+                "cn": "这片铜我磨了好几天，总算不割手了。",
+                "en": "I've been filing this brass for days. It finally won't cut you."
+              },
+              {
+                "cn": "本来想做灯罩，磨着磨着，磨成了你的名字。",
+                "en": "I meant to make a lamp shade. Somehow it turned into your name."
+              },
+              {
+                "cn": "……别笑。我的手比脑子快。",
+                "en": "...Don't laugh. My hands work faster than my head."
+              },
+              {
+                "cn": "以后你出门，我就在这头调风铃。",
+                "en": "When you head out, I'll be over here tuning the chimes."
+              },
+              {
+                "cn": "东边的铃一响，我就知道你快回来了。",
+                "en": "When the east chime rings, I'll know you're nearly home."
+              }
             ]
           },
           {
@@ -480,11 +1121,26 @@
             "titleCn": "苇白的故事（四）",
             "titleEn": "Weibai's Story (IV)",
             "lines": [
-              { "cn": "师傅那片刻着我名字的铜，我一直揣在身上。", "en": "I've always carried my master's brass sheet, the one with my name." },
-              { "cn": "今天我在背面也刻了一个名字。", "en": "Today I carved another name on the back." },
-              { "cn": "是你的。刻歪了一点，不许挑。", "en": "Yours. It's a bit crooked. No complaints." },
-              { "cn": "以前我只会守着灯，怕它灭。", "en": "I used to just watch over the lamps, afraid they'd go out." },
-              { "cn": "现在我想守着的，多了一个人。", "en": "Now there's one more I want to watch over." }
+              {
+                "cn": "师傅那片刻着我名字的铜，我一直揣在身上。",
+                "en": "I've always carried my master's brass sheet, the one with my name."
+              },
+              {
+                "cn": "今天我在背面也刻了一个名字。",
+                "en": "Today I carved another name on the back."
+              },
+              {
+                "cn": "是你的。刻歪了一点，不许挑。",
+                "en": "Yours. It's a bit crooked. No complaints."
+              },
+              {
+                "cn": "以前我只会守着灯，怕它灭。",
+                "en": "I used to just watch over the lamps, afraid they'd go out."
+              },
+              {
+                "cn": "现在我想守着的，多了一个人。",
+                "en": "Now there's one more I want to watch over."
+              }
             ]
           }
         ],
@@ -495,123 +1151,378 @@
         "positiveItemTypeIds": [],
         "negativeItemTypeIds": [],
         "positiveBubbles": [
-          { "cn": "趁手！西边那串风铃，今晚就拿它收拾。", "en": "Handy! The west chimes get sorted with this tonight." },
-          { "cn": "正缺这个。灯罩那颗螺丝，我拧了三天了。", "en": "Just what I needed. That lamp-cover screw's beaten me for three days." }
+          {
+            "cn": "趁手！西边那串风铃，今晚就拿它收拾。",
+            "en": "Handy! The west chimes get sorted with this tonight."
+          },
+          {
+            "cn": "正缺这个。灯罩那颗螺丝，我拧了三天了。",
+            "en": "Just what I needed. That lamp-cover screw's beaten me for three days."
+          },
+          {
+            "cn": "眼光毒！这玩意儿在风铃集可不好淘。",
+            "en": "Sharp eye! Hard to find one of these at the market."
+          },
+          {
+            "cn": "收下了，回头我给你打个亮晃晃的铃铛挂包上。",
+            "en": "Keeping this! I'll hammer a bright little charm for your pack later."
+          }
         ],
         "negativeBubbles": [
-          { "cn": "这个修不了灯，也调不了铃……先放那儿吧。", "en": "Can't fix a lamp with it, can't tune a chime... Just set it there." }
+          {
+            "cn": "这个修不了灯，也调不了铃……先放那儿吧。",
+            "en": "Can't fix a lamp with it, can't tune a chime... Just set it there."
+          },
+          {
+            "cn": "哎呀，这东西又沉又不响，风铃可挂不动它。",
+            "en": "Oof, too heavy and dull for a chime string."
+          },
+          {
+            "cn": "留给你自己防身吧，我这儿摆不下啦。",
+            "en": "Keep it for yourself—no room on my bench for this one."
+          }
         ],
         "normalBubbles": [
-          { "cn": "收到，记上一笔。谢啦。", "en": "Got it. Noted in the ledger. Thanks." }
+          {
+            "cn": "收到，记上一笔。谢啦。",
+            "en": "Got it. Noted in the ledger. Thanks."
+          },
+          {
+            "cn": "谢啦，先搁工作台角上，回头归档。",
+            "en": "Thanks! Putting it on the corner of the bench till I sort things."
+          },
+          {
+            "cn": "嗯，挺规整。我收着了。",
+            "en": "Neat enough. I'll keep it."
+          }
         ],
         "dialogues": {
           "greeting": [
             {
               "minLevel": 0,
               "lines": [
-                { "cn": "小心这根线，风铃刚穿好。", "en": "Mind this string. I just finished threading the chimes." },
-                { "cn": "先别碰灯罩，铜边还烫着。", "en": "Careful with that lamp cover. The brass is still hot." },
-                { "cn": "风铃不响？让我听听，八成又缠线了。", "en": "Chimes gone quiet? Let me hear. The strings must be tangled." }
+                {
+                  "cn": "小心这根线，风铃刚穿好。",
+                  "en": "Mind this string. I just finished threading the chimes."
+                },
+                {
+                  "cn": "先别碰灯罩，铜边还烫着。",
+                  "en": "Careful with that lamp cover. The brass is still hot."
+                },
+                {
+                  "cn": "风铃不响？让我听听，八成又缠线了。",
+                  "en": "Chimes gone quiet? Let me hear. The strings must be tangled."
+                },
+                {
+                  "cn": "有活就贴板子上，没活站远点，别挡着我听风。",
+                  "en": "Post work on the board if you've got it—otherwise step aside, I'm listening to the wind."
+                },
+                {
+                  "cn": "这批铜丝脆得很，弯急了啪一下就断。",
+                  "en": "This batch of brass wire's brittle. Bend it sharp and it snaps."
+                },
+                {
+                  "cn": "你闻见没？灯油混着松香，这才是干活的味道。",
+                  "en": "Smell that? Lamp oil and rosin. Now that's a proper workshop."
+                }
               ]
             },
             {
               "minLevel": 5,
               "lines": [
-                { "cn": "远远就听见你来了，脚步比风铃还响。", "en": "Heard you coming. Your boots are louder than the chimes." },
-                { "cn": "替我拿一下铜片？手上全是灯油。", "en": "Hold this brass sheet? My hands are covered in lamp oil." },
-                { "cn": "这回没把灯芯装反，你可不许再笑了。", "en": "Got the wick the right way round this time. Stop laughing." }
+                {
+                  "cn": "远远就听见你来了，脚步比风铃还响。",
+                  "en": "Heard you coming. Your boots are louder than the chimes."
+                },
+                {
+                  "cn": "替我拿一下铜片？手上全是灯油。",
+                  "en": "Hold this brass sheet? My hands are covered in lamp oil."
+                },
+                {
+                  "cn": "这回没把灯芯装反，你可不许再笑了。",
+                  "en": "Got the wick the right way round this time. Stop laughing."
+                },
+                {
+                  "cn": "板子上那张最难的单子，我早给你留着了。",
+                  "en": "Saved the trickiest slip on the board for you."
+                },
+                {
+                  "cn": "刚才调准了一只小铃，清得像滴水，你听听？",
+                  "en": "Just tuned a little chime—clear as a water drop. Hear that?"
+                },
+                {
+                  "cn": "袖口磨破了？坐那儿，我拿胶带给你先糊一道。",
+                  "en": "Ripped your sleeve? Sit—I'll slap a strip of tape on it for now."
+                }
               ]
             },
             {
               "minLevel": 10,
               "lines": [
-                { "cn": "你一来，我连锉刀都放得下了。", "en": "You're here. I can put the file down for a bit." },
-                { "cn": "今天不聊修灯。说说你路上的事吧。", "en": "Enough lamp talk today. Tell me about your trip." },
-                { "cn": "你站这儿，正好替我挡风。再待一会儿。", "en": "You're blocking the wind nicely. Stay a little longer." }
+                {
+                  "cn": "你一来，我连锉刀都放得下了。",
+                  "en": "You're here. I can put the file down for a bit."
+                },
+                {
+                  "cn": "今天不聊修灯。说说你路上的事吧。",
+                  "en": "Enough lamp talk today. Tell me about your trip."
+                },
+                {
+                  "cn": "你站这儿，正好替我挡风。再待一会儿。",
+                  "en": "You're blocking the wind nicely. Stay a little longer."
+                },
+                {
+                  "cn": "全岛上下，也就你肯陪我安静听半刻钟风铃。",
+                  "en": "Out of everyone on the isles, only you actually sit and listen to the chimes with me."
+                },
+                {
+                  "cn": "我把账本最后一页折起来了，那页不记委托，只记咱们。",
+                  "en": "Folded down the last page of my ledger. No jobs on it—just us."
+                },
+                {
+                  "cn": "今天活不急，陪我晒会儿太阳怎么了？",
+                  "en": "Work can wait today. Nothing wrong with catching a bit of sun together."
+                }
               ]
             }
           ],
           "idle": [
-            { "cn": "这只风铃低半个音，听着总别扭。", "en": "This chime is half a note flat. Keeps bothering me." },
-            { "cn": "灯芯剪短些，烟就没那么呛。", "en": "Trim the wick a little. Less smoke that way." },
-            { "cn": "铜片磨圆了才不割手，急不得。", "en": "Round the brass edges, or they'll cut you. Takes time." },
-            { "cn": "东边的铃先响，就该收工具了。", "en": "When the east chimes ring first, I pack up my tools." }
+            {
+              "cn": "这只风铃低半个音，听着总别扭。",
+              "en": "This chime is half a note flat. Keeps bothering me."
+            },
+            {
+              "cn": "灯芯剪短些，烟就没那么呛。",
+              "en": "Trim the wick a little. Less smoke that way."
+            },
+            {
+              "cn": "铜片磨圆了才不割手，急不得。",
+              "en": "Round the brass edges, or they'll cut you. Takes time."
+            },
+            {
+              "cn": "东边的铃先响，就该收工具了。",
+              "en": "When the east chimes ring first, I pack up my tools."
+            }
           ],
           "afterGift": [
-            { "cn": "放工具箱最上层了，伸手就拿得到。", "en": "Top tray of the toolbox. Right where I can reach it." }
+            {
+              "cn": "放工具箱最上层了，伸手就拿得到。",
+              "en": "Top tray of the toolbox. Right where I can reach it."
+            }
           ],
           "levelUp": [
-            { "cn": "这回我不用放下工具防着你了。", "en": "I don't have to watch my tools around you anymore." }
+            {
+              "cn": "这回我不用放下工具防着你了。",
+              "en": "I don't have to watch my tools around you anymore."
+            }
           ],
           "farewell": [
-            { "cn": "去吧。路上哪串铃响得不对，回来告诉我。", "en": "Off you go. If any chimes sound off out there, come tell me." }
+            {
+              "cn": "去吧。路上哪串铃响得不对，回来告诉我。",
+              "en": "Off you go. If any chimes sound off out there, come tell me."
+            }
           ],
           "alreadyGifted": [
-            { "cn": "今天的已经登记过了，明天请早。", "en": "Today's is already logged. Come early tomorrow." }
+            {
+              "cn": "今天的已经登记过了，明天请早。",
+              "en": "Today's is already logged. Come early tomorrow."
+            }
           ],
           "alreadyGiftedPositive": [
-            { "cn": "今天那件还没用够呢，别急着再送。", "en": "Haven't put today's through its paces yet. No rush on another." }
+            {
+              "cn": "今天那件还没用够呢，别急着再送。",
+              "en": "Haven't put today's through its paces yet. No rush on another."
+            }
           ],
           "alreadyGiftedNormal": [
-            { "cn": "今天的收好了，别又掏空口袋。", "en": "Today's gift is put away. Don't empty your pockets again." }
+            {
+              "cn": "今天的收好了，别又掏空口袋。",
+              "en": "Today's gift is put away. Don't empty your pockets again."
+            }
           ],
           "alreadyGiftedNegative": [
-            { "cn": "今天那个……我还在想派它干什么活。明天再说。", "en": "Today's... still working out what job to give it. Tomorrow." }
+            {
+              "cn": "今天那个……我还在想派它干什么活。明天再说。",
+              "en": "Today's... still working out what job to give it. Tomorrow."
+            }
           ]
         },
         "marriedDialogues": {
           "dialogue_greeting_married": [
-            { "cn": "在呢。想我了，还是又惦记航路上的事？", "en": "I'm here. Missing me, or thinking about the lanes again?" },
-            { "cn": "听见你喊我了。什么事这么着急？慢慢说。", "en": "I heard you call. What's the hurry? Take your time." }
+            {
+              "cn": "在呢。想我了，还是又惦记航路上的事？",
+              "en": "I'm here. Missing me, or thinking about the lanes again?"
+            },
+            {
+              "cn": "听见你喊我了。什么事这么着急？慢慢说。",
+              "en": "I heard you call. What's the hurry? Take your time."
+            },
+            {
+              "cn": "来得正好，帮我扶一下这盏灯罩——别烫着。",
+              "en": "Right on time—steady this shade for me. Watch the heat."
+            },
+            {
+              "cn": "今天跑了几趟？看你鞋边都是云苔碎。",
+              "en": "How many runs today? Cloudmoss stuck all over your boots."
+            },
+            {
+              "cn": "刚想给你留张纸条，结果人自己就推门进来了。",
+              "en": "Just about to leave you a note, and you walked right in."
+            },
+            {
+              "cn": "门边那串铃响了两声，我不用抬头就知道是你。",
+              "en": "Two taps on the door chime—didn't even need to look up to know it was you."
+            },
+            {
+              "cn": "手还凉着？往灯边凑凑，比炉子省事。",
+              "en": "Hands still cold? Hold them near the lamp. Faster than lighting a stove."
+            },
+            {
+              "cn": "账我全理完了，今晚不准再跟我提委托板。",
+              "en": "Books are balanced. No talking about the job board tonight."
+            },
+            {
+              "cn": "你要是再晚一盏茶的工夫，我就真拎着灯出门接你了。",
+              "en": "Another five minutes late and I was going to grab a lantern and come find you."
+            }
           ],
           "dialogue_idle_married": [
-            { "cn": "这盏灯留在家里，不拿去卖。", "en": "This lamp stays here. It's not for sale." },
-            { "cn": "忙完这阵，陪我听会儿风铃。", "en": "Once things settle down, listen to the chimes with me." }
+            {
+              "cn": "这盏灯留在家里，不拿去卖。",
+              "en": "This lamp stays here. It's not for sale."
+            },
+            {
+              "cn": "忙完这阵，陪我听会儿风铃。",
+              "en": "Once things settle down, listen to the chimes with me."
+            },
+            {
+              "cn": "铜屑扫成堆了，回头看能不能熔个新铃舌。",
+              "en": "Swept the brass shavings together. Might cast a new clapper later."
+            },
+            {
+              "cn": "咱俩那张小桌，我擦得比委托板还亮。",
+              "en": "Wiped our table cleaner than the job board."
+            },
+            {
+              "cn": "风向变了，东边那串铃声音软了不少。",
+              "en": "Wind shifted. The east chimes sound softer now."
+            }
           ],
           "dialogue_farewell_married": [
-            { "cn": "灯我会修，你可别把自己磕坏了。", "en": "I can fix a lamp. Please don't break yourself." },
-            { "cn": "门边那盏灯会一直亮着，认着光回来。", "en": "The lamp by the door stays lit. Follow it home." }
+            {
+              "cn": "灯我会修，你可别把自己磕坏了。",
+              "en": "I can fix a lamp. Please don't break yourself."
+            },
+            {
+              "cn": "门边那盏灯会一直亮着，认着光回来。",
+              "en": "The lamp by the door stays lit. Follow it home."
+            },
+            {
+              "cn": "去吧。真碰上大风，先找背风处躲躲。",
+              "en": "Go on. If the wind kicks up, duck behind a lee wall first."
+            },
+            {
+              "cn": "铜片我放你兜里了，路上无聊就敲着解闷。",
+              "en": "Slipped a brass bit in your pocket. Tap it if the road gets dull."
+            }
           ],
           "dialogue_after_gift_married": [
-            { "cn": "藏哪儿了？我收工具时竟没翻到。", "en": "Where did you hide this? I missed it while putting my tools away." }
+            {
+              "cn": "藏哪儿了？我收工具时竟没翻到。",
+              "en": "Where did you hide this? I missed it while putting my tools away."
+            }
           ],
           "gift_positive_married": [
-            { "cn": "这下省得我找半天了。过来，让我抱一下。", "en": "Saved me a long search. Come here, give me a hug." }
+            {
+              "cn": "这下省得我找半天了。过来，让我抱一下。",
+              "en": "Saved me a long search. Come here, give me a hug."
+            }
           ],
           "gift_normal_married": [
-            { "cn": "收好了，可别和废铜片混一块儿。", "en": "I'll put it away. Best keep it out of the scrap brass." }
+            {
+              "cn": "收好了，可别和废铜片混一块儿。",
+              "en": "I'll put it away. Best keep it out of the scrap brass."
+            }
           ],
           "marriage_chapel_required": [
-            { "cn": "礼成总得有个体面地方，先把教堂建起来吧。", "en": "We should do this somewhere proper. Let's get the chapel built first." }
+            {
+              "cn": "礼成总得有个体面地方，先把教堂建起来吧。",
+              "en": "We should do this somewhere proper. Let's get the chapel built first."
+            }
           ],
           "marriage_divorce": [
-            { "cn": "（苇白摘下铜片放在桌上。）风铃我还继续修。往后……各自照好前路吧。", "en": "(Weibai sets the brass plate down.) I'll keep fixing the chimes. Take care on your own road." }
+            {
+              "cn": "（苇白摘下铜片放在桌上。）风铃我还继续修。往后……各自照好前路吧。",
+              "en": "(Weibai sets the brass plate down.) I'll keep fixing the chimes. Take care on your own road."
+            }
           ],
           "marriage_bubble_date": [
-            { "cn": "（铜片背面多了一行新刻的小字：{date}。）", "en": "(A freshly etched date sits on the back of his brass plate: {date}.)" }
+            {
+              "cn": "（铜片背面多了一行新刻的小字：{date}。）",
+              "en": "(A freshly etched date sits on the back of his brass plate: {date}.)"
+            }
           ],
           "marriage_cheat_first": [
-            { "cn": "风铃听得见人撒谎……你真以为那边的响动我听不出来？", "en": "Even the chimes hear when someone lies... did you think I wouldn't notice?" }
+            {
+              "cn": "风铃听得见人撒谎……你真以为那边的响动我听不出来？",
+              "en": "Even the chimes hear when someone lies... did you think I wouldn't notice?"
+            }
           ],
           "marriage_cheat_repeat": [
-            { "cn": "灯油快见底了，你自己先出去吧。", "en": "The lamp oil's running low. You'd better head out." }
+            {
+              "cn": "灯油快见底了，你自己先出去吧。",
+              "en": "The lamp oil's running low. You'd better head out."
+            }
           ],
           "marriage_follow_refused": [
-            { "cn": "西边的长明灯罩裂了，我今天必须修完它。", "en": "The lamp cover on the west post is cracked. I have to mend it today." }
+            {
+              "cn": "西边的长明灯罩裂了，我今天必须修完它。",
+              "en": "The lamp cover on the west post is cracked. I have to mend it today."
+            }
           ],
           "ring_reject": [
-            { "cn": "别开这种玩笑……这环太重，我还接不住。", "en": "Don't joke like that... a band this heavy isn't something I can take just yet." }
+            {
+              "cn": "别开这种玩笑……这环太重，我还接不住。",
+              "en": "Don't joke like that... a band this heavy isn't something I can take just yet."
+            }
           ],
           "ring_cheater": [
-            { "cn": "你已经有约定的人了，别拿这种东西来试探。", "en": "You've already pledged yourself to someone else. Don't test me with this." }
+            {
+              "cn": "你已经有约定的人了，别拿这种东西来试探。",
+              "en": "You've already pledged yourself to someone else. Don't test me with this."
+            }
           ],
           "ring_spouse_repeat": [
-            { "cn": "有一枚拴着就够牢了，别再破费。", "en": "One ring holds me steady enough. Save your coin." }
+            {
+              "cn": "有一枚拴着就够牢了，别再破费。",
+              "en": "One ring holds me steady enough. Save your coin."
+            }
           ],
           "gift_week_full": [
-            { "cn": "工具箱抽屉都塞不下了，这几天别再带东西来啦。", "en": "My toolbox drawers are packed already. Hold off on gifts for a few days." }
+            {
+              "cn": "工具箱抽屉都塞不下了，这几天别再带东西来啦。",
+              "en": "My toolbox drawers are packed already. Hold off on gifts for a few days."
+            }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "（苇白赶紧放下锉刀，拿袖口揩了揩指尖的铜粉。）等、等等，我手脏着呢。",
+            "en": "(Weibai drops his file and wipes brass dust off his fingers on his sleeve.) W-wait, my hands are filthy."
+          },
+          {
+            "cn": "这串戒圈比我磨过的所有风铃都要亮……也沉多了。",
+            "en": "This band gleams brighter than any chime I've ever filed... and feels heavier too."
+          },
+          {
+            "cn": "我把咱俩的名字早刻在铜片上了，现在可算名正言顺了。",
+            "en": "I carved both our names on that brass plate ages ago. Guess it's official now."
+          },
+          {
+            "cn": "以后东边的铃不用等了，门边那盏灯我一直给你点着。",
+            "en": "No need to wait for the east chimes anymore. The lamp by the door stays lit for you."
+          }
+        ]
       }
     },
     {
@@ -642,11 +1553,26 @@
             "titleCn": "浮舟的故事（一）",
             "titleEn": "Fuzhou's Story (I)",
             "lines": [
-              { "cn": "你来得正好，帮我拉住这根缆绳。", "en": "Good timing. Hold this mooring rope for me." },
-              { "cn": "每回出航前，我都要把人点一遍。", "en": "Before every voyage, I call the roll." },
-              { "cn": "有人笑我啰嗦，不就几个人吗。", "en": "Some laugh at me. It is only a few people, they say." },
-              { "cn": "可少了一个，船上那个空就再也填不上。", "en": "But if one is missing, that empty spot on the boat never fills." },
-              { "cn": "所以你出门前，记得来我这儿报个到。", "en": "So before you set out, come and check in with me." }
+              {
+                "cn": "你来得正好，帮我拉住这根缆绳。",
+                "en": "Good timing. Hold this mooring rope for me."
+              },
+              {
+                "cn": "每回出航前，我都要把人点一遍。",
+                "en": "Before every voyage, I call the roll."
+              },
+              {
+                "cn": "有人笑我啰嗦，不就几个人吗。",
+                "en": "Some laugh at me. It is only a few people, they say."
+              },
+              {
+                "cn": "可少了一个，船上那个空就再也填不上。",
+                "en": "But if one is missing, that empty spot on the boat never fills."
+              },
+              {
+                "cn": "所以你出门前，记得来我这儿报个到。",
+                "en": "So before you set out, come and check in with me."
+              }
             ]
           },
           {
@@ -654,11 +1580,26 @@
             "titleCn": "浮舟的故事（二）",
             "titleEn": "Fuzhou's Story (II)",
             "lines": [
-              { "cn": "这本点名册，最早那几页是我爹写的。", "en": "The first pages of this roll-call ledger were written by my father." },
-              { "cn": "风灾那天，他点完名，最后一个上船。", "en": "On the day of the storm, he called the roll and boarded last." },
-              { "cn": "船开了，他名字后面那一格还空着。", "en": "The boat left. The box after his name was still empty." },
-              { "cn": "我接着往下写，一直没把那格划掉。", "en": "I kept writing after it. I never crossed that box out." },
-              { "cn": "我总想着，哪天还能给他打个勾。", "en": "I keep thinking that one day I will still get to tick it." }
+              {
+                "cn": "这本点名册，最早那几页是我爹写的。",
+                "en": "The first pages of this roll-call ledger were written by my father."
+              },
+              {
+                "cn": "风灾那天，他点完名，最后一个上船。",
+                "en": "On the day of the storm, he called the roll and boarded last."
+              },
+              {
+                "cn": "船开了，他名字后面那一格还空着。",
+                "en": "The boat left. The box after his name was still empty."
+              },
+              {
+                "cn": "我接着往下写，一直没把那格划掉。",
+                "en": "I kept writing after it. I never crossed that box out."
+              },
+              {
+                "cn": "我总想着，哪天还能给他打个勾。",
+                "en": "I keep thinking that one day I will still get to tick it."
+              }
             ]
           },
           {
@@ -666,11 +1607,26 @@
             "titleCn": "浮舟的故事（三）",
             "titleEn": "Fuzhou's Story (III)",
             "lines": [
-              { "cn": "名册最后一页，我给你单开了一行。", "en": "On the last page of the ledger, I opened a line just for you." },
-              { "cn": "不在船员那一栏，在「等着回来的人」那一栏。", "en": "Not under crew. Under \"people we wait for.\"" },
-              { "cn": "这一栏以前只有我爹一个。", "en": "That column only ever had my father in it." },
-              { "cn": "你别嫌晦气。在我这儿，这是最要紧的一栏。", "en": "Do not think it unlucky. To me, it is the column that matters most." },
-              { "cn": "你每回来一次，我就给你打一个勾。", "en": "Each time you come back, I give you a tick." }
+              {
+                "cn": "名册最后一页，我给你单开了一行。",
+                "en": "On the last page of the ledger, I opened a line just for you."
+              },
+              {
+                "cn": "不在船员那一栏，在「等着回来的人」那一栏。",
+                "en": "Not under crew. Under \"people we wait for.\""
+              },
+              {
+                "cn": "这一栏以前只有我爹一个。",
+                "en": "That column only ever had my father in it."
+              },
+              {
+                "cn": "你别嫌晦气。在我这儿，这是最要紧的一栏。",
+                "en": "Do not think it unlucky. To me, it is the column that matters most."
+              },
+              {
+                "cn": "你每回来一次，我就给你打一个勾。",
+                "en": "Each time you come back, I give you a tick."
+              }
             ]
           },
           {
@@ -678,11 +1634,26 @@
             "titleCn": "浮舟的故事（四）",
             "titleEn": "Fuzhou's Story (IV)",
             "lines": [
-              { "cn": "今天不修船，也不点名。", "en": "No boat repairs today. No roll call either." },
-              { "cn": "我想跟你说：绳结打得再紧，也有松的一天。", "en": "I wanted to tell you: however tight the knot, one day it loosens." },
-              { "cn": "可岸上有人等着，船就知道往哪儿靠。", "en": "But with someone waiting on shore, a boat knows where to dock." },
-              { "cn": "以后我在码头等你。", "en": "From now on, I will wait for you at the dock." },
-              { "cn": "你那一格的勾，我一个都不会落下。", "en": "I will not miss a single tick in your box." }
+              {
+                "cn": "今天不修船，也不点名。",
+                "en": "No boat repairs today. No roll call either."
+              },
+              {
+                "cn": "我想跟你说：绳结打得再紧，也有松的一天。",
+                "en": "I wanted to tell you: however tight the knot, one day it loosens."
+              },
+              {
+                "cn": "可岸上有人等着，船就知道往哪儿靠。",
+                "en": "But with someone waiting on shore, a boat knows where to dock."
+              },
+              {
+                "cn": "以后我在码头等你。",
+                "en": "From now on, I will wait for you at the dock."
+              },
+              {
+                "cn": "你那一格的勾，我一个都不会落下。",
+                "en": "I will not miss a single tick in your box."
+              }
             ]
           }
         ],
@@ -690,10 +1661,22 @@
           "nameCn": "浮舟的航前杂货",
           "nameEn": "Fuzhou's Departure Supplies",
           "unlockLevel": 3,
-          "discountsByLevel": { "3": 0.10, "6": 0.15, "10": 0.20 },
+          "discountsByLevel": {
+            "3": 0.1,
+            "6": 0.15,
+            "10": 0.2
+          },
           "items": [
-            { "typeId": 500106, "requiredLevel": 3, "maxStock": 1 },
-            { "typeId": 500109, "requiredLevel": 3, "maxStock": 1 }
+            {
+              "typeId": 500106,
+              "requiredLevel": 3,
+              "maxStock": 1
+            },
+            {
+              "typeId": 500109,
+              "requiredLevel": 3,
+              "maxStock": 1
+            }
           ]
         },
         "dailyChatAffinity": 30,
@@ -709,18 +1692,42 @@
           {
             "cn": "这料结实，正好补船。记着你的心意了。",
             "en": "Solid material. Just right for the boat. I appreciate it."
+          },
+          {
+            "cn": "扎实东西。这下渡口风再大也能扛住。",
+            "en": "Sturdy stuff. Should hold against whatever wind hits the pier."
+          },
+          {
+            "cn": "你眼光比老舵手还毒，收下了。",
+            "en": "Sharper eye than an old helmsman. Much obliged."
           }
         ],
         "negativeBubbles": [
           {
             "cn": "这个上不了船，一泡水就完了。",
             "en": "This won't last on a boat. One soaking and it's done."
+          },
+          {
+            "cn": "泡两回水就散架了，带不上船。",
+            "en": "Falls apart after two soakings. No good on a boat."
+          },
+          {
+            "cn": "留着岸上用吧，我这儿潮气重。",
+            "en": "Keep it ashore. Too damp out here for that."
           }
         ],
         "normalBubbles": [
           {
             "cn": "嗯，挂桩子上了，回头收进舱。",
             "en": "Right. On the post for now. I'll stow it later."
+          },
+          {
+            "cn": "行，谢了。先收进舱底干燥箱里。",
+            "en": "Alright, thanks. Into the dry box below deck."
+          },
+          {
+            "cn": "有心了，回头船上用得着。",
+            "en": "Appreciate it. Bound to find a use aboard."
           }
         ],
         "dialogues": {
@@ -729,12 +1736,24 @@
               "minLevel": 0,
               "lines": [
                 {
-                  "cn": "绳结别松，船才能稳。手边缺浮木和残铜片。",
-                  "en": "Keep the knots tight and the boat steady. I can use driftwood and brass scrap."
+                  "cn": "绳结别松，船才能稳。站在边上留神湿木板。",
+                  "en": "Keep the knots tight and the boat steady. Mind the wet planks."
                 },
                 {
-                  "cn": "出航前总得把人点齐。我这儿有本旧点名册，等咱俩熟络些再匀给你。",
-                  "en": "Everyone must be accounted for before departure. Once we know each other better, I might part with an old roll-call ledger."
+                  "cn": "潮涨潮落都有准头，急也没用，得等水。",
+                  "en": "Tide runs on its own clock. No use rushing—wait on the water."
+                },
+                {
+                  "cn": "码头风硬，站久了骨头缝都泛潮。",
+                  "en": "Harsh wind on the pier. Stand here too long and damp gets into your joints."
+                },
+                {
+                  "cn": "缆桩上那几道刻痕是老规矩，潮漫过第三道就别解船。",
+                  "en": "Those notches on the piling are old law. Water past the third mark, nobody casts off."
+                },
+                {
+                  "cn": "名册翻旧了边儿，里头记的都是走过这渡口的人。",
+                  "en": "Ledger edges are worn soft. Every name in it crossed this dock once."
                 }
               ]
             },
@@ -744,6 +1763,22 @@
                 {
                   "cn": "船还要修，话可以慢慢说。",
                   "en": "The boat needs work. We have time to talk."
+                },
+                {
+                  "cn": "你认得出西北风要变天，算半个码头人了。",
+                  "en": "You can spot a northwest squall coming. Half a dockhand already."
+                },
+                {
+                  "cn": "替我把那卷备用缆扔过来。手稳着点，别落水。",
+                  "en": "Toss me that spare coil. Steady throw—keep it dry."
+                },
+                {
+                  "cn": "喝口热茶？壶在篷子底下，没怎么凉。",
+                  "en": "Hot tea? Kettle's under the tarp. Still warm."
+                },
+                {
+                  "cn": "桩子刚刷完桐油，味冲，离远半步。",
+                  "en": "Just oiled the posts. Sharp smell—step back half a pace."
                 }
               ]
             },
@@ -753,6 +1788,22 @@
                 {
                   "cn": "今天不赶潮，陪你坐一会儿。",
                   "en": "No tide to chase today. I will sit with you a while."
+                },
+                {
+                  "cn": "名册最后一页我留白了，不想再写谁没回来。",
+                  "en": "Left the last page of the ledger blank. Tired of logging who didn't make it."
+                },
+                {
+                  "cn": "我跑了一辈子船，头一回觉得靠岸不赶时间。",
+                  "en": "Sailed my whole life, and it's the first time I'm in no hurry to leave the pier."
+                },
+                {
+                  "cn": "风浪再大，只要岸上有人喊一声，路就不算远。",
+                  "en": "Doesn't matter how rough the sea gets—if someone calls from shore, it's never far."
+                },
+                {
+                  "cn": "烟……算了，不抽了。坐着吹会儿海风。",
+                  "en": "Smoke... nah, never mind. Just sit and catch the breeze."
                 }
               ]
             }
@@ -811,18 +1862,74 @@
             {
               "cn": "回来了。鞋晾门口，我给你留了个干燥的地方。",
               "en": "You are back. Leave your boots by the door; I kept a dry spot for you."
+            },
+            {
+              "cn": "潮正顺，你就回来了。刚好赶上饭点。",
+              "en": "Right on the turn of the tide. Just in time for dinner."
+            },
+            {
+              "cn": "裤脚又是盐渍。脱下来泡着，我明早给你搓。",
+              "en": "Salt stains on your cuffs again. Toss them in the tub—I'll wash them tomorrow."
+            },
+            {
+              "cn": "我在码头就能认出你的船影。不用鸣笛。",
+              "en": "I know your hull shape from down the pier. No whistle needed."
+            },
+            {
+              "cn": "手给我看看，没被缆绳磨破皮吧？",
+              "en": "Let me see your hands. Rope burn?"
+            },
+            {
+              "cn": "今天风浪平，坐下来慢慢跟我说说外头的新鲜事。",
+              "en": "Flat water today. Sit and tell me what's new out there."
+            },
+            {
+              "cn": "那盏防风灯我换了新灯芯，亮得比上个月稳。",
+              "en": "Put a fresh wick in the storm lamp. Steadier flame than last month."
+            },
+            {
+              "cn": "家里那双干靴子，我放门框边烤暖了。",
+              "en": "Left your dry boots warming by the doorframe."
             }
           ],
           "dialogue_idle_married": [
             {
               "cn": "家里有人晚归，缆绳就得多绕一道。",
               "en": "When someone at home runs late, the line gets an extra wrap."
+            },
+            {
+              "cn": "绳结松了能重打，人平平安安回来最要紧。",
+              "en": "A loose knot can be retied. Getting back in one piece is what counts."
+            },
+            {
+              "cn": "屋里屋外的桩子我都查过了，今晚放心睡。",
+              "en": "Checked every post inside and out. Sleep easy tonight."
+            },
+            {
+              "cn": "听着外头拍岸的水声，倒是比以前踏实。",
+              "en": "Waves slapping the pilings sound steadier than they used to."
+            },
+            {
+              "cn": "明天退潮早，要是你醒得早，陪我去礁石边转转。",
+              "en": "Early ebb tomorrow. If you're up, walk the rocks with me."
             }
           ],
           "dialogue_farewell_married": [
             {
               "cn": "回来先到码头报到。你那格的勾，我亲手打。",
               "en": "Check in at the dock when you're back. I'll tick your box myself."
+            },
+            {
+              "cn": "风向偏北，披件厚衣裳再走。",
+              "en": "Wind's edging north. Throw on a heavier coat."
+            },
+            {
+              "cn": "船期不急，真累了就早点靠岸。",
+              "en": "No schedule worth wrecking yourself over. Dock early if you're beat."
+            },
+            {
+              "cn": "我在岸上留盏灯。回头见。",
+              "en": "I'll keep a light on the pier. See you."
             }
           ],
           "dialogue_after_gift_married": [
@@ -903,7 +2010,25 @@
               "en": "The dry locker's packed full already. Give it a rest for a few days."
             }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "（浮舟低头看着戒指，顺手把缆绳在桩上又绕紧了半圈。）",
+            "en": "(Fuzhou looks down at the ring, quietly taking another half-turn with the mooring rope around the post.)"
+          },
+          {
+            "cn": "名册最后一栏写着你的名字，以后也不用只站在码头边等了。",
+            "en": "Your name is in that last column of the ledger. Now I won't just be waiting from the pier."
+          },
+          {
+            "cn": "海上的风浪大，可家里这根绳既然拴住了，我就不松手。",
+            "en": "Seas run rough out here, but now that this line is tied, I'm not letting go."
+          },
+          {
+            "cn": "走多远都没关系，你那一格的勾，我亲手打一辈子。",
+            "en": "Sail as far as you like. I'll tick that box beside your name for life."
+          }
+        ]
       }
     },
     {
@@ -936,11 +2061,26 @@
             "titleCn": "眠苔的故事（一）",
             "titleEn": "Miantai's Story (I)",
             "lines": [
-              { "cn": "手。……又是新口子。", "en": "Your hands. ...Another fresh cut." },
-              { "cn": "你们跑航路的，都不把伤口当回事。", "en": "You lane runners never take a wound seriously." },
-              { "cn": "我小时候也一样。摔破了膝盖，抹把泥接着跑。", "en": "I was the same as a child. Scraped knee, smear on some mud, keep running." },
-              { "cn": "后来烂了半个月，是一个老药婆把我的腿救回来的。", "en": "Then it festered for half a month. An old herbalist saved my leg." },
-              { "cn": "从那以后，我见不得伤口没包好。坐着，别动。", "en": "Since then I cannot stand an unbandaged wound. Sit. Do not move." }
+              {
+                "cn": "手。……又是新口子。",
+                "en": "Your hands. ...Another fresh cut."
+              },
+              {
+                "cn": "你们跑航路的，都不把伤口当回事。",
+                "en": "You lane runners never take a wound seriously."
+              },
+              {
+                "cn": "我小时候也一样。摔破了膝盖，抹把泥接着跑。",
+                "en": "I was the same as a child. Scraped knee, smear on some mud, keep running."
+              },
+              {
+                "cn": "后来烂了半个月，是一个老药婆把我的腿救回来的。",
+                "en": "Then it festered for half a month. An old herbalist saved my leg."
+              },
+              {
+                "cn": "从那以后，我见不得伤口没包好。坐着，别动。",
+                "en": "Since then I cannot stand an unbandaged wound. Sit. Do not move."
+              }
             ]
           },
           {
@@ -948,11 +2088,26 @@
             "titleCn": "眠苔的故事（二）",
             "titleEn": "Miantai's Story (II)",
             "lines": [
-              { "cn": "那个老药婆，后来成了我师父。", "en": "That old herbalist became my teacher." },
-              { "cn": "她说药苔要长在不见光的地方，才有药性。", "en": "She said medicinal moss only works if it grows away from the light." },
-              { "cn": "我的名字也是她起的。眠，是睡；苔，是苔藓。", "en": "She gave me my name, too. Mian means sleep. Tai means moss." },
-              { "cn": "她说我性子慢，像睡着的苔，可越慢越治得好人。", "en": "She said I was slow, like sleeping moss, and the slower I was, the better I healed." },
-              { "cn": "所以别催我。好药都是慢慢配出来的。", "en": "So do not rush me. Good medicine takes its time." }
+              {
+                "cn": "那个老药婆，后来成了我师父。",
+                "en": "That old herbalist became my teacher."
+              },
+              {
+                "cn": "她说药苔要长在不见光的地方，才有药性。",
+                "en": "She said medicinal moss only works if it grows away from the light."
+              },
+              {
+                "cn": "我的名字也是她起的。眠，是睡；苔，是苔藓。",
+                "en": "She gave me my name, too. Mian means sleep. Tai means moss."
+              },
+              {
+                "cn": "她说我性子慢，像睡着的苔，可越慢越治得好人。",
+                "en": "She said I was slow, like sleeping moss, and the slower I was, the better I healed."
+              },
+              {
+                "cn": "所以别催我。好药都是慢慢配出来的。",
+                "en": "So do not rush me. Good medicine takes its time."
+              }
             ]
           },
           {
@@ -962,10 +2117,22 @@
             "rewardTypeId": 500072,
             "rewardCount": 2,
             "lines": [
-              { "cn": "星苔药膏，我多配了两盒。", "en": "I made two extra tins of starmoss salve." },
-              { "cn": "我知道你总把药让给别人。", "en": "I know you always give your medicine away." },
-              { "cn": "这两盒是给你的，不许让。", "en": "These two are for you. Do not give them away." },
-              { "cn": "人要完整地回来。这句话，我会一直说。", "en": "Come back in one piece. I will keep saying it." }
+              {
+                "cn": "星苔药膏，我多配了两盒。",
+                "en": "I made two extra tins of starmoss salve."
+              },
+              {
+                "cn": "我知道你总把药让给别人。",
+                "en": "I know you always give your medicine away."
+              },
+              {
+                "cn": "这两盒是给你的，不许让。",
+                "en": "These two are for you. Do not give them away."
+              },
+              {
+                "cn": "人要完整地回来。这句话，我会一直说。",
+                "en": "Come back in one piece. I will keep saying it."
+              }
             ]
           },
           {
@@ -973,11 +2140,26 @@
             "titleCn": "眠苔的故事（四）",
             "titleEn": "Miantai's Story (IV)",
             "lines": [
-              { "cn": "师父走之前，把她的药臼留给了我。", "en": "Before my teacher passed, she left me her mortar." },
-              { "cn": "她说，哪天我不光惦记伤口，也惦记一个人了，就算出师。", "en": "She said I would finish my training the day I cared about a person, not just a wound." },
-              { "cn": "我那时候不懂。", "en": "I did not understand back then." },
-              { "cn": "现在你一出门，我先把你的药分好。", "en": "Now whenever you head out, I set your remedies aside first." },
-              { "cn": "我大概……算是出师了。", "en": "I suppose... I have finished my training." }
+              {
+                "cn": "师父走之前，把她的药臼留给了我。",
+                "en": "Before my teacher passed, she left me her mortar."
+              },
+              {
+                "cn": "她说，哪天我不光惦记伤口，也惦记一个人了，就算出师。",
+                "en": "She said I would finish my training the day I cared about a person, not just a wound."
+              },
+              {
+                "cn": "我那时候不懂。",
+                "en": "I did not understand back then."
+              },
+              {
+                "cn": "现在你一出门，我先把你的药分好。",
+                "en": "Now whenever you head out, I set your remedies aside first."
+              },
+              {
+                "cn": "我大概……算是出师了。",
+                "en": "I suppose... I have finished my training."
+              }
             ]
           }
         ],
@@ -992,18 +2174,42 @@
           {
             "cn": "干净，没受潮。正合用。",
             "en": "Clean and dry. Just what I needed."
+          },
+          {
+            "cn": "成色不错，能配两剂上好的伤药。",
+            "en": "Good quality. Enough for two proper batches of salve."
+          },
+          {
+            "cn": "难得你挑得这么干净，我收下了。",
+            "en": "Rare to get something this clean. I'll take it."
           }
         ],
         "negativeBubbles": [
           {
             "cn": "入不了药。拿开，别搁我药臼边上。",
             "en": "No use in medicine. Move it away from my mortar."
+          },
+          {
+            "cn": "受潮了也没法入药，拿回去吧。",
+            "en": "Damp and useless for medicine. Take it back."
+          },
+          {
+            "cn": "别往药台上放，味儿会串。",
+            "en": "Keep that off the prep table—spoils the scent."
           }
         ],
         "normalBubbles": [
           {
             "cn": "放那儿。我洗了手再看。",
             "en": "Put it there. I'll look once I've washed my hands."
+          },
+          {
+            "cn": "搁那边吧，等我洗了手再归类。",
+            "en": "Set it over there. I'll sort it once my hands are washed."
+          },
+          {
+            "cn": "嗯，收下了。谢谢。",
+            "en": "Mm. Got it. Thanks."
           }
         ],
         "dialogues": {
@@ -1012,8 +2218,24 @@
               "minLevel": 0,
               "lines": [
                 {
-                  "cn": "手伸过来，先看伤。云苔纤维和星苔药膏有富余再带给我。",
-                  "en": "Let me see your hands first. Spare cloudmoss fiber and starmoss salve are welcome."
+                  "cn": "手伸过来，先看伤。没伤就别挡着药簸箕的光。",
+                  "en": "Hands first. No wounds? Then stop blocking the light on my herb tray."
+                },
+                {
+                  "cn": "外头的潮气重，绷带湿了就得换，别省那点布。",
+                  "en": "Damp air out here. Change wet bandages—don't pinch pennies on cloth."
+                },
+                {
+                  "cn": "药臼刚洗干净，闻着苦，总比烂伤口强。",
+                  "en": "Just washed the mortar. Smells bitter, beats a festering cut."
+                },
+                {
+                  "cn": "云苔要挑背阴面的，正面晒老的捣不出汁。",
+                  "en": "Pick cloudmoss from the shade side. Sun-baked leaves yield no juice."
+                },
+                {
+                  "cn": "咳两声试试？没事就站一旁，别把灰踢进药罐。",
+                  "en": "Give me a cough? Sound clear—stand aside so you don't kick dust in the pot."
                 }
               ]
             },
@@ -1023,6 +2245,22 @@
                 {
                   "cn": "又把袖口划破了。坐下，别乱动。",
                   "en": "Torn your sleeve again. Sit still."
+                },
+                {
+                  "cn": "你最近包扎缠得比以前规整，总算听进去半句了。",
+                  "en": "Your bandages are neater lately. Guess half my lecturing stuck."
+                },
+                {
+                  "cn": "桌角那碗凉茶喝了。苦是苦，压得住火气。",
+                  "en": "Drink the tea on the corner. Bitter, sure, cools the blood though."
+                },
+                {
+                  "cn": "别老拿没擦过的手摸创口，说多少遍了。",
+                  "en": "Stop poking cuts with unwashed hands. How many times do I have to say it?"
+                },
+                {
+                  "cn": "今天风干爽，药材晒得透。你坐会儿也不碍事。",
+                  "en": "Dry breeze today—herbs are curing nicely. You can sit a bit."
                 }
               ]
             },
@@ -1032,6 +2270,22 @@
                 {
                   "cn": "今天没受伤？那就留下陪我分药。",
                   "en": "No injuries today? Stay and help me sort the remedies."
+                },
+                {
+                  "cn": "以前我只记哪种草止血，现在倒顺手记你怕苦。",
+                  "en": "Used to only track which herb stops bleeding. Now I catch myself noting you hate bitter tea."
+                },
+                {
+                  "cn": "我留了半包不那么苦的安神茶，就放在第二个抽屉。",
+                  "en": "Saved half a tin of milder tea in the second drawer."
+                },
+                {
+                  "cn": "你不来的时候，屋里只剩石杵敲臼的声音。",
+                  "en": "When you're not here, it's just stone hitting mortar."
+                },
+                {
+                  "cn": "少受点伤。省得我嘴上嫌你，夜里又睡不踏实。",
+                  "en": "Stop getting hurt. Saves me scolding you and losing sleep over it."
                 }
               ]
             }
@@ -1090,18 +2344,74 @@
             {
               "cn": "回来就好。先让我看看有没有新伤。",
               "en": "You are home. Let me check for fresh wounds first."
+            },
+            {
+              "cn": "坐下。别急着解释，先让我听两口呼吸。",
+              "en": "Sit. Don't explain yet—let me hear you breathe."
+            },
+            {
+              "cn": "脸色比昨天好点。今天乖乖吃饭没？",
+              "en": "Better color than yesterday. Did you actually eat?"
+            },
+            {
+              "cn": "衣领歪了，沾着一点松针。过来，我替你拍掉。",
+              "en": "Collar's crooked and full of pine needles. Hold still."
+            },
+            {
+              "cn": "药房灯一直亮着，你再晚回来，我都要多熬一壶安神汤了。",
+              "en": "Kept the dispensary lamp lit. Any later and I'd have brewed another pot of calming tea."
+            },
+            {
+              "cn": "别把药柜当储物箱……算了，你放的我都认得出来。",
+              "en": "Quit treating the medicine cabinet like a crate... whatever, I know where you leave things."
+            },
+            {
+              "cn": "外头冷吧？杯子捧手里捂一会儿，喝完再说话。",
+              "en": "Cold out? Wrap your hands around this cup first—talk after you drink."
+            },
+            {
+              "cn": "你平安回来，我这一天就算没白守。",
+              "en": "You walking back safe makes the whole day worth sitting watch."
             }
           ],
           "dialogue_idle_married": [
             {
               "cn": "你睡着的时候，我数过你身上的疤。没多。",
               "en": "I counted your scars while you slept. No new ones."
+            },
+            {
+              "cn": "手心怎么这么干？待会儿睡前擦点药膏。",
+              "en": "Palms are dry as bark. Dab some salve on before bed."
+            },
+            {
+              "cn": "师父教的方子里，有一味加点蜂蜜其实也不错。",
+              "en": "One of my teacher's recipes isn't half bad with a drop of honey."
+            },
+            {
+              "cn": "我把药草按颜色分了两堆，看着顺眼些。",
+              "en": "Sorted the herbs by color. Easier on the eyes."
+            },
+            {
+              "cn": "安静待一会儿吧。听风穿过药架，挺好。",
+              "en": "Let's stay quiet a minute. Nice hearing the breeze through the racks."
             }
           ],
           "dialogue_farewell_married": [
             {
               "cn": "晚饭前回来。我不想一个人分药。",
               "en": "Be back before dinner. I don't like sorting remedies alone."
+            },
+            {
+              "cn": "干纱布放你内兜了。不准嫌碍事。",
+              "en": "Fresh gauze in your inside pocket. Don't complain."
+            },
+            {
+              "cn": "别硬扛疼，撑不住就回来找我。",
+              "en": "Don't tough it out if it hurts. Come straight back to me."
+            },
+            {
+              "cn": "路上慢点。门给你留着。",
+              "en": "Watch your footing. Door's open for you."
             }
           ],
           "dialogue_after_gift_married": [
@@ -1125,7 +2435,8 @@
           "marriage_chapel_required": [
             {
               "cn": "急什么。先把教堂修起来，再谈这些。",
-              "en": "What's the rush? Build the chapel first, then we'll talk." }
+              "en": "What's the rush? Build the chapel first, then we'll talk."
+            }
           ],
           "marriage_divorce": [
             {
@@ -1181,7 +2492,25 @@
               "en": "The herb shelves are full. Stop crowding them for the rest of the week."
             }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "手伸出来……这次不是包扎，是换我给你戴上吗？",
+            "en": "Hold out your hand... Not a bandage this time—you want me to wear this?"
+          },
+          {
+            "cn": "（眠苔把药臼挪到一边，指腹轻轻摩挲着戒环。）倒比我想得还要合手。",
+            "en": "(Miantai pushes the mortar aside and traces the band gently.) Fits better than I thought."
+          },
+          {
+            "cn": "师父说过，等我连人带伤一起惦记，才算出师。",
+            "en": "My teacher said I'd only finish training when I cared about a person, not just their wounds."
+          },
+          {
+            "cn": "往后药我照分，饭你也得照吃。就这么说定了。",
+            "en": "I'll keep sorting the remedies, and you'd better keep eating properly. Deal."
+          }
+        ]
       }
     },
     {
@@ -1212,11 +2541,26 @@
             "titleCn": "折翎的故事（一）",
             "titleEn": "Zheling's Story (I)",
             "lines": [
-              { "cn": "你还肯来找我说话。", "en": "You still come to talk to me." },
-              { "cn": "我守那条路的时候，没几个人敢靠近。", "en": "When I guarded that road, few dared come near." },
-              { "cn": "刀往路上一横，人就都绕开了。我也习惯了。", "en": "With a blade across the road, everyone went around. I got used to it." },
-              { "cn": "你是少数站住了，还开口问我为什么的。", "en": "You were one of the few who stopped and asked me why." },
-              { "cn": "坐吧。今天不谈路。", "en": "Sit. We will not talk about the road today." }
+              {
+                "cn": "你还肯来找我说话。",
+                "en": "You still come to talk to me."
+              },
+              {
+                "cn": "我守那条路的时候，没几个人敢靠近。",
+                "en": "When I guarded that road, few dared come near."
+              },
+              {
+                "cn": "刀往路上一横，人就都绕开了。我也习惯了。",
+                "en": "With a blade across the road, everyone went around. I got used to it."
+              },
+              {
+                "cn": "你是少数站住了，还开口问我为什么的。",
+                "en": "You were one of the few who stopped and asked me why."
+              },
+              {
+                "cn": "坐吧。今天不谈路。",
+                "en": "Sit. We will not talk about the road today."
+              }
             ]
           },
           {
@@ -1224,11 +2568,26 @@
             "titleCn": "折翎的故事（二）",
             "titleEn": "Zheling's Story (II)",
             "lines": [
-              { "cn": "风灾那年，我是航路上的守卫。", "en": "The year of the storm, I was a guard on the lanes." },
-              { "cn": "那晚我领最后一船人往回走，风太大，翻了一半。", "en": "That night I led the last boat home. The wind was too strong. Half of them went over." },
-              { "cn": "后来我把那条路封了。我想，没人走，就不会再有人掉下去。", "en": "Afterwards I sealed the road. I thought, if no one walks it, no one else will fall." },
-              { "cn": "可我也把回家的人挡在了外面。", "en": "But I also shut out the people trying to come home." },
-              { "cn": "这些话我只说一次。你听过就好。", "en": "I will only say this once. It is enough that you heard it." }
+              {
+                "cn": "风灾那年，我是航路上的守卫。",
+                "en": "The year of the storm, I was a guard on the lanes."
+              },
+              {
+                "cn": "那晚我领最后一船人往回走，风太大，翻了一半。",
+                "en": "That night I led the last boat home. The wind was too strong. Half of them went over."
+              },
+              {
+                "cn": "后来我把那条路封了。我想，没人走，就不会再有人掉下去。",
+                "en": "Afterwards I sealed the road. I thought, if no one walks it, no one else will fall."
+              },
+              {
+                "cn": "可我也把回家的人挡在了外面。",
+                "en": "But I also shut out the people trying to come home."
+              },
+              {
+                "cn": "这些话我只说一次。你听过就好。",
+                "en": "I will only say this once. It is enough that you heard it."
+              }
             ]
           },
           {
@@ -1236,11 +2595,26 @@
             "titleCn": "折翎的故事（三）",
             "titleEn": "Zheling's Story (III)",
             "lines": [
-              { "cn": "镜水寺那位扫地的老人，又托人捎了口信。", "en": "The old sweeper at Mirrorwater Temple sent word again." },
-              { "cn": "他说寺里的钟他替我擦着，让我别惦记。", "en": "He says he keeps the temple bell clean for me. Tells me not to worry." },
-              { "cn": "我进寺的时候，是想把风灾那晚忘掉。", "en": "When I went to the temple, I hoped to forget the night of the storm." },
-              { "cn": "忘不掉。可现在想起来，手不抖了。", "en": "I could not forget. But now when I remember, my hands do not shake." },
-              { "cn": "大概是因为，有人肯听我说完。", "en": "Perhaps because someone was willing to hear me out." }
+              {
+                "cn": "镜水寺那位扫地的老人，又托人捎了口信。",
+                "en": "The old sweeper at Mirrorwater Temple sent word again."
+              },
+              {
+                "cn": "他说寺里的钟他替我擦着，让我别惦记。",
+                "en": "He says he keeps the temple bell clean for me. Tells me not to worry."
+              },
+              {
+                "cn": "我进寺的时候，是想把风灾那晚忘掉。",
+                "en": "When I went to the temple, I hoped to forget the night of the storm."
+              },
+              {
+                "cn": "忘不掉。可现在想起来，手不抖了。",
+                "en": "I could not forget. But now when I remember, my hands do not shake."
+              },
+              {
+                "cn": "大概是因为，有人肯听我说完。",
+                "en": "Perhaps because someone was willing to hear me out."
+              }
             ]
           },
           {
@@ -1248,11 +2622,26 @@
             "titleCn": "折翎的故事（四）",
             "titleEn": "Zheling's Story (IV)",
             "lines": [
-              { "cn": "这把刀跟了我很多年，刀鞘上全是风刮的印子。", "en": "This blade has been with me for years. The scabbard is scarred by the wind." },
-              { "cn": "以前我拿它挡人。", "en": "I used to use it to keep people out." },
-              { "cn": "以后我想拿它护着一个人。", "en": "From now on, I want to use it to protect one person." },
-              { "cn": "灯有人守了，路也有人走了。", "en": "Someone tends the lamps now. People walk the road again." },
-              { "cn": "我这个守路的，也想有个地方能回。", "en": "Even an old road guard wants somewhere to come home to." }
+              {
+                "cn": "这把刀跟了我很多年，刀鞘上全是风刮的印子。",
+                "en": "This blade has been with me for years. The scabbard is scarred by the wind."
+              },
+              {
+                "cn": "以前我拿它挡人。",
+                "en": "I used to use it to keep people out."
+              },
+              {
+                "cn": "以后我想拿它护着一个人。",
+                "en": "From now on, I want to use it to protect one person."
+              },
+              {
+                "cn": "灯有人守了，路也有人走了。",
+                "en": "Someone tends the lamps now. People walk the road again."
+              },
+              {
+                "cn": "我这个守路的，也想有个地方能回。",
+                "en": "Even an old road guard wants somewhere to come home to."
+              }
             ]
           }
         ],
@@ -1268,18 +2657,42 @@
           {
             "cn": "合我心意。我会好好用。",
             "en": "Well chosen. I will put it to good use."
+          },
+          {
+            "cn": "难得的好物件，正合用。",
+            "en": "Fine piece of gear. Put to good use."
+          },
+          {
+            "cn": "你留心了。我收下了。",
+            "en": "Thoughtful of you. I'll keep it."
           }
         ],
         "negativeBubbles": [
           {
             "cn": "这东西挡不住风，也护不了人。收回去吧。",
             "en": "This won't stop the wind or guard anyone. Take it back."
+          },
+          {
+            "cn": "用不上，你另留着吧。",
+            "en": "No use for this. Keep it elsewhere."
+          },
+          {
+            "cn": "这东西挡不住风，收回去吧。",
+            "en": "Won't stop the wind. Take it back."
           }
         ],
         "normalBubbles": [
           {
             "cn": "放下吧。我记得是你给的。",
             "en": "Set it down. I'll remember it came from you."
+          },
+          {
+            "cn": "嗯，我收着。",
+            "en": "Mm. I'll hold onto it."
+          },
+          {
+            "cn": "谢了。放桌角就好。",
+            "en": "Thanks. On the corner of the table's fine."
           }
         ],
         "dialogues": {
@@ -1288,8 +2701,24 @@
               "minLevel": 0,
               "lines": [
                 {
-                  "cn": "路归路，人归人。你肯坐下，我也能听。热饭和趁手的兵器，我都珍惜。",
-                  "en": "The road is one matter; you are another. Sit down and I will listen. I value a hot meal and a dependable weapon."
+                  "cn": "路归路，人归人。坐下喘口气吧。",
+                  "en": "The road is one matter; you are another. Sit and catch your breath."
+                },
+                {
+                  "cn": "旧航路的石阶青苔滑，踩稳了再落脚。",
+                  "en": "Moss makes the old route's steps slick. Plant your foot before you step."
+                },
+                {
+                  "cn": "守路久了，远处的动静一听便知是不是风。",
+                  "en": "Guard a road long enough and you can tell wind from footsteps blind."
+                },
+                {
+                  "cn": "灯油还够撑两夜，北边起雾之前得添满。",
+                  "en": "Oil's good for two nights. Better top it off before northern fog rolls in."
+                },
+                {
+                  "cn": "刀擦得再亮，也只是防身。真正挡风的是人。",
+                  "en": "A bright blade only guards you so far. People keep the wind out."
                 }
               ]
             },
@@ -1299,6 +2728,22 @@
                 {
                   "cn": "脚步我认得，不用再报名字。",
                   "en": "I know your footsteps. No need to give your name."
+                },
+                {
+                  "cn": "风向变了。你来的方向，今早比往常静。",
+                  "en": "Wind turned. Your approach sounded quieter than usual this morning."
+                },
+                {
+                  "cn": "前面那段塌石我挪开了，走过去省点力。",
+                  "en": "Cleared the loose stone on that bend. Easier walking now."
+                },
+                {
+                  "cn": "肩上落着灰。站近点，我给你拂掉。",
+                  "en": "Ash on your shoulder. Stand closer—let me brush it off."
+                },
+                {
+                  "cn": "以前我不信还能等来熟人，现在倒习惯了。",
+                  "en": "Never thought I'd wait for a familiar face again. Yet here I am."
                 }
               ]
             },
@@ -1308,6 +2753,22 @@
                 {
                   "cn": "灯有人守了。今天，我先陪你。",
                   "en": "Someone else can watch the lamp. Today I will stay with you."
+                },
+                {
+                  "cn": "你笑起来的时候，连镜水寺的风声都柔和了。",
+                  "en": "Even the wind at Mirrorwater softens when you smile."
+                },
+                {
+                  "cn": "刀鞘换了新箍，可我更愿意只拿它镇纸。",
+                  "en": "New brass bands on the sheath, though I'd rather just use it as a paperweight."
+                },
+                {
+                  "cn": "路还长，往后不必总我一个人走前头。",
+                  "en": "Long road ahead. Don't have to walk point alone anymore."
+                },
+                {
+                  "cn": "只要你在身后，我不用回头看。",
+                  "en": "With you behind me, I never need to check my back."
                 }
               ]
             }
@@ -1366,18 +2827,74 @@
             {
               "cn": "你回来了。门没闩，一直给你留着。",
               "en": "You are back. I left the door unlatched for you."
+            },
+            {
+              "cn": "回来了。今晚不必巡路，我就在这儿陪你。",
+              "en": "You're back. No patrol tonight—I'm staying right here."
+            },
+            {
+              "cn": "外头露水重，披风挂门口晾着吧。",
+              "en": "Heavy dew out. Hang your cloak by the door to dry."
+            },
+            {
+              "cn": "你一进门，心里那根绷着的弦就松了。",
+              "en": "The moment you step in, the knot in my chest unties."
+            },
+            {
+              "cn": "灶上水还是温的，先洗把脸。",
+              "en": "Water's still warm on the stove. Wash your face first."
+            },
+            {
+              "cn": "我今天擦了两遍窗框。等你回来透透气。",
+              "en": "Wiped the window frames twice today. Nice air for when you got home."
+            },
+            {
+              "cn": "别太累。家里这扇门，永远不必敲。",
+              "en": "Don't push too hard. You never need to knock on this door."
+            },
+            {
+              "cn": "站那儿让我看一会儿……嗯，好好的。",
+              "en": "Stand there a second and let me look... good. Still whole."
             }
           ],
           "dialogue_idle_married": [
             {
               "cn": "刀挂到墙上了。家里用不着拿它挡人。",
               "en": "The blade's on the wall now. No one to keep out at home."
+            },
+            {
+              "cn": "风从北边吹过来了，声音比岛上安静得多。",
+              "en": "Wind's from the north. Far quieter than up on the isles."
+            },
+            {
+              "cn": "以前的腰牌压在箱底了，不用再整天挂着。",
+              "en": "Packed the old badge away in the chest. Don't need to wear it every day."
+            },
+            {
+              "cn": "明日若无事，陪我坐一会儿看天亮。",
+              "en": "If tomorrow's quiet, sit with me till dawn."
+            },
+            {
+              "cn": "门闩修得顺滑了，推开没一点声响。",
+              "en": "Oiled the latch. Opens without a sound now."
             }
           ],
           "dialogue_farewell_married": [
             {
               "cn": "前面那段路我一早走过了。风不大，去吧。",
               "en": "I walked the stretch ahead first thing. Wind's mild. Go on."
+            },
+            {
+              "cn": "路上留意盲区。平安回来。",
+              "en": "Watch your blind spots. Come back safe."
+            },
+            {
+              "cn": "风急了就躲进檐下，别硬赶路。",
+              "en": "Duck under the eaves if the wind turns sharp. Don't force it."
+            },
+            {
+              "cn": "我去送你到门口。早点回。",
+              "en": "I'll walk you to the door. Don't be late."
             }
           ],
           "dialogue_after_gift_married": [
@@ -1458,7 +2975,25 @@
               "en": "A bond isn't measured in parcels. That is plenty for now."
             }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "（折翎凝视着指环沉默了片刻，将配刀慢慢靠在了墙角。）",
+            "en": "(Zheling gazes at the ring in silence for a moment, then leans his blade carefully against the wall.)"
+          },
+          {
+            "cn": "我原以为这把刀这辈子只配拿来挡路，没想到还有人肯接住我。",
+            "en": "I thought this blade was only meant to bar the road. Never figured anyone would stand beside me."
+          },
+          {
+            "cn": "灯有人守，路也有人走……往后，我只守你一个。",
+            "en": "The lamps are tended, the lanes are walked... from now on, you're the only one I guard."
+          },
+          {
+            "cn": "有你在的地方，就是我能回的家。",
+            "en": "Wherever you are, that's home enough for me."
+          }
+        ]
       }
     },
     {
@@ -1489,11 +3024,26 @@
             "titleCn": "钟守的故事（一）",
             "titleEn": "The Bell Keeper's Story (I)",
             "lines": [
-              { "cn": "（他看见你来，把铜牌上的旧字擦掉，空出一块地方。）", "en": "(He sees you coming, wipes the old words off his brass plate, and leaves a clean space.)" },
-              { "cn": "（他写：你常来。）", "en": "(He writes: You come often.)" },
-              { "cn": "（他想了想，又添一行：钟声太吵的那些年，我就不说话了。）", "en": "(He thinks, then adds a line: In the years the bell was too loud, I stopped talking.)" },
-              { "cn": "（他指指自己的喉咙，摇摇头，又指指铜牌。）", "en": "(He points to his throat, shakes his head, and points to the plate.)" },
-              { "cn": "（铜牌上写：这样也好。你说，我写。）", "en": "(The plate reads: This works too. You talk, I write.)" }
+              {
+                "cn": "（他看见你来，把铜牌上的旧字擦掉，空出一块地方。）",
+                "en": "(He sees you coming, wipes the old words off his brass plate, and leaves a clean space.)"
+              },
+              {
+                "cn": "（他写：你常来。）",
+                "en": "(He writes: You come often.)"
+              },
+              {
+                "cn": "（他想了想，又添一行：钟声太吵的那些年，我就不说话了。）",
+                "en": "(He thinks, then adds a line: In the years the bell was too loud, I stopped talking.)"
+              },
+              {
+                "cn": "（他指指自己的喉咙，摇摇头，又指指铜牌。）",
+                "en": "(He points to his throat, shakes his head, and points to the plate.)"
+              },
+              {
+                "cn": "（铜牌上写：这样也好。你说，我写。）",
+                "en": "(The plate reads: This works too. You talk, I write.)"
+              }
             ]
           },
           {
@@ -1501,11 +3051,26 @@
             "titleCn": "钟守的故事（二）",
             "titleEn": "The Bell Keeper's Story (II)",
             "lines": [
-              { "cn": "（他从怀里摸出一块很旧的铜牌，边角都磨圆了。）", "en": "(He takes a very old brass plate from his coat. Its corners are worn round.)" },
-              { "cn": "（上面刻满了名字，一行挨一行，有的已经看不清。）", "en": "(It is covered in names, row after row. Some are too faint to read.)" },
-              { "cn": "（他写：出海没回来的人，我都刻在这里。）", "en": "(He writes: Everyone who sailed out and never came back, I carved here.)" },
-              { "cn": "（他写：钟每响一次，我就怕又要多刻一个。）", "en": "(He writes: Every time the bell rang, I feared I would carve one more.)" },
-              { "cn": "（他把旧铜牌收回怀里，在新牌上写：你的名字，我不想刻在那块上。）", "en": "(He tucks the old plate away and writes on the new one: I do not want your name on that one.)" }
+              {
+                "cn": "（他从怀里摸出一块很旧的铜牌，边角都磨圆了。）",
+                "en": "(He takes a very old brass plate from his coat. Its corners are worn round.)"
+              },
+              {
+                "cn": "（上面刻满了名字，一行挨一行，有的已经看不清。）",
+                "en": "(It is covered in names, row after row. Some are too faint to read.)"
+              },
+              {
+                "cn": "（他写：出海没回来的人，我都刻在这里。）",
+                "en": "(He writes: Everyone who sailed out and never came back, I carved here.)"
+              },
+              {
+                "cn": "（他写：钟每响一次，我就怕又要多刻一个。）",
+                "en": "(He writes: Every time the bell rang, I feared I would carve one more.)"
+              },
+              {
+                "cn": "（他把旧铜牌收回怀里，在新牌上写：你的名字，我不想刻在那块上。）",
+                "en": "(He tucks the old plate away and writes on the new one: I do not want your name on that one.)"
+              }
             ]
           },
           {
@@ -1513,11 +3078,26 @@
             "titleCn": "钟守的故事（三）",
             "titleEn": "The Bell Keeper's Story (III)",
             "lines": [
-              { "cn": "（他在铜牌一角，画了一口很小的钟。）", "en": "(In a corner of the plate, he draws a very small bell.)" },
-              { "cn": "（他写：以后你在外面听见钟声——）", "en": "(He writes: From now on, if you hear a bell out there—)" },
-              { "cn": "（他停了停，接着写：就当是我在叫你回来。）", "en": "(He pauses, then continues: think of it as me calling you home.)" },
-              { "cn": "（他看了一会儿，把「叫你回来」划掉，改成「等你」。）", "en": "(He looks at it for a while, crosses out \"calling you home,\" and writes \"waiting for you.\")" },
-              { "cn": "（他把铜牌转过来给你看，有点不好意思地挠了挠头。）", "en": "(He turns the plate around to show you and scratches his head, a little embarrassed.)" }
+              {
+                "cn": "（他在铜牌一角，画了一口很小的钟。）",
+                "en": "(In a corner of the plate, he draws a very small bell.)"
+              },
+              {
+                "cn": "（他写：以后你在外面听见钟声——）",
+                "en": "(He writes: From now on, if you hear a bell out there—)"
+              },
+              {
+                "cn": "（他停了停，接着写：就当是我在叫你回来。）",
+                "en": "(He pauses, then continues: think of it as me calling you home.)"
+              },
+              {
+                "cn": "（他看了一会儿，把「叫你回来」划掉，改成「等你」。）",
+                "en": "(He looks at it for a while, crosses out \"calling you home,\" and writes \"waiting for you.\")"
+              },
+              {
+                "cn": "（他把铜牌转过来给你看，有点不好意思地挠了挠头。）",
+                "en": "(He turns the plate around to show you and scratches his head, a little embarrassed.)"
+              }
             ]
           },
           {
@@ -1525,11 +3105,26 @@
             "titleCn": "钟守的故事（四）",
             "titleEn": "The Bell Keeper's Story (IV)",
             "lines": [
-              { "cn": "（他把铜牌擦得很亮，亮得能照见你。）", "en": "(He has polished the brass plate so bright you can see yourself in it.)" },
-              { "cn": "（他写：守钟的人，本来只该等船。）", "en": "(He writes: A bell keeper is only supposed to wait for ships.)" },
-              { "cn": "（他写：后来，我只等一个人。）", "en": "(He writes: Then I started waiting for one person.)" },
-              { "cn": "（他把你的手按在铜牌上，在旁边写：回来了，就敲一下钟。）", "en": "(He places your hand on the plate and writes beside it: When you come back, ring the bell once.)" },
-              { "cn": "（他写：我听得见。）", "en": "(He writes: I will hear it.)" }
+              {
+                "cn": "（他把铜牌擦得很亮，亮得能照见你。）",
+                "en": "(He has polished the brass plate so bright you can see yourself in it.)"
+              },
+              {
+                "cn": "（他写：守钟的人，本来只该等船。）",
+                "en": "(He writes: A bell keeper is only supposed to wait for ships.)"
+              },
+              {
+                "cn": "（他写：后来，我只等一个人。）",
+                "en": "(He writes: Then I started waiting for one person.)"
+              },
+              {
+                "cn": "（他把你的手按在铜牌上，在旁边写：回来了，就敲一下钟。）",
+                "en": "(He places your hand on the plate and writes beside it: When you come back, ring the bell once.)"
+              },
+              {
+                "cn": "（他写：我听得见。）",
+                "en": "(He writes: I will hear it.)"
+              }
             ]
           }
         ],
@@ -1538,8 +3133,16 @@
           "nameEn": "Bell Keeper's Keepsakes",
           "unlockLevel": 5,
           "items": [
-            { "typeId": 500107, "requiredLevel": 5, "maxStock": 1 },
-            { "typeId": 500220, "requiredLevel": 5, "maxStock": 1 }
+            {
+              "typeId": 500107,
+              "requiredLevel": 5,
+              "maxStock": 1
+            },
+            {
+              "typeId": 500220,
+              "requiredLevel": 5,
+              "maxStock": 1
+            }
           ]
         },
         "dailyChatAffinity": 30,
@@ -1554,18 +3157,42 @@
           {
             "cn": "（他轻轻点头，把礼物放进贴身的小盒。）",
             "en": "(He nods and puts your gift in the little box he keeps close.)"
+          },
+          {
+            "cn": "（他眉眼柔和下来，在铜牌上重重勾了一个「好」。）",
+            "en": "(His eyes soften, and he firmly underlines on the brass plate: Good.)"
+          },
+          {
+            "cn": "（他把东西捧得极稳，写：我很喜欢。）",
+            "en": "(He cradles the gift carefully and writes: I like it very much.)"
           }
         ],
         "negativeBubbles": [
           {
             "cn": "（他犹豫了一下，在铜牌上写：心领了。）",
             "en": "(He hesitates, then writes: Thank you all the same.)"
+          },
+          {
+            "cn": "（他把铜牌翻过去又翻过来，写：留着你用。）",
+            "en": "(He turns the brass plate over and back, then writes: Better for you.)"
+          },
+          {
+            "cn": "（他轻轻摇了摇头，在铜牌上写：不敢受。）",
+            "en": "(He gently shakes his head and writes on the brass plate: Can't take it.)"
           }
         ],
         "normalBubbles": [
           {
             "cn": "（他点头收下，在铜牌上写下：谢谢。）",
             "en": "(He accepts it with a nod and writes: Thank you.)"
+          },
+          {
+            "cn": "（他微微弯腰接过，铜牌上写着：有心。）",
+            "en": "(He bows slightly as he takes it; the brass plate reads: Thoughtful.)"
+          },
+          {
+            "cn": "（他小心收好，朝你比了个安心的手势。）",
+            "en": "(He tucks it away safely and gives a reassuring nod.)"
           }
         ],
         "dialogues": {
@@ -1574,8 +3201,24 @@
               "minLevel": 0,
               "lines": [
                 {
-                  "cn": "（他在铜片上写下：坐。带残铜片、星屑或晴岚风晶来，都能用。）",
-                  "en": "(He writes on a brass sheet: Sit. Brass scrap, stardust or Qinglan windcrystal can all be used.)"
+                  "cn": "（他在铜牌上写：坐。钟庭风大。）",
+                  "en": "(He writes on the brass plate: Sit. Wind's high at the Bell Court.)"
+                },
+                {
+                  "cn": "（他伸手擦了擦铜牌边角的灰，抬眼朝你点点头。）",
+                  "en": "(He wipes dust from the rim of the brass plate and gives you a quiet nod.)"
+                },
+                {
+                  "cn": "（铜牌背面刻着旧船期，划掉了许多行，最末一行是空的。）",
+                  "en": "(Old sailing dates cover the back of the brass plate—many crossed out, the last line blank.)"
+                },
+                {
+                  "cn": "（他轻敲一下身旁的铜钟，余音停稳了，才对你微微颔首。）",
+                  "en": "(He taps the bronze bell beside him once, waits for the hum to fade, then bows his head slightly.)"
+                },
+                {
+                  "cn": "（他在铜牌上画了一道小小的波浪线，又写：风稳。）",
+                  "en": "(He draws a tiny wave on the brass plate and writes: Steady wind.)"
                 }
               ]
             },
@@ -1585,6 +3228,22 @@
                 {
                   "cn": "（他把身旁的椅子往你这边挪了挪。）",
                   "en": "(He moves the chair beside him a little closer to you.)"
+                },
+                {
+                  "cn": "（他拿出干净布条，在铜牌上写：茶还热。）",
+                  "en": "(He sets out a clean cloth and writes on the brass plate: Tea's still warm.)"
+                },
+                {
+                  "cn": "（听见你的脚步，他提前把铜牌翻到了写着字的那一面。）",
+                  "en": "(Hearing your boots, he already flipped the brass plate to the written side.)"
+                },
+                {
+                  "cn": "（他在铜牌角落画了一只小小的纸船。）",
+                  "en": "(He sketches a tiny paper boat in the corner of the brass plate.)"
+                },
+                {
+                  "cn": "（他替你指了指避风的石阶，眼里带了一点笑意。）",
+                  "en": "(He gestures toward the sheltered stone step, a faint warmth in his eyes.)"
                 }
               ]
             },
@@ -1594,6 +3253,22 @@
                 {
                   "cn": "（他写道：听见你的脚步，就不必等钟声了。）",
                   "en": "(He writes: Your footsteps are enough. I no longer need to wait for the bell.)"
+                },
+                {
+                  "cn": "（他在铜牌上写：有你在，钟声好像不那么冷了。）",
+                  "en": "(He writes on the brass plate: With you here, the bell doesn't sound so cold.)"
+                },
+                {
+                  "cn": "（他轻轻把铜牌递给你，上面只有四个字：一起歇着。）",
+                  "en": "(He gently hands you the brass plate. Just four characters: Rest with me.)"
+                },
+                {
+                  "cn": "（他指了指钟架下最避风的那块地方，拍拍石面邀你坐。）",
+                  "en": "(He pats the most sheltered stone under the bell frame, inviting you to sit.)"
+                },
+                {
+                  "cn": "（他写：以前守着等船，现在守着等你。）",
+                  "en": "(He writes: Used to keep watch for boats. Now I keep watch for you.)"
                 }
               ]
             }
@@ -1652,18 +3327,74 @@
             {
               "cn": "（门边的铜牌写着：欢迎回家。旁边留了你的名字。）",
               "en": "(The brass plate by the door reads: Welcome home. Your name is written beside it.)"
+            },
+            {
+              "cn": "（他抬起铜牌，字迹比平时工整：早安。外面凉。）",
+              "en": "(He raises the brass plate, lettering neat: Morning. Chilly out.)"
+            },
+            {
+              "cn": "（看见你推门进来，他轻轻把身旁留着的椅子拉开。）",
+              "en": "(Seeing you push open the door, he quietly pulls out the chair beside him.)"
+            },
+            {
+              "cn": "（他在铜牌上写：今天听见你的声音，比听钟更安心。）",
+              "en": "(He writes on the brass plate: Hearing you today beats hearing the bell.)"
+            },
+            {
+              "cn": "（他递来一块烘暖的小布巾，眼神温柔。）",
+              "en": "(He offers you a warmed cloth, eyes soft.)"
+            },
+            {
+              "cn": "（铜牌上多了一行歪歪扭扭的新字：鞋放门口，我擦。）",
+              "en": "(A slightly crooked line sits on the brass plate: Boots by the door. I'll wipe them.)"
+            },
+            {
+              "cn": "（他悄悄牵住你的袖口，在铜牌角落画了一颗极小的星。）",
+              "en": "(He tugs your sleeve softly and sketches a tiny star on the corner of the plate.)"
+            },
+            {
+              "cn": "（他把铜牌翻过来看你，写了两个字：累吗？）",
+              "en": "(He turns the brass plate toward you. Two words: Tired?)"
             }
           ],
           "dialogue_idle_married": [
             {
               "cn": "（他在铜牌上写：今天不记船期。晚上想吃什么？）",
               "en": "(He writes on the brass plate: No ship schedules today. What do you want for dinner?)"
+            },
+            {
+              "cn": "（他坐在灯下细细擦着那枚铜牌，动作很轻。）",
+              "en": "(He sits under the lamp polishing the brass plate with gentle strokes.)"
+            },
+            {
+              "cn": "（他在桌角写了一行字：炉子温着，不急。）",
+              "en": "(He writes on a scrap by the table: Stove's warm. No rush.)"
+            },
+            {
+              "cn": "（他抬头看了你一眼，嘴角轻轻弯了一下。）",
+              "en": "(He glances up at you, the corner of his mouth curving slightly.)"
+            },
+            {
+              "cn": "（他悄悄把窗缝关严实了些，免得吹着你。）",
+              "en": "(He quietly eases the window shut a touch so the draft misses you.)"
             }
           ],
           "dialogue_farewell_married": [
             {
               "cn": "（他敲了一下钟，在铜牌上写：回来也敲一下。我在家。）",
               "en": "(He rings the bell once and writes: Ring it when you're back. I'll be home.)"
+            },
+            {
+              "cn": "（他在铜牌上写：早点回，灯给你留着。）",
+              "en": "(He writes on the brass plate: Come home soon. Lamp stays on.)"
+            },
+            {
+              "cn": "（他轻敲小钟一声，目送你走到门外。）",
+              "en": "(He strikes the small bell once softly and watches you out the door.)"
+            },
+            {
+              "cn": "（他握了握你的手腕，写：小心风。）",
+              "en": "(He catches your wrist lightly and writes: Mind the wind.)"
             }
           ],
           "dialogue_after_gift_married": [
@@ -1741,10 +3472,28 @@
           "gift_week_full": [
             {
               "cn": "（他按住小盒，在铜牌上写：这阵子收得够多了，过些日子吧。）",
-              "en": "(He sets a hand on the box and writes on the bronze plate: Plenty for now. Another time.)"
+              "en": "(He sets a hand on the box and writes on the brass plate: Plenty for now. Another time.)"
             }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "（他看着戒指，指尖轻轻停在盒沿上。）",
+            "en": "(He looks at the ring, fingertips resting lightly on the rim of the box.)"
+          },
+          {
+            "cn": "（他把铜牌翻到背面，认真写了很久。）",
+            "en": "(He turns the brass plate over and writes for a long while.)"
+          },
+          {
+            "cn": "（铜牌上只有一行字：你的名字，我刻在自己旁边了。）",
+            "en": "(The plate reads one line: Your name is carved beside mine.)"
+          },
+          {
+            "cn": "（他轻轻握住你的手，敲响了身旁的小钟。）",
+            "en": "(He takes your hand and strikes the bell beside him once, softly.)"
+          }
+        ]
       }
     },
     {
@@ -1929,6 +3678,14 @@
           {
             "cn": "好东西。今晚就着潮声享用。",
             "en": "Good stuff. I'll enjoy it tonight with the tide coming in."
+          },
+          {
+            "cn": "嗯，这玩意儿实在！收好了。",
+            "en": "Aye, solid stuff! Putting it away nice and safe."
+          },
+          {
+            "cn": "够意思。比渡口那帮滑头强多了。",
+            "en": "Fair play to you. Better than the sly lot down at the ferry."
           }
         ],
         "negativeBubbles": [
@@ -1939,6 +3696,14 @@
           {
             "cn": "我在水上干了四十年，你拿这个糊弄我？",
             "en": "Forty years on the water and you try to fob me off with this?"
+          },
+          {
+            "cn": "拿远点，这玩意儿扔河里鱼都不啄。",
+            "en": "Move it off—even the river fish wouldn't nibble that."
+          },
+          {
+            "cn": "下回挑点顶用的，别瞎花钱。",
+            "en": "Pick something useful next time. Quit wasting coin."
           }
         ],
         "normalBubbles": [
@@ -1949,6 +3714,14 @@
           {
             "cn": "收了。别指望我说谢谢。",
             "en": "Got it. Don't expect a thank-you."
+          },
+          {
+            "cn": "放窗台上吧，别沾水。",
+            "en": "On the sill. Keep it dry."
+          },
+          {
+            "cn": "行，我有数了。",
+            "en": "Alright, noted."
           }
         ],
         "dialogues": {
@@ -1967,6 +3740,18 @@
                 {
                   "cn": "那封信泡烂了一半，你还认得出字。眼神不错。",
                   "en": "Half that letter rotted in the wet and you still read it. Good eyes."
+                },
+                {
+                  "cn": "闸房地板常年返潮，站稳当，别崴了脚。",
+                  "en": "Floor's damp year-round in here. Watch your ankles."
+                },
+                {
+                  "cn": "刚查完水位尺，涨得慢，今儿算消停。",
+                  "en": "Just checked the staff gauge. Rising slow—quiet day for once."
+                },
+                {
+                  "cn": "你闻见没？这咸泥味儿，四十年没变过。",
+                  "en": "Smell that salt mud? Forty years and it hasn't changed a lick."
                 }
               ]
             },
@@ -1980,6 +3765,18 @@
                 {
                   "cn": "阿稳那家伙收钱狠，可东西从来没送丢过。这点我服。",
                   "en": "Awen charges like a thief, but he's never lost a parcel. I'll give him that."
+                },
+                {
+                  "cn": "脚边那桶淡水给你留的，嗓子干就舀一瓢。",
+                  "en": "Left that bucket of fresh water by the post. Grab a ladle if you're parched."
+                },
+                {
+                  "cn": "筏子绑的还是双套结，潮头过来也扯不开。",
+                  "en": "Still using a clove hitch on the raft. Not even a spring tide shakes it loose."
+                },
+                {
+                  "cn": "上游最近水声不对劲，你出门多瞅两眼天。",
+                  "en": "Water upstream sounds off lately. Keep an eye on the sky out there."
                 }
               ]
             },
@@ -1993,6 +3790,18 @@
                 {
                   "cn": "今天水稳，筏子不晃。有话坐下说。",
                   "en": "Water's calm today and the raft's steady. Sit down if you've got something to say."
+                },
+                {
+                  "cn": "炉子上炖着鱼汤，腥气散了，趁热喝。",
+                  "en": "Fish broth on the stove. Smell's mellowed—drink it hot."
+                },
+                {
+                  "cn": "别人老嫌我脾气臭，也就你常往这破闸房钻。",
+                  "en": "Folks call me sour. You're the only one who keeps dropping into this creaky sluice house."
+                },
+                {
+                  "cn": "我这把老骨头，听潮声听了四十年，头一回觉得不吵。",
+                  "en": "Forty years listening to the tide, and these old bones finally find it peaceful."
                 }
               ]
             }
@@ -2079,18 +3888,74 @@
             {
               "cn": "回来了？先喝口热的，再说今天碰上什么。",
               "en": "Back? Drink something hot first, then tell me what you ran into today."
+            },
+            {
+              "cn": "回来啦？泥靴脱门槛外头，我刚擦过地板。",
+              "en": "Back? Boots off outside the sill—just mopped."
+            },
+            {
+              "cn": "锅里给你留着干饼子和热茶，别空着肚子。",
+              "en": "Dry flatbread and hot tea waiting in the pot. Don't stay hungry."
+            },
+            {
+              "cn": "刚才潮尺动了一下，我还以为要起风，结果是你回来了。",
+              "en": "Staff gauge twitched just now—thought a squall was coming, turned out to be you."
+            },
+            {
+              "cn": "肩上的扣子歪了，凑近点，我手指粗也能系正。",
+              "en": "Clasp's crooked on your shoulder. Come closer—these thick fingers can still fix it."
+            },
+            {
+              "cn": "外头湿冷吧？往炉灶边靠靠，烤烤潮气。",
+              "en": "Damp and chilly out? Shift by the stove and steam it off."
+            },
+            {
+              "cn": "今天没起大潮，难得能安安静静坐一块儿。",
+              "en": "No high surge today. Rare to get a quiet sit together."
+            },
+            {
+              "cn": "嗓子没哑吧？在外头喊人别使太大力。",
+              "en": "Voice holding up? Don't shout yourself hoarse out there."
             }
           ],
           "dialogue_idle_married": [
             {
               "cn": "潮水我盯着，你安心歇着。",
               "en": "I'll keep an eye on the tide. You rest easy."
+            },
+            {
+              "cn": "老怀表擦了一遍，走得比我这膝盖还准。",
+              "en": "Polished the pocket watch. Keeps better time than my knees."
+            },
+            {
+              "cn": "明早要是天晴，咱们把被褥拿门口搭竿子上晒晒。",
+              "en": "If it's clear tomorrow, let's air the bedding on the pole out front."
+            },
+            {
+              "cn": "屋顶那块铁皮又响了，回头我拿钉子再砸两下。",
+              "en": "That loose tin sheet's rattling again. I'll hammer a couple more nails into it."
+            },
+            {
+              "cn": "家里多双筷子，吃饭都香了不少。",
+              "en": "Two pairs of chopsticks at the table makes the food taste better."
             }
           ],
           "dialogue_farewell_married": [
             {
               "cn": "去吧。天黑前不回来，我撑筏子去找你。",
               "en": "Go on. Not back by dark and I'm poling out to find you."
+            },
+            {
+              "cn": "水急别下滩，听见长笛赶紧往高处撤。",
+              "en": "Stay off the flats in fast water. Hear a long whistle, climb high."
+            },
+            {
+              "cn": "东西拿齐没？路上别贪那点破烂。",
+              "en": "Got all your gear? Don't linger for scrap."
+            },
+            {
+              "cn": "早点回。我给门留着一条缝。",
+              "en": "Back early. Leaving the door cracked."
             }
           ],
           "dialogue_after_gift_married": [
@@ -2171,7 +4036,25 @@
               "en": "You've brought plenty already this week. Keep the rest for yourself."
             }
           ]
-        }
+        },
+        "weddingLines": [
+          {
+            "cn": "这么大岁数了，还接这玩意儿？",
+            "en": "Handing me one of these at my age?"
+          },
+          {
+            "cn": "（闸伯在裤腿上蹭了蹭手心的水渍，接过戒指。）",
+            "en": "(Old Zha wipes his damp palms on his trousers and takes the ring.)"
+          },
+          {
+            "cn": "往后潮大潮小，闸房里多双筷子就是了。",
+            "en": "High tide or low, there's a second pair of chopsticks in the sluice house now."
+          },
+          {
+            "cn": "行，这趟船我跟你搭了。",
+            "en": "Alright. I'm riding this boat with you."
+          }
+        ]
       }
     },
     {
@@ -2681,7 +4564,10 @@
       "showHealthBar": false,
       "pushCharacter": false,
       "randomEquipment": false,
-      "equipmentTypeIds": [1136, 791],
+      "equipmentTypeIds": [
+        1136,
+        791
+      ],
       "canWander": false,
       "wanderRadius": 0.0,
       "scenes": []
@@ -2699,7 +4585,10 @@
       "showHealthBar": false,
       "pushCharacter": false,
       "randomEquipment": false,
-      "equipmentTypeIds": [1136, 791],
+      "equipmentTypeIds": [
+        1136,
+        791
+      ],
       "canWander": false,
       "wanderRadius": 0.0,
       "scenes": []
@@ -2717,7 +4606,11 @@
       "showHealthBar": false,
       "pushCharacter": false,
       "randomEquipment": false,
-      "equipmentTypeIds": [1636, 1251, 38],
+      "equipmentTypeIds": [
+        1636,
+        1251,
+        38
+      ],
       "canWander": false,
       "wanderRadius": 0.0,
       "scenes": []

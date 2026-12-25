@@ -43,5 +43,34 @@ namespace BossRush
                     return null;
             }
         }
+
+        private string GetMarriedGreetingOrIdleDialogue()
+        {
+            return GetRandomRelationshipDialogue(new string[]
+            {
+                L10n.T("你来啦！叮当刚刚还在想你今天会不会来找叮当！", "You're here! Dingdang was just wondering if you'd come by today!"),
+                L10n.T("嘿嘿，叮当的专属客人到场！心情直接变好了！", "Hehe, Dingdang's one and only customer is here! Mood fixed, just like that!"),
+                L10n.T("别站那么远嘛，叮当又不会咬你。今天最多只是想黏着你一点。", "Don't stand so far away. Dingdang won't bite you. At most, Dingdang just wants to stick close to you today."),
+                L10n.T("你一出现，叮当就懒得搭理别的鸭子了。", "Once you show up, Dingdang can't be bothered with any other duck."),
+                L10n.T("听见你的脚步声，叮当连锤子都放下啦。快过来！", "Dingdang heard your footsteps and put the hammer down. Come here!"),
+                L10n.T("叮当刚把手边的活收好，就猜你会过来。", "Dingdang had just put the work aside and already guessed you'd come over."),
+                L10n.T("今天也让叮当好好看看你，好不好？", "Let Dingdang get a good look at you today too, okay?"),
+                L10n.T("你靠近一点，叮当就安心一点。", "The closer you are, the calmer Dingdang feels."),
+                L10n.T("有你在，叮当脑子里那盏白灯就没那么亮了。", "With you here, that white light in Dingdang's head isn't so bright."),
+                L10n.T("叮当刚刚还在数屋顶木纹，现在改成数你眨了几次眼。", "Dingdang was counting the wood grain on the ceiling just now. Now Dingdang is counting how many times you blink."),
+                L10n.T("你来了就好。今天风箱漏气，叮当一个人跟它较劲了半天。", "Good, you're here. The bellows sprang a leak today. Dingdang spent ages fighting with it alone."),
+                L10n.T("叮当认得你敲门的声音。三下，第二下最轻。", "Dingdang knows your knock. Three taps, the second one softest."),
+                L10n.T("嘘，别笑叮当。刚才还在对着门口发呆，你就来了。", "Shh, don't laugh. Dingdang was staring at the door, and then you walked in."),
+                L10n.T("以前叮当最烦等人。等你嘛……叮当先把炉子烧热了等。", "Dingdang used to hate waiting on anyone. For you, Dingdang gets the forge hot first and waits."),
+                L10n.T("如果今天哪儿都不去，陪叮当站一会儿也很好。", "If we go nowhere today, just standing here with Dingdang would already be nice."),
+                L10n.T("叮当把最软的位置留给你了，谁来也不给。", "Dingdang saved the softest spot for you. Nobody else gets it."),
+                L10n.T("你别总让叮当先开口呀……虽然叮当其实很愿意。", "Don't always make Dingdang speak first... even though Dingdang actually doesn't mind."),
+                L10n.T("你回头那会儿，叮当正好在看你。……看锤子，叮当在看锤子。", "When you turned around, Dingdang was looking at you. ...At the hammer. Dingdang was looking at the hammer."),
+                L10n.T("以前叮当讨厌别人盯着脸看，只有你看过来时不难受。", "Dingdang used to hate people staring at the face. You're the only one who doesn't make it hurt."),
+                L10n.T("羽织姐姐今天托人送了罐润手膏，说叮当整天摸炭灰，爪子都裂了。", "Big sis Yu Zhi sent over hand salve today—says Dingdang's hands crack from all the coal dust."),
+                L10n.T("你回来得正好！叮当刚给羽织打了把小镊子，你帮忙看歪没歪嘛。", "Just in time! Dingdang just forged tiny tweezers for Yu Zhi—tell me if they're straight."),
+                L10n.T("来吧，今天的第一句好话，叮当想先听你说。", "Come on, Dingdang wants the first nice thing of today to come from you.")
+            });
+        }
     }
 }

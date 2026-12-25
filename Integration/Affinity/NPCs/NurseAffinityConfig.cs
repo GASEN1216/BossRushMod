@@ -116,9 +116,9 @@ namespace BossRush
                         { 5, new[] { L10n.T("羽织的回忆（上）", "Yu Zhi's Memories (Part 1)") } },
                         { 6, new[] { L10n.T("25%治疗折扣", "25% Healing Discount") } },
                         { 7, new[] { L10n.T("30%治疗折扣", "30% Healing Discount") } },
-                        { 8, new[] { L10n.T("\u7FBD\u7EC7\u7684\u62C5\u5FC3", "Yu Zhi's Worry"), L10n.T("\u5E73\u5B89\u62A4\u8EAB\u7B26", "Peace Charm") } },
+                        { 8, new[] { L10n.T("羽织的担心", "Yu Zhi's Worry"), L10n.T("平安护身符", "Peace Charm") } },
                         { 9, new[] { L10n.T("40%治疗折扣", "40% Healing Discount") } },
-                        { 10, new[] { L10n.T("\u7FBD\u7EC7\u7684\u544A\u767D", "Yu Zhi's Confession") } }
+                        { 10, new[] { L10n.T("羽织的告白", "Yu Zhi's Confession") } }
                     };
                 }
                 return _unlocksByLevel;
@@ -243,7 +243,7 @@ namespace BossRush
                     _positiveBubbles = new string[]
                     {
                         // 傲娇反应
-                        L10n.T("哼...眼光倒还不错，我收下了。", "Hmph... your taste is decent. I'll take it."),
+                        L10n.T("哼……眼光倒还不错，我收下了。", "Hmph... your taste is decent. I'll take it."),
                         L10n.T("你问过谁了？挑得这么准。", "Who'd you ask? You picked that a little too well."),
                         L10n.T("先收进柜子。别盯着我，我在登记。", "Into the cabinet it goes. Stop staring, I'm logging it."),
                         L10n.T("我拿纸包一层再放。受潮就可惜了。", "I'll wrap it in paper before I put it away. Shame if it got damp."),
@@ -260,17 +260,17 @@ namespace BossRush
                         
                         // 感动反应
                         L10n.T("你左脚有点拖。……礼物我收下，坐下让我看看脚。", "You're dragging your left foot. ...I'll take the gift. Sit down and let me see that foot."),
-                        L10n.T("我想把它放在抬眼就能看到的地方。...柜子上层就很好。", "I want to put it somewhere I can see at a glance. ...The top shelf should do nicely."),
+                        L10n.T("我想把它放在抬眼就能看到的地方。……柜子上层就很好。", "I want to put it somewhere I can see at a glance. ...The top shelf should do nicely."),
                         L10n.T("我以前待的地方，没人送过这种东西。", "Where I used to work, nobody ever gave me anything like this."),
                         L10n.T("这东西跟药一点关系都没有。……我还是喜欢。", "This has nothing to do with medicine. ...I still like it."),
-                        L10n.T("看到这个，值班的烦心事都忘了。...就一会儿。", "This made me forget about my shift. ...Just for a moment."),
+                        L10n.T("看到这个，值班的烦心事都忘了。……就一会儿。", "This made me forget about my shift. ...Just for a moment."),
                         L10n.T("消毒水熏的。……真的是消毒水。", "Disinfectant fumes. ...It really is the disinfectant."),
                         
                         // 可爱反应
                         L10n.T("……别碰我手腕，我自己知道快了。", "...Don't reach for my wrist. I know it's racing."),
                         L10n.T("下回想送就送。柜子那层我给你腾着。", "Bring another next time if you like. I'll clear that shelf."),
                         L10n.T("药架正好空了一格，放这儿了。……谢了。", "There's one gap on the medicine shelf. It goes there. ...Thanks."),
-                        L10n.T("外面天天打仗，你倒还记得给我带东西。...谢了。", "There's a war on out there and you still remember to bring me stuff. ...Thanks."),
+                        L10n.T("外面天天打仗，你倒还记得给我带东西。……谢了。", "There's a war on out there and you still remember to bring me stuff. ...Thanks."),
                         L10n.T("这个对心情，比很多药都管用。", "This does more for my mood than half my medicine."),
                         L10n.T("冷脸我见多了，你这么好我反而接不住。", "I'm used to cold faces. Nice ones, I don't know what to do with."),
                         
@@ -280,7 +280,7 @@ namespace BossRush
                         L10n.T("留在鸭科夫开这间医疗站，今天倒觉得选对了。", "Setting up this clinic in Duckov feels like the right call today."),
                         L10n.T("今天换药换到第九个了。这个来得正是时候。", "That's my ninth dressing today. This came at the right time."),
                         L10n.T("平时骂你的那些话，我收回一句。就一句。", "All the things I snap at you? I'll take one back. Just one."),
-                        L10n.T("我刚笑了？...你没看见。", "Did I just smile? ...You didn't see that.")
+                        L10n.T("我刚笑了？……你没看见。", "Did I just smile? ...You didn't see that.")
                     };
                 }
                 return _positiveBubbles;
@@ -309,7 +309,7 @@ namespace BossRush
                         L10n.T("行，我记住了。", "Fine. I'll remember this."),
                         
                         // 委屈反应
-                        L10n.T("我还以为...至少你会更懂一点。", "I thought... at least you'd understand me a little better than this."),
+                        L10n.T("我还以为……至少你会更懂一点。", "I thought... at least you'd understand me a little better than this."),
                         L10n.T("这让我想起以前那些让人反胃的废料。", "This reminds me of the kind of waste that made me sick just looking at it."),
                         L10n.T("这东西脏成这样，你想让我拿它干什么？", "It's filthy. What exactly do you want me to do with it?"),
                         L10n.T("我很失望。不是装的。", "I'm disappointed. And no, I'm not pretending."),
@@ -323,7 +323,7 @@ namespace BossRush
                         L10n.T("你下次再送这个，我包扎的时候可不会手下留情。", "Bring me this again and I won't be gentle with the bandages."),
                         
                         // 失望反应
-                        L10n.T("我原本还有点期待的...算了。", "I was kind of looking forward to this... never mind."),
+                        L10n.T("我原本还有点期待的……算了。", "I was kind of looking forward to this... never mind."),
                         L10n.T("原来在你眼里，我只配收到这种东西。", "So this is the kind of thing you think suits me."),
                         L10n.T("这种玩意儿，丢进废料堆都没人捡。", "Even the trash pits wouldn't bother keeping something like this."),
                         L10n.T("鸭科夫已经够让人疲惫了，别再拿这种东西给我添堵。", "Duckov is exhausting enough already. Don't add to it by putting this in my hands."),
@@ -365,10 +365,10 @@ namespace BossRush
                         L10n.T("嗯？这个我以前倒是没见过。", "Hm? I haven't seen this one before."),
                         
                         // 好奇反应
-                        L10n.T("有意思...这个东西原本是拿来做什么的？", "Interesting... what was this originally meant for?"),
+                        L10n.T("有意思……这个东西原本是拿来做什么的？", "Interesting... what was this originally meant for?"),
                         L10n.T("让我看看它有没有药用价值。", "Let me see whether it has any medicinal value."),
                         L10n.T("我先闻闻。……没毒，能留。", "Let me smell it first. ...Not toxic. It stays."),
-                        L10n.T("这个...也许能做成药膏或者敷料。", "This... might be turned into an ointment or some kind of dressing."),
+                        L10n.T("这个……也许能做成药膏或者敷料。", "This... might be turned into an ointment or some kind of dressing."),
                         L10n.T("至少比战场上随手捡来的东西体面得多。", "At least it's far more decent than things scavenged off a battlefield."),
                         L10n.T("领来的物资都带编号。这个没有，挺好。", "Issued supplies all come with serial numbers. This doesn't. I like that."),
                         
@@ -386,7 +386,7 @@ namespace BossRush
                         L10n.T("下次挑的时候看看有没有受潮。……开玩笑的，这个挺好。", "Next time, check it's not damp. ...Kidding. This one's fine."),
                         L10n.T("抽屉里正好还空着一角，先放这儿。", "There's still a spare corner in the drawer. It goes there."),
                         L10n.T("嗯，我收着。下次别淋着雨跑回来送东西，感冒药比这贵。", "I'll keep it. Next time, wait out the rain. Cold meds cost more than this."),
-                        L10n.T("总之...谢谢你。", "Anyway... thank you.")
+                        L10n.T("总之……谢谢你。", "Anyway... thank you.")
                     };
                 }
                 return _normalBubbles;
@@ -404,10 +404,10 @@ namespace BossRush
                 {
                     L10n.T("今天的已经收了。你手里那份，先别拿出来。", "I already got today's. Whatever's in your hand, keep it there."),
                     L10n.T("够了。再收一份，我今天就没心思配药了。", "That's enough. One more and I won't be able to focus on the prescriptions today."),
-                    L10n.T("我没有一直在看今天那份礼物...最多只是看了几眼。", "I haven't been staring at today's gift all day... I only glanced at it a few times."),
+                    L10n.T("我没有一直在看今天那份礼物……最多只是看了几眼。", "I haven't been staring at today's gift all day... I only glanced at it a few times."),
                     L10n.T("放下吧……不对，拿回去。今天收过了。", "Put it down... no, take it back. I already got one today."),
                     L10n.T("你今天已经把我哄开心了，别得寸进尺。", "You've already succeeded in cheering me up today. Don't push your luck."),
-                    L10n.T("礼物我已经放进柜子最里面了...这样才安全。", "I've already put the gift in the back of the cabinet... that's the safest place for it."),
+                    L10n.T("礼物我已经放进柜子最里面了……这样才安全。", "I've already put the gift in the back of the cabinet... that's the safest place for it."),
                     L10n.T("那份我拿酒精擦过一遍了，亮得很。今天不收了。", "I wiped the last one down with alcohol. It's gleaming. No more today."),
                     L10n.T("今天已经收过一份了，真不用每趟都拎东西来。", "You already brought something today. You don't have to haul a gift over every run."),
                     L10n.T("上一份我还没想好摆哪儿。你先别添乱。", "I still haven't figured out where the last one goes. Don't make it harder."),
@@ -421,7 +421,7 @@ namespace BossRush
                     L10n.T("今天这份我收好了，放在药柜第三格。", "Today's gift is put away. Third shelf of the medicine cabinet."),
                     L10n.T("这份先揣回去，明天再拿出来。我等得起。", "Pocket that one. Bring it out tomorrow. I can wait."),
                     L10n.T("再送就得登记两行了。我懒得写，明天吧。", "Another one means two lines in the log. Can't be bothered. Tomorrow."),
-                    L10n.T("嗯...谢谢你。今天这一次，就已经够让我睡个好觉了。", "Mm... thank you. Just this one gift today is enough to help me sleep well tonight.")
+                    L10n.T("嗯……谢谢你。今天这一次，就已经够让我睡个好觉了。", "Mm... thank you. Just this one gift today is enough to help me sleep well tonight.")
                 };
             }
             else if (lastReaction == GiftReactionType.Negative)
@@ -446,7 +446,7 @@ namespace BossRush
                     L10n.T("那东西我已经扔出去了。你别再捡回来。", "I already threw it out. Don't go picking it back up."),
                     L10n.T("我不是不能原谅，只是今天还不想。", "It's not that I can't forgive you. I just don't want to today."),
                     L10n.T("先让我把气消了，明天再说。", "Let me cool down first. We can talk again tomorrow."),
-                    L10n.T("你现在最该学的，是什么叫“用心”。", "What you need to learn right now is what it means to be thoughtful."),
+                    L10n.T("你现在最该学的，是什么叫「用心」。", "What you need to learn right now is what it means to be thoughtful."),
                     L10n.T("走吧，明天带着更好的东西，或者更好的态度来。", "Go on. Tomorrow, come back with either something better, or a better attitude.")
                 };
             }
@@ -491,10 +491,10 @@ namespace BossRush
             string[] dialogues = GetDialoguesForCategory(category, level);
             if (dialogues != null && dialogues.Length > 0)
             {
-                int index = UnityEngine.Random.Range(0, dialogues.Length);
-                return dialogues[index];
+                string bucket = "nurse:cat:" + category + ":" + dialogues.Length + ":" + (dialogues[0] ?? string.Empty);
+                return DialogueLinePicker.Pick(bucket, dialogues);
             }
-            return L10n.T("......", "......");
+            return L10n.T("……", "...");
         }
         
         /// <summary>
@@ -522,7 +522,6 @@ namespace BossRush
             switch (eventKey)
             {
                 case "dialogue_greeting_married":
-                case "dialogue_idle_married":
                     return GetRandomDialogue(new string[]
                     {
                         L10n.T("你来了就好。诊疗记录先放一边，我想先看看你。", "You're here. The charts can wait, I want to look at you first."),
@@ -530,6 +529,37 @@ namespace BossRush
                         L10n.T("回来了？走两步我看看。……嗯，没瘸。", "You're back? Walk a few steps for me. ...Good. No limp."),
                         L10n.T("医疗站吵了一天。你一进门，我才想起来还没喝水。", "The clinic's been loud all day. You walk in, and I remember I haven't had any water."),
                         L10n.T("要聊天也行，要安静待着也行。你在这里，我就不嫌麻烦。", "We can talk, or we can sit in silence. As long as you're here, I don't mind."),
+                        L10n.T("早点回来了？锅里温着小米粥，先把手洗干净。", "Back early? Millet porridge is warm in the pot. Wash your hands first."),
+                        L10n.T("昨天你落在窗台上的绷带，我叠好了。下次记得别乱丢。", "I folded the bandage you left on the sill yesterday. Stop tossing things around."),
+                        L10n.T("今天接诊的没几个，难得清净。你坐我旁边一会儿。", "Light day at the clinic. Quiet for once. Sit beside me for a bit."),
+                        L10n.T("袖口怎么又磨毛了？晚点脱下来，我拿针线给你收收边。", "Cuff's frayed again? Leave it with me tonight; I'll stitch the edge."),
+                        L10n.T("听到你踩门槛那一声，我就把热水壶拎上炉子了。", "Heard your step on the threshold and put the kettle straight on."),
+                        L10n.T("外头风硬，脸都吹红了。凑过来，先捂捂手。", "Sharp wind out there—your face is flushed. Come warm your hands."),
+                        L10n.T("以前下班我总是数药瓶打发时间。现在数你什么时候进门。", "I used to count pill bottles after shift. Now I just count till you're home."),
+                        L10n.T("腿今天没怎么疼，大概是昨晚你给我揉得还算老实。", "Legs didn't ache much today. Must be because you actually rubbed them properly last night."),
+                        L10n.T("要是外头太难走，就早点撤回来。这盏灯不会催你。", "If it gets rough out there, pull back early. This lamp won't rush you."),
+                        L10n.T("别傻站着笑了，过来给我递那盒棉签。", "Stop standing there grinning and pass me the swabs."),
+                        L10n.T("嗯……每天看到你完完整整站在面前，这诊所就没白开。", "Mm... seeing you walk in whole every day makes keeping this clinic worth it.")
+                    });
+                case "dialogue_idle_married":
+                    return GetRandomDialogue(new string[]
+                    {
+                        L10n.T("屋里消毒水味淡了点，大概是沾了你外套上的烟火气。", "The antiseptic smell's faded some—probably your coat bringing the hearth smell in."),
+                        L10n.T("药柜最底格我清出来了，以后专门放你的备用护具。", "Cleared the bottom shelf of the cabinet. It's for your spare gear now."),
+                        L10n.T("晚饭想吃咸一点还是淡一点？我今天正好有空多切两样菜。", "Want dinner salty or light? I've actually got time to chop a second dish today."),
+                        L10n.T("你那双靴子又沾泥了。……算了，一会儿我一块儿刷。", "Mud on your boots again. ...Never mind, I'll scrub them later."),
+                        L10n.T("叮当昨天托阿稳捎了块磨好的铁夹子，说给咱俩夹药炉子用。", "Dingdang sent a forged pair of tongs via Awen yesterday—says it's for our medicine stove."),
+                        L10n.T("没事别老盯着我记账，你坐着打盹我也看得见。", "Quit staring at me while I do the books. I don't mind if you nod off there.")
+                    });
+                case "dialogue_farewell_married":
+                    return GetRandomDialogue(new string[]
+                    {
+                        L10n.T("路上慢点，别跟以前一样往火堆里冲。", "Take it slow out there. Don't charge straight into fire like you used to."),
+                        L10n.T("水壶灌满了没？纱布塞进左边兜了吗？……行，走吧。", "Canteen full? Gauze in your left pocket? ...Good. Go on."),
+                        L10n.T("不管多晚，记得敲门。我耳朵灵，听得见。", "No matter how late, knock. I'm a light sleeper; I'll hear you."),
+                        L10n.T("别空着手回来。我是说——人别少一块肉回来。", "Don't come back short-handed. I mean it—come back in one piece."),
+                        L10n.T("天凉了，领子拉严实。回头见。", "Getting cold—zip that collar up. See you soon."),
+                        L10n.T("去吧。我在家把灯留着，账本写完就等你。", "Go on. I'll keep the lamp lit and wait once the ledgers are done.")
                     });
                 case "gift_positive_married":
                     return GetRandomDialogue(new string[]
@@ -550,7 +580,7 @@ namespace BossRush
                 case "gift_negative_married":
                     return GetRandomDialogue(new string[]
                     {
-                        L10n.T("这份礼物不太合适...不过是你送的，我会好好说。", "This gift isn't quite right... but since it's from you, I'll say it gently."),
+                        L10n.T("这份礼物不太合适……不过是你送的，我会好好说。", "This gift isn't quite right... but since it's from you, I'll say it gently."),
                         L10n.T("下次别这么敷衍，我会担心你是不是太累了。", "Don't be this careless next time. I'll worry you've been pushing yourself too hard."),
                         L10n.T("这个我用不上。……我没生气，你别那副表情。", "I've got no use for this. ...I'm not angry. Don't make that face."),
                     });
@@ -650,7 +680,8 @@ namespace BossRush
                 return null;
             }
 
-            return dialogues[UnityEngine.Random.Range(0, dialogues.Length)];
+            string bucket = "nurse:rel:" + dialogues.Length + ":" + (dialogues[0] ?? string.Empty);
+            return DialogueLinePicker.Pick(bucket, dialogues);
         }
         
         // ============================================================================
@@ -676,17 +707,17 @@ namespace BossRush
                     L10n.T("又是个拿命换物资的主……你们怎么都不怕死呢。", "Another reckless runner... aren't you afraid of dying?"),
                     L10n.T("别乱碰我的医疗器具，那些可比你贵多了。", "Don't touch my medical equipment, those are worth more than you."),
                     L10n.T("我不是免费义诊的，别想省钱。", "This isn't a free clinic. Don't try to skimp."),
-                    L10n.T("你看起来灰头土脸的...真不讲究。", "Look at you, covered in dust... Have some standards."),
+                    L10n.T("你看起来灰头土脸的……真不讲究。", "Look at you, covered in dust... Have some standards."),
                     L10n.T("哈？你来做什么？受伤了还是纯粹来烦我的？", "Huh? What do you want? Are you hurt or just here to bother me?"),
                     L10n.T("鸭科夫这地方……药晾在外头，半天就落一层灰。", "This place... Leave herbs out to dry and they're dusty in half a day."),
                     L10n.T("我这里不欢迎闲人，有事说事。", "Idlers aren't welcome here, state your business."),
-                    L10n.T("你的伤口处理得乱七八糟的...真让人看不下去。", "Your wounds are terribly treated... I can't stand looking at this."),
+                    L10n.T("你的伤口处理得乱七八糟的……真让人看不下去。", "Your wounds are terribly treated... I can't stand looking at this."),
                     L10n.T("别用那种眼神看我。我只管伤，别的不管。", "Don't look at me like that. I treat wounds. Nothing else."),
                     L10n.T("先把血止住再说，逞强只会给我添工作。", "Stop the bleeding first. Acting tough only gives me more work."),
                     L10n.T("在外头拼可以，别把命当消耗品。", "Take risks out there if you have to, just don't treat your life like something disposable."),
-                    L10n.T("你身上这股火药味...离我的药材远一点。", "That gunpowder smell on you... keep it away from my medicine."),
+                    L10n.T("你身上这股火药味……离我的药材远一点。", "That gunpowder smell on you... keep it away from my medicine."),
                     L10n.T("要是想聊天，至少先把鞋底的泥擦干净。", "If you want to chat, at least wipe the mud off your boots first."),
-                    L10n.T("我见过太多撑不到第二天的人，所以别跟我说“没事”。", "I've seen too many people who didn't make it to the next day, so don't tell me you're 'fine'."),
+                    L10n.T("我见过太多撑不到第二天的人，所以别跟我说「没事」。", "I've seen too many people who didn't make it to the next day, so don't tell me you're 'fine'."),
                     L10n.T("别皱眉，疼就说疼。我又不会笑你。", "Don't frown. If it hurts, say it hurts. I'm not going to laugh at you."),
                     L10n.T("下次再把绷带缠成这样，我就拆了让你自己重缠。", "Wrap a bandage like that again and I'll unwind it and make you redo it yourself."),
                     L10n.T("你们这些跑外头的是不是都觉得内脏是一次性的？", "Do you scavengers all think internal organs are single-use?"),
@@ -698,20 +729,20 @@ namespace BossRush
             {
                 return new string[]
                 {
-                    L10n.T("又受伤了？你打架能不能小心点...", "Hurt again? Can you be more careful when fighting..."),
-                    L10n.T("嗯...你今天看起来气色还不错，继续保持。", "Hmm... you look well today, keep it up."),
+                    L10n.T("又受伤了？你打架能不能小心点……", "Hurt again? Can you be more careful when fighting..."),
+                    L10n.T("嗯……你今天看起来气色还不错，继续保持。", "Hmm... you look well today, keep it up."),
                     L10n.T("战场上要注意防护，受了重伤我也不一定能治好。", "Be careful on the battlefield, I might not be able to heal severe injuries."),
                     L10n.T("你那条绷带缠反了。过来，我给你重缠。", "You wrapped that bandage backwards. Come here, I'll redo it."),
                     L10n.T("你还活着啊。……嗯，挺好。下一位。", "Still alive, huh. ...Good. Next."),
-                    L10n.T("今天鸭科夫倒是难得安静...你也少惹点事。", "Duckov is unusually quiet today... you should cause less trouble too."),
+                    L10n.T("今天鸭科夫倒是难得安静……你也少惹点事。", "Duckov is unusually quiet today... you should cause less trouble too."),
                     L10n.T("别老受伤了，药材很贵。……右胳膊抬一下，我看看。", "Stop getting hurt. Medicine's expensive. ...Lift your right arm. Let me see."),
                     L10n.T("你比其他跑外头的稍微靠谱那么一点点。就一点点。", "You're slightly more reliable than the other field hands. Just slightly."),
-                    L10n.T("嗯？你要陪我聊天？...随便你吧，反正我也没多忙。", "Hm? You want to chat with me? ...Suit yourself, I'm not too busy anyway."),
+                    L10n.T("嗯？你要陪我聊天？……随便你吧，反正我也没多忙。", "Hm? You want to chat with me? ...Suit yourself, I'm not too busy anyway."),
                     L10n.T("外伤药膏刚熬了一锅，屋里味道冲，你忍着点。", "Just cooked up a batch of wound salve. It reeks in here. Bear with it."),
                     L10n.T("今天伤得比上次轻，看来你终于学会躲一点了。", "You're hurt less badly than last time. Looks like you've finally learned to dodge a little."),
                     L10n.T("止血粉别撒那么多，一层就够。撒厚了，伤口闷着长不好。", "Go easy on the coagulant powder. One layer's enough. Cake it on and the wound can't breathe."),
                     L10n.T("别总一副无所谓的样子，伤口不会因为嘴硬自己好。", "Stop acting like nothing matters. Wounds don't heal just because you're stubborn."),
-                    L10n.T("你来得比我想的早。...咳，我是说今天开门早。", "You came earlier than I expected. ...Ahem, I mean I opened early today."),
+                    L10n.T("你来得比我想的早。……咳，我是说今天开门早。", "You came earlier than I expected. ...Ahem, I mean I opened early today."),
                     L10n.T("这几天少熬夜，恢复会快一点。", "Stay up less these next few days. You'll recover faster."),
                     L10n.T("你要是愿意，我可以顺便教你简单包扎。", "If you want, I can teach you some basic bandaging too."),
                     L10n.T("别让自己太累，连呼吸都在发虚。", "Don't wear yourself out. Even your breathing sounds tired."),
@@ -726,18 +757,18 @@ namespace BossRush
                 {
                     L10n.T("看到你平安回来真好。来，让我看看有没有受伤。", "It's good to see you back safe. Come, let me check for injuries."),
                     L10n.T("你每次过来，我就……松一口气。外头少一个没人管的伤员。", "Every time you come by, I... breathe easier. One less wounded out there with nobody looking after them."),
-                    L10n.T("今天的风很舒服呢...偶尔停下来休息也好。", "The breeze is nice today... it's okay to rest once in a while."),
+                    L10n.T("今天的风很舒服呢……偶尔停下来休息也好。", "The breeze is nice today... it's okay to rest once in a while."),
                     L10n.T("在那里的时候，换药都是排队，没人抬头看你一眼。", "Back there, we queued up for dressings. Nobody even looked up at you."),
-                    L10n.T("你想听我的故事吗？...也没什么好说的就是了。", "Want to hear my story? ...Not that there's much to tell."),
+                    L10n.T("你想听我的故事吗？……也没什么好说的就是了。", "Want to hear my story? ...Not that there's much to tell."),
                     L10n.T("谢谢你常来。这儿不太平，你来了，我值夜都没那么怕了。", "Thanks for coming by so often. It's not safe here. With you around, the night shifts scare me less."),
                     L10n.T("我给你泡了杯药草茶，对身体好的。快喝了。", "I made you some herbal tea, it's good for your health. Drink up."),
-                    L10n.T("你知道吗，鸭科夫的夕阳很美。有时候我会在这里看很久...", "You know, the sunset in Duckov is beautiful. Sometimes I watch it for a long time..."),
-                    L10n.T("如果...如果有一天你不来了，我大概会有点不习惯吧。", "If... if you stopped coming one day, I'd probably feel a bit lost."),
-                    L10n.T("在那边那几年，我以为再也不会跟谁说心里话了...", "Back there, I figured I'd never tell anyone anything real again..."),
+                    L10n.T("你知道吗，鸭科夫的夕阳很美。有时候我会在这里看很久……", "You know, the sunset in Duckov is beautiful. Sometimes I watch it for a long time..."),
+                    L10n.T("如果……如果有一天你不来了，我大概会有点不习惯吧。", "If... if you stopped coming one day, I'd probably feel a bit lost."),
+                    L10n.T("在那边那几年，我以为再也不会跟谁说心里话了……", "Back there, I figured I'd never tell anyone anything real again..."),
                     L10n.T("你每次站在门口，我都会先看你有没有缺胳膊少腿。", "Every time you appear in the doorway, the first thing I do is check whether you're still in one piece."),
                     L10n.T("刚才称错了一味药。跟你说话分了神。……别笑。", "I just weighed out the wrong herb. Got distracted talking to you. ...Don't laugh."),
                     L10n.T("如果你累了，就在这儿坐着，我不赶你。", "If you're tired, just sit here for a while. I'm not chasing you away."),
-                    L10n.T("我开始能分清你的脚步声了...别问我为什么。", "I've started recognizing your footsteps... don't ask me why."),
+                    L10n.T("我开始能分清你的脚步声了……别问我为什么。", "I've started recognizing your footsteps... don't ask me why."),
                     L10n.T("你在的时候，这小医疗站才有点像家。", "When you're here, this little clinic almost feels like home."),
                     L10n.T("你随口说的话，我总是记好几天。", "Stuff you say in passing, I end up remembering for days."),
                     L10n.T("别总说是运气好。你能活着回来，是你自己拼出来的。", "Stop calling it luck. You made it back because you fought for it."),
@@ -757,9 +788,9 @@ namespace BossRush
                     L10n.T("今天外面炮声停得早。我一直在算你什么时候到。", "The shelling stopped early today. I've been working out when you'd get here."),
                     L10n.T("今天腿好些了，不怎么疼。你回来的时候记得先把泥靴脱在门口。", "My legs aren't acting up today. Leave your muddy boots by the door when you come in."),
                     L10n.T("你上次那道口子，我缝了十一针。我都记着。", "That cut you had last time took eleven stitches. I remember every one."),
-                    L10n.T("嗯...你在的时候，我的心情总是特别好。这一定是空气好的关系。", "Hmm... my mood is always better when you're here. Must be the fresh air."),
-                    L10n.T("以前我在这鬼地方活一天算一天...现在倒想多活几天了。", "I used to just get through each day here... Now I kind of want a few more of them."),
-                    L10n.T("下次受伤了第一个来找我，好吗？...不对，最好是不要受伤。", "Come to me first next time you're hurt, okay? ...No wait, best not to get hurt at all."),
+                    L10n.T("嗯……你在的时候，我的心情总是特别好。这一定是空气好的关系。", "Hmm... my mood is always better when you're here. Must be the fresh air."),
+                    L10n.T("以前我在这鬼地方活一天算一天……现在倒想多活几天了。", "I used to just get through each day here... Now I kind of want a few more of them."),
+                    L10n.T("下次受伤了第一个来找我，好吗？……不对，最好是不要受伤。", "Come to me first next time you're hurt, okay? ...No wait, best not to get hurt at all."),
                     L10n.T("你右肩比左肩低一点。背包别老挎一边。", "Your right shoulder sits lower than your left. Stop slinging your pack on one side."),
                     L10n.T("你一靠近，我就闻得出你今天有没有逞强。", "The moment you get close, I can tell whether you've been pushing yourself too hard today."),
                     L10n.T("出门前把水壶灌满。别跟我说来不及。", "Fill your canteen before you head out. Don't tell me there's no time."),
@@ -781,19 +812,19 @@ namespace BossRush
                     L10n.T("你来找我的时候，我连语气都会不自觉软下来。真丢脸。", "Whenever you come to see me, even my voice softens on its own. How embarrassing."),
                     L10n.T("以前我怕跟谁走太近，现在倒怕你走太远。", "I used to be scared of getting close to anyone. Now I'm scared of you going too far."),
                     L10n.T("你今天晚了一个钟头。不是我在数，是药房的钟。", "You're an hour late today. I wasn't counting. The dispensary clock was."),
-                    L10n.T("我越来越没办法把你当成普通病人看待了。...这话你就当没听见。", "I'm finding it harder and harder to think of you as just another patient. ...Pretend you didn't hear that."),
-                    L10n.T("你受伤的时候，我会比平时更凶一点...因为我会慌。", "When you're hurt, I get harsher than usual... because I panic."),
+                    L10n.T("我越来越没办法把你当成普通病人看待了。……这话你就当没听见。", "I'm finding it harder and harder to think of you as just another patient. ...Pretend you didn't hear that."),
+                    L10n.T("你受伤的时候，我会比平时更凶一点……因为我会慌。", "When you're hurt, I get harsher than usual... because I panic."),
                     L10n.T("最近配药，我会不自觉按你的体重算剂量。……习惯了。", "Lately when I mix a dose, I catch myself working it out for your weight. ...Habit."),
                     L10n.T("你说话的时候老捂着肋下。那边又磕了？", "You keep holding your side when you talk. Bang your ribs again?"),
-                    L10n.T("有些话我明明想说，到了嘴边却又咽回去了。...真不像我。", "There are things I clearly want to say, but I keep swallowing them back. ...That's not like me."),
+                    L10n.T("有些话我明明想说，到了嘴边却又咽回去了。……真不像我。", "There are things I clearly want to say, but I keep swallowing them back. ...That's not like me."),
                     L10n.T("如果你累了，就在这里坐一会儿。我不问，你也不用逞强。", "If you're tired, sit here for a while. I won't ask questions, and you don't need to act tough."),
                     L10n.T("以前换完最后一副药，我就把门闩上。最近，我会留一道缝。", "I used to bolt the door after the last dressing of the day. Lately I leave it open a crack."),
-                    L10n.T("这地方这么乱，你还天天往我这儿跑。...傻不傻。", "This place is a mess and you still keep coming to see me. ...Idiot."),
+                    L10n.T("这地方这么乱，你还天天往我这儿跑。……傻不傻。", "This place is a mess and you still keep coming to see me. ...Idiot."),
                     L10n.T("你不在的时候，这屋里只剩煮药的声音。", "When you're not here, all I hear is the medicine pot bubbling."),
                     L10n.T("我开始攒干净的布了。攒着做什么……还没想好。", "I've started saving clean cloth. What for... I haven't decided yet."),
                     L10n.T("你咳嗽的声音，我隔着两道门都听得出来。", "I can pick out your cough through two doors."),
                     L10n.T("你站在这里的时候，我会觉得这间医疗站没那么冷。", "When you're standing here, this clinic doesn't feel quite so cold."),
-                    L10n.T("要是能早几年认识你就好了...算了，当我没说。", "Wish I'd met you a few years earlier... Forget it, pretend I didn't say that."),
+                    L10n.T("要是能早几年认识你就好了……算了，当我没说。", "Wish I'd met you a few years earlier... Forget it, pretend I didn't say that."),
                     L10n.T("你不带伤来的时候，我反倒不知道手该往哪儿放。", "When you come in without a wound, I don't know what to do with my hands."),
                     L10n.T("有你在，我晚上做噩梦都少了。", "With you around, I get fewer nightmares.")
                 };
@@ -802,20 +833,20 @@ namespace BossRush
             {
                 return new string[]
                 {
-                    L10n.T("你还愿意像以前一样来找我...我真的很高兴。", "The fact that you still come to see me like always... it really makes me happy."),
-                    L10n.T("现在你一走进来，我第一个想到的已经不是“病人来了”。", "Now when you walk in, my first thought is no longer 'a patient is here.'"),
+                    L10n.T("你还愿意像以前一样来找我……我真的很高兴。", "The fact that you still come to see me like always... it really makes me happy."),
+                    L10n.T("现在你一走进来，我第一个想到的已经不是「病人来了」。", "Now when you walk in, my first thought is no longer 'a patient is here.'"),
                     L10n.T("不管你有没有受伤，能见到你，我这一天就会好过很多。", "Whether you're hurt or not, seeing you makes my whole day feel lighter."),
                     L10n.T("外面再乱，你回来先洗手。饭在锅里。", "However bad it gets out there, wash your hands when you're back. Dinner's in the pot."),
                     L10n.T("累了就靠近一点吧。我这里有热药汤，也有位置留给你。", "If you're tired, come a little closer. I've got warm herbal soup, and a place saved for you."),
                     L10n.T("我会继续给你留灯，也会继续看你进门那一步稳不稳。这个习惯，我不打算改。", "I'll keep leaving a light on for you, and I'll keep checking how steady your first step through the door is. That habit, I'm keeping."),
-                    L10n.T("以前我觉得自己只配站在灯下替别人止血。现在我也想替自己争一个“以后”。", "I used to think all I deserved was to stand under a lamp and stop other people's bleeding. Now I want to claim a future for myself too."),
+                    L10n.T("以前我觉得自己只配站在灯下替别人止血。现在我也想替自己争一个「以后」。", "I used to think all I deserved was to stand under a lamp and stop other people's bleeding. Now I want to claim a future for myself too."),
                     L10n.T("你总说我救了你。……那几年我连镜子都不照，现在会照了。", "You keep saying I saved you. ...For years I wouldn't look in a mirror. Now I do."),
                     L10n.T("你在的时候，我配药都配得比平时快。", "When you're here, I even mix medicine faster. Don't ask."),
                     L10n.T("想跟你一起看几回日落，别老是在门口说两句就走。", "I'd like to watch a few sunsets with you, instead of the usual quick bye at the door."),
                     L10n.T("外面打成什么样我不管，你回来就行。", "I don't care what's going on out there. Just come back."),
                     L10n.T("药柜整理到一半，我会停下来想，你今天走的是哪条路。", "Halfway through sorting the cabinet, I stop and wonder which road you took today."),
                     L10n.T("如果你不想说话，也没关系。陪我安静待一会儿就很好。", "If you don't feel like talking, that's okay. Just staying quietly with me is more than enough."),
-                    L10n.T("我现在想“以后”的时候，里面都有你。...别得意。", "When I think about 'later' now, you're always in it. ...Don't get smug."),
+                    L10n.T("我现在想「以后」的时候，里面都有你。……别得意。", "When I think about 'later' now, you're always in it. ...Don't get smug."),
                     L10n.T("在我这儿，背不用挺那么直。坐下，靠着。", "You don't have to hold your back so straight in here. Sit. Lean back."),
                     L10n.T("伤口的疼我止得住。我自己腿上的疼，最近也没那么怕了。", "I can stop the pain in a wound. Lately, the pain in my own legs doesn't scare me as much."),
                     L10n.T("还好你当初走进了这医疗站。认真的。", "I'm glad you walked into this clinic that day. I mean it."),
@@ -855,7 +886,7 @@ namespace BossRush
                     L10n.T("看到你缓过来，我也能松口气了。……手给我，再摸一下脉。", "Seeing you come around, I can breathe again too. ...Give me your wrist. One more pulse check.")
                 };
             }
-            return _healSuccessDialogues[UnityEngine.Random.Range(0, _healSuccessDialogues.Length)];
+            return DialogueLinePicker.Pick("nurse:heal_success", _healSuccessDialogues);
         }
         
         private static string[] _fullHPDialogues;
@@ -878,7 +909,7 @@ namespace BossRush
                     L10n.T("看来今天轮不到我出手。这样也好。", "Looks like my hands aren't needed today. That's a good thing.")
                 };
             }
-            return _fullHPDialogues[UnityEngine.Random.Range(0, _fullHPDialogues.Length)];
+            return DialogueLinePicker.Pick("nurse:full_hp", _fullHPDialogues);
         }
         
         private static string[] _noMoneyDialogues;
@@ -898,10 +929,10 @@ namespace BossRush
                     L10n.T("如果我一直免费治疗，这个医疗站撑不了多久。", "If I kept treating people for free, this clinic wouldn't survive very long."),
                     L10n.T("没钱也别在外头硬撑。伤口别沾水，凑够了就回来。", "Even if you're broke, don't push your luck out there. Keep the wound dry, and come back once you've got enough."),
                     L10n.T("账就是账，我对谁都一样。快去赚钱吧。", "A bill's a bill. Same for everyone. Go earn some money."),
-                    L10n.T("唉...我是真想帮你，但这批药材是阿稳冒着风险送来的，不能白耗。", "Sigh... I do want to help, but Awen risked a lot to deliver this batch of medicine. I can't just burn through it for nothing.")
+                    L10n.T("唉……我是真想帮你，但这批药材是阿稳冒着风险送来的，不能白耗。", "Sigh... I do want to help, but Awen risked a lot to deliver this batch of medicine. I can't just burn through it for nothing.")
                 };
             }
-            return _noMoneyDialogues[UnityEngine.Random.Range(0, _noMoneyDialogues.Length)];
+            return DialogueLinePicker.Pick("nurse:no_money", _noMoneyDialogues);
         }
         
         private static string[] _debuffOnlyDialogues;
@@ -915,7 +946,7 @@ namespace BossRush
                     L10n.T("你身上带着不干净的东西，先让我处理。", "You're carrying something nasty. Let me deal with that first."),
                     L10n.T("血没掉多少。麻烦的是你身上这些不对劲的地方。", "You've barely lost any blood. The trouble is everything else that's off with you."),
                     L10n.T("没流血不代表没事，身上这些脏东西不清掉，迟早出问题。", "Not bleeding doesn't mean you're fine. Leave that mess on you and it'll bite you sooner or later."),
-                    L10n.T("这状态不太对劲...你又碰了什么危险东西？", "That condition doesn't look right... what dangerous thing did you touch this time?"),
+                    L10n.T("这状态不太对劲……你又碰了什么危险东西？", "That condition doesn't look right... what dangerous thing did you touch this time?"),
                     L10n.T("先站稳，我帮你把这些不舒服压下去。", "Hold still. I'll ease these symptoms for you."),
                     L10n.T("你现在这样去战斗，和把自己往坑里送没区别。", "Going back into a fight like this is no different from throwing yourself into a pit."),
                     L10n.T("别嘴硬，这些状态看着不重，拖久了会更难处理。", "Don't act tough. These effects may not look severe, but they'll get harder to deal with if you drag this out."),
@@ -924,7 +955,7 @@ namespace BossRush
                     L10n.T("这些不对劲的地方我能处理，但你最好别再把自己弄成这样第二次。", "I can deal with what's wrong with you, but you'd better not end up like this a second time.")
                 };
             }
-            return _debuffOnlyDialogues[UnityEngine.Random.Range(0, _debuffOnlyDialogues.Length)];
+            return DialogueLinePicker.Pick("nurse:debuff_only", _debuffOnlyDialogues);
         }
         
         // ============================================================================
@@ -941,22 +972,22 @@ namespace BossRush
                 {
                     _idleBubbles = new string[]
                     {
-                        L10n.T("医疗物资还够用吗...得让阿稳再送一批来。", "Do I have enough medical supplies... need to have Awen deliver another batch."),
-                        L10n.T("鸭科夫的伤亡率也太高了吧...", "The casualty rate in Duckov is way too high..."),
-                        L10n.T("叮当...你现在过得好吗...", "Dingdang... are you doing well now..."),
-                        L10n.T("这把钳子需要消毒...还有那个纱布也快用完了。", "This pair of forceps needs sterilizing... and that gauze is almost used up too."),
-                        L10n.T("唉，羽毛又乱了。战场上保持体面真的好难...", "Sigh, my feathers are messy again. It's hard to stay presentable on a battlefield..."),
-                        L10n.T("以前的事...不想了。先把今天的药配完。", "The past... stop it. Finish today's prescriptions first."),
+                        L10n.T("医疗物资还够用吗……得让阿稳再送一批来。", "Do I have enough medical supplies... need to have Awen deliver another batch."),
+                        L10n.T("鸭科夫的伤亡率也太高了吧……", "The casualty rate in Duckov is way too high..."),
+                        L10n.T("叮当……你现在过得好吗……", "Dingdang... are you doing well now..."),
+                        L10n.T("这把钳子需要消毒……还有那个纱布也快用完了。", "This pair of forceps needs sterilizing... and that gauze is almost used up too."),
+                        L10n.T("唉，羽毛又乱了。战场上保持体面真的好难……", "Sigh, my feathers are messy again. It's hard to stay presentable on a battlefield..."),
+                        L10n.T("以前的事……不想了。先把今天的药配完。", "The past... stop it. Finish today's prescriptions first."),
                         L10n.T("今天还会有人来包扎吗……床单得先铺好。", "Will anyone come in for patching up today... I should make up the cots first."),
                         L10n.T("这个方子，止痛那味再少放一点试试……", "This formula... maybe try a little less of the painkiller..."),
-                        L10n.T("偶尔也想像普通的鸭子一样...安安静静地生活。", "Sometimes I wish I could live quietly... like an ordinary duck."),
+                        L10n.T("偶尔也想像普通的鸭子一样……安安静静地生活。", "Sometimes I wish I could live quietly... like an ordinary duck."),
                         L10n.T("阿稳上次带来的药草品质不错，得表扬他一下。", "The herbs Awen brought last time were good quality, should compliment him."),
                         L10n.T("要是外面不打了……我这儿大概只剩看风寒了。", "If the fighting ever stopped... I'd probably be left treating colds."),
-                        L10n.T("嗯...今天的天气很适合晾药材呢。", "Hmm... today's weather is perfect for drying herbs."),
+                        L10n.T("嗯……今天的天气很适合晾药材呢。", "Hmm... today's weather is perfect for drying herbs."),
                         L10n.T("能进我这门的，我就尽量让他活着走出去。", "Anyone who makes it through my door, I try to send back out alive."),
                         L10n.T("之前来治伤的那个年轻人……后来再也没出现过……希望他还平安。", "That young runner who came for treatment before... never showed up again... hope they're safe."),
                         L10n.T("门口那盆花又开了。这种地方居然也养得活。", "The flower by the door bloomed again. Can't believe anything grows here."),
-                        L10n.T("纱布、药酒、镇痛剂...嗯，都齐了。希望今天没人伤得太重。", "Gauze, alcohol, painkillers... mm, all stocked. Hopefully nobody comes in too badly hurt today."),
+                        L10n.T("纱布、药酒、镇痛剂……嗯，都齐了。希望今天没人伤得太重。", "Gauze, alcohol, painkillers... mm, all stocked. Hopefully nobody comes in too badly hurt today."),
                         L10n.T("那个人今天还没来……再等一刻钟就关门。", "That one hasn't come by today... I'll give it fifteen more minutes, then close up."),
                         L10n.T("灯再亮一点吧，万一有人半夜来求医，至少能看清他的脸。", "Maybe I should keep the lamp a little brighter. If someone comes for help in the middle of the night, at least I'll be able to see their face."),
                         L10n.T("药能治伤，治不了不想活的人。", "Medicine fixes wounds. It can't fix someone who's stopped trying."),

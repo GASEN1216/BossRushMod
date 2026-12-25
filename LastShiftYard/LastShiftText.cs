@@ -336,6 +336,12 @@ namespace BossRush
             "等你上车，我给你拿一卷绷带。", "I'll slip you a roll of bandage when you board.",
         };
 
+        internal static readonly string[] YuXiangMoonwatchEcho =
+        {
+            "北边那条支线也通车了？……行，那张旧时刻表总算不用只挂一半。",
+            "So the northern branch is running again? ...Good. Guess that old timetable doesn't have to hang half-empty anymore.",
+        };
+
         internal static readonly string[][] YuXiangBoardingChoices =
         {
             new[] { "剪票上车", "Punch and board" },

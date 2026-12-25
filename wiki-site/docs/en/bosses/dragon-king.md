@@ -67,8 +67,8 @@
 - Attack interval 0.5 seconds, all skills upgraded; on transition it teleports above you.
 - Each round holds 2 Prismatic Bolts, 2 Charges and one each of Phantom Spear, Phantom Spear Barrage, Rainbow Ring, Solar Dance and Spiral Prismatic Bolt, in a different order every time, with Dragonfire Sweep in between.
 
-## Special Mechanic: "My child, protect me!"
-- At 1 HP it doesn't die: it rises to 5m, calls **"My child, protect me!"**, turns invulnerable and still fires a Prismatic Bolt every 3 seconds.
+## Special Mechanic: "Bloodline, shield me!"
+- At 1 HP it doesn't die: it rises to 5m, calls **"Bloodline, shield me!"**, turns invulnerable and still fires a Prismatic Bolt every 3 seconds.
 - Summons a half-stat Dragon Descendant (max HP, gun and melee damage each ×0.5).
 - It only dies once the Descendant does; shooting the body does nothing.
 
@@ -117,7 +117,7 @@
 - Standard BossRush: normally placed beyond the first 20 candidate positions; short pools or filtering can bring it earlier.
 - Infinite Hell: eligible for weighted draws from wave 1.
 - Faction War, Blood Hunt: does not appear.
-- Black Market Duck Cup: only in the 1% Dragon Lord match, alone against a whole crowd, 3100 power, triple health; during "My child, protect me!" opponents switch to the Descendant, and the Lord falls with it. No Dragonfire Sweep.
+- Black Market Duck Cup: only in the 1% Skyburner Dragon Lord match, alone against a whole crowd, 3100 power, triple health; during "Bloodline, shield me!" opponents switch to the Descendant, and the Lord falls with it. No Dragonfire Sweep.
 
 ## Meeting It in Maps
 - After the Storm Surge it appears in the **Storm Zone**, once you've beaten the Dragon Descendant in a map: there 30% of raids, and marked on the map from the start when present.

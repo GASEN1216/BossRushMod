@@ -48,7 +48,7 @@ namespace BossRush
         private Action defeated;
         private RaidHalfCover.GroundProbe ground;
         private LastShiftChiefFx fx;
-        private bool subscribed, settled, raged, planted, laneFired;
+        private bool subscribed, settled, raged, planted, laneFired, aggroSaid;
         private Move move = Move.None, last = Move.Caps;
         private float moveStart, cooldown, nextThink, nextTick, nextImpact, nextBark, nextCut, laneWarn, capFuse;
         private int lanes, caps, barkIndex, shake;
@@ -102,6 +102,11 @@ namespace BossRush
                 nextThink = now + (raged ? .1f : .3f);
                 if (now < cooldown || ai.searchedEnemy == null || ai.searchedEnemy != player.mainDamageReceiver || distance < .5f) return;
                 if (distance > LaneReach || SightBlocked(Chest(transform.position), Chest(player.transform.position))) return;
+                if (!aggroSaid)
+                {
+                    aggroSaid = true;
+                    Say(L10n.T("查票！无票者止步！", "Tickets! Nobody past without one!"), now, true);
+                }
                 // 封线的预警全靠地上那条带子：特效画不出来就不出这一招（响墩的预警圈由天空岛地面圈自己核材质，画不出来抛错作废）。
                 bool drawn = fx.Available;
                 Move pick = !drawn ? Move.Caps : distance > CapReach ? Move.Lane : distance < 5f ? Move.Caps : last == Move.Lane ? Move.Caps : Move.Lane;
@@ -395,6 +400,7 @@ namespace BossRush
         {
             if (settled || !subscribed) return;
             settled = true;
+            Say(L10n.T("这班车……准点……", "This train... on time..."), Time.time, true);
             Stop(Time.time);
             if (fx != null) fx.Lamp(false, 0f);
             if (defeated != null) { try { defeated(); } catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 押运长倒下回调失败：" + e.Message); } }

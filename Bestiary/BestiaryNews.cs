@@ -151,28 +151,42 @@ namespace BossRush
 
         private static string SurgeLine(string npcId)
         {
-            if (npcId == GoblinAffinityConfig.NPC_ID)
+            switch (npcId)
             {
-                return L10n.T("外头的雷打了一宿，叮当的砧子跟着嗡嗡响，锤子都差点脱手！",
-                    "Thunder rolled all night out there. Dingdang's anvil hummed along, and the hammer nearly slipped!");
+                case GoblinAffinityConfig.NPC_ID:
+                    return L10n.T("外头的雷打了一宿，叮当的砧子跟着嗡嗡响，锤子都差点脱手！",
+                        "Thunder rolled all night out there. Dingdang's anvil hummed along, and the hammer nearly slipped!");
+                case NurseAffinityConfig.NPC_ID:
+                    return L10n.T("今天送来的伤员身上都有股焦味。外面的云，颜色不对。",
+                        "Everyone brought in today smells scorched. The clouds out there are the wrong color.");
+                case CourierNpcId:
+                    return L10n.T("风暴区那边的云漫过来了，我送件绕了三条路。",
+                        "The Storm Zone clouds are spreading. I had to take three detours on my route.");
+                case BellkeeperNpcId:
+                    return L10n.T("（他望着天边翻涌的灰云，在铜牌上写：风要来了。）",
+                        "(He watches the grey clouds churning on the horizon, then writes on his brass plate: The wind is coming.)");
+                case "tidegate_zhabo":
+                    return L10n.T("潮声闷得发沉，闸房的铁窗都在抖。这风头跟往年风暴不一样。",
+                        "Tide sounds thick and heavy—iron shutters in the sluice house are rattling. This squall's not like normal years.");
+                case "sky_qinghe":
+                    return L10n.T("风带着焦土味儿往田里压，我刚把菜苗用草席罩严实。",
+                        "Wind smells of scorched earth pushing over the fields. Just pinned straw mats over the sprouts.");
+                case "sky_weibai":
+                    return L10n.T("半夜里东西两串风铃自己撞成一片，根本不是平日的调子。",
+                        "Both chime strings started clattering on their own past midnight—nowhere near the usual note.");
+                case "sky_fuzhou":
+                    return L10n.T("云脚沉得擦着船桅了，我把每条缆绳都多打了道双扣。",
+                        "Cloud bottoms are brushing the masts. Tied an extra half-hitch on every mooring line.");
+                case "sky_miantai":
+                    return L10n.T("阴干架上的云苔全返潮了，外头的风里带着股说不清的腥焦味。",
+                        "Every tray of cloudmoss turned damp overnight. There's a strange burnt tang in the wind.");
+                case "sky_zheling":
+                    return L10n.T("旧航路那头的天幕暗得发青，这阵子出门把退路看清些。",
+                        "Sky past the old route's gone bruised blue-black. Mind your way back if you head out.");
+                default:
+                    return L10n.T("天边那团云，一天比一天近。",
+                        "That cloud on the horizon gets closer every day.");
             }
-            if (npcId == NurseAffinityConfig.NPC_ID)
-            {
-                return L10n.T("今天送来的伤员身上都有股焦味。外面的云，颜色不对。",
-                    "Everyone brought in today smells scorched. The clouds out there are the wrong color.");
-            }
-            if (npcId == CourierNpcId)
-            {
-                return L10n.T("风暴区那边的云漫过来了，我送件绕了三条路。",
-                    "The Storm Zone clouds are spreading. I had to take three detours on my route.");
-            }
-            if (npcId == BellkeeperNpcId)
-            {
-                return L10n.T("（他望着天边翻涌的灰云，在铜牌上写：风要来了。）",
-                    "(He watches the grey clouds churning on the horizon, then writes on his brass plate: The wind is coming.)");
-            }
-            return L10n.T("天边那团云，一天比一天近。",
-                "That cloud on the horizon gets closer every day.");
         }
 
         /// <summary>
@@ -191,7 +205,8 @@ namespace BossRush
             }
             catch (Exception) { dragonKing = false; }
 
-            return RumorLine(npcId, UnityEngine.Random.Range(0, dragonKing ? 3 : 2));
+            int pick = DialogueLinePicker.PickIndex("bestiary:rumor:" + npcId, dragonKing ? 3 : 2);
+            return RumorLine(npcId, pick >= 0 ? pick : 0);
         }
 
         /// <summary>第 pick 句传闻：0 零号区火光，1 农场镇麦田的歌声，2 风暴区云里的吼声（要先打倒过龙裔）。</summary>
@@ -218,6 +233,83 @@ namespace BossRush
                         "They say something sings in the Farm Town wheat at night, and not a person... Dingdang's keeping the lamp on tonight.");
                 return L10n.T("风暴区的云里有东西在吼，叮当的砧子都跟着嗡嗡响！",
                     "Something in the Storm Zone clouds is roaring. Even Dingdang's anvil hums along!");
+            }
+            if (npcId == NurseAffinityConfig.NPC_ID)
+            {
+                if (pick == 0)
+                    return L10n.T("零号区那边回来的伤员袖口总带焦痕，烫伤膏快见底了。",
+                        "Runners back from Ground Zero keep coming in with scorched cuffs. My burn salve's running low.");
+                if (pick == 1)
+                    return L10n.T("好几个夜里去农场镇的人回来都说耳边有歌声，睡不着找我要安神药。",
+                        "Folks coming back from Farm Town at night swear they heard singing—keep asking me for sleeping drops.");
+                return L10n.T("风暴区那头传回来的吼声震得药瓶都嗡响，少往那儿凑。",
+                    "That roar out of the Storm Zone rattles the glass vials. Keep clear of it.");
+            }
+            if (npcId == "tidegate_zhabo")
+            {
+                if (pick == 0)
+                    return L10n.T("跑水的说零号区洞口半夜红通通的，跟烧窑似的，别凑近。",
+                        "Boatmen say the Ground Zero cave glows red like a kiln after dark. Stay clear.");
+                if (pick == 1)
+                    return L10n.T("夜潮安静的时候，连我这闸房都能顺风听见远方麦田里有人哼调子，邪门。",
+                        "On a dead-calm tide you can almost catch singing from the wheat fields over the water. Gives me the creeps.");
+                return L10n.T("风暴区云层里那一声闷吼，震得我潮尺上的水纹都乱跳。",
+                        "That low roar in the Storm Zone clouds sends ripples jumping right up my tide staff.");
+            }
+            if (npcId == "sky_qinghe")
+            {
+                if (pick == 0)
+                    return L10n.T("听跑船的说零号区洞口烤得寸草不生……还好咱这片菜畦在云上。",
+                        "Boatmen say Ground Zero's cave scorched the grass black... glad our garden sits up in the clouds.");
+                if (pick == 1)
+                    return L10n.T("农场镇麦田里半夜有歌声？听着怪瘆人的，你晚上出门早点回来。",
+                        "Singing in the Farm Town wheat at night? Gives me chills—come home before dark.");
+                return L10n.T("云层深处那声吼连田埂都在轻抖，菜筐差点没滚下坡。",
+                    "That roar from the deep clouds shook the ridge—nearly rolled a basket down the slope.");
+            }
+            if (npcId == "sky_weibai")
+            {
+                if (pick == 0)
+                    return L10n.T("信鸽带回来的纸条写着零号区洞口冒火光，边角都烤黄了。",
+                        "Pigeon notes say Ground Zero's cave glows with fire—the margins came back singed.");
+                if (pick == 1)
+                    return L10n.T("农场镇麦田半夜的歌谣，听说调子比走音的风铃还让人发毛。",
+                        "Heard the midnight song in Farm Town's wheat sounds creepier than an out-of-tune chime.");
+                return L10n.T("风暴区吼的那一嗓子，隔着这么远都把我那串铜铃震嗡了。",
+                    "That bellow out of the Storm Zone set my whole chime rack humming from miles away.");
+            }
+            if (npcId == "sky_fuzhou")
+            {
+                if (pick == 0)
+                    return L10n.T("跑腿的说零号区洞口火光不灭，那种地方，船靠都不该靠。",
+                        "Runners say the fire at Ground Zero's cave never goes out. Not a shore any boat should touch.");
+                if (pick == 1)
+                    return L10n.T("听过水手提农场镇夜里的歌声，顺风飘过来，听久了人会走神。",
+                        "Sailors mention singing over Farm Town's wheat at night. Carries on the wind and steals your focus.");
+                return L10n.T("云里头那东西吼一声，比雾笛还穿透人心，远着些走。",
+                    "That thing howling inside the clouds carries sharper than a foghorn. Give it wide berth.");
+            }
+            if (npcId == "sky_miantai")
+            {
+                if (pick == 0)
+                    return L10n.T("零号区洞口烧出的火，我这儿可治不了焦透的伤。少去。",
+                        "Whatever burns at Ground Zero's cave, I can't fix charred bone. Stay away.");
+                if (pick == 1)
+                    return L10n.T("听说农场镇麦田那阵歌声能让人恍惚……要真听见了，捂住耳朵撤。",
+                        "Word is the singing in Farm Town's wheat dulls your wits. Plug your ears and pull back if you hear it.");
+                return L10n.T("风暴区传来的那股震动，药臼里的粉都被震散了一半。",
+                    "That tremor from the Storm Zone shook half the powder out of my mortar.");
+            }
+            if (npcId == "sky_zheling")
+            {
+                if (pick == 0)
+                    return L10n.T("零号区洞口的火光不正常，守路人的直觉让我劝你绕道。",
+                        "Fire outside Ground Zero's cave isn't natural. My instincts say take another lane.");
+                if (pick == 1)
+                    return L10n.T("麦田夜里若响起歌声，别回头找源头，稳着步子退出来。",
+                        "If singing starts in the wheat at night, don't look for the source—just walk back out steady.");
+                return L10n.T("云里有庞然大物在咆哮。真撞上了，留足退路再拔刀。",
+                    "Something massive roars in those clouds. Leave yourself an exit before you draw steel.");
             }
             if (pick == 0)
                 return L10n.T("听跑腿的说，零号区洞口外头老有火光，草皮都烧黑了一片。",

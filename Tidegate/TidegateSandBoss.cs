@@ -58,7 +58,7 @@ namespace BossRush
         private LineRenderer ring;
         private TidegateSandRig rig;
         private float nextThink, nextMove;
-        private bool subscribed, settled, rigTried;
+        private bool subscribed, settled, rigTried, aggroSaid;
         internal string Reference { get; private set; }
         internal bool OnFlats { get { return attack.Flats; } }
         internal bool OwnsDrop { get { return subscribed; } }
@@ -147,6 +147,11 @@ namespace BossRush
                     if (!attack.Pending) DropRing();
                     return;
                 }
+                if (ai.searchedEnemy != null && ai.searchedEnemy == player.mainDamageReceiver && !aggroSaid && ClearSight(player.transform.position))
+                {
+                    aggroSaid = true;
+                    Say(L10n.T("潮滩的货，你也敢惦记？", "Eyeing salvage off my flats?"));
+                }
                 if (!inPosition || ai.searchedEnemy == null || ai.searchedEnemy != player.mainDamageReceiver || !ClearSight(player.transform.position)) return;
                 Vector3 feet = onFlats ? transform.position : player.transform.position;
                 if (!world.TryGroundAt(feet, out feet.y) || tide.IsDeepAt(feet)) return;
@@ -168,6 +173,7 @@ namespace BossRush
         {
             if (settled || !subscribed || valid == null || !valid()) return;
             settled = true; // 返回基地和销毁不会经过死亡事件，重入也不会再发。
+            Say(L10n.T("这片滩……先记着……", "These flats... remember..."));
             Item item = null;
             try
             {

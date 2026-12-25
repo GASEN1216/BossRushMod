@@ -761,6 +761,16 @@ namespace BossRush
         /// </summary>
         private static string[][] BuildMarriageCutsceneDialogues(string npcId)
         {
+            PermanentDuckNpcAffinityConfig permanentConfig = AffinityManager.GetNPCConfig(npcId) as PermanentDuckNpcAffinityConfig;
+            if (permanentConfig != null)
+            {
+                string[][] dataLines = permanentConfig.GetWeddingCutsceneDialogues();
+                if (dataLines != null && dataLines.Length > 0)
+                {
+                    return dataLines;
+                }
+            }
+
             switch (npcId)
             {
                 case NurseAffinityConfig.NPC_ID:
@@ -836,13 +846,12 @@ namespace BossRush
                         new string[] { "行，这趟船我跟你搭了。", "Alright. I'm riding this boat with you." }
                     };
                 default:
-                    string npcName = AffinityManager.GetNPCConfig(npcId)?.DisplayName ?? npcId;
                     return new string[][]
                     {
-                        new string[] { "这枚钻石戒指...是送给我的吗？", "This diamond ring... is for me?" },
-                        new string[] { npcName + "轻轻握住了你的手。", npcName + " gently holds your hand." },
-                        new string[] { "从今天开始，我们一起走下去吧。", "From today on, it's you and me." },
-                        new string[] { "我愿意。", "I do." }
+                        new string[] { "这枚戒指……真是送给我的？", "This ring... really for me?" },
+                        new string[] { "你这么认真，我都不知道手往哪儿放了。", "You're so serious I don't even know what to do with my hands." },
+                        new string[] { "从今天起，风里雨里，算咱们一块儿走。", "From today on, rain or shine, we walk it together." },
+                        new string[] { "行，我愿意。", "Alright. I do." }
                     };
             }
         }

@@ -108,8 +108,8 @@ namespace BossRush
                     "Delivered batteries to the staff village below the dam two days ago. Siren test went off right as I passed the broken bridge — startled a whole cloud of birds out of the shoal reeds." };
                 case "NW-03": return new[] { "东山隧道口那班守备查得紧，我隔着河看见主厂房里头的行车还在动，八成那位爱拉闸的卫队长在里头坐镇。",
                     "Guards at East Hill Tunnel were checking hard. Across the river I saw the overhead crane moving inside the powerhouse — their breaker-happy captain must've been in." };
-                case "NW-04": return new[] { "叮当听见车库里多了一只铜铃！摇起来跟老电梯到站一个声儿，叮当差点顺手摸出扳手去接班~(>ω<)",
-                    "Dingdang heard a new brass bell over in the garage! Rings on the exact same pitch as an old freight lift — Dingdang nearly pulled out a wrench to clock in~(>ω<)" };
+                case "NW-04": return new[] { "叮当听见车库里多了只铜铃！敲起来清清亮亮的，比铁砧边那把旧扳手还脆，下次路过叮当顺手帮她擦亮一点！",
+                    "Dingdang heard a new brass bell over in the garage! Rings bright and clear — crisper than the old wrench by the anvil. Next time Dingdang passes by, Dingdang will polish it up a bit!" };
                 case "NW-05": return new[] { "听说坝顶大钩子能从水里捞上老铁箱？泡过库水的零件擦干了一样响当当！",
                     "Heard the big crane hook on the dam crest can haul up sunken iron crates? Reservoir-soaked parts still clink nice and crisp once you wipe 'em dry!" };
                 case "NW-06": return new[] { "从望月川回来的家伙，裤脚总沾着铁锈和青苔。要是蹚过导流洞里的冷水，先过来换干绷带。",
@@ -122,6 +122,16 @@ namespace BossRush
                     "That \"Breaker\" fella had a foul temper back when he ran the plant's master switchboard — loved pulling the main lever and locking the doors. Leave yourself a way out on his floor." };
                 case "NW-10": return new[] { "（他在铜牌上慢慢划了一行字：水往坝下聚，钟响先点人。）",
                     "(He slowly scratches a line onto his brass plate: Waters gather below the dam; when the bell tolls, count heads first.)" };
+                case "NW-11": return new[] { "听船上人说北边山谷里修了座大坝，水多得像一整片海——要是引一点过来浇菜就好了。",
+                    "Sailors say there's a huge dam in the northern valley holding back a whole sea—wish we could spare a trough for the garden." };
+                case "NW-12": return new[] { "车库那头新挂的铜铃跟我这儿调子不一样，听着闷些，倒挺远都能听见。",
+                    "That new brass bell by the garage rings lower than mine—heavier note, carries clear across the clouds." };
+                case "NW-13": return new[] { "上游坝闸一开，云下水汽就重，码头木头比平日多吃两分潮。",
+                    "When that upstream dam spills, damp climbs right up into the clouds and swells the pier planks." };
+                case "NW-14": return new[] { "望月川的水凉得扎骨，蹚回来了别硬扛，湿靴子早点脱。",
+                    "Water from Moonwatch bites straight to the bone. Pull those soaked boots off the moment you're back." };
+                case "NW-15": return new[] { "山坳那边夜里有警笛回声，听着像老渡口停航前的号子。",
+                    "Echo of a siren drifts up from that valley at night—sounds like the old ferry whistle before the shutdown." };
                 case "BS-01": return new[] { "卫队长 · 闸刀",
                     "Captain Breaker" };
                 case "BS-02": return new[] { "行车吊运",

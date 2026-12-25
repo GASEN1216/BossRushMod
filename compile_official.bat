@@ -1568,9 +1568,11 @@ echo(Integration\Affinity\Core\INPCController.cs
 echo(Integration\Affinity\Core\INPCShopConfig.cs
 echo(Integration\Affinity\Core\INPCGiftContainerConfig.cs
 echo(Integration\Affinity\Core\NPCGiftContainerConfigDefaults.cs
+echo(Integration\Affinity\Core\DialogueLinePicker.cs
 echo(Integration\Affinity\Services\NPCGiftContainerService.cs
 echo(Integration\Affinity\Systems\NPCGiftSystem.cs
 echo(Integration\Affinity\Systems\NPCDialogueSystem.cs
+echo(Integration\Affinity\Systems\NPCContextDialogueHook.cs
 echo(Integration\Affinity\Systems\NPCShopSystem.cs
 echo(Integration\Affinity\Systems\NPCShopSystemOfficialShopHooks.cs
 echo(Integration\Affinity\Systems\NPCAffinityInteractionHelper.cs

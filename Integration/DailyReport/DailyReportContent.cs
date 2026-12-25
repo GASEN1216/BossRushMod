@@ -225,77 +225,174 @@ namespace BossRush
             if (y.BossKills > 0)
             {
                 issue.Headline = y.BossKills >= 3
-                    ? L10n.T("血洗！一日之内 " + y.BossKills + " 名首领覆灭",
-                        "Bloodbath! " + y.BossKills + " Bosses Fell in a Single Day")
-                    : L10n.T("首领覆灭：目击者称场面一度失控",
-                        "Boss Down: Witnesses Say Things Got Out of Hand");
-                issue.HeadlineBody = L10n.T(
-                    "昨日确认击杀 " + y.Kills + " 名敌人，其中 " + y.BossKills
-                        + " 名是首领。治安委员会拒绝置评。",
-                    "Yesterday's " + y.Kills + " confirmed kills included " + y.BossKills
-                        + " bosses. The Safety Board declined to comment.");
+                    ? Pick(ref stream, new string[]
+                    {
+                        L10n.T("血洗！一日之内 " + y.BossKills + " 名首领覆灭",
+                            "Bloodbath! " + y.BossKills + " Bosses Fell in a Single Day"),
+                        L10n.T("连斩 " + y.BossKills + " 名头目：街口议论了一宿",
+                            y.BossKills + " Bosses Down: The Whole District Talked All Night"),
+                        L10n.T("战果惊人！昨日 " + y.BossKills + " 名强敌悉数倒下",
+                            "Stunning Tally: " + y.BossKills + " Major Foes Eliminated Yesterday")
+                    })
+                    : Pick(ref stream, new string[]
+                    {
+                        L10n.T("首领覆灭：目击者称场面一度失控",
+                            "Boss Down: Witnesses Say Things Got Out of Hand"),
+                        L10n.T("头目倒了！悬赏榜连夜撕掉旧纸",
+                            "A Boss Falls: Wanted Board Torn Down Overnight"),
+                        L10n.T("昨日传来捷报：一名首领未能归队",
+                            "Good News Yesterday: One Boss Never Returned to Post")
+                    });
+                string bossLead = L10n.T(
+                    "昨日确认击杀 " + y.Kills + " 名敌人，其中 " + y.BossKills + " 名是首领。",
+                    "Yesterday's " + y.Kills + " confirmed kills included " + y.BossKills + " bosses. ");
+                issue.HeadlineBody = bossLead + Pick(ref stream, new string[]
+                {
+                    L10n.T("治安委员会拒绝置评。", "The Safety Board declined to comment."),
+                    L10n.T("跑腿的说那一片今早安静了不少。", "Couriers say that stretch feels much quieter this morning."),
+                    L10n.T("酒馆连夜开了两桶新酒。", "The tavern tapped two fresh kegs overnight.")
+                });
                 return;
             }
 
             if (lairKills > 0)
             {
                 issue.Headline = lairKills >= 2
-                    ? L10n.T("一日之内 " + lairKills + " 处巢穴易主", lairKills + " Lairs Overthrown in a Single Day")
-                    : L10n.T("巢穴易主：兽群连夜搬家", "Lair Overthrown: The Pack Moves Out Overnight");
-                issue.HeadlineBody = L10n.T(
-                    "目击者说，巢穴已经空了，地上只剩一圈压塌的印子。",
-                    "Witnesses say the lair is empty now. All that's left is a flattened ring on the ground.");
+                    ? Pick(ref stream, new string[]
+                    {
+                        L10n.T("一日之内 " + lairKills + " 处巢穴易主", lairKills + " Lairs Overthrown in a Single Day"),
+                        L10n.T("野兽搬家潮：" + lairKills + " 处巢穴同时清空", "Pack Exodus: " + lairKills + " Lairs Cleared Overnight"),
+                        L10n.T("猎场大洗牌！昨日连端 " + lairKills + " 处巢穴", "Hunting Grounds Shaken: " + lairKills + " Lairs Taken")
+                    })
+                    : Pick(ref stream, new string[]
+                    {
+                        L10n.T("巢穴易主：兽群连夜搬家", "Lair Overthrown: The Pack Moves Out Overnight"),
+                        L10n.T("某处巢穴人去洞空，只剩脚印", "Empty Lair Found: Only Tracks Remain"),
+                        L10n.T("巡路报告：一处兽窝昨夜再没响动", "Patrol Report: One Lair Went Dead Quiet Last Night")
+                    });
+                issue.HeadlineBody = Pick(ref stream, new string[]
+                {
+                    L10n.T("目击者说，巢穴已经空了，地上只剩一圈压塌的印子。",
+                        "Witnesses say the lair is empty now. All that's left is a flattened ring on the ground."),
+                    L10n.T("路过的拾荒者探头看了一眼，没敢多留，回来直说干净得吓人。",
+                        "A passing scavenger peeked inside, didn't linger, and swore it was eerily empty."),
+                    L10n.T("附近的商路总算能喘口气了，至少今天不用绕三里弯。",
+                        "Traders along that lane can finally breathe—at least nobody's detouring three miles today.")
+                });
                 return;
             }
 
             if (y.Kills >= 50)
             {
-                issue.Headline = L10n.T("清剿行动：昨日 " + y.Kills + " 名敌人退场",
-                    "Sweep Operation: " + y.Kills + " Hostiles Removed");
-                issue.HeadlineBody = L10n.T(
-                    "统计员表示已经数不过来了，建议改用称重计量。",
-                    "Our statistician has stopped counting and suggests weighing them instead.");
+                issue.Headline = Pick(ref stream, new string[]
+                {
+                    L10n.T("清剿行动：昨日 " + y.Kills + " 名敌人退场",
+                        "Sweep Operation: " + y.Kills + " Hostiles Removed"),
+                    L10n.T("枪声不断！全城昨日减员 " + y.Kills + " 名敌手",
+                        "Nonstop Fire: " + y.Kills + " Hostiles Down Yesterday"),
+                    L10n.T("弹壳成堆：昨日一口气清掉 " + y.Kills + " 人",
+                        "Piles of Brass: " + y.Kills + " Cleared in One Day")
+                });
+                issue.HeadlineBody = Pick(ref stream, new string[]
+                {
+                    L10n.T("统计员表示已经数不过来了，建议改用称重计量。",
+                        "Our statistician has stopped counting and suggests weighing them instead."),
+                    L10n.T("弹药铺老板连夜盘点库存，笑得把算盘珠子拨飞了两颗。",
+                        "The ammo dealer stayed up counting stock and grinned hard enough to pop two abacus beads."),
+                    L10n.T("阿稳抱怨昨天一路踩着空弹壳跑单，差点没滑个跟头。",
+                        "Awen complained about skidding across spent brass on yesterday's route.")
+                });
                 return;
             }
 
             if (y.Deaths >= 3)
             {
-                issue.Headline = L10n.T("某鸭昨日 " + y.Deaths + " 次进医院",
-                    "Local Duck Hospitalized " + y.Deaths + " Times Yesterday");
-                issue.HeadlineBody = L10n.T(
-                    "医保局已发函关切，并附上了一份保费调整通知。",
-                    "The Health Bureau has sent a letter of concern, along with a premium adjustment notice.");
+                issue.Headline = Pick(ref stream, new string[]
+                {
+                    L10n.T("某鸭昨日 " + y.Deaths + " 次进医院",
+                        "Local Duck Hospitalized " + y.Deaths + " Times Yesterday"),
+                    L10n.T("诊所常客！羽织昨日连缝 " + y.Deaths + " 回",
+                        "Clinic Regular: Yu Zhi Stitched One Duck " + y.Deaths + " Times"),
+                    L10n.T("硬汉落泪：昨日摔倒 " + y.Deaths + " 次仍未收工",
+                        "Rough Day Out: " + y.Deaths + " Trips to the Infirmary Yesterday")
+                });
+                issue.HeadlineBody = Pick(ref stream, new string[]
+                {
+                    L10n.T("医保局已发函关切，并附上了一份保费调整通知。",
+                        "The Health Bureau has sent a letter of concern, along with a premium adjustment notice."),
+                    L10n.T("羽织托本报捎话：下回进门先脱泥靴，顺便少硬扛两枪。",
+                        "Yu Zhi asked us to print a note: wipe your boots at the door, and duck once in a while."),
+                    L10n.T("急救床上的垫子今天洗了两遍，好在人还能喘气。",
+                        "The infirmary cot sheet got washed twice—good thing the patient's still kicking.")
+                });
                 return;
             }
 
             if (y.MoneyEarned >= 20000L)
             {
-                issue.Headline = L10n.T("暴富传闻：昨日进账 " + y.MoneyEarned + " 金",
-                    "Fortune Rumors: " + y.MoneyEarned + " Earned Yesterday");
-                issue.HeadlineBody = L10n.T(
-                    "商会连夜召开会议，讨论是否需要调整汇率。",
-                    "The merchant guild convened overnight to discuss adjusting the exchange rate.");
+                issue.Headline = Pick(ref stream, new string[]
+                {
+                    L10n.T("暴富传闻：昨日进账 " + y.MoneyEarned + " 金",
+                        "Fortune Rumors: " + y.MoneyEarned + " Earned Yesterday"),
+                    L10n.T("满载而归！昨日入账 " + y.MoneyEarned + " 晃花了眼",
+                        "Heavy Pockets: " + y.MoneyEarned + " Came In Yesterday"),
+                    L10n.T("商会炸锅：昨日谁一笔赚走 " + y.MoneyEarned + "？",
+                        "Guild Stir: Who Hauled In " + y.MoneyEarned + " Yesterday?")
+                });
+                issue.HeadlineBody = Pick(ref stream, new string[]
+                {
+                    L10n.T("商会连夜召开会议，讨论是否需要调整汇率。",
+                        "The merchant guild convened overnight to discuss adjusting the exchange rate."),
+                    L10n.T("码头伙计听说后连夜擦亮秤杆，盼着今儿也有大主顾。",
+                        "Dockhands polished their scales overnight hoping the big spender drops by again."),
+                    L10n.T("编辑部友情提示：别全拿去重铸了，好歹留点买可乐的钱。",
+                        "Editorial note: don't blow it all on reforging—save a coin for cola.")
+                });
                 return;
             }
 
             if (rareKills > 0)
             {
                 issue.Headline = rareKills >= 2
-                    ? L10n.T("稀客接连落网：昨日 " + rareKills + " 只", "Rare Visitors Caught: " + rareKills + " Yesterday")
+                    ? Pick(ref stream, new string[]
+                    {
+                        L10n.T("稀客接连落网：昨日 " + rareKills + " 只", "Rare Visitors Caught: " + rareKills + " Yesterday"),
+                        L10n.T("奇闻！昨日竟有 " + rareKills + " 只稀罕物栽了", "Unusual Haul: " + rareKills + " Rare Sightings Taken"),
+                        L10n.T("猎人酒馆沸腾：一日捉住 " + rareKills + " 只稀客", "Hunter's Tavern Buzzes: " + rareKills + " Rare Catches")
+                    })
                     : L10n.T("稀客落网", "A Rare Visitor, Caught");
-                issue.HeadlineBody = L10n.T(
-                    "某鸭不肯说在哪儿碰上的，只说它见人就跑，追了好一阵。",
-                    "A certain duck won't say where, only that it bolted on sight and made for a long chase.");
+                issue.HeadlineBody = Pick(ref stream, new string[]
+                {
+                    L10n.T("某鸭不肯说在哪儿碰上的，只说它见人就跑，追了好一阵。",
+                        "A certain duck won't say where, only that it bolted on sight and made for a long chase."),
+                    L10n.T("酒馆角落里正拿粉笔比划它的模样，画出来倒像只大号鸡。",
+                        "Regulars are sketching it on the bar slate—looks suspiciously like an oversized chicken."),
+                    L10n.T("难得撞上一回，没留照片实在可惜。",
+                        "Rare luck running into one—shame nobody brought a camera.")
+                });
                 return;
             }
 
             if (y.Extractions > 0)
             {
-                issue.Headline = L10n.T("平安归来：昨日成功撤离 " + y.Extractions + " 次",
-                    "Safe Return: " + y.Extractions + " Successful Extractions");
-                issue.HeadlineBody = L10n.T(
-                    "撤离调度处对此表示满意，并提醒下次记得带够弹药。",
-                    "Extraction Dispatch is satisfied, and reminds you to pack enough ammo next time.");
+                issue.Headline = Pick(ref stream, new string[]
+                {
+                    L10n.T("平安归来：昨日成功撤离 " + y.Extractions + " 次",
+                        "Safe Return: " + y.Extractions + " Successful Extractions"),
+                    L10n.T("平安归来：昨日带货撤回 " + y.Extractions + " 趟",
+                        "Back in One Piece: " + y.Extractions + " Clean Extractions"),
+                    L10n.T("平安归来：撤离点昨日接应 " + y.Extractions + " 回",
+                        "Smooth Pickups: " + y.Extractions + " Runs Returned Yesterday")
+                });
+                issue.HeadlineBody = Pick(ref stream, new string[]
+                {
+                    L10n.T("撤离调度处对此表示满意，并提醒下次记得带够弹药。",
+                        "Extraction Dispatch is satisfied, and reminds you to pack enough ammo next time."),
+                    L10n.T("哨兵说昨天回来的人脚步挺稳，兜里鼓得叮当响。",
+                        "Sentries noted steady footsteps and heavy jingling packs coming through the gate."),
+                    L10n.T("能带东西回家就是好买卖，今天不妨照着干。",
+                        "Anything brought home alive counts as a good day's work.")
+                });
                 return;
             }
 
@@ -468,6 +565,16 @@ namespace BossRush
                 L10n.T("找人闲聊", "chatting with locals"),
                 L10n.T("原地发呆", "standing still and thinking"),
                 L10n.T("清空仓库", "clearing out storage"),
+                L10n.T("先喝一口温水", "drinking warm water first"),
+                L10n.T("给枪管上油", "oiling your barrel"),
+                L10n.T("顺手修篱笆", "mending fences on the way"),
+                L10n.T("早撤五分钟", "extracting five minutes early"),
+                L10n.T("数一遍备用绷带", "counting spare bandages"),
+                L10n.T("请阿稳喝可乐", "buying Awen a cola"),
+                L10n.T("擦干净靴子泥", "wiping mud off your boots"),
+                L10n.T("听完风铃再走", "letting the chimes finish ringing"),
+                L10n.T("留盏门灯", "leaving a porch lamp lit"),
+                L10n.T("记好撤离方向", "double-checking the way home"),
             };
             string[] bad =
             {
@@ -477,6 +584,16 @@ namespace BossRush
                 L10n.T("独自远行", "traveling alone"),
                 L10n.T("硬扛枪子儿", "thinking you can shrug off one more hit"),
                 L10n.T("裸奔", "going out unarmored"),
+                L10n.T("把涂鸦送回叮当", "gifting Dingdang's doodle back"),
+                L10n.T("半夜听麦田唱歌", "listening to midnight wheat fields"),
+                L10n.T("逆风点烟", "lighting a match upwind"),
+                L10n.T("没看水位下河滩", "wading the flats without checking the tide"),
+                L10n.T("带假钻石充面子", "gifting fake diamonds"),
+                L10n.T("满血不修甲", "leaving broken armor unpatched"),
+                L10n.T("听见哨声还往前挤", "walking straight into a warning whistle"),
+                L10n.T("拿湿火柴生炉子", "trying to light a stove with wet matches"),
+                L10n.T("在羽织门前嘴硬", "acting tough on Yu Zhi's doorstep"),
+                L10n.T("欠阿稳运费", "skipping Awen's delivery tab"),
             };
 
             string g = Pick(ref stream, good);
@@ -494,14 +611,42 @@ namespace BossRush
                     "Editor's tip: check the bounty before deploying. A full loot bag is worth bringing home."),
                 L10n.T("读者来信：带够弹药和药品之后，我终于不再给敌人送快递了。",
                     "Reader mail: packing enough ammo and medicine has greatly reduced my donations to the enemy."),
-                L10n.T("报童便条：签到奖品先去快递站找，报箱只负责报纸。",
-                    "Paperboy's note: check-in prizes go to the delivery point. This box holds the paper."),
-                L10n.T("本报提醒：睡觉不会催出下一期，排字工也得慢慢干。",
-                    "A reminder: sleeping won't rush the next issue. Our typesetters need their time."),
-                L10n.T("仓库小贴士：处理用不上的战利品，再给下一趟留点空间。",
-                    "Storage tip: sell surplus loot to make room for the next run."),
-                L10n.T("调度处提示：黑市鸭王杯是选手的比赛，不计入你的日报悬赏。",
-                    "Dispatch: Black Market Duck Cup matches belong to your fighters, so they do not advance your bounties."),
+                L10n.T("报童便条：签到奖品送到快递站那儿去了，我这报箱只管塞报纸。",
+                    "Paperboy's note: check-in prizes drop by the courier post—my box only holds the paper."),
+                L10n.T("编者按：赖在床上睡一天也催不出下一期，排字工照样得按钟点干活。",
+                    "Editor's note: sleeping all day won't hurry the press—our typesetters work by their own clock."),
+                L10n.T("仓库小贴士：用不上的旧破烂早点腾出去，好给下一趟留地方。",
+                    "Storage tip: clear out unused junk early so tomorrow's haul actually fits."),
+                L10n.T("读者来信：黑市鸭王杯里是选手们自己搏命，算不上我的每日悬赏——账房分得挺清。",
+                    "Reader mail: Black Market Duck Cup bouts belong to the fighters, not my daily bounty. Fair enough."),
+                L10n.T("茶余闲话：听说叮当敲铁比闹钟还准时，住隔壁的都省了买表钱。",
+                    "Street talk: Dingdang's hammer keeps better morning hours than any alarm clock."),
+                L10n.T("诊所留言板：羽织贴了新条子——「包扎不许赊账，嘴硬另加两成」。",
+                    "Clinic board: Yu Zhi pinned a new sign—\"No tabs on bandages; acting tough adds twenty percent.\""),
+                L10n.T("码头消息：闸伯这周又嫌潮尺被风拍歪了，连骂了三条船。",
+                    "Dockside note: Old Zha swore at three barges after the wind knocked his tide staff crooked."),
+                L10n.T("读者来信：阿稳送来的箱子从来没漏过水，就是可乐少给了一口。",
+                    "Reader mail: Awen's crates never arrive damp—wish he hadn't drunk half my cola though."),
+                L10n.T("云上风闻：风铃集近来又多出几串新铜铃，晴天隔着半座岛都能听见响。",
+                    "Cloudline rumor: Windchime Market strung up fresh chimes—carries half an island on clear days."),
+                L10n.T("编者按：谁把半截烤肠塞进报箱投递口了？下次请投正规稿件。",
+                    "Editor's note: who stuffed half a sausage into the letter slot? Send proper tips next time."),
+                L10n.T("站台见闻：末班编组站那盏昏灯这两夜稳了不少，剪票声倒还听得见。",
+                    "Depot note: the west yard lamp stopped flickering lately, though you can still hear the punch click."),
+                L10n.T("天气补注：本报气象台只在屋檐滴水时改稿，出门还是自备雨布。",
+                    "Forecast footnote: our weather desk only revises once the eaves drip—pack a tarp regardless."),
+                L10n.T("拾荒心得：看见空地上冒红圈别发呆，先滚出去再琢磨是谁扔的。",
+                    "Scavenger tip: red ring on the dirt means roll first, ask who tossed it later."),
+                L10n.T("寻物启事：遗失一只缺耳茶杯，疑似被哪只刚孵出的小家伙叼回窝里了。",
+                    "Lost & found: one chipped teacup, last seen dragged off toward the relic nest."),
+                L10n.T("食堂快讯：今天汤里多放了半勺盐，据厨师称「是为了补出击流的汗」。",
+                    "Canteen brief: extra pinch of salt in today's broth—cook says it's \"for sweat lost on raids.\""),
+                L10n.T("编者按：有人写信问本报记者怎么活下来的，答：跑得比截稿时间快。",
+                    "Editor's note: a reader asked how our reporters survive. Answer: run faster than the deadline."),
+                L10n.T("集市行情：冷淬液最近抢得紧，建议熟人提前去叮当铺子碰运气。",
+                    "Market pulse: Cold Quench Fluid sells fast—check in with Dingdang before the shelf empties."),
+                L10n.T("读者来信：天黑透了还听见远处响了一声钟，突然就不太想接着摸箱子了。",
+                    "Reader mail: heard a single bell echo out of the dark and suddenly felt ready to call it a night."),
             });
         }
 

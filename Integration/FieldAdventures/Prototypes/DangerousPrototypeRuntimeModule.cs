@@ -298,8 +298,8 @@ namespace BossRush
                 }
                 string name = DangerousPrototypeCatalog.Name(kind);
                 await DialogueManager.ShowDialogueSequenceBilingual(actor, new[] { new[] {
-                    "这次只带了一件：「" + name + "」。" + DangerousPrototypeCatalog.Brief(kind) + "达标后回来领一瓶冷淬液。原枪照常消耗弹药。",
-                    "Only one rig this time: the " + name + ". " + DangerousPrototypeCatalog.Brief(kind) + " Pass and return for one Cold Quench Fluid. Your gun still consumes ammo." } },
+                    "便签上歪歪扭扭写着「" + name + "」：" + DangerousPrototypeCatalog.Note(kind) + " 150 秒内达标回来领冷淬液，子弹照费。",
+                    "A crooked sticky note reads \"" + name + "\": " + DangerousPrototypeCatalog.Note(kind) + " Hit the mark within 150s for a Cold Quench Fluid. Ammo still counts." } },
                     "BossRush_Prototype_Brief", cancellation.Token);
                 int accept = await DialogueManager.ShowMultipleChoiceBilingual(actor, new[] {
                     new[] { "装上，开工！", "Install it. Let's go!" }, new[] { "再想想", "Maybe later" } },

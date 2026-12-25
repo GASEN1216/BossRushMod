@@ -286,6 +286,10 @@ namespace BossRush
             {
                 ModBehaviour.Instance.ShowMessage(L10n.DragonKingEnraged);
             }
+            if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+            {
+                BossSignatureTell.Say(bossCharacter, L10n.T("够了！让你们见见真火！", "Enough! Taste true flame!"));
+            }
 
             // 重置攻击序列索引
             currentAttackIndex = GetSequenceStartIndex(DragonKingConfig.Phase2Sequence);

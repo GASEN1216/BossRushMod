@@ -38,5 +38,29 @@ namespace BossRush
                 default: return string.Empty;
             }
         }
+
+        /// <summary>工作台便签口吻（叮当留给试枪者的短纸条），不写说明书式长句。</summary>
+        internal static string Note(DangerousPrototypeKind kind)
+        {
+            switch (kind)
+            {
+                case DangerousPrototypeKind.JetCannon:
+                    return L10n.T("后坐力贼大，喷出去那股火能把人推半步——站稳再扣扳机！用炎流轰中 6 回就行。",
+                        "Kicks like a mule—that fire jet shoves you right back! Plant your boots first. Six jet hits does it.");
+                case DangerousPrototypeKind.RicochetSun:
+                    return L10n.T("叮当把镜片打磨歪了点：直打不疼，弹墙之后才猛！让它撞墙蹦中 3 回。",
+                        "Polished the lens a little crooked: direct shots tickle, bounces bite! Land 3 ricochet hits.");
+                case DangerousPrototypeKind.QuackRail:
+                    return L10n.T("这一发能串一长溜，就是肩膀会麻。别对着自己人试，穿透命中 6 次交差。",
+                        "Punches clean through a whole line—watch your shoulder. Six hits and we're square.");
+                case DangerousPrototypeKind.Thunderbill:
+                    return L10n.T("电花自己会跳着咬人，越扎堆越过瘾。攒够 12 跳就回来。",
+                        "Sparks love jumping across a crowd—the tighter the pack, the better. Come back after 12 jumps.");
+                case DangerousPrototypeKind.GrandFinale:
+                    return L10n.T("大烟花炸完还分一窝小家伙，离远点放！主弹小弹加一块命中 10 次。",
+                        "Big bloom splits into a dozen little sparks—stand clear! Ten hits total, big or small.");
+                default: return string.Empty;
+            }
+        }
     }
 }

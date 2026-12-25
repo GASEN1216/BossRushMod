@@ -442,12 +442,12 @@ namespace BossRush
                 // 观星镜盔 9000：3444 + 7200 + 7800 + 3600 + 2250 = 24294（2.70 倍）
                 B(BossRushItemIds.BlueprintStargazerLensHelm, "StargazerLensHelm", BossRushItemIds.SkyIslandStargazerLensHelm, NpcCraftStation.Workbench, 5,
                     SkyIslandItemRules.NameCn(BossRushItemIds.SkyIslandStargazerLensHelm), SkyIslandItemRules.NameEn(BossRushItemIds.SkyIslandStargazerLensHelm),
-                    "从木牌背面描下来的。", "Traced from the back of his slate.",
+                    "从铜牌背面描下来的。", "Traced from the back of his brass plate.",
                     HelmetLv4, 1, Stardust, 8, Windcrystal, 3, BrassScrap, 20, CrystalShard, 5),
                 // 断风兜帽 7000：3444 + 2700 + 7800 + 1800 + 3150 = 18894（2.70 倍）
                 B(BossRushItemIds.BlueprintWindbreakHood, "WindbreakHood", BossRushItemIds.SkyIslandWindbreakHood, NpcCraftStation.Workbench, 4,
                     SkyIslandItemRules.NameCn(BossRushItemIds.SkyIslandWindbreakHood), SkyIslandItemRules.NameEn(BossRushItemIds.SkyIslandWindbreakHood),
-                    "从木牌上描下来的，角落里有一个名字。", "Traced from his slate. There's a name in the corner.",
+                    "从铜牌上描下来的，角落里有一个名字。", "Traced from his brass plate. There's a name in the corner.",
                     HelmetLv4, 1, BrassScrap, 15, Windcrystal, 3, Cloudmoss, 20, CrystalShard, 7),
             };
         }
@@ -539,9 +539,9 @@ namespace BossRush
 
             // 阿稳：加急件 -1 … -5
             Add(list, Awen, "加急件", "Rush Delivery", Submit(CardboardBox, 2, Tape, 4), NpcQuestBoss.None, 0, 800, 1500, null,
-                "老板，接活吗？我这边单子排满了，箱子和胶带不够用。纸箱子两个，胶带四卷，钱照付。",
-                "Boss, want a job? My orders are piling up and I'm out of boxes and tape. Two cardboard boxes, four rolls of tape. I'll pay.",
-                "谢老板！我先去理单子。", "Thanks, boss! I'll go sort the orders.",
+                "接活吗？我这边单子排满了，箱子和胶带不够用。纸箱子两个，胶带四卷，钱照付。",
+                "Want a job? My orders are piling up and I'm out of boxes and tape. Two cardboard boxes, four rolls of tape. I'll pay.",
+                "谢啦！我先去理单子。", "Thanks! I'll go sort the orders.",
                 "到了。下一单马上就能发。", "Got 'em. Next order goes out right away.");
             Add(list, Awen, "加急件", "Rush Delivery", Submit(WalkieTalkie, 2, Pp3Battery, 2), NpcQuestBoss.None, 0, 1200, 2500, null,
                 "送件得喊得到人。对讲机两台，PP3 电池两节。别拿坏的糊弄我，我会试。",
@@ -549,20 +549,20 @@ namespace BossRush
                 "好的我等着。", "Great, I'll be waiting.",
                 "喂喂……听得到。行，这单结了。", "Hello, hello... Loud and clear. That's this one settled.");
             Add(list, Awen, "加急件", "Rush Delivery", null, NpcQuestBoss.DragonDescendant, 1, 2500, 5000, null,
-                "上回送件撞上龙裔遗族，包裹烧了一半，我差点也没了。老板，去教训他一顿，不然那条路我不敢走。",
-                "Last run I ran into the Dragon Descendant. Half the parcel burned, and I nearly went with it. Boss, go teach him a lesson, or I'm not taking that road again.",
+                "上回送件撞上龙裔遗族，包裹烧了一半，我差点也没了。去教训他一顿吧，不然那条路我不敢走。",
+                "Last run I ran into the Dragon Descendant. Half the parcel burned, and I nearly went with it. Go teach him a lesson, or I'm not taking that road again.",
                 "小心点，他喷火不打招呼。", "Careful. He doesn't warn you before the fire.",
-                "真的？那我明天就走那条路。谢老板！", "For real? Then I'm taking that road tomorrow. Thanks, boss!");
+                "真的？那我明天就走那条路。谢啦，改天请你喝可乐！", "For real? Then I'm taking that road tomorrow. Thanks — cola's on me next time!");
             Add(list, Awen, "加急件", "Rush Delivery", Submit(Compass, 1, MilitaryWalkie, 1), NpcQuestBoss.None, 0, 3500, 7000, null,
                 "我想跑远一点的单子。指南针一个，军用对讲机一台——普通对讲机出了基地就没信号。",
                 "I want longer routes. One Compass, one Military Handheld Radio. A regular walkie-talkie loses signal the moment I leave base.",
                 "跑远单挣得多，到时候分你。", "Long routes pay more. I'll cut you in.",
                 "有这两样，哪儿都送得到。", "With these two, I can deliver anywhere.");
             Add(list, Awen, "加急件", "Rush Delivery", null, NpcQuestBoss.DragonLord, 1, 5000, 10000, new[] { BossRushItemIds.BlueprintCloudSoar },
-                "说个怪事：龙皇飞过的地方，云都会让开。我画了张图，想做个能飞的东西送件……老板，先帮我把那条龙打下来一回，不然我不敢上天。",
-                "Here's a weird one: wherever the Dragon Lord flies, the clouds part. I drew up something that could fly my deliveries... Boss, bring that dragon down once first. Otherwise I'm not going up there.",
+                "说个怪事：龙皇飞过的地方，云都会让开。我画了张图，想做个能飞的东西送件……先帮我把那条龙打下来一回，不然我不敢上天。",
+                "Here's a weird one: wherever the Dragon Lord flies, the clouds part. I drew up something that could fly my deliveries... Bring that dragon down once first. Otherwise I'm not going up there.",
                 "我在这儿给你守着货。", "I'll watch your stuff while you're gone.",
-                "图给你，我没那个胆子做。老板做出来了，记得带我飞一回。", "The drawing's yours. I don't have the nerve to build it. When you do, take me for a ride.");
+                "图给你，我没那个胆子做。做出来了，记得带我飞一回。", "The drawing's yours. I don't have the nerve to build it. When you do, take me for a ride.");
 
             // ================= 第二批（590241 起，只能往后加） =================
 
@@ -674,36 +674,36 @@ namespace BossRush
                 "人点齐了才开船。我等你。", "We don't sail till everyone's counted. I'll wait for you.",
                 "这下能靠岸了。行囊的图你收着，路上用得着。", "Now we can dock. Keep the pack drawing. You'll want it on the road.");
 
-            // 无声钟守：木牌 -1 / -2（航路任务「归航」交了之后；他不说话，只在木牌上写）
-            Add(list, Bellkeeper, "木牌", "The Slate", null, NpcQuestBoss.SkyStargazer, 1, 3000, 5000, new[] { BossRushItemIds.BlueprintStargazerLensHelm },
-                "（他在木牌上写：瞭台上那个人，夜夜盯着天看，在找一颗不会回来的星。）\n（又写：让他歇一歇。）",
-                "(He writes on his slate: The one on the overlook stares at the sky every night, looking for a star that won't come back.)\n(He adds: Let him rest.)",
+            // 无声钟守：铜牌 -1 / -2（航路任务「归航」交了之后；他不说话，只在铜牌上写）
+            Add(list, Bellkeeper, "铜牌", "The Brass Plate", null, NpcQuestBoss.SkyStargazer, 1, 3000, 5000, new[] { BossRushItemIds.BlueprintStargazerLensHelm },
+                "（他在铜牌上写：瞭台上那个人，夜夜盯着天看，在找一颗不会回来的星。）\n（又写：让他歇一歇。）",
+                "(He writes on his brass plate: The one on the overlook stares at the sky every night, looking for a star that won't come back.)\n(He adds: Let him rest.)",
                 "（他点点头。）", "(He nods.)",
-                "（他把镜盔的样子画在木牌背面，递给你。）", "(He sketches the visor on the back of the slate and hands it to you.)");
-            Add(list, Bellkeeper, "木牌", "The Slate", null, NpcQuestBoss.SkyWindWarden, 1, 4000, 7000, new[] { BossRushItemIds.BlueprintWindbreakHood },
+                "（他把镜盔的样子画在铜牌背面，递给你。）", "(He sketches the visor on the back of the brass plate and hands it to you.)");
+            Add(list, Bellkeeper, "铜牌", "The Brass Plate", null, NpcQuestBoss.SkyWindWarden, 1, 4000, 7000, new[] { BossRushItemIds.BlueprintWindbreakHood },
                 "（他写：鸣风栈道的回程中继，有个守路的。）\n（他想了想，又写：守了太久，忘了守的是什么。）",
                 "(He writes: There's a guard on the Windsong Boardwalk relay.)\n(He thinks a while, then adds: He's guarded it so long he's forgotten what for.)",
-                "（他把木牌擦干净，空出一行。）", "(He wipes the slate clean, leaving one line blank.)",
+                "（他把铜牌擦干净，空出一行。）", "(He wipes the brass plate clean, leaving one line blank.)",
                 "（他在空着的那一行写下一个名字，又把兜帽的图递给你。）", "(He writes a name on the blank line, then hands you a drawing of the hood.)");
 
             // 阿稳：加急件 -6 / -7（划地为营、血猎追击里那位神秘商人托阿稳捎的工事设计图）
             Add(list, Awen, "加急件", "Rush Delivery", Submit(PrintMaterial, 10, Tape, 6), NpcQuestBoss.None, 0, 3000, 5000,
                 new[] { BossRushItemIds.BlueprintFoldableCover, BossRushItemIds.BlueprintRepairSpray },
-                "老板，血猎场子里那个神秘商人托我捎两张设计图，说是 3D 打印机就能做的工事。运费让我自己想办法……3D打印材料十份，胶带六卷，凑齐了图归你。",
-                "Boss, the Mystery Merchant from the Blood Hunt grounds asked me to bring over two sets of printing data. Says they're field works a 3D printer can make. Shipping's on me, apparently... Ten 3D Printing Materials and six rolls of Tape, and the data's yours.",
+                "血猎场子里那个神秘商人托我捎两张设计图，说是 3D 打印机就能做的工事。运费让我自己想办法……3D打印材料十份，胶带六卷，凑齐了图归你。",
+                "The Mystery Merchant from the Blood Hunt grounds asked me to bring over two sets of printing data. Says they're field works a 3D printer can make. Shipping's on me, apparently... Ten 3D Printing Materials and six rolls of Tape, and the data's yours.",
                 "图我先替你收着。", "I'll hold on to them for you.",
-                "两张都在这儿。打印机那头，老板自己琢磨。", "Both of them, right here. You'll have to figure out the printer yourself, boss.");
+                "两张都在这儿。打印机那头，你自己琢磨吧。", "Both of them, right here. You'll have to figure out the printer yourself.");
             Add(list, Awen, "加急件", "Rush Delivery", Submit(WeaponPartsMid, 6, MetalSlice, 10), NpcQuestBoss.None, 0, 4000, 7000,
                 new[] { BossRushItemIds.BlueprintRoadblock, BossRushItemIds.BlueprintBarbedWire },
                 "神秘商人又托我捎图了，这回是路障和铁丝网。说上回的掩体好用，阵地上的人都在抢。老规矩：中级武器零件六个，金属片十片。",
                 "The Mystery Merchant sent more. This time it's roadblocks and barbed wire. Says the cover from last time works great and everyone on the line is fighting over it. Same deal: six Intermediate Weapon Parts and ten Metal Plates.",
                 "这单不急，别忘了就行。", "No rush on this one. Just don't forget.",
-                "图给你。下回神秘商人再托我，我就说老板全包了。", "Here you go. Next time the Mystery Merchant asks, I'll say you've got it covered.");
+                "图给你。下回神秘商人再托我，我就说全包在你身上了。", "Here you go. Next time the Mystery Merchant asks, I'll say you've got it covered.");
 
             // 交付位接在潮闸旧事之后。正式版不投影未放开的支线。
             var gauge = Add(list, Zhabo, "看水尺", "Read the Gauge", null, NpcQuestBoss.None, 0, 800, 1500, null,
-                "去望月坝坝顶看一眼启闭机房外的水尺。老闸伯记挂着上游水位，想听个准数。",
-                "Read the staff gauge outside the Hoist House on the Moonwatch Dam crest. Old Zha wants an exact upstream water level.",
+                "去望月坝坝顶看一眼启闭机房外的水尺，回来给我报个准数。",
+                "Check the staff gauge outside the Hoist House on the Moonwatch Dam crest and bring me back an honest reading.",
                 "上游那帮管水闸的后生，提闸从来不往镇上打个招呼！我这边的潮尺这几天老乱蹦，你替我去望月坝启闭机房外看一眼水尺，回来报个准数。",
                 "That lot running the upstream gates never give the town a peep before lifting! My tide gauges down here have been jumping all week. Go up to the Hoist House on the Moonwatch Dam crest, read the staff gauge, and bring me back an honest number.",
                 "差一拃就淹到红线了？……哼，难怪老子这边的潮尺压不住。上游那座老家伙，怕是真撑不住下回洪峰了。",
@@ -712,18 +712,18 @@ namespace BossRush
             gauge.NameEn = "Read the Gauge";
             Story(gauge, false, NpcQuestFact.MoonwatchGauge, 1);
             var lever = Add(list, Zhabo, "下游的账", "Downstream Ledger", null, NpcQuestBoss.None, 0, 3000, 6000, null,
-                "在望月坝亲手拉一次泄洪闸，顶过闸口泻水再活着回来。",
-                "Lift the Moonwatch Dam spillway yourself once and make it back alive.",
-                "光瞅水尺顶个屁用！要看水路通没通，得亲自拉一回闸才知道水有多凶——听见响就赶紧顺边跑，别傻站在坝面看热闹！",
-                "Staring at gauge paint won't tell you squat! Only way to know how the channel flows is to pull that spillway yourself once — hear the gates groan, then run for the bank and don't stand around gawking!",
-                "昨儿下午老子这边潮尺连着蹦了三蹦，我拍大腿就知道是你！活着滚回来就好——下回再敢乱拉闸，提前给老子捎个信！",
-                "Yesterday afternoon my tide staffs jumped three notches in a row — slapped my knee and knew straight away it was you! Glad you hauled your hide back. Next time you touch that lever, send word first!");
+                "去望月坝亲手拉一次泄洪闸，顶过闸口泻水再平平安安回来找我。",
+                "Lift the Moonwatch Dam spillway yourself once, clear the rush, and make it back to me in one piece.",
+                "光瞅水尺哪够数！要看水路通没通，得亲自拉一回闸才知道水有多凶——听见响就赶紧顺边跑，别傻站在坝面看热闹！",
+                "Staring at gauge paint won't tell you a thing! Only way to know how the channel flows is to pull that spillway yourself once — hear the gates groan, then run for the bank and don't stand around gawking!",
+                "昨儿下午我这边潮尺连着蹦了三蹦，一拍大腿就知道是你！人好好的就行——下回再敢乱拉闸，提前给我捎个信！",
+                "Yesterday afternoon my tide staffs jumped three notches in a row — slapped my knee and knew straight away it was you! Glad you made it back whole. Next time you touch that lever, send word first!");
             lever.NameZh = "下游的账";
             lever.NameEn = "Downstream Ledger";
             Story(lever, false, NpcQuestFact.MoonwatchLever, 1);
             var outlet = Add(list, Zhabo, "冲淤", "Flush the Silt", null, NpcQuestBoss.None, 0, 5000, 0, null,
-                "从望月坝导流洞的出水口钻出来一次，活着回来向闸伯交差。",
-                "Exit through the Moonwatch Dam diversion tunnel outlet once and make it back to Old Zha alive.",
+                "从望月坝导流洞的出水口钻出来一次，活着回来找我交差。",
+                "Exit through the Moonwatch Dam diversion tunnel outlet once and make it back to me alive.",
                 "导流洞下面那个出水口，少说十年没人掏过淤泥了！你要是敢从洞里钻出来走一遭，我就信那条暗沟还能喘气。",
                 "Nobody's cleared the silt out of that diversion tunnel mouth in ten years at least! If you crawl out through the outlet yourself, I'll believe that culvert can still breathe.",
                 "还能从里头钻出活人来，那就淤不死！……这把冲淤枪归你了。我腰早就坏透了，扛不动这老伙计；替我去河道里多通几遍气。",

@@ -40,6 +40,11 @@ namespace BossRush
                 else if (npcId == NurseAffinityConfig.NPC_ID) i += 6;
                 else if (npcId == "tidegate_zhabo") i += 8;
                 else if (npcId == BestiaryNews.BellkeeperNpcId) i = 10;
+                else if (npcId == "sky_qinghe") i = 11;
+                else if (npcId == "sky_weibai") i = 12;
+                else if (npcId == "sky_fuzhou") i = 13;
+                else if (npcId == "sky_miantai") i = 14;
+                else if (npcId == "sky_zheling") i = 15;
                 else return null;
                 return MoonwatchText.Line("NW-" + i.ToString("00"));
             }

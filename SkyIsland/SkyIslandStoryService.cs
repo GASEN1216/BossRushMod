@@ -588,7 +588,7 @@ namespace BossRush
         /// 【人设，写话之前先看这一栏】头顶气泡的话语表 `SkyIslandChatterLines` 与这里共用同一份人设：
         /// 晴禾是种地的（短句、絮叨，拿吃的表达关心）；苇白管委托板（嘴快、爱张罗，说话像在派活）；
         /// 浮舟是码头老手（话少、稳，说船说绳说料）；眠苔是药师（冷淡专业，只关心伤口）；
-        /// 折翎是旧航路守卫（戒备，句子短而重）；无声钟守从不出声：面对面时递木牌、写字，气泡里只有钟声与省略号。
+        /// 折翎是旧航路守卫（戒备，句子短而重）；无声钟守从不出声：面对面时递铜牌、写字，气泡里只有钟声与省略号。
         ///
         /// 【2026-09-17 复核】逐条读了这里的三十多句，把读着像 UI 提示的四句换成各人自己的口气
         /// （苇白派活那句、浮舟指路那句、眠苔说风标那句、浮舟说熔晶炉那句），信息一个不少。
@@ -639,21 +639,21 @@ namespace BossRush
                     return ZhelingLine(data);
                 case "sky_bellkeeper":
                     if (data.Has(SkyIslandStoryFlag.Ending))
-                        return L10n.T("（木牌上写着：）这回钟声传到海上了。名册新添的那行字，我会留着。",
-                            "(Written on the slate:) The bell reached the sea this time. I'll keep that new line in the register.") +
+                        return L10n.T("（铜牌上写着：）这回钟声传到海上了。名册新添的那行字，我会留着。",
+                            "(Written on the brass plate:) The bell reached the sea this time. I'll keep that new line in the register.") +
                             (SkyIslandMosquitoRules.FrogsComplete(data)
                                 ? L10n.T("\n夜里敲钟，蛙鸣池也有蛙应声了。",
                             "\nAt night, frogs at Frogsong Pool answer the bell.")
                                 : string.Empty) + BellKeeperEchoLine(data) + StormResidentLine("sky_bellkeeper");
                     return (data.BellKeeperResolved
-                        ? L10n.T("（他递来木牌：）去敲归航钟吧。让他们知道，岛上还有人在等。",
-                            "(He hands you a slate:) Ring the Homecoming Bell. Let them know we're still here.")
+                        ? L10n.T("（他递来铜牌：）去敲归航钟吧。让他们知道，岛上还有人在等。",
+                            "(He hands you a brass plate:) Ring the Homecoming Bell. Let them know we're still here.")
                         // 官方对话先放两屏就问「办事 / 告辞 / 再聊」：怎么过他这一关必须落在这两屏里（每条正好两屏）。
                         : data.StormResolved
-                            ? L10n.T("（他递来木牌：）栈道那阵风是你打散的？那我信航路安全了。",
-                                "(He hands you a slate:) You broke up the wind on the boardwalk? Then I believe the lanes are safe.")
-                            : L10n.T("（他递来木牌：）钟一响又会有人出海送命，栈道上的「噬风」还在呢。打掉它我就放行，不想等就来打停我那台守钟装置。",
-                                "(He hands you a slate:) Ring it and people sail out to die, and the Windeater is still on the boardwalk. Beat it and I'll allow it; if you won't wait, stop my bell engine.")) + StormResidentLine("sky_bellkeeper");
+                            ? L10n.T("（他递来铜牌：）栈道那阵风是你打散的？那我信航路安全了。",
+                                "(He hands you a brass plate:) You broke up the wind on the boardwalk? Then I believe the lanes are safe.")
+                            : L10n.T("（他递来铜牌：）钟一响又会有人出海送命，栈道上的「噬风」还在呢。打掉它我就放行，不想等就来打停我那台守钟装置。",
+                                "(He hands you a brass plate:) Ring it and people sail out to die, and the Windeater is still on the boardwalk. Beat it and I'll allow it; if you won't wait, stop my bell engine.")) + StormResidentLine("sky_bellkeeper");
                 default: return CurrentObjective;
             }
         }

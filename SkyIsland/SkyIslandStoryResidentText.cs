@@ -8,8 +8,8 @@ namespace BossRush
             switch (id)
             {
                 case "sky_fuzhou":
-                    return L10n.T("回来了，先歇会儿。修东西、做东西还得去岛上码头的工台。我在家的时候，「钟庭之争」就在码头的「渡口整备」那儿接、那儿交。",
-                        "Back. Sit, rest your feet. Repairs and crafting are still at the island dock workbench. While I'm home, take and hand in The Bell Court Standoff at 'Dock refit' on the dock.");
+                    return L10n.T("回来了，先歇会儿。敲敲打打还是岛上码头的工台顺手。我留在家里的话，「钟庭之争」就挂在码头的「渡口整备」那儿，揭单交差都找它。",
+                        "Back. Rest your feet a bit. Repairs and crafting still need the island dock bench. While I'm home, The Bell Court Standoff sits at 'Dock refit' on the dock—pick it up or close it out there.");
                 case "sky_miantai":
                     return L10n.T("我在家。要苔药，上岛去悬根林那口药臼，东西都放着。",
                         "I'm home. For moss remedy or the mortar, go to the one on the island, in Hanging Root Wood under the roots. Everything's still there.");
@@ -18,8 +18,8 @@ namespace BossRush
                         "I don't carry a blade at home. Whatever's left on the island, we'll settle at the temple.");
                 case "sky_bellkeeper":
                     // 人在家就不在岛上：钟庭那边由「归航钟 · 钟守留言」兜底（任务与敲钟都在那儿），不能叫人「回钟庭找我」。
-                    return L10n.T("（他在木牌上写：人在家，钟还在岛上。要敲钟，去钟庭的「钟守留言」那儿。）",
-                        "(He writes on a slate: I'm home; the bell is still out on the island. To ring it, use 'the Bell Keeper's message' at the Bell Court.)");
+                    return L10n.T("（他在铜牌上写：人在家，钟还在岛上。要敲钟，去钟庭的「钟守留言」那儿。）",
+                        "(He writes on the brass plate: I'm home; the bell is still out on the island. To ring it, use 'the Bell Keeper's message' at the Bell Court.)");
                 default: return null;
             }
         }
@@ -64,8 +64,8 @@ namespace BossRush
                     ? (accepted
                         ? L10n.T("两盏灯都亮了！这单还没交呢，交完再去码头接下一单。\n",
                             "Both lamps are lit! Turn in the beacon quest first; the next quest is at the dock.\n")
-                        : L10n.T("两盏灯都亮了！这活你还没接，先来我这儿接上，再来交。交了去码头，浮舟那边还有一桩。\n",
-                            "Both lamps are lit! You haven't taken this job yet, so take it from me first, then hand it in. After that, Fuzhou has the next one at the dock.\n"))
+                        : L10n.T("两盏灯都亮了！不过这单你还没接呢——先接一声，我好当场给你划掉。划完去码头，浮舟那边还有一桩。\n",
+                            "Both lamps are lit! You haven't taken the slip yet—let me log your name first so I can tick it off right away. After that, Fuzhou has the next one at the dock.\n"))
                     : data.Has(SkyIslandStoryFlag.WindBeacon)
                         ? L10n.T("西边风标修好了，就差东边残星工坊那盏星灯。灯一亮，回来找我。\n",
                             "The west beacon's mended. Only the star lamp at Fallen Star Workshop, on the east side, is left. When it burns, come find me.\n")
@@ -76,10 +76,10 @@ namespace BossRush
                             : L10n.T("西边悬根林的风标、东边残星工坊的星灯都灭了。灯边上各占着两伙人，打掉了才修得了。\n",
                                 "The wind beacon west in Hanging Root Wood and the star lamp east at Fallen Star Workshop are both out. Two gangs sit near each one; clear them out before you can fix either.\n");
                 if (!accepted && !data.BothBeacons)
-                    progress += L10n.T("这活你还没接呢，先找我接上。\n",
-                        "You haven't taken this job yet. Come to me and take it first.\n");
-                return greeting + progress + L10n.T("接活交活都找我，就在岛上。我不在的话，风铃集的委托板上也挂着，照样能接能交。\n",
-                    "Take it from me and hand it in to me, right here on the island. If I'm away, the board at Windchime Market has it too, same deal.\n");
+                    progress += L10n.T("单子还给你留着呢，接一声我就记上。\n",
+                        "The slip's still waiting for you—say the word and I'll put your name on it.\n");
+                return greeting + progress + L10n.T("活就在我这儿领、我这儿销。我要是不在岛上，风铃集的委托板也留着位置，直接去板子上揭就行。\n",
+                    "Pick up and close out the job with me here on the island. If I'm away, the board at Windchime Market keeps a slot open—just pull it from there.\n");
             }
             if (!data.Has(SkyIslandStoryFlag.BellCourtQuestAccepted))
                 return greeting + L10n.T("航标这桩活了结了。下一桩「钟庭之争」在码头，找浮舟接，他不在就找「渡口整备」。\n",

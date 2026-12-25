@@ -185,6 +185,10 @@ namespace BossRush
             try
             {
                 DevLog("[DragonDescendant] 龙裔遗族被击败");
+                if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+                {
+                    BossSignatureTell.Say(deadDescendant, L10n.T("灰凉了……", "Ash... gone cold."));
+                }
 
                 // 全程按**死掉的那只**操作，而不是共享字段：同场可能还有第二只龙裔
                 // （龙皇护崽召唤 / 随机事件乱入），拿字段会把另一只的 BGM 掐掉、

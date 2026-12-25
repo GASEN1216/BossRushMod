@@ -26,7 +26,8 @@ public class DuckovDialogueActor : Component, IDialogueActor
 
 namespace BossRush
 {
-    internal sealed class NpcConfig { internal string DisplayName; }
+    internal class NpcConfig { internal string DisplayName; }
+    internal class PermanentDuckNpcAffinityConfig : NpcConfig { public string[][] GetWeddingCutsceneDialogues() { return null; } }
     internal static class SkyIslandUiArt
     {
         internal static Sprite Portrait;

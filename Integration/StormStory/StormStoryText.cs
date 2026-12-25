@@ -152,13 +152,13 @@ namespace BossRush
             if (id == "sky_bellkeeper")
             {
                 if (!longsailDone)
-                    return L10n.T("\n（他在木牌背面又划了一行：云里有面不该升起的帆。）",
-                        "\n(He scratches one more line on the back of the slate: A sail flies in the clouds that should never rise.)");
+                    return L10n.T("\n（他在铜牌背面又划了一行：云里有面不该升起的帆。）",
+                        "\n(He scratches one more line on the back of the brass plate: A sail flies in the clouds that should never rise.)");
                 if (!lordDone)
-                    return L10n.T("\n（木牌上多了一行小字：三阵风散了，北边的钟还在响。）",
-                        "\n(A small line appears on the slate: Three winds scattered. The northern bell still rings.)");
-                return L10n.T("\n（他把木牌翻过来，只写了两字：风平。）",
-                    "\n(He turns the slate over and writes two words: Wind calm.)");
+                    return L10n.T("\n（铜牌上多了一行小字：三阵风散了，北边的钟还在响。）",
+                        "\n(A small line appears on the brass plate: Three winds scattered. The northern bell still rings.)");
+                return L10n.T("\n（他把铜牌翻过来，只写了两字：风平。）",
+                    "\n(He turns the brass plate over and writes two words: Wind calm.)");
             }
             return string.Empty;
         }

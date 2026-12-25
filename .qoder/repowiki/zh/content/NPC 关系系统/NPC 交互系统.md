@@ -1,5 +1,11 @@
 # NPC 交互系统
 
+## 2026-12-25 对话去重、婚后混池、情境问候与数据驱动婚礼（COMPAT / SCHEMA+）
+
+- 新增 [DialogueLinePicker.cs](file://Integration/Affinity/Core/DialogueLinePicker.cs) 与 [NPCContextDialogueHook.cs](file://Integration/Affinity/Systems/NPCContextDialogueHook.cs)，并随 `NPCDialogueSystem.ResetStaticCaches()` 接入 [AffinityManagerStaticCacheReset.cs](file://Integration/Affinity/AffinityManagerStaticCacheReset.cs)。
+- [NPCDialogueSystem.cs](file://Integration/Affinity/Systems/NPCDialogueSystem.cs) 婚后 `Greeting` / `Idle` / `Farewell` 按 70% 婚后池 + 30% 常规池混抽，并在新闻钩子之后挂载低血量、招牌装备、雨雪与夜间只读情境问候（按 `(npcId, contextKey)` 120s 冷却）。
+- `Assets/Data/DuckNpcs.json` 新增可选字段 `weddingLines`，由 [PermanentDuckNpcAffinityConfig.cs](file://Integration/NPCs/DuckNpc/Permanent/PermanentDuckNpcAffinityConfig.cs) 的 `GetWeddingCutsceneDialogues()` 与 [NPCMarriageSystem.cs](file://Integration/Wedding/NPCMarriageSystem.cs) 优先消费（无该字段时回落内置过场）。
+
 ## 2026-12-22 选择交互菜单时停步（COMPAT）
 
 官方 `CA_Interact` 在按键前就选出整组交互主体。`NPCInteractionGroupHelper.HasInteractionFocus` 按 `MasterInteractableAround` 所在层级判断当前选中了谁，滚动菜单不会换人。交互动作执行期间改认 `InteractingTarget`，动作结束后忽略该字段留下的上次目标。

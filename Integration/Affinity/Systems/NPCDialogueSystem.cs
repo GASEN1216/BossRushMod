@@ -7,6 +7,7 @@
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Duckov.UI.DialogueBubbles;
 
@@ -20,6 +21,13 @@ namespace BossRush
         // 默认配置
         private const float DEFAULT_DIALOGUE_HEIGHT = 2.5f;
         private const float DEFAULT_DURATION = 3f;
+        private const float MARRIED_POOL_WEIGHT = 0.70f;
+
+        public static void ResetStaticCaches()
+        {
+            DialogueLinePicker.ResetStaticCaches();
+            NPCContextDialogueHook.ResetStaticCaches();
+        }
         
         // ============================================================================
         // 公共方法
@@ -52,22 +60,61 @@ namespace BossRush
                 if (!string.IsNullOrEmpty(adopted)) return adopted;
                 string news = BestiaryNews.TryNpcLine(npcId);
                 if (!string.IsNullOrEmpty(news)) return news;
+                if (category == DialogueCategory.Greeting)
+                {
+                    string contextual = NPCContextDialogueHook.TryLine(npcId);
+                    if (!string.IsNullOrEmpty(contextual)) return contextual;
+                }
             }
 
             var config = AffinityManager.GetNPCConfig(npcId);
-            string relationshipDialogue = GetRelationshipDialogue(npcId, GetRelationshipKey(category), level);
+            var dialogueConfig = config as INPCDialogueConfig;
+            string relationshipKey = GetRelationshipKey(category);
+
+            // 婚后问候 / 闲聊 / 告别按 70% 婚后 + 30% 常规高好感混抽，避免长期只剩几句反复循环。
+            bool mixMarriedPool = (category == DialogueCategory.Greeting
+                || category == DialogueCategory.Idle
+                || category == DialogueCategory.Farewell)
+                && IsCurrentSpouse(npcId);
+
+            if (mixMarriedPool)
+            {
+                bool preferMarried = UnityEngine.Random.value < MARRIED_POOL_WEIGHT;
+                if (preferMarried)
+                {
+                    string married = GetRelationshipDialogue(npcId, relationshipKey, level);
+                    if (!string.IsNullOrEmpty(married)) return married;
+                    if (dialogueConfig != null)
+                    {
+                        string regular = dialogueConfig.GetDialogue(category, level);
+                        if (!string.IsNullOrEmpty(regular)) return regular;
+                    }
+                }
+                else
+                {
+                    if (dialogueConfig != null)
+                    {
+                        string regular = dialogueConfig.GetDialogue(category, level);
+                        if (!string.IsNullOrEmpty(regular)) return regular;
+                    }
+                    string married = GetRelationshipDialogue(npcId, relationshipKey, level);
+                    if (!string.IsNullOrEmpty(married)) return married;
+                }
+
+                return GetDefaultDialogue(category);
+            }
+
+            string relationshipDialogue = GetRelationshipDialogue(npcId, relationshipKey, level);
             if (!string.IsNullOrEmpty(relationshipDialogue))
             {
                 return relationshipDialogue;
             }
 
-            var dialogueConfig = config as INPCDialogueConfig;
-            
             if (dialogueConfig != null)
             {
                 return dialogueConfig.GetDialogue(category, level);
             }
-            
+
             return GetDefaultDialogue(category);
         }
         

@@ -19,12 +19,13 @@ A smart goblin made by J-Lab. **Your gear-upgrade NPC**: reforging, affix forgin
 ### Affinity Rewards
 
 - **Lv.2** — Shop opens; free Diamond
-- **Lv.3** — 10% shop discount
+- **Lv.3** — Story: Dingdang's Story (I); 10% shop discount
 - **Lv.4** — Free Cold Quench Fluid; Tempering Solvent stocked (removes a Reforge lock, restocked to 10 a day); Cold Quench Fluid stocked at 9,999
-- **Lv.5** — Story: Dingdang's Past (Part 1); Viper Dagger, Summoning Staff, Energy Shield, Frost Spear, Thunder Ring stocked, 1 of each
+- **Lv.5** — Story: Dingdang's Story (II); Viper Dagger, Summoning Staff, Energy Shield, Frost Spear, Thunder Ring stocked, 1 of each
 - **Lv.6** — 15% discount; 2 free Tempering Solvent (once; existing players get them next chat); Frost Set and Thunder Set helmets and armor stocked (4 pieces, 1 each)
 - **Lv.7** — Diamond Ring in shop
-- **Lv.10** — Story: Part 2; 20% discount; Affix Forge Stones (up to 5 per restock); Dingdang's Doodle
+- **Lv.8** — Story: Dingdang's Story (III)
+- **Lv.10** — Story: Dingdang's Story (IV); 20% discount; Affix Forge Stones (up to 5 per restock); Dingdang's Doodle
 
 ### Gifts
 
