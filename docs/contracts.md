@@ -405,6 +405,8 @@ v1 新字段缺省为未准备结算、无待交付项、缺失估值 0，下一
   不收入场费，不进 `runNet`。单场上限 `min(筹码, floor(筹码 × 预测胜率‰ / (1000 − 抽水‰)))`。
   第六场有战报后按 `clamp(chips − SeasonStartingChips, 0, SeasonCashOutCap)` 换钱（先账本后动钱、同批落盘），
   `cashedRunId` 保证每季至多一次；没打完的赛季不换。旧档缺省为空 / 0；筹码或已换金额为负、格式非法触发写屏障。
+  v3 另有可选字段 `pendingChipRunId`、`pendingChipAmount`、`pendingChipTotal`，依次记录最近的待兑赛季、该季金额和各季待兑总额。两个金额按 long 的十进制字符串编码。缺省为空串和 0。
+  已计入待兑的赛季不得重复累计，换季保留总额。该季金额不得超过每季上限，总额不得小于该季金额。兑付时将余额和账本一起交给存档缓存。
   **旧版本（含联机版当前同步到的 2.8.3）读到 `kind = 2` 会拒读并停在写屏障上**：那个档在旧版本里押不了注，升级后恢复；
   不会把筹码当押金赔出真钱。执行回归 `ModeHItemBetLedger` 第 11 节、`SaveFailureRecovery` 的 `ChipSeason`。
 - 名人堂群战记录的筹码赛季记号（2026-12-25，SCHEMA+，`BossRush_ModeH_HallOfFame_v1` 不加字段、不升版本）：
@@ -897,6 +899,7 @@ Breaking/Operational:
   判断当前目标优先读 `searchedEnemy` 并与主玩家 `mainDamageReceiver` 比；视觉搜索和强制追踪可直接写该字段，不一定先有声音。无当前目标时才将 `NoticeFromCharacter` 与主玩家比，并同时要求 `isNoticing(timeThreshold)`，否则旧听声来源会误报；目标已转向别人时不能被旧来源覆盖。只要「最近有动静」用 `isNoticing(timeThreshold)`。
   核实位置：`鸭科夫源码/TeamSoda.Duckov.Core/AICharacterController.cs` 的 `noticed`、`NoticeFromCharacter`、`isNoticing` 与 `Update` 的 `searchedEnemy` 追踪分支。
 - 该组件挂在角色的**子物体**上，根节点 `GetComponent<AICharacterController>()` 恒为 null。
+- 要让一个敌人见谁打谁，别给它 `Teams.all`：`Team.IsEnemy(Teams.all, 任何队)` 恒为真，连它自己也算，官方索敌取最近的敌对受击体，会一直搜到自己。换成和两边都敌对的普通队伍（末班轨检机短路用 `Teams.lab`）。
 
 **物品与属性**
 
@@ -915,6 +918,7 @@ Breaking/Operational:
 
 **伤害与掉落**
 
+- 官方角色互打（双方都不是主角）的伤害再乘 `打人者 characterPreset.aiCombatFactor ÷ 挨打者 characterPreset.aiCombatFactor`（`Health.Hurt`），主角打人、挨打都不经过。各官方预设的系数差得很远，让敌人自己打起来之前先算一遍；想压住互打只改那份克隆预设的系数，不动枪和血。
 - 玩家装备 / 奖励自建爆炸显式传 `canHurtSelf: false`（官方默认 true 时 `selfTeam = Teams.all`）；明确带伤己风险的玩法如共享变异「天降殉爆」保留 true。玩家效果 `DamageInfo` 置 `isFromBuffOrEffect = true`、`fromWeaponItemID = 0`，避免被只认直接击杀的系统当成击杀起链；敌方技能保持原来的受击反应语义。
   `OnHurt` 与 `OnDead` 都可能正处在官方 `ExplosionManager` 的循环里，嵌套 `CreateExplosion` 会覆写它共用的 colliders / damagedHealth，追加爆炸须先让出一帧。延迟请求在暂停时等待，换局 / 切图 / 装备 context 失效 / 玩家死亡时作废；丧尸模式复用 RunOnlyObjects，执行完即移除记录。
   原爆炸禁止自伤时，接口失败后的 player-only fallback 也不能伤害施放者。`AffixCombat` 以生产入口与官方缓冲语义替身验证这些边界，实际物理与性能仍待实机。
@@ -996,6 +1000,7 @@ Breaking/Operational:
   对比度复算一律按线性模型（`tests/SkyIslandUiContrastGuard.py`，模型钉在审核报告的复算值上），观感修复以实机截图取色为准。
 
 - 游戏跑在 URP Deferred：自研世界着色器必须带 `UniversalGBuffer` pass，缺了进得去、走得动，但画面全黑（`docs/architecture/自研着色器与官方渲染管线约定.md`，闸门 `tools/verify_sky_island_bundle_shaders.py`）。
+- URP 14 的粒子着色器声明了 `_BaseMap_ST` 却从不读，贴图坐标直接取顶点上的：用属性块裁贴图、滚花纹不报错也没效果，要写进网格顶点（`Common/Effects/BossRushGroundSheet.cs`，守卫 `MapEnemyVarietyGuard`）。平躺的公告板粒子（`HorizontalBillboard`）只画粒子尺寸的 0.707 倍，照判定半径画圈要再乘 1.4142（`BestiaryAbilityFx.FlatFix`）。
 - 对字节数组加载的程序集，`Assembly.Location` 返回空串；在静态字段初始化器里拼它会抛 `TypeInitializationException`，把类型永久毒化。Mod 根目录一律走 `ModBehaviour.GetModPath()`。
 
 ## 8. Wiki 内容契约

@@ -181,3 +181,271 @@
 Windows 正式版和 Dev 版均通过编译。全量守卫 831/832，通过 179/180 组执行回归。两项失败分别见 022、023。现有 Wiki 导航 80/80 通过，VitePress 构建通过。L3 使用独立游戏副本和隔离存档，针对表中列出的状态运行生产入口或组件。其余条目标注为 L1 或 L2，未将其当作整局实测。
 
 2026-12-09 已全部修复：27 条逐条核实属实，修法、回归与反向验证、正式构建 SHA、隔离进程 L3 读数与未实测项见 `FIX_TRACKER.md`「2026-12-09 近期五个提交及工作树复审 27 项全修」；生日礼包在实机复验中另发现合堆通知报错会重发，已一并补修。008 当时留下的近战贴壳两下，同日按 owner 要求补修。
+
+## 2026-12-10 工作树质量复审：最小修改、复用、性能（001–016 已修复）
+
+范围是 `5185c7cd`（未推送）加上当前工作树：116 个修改的 `.cs` 文件和 6 个新文件，涉及尸潮巨型化与节奏、鸭王杯报价、龙铳重铸、百兽志生态、遗种巢，以及 12-09 复审 27 项的修法。owner 要求修法不改变游戏内表现。没有 P1。001–011 先按这个前提修复，012–016 涉及游戏内表现，已在后续整改中修复，详见同日修复流水。
+
+- **CR-2026-12-10-001 · P2 · COMPAT · L2。鸭王杯「官方 Boss 进了池才缓存」那道门失效。** `ModeH/ModeHRuntimeModule_GroupFlow.cs:68`。`CountOfficial` 把 `!IsCustom` 都算成官方 Boss，可小明走的是 `AddOfficial`，58 种百兽志物种也是 `IsCustom=false`，两者都不依赖宿主预设表，所以计数恒大于 0。只要建池时 `BossFilterEnemyPresets` 是空的，就会把「小明 + 百兽志 + 自定义」这一池缓存一整局，官方 Boss 一只都不出。修法：只数宿主表来的条目。正常建池时计数仍大于 0，行为不变。
+- **CR-2026-12-10-002 · P3 · COMPAT · L2。旧档押物品放弃赛季时不再提示。** `ModeH/ModeHRuntimeModule_BetFlow.cs:649`。押物品退回后，`refunded` 现在只等于入场费，旧档挂着的押物品没有 `fee`，算出来是 0，提示就被 `refunded <= 0` 吞掉了；HEAD 版是会弹的。押物品那句提示本来就不带金额，修法是物品分支不看金额。新记录最低入场费 500，照样会弹。
+- **CR-2026-12-10-003 · P3 · COMPAT · L1。重铸恢复时顺手删了一处判空。** `Integration/Reforge/ReforgeDataPersistence.cs:689`。`AfterRestore` 的判断丢了 `entry != null`，同文件另外三处都还保留着。唯一写入点总写非空，补回后行为不变。
+- **CR-2026-12-10-004 · P3 · SAFE · L2。按名字键找百兽家族与家族体型各写了两三份。** `ModeH/ModeHGroupBeasts.cs` 的 `FamilyOf` 与 `PetNest/PetNestBeasts.cs` 逐字相同；`Dress` 里那段体型缩放又照抄了 `Bestiary/BestiaryActors.cs` 的 `Adopt`。修法：前者收成 `BestiaryData.FamilyOfNameKey`（`Bestiary/BestiaryData.cs:38`），后者收成 `BestiaryActors.ApplyScale`（`:54`）。
+- **CR-2026-12-10-005 · P3 · SAFE · L1。尸潮纸面页同一个焦橙色写了四遍。** 分别是 `ZombieModeCashInvestmentView`（两处）、`ZombieModeExtractionController`、`ZombieModeTemporaryNpcServiceView`。收成 `BossRushInkParchmentColors.Ember`（`Common/UI/BossRushInkWidgets.cs:29`），色值不变。
+- **CR-2026-12-10-006 · P3 · SAFE · L2。「叫一声 + 脚下墨晕」同一行抄了 11 处。** `ZombieMode/ZombieModeRuntimeModule_PollutionSkills.cs` 9 处，`_PollutionTuning.cs` 2 处。收成 `ZombieModeHordeFx.Shout`（`ZombieModeHordeFx.cs:72`），夹具 `IntegrationThirdReviewFixes` 的替身同步加上。
+- **CR-2026-12-10-007 · P3 · SAFE · L1。尸潮横幅留着 7 个没人读的读数。** `ZombieMode/ZombieModeInkBanner.cs`：`ShownCount`、`Dropped`、`LastText`、`Current`、`Pending`、`Tone`、`CanvasVisible`。注释写「给 F3 用」，可 F3 读的其实是 `BestiaryFxInkBanner` 的同名字段，全仓没有读者。删掉，队列与显隐逻辑不变。
+- **CR-2026-12-10-008 · P3 · COMPAT · L2。尸堆合批网格常驻一份 CPU 顶点副本。** `ZombieMode/ZombieModeHordeMass.cs:262`。几百具身体合成的大网格之后只跟着根节点动，从不读回顶点。合成后调用 `UploadMeshData(true)` 放掉 CPU 侧那份，画面不变。省下的内存没有实测。
+- **CR-2026-12-10-009 · P3 · SAFE · L1。随机传送药剂把起点连通判定算了两遍。** `Integration/Items/RandomTeleportPotionUsage.cs:180`。12-09 的修法在调用方算了一次 `anchored`，`TryPickFromPoints` 里又调了一次 `IsReachableAnchor`（一次 `AstarPath.GetNearest`）。删掉里面那次，结果相同。
+- **CR-2026-12-10-010 · P3 · SAFE。注释过时或挂错了地方。** 具体四处：
+  - `ModeHCashBetService.cs:11` 写入场费「押金的 3%」，实际是 5%。
+  - `ModeHRuntimeModule_BetFlow.cs:8` 写「只扣本金」，实际押金与入场费一起扣。
+  - `BestiaryRaidDevProbe.cs` 头注写「逐字未改」，但 026 加了字段，而且新字段把 `DevSpawnFamily` 的文档注释挤到了自己身上。
+  - `PetNestService.cs` 里 `GetPetDisplayName` 的注释压在 `RecordAdoption` 上面。
+- **CR-2026-12-10-011 · P3 · SAFE。死代码。** `PetNest/PetNestAdoption.cs` 的 `CountAt` 没有调用者，删除。
+- **CR-2026-12-10-012 · P2 · COMPAT · 已修复（要改游戏内表现，owner 12-10「一起修掉」；L2 + 隔离进程 L3）。尸团放大会叠加。** `ZombieMode/ZombieModeRuntimeModule_Horde.cs:272`、`ZombieModeHordeRuntime.cs:354`。举盾者放大 ×1.8、蛇头放大 ×2.3、血量 ×2.5，散团后照原样留在场上。`Pullable` 只排除组合技大块头，所以这些丧尸还能被下一团再抽去当举盾者或蛇头，叠出 ×3.24、×5.3、血量 ×6.25。修法：在 marker 上标记「已被尸团放大」，再抽到时跳过放大或不抽。已按「不抽」修：放大时立 `HordeEnlarged`，`Pullable` 跳过，登记 marker 时复位。
+- **CR-2026-12-10-013 · P2 · COMPAT · 已修复（owner 12-10「一起修掉」；L2 + 隔离进程 L3）。尸团成型那一帧同步合批，会卡一下。** `ZombieMode/ZombieModeHordeMass.cs:218`。文件头写着作者的实测：200 具 × 5 部件 14 毫秒。尸山三层约 266 具，在同一帧合成；尸球 210 具，尸蛇约 183 具，尸墙 128～160 具。每团成型正好在演出那一下卡 10～20 毫秒，不符合 §4.12「按帧分摊」。要分摊，就得在 4.5 秒的集结期里按组预合成，姿势库因此要更早冻结，摆出来的姿势会和现在不同。已修：姿势库攒满或离成型 1.5 秒时分组，每帧合到 2 毫秒，成型时挂上。
+- **CR-2026-12-10-014 · P3 · COMPAT · 已修复（L2）。成型特效播在挪位之前。** `ZombieMode/ZombieModeHordeFormation.cs:161`。`Formed(Center)` 先播，`OnFormed` 里的 `BackOff` 后改 `Center`：尸山的翻地尘浪留在 5 米外的旧位置，尸球偏 2.5 米。已修：`Formed` 挪到 `OnFormed` 之后。
+- **CR-2026-12-10-015 · P3 · COMPAT · 已修复（L2）。旧档崽的外出次数在两句回忆里各算一次。** `PetNest/PetNestBond.cs:130`。旧档 `soloTrips` 是 0，「一起出过」用的是 `careerCount − soloTrips`，「它自己出过」读的是 `expeditionCount`。修法：只改显示，亲近分不动。已修：回忆改读 `TogetherTripsShown`（`careerCount − expeditionCount`）。
+- **CR-2026-12-10-016 · P3 · SCHEMA+ · 已修复（L2）。地方回忆是滚动的 3 格。** `PetNest/PetNestLife.cs:174`、`PetNestMemories.cs:105`。轮流跑 4 张以上的图时，被挤掉的那张再去，会又记一次「第一次带它去了 X」，每次还多开一次存档事务。已修：被挤掉的场景 id 记进新字段 `formerPlaces`，`Knows` / `Note` 都认。
+
+**线索，未定级：**
+- `ZombieModeRuntimeModule_BossController.cs` 里 Boss 单放的招式仍然冒字，经共享预警入口放的招已经改成叫一声。
+- `BestiaryEcology.cs:765` 的 `TryScoop` 读尸体格位置时没有核对序号，16 格的环被覆盖时会比错位置。
+- 订阅不上受击事件、退回每秒比较血量的路径从不立 `PlayerTouched`。
+
+**看过、没有采纳的：**
+- 击杀判据：`BestiaryLedger` 里手抄的 `IsPlayerSideAttack` 被两个守卫按原文钉着。
+- 失物账开账：`Steal` 与 `Scoop` 的开账顺序由 `BestiaryEcologyGuard` G5 钉着。
+- 赔率格式化：两份公式都读同一个常量，夹具又按方法原文抽取。
+- 改动量大于收益的：只有一行的「跨进离不开你」判定、挡体与受击面的碰撞体形状、遗种巢里恰好同值的几处独立调参。
+- 跨模块的重复，不在本次范围：数背包同类物品数量（第三份私有实现）、`Bark` 与 `PetNestEmote` 拼嗓音事件名、两套横幅骨架。
+
+**没发现问题的部分：**
+- 叼走材料的整条流程：叼走、倒下落脚下、收回落回原处，各条离场路径都会销毁。
+- 入场费账本的扣与退，`fee` 旧档默认 0。
+- 龙铳修饰器的顺序、刷新入口与撤销。
+- `ShowcaseWeaponEffectsPatch.cs` 与 HEAD 原类逐字等价。
+- 尸团各结束路径都会销毁网格与碰撞体。
+- 每秒 / 每 5 秒的新逻辑都是常数量级、无每帧分配。
+
+修复记录见 `FIX_TRACKER.md` 同名一节。
+
+## 2026-12-12 推送后检查（013 已修复，SAFE）
+- CR-2026-12-12-013 · P2 · L2。GitHub Windows [冷读档作业](https://github.com/GASEN1216/BossRushMod/actions/runs/48925242610) 中，TidegateTreasure 的 6 条 CS0649 晚于属性 JSON 到达，成功构建被误报为失败。现由 `tools/run_runtime_regressions.py` 从本次构建的独立文件读取 TargetPath。SkyIslandRaidLease 复用同一入口。注入尾随警告已复现原错误并验证修复。
+
+## 2026-12-12 未推送提交及工作区复审（001–012 已修复，COMPAT）
+从 `7759879f` 审到 `15b8deed` 及本次工作区。验证范围与复测入口见 [修复流水](FIX_TRACKER.md)。
+
+- CR-2026-12-12-001 · P1 · L3。委托已完成，重进游戏却丢经验。隔离副本交付 590224 后增加 1,500 经验，存档仍为 0。`Integration/NpcQuests/NpcQuestPersistence.cs:136` 的交付快照补采官方经验，590231 交付后重启仍有 1,000 经验。
+- CR-2026-12-12-002 · P1 · L2。尸团拖住波次时，已完成或超时的任务仍可逐帧发支援令或扣血、加污染。`ZombieMode/ZombieModeRuntimeModule_WaveController.cs:324` 停止更新已结束的目标，继续安全区驱逐，尸团解除后结算一次。
+- CR-2026-12-12-003 · P1 · L2。龙皇联动死亡时，官方伤害来源为空，亲手击倒护卫也不计委托。`Integration/DragonKing/DragonKingBoss.cs:685` 只为委托读取该实例护卫的最后一击。重启护子循环前也会停掉旧协程。
+- CR-2026-12-12-004 · P1 · L2。生日礼包在快递入账前抛错也可能被记为已领。`Integration/BossRushIntegrationRuntimeModule_BirthdayCake.cs:452` 复用合堆回滚和快递回执，缺预制件时整份撤回。正常领取和重复领取已在隔离副本复测。
+- CR-2026-12-12-005 · P1 · L2。组合技致死可能同步清空队列，随后仍删除原下标。`ZombieMode/ZombieModeHordeCombos.cs:86` 在清场后结束本轮更新。死亡广播中断后残留的 Boss 身体由 `ZombieModeRuntimeModule_BossSilentDeathSweep.cs` 收走，异常血量计时随实例释放。
+- CR-2026-12-12-006 · P2 · L3。切档后，旧档的日期可能拦住新档同日补寄。`Integration/NpcQuests/NpcQuestRuntimeModule.cs:157` 随槽位重置日期，仓库及快递就绪后才查。隔离副本触发切档回调后补寄 500452 一张，重复检查仍为一张。
+- CR-2026-12-12-007 · P2 · L1。蓝图配置异常被内层吞掉，外层仍可发布错误克隆。`Integration/NpcQuests/NpcBlueprints.cs:59` 将失败交给注册入口回收。隔离副本已核实 31 张蓝图的正常注册及配方产物。
+- CR-2026-12-12-008 · P2 · L2。鸭王杯入场费取整少算可押上限，极大余额误判赔付溢出，零估值物品漏收最低费。`ModeH/ModeHCashBetService.cs:265、632、685` 按实际扣款与赔付核算。`ModeHRuntimeModule_GroupFlow.cs:252` 恢复战报时沿用锁盘胜率。
+- CR-2026-12-12-009 · P2 · L2。礼物未落地也消耗首礼和当日资格。`PetNest/PetNestBond.cs:204` 落地成功后提交日期和回忆，提交失败撤回实物。
+- CR-2026-12-12-010 · P2 · L2。拾荒材料混入玩家失物使 F3 对账失败。`Bestiary/Mechanics/BestiaryLostItems.cs:693` 单列未结失物。`Bestiary/BestiaryEcology.cs:759` 按序号排除已被覆盖的尸体认领，受击事件缺失时也记录首次命中。
+- CR-2026-12-12-011 · P2 · L2。尸山预警与实际落点可能相差 2.5 米。`ZombieMode/ZombieModeHordeMountain.cs:362` 先确定落点，再共用同一坐标绘制预警和判定命中。
+- CR-2026-12-12-012 · P2 · L3。传送药剂按原始点判断距离，吸附后可能不足 15 米。`Integration/Items/RandomTeleportPotionUsage.cs:191` 对实际落点检查水平距离，随机起点后依次试不同下标。隔离副本核对 14.9 米拒绝、15 米接受。
+
+## 2026-12-09 焚天龙铳重铸过图掉属性（CR-2026-12-09-001，已修复）
+
+基地重铸和龙铳弹种都写入 `Stat.BaseValue`。重铸提交后未更新弹种计算；原实例可在切弹时套回旧基准，重建实例则在进图时才应用弹种倍率。快递等同步入口还可能把已乘倍率的值作为重铸差值。修复和隔离实测见 [FIX_TRACKER.md](FIX_TRACKER.md)。
+
+## 2026-12-08 近期六个提交复审（015–027，已修复）
+
+范围为 89357e601..f94deb547，含 12 月 4 日至 8 日的六个提交。开始审查时工作区干净。本轮复核生产调用链和官方游戏行为，重点看 12 月 8 日合入后的边界场景。修复及复验证据见 [FIX_TRACKER.md](FIX_TRACKER.md) 的 015–027 条。
+
+- **CR-2026-12-08-015 · P1 · COMPAT · L3。官方地图换层会关掉险境战规和 HUD。** RaidTiers/RaidTierRuntimeModule.cs:71 保留会话，WavesArena/Trials/ArenaTrials.cs:181 和 RaidTiers/RaidTierHud.cs:60 却把对象留在会卸载的子场景。在隔离游戏中从 J-Lab 第一层切到第二层，档位仍是 Ⅹ，战规对象和 HUD 均消失，血债从禁止回血变为允许。将战规和 HUD 交给整局存续的场景或会话管理，复验双向换层和撤离清理。
+- **CR-2026-12-08-016 · P1 · COMPAT · L3。多选奖励先拿临时 NPC 会吞掉这张卡。** 涨满涌动后普通波有多次选卡。ZombieMode/ZombieModeRuntimeModule_RewardCatalogAndSelection.cs:989–994 在尚有选择时消耗次数并返回，临时 NPC 只在最后一选后生成。在真实进程放入普通波的两选状态，先选羽织，剩余次数从 2 减至 1，临时 NPC 仍为 0。应把已选 NPC 暂存至下一阶段交付，复验先选及末选。
+- **CR-2026-12-08-017 · P2 · COMPAT · L3。离开百兽厅后脱困会回到已拆除的厅内。** Integration/BeastHollow/BeastHollowSession.cs:177–181 把角色送回基地，官方 PlayerPositionBackupManager 仍保留同场景的厅内记录。隔离实机在厅内自然记录一次，离厅后调用脱困的官方落点方法，角色回到距已拆厅内原位置 0.08 m 的坐标。隔离厅内的脱困记录或离厅时恢复进厅前的历史，复验两侧的脱困落点。
+- **CR-2026-12-08-018 · P2 · COMPAT · L3。守塔、抢空投等战术波停止补怪。** ZombieMode/ZombieModeWaveObjectives.cs:158–161 把击杀目标设为 0，ZombieMode/ZombieModeRuntimeModule_WaveController.cs:518–525 把它当成击杀已达标，直接退出周期刷怪。真实进程注入守塔战斗态后补怪计时保持 0，歼敌对照从 0 增至 0.01 秒。只在歼敌波应用杀敌进度门控和末段降压，复验守塔及空投持续补怪。
+- **CR-2026-12-08-019 · P2 · COMPAT · L1。固定自动重铸目标后，连洗继续扣费。** Integration/Reforge/ReforgeUIManager_AutoReforge.cs:65–67 仅清除已固定的目标，继续按任意未固定属性判停，余下每次重铸仍付费。固定当前目标时结束自动重铸，复验还有其它可重铸属性时账单立即停住。
+- **CR-2026-12-08-020 · P2 · COMPAT · L1。天空岛 Ⅹ 档可付费绕过血债。** SkyIsland/SkyIslandServices.cs:341–346 眠苔先扣款再用 SetHealth 补满生命，血债只拦 AddHealth 等特定回血入口。在报价及结算前接入血债门控，分别复验常规档和 Ⅹ 档的生命、扣费与云蚋处理。
+- **CR-2026-12-08-021 · P2 · COMPAT · L1。已生成的追猎小队无法跟过子场景。** RaidTiers/RaidTierTrialHost.cs:309–310 把追猎者交给旧子场景的启用节点。官方换层停用该节点，重新定位只改坐标且不补生成已占用的名额。转移仍活着的队员并保留阵亡记录，复验 Ⅶ 档用了传送后仍会被同一队追击。
+- **CR-2026-12-08-022 · P2 · COMPAT · L1。追猎者击杀算进原版模板的计数。** RaidTiers/RaidTierTrialHost.cs:307–320 克隆 nameKey，只更改 GameObject 的名字。官方 CharacterMainControl.cs:1293–1295 按 preset.nameKey 记击杀，使用同一键的官方任务会认到这只追猎者。给追猎者独立本地化键，复验匹配官方任务的模板。
+- **CR-2026-12-08-023 · P2 · COMPAT · L1。空精英匣超出上限时仍兑换星光。** ZombieMode/ZombieModeDropsAndPerformance.cs:470–475 把开箱前估值传给折算函数，函数遇到已拿空的箱子仍返回这个估值。第七个有效精英匣生成时，最旧的空箱可能再次发奖。只有库存确实不可读才考虑估值兜底，复验满箱、拿过一半的箱和空箱。
+- **CR-2026-12-08-024 · P2 · COMPAT · L1。Ⅲ 档腐化契约卡面写错实战数值。** Localization/LocalizationInjector.cs:860–866 固定写入的中英文数值没有随 ZombieModeTuning 更新。卡面承诺奖励 ×2.10、敌人移速 +20%，实际为 ×2.00、+15%。中英文标签从调参表格式化，复验每个档位与下方动态明细一致。
+- **CR-2026-12-08-025 · P2 · COMPAT · L1。零通货说明与临时叮当的交易不一致。** ZombieMode/ZombieModeRewardEffectsAndNpc.cs:413–416 仍给商店接净化点扣款，Integration/Reforge/ReforgeUIManager_Reforge.cs:458–464 的重铸也消耗实际可获得的净化点。明确两项服务是否继续使用净化点，统一支付入口和中英文 Wiki，复验商店及重铸的报价与扣款。
+- **CR-2026-12-08-026 · P2 · COMPAT · L1。蚀日花冠按险境强化，尸体漏发险境追加掉落。** Patches/Combat/CharacterOnDeadPatch.cs:29–30 恢复它的官方击杀预设后提前返回，跳过第 42 行的险境追加。补接该 Boss 的通用险境奖励，复验专属奖励、官方模板击杀计数和高档位追加件同时正确。
+- **CR-2026-12-08-027 · P2 · COMPAT · L3。小明误归图鉴的「其它」阵营。** Integration/Codex/CodexBossCatalog.cs:441–448 按立绘缓存第一个同名键判断阵营。真实进程取到玩家方的任务 NPC，实际岛上 Boss 的预设为 scav，图鉴归类为 Other。阵营用官方 Boss 名册或首领预设，复验同名任务 NPC、商人和首领并存时的分栏。
+
+验证为正式版和 Dev 版隔离编译各 0 错误 0 警告，全量守卫 830/830，执行回归 177/177，Wiki 构建和 80 项导航检查通过。独立游戏副本另验证零号区距羽织 60 m 时用铃成功，羽织到达相距 2.60 m 的落点并启动冷却。尸潮用构造的局内状态调用生产入口，整局流程未跑。
+
+## 2026-12-08 v2.7.5 工作区对照 12-07 定稿计划复核（COMPAT / SCHEMA+，001～014 与下列小项当日已修；L1/L2）
+
+范围为 `b346a184` 之后的全部未提交改动，含 12-08 08:14–08:24 来源不明的尸潮第二轮改动。对照 12-07 定稿的五项计划：A 图鉴阵营、B 星阙两槽、C 护士铃、D 尸潮 D1–D7、E 每图险境档位。计划主体均已落地，险境 12 档数值逐格一致，星阙未发现问题。CR-2026-12-07-002～012 的修复逐项复核成立。验证：正式与 Dev 只编译均 0 错误 0 警告；全量守卫 829/829；全量执行回归 171 通过、6 失败，其中 2 个补游戏 DLL 环境变量后通过，另 4 个见 003；Wiki 构建与 80 项导航检查通过。未进游戏。
+
+修复状态：owner 当日定「全部修」，002 的零通货 · 腐化是 owner 自己的方向，不回现金模式；001 按授权改为按比例补件、品质跟着原有掉落走，不另开经济数值。羁绊详情按 owner 要求不加按键，改成尸潮终端的页签。全部条目与下列小项的处理和验证见 `FIX_TRACKER.md` 2026-12-08 条。
+
+- **CR-2026-12-08-001 · P1 · 经济。险境爆率做成每杀必加高品质随机件。** `RaidTiers/RaidTierLootRuntime.cs:54-81,132-139,161-165` 把「爆率 +N」当成每只敌人追加 ⌊N⌋ 件，小数部分按概率再加 1 件，上限 4。品质在下限到 8 之间均匀抽，候选来自全局 `BossRushQualityItemPool`，不是计划写的场景掉落池。官方箱子同样追加。Ⅻ 档每只小兵约 2.8 件 Q5–8。计划要求实装后再标定，属 §10 大改经济，需 owner 定口径。
+- **CR-2026-12-08-002 · P1 · 范围。尸潮第二轮「零通货 · 腐化」改造不在计划内，台账无记录。**
+  - `ZombieMode/ZombieModeCorruptionSystem.cs` 805 行整份新增。`ZombieModeCashInvestmentView.cs:620-622` 把入场投入写死为 0，D1 的投入 / 挣得分账成了死代码。
+  - 终端改收征用令，回收改成熔炼。撤离现金与勋章最高 ×2.0（`ZombieModeRuntimeModule_Extraction.cs:326`、`ZombieModeMetaPersistence.cs:534`）。D7 的「开局净化点」「终端折扣」两项升级被改，`GetStarterPurificationBonus`、`GetTerminalDiscountMultiplier` 成了死代码。
+  - Wiki 与 repowiki 的腐化、涌动、征用令、精英匣等多处数值与 `ZombieModeTuning.cs` 不一致，例如契约开局腐化：文档写 0/20/45/75，代码是 0/25/50/75。
+  - 需 owner 决定保留哪一版，再补 FIX_TRACKER。
+- **CR-2026-12-08-003 · P2 · 测试。四组执行回归被这批改动带坏。** 以下四组均编译失败：
+  - AffixCombat：缺 `GetZombieModeExplosionScale`。
+  - LegacyArenaEntry：缺 `NurseBellConfig`、`NurseBellUsage`、`NurseNpcRuntimeModule`。
+  - ModuleOwnerCleanup：缺 `NurseNpcRuntimeModule._current`。
+  - RuntimeOwnership：缺精英匣与 `RunId` 一组成员。
+
+  12-07 台账写的「26 组回归通过」不含这四组。另外，D2–D7 与险境没有计划要求的新增执行回归，新守卫以字样匹配为主。
+- **CR-2026-12-08-004 · P2。尸潮契约档位进图即清零。** 选档写进 `runState.InitialCorruptionPactTier`（`ZombieModeCashInvestmentView.cs:620`）。`BeginZombieModeRunShell` 随后调用 `ResetForNewRun`（`ZombieModeRuntimeModule.cs:517`、`ZombieModeModels.cs:910`），把它清零，只回填现金字段。开局 `ApplyInitialCorruptionPactForRunStart` 读到的是 0。
+- **CR-2026-12-08-005 · P2。尸潮目标超时惩罚能致死。** `ZombieModeWaveObjectives.cs:233-242` 按「当前血量 − 1」给伤害封顶，但官方 `Health.Hurt` 之后还要乘物理元素系数。代价卡最多让这个系数 +100%（`ZombieModeRewardRuntimeModifiers.cs:79-88`），残血时超时会直接死亡，违背计划「超时不判负」。
+- **CR-2026-12-08-006 · P2。险境切子场景会重建整局。** `RaidTierRuntimeModule.cs:67-74` 在 `MultiSceneCore.IsLoading` 时门控不通过，直接 `EndCurrentSession`，加载完再重新 `Begin`。结果是诅咒重抽、追猎再刷一批，「夜长梦多」计时与血债清零，玩家可借子场景重置压力。
+- **CR-2026-12-08-007 · P2。险境 Ⅵ–Ⅹ 档首领的护卫顶掉了唯一词缀。** `RaidTierTrialHost.cs:176-182` 把最后一条词缀替换成护卫，而 Ⅵ–Ⅹ 档 `Affixes = 1`（`RaidTierConfig.cs:167`）。首领只剩护卫，没有和 Ⅲ 档「凶相」叠加。
+- **CR-2026-12-08-008 · P2。险境尸体追加件不守自研图上限。** `RaidTierLootRuntime.cs:54-81` 不看地图品质上限（天空岛 6、潮闸镇水下箱 4），也不看天空岛单件 10 万的价值上限，岛上尸体能掉 Q7–8。
+- **CR-2026-12-08-009 · P2。护士铃叫不来远处的羽织。** `NurseMovement.cs:42` 的跑动上限是 20 秒，按 4.5 m/s 算最远约 90 m。羽织在大图另一头或另一个子场景时摇铃失败。生成兜底只在图里没有她时才走（`NurseBellUsage.cs:85`）。
+- **CR-2026-12-08-010 · P2。未婚玩家丢铃后补领不到。** 补领限定在基地（`NurseInteractable.cs:413-417`），而未婚羽织不在基地刷新。死亡丢铃、背包满时铃掉在她脚边没捡、第一次聊天发生在丧尸模式的临时羽织身上，这几种情况都拿不回来，但 Wiki 写可以回基地补领。这是计划本身的缺口。
+- **CR-2026-12-08-011 · P3。一键熔炼不跳过手雷。** `ZombieModeRewardNpcServices.cs:529-532,713-746` 的跳过表里没有投掷物，爆破手的开局手雷会被熔掉。
+- **CR-2026-12-08-012 · P3 · 版本与日志。** owner 2026-12-08 定：发版前不加版本号，下一版是 2.8.0，预计 12-16 发布。
+  - 工作区已提前建好 v2.7.5：`WikiContent/*/changelog__v2_7_5.md`、`wiki-site/docs/**/changelog/v2.7.5.md`、`catalog.tsv` 与日志高亮条目，发布日期写 2026-12-07，RSS 也带上了 v2.7.5。
+  - 日志篇幅超出样板：中文每条 72–176 字，英文每条 148–539 字符。
+  - 措辞不合样板：用了「全面改造」「A* 可达性校验」，还写出了物品编号「500449」。
+- **CR-2026-12-08-013 · P3 · 契约与知识库。**
+  - 新存档键 `BossRush_RaidTiers_v1`、`BossRush_ZombieMode_Meta_v1` 未登记到 `docs/contracts.md` §3。
+  - repowiki「鸭皇图鉴系统」没写阵营分栏，「沙暴冠军与星阙」没写两个宝石槽，违反 §4.13。
+- **CR-2026-12-08-014 · P3 · 观感待看图。** 尸潮终端与 HUD 新增了 `DarkInkSurface` 等深色底，代码注释写「黑金水墨」。这可能与 12-03 起全项目改纸底、owner 否掉深底的口径冲突。
+
+子代理还报了以下存疑与小项，修复时逐条核实，均已处理；计划外的百兽志地区栏保留，改为至多两行：
+
+- **尸潮**
+  - 爆破手雷自伤随加成一起放大（`ZombieModeClassCardsRuntime.cs:42-48`）。
+  - 工兵、爆破手不掉弹药。
+  - 安全区清场被计入猎杀进度。
+  - 空投箱开着时可能被直接销毁。
+  - 长按 Tab 可能与官方键位冲突。
+  - 职业解锁只靠界面挡，入口不校验。
+- **险境**
+  - 开局自绘雨雪可能与官方天气叠成两层。
+  - 巢穴主在创建成功前就被缩放。
+  - 局外延迟队列会攒满 128 条后一直挂着。
+  - `OnDead` 前缀里的 `PickSafeGeneralItemId` 在 try 外。
+  - 追猎小队模板可能取到百兽志克隆。
+  - 中立 NPC 没排除。
+  - Wiki 写「Ⅷ 重厄双条」，与代码不符。
+- **护士铃**
+  - 挑战图也能用。
+  - 对话打断时会报「没赶到」。
+  - 在坡地上判距可能误判失败。
+  - 说明与台词在讲机制。
+  - ID 表写「高好感赠予」，实际第一次聊天就送。
+- **图鉴与百兽志**
+  - 新增了计划外的百兽志地区栏。
+  - 阵营名在图鉴里又写了一份。
+  - `BestiaryLairAct.cs:21-22` 的两个静态集合没有 `ResetStaticCaches`。
+
+## 2026-12-04 百兽厅与 Three.js v3 定稿的实机对照
+
+基准为审核开始时游戏目录内的正式 DLL 与地景资源。对照定稿、原安装版、修复版的原图、坐标、采样方法和验证边界见[实机对照报告](docs/reports/reviews/BeastHall-Parity-20261204.html)。
+
+| 编号 | 已证实的玩家可见差异 | 修复与证据 |
+| --- | --- | --- |
+| BH-V3-01 | 进厅时两只眼窝超出画面上边，营地没有表现出巨鸭头骨 | 调整官方进厅相机的视场、朝向与前看距离，两眼中心回到定稿位置。L3 |
+| BH-V3-02 | 编组站与风暴室等区域偏亮，远景被蓝雾吞没；洞壁的投影贴图在尽头拉出亮边 | 百兽厅独立的分区曝光、雾和后期；外崖按世界坐标展开并恢复渐暗。150,513 个有效地面和洞壁三角面完整，另以同机位实拍量化明暗差。L2、L3 |
+| BH-V3-03 | 黑影姿态、货堆长虫节数、部分已认识展品的装备与颜色偏离定稿 | 分别导出 89 种静止轮廓和已认识外观，保留原生角色和名牌。游戏同机位近拍逐只核对，几何逐角点验证。L2、L3 |
+| BH-V3-04 | 记认灯发灰，菌盖和蛋窝缺少定稿里接近玩家时的反馈 | 调整晶体与光晕，拆分 46 组蘑菇，恢复距离响应；实测 0、88、89 三档灯数、眼睑与蛋窝摆动。L3 |
+| BH-V3-05 | 厅内缺少定稿的环境声开关和按地点触发的录音 | 考古学家对话接入开关。游戏进程验证海浪、岛风、站铃、风铃与集齐归来的石磬；实体扬声器听感未采样。L3 |
+
+更早记录见 `archive/`。2026-12-03 百兽志 CR-001～008（COMPAT）覆盖保存前归还、满包领取、装备借还、移动目标、地图与岚染取证、召唤、兽潮和中断报告。旧轮 26 项失败见[复核与复测表](docs/reports/bestiary-autonomous-2026-12-03.md)。随后实机 `20261203_005910_904` 的 28 个红项和两项缺样，逐组根因、修复与签收条件见[第七轮计划](docs/reports/reviews/百兽志第七轮修复与实机验收-2026-12-03.md)。
+
+## 2026-12-03 丧尸 Boss、纸底界面与图鉴立绘审核（COMPAT，029～041 当日已修）
+
+范围是提交 `a14b1206` 里的丧尸 Boss 重做、全项目纸底界面与鸭皇图鉴。L3 指在隔离副本里看过。
+
+- **CR-2026-12-03-029 P1　图鉴里 16 只打过才出现的 Boss 没有立绘。** 已修（L3）。
+- **CR-2026-12-03-030 P1　毒沼、毒云、突进的预警边缘开头看不见，毒云还要长一会才到真实半径。** 已修（L3）。
+- **CR-2026-12-03-031 P2　远程丧尸当 Boss 时武器长在头上。** 已修（L3）。官方右手挂点就在头上，改用捏脸骨架的手部挂点。
+- **CR-2026-12-03-032 P2　换脸放大了爆头判定。** 已修（L3，三种体型换脸前后一致）。
+- **CR-2026-12-03-033 P2　大型丧尸做底子时体型多乘一次。** 已修（L3）。
+- **CR-2026-12-03-034 P2　暂停、面板打开与拍照时招式特效照常走。** 已修（L1）。
+- **CR-2026-12-03-035 P3　巨坦护身时误播砸地动作。** 已修（L1）。
+- **CR-2026-12-03-036 P3　缺一个部件文件就丢掉名字与图标；护盾建不出时每帧重试。** 已修（L1）。
+- **CR-2026-12-03-037 P3　第一次放毒沼时现读贴图卡一下。** 已修（L3，42 → 30 毫秒）。
+- **CR-2026-12-03-038 P1　禁用的彩色按钮褪成浅粉，白字读不出。** 已修（L2，离线画面）。`BossRushUI.GetDisabledColor`。
+- **CR-2026-12-03-039 P2　深色面板仍用浅纸的描边、按钮与字色，纸面上仍有给深底用的字色。** 已修（L2，离线画面；重铸台 L3）。描边与禁用色改按底色选。
+- **CR-2026-12-03-040 P2　丧尸模式临时哥布林离开时，重铸界面没有清理，词缀面板叠进下一次重铸。** 已修（L3）。`ReforgeUIManager.CloseUI` 先退出重铸模式，监控器因此跳过清理。
+- **CR-2026-12-03-041 P3　词缀页按钮上的「F」键帽被标签文字覆盖。** 已修（L3）。
+
+## 2026-12-03 遗种巢改版审核（COMPAT，019～028 当日已修；L1/L2，标 L3 的在隔离副本实机看过）
+
+范围是遗种巢当天全部未提交改动及捏脸 NPC 的走路组件。
+
+- **CR-2026-12-03-019 P1　撤离回来崽不来迎，出来了的还会消失重来。** 已修（L3）。进基地装配建筑把巢的交互点关一次再开，欢迎逻辑误当成刚离开过。`PetNestBuilder_DataEventsAndRuntime.cs`、`PetNestDenScenes.cs`。
+- **CR-2026-12-03-020 P2　崽顶着墙角、床头柜原地踏步，每趟约 15 秒再重来。** 已修（L3，同一组起点修前必现，修后 14 条路线全到）。官方走路组件离拐点 3 米就转，路线拉直后斜切进墙。`DuckNpcMovement.TurnAtCorners`。
+- **CR-2026-12-03-021 P2　在家的崽头上挂着血条和 Boss 名字。** 已修（L3）。
+- **CR-2026-12-03-022 P2　跟着你走的崽每 0.6 秒刹一下。** 已修（L3，速度由 1.2–4.4 变为 3.7–4.4）。重新寻路先清空了脚下的路线；婚后配偶同样受益。
+- **CR-2026-12-03-023 P2　粘人的崽落脚点被挡时一直踏步；你停在墙角时它在 3 米外反复停跟。** 已修（L3，16 处落点全跟到，最慢 2.4 秒）。
+- **CR-2026-12-03-024 P2　系统时间拨回后，派出去的崽和喂食冷却要多等几小时。** 已修（L2）。改版前就有。
+- **CR-2026-12-03-025 P3　面板开着时崽到家，看不到带回了什么。** 已修（L3）。当场自动翻牌；翻牌卡上的长名字不再被截短。
+- **CR-2026-12-03-026 P3　放生后的空背包反复封存失败；名字互为前缀的 Boss 漏记回忆。** 已修（L2）。
+- **CR-2026-12-03-027 P3　窝边没落脚点时误把那只崽跳过；在家被误伤到 1 血不回满；结算一直失败时每秒整页重画。** 已修（L1）。
+- **CR-2026-12-03-028 P3　文案新旧混用（放走 / 放生、心头好 / 点星星、chick / hatchling）与死亡时代的旧说法。** 已修（L2）。
+
+验证：PetNest 守卫 25 条通过、窝边断言 31 处反向转红，正式与 Dev 编译 0 错误 0 警告，相关执行回归通过。`IntegrationThirdReviewFixes` 当时因丧尸模式在写的新文件编不过，用临时替身跑过 127 项。未部署。
+
+## 2026-12-02 血猎误清场与出征令护卫龙裔失联（COMPAT）
+
+- 血猎接管后标准波次仍处于未启动状态。待机清场只识别 Mode E/G/H，可以继续删除新生成的敌人，血猎自检随即要求补位。旧代码在交接回归中确实再次进入清场。
+- 出征令的护卫龙裔原先直接取全图随机点；存活但不可达或被停用的护卫不会触发死亡监听，也不会被标准波次的位置巡检发现。双龙皇夹具恢复旧选点后，护卫在本龙皇附近生成的断言失败。
+
+- 血猎原先在提交首批生成后才重置回调和计数。首批若无成功登记，死亡和对象丢失两条补位入口都不会发生。首批现在等待可达落点，初始化与应急补位也有独立保护。出征令词缀工厂生成的大兴兴现登记实例归属，专项清场可区分同预设的原生角色。
+- 血猎只按角色和 Health 是否存在、是否死亡判断要不要补位。官方停用子场景时，存活表可以全是失活角色。自检现在区分空表和活体全停用，后者恢复原实例。隔离用例覆盖场景加载、可达性与原血量。
+- 官方 `Health.Hurt` 在子场景加载期间直接返回。旧联动先退出保护并停止巡检，当时收到的死亡回调或召唤超时可丢失龙皇死亡结算。出征令现保留请求到实际死亡，托管角色按所属对决交接。
+
+上述路径已修复并通过隔离回归。玩家所报的第 49 波现场未复现，实机验收见同日 `FIX_TRACKER.md`。
+
+## 2026-12-02 百兽志 F3 第三轮（COMPAT）
+
+实机 `20261201_145540_627` 有 31 步在刷怪名额、27 步在特效粒子预算上失败。官方血条在切图无相机时异常，从调用栈和官方程序集可见迷雾注销在该回调之后。闪现用例有三份截图却按一份判缺图。天空岛套装 56 次触发缓降，仍记录到 3.15 m/s；官方 `Movement.UpdateMovement` 在执行位移前再次施加重力。代码与离线复验见同日 FIX_TRACKER，新游戏进程待验。
+
+## 2026-12-02 修复与复验 031–040
+
+对应 12 月 1 日全项目审核的四项 P1、六项 P2。沿用原有存档键。以下结果为 Windows 构建或隔离测试证据。
+
+| 编号 | 已修改的行为 | 复验入口与观察结果 |
+| --- | --- | --- |
+| 031 | 运行器和各夹具仅对自己创建的临时目录写入路径标记。回收只接受路径吻合的标记，保留旧版未标记目录、人工基线和复制的标记。 | `RuntimeRegressionRunner` 在独立临时根中同时检查两个手工目录、两次运行和一个复制标记，只有旧的真实运行目录被移除。 |
+| 032 | 日报、远征现金经共享转账方法回读到账结果，到账后的异常核销该笔欠款，未到账仍可续发。 | `ContentTransactions` 从领取、基地续发入口注入到账后异常，重复执行仍只增加一笔，余额和领取状态一并持久化。 |
+| 033 | 交谈补发已看但未领的剧情礼物。沿用原领取键，确认交付后才标记；交付进行中屏蔽重入。 | `SkyIslandDelivery` 覆盖资源缺失、恢复后再聊、转移通知异常和重复对话，最终只交付应有的两件。 |
+| 034 | 连锁和溅射保留碰撞体对应的受击器，按生命组件去重，次级伤害标成效果以防递归。 | `CombatAndSaleReceipts` 对比无盾和四花瓣核心，100 点次级输入分别结算为 100 和约 28，每个目标只经一次受击器。 |
+| 035 | 末班编组站套装只在官方生命组件确认正伤害时记受击时间，卸下时退订。 | `BestiaryGearTraitsGuard` 检查穿脱接线及反例；`CombatAndSaleReceipts` 验证零伤害及正常伤害两条路径。 |
+| 036 | 票根和余响绷带通过局内库存事务确认合堆、入包或落地，取得回执才记领取。 | `SkyIslandDelivery` 让背包满载，验证票根、绷带正常落地，第二次同局领取绷带没有生成新实例。 |
+| 037 | 非弹药购买的保底搜货下限采用承诺品质，找不到时保留保底，允许普通购买。 | `ZombieModeRewardRuntime` 走商店实际购买入口，只有品质 4 时仍保留保底，下一次品质 6 交付时核销。 |
+| 038 | 商店忙时停止批量出售，按每件商品与商店匹配官方成交事件，退出原界面时停止该轮交易。 | `CombatAndSaleReceipts` 验证忙碌、正常空返回、物品与店铺不匹配、成交后通知报错及正常 Mode E 出售。 |
+| 039 | 默认部署核对 DLL 复制结果和文件内容，失败返回非零。`BOSSRUSH_COMPILE_ONLY=1` 为仅编译入口。 | 隔离 Windows 脚本在缺少 Mod 目标目录时实际复制失败并返回 1。百兽志模型部署直接用 .NET 流式计算 SHA-256，避免 PowerShell 子进程的模块路径影响核验。 |
+| 040 | 补弹按局内库存归属验收。先填未满弹堆，余量入包或落脚边。重弹药之后的补堆失败仍承认已经交付的首堆。 | `SkyIslandDelivery` 验证一个空余堆叠位和三发落地余量。`ZombieModeAmmoSelection` 验证没有局内领取者、重弹补堆失败和正常配弹。 |
+
+2026-12-02 最终复验。全量守卫 825/825 通过。177 组隔离回归通过 174 组，本轮直接覆盖修复项的夹具全部通过。`EclipseBloomParticles` 与 `FieldAdventureVisuals` 在 Unity 许可证 IPC 启动时退出（199），`TidegateExportOrigin` 在本机套接字操作处被 Windows 拒绝（10013）。这与修前基线的三组环境阻塞一致。
+
+Windows 使用本机游戏程序集的拷贝，对包含并行改动的工作区快照进行了正式版、Dev 版真编译，两者均成功。审核基线叠加本次修复的正式产物另通过隔离部署，脚本退出 0，源和目标 DLL 的 SHA-256 一致（`E4476DA0E4250242032BF7D3565E5A093250F7882AF37BA477E0A3E335DD50E0`），另核对了 83 个资源包和 42 个模型的 52 个部件。实际游戏安装目录和玩家存档未用于此轮验证。
+
+实机复验（L3 待采样）
+
+- 满包进入末班编组站，按交互键取票根或余响绷带，观察脚下掉落和第二次交互。同一领取机会生成第二件即失败。
+- 用电弧手枪或浮石投掷器打核心旁的敌人，对比花瓣完整与破除后的次级伤害。穿末班编组站套装分别测试驾驶员受保护和实际扣血，拒伤时出现受击加速即失败。
+- 在 Mode F 分类商店点「一键卖出」，对照背包中实际移走的商品数量与屏幕通知。丧尸商店满包补弹时对照弹堆、地面余量、扣点和库存。
+
+## 2026-12-01 百兽志 F3 实机跟进
+
+| 已确认的问题 | 实机与代码证据 | 修复与复验 |
+| --- | --- | --- |
+| 演示对象可能在屏幕外 | 零号区草狼崽首刷在 55.3 米外，旧步骤据生成统计通过。 | 自然出生后检查模型投影和遮挡。演示定向刷怪采用屏内选点，非致死攻击和击倒先定位具体实例，见同日 FIX_TRACKER。 |
+| 三个习性步骤分别空等约四分钟 | 旧轮次三个 `guide_timeout`，普通怪仍在生成；拾尸和捕猎还可读到前项累计数。 | 定向准备目标和同伴，用本步增量与具体实例的生产事件验结果。实机重新计时尚待采样。 |
+
+## 2026-12-01 百兽志 F3 全自动验收复核
+
+本轮审核 `f9adac45` 与工作区已有的「跑远收回」调整。下表保留修前证据。026–030 的代码、步骤表与反例已补齐，整轮 L3 待验。Dev 验收流程属 OPERATIONAL，manifest 增加可选字段属 SCHEMA+。最终验证为全量守卫 825/825、四组隔离回归通过、隔离 Windows Dev 和正式版真编译通过。新表为 52 段、400 步、99 行；修前统计留作对照。
+
+| 编号 / 级别 | 触发条件与影响 | 证据 | 建议修复与复验 |
+| --- | --- | --- | --- |
+| CR-2026-12-01-026 · P1 | 必测项跳过仍可整轮通过。一步内只要有 PASS 且无 FAIL，其余 SKIP 就不影响该步。所有步骤都有记录、至少一步 PASS 且无红项时，整轮也可 PASS。 | L2，`DebugAndTools/F3GameplayValidationAutotestJudges.cs:912`、`:1145`。`tests/fixtures/F3AutotestJudges/ManifestCases.cs:186` 和 `:202` 的执行用例分别验证了这两种输入。 | 给百兽志区分必测断言与条件性跳过。对必测项构造同一步 PASS + SKIP、同一轮 PASS + SKIP，分别要求步骤与总评显示未验全。 |
+| CR-2026-12-01-027 · P1 | 01c 的模样与血条进入「等人确认」就记录 PASS。普通截图步骤即使因为遮挡、编码或写盘失败没有图片，只要另有 PASS 也能变绿。外观错配、未判画面与已确认画面不能从通过数中分辨。 | L1，`Assets/Data/BestiaryAutotest.json:345`、`DebugAndTools/F3GameplayValidationAutotestBestiary.cs:670`、`DebugAndTools/F3GameplayValidationAutotestCapture.cs:146`。逐张检查缺图的特例只认 `BEST_AUTO_FXA_FX_`，见 `DebugAndTools/F3GameplayValidationAutotestBestiaryFxA.cs:166`。L2，`ManifestCases.cs:205` 验证只有截图也判步骤 PASS。 | 分别记录动作、必需图片是否落盘、画面是否有人确认。复验 01c 的落图待看和零张落盘两种结果，均不得显示外观已通过。 |
+| CR-2026-12-01-028 · P1 | 测试台的成套项在启动时拒绝自己的测试台。「全部连测」最后的全部成套项也走这条路径。独立的「百兽志全自动验收」在测试台关闭时可以开跑。 | L1，`DebugAndTools/BestiaryTestBenchSegments.cs:299`、`:466` 把活动台传入；`DebugAndTools/F3GameplayValidationAutotestBestiary.cs:185` 装入所选段后调用普通入口，`:168` 发现同一个台就返回 false。`DebugAndTools/BestiaryTestBench.cs:181` 按宿主组件取台。 | 成套入口核对发起测试台的实例和归属，保留普通按钮的互斥。分别从独立按钮、打开的测试台成套按钮、全部连测最后一段开跑。 |
+| CR-2026-12-01-029 · P2 | 03 只看本趟累计收回数大于零。先发生过因人数超限的收回，即使本次跑远没有收回目标，也可能通过。已有的远点搜索调整改善了走位，判据仍读同一计数。 | L1，`DebugAndTools/BestiaryTestGuideJudges.cs:279`、`Bestiary/BestiaryRaid.cs:347`、`:378`、`:882`。普通距离收回和超限收回都增加同一家族计数。 | 动作前登记未交战目标、距离与计数基线，核实目标因距离退出；加入「之前已收回一只，本次目标还在」反例。 |
+| CR-2026-12-01-030 · P2 | 06 把「官方角色数至少三名」和离线刷怪守卫作为整行自动证据。清单还要求神秘商人可交易且中立、原版生物在场、击杀使官方任务进度增长；其中任何一项失效，三名无关角色仍能满足断言。02 的人数上限判据同样未覆盖清单里刷怪瞬间卡顿的判定。 | L1，`Assets/Data/GameplayCoverage.json:2482`、`Assets/Data/BestiaryAutotest.json:425`、`DebugAndTools/F3GameplayValidationAutotestBestiary.cs:571`。02 的判据见 `DebugAndTools/BestiaryTestGuideJudges.cs:262`。 | 拆分每条预期和证据。商人、交易与任务需要独立观测或显式待验；性能分别报告人数预算与刷怪前后帧耗。用商人缺席但仍有三名官方角色的样本复验。 |
+
+覆盖核对：步骤表与玩法清单的 98 个百兽志编号完全对应。52 段 375 步，249 步标自动、126 步标截图。清单行分为自动 62、截图 32、人工 4。逐家族 `ability:<id>` 覆盖六张官方图 60/60、三张 Mod 图 3/27。两种跨图家族另有专项。三张 Mod 图有首刷来源、巢穴等专项，按群系通过不能证明同图每个家族都放过招。钓鱼专项调用 `BeforeOfficialSpawn` 与 `DevWait`，真实持竿抛收留给第 98 项。
+
+验证：18 个百兽志守卫、共用 F3 编排守卫及 BestiaryRules、BestiaryItems、F3AutotestJudges 三组隔离回归通过。既有 L3 报告 `20261201_100312_211` 录到四个基地步骤、零号区进图和首刷 PASS；Player.log 下一条是 `BEST_AUTO_GZ_RECALL begin`。复核时 manifest 为 RUNNING，未见整轮结束与回档结果。该记录无法验证工作区的远点搜索调整。
