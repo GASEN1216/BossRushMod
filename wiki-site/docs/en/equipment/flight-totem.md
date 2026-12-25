@@ -10,7 +10,7 @@
 
 ## At a Glance
 
-Equip this totem and **you can fly**: hold Dash to rise, release to glide.
+Equip this totem and **you can fly**: hold Dash to rise, let go and you drop.
 
 - **Type**: Totem / **Quality**: 6 (Epic)
 - **Drop**: Dragon Lord (15%)
@@ -20,7 +20,8 @@ Equip this totem and **you can fly**: hold Dash to rise, release to glide.
 ## Controls
 
 - **Hold Dash** (Space by default) — Fly upward
-- **Release** — Stop ascending, begin glide
+- **Let go** — Stop flying and drop
+- **Keep holding with no stamina left** — Glide down slowly
 - **Direction keys** — Horizontal movement while airborne
 
 ::: warning
@@ -30,14 +31,14 @@ Flying replaces your normal dash: with this totem equipped, the Dash key lifts y
 ## Parameters
 
 - Ascend speed: 10 u/s / Acceleration: 0.3s
-- Glide speed: 0.8x normal / Glide descent: -0.8 u/s
+- Glide speed: same as walking / Glide descent: -0.8 u/s
 
 ## Stamina
 
-- Takeoff: 5 / Flying: 50/sec / Gliding: 30/sec
+- Takeoff: 5 / Flying: 50/sec / Gliding: stamina does not come back
 
 ::: tip
-Out of stamina = auto-glide (slow descent), no freefall, but you can't climb again.
+Don't let go when stamina is about to run out: keep holding and you glide down slowly, let go and you drop.
 :::
 
 ## Use Cases

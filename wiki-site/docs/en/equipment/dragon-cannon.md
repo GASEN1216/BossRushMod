@@ -57,7 +57,7 @@ The reforging screen shows the cannon's permanent base stats. Item details and c
 
 ### Elemental Control
 - **Large Energy Bullet (Void Singularity)** — Space element; a slow big orb passes through enemies and collapses into a singularity at the crosshair.
-- The singularity pulls enemies within 3.2m to its center for **1.3s** (bosses aren't pulled), then bursts. ×2.4 damage, ROF ×0.12, mag 4.
+- The singularity pulls enemies within 3.2m to its center for **1.3s** (bosses and lair lords aren't pulled), then bursts. ×2.4 damage, ROF ×0.12, mag 4.
 - **Water Balloon (Spirit Skipper)** — Psionic; lobs 3 balloons that skip **3** more times, each splash applying Soaked (more Electric damage taken, less Fire).
 - The last leaves a 3s puddle. ×1.6 damage split across 3, mag 12.
 

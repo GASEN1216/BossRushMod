@@ -514,7 +514,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '霜之哀伤',
         en: 'Frostmourne',
         icon: 'eq-frostmourne',
-        blurbZh: '冰属性大剑，右键召唤 5 只亡灵',
+        blurbZh: '冰属性大剑，一次召 5 只亡灵',
         blurbEn: 'Ice greatsword that raises five undead',
         tagZh: '近战',
         tagEn: 'Melee',

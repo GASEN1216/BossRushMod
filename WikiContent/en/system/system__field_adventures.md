@@ -19,6 +19,7 @@
 - Ammo needs a stack of 12+, grenades must explode, medicine must heal; lowest quality first, then cheapest.
 - Defeat it for cash and **twice the amount of each ingredient you fed it**: 600, +400 per meal, max 1800.
 - One mimic per raid; changing areas doesn't refresh it.
+- It stays out of your fight with the **Stormlord**: one you haven't fed or disturbed sinks into the ground, drops nothing and won't be back that raid. A fed one stays.
 
 [warn] Meals are consumed at once. Leaving, dying or ending the raid without a kill refunds nothing.
 

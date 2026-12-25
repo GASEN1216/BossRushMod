@@ -20,7 +20,7 @@ Heavy attacks break the champion's bubbles and sand sharks. Those projectiles do
 ## Focus and controls
 
 - Left-click light attacks: every two successful swings give one Focus, the combo's third hit counts twice, max three. One swing hitting several targets counts once.
-- Hold right-click to charge one point every 0.45s; release to spend Focus on a heavy. With no Focus or too little stamina a hint shows above your head and Focus is kept.
+- Hold the aim key (right-click by default) to charge one point every 0.45s; release to spend Focus on a heavy. With no Focus or too little stamina a hint shows above your head and Focus is kept.
 - One point, Meteor Sweep: broad arc in front with knockback.
 - Two points, Twin Dragon Spin: two sweeps; the second pulls enemies in.
 - Three points, Starfall: surge forward and slam a giant staff, hitting the forward line and impact circle once per target.

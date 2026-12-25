@@ -2,7 +2,7 @@
 
 ### Role
 
-Ice melee with a right-click **undead summon**. 50% extra drop from a vanilla Boss the game just calls "???"; no custom Boss needed.
+Ice melee with an **undead summon** on the aim key (right-click by default). 50% extra drop from a vanilla Boss the game just calls "???"; no custom Boss needed.
 
 ### Stats
 
@@ -17,7 +17,7 @@ Ice melee with a right-click **undead summon**. 50% extra drop from a vanilla Bo
 - Applies vanilla Cold on hit
 - Grants Cold Protection +2
 
-### Undead Summoning (Right Click)
+### Undead Summoning (Aim Key, Right-Click by Default)
 
 - **Cooldown**: 10s / **Stamina**: 14
 - Summons **5 undead** around you (2.5m radius, 100 HP each)

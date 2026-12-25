@@ -42,7 +42,7 @@
 - Dragon Set / Dragon Lord Set (fire refund + dash), high-DPS guns, Cloud Soar I (dodge ground skills in the air), Reverse Scale (emergency save); bring plenty of ammo and meds.
 
 #### No-Hit Tips
-- Dragon Lord dash (0.5s CD, 6m) is the best evasion tool.
+- Dragon Lord dash (0.5s CD, about 4.5m) is the best evasion tool.
 - Boss Filter → solo practice on Phase 2.
 
 ### General Tips

@@ -177,6 +177,8 @@
     "tidegate-regular",
     "tidegate-sturdy",
     "tidegate-hound",
+    "tidegate-drone",
+    "tidegate-hauler",
     "tidegate-boss"
    ]
   },
@@ -188,6 +190,8 @@
     "lastshift-regular",
     "lastshift-escort",
     "lastshift-leader",
+    "lastshift-crawler",
+    "lastshift-spiker",
     "lastshift-chief"
    ]
   },
@@ -3367,6 +3371,145 @@
    ]
   },
   {
+   "id": "tidegate-drone",
+   "group": "tidegate",
+   "zh": "巡检无人机",
+   "en": "Patrol Drone",
+   "page": "/maps/tidegate",
+   "health": 81,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 0,
+    "electricity": 2,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Bleeding",
+    "Poison"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Drone_Rifle",
+    "zh": "无人机",
+    "nameKey": "Cname_Drone"
+   },
+   "refs": [
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "巡检无人机"
+    },
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "Patrol Drone"
+    },
+    {
+     "file": "Tidegate/TidegateDrone.cs",
+     "symbol": "DroneHealth",
+     "value": 45
+    },
+    {
+     "file": "Tidegate/TidegateCombatTuning.cs",
+     "symbol": "GuardHealthFactor",
+     "value": 1.8
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Drone_Rifle"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 45 血 ×1.8",
+    "en": "base 45 HP ×1.8"
+   },
+   "note": {
+    "zh": "官方四旋翼的机身，血和枪都比原版弱；打爆后往前栽，会砸到人",
+    "en": "a vanilla quadcopter body with less health and a weaker gun; it crashes forward when destroyed"
+   },
+   "summary": {
+    "zh": {
+     "resist": "毒 ×0（完全免疫）",
+     "weak": "电 ×2",
+     "status": "出血、中毒"
+    },
+    "en": {
+     "resist": "Poison ×0 (immune)",
+     "weak": "Electric ×2",
+     "status": "Bleed, Poison"
+    }
+   }
+  },
+  {
+   "id": "tidegate-hauler",
+   "group": "tidegate",
+   "zh": "扛砂工",
+   "en": "Sand Hauler",
+   "page": "/maps/tidegate",
+   "health": 150,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Scav_Melee",
+    "zh": "暴走拾荒者",
+    "nameKey": "Cname_ScavRage"
+   },
+   "refs": [
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "扛砂工"
+    },
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "Sand Hauler"
+    },
+    {
+     "file": "Tidegate/TidegateHauler.cs",
+     "symbol": "HaulerHealth",
+     "value": 100
+    },
+    {
+     "file": "Tidegate/TidegateCombatTuning.cs",
+     "symbol": "HealthFactor",
+     "value": 1.5
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Scav_Melee"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 100 血 ×1.5",
+    "en": "base 100 HP ×1.5"
+   },
+   "note": {
+    "zh": "壮汉身体，背着沙袋走得慢，看见你换弹就甩掉沙袋冲上来",
+    "en": "a big body, slowed by a sandbag until he sees you reload; then he throws it off and charges"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   }
+  },
+  {
    "id": "tidegate-boss",
    "group": "tidegate",
    "zh": "沙老大·铅锤",
@@ -3667,6 +3810,145 @@
      "en": "Escort Sergeant"
     }
    ]
+  },
+  {
+   "id": "lastshift-crawler",
+   "group": "last-shift",
+   "zh": "轨检机",
+   "en": "Track Crawler",
+   "page": "/maps/last-shift-yard",
+   "health": 90,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 0,
+    "electricity": 2,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Bleeding",
+    "Poison"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Spider_Rifle_Strong",
+    "zh": "机械蜘蛛",
+    "nameKey": "Cname_RobSpider"
+   },
+   "refs": [
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "轨检机"
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "Track Crawler"
+    },
+    {
+     "file": "LastShiftYard/LastShiftCrew.cs",
+     "symbol": "CrawlerHealth",
+     "value": 60
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "symbol": "HealthFactor",
+     "value": 1.5
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Spider_Rifle_Strong"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 60 血 ×1.5",
+    "en": "base 60 HP ×1.5"
+   },
+   "note": {
+    "zh": "官方机器蛛的机身，血和枪都比原版弱；血掉到六成以下会短路，见谁打谁",
+    "en": "a vanilla spider robot body with less health and a weaker gun; below 60% health it shorts out and attacks anyone"
+   },
+   "summary": {
+    "zh": {
+     "resist": "毒 ×0（完全免疫）",
+     "weak": "电 ×2",
+     "status": "出血、中毒"
+    },
+    "en": {
+     "resist": "Poison ×0 (immune)",
+     "weak": "Electric ×2",
+     "status": "Bleed, Poison"
+    }
+   }
+  },
+  {
+   "id": "lastshift-spiker",
+   "group": "last-shift",
+   "zh": "道钉工",
+   "en": "Spike Driver",
+   "page": "/maps/last-shift-yard",
+   "health": 150,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Scav_Melee",
+    "zh": "暴走拾荒者",
+    "nameKey": "Cname_ScavRage"
+   },
+   "refs": [
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "道钉工"
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "Spike Driver"
+    },
+    {
+     "file": "LastShiftYard/LastShiftCrew.cs",
+     "symbol": "SpikerHealth",
+     "value": 100
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "symbol": "HealthFactor",
+     "value": 1.5
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Scav_Melee"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 100 血 ×1.5",
+    "en": "base 100 HP ×1.5"
+   },
+   "note": {
+    "zh": "壮汉身体，把大锤沿一条直线甩过来，甩完要自己跑去捡",
+    "en": "a big body; hurls his sledgehammer down a straight line, then has to run and fetch it"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   }
   },
   {
    "id": "lastshift-chief",

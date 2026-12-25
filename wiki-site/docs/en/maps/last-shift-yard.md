@@ -17,7 +17,7 @@ An abandoned marshalling yard where freight still runs at night: a train every t
 
 ## The switch and the timetable
 
-- The tannoy says where the escorts are heading, with green ground arrows for 8 seconds; west is under a shed with guards close, east means open ground.
+- The tannoy says where the escorts are heading; the rails to that platform light up for 8 seconds and its signal arm goes up; west is under a shed with guards close, east means open ground.
 - Each train: 15 s whistle, 22 s arrival, 40 s unloading, 16 s departure, 25 s line clear; the route locks while a train is in.
 - Train types: **freight**; **slow train** (stands 58 s, full escort); **heavy freight** (one more car); **express** (no stop, through in 13 s; keep off the track).
 - **The engine hits escorts too**: escorts die, squad leaders lose 60% health, the chief escort 30%, credited to you. Lead pursuers onto the track.
@@ -50,7 +50,7 @@ An abandoned marshalling yard where freight still runs at night: a train every t
 ## Extraction
 
 - **North road**: always open; checkpoint once the last train arrives.
-- **West line service gate**: open when the west line is empty; locked after closing.
+- **West line service gate**: open while the west line is idle. Once the whistle calls a train on that line, it stays locked until the train has gone; locked after closing too.
 - **East platform escort gate**: opens after an east-platform unload; locked after closing.
 - **Railcar shelter**: ring the bell, the railcar arrives in about 14 s; patrols hear it. Stops after closing.
 - **Last train's brake-van step**: only while the last train stands and pulls out.
@@ -59,19 +59,23 @@ An abandoned marshalling yard where freight still runs at night: a train every t
 ## The escorts, the cargo guards and the chief escort
 
 - **Escorts & cargo guards**: up to 10 roaming/post escorts at once (40–46 per run; patrols rise to 7 after closing).
-- 9 crate posts and 2 rest spots have separate cargo guards (up to 10 active, 80 per run).
+- 9 crate posts and 2 rest spots have separate cargo guards (up to 10 active, 80 per run; the four at the north-road checkpoint are extra).
 - Risk-cabinet crews (inspection shed, bond store, NE returns) and the checkpoint stay alert; other posts are half resting.
 - Resting posts wake within 11m ahead, 3.5m close, or to gunfire or alarm within 30m; the railcar bell within 50m draws them over for 35s.
 - Idle crews pull off beyond 85m; cleared posts refill only when the next train stops on that side.
+- **Track Crawler**: a yellow four-legged machine that patrols the freight yards and platform edges and shoots. Weak to shock; poison and bleeding do nothing.
+- Below 60% health the crawler shorts out: three jolts, then it goes for anyone nearby, and the escorts turn on it too. With escorts around, don't rush to finish it off.
+- **Spike Driver**: a big worker with a sleeper on his back and a sledgehammer, out along the edges. A few meters away he plants his feet and marks a straight lane; 1.15s later he hurls the hammer 9.5m down it for 26 damage.
+- Sidestep the lane or get behind cover. Until the Spike Driver runs over and pulls the hammer out, he has nothing to hit you with.
 - **Chief Escort** (1,000 HP): guards the docked train's sealed cabinet and moves when you switch; drops the **Escort Steel Stamp**.
-- **Line closed**: two short whistles, a 2.6m yellow-black lane, sweep after 1.5s; get behind a wall or car, or sidestep. Below 50% HP two lanes, 1.2s.
+- **Line closed**: two short whistles, a 2.6m red lane with gold slashes, sweep after 1.5s; get behind a wall or car, sidestep, or dodge roll. Below 50% HP two lanes, 1.2s.
 - **Track torpedoes**: one long whistle, 2 red-ringed charges, 1.3s fuse, 2.2m blast, 25 dmg; leave the rings. Below 50% HP 3 in 1.05s.
 
 ## Squad leaders
 
 - Not Bosses (no Boss bar or drops) but ~2.6× escort HP; found at key posts, two-cabinet waves and the last train.
 - **Signal Foreman** (red lamp): ~1.4s of light **calls you out**, waking every post within 40m and sending escorts in; breaking line of sight stops it. Kill first.
-- **Shunting Master** (red flag): every ~8s a 34m warning strip, then ~1.1s later a runaway cart: 35 dmg to you, **60 to escorts** (use it on them).
+- **Shunting Master** (red flag): every ~8s a 34m warning strip, then ~1.1s later a runaway cart: 35 dmg to you (dodge roll to avoid it), **60 to escorts** (use it on them).
 - **Escort Sergeant**: pushes out an inspection trolley as 22s cover; stay behind cover ~2.5s and up to 5 escorts within 25m flank you.
 
 ## The stamp and the sealed side cabinet

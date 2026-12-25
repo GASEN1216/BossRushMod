@@ -11,7 +11,7 @@ A sword Dingdang forges from a length of the Stormlord's spine. The strongest me
 ### How to use it
 
 - **Left-click:** lunge 3 to 8 m toward the crosshair, cutting through enemies and leaving a fold behind. Up to nine folds; they fade 10 seconds after the last one. No stamina cost.
-- **Right-click:** with three or more folds, ride the dragon's shadow back along each one in order. Every enemy on a fold is cut, harder each time.
+- **Aim key (right-click by default):** with three or more folds, ride the dragon's shadow back along each one in order. Every enemy on a fold is cut, harder each time.
 - Keep the folds linked: one that starts more than 12 m from the last is skipped.
 - **All nine folds:** a half-second pause, a heavy cleave, then every fold shatters. Damage is highest within 5 m.
 - You can be hurt while riding. Roll to jump off at any time; you lose the remaining folds and the cleave.

@@ -2,7 +2,7 @@
 
 ### Role
 
-The Phantom Witch's scythe: spectral melee with **50% curse chance on every hit** and a right-click Curse Realm. Mobility and crowd control.
+The Phantom Witch's scythe: spectral melee with **50% curse chance on every hit** and a Curse Realm on the aim key (right-click by default). Mobility and crowd control.
 
 ### Stats
 
@@ -17,7 +17,7 @@ The Phantom Witch's scythe: spectral melee with **50% curse chance on every hit*
 - **50% chance** to apply Curse: -30% walk and run speed per stack, max 3 stacks, 5s
 - 3 stacks = **-90% speed** (summed with the target's other percentage speed modifiers), never a root
 
-### Requiem Realm (Right Click)
+### Requiem Realm (Aim Key, Right-Click by Default)
 
 - **Cooldown**: 12s / **Stamina**: 20 / **Windup**: 0.25s
 - Rune circle, 4m radius, 4s
