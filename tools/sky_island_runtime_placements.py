@@ -21,7 +21,7 @@ OUT = ROOT / 'ArtSource/SkyIsland/runtime_placements.json'
 # 交互体上的实体物件（SkyIsland/SkyIslandPointProps.cs）：摆在交互体正中，占地半径取各件构件伸得最远的一块
 # （信鸽连喙约 0.37 m、航路图架图板 1.05 m 宽、浮木连断头 1.3 m 长……）。改了构件尺寸同步这里。
 PROP_FOOTPRINT = {'pigeon': 0.4, 'chart_stand': 0.55,
-                  'Grass': 0.45, 'Driftwood': 0.7, 'Moss': 0.45, 'Ore': 0.6, 'Crystal': 0.35}
+                  'Grass': 0.45, 'Driftwood': 0.7, 'Moss': 0.5, 'Ore': 0.6, 'Crystal': 0.42}
 
 
 def gather_kinds():
@@ -90,35 +90,43 @@ def build():
         spot = competition.resolve_crate(anchor, *competition.placement_for(marker + ':hearth', spot_distance))
         if spot is None:
             spot = anchor
-        add('hearth', marker, spot, 0.55, 1.2, 'fire_particles')
+        add('hearth', marker, spot, 0.55, 1.2, 'hearth')
+    # 风晶灯：同一套落点，散列后缀换成 :lamp；灯架三条腿伸到 0.54 m（kit.py 的 windlamp），全点起来的样子一起登记。
+    for marker in re.findall(r'Lamp\("Light_\w+", "(\w+)"', lights_src):
+        anchor = markers[marker]
+        spot = competition.resolve_crate(anchor, *competition.placement_for(marker + ':lamp', spot_distance))
+        if spot is None:
+            spot = anchor
+        add('wind_lamp', marker, spot, 0.55, 1.0, 'windlamp')
 
-    # 剧情门与桥口木牌：C# 写死的世界坐标。木桩在世界 X ±2.4（不随桥转），各 0.11。
+    # 剧情门与桥口木牌：C# 写死的世界坐标。木桩在牌根局部 X ±2.4、Z +0.16（kit.py 的 bridge_posts），牌根绕 Y 转 SignYaw，各 0.13。
     gates_src = (ROOT / 'SkyIsland/SkyIslandGates.cs').read_text(encoding='utf-8')
+    sign_yaw = math.radians(float(re.search(r'\bSignYaw\s*=\s*([-0-9.]+)f', gates_src).group(1)))
+    # Unity 绕 Y 转 θ：局部 (dx, 0, dz) → 世界 (dx·cosθ + dz·sinθ, 0, −dx·sinθ + dz·cosθ)。
+    turn = lambda dx, dz: (dx * math.cos(sign_yaw) + dz * math.sin(sign_yaw), -dx * math.sin(sign_yaw) + dz * math.cos(sign_yaw))
     for gid, x, y, z, yaw, width in re.findall(
-            r'Add\(root, wood, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\), ([-0-9.]+)f?, ([0-9.]+)\)',
+            r'Add\(root, kit, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\), ([-0-9.]+)f?, ([0-9.]+)\)',
             gates_src):
         add('story_gate', gid, (float(x), float(y), float(z)), 0.0, 0.0, 'gate',
             yaw=float(yaw), width=float(width))
     for index, (gid, x, y, z) in enumerate(re.findall(
-            r'AddSign\(root, wood, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', gates_src)):
+            r'AddSign\(root, kit, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', gates_src)):
         for side in (-1, 1):
+            dx, dz = turn(side * 2.4, 0.16)
             add('bridge_sign_post', '%s#%d%s' % (gid, index, 'L' if side < 0 else 'R'),
-                (float(x) + side * 2.4, float(y), float(z)), 0.16, 0.4, 'post')
-    # 见闻点小木牌（20 处 Search_*）：两根木桩在牌根局部 X ±0.9、牌根绕 Y 转 PointSignYaw，各 0.07；
+                (float(x) + dx, float(y), float(z) + dz), 0.16, 0.4, 'post')
+    # 见闻点小木牌（20 处 Search_*）：两根木桩在牌根局部 X ±0.9、牌根绕 Y 转 SignYaw，各 0.08；
     # 2.8 m 宽、朝相机斜着的牌面伸出木桩外 0.5 m、前后各约 0.45 m，木桩净空 0.7 加牌心 1.0 把它整块罩住。
-    sign_yaw = math.radians(float(re.search(r'PointSignYaw\s*=\s*([-0-9.]+)f', gates_src).group(1)))
     for key, x, y, z in re.findall(
-            r'AddPointSign\(root, wood, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', gates_src):
+            r'AddPointSign\(root, kit, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', gates_src):
         x, y, z = float(x), float(y), float(z)
         add('point_sign', key + '#C', (x, y, z), 0.0, 1.0, 'board')
         for side in (-1, 1):
-            # Unity 绕 Y 转 θ：局部 (dx, 0, 0) → 世界 (dx·cosθ, 0, −dx·sinθ)。
-            dx = side * 0.9
-            add('point_sign', '%s#%s' % (key, 'L' if side < 0 else 'R'),
-                (x + dx * math.cos(sign_yaw), y, z - dx * math.sin(sign_yaw)), 0.1, 0.7, 'post')
+            dx, dz = turn(side * 0.9, 0.0)
+            add('point_sign', '%s#%s' % (key, 'L' if side < 0 else 'R'), (x + dx, y, z + dz), 0.1, 0.7, 'post')
     # 单桩窄牌（AddPointPost，码头整备与风标）：一根桩在牌根正中，1.9 m 宽的牌面伸出桩外 0.95 m，净空 1.0 罩住。
     for key, x, y, z in re.findall(
-            r'AddPointPost\(root, wood, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', gates_src):
+            r'AddPointPost\(root, kit, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', gates_src):
         add('point_sign', key + '#P', (float(x), float(y), float(z)), 0.1, 1.0, 'post')
 
     # 撤离环：P6，半径 ExtractionRadius；环里不该有硬物。

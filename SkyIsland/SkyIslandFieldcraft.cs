@@ -43,6 +43,7 @@ namespace BossRush
         private readonly int groundMask;
         private readonly int seed;
         private readonly SkyIslandGathering gathering;
+        private readonly SkyIslandKit kit;
         private readonly Dictionary<string, SkyIslandYield[]> pendingHarvest = new Dictionary<string, SkyIslandYield[]>(StringComparer.Ordinal);
         private readonly object modifierSource = new object();
         private readonly List<BossRushStatModifierRecord> chillRecords = new List<BossRushStatModifierRecord>();
@@ -74,6 +75,7 @@ namespace BossRush
             // 本趟自己的种子：采集点每趟每处只采一次，产出只需要「这一趟之内确定」，不必借会话的搜刮种子。
             seed = unchecked(Environment.TickCount ^ (int)(Time.realtimeSinceStartup * 1000f) ^ 0x2F6B3D);
             gathering = new SkyIslandGathering(root, groundMask, Harvest);
+            kit = new SkyIslandKit(root);
             lightsLit = story != null ? SkyIslandLights.LitCount(story.Current) : SkyIslandLights.HearthMarkers.Length;
             PlaceFires();
             // 内容批次四：夜里的云蚋。装配失败只放弃蚊群，不拖垮采集、合成与夜风。
@@ -656,7 +658,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 岛上的灯（<see cref="SkyIslandLights"/>）：三处居民的灶火一直亮着，其余是本存档点起来的风晶灯。只是光、没有碰撞体，
+        /// 岛上的灯（<see cref="SkyIslandLights"/>）：三处居民的灶火一直亮着，其余是本存档点起来的风晶灯。灶台和灯架都没有碰撞体，
         /// 不参与交互竞争；灶火与风晶灯旁一样暖和。进岛时建一次，点起一盏新灯时补建那一盏。
         /// </summary>
         private void PlaceFires()
@@ -684,26 +686,25 @@ namespace BossRush
             bool hearth = Array.IndexOf(SkyIslandLights.HearthMarkers, markerName) >= 0;
             GameObject go = new GameObject("SkyIslandFire_" + markerName);
             go.transform.SetParent(root, false);
-            go.transform.position = marker.position + Vector3.up * 1.2f;
-            if (hearth)
+            go.transform.position = marker.position + Vector3.up * SkyIslandHearthFx.LightHeight;
+            ParticleSystem smoke = null;
+            try
             {
-                // 灶火看得见：火苗与烟生在装置旁的地面上，点光、取暖与驱蚋的判定一起挪过去（SkyIslandHearthFx）。风晶灯仍只是光。
-                try
-                {
-                    Vector3 spot = SkyIslandHearthFx.FindSpot(root, marker, groundMask);
-                    go.transform.position = spot + Vector3.up * 1.2f;
-                    SkyIslandHearthFx.Build(go.transform, spot);
-                }
-                catch (Exception e) { Debug.LogWarning("[SkyIslandFieldcraft] 灶火的火与烟没建起来：" + markerName + " " + e.Message); }
+                // 灶台和灯架摆在装置旁的地面上，点光、取暖、驱蚋与招蚋的判定一起挪过去（SkyIslandHearthFx）：看见的火就是算数的火。
+                Vector3 spot = SkyIslandHearthFx.FindSpot(root, marker, groundMask, hearth ? "hearth" : "lamp");
+                go.transform.position = spot + Vector3.up * SkyIslandHearthFx.LightHeight;
+                if (hearth) smoke = SkyIslandHearthFx.Build(go.transform, spot, kit);
+                else SkyIslandHearthFx.Lamp(go.transform, spot, kit);
             }
+            catch (Exception e) { Debug.LogWarning("[SkyIslandFieldcraft] 灶台或灯架没建起来：" + markerName + " " + e.Message); }
             Light light = go.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = color;
             light.range = 9f;
-            light.intensity = fireNight == 1 ? 2.4f : 1f;
+            light.intensity = fireNight == 1 ? SkyIslandHearthFx.NightLight : SkyIslandHearthFx.DayLight;
             light.shadows = LightShadows.None;
             // 灶火的光跟着火苗闪（近处 ±1/6，VB-27）；风晶灯是稳的光，不闪。昼夜切换照旧由 UpdateFires 改基准强度。
-            if (hearth) SkyIslandHearthFx.Flicker(light);
+            if (hearth) SkyIslandHearthFx.Flicker(light, smoke);
             fires.Add(light);
             if (hearth) hearthFires.Add(light);
             else lampFires.Add(light);
@@ -716,7 +717,7 @@ namespace BossRush
             if (state == fireNight) return;
             fireNight = state;
             for (int i = 0; i < fires.Count; i++)
-                if (fires[i] != null) fires[i].intensity = night ? 2.4f : 1f;
+                if (fires[i] != null) fires[i].intensity = night ? SkyIslandHearthFx.NightLight : SkyIslandHearthFx.DayLight;
         }
 
         private bool NearFire(Vector3 position)

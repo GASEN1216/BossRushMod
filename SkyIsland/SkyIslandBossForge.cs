@@ -439,6 +439,8 @@ namespace BossRush
             line.useWorldSpace = true;
             line.positionCount = 2;
             line.alignment = LineAlignment.View;
+            // 圈上那套粗细变化是给一整圈用的，直线要一样粗；笔触的实心占带宽六成多，放宽一点才和标称宽度相当
+            line.widthCurve = AnimationCurve.Constant(0f, 1f, 1.25f);
             line.widthMultiplier = width;
             line.startColor = color;
             line.endColor = color;
@@ -463,7 +465,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 桩上的小灯（VB-24）：与光柱同色，强度 1.2、半径 2.5 m，0.2 s 淡入。挂在桩自己身上，桩被打空停用时一起灭。
+        /// 桩上的小灯（VB-24）：与光柱同色，照亮桩脚边三四米，0.2 s 淡入。挂在桩自己身上，桩被打空停用时一起灭。
         /// </summary>
         internal static void PylonLight(Transform parent, Color color)
         {
@@ -475,10 +477,10 @@ namespace BossRush
                 Light light = go.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.color = color;
-                light.range = 2.5f;
+                light.range = 5f;
                 light.intensity = 0f;
                 light.shadows = LightShadows.None;
-                SkyIslandLightFade.FadeTo(light, 1.2f, 0.2f, false);
+                SkyIslandLightFade.FadeTo(light, 3.2f, 0.2f, false);
             }
             catch (Exception e) { Debug.LogWarning("[SkyIslandBoss] 桩灯失败：" + e.Message); }
         }

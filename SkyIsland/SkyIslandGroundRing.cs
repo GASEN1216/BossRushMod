@@ -55,6 +55,7 @@ namespace BossRush
             line.numCapVertices = 2;
             line.alignment = LineAlignment.TransformZ;
             line.textureMode = LineTextureMode.Stretch;
+            line.widthCurve = SkyIslandBrushTextures.Stroke();
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
             line.sortingOrder = SortingOrder;
@@ -103,9 +104,8 @@ namespace BossRush
                 shared = new Material(shader);
                 shared.name = "SkyIslandGroundRingMat";
                 sharedOwned = true;
-                // 没有贴图时 LineRenderer 画的是一条硬边平色带——两条笔直的边缘线，
-                // 在俯视视角的地面上一眼就是「程序化画的方框」。挂一张横跨带宽的柔边即可，
-                // 几何、半径、判定一字不动。
+                // 没有贴图时 LineRenderer 画的是一条硬边平色带，在俯视的地面上一眼就是「程序化画的方框」。
+                // 挂一张横跨带宽的笔触即可，几何、半径、判定一字不动。
                 if (band != null) shared.mainTexture = band;
                 return shared;
             }
@@ -191,38 +191,17 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 横跨带宽的柔边。<see cref="LineTextureMode.Stretch"/> 下 U 沿线长、V 跨带宽，
-        /// 所以只需要 2 列；V 方向两端 alpha→0、中间是平台。
+        /// 横跨带宽的笔触（<see cref="SkyIslandBrushTextures.Band"/>）。<see cref="LineTextureMode.Stretch"/> 下 U 沿线长、V 跨带宽。
         ///
-        /// 颜色全白：上色走 LineRenderer 的顶点色（startColor/endColor），
-        /// 图里带死颜色会让撤离环的青 / 绿与噬风的预警色全部失效。
+        /// 图里只有灰度：上色走 LineRenderer 的顶点色（startColor/endColor），
+        /// 图里带颜色会让撤离环的青 / 绿与噬风的预警色全部失效。
         /// </summary>
         private static Texture2D BandTexture()
         {
             if (bandTexture != null) return bandTexture;
             try
             {
-                const int width = 2;
-                const int height = 32;
-                const float edge = 0.28f;
-                Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false, false);
-                texture.name = "SkyIslandGroundRingBand";
-                texture.wrapMode = TextureWrapMode.Clamp;
-                texture.filterMode = FilterMode.Bilinear;
-                texture.hideFlags = HideFlags.HideAndDontSave;
-                Color32[] pixels = new Color32[width * height];
-                for (int y = 0; y < height; y++)
-                {
-                    float v = y / (float)(height - 1);
-                    float head = Mathf.Clamp01(v / edge);
-                    float tail = Mathf.Clamp01((1f - v) / edge);
-                    float alpha = head * head * (3f - 2f * head) * tail * tail * (3f - 2f * tail);
-                    byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f);
-                    for (int x = 0; x < width; x++) pixels[y * width + x] = new Color32(255, 255, 255, a);
-                }
-                texture.SetPixels32(pixels);
-                texture.Apply(false, false);
-                bandTexture = texture;
+                bandTexture = SkyIslandBrushTextures.Band();
             }
             catch (Exception e)
             {
@@ -350,28 +329,31 @@ namespace BossRush
         internal const float RingWidth = 0.24f;
         /// <summary>
         /// 撤离环的世界色（UE-02）。和 UI 字色 token 分开：<c>Accent</c> / <c>SuccessText</c> 是给深底上的小字用的高饱和色，
-        /// 原样铺进暖琥珀的地面就是一圈霓虹。这里饱和度降约三成、不透明度 0.78，地面纹理透得出来；
-        /// 色相族不变（码头青、钟庭与航标广场绿），F3 面板、Wiki 与地图提示里的「青色环 / 绿环」仍然成立。
+        /// 原样铺进暖琥珀的地面就是一圈霓虹。色相族不变（码头青、钟庭与航标广场绿），F3 面板、Wiki 与地图提示里的「青色环 / 绿环」仍然成立。
+        /// 2026-12-24 起细活（双线、断续弧、云头、往上散的薄光）由归航阵画（<see cref="SkyIslandHomingMark"/>），
+        /// 这条带子只在它下面垫一层淡色，不透明度 0.78 → 0.30；半径与带宽不变，F3 仍按它取样。
         /// </summary>
-        internal static readonly Color DockRingColor = new Color(0.60f, 0.84f, 0.86f, 0.78f);
-        internal static readonly Color BeaconRingColor = new Color(0.62f, 0.88f, 0.74f, 0.78f);
+        internal static readonly Color DockRingColor = new Color(0.60f, 0.84f, 0.86f, 0.30f);
+        internal static readonly Color BeaconRingColor = new Color(0.62f, 0.88f, 0.74f, 0.30f);
         /// <summary>圈内填充最亮处的不透明度（在环带下方，圆心透明）。</summary>
-        internal const float RingFillAlpha = 0.16f;
+        internal const float RingFillAlpha = 0.10f;
         /// <summary>抬离地面碰撞体的高度：与噬风预警圈、头目圈共用 <see cref="SkyIslandGroundRing.GroundLift"/>，高过广场台面与放射缝。</summary>
         internal const float GroundOffset = SkyIslandGroundRing.GroundLift;
 
+        private readonly SkyIslandKit kit;
         private LineRenderer dockRing, bellRing, windRing, starRing;
         private bool bellVisible, windVisible, starVisible, disposed;
 
         internal SkyIslandExtractionRings(Transform root, Transform dock, Transform bell, float radius, int groundMask)
         {
             if (root == null) return;
+            kit = new SkyIslandKit(root);
             dockRing = Build(root, dock, radius, groundMask, DockRingColor);
             bellRing = Build(root, bell, radius, groundMask, BeaconRingColor);
             if (bellRing != null) bellRing.gameObject.SetActive(false);
         }
 
-        private static LineRenderer Build(Transform root, Transform anchor, float radius, int groundMask, Color color)
+        private LineRenderer Build(Transform root, Transform anchor, float radius, int groundMask, Color color)
         {
             if (anchor == null) return null;
             try
@@ -388,6 +370,7 @@ namespace BossRush
                 SpriteRenderer fill = SkyIslandGroundRing.AddFill(ring, radius, new Color(color.r, color.g, color.b, 0f));
                 // 开环与呼吸挂在环自己身上：半径不动，只有带宽与不透明度在动。
                 SkyIslandGroundRingPulse.Attach(ring, RingWidth, color, fill, RingFillAlpha);
+                SkyIslandHomingMark.Attach(ring, kit, color);
                 return ring;
             }
             catch (Exception e)
@@ -439,6 +422,41 @@ namespace BossRush
             bellRing = null;
             windRing = null;
             starRing = null;
+        }
+    }
+
+    /// <summary>
+    /// 归航阵：撤离环上叠的那层细活（观感包小件 <c>homing</c>，着色器 SkyHoming）——外圈双线、慢转的断续弧、八朵云头、
+    /// 边上往外散的一圈薄光和几粒往上浮的光点。造形半径固定等于判定半径 2.5 米，不缩放。
+    /// 每次亮起（环 <c>SetActive</c>）只把此刻记进 <c>_Born</c>，线沿圆周画出来由着色器自己演，没有逐帧脚本。
+    /// </summary>
+    internal sealed class SkyIslandHomingMark : MonoBehaviour
+    {
+        /// <summary>小件造形的半径（tools/sky_island_surface/kit.py 与 SkyHoming.shader 同一个数）。</summary>
+        internal const float ModelRadius = 2.5f;
+        private static readonly int Tint = Shader.PropertyToID("_Tint"), Born = Shader.PropertyToID("_Born");
+        private Renderer[] pieces;
+        private Vector4 tint;
+
+        internal static void Attach(LineRenderer ring, SkyIslandKit kit, Color color)
+        {
+            // 压在环带下面 1 厘米：带子是透明精灵，先画阵再叠带色
+            GameObject mark = kit.Take("homing", ring.transform, Vector3.forward * 0.01f, Quaternion.identity);
+            SkyIslandHomingMark self = mark.AddComponent<SkyIslandHomingMark>();
+            self.pieces = mark.GetComponentsInChildren<Renderer>(true);
+            // 着色器里按线性值用；带子的颜色按显示色写，先换过去，青和绿才认得出来
+            Color hue = color.linear;
+            self.tint = new Vector4(hue.r, hue.g, hue.b, 1f);
+            self.OnEnable();
+        }
+
+        private void OnEnable()
+        {
+            if (pieces == null) return;
+            var block = new MaterialPropertyBlock();
+            block.SetVector(Tint, tint);
+            block.SetFloat(Born, Time.time);
+            foreach (Renderer piece in pieces) piece.SetPropertyBlock(block);
         }
     }
 

@@ -36,7 +36,7 @@ SITES = {
     ('SkyIslandGuideInteractable.cs', 'Attach'): ('SkyIslandPointProps.ChartStand(', '航路图架'),
     ('SkyIslandWorldStory.cs', 'PlacePigeon'): ('SkyIslandPointProps.Pigeon(', '白鸽'),
     ('SkyIslandWorldStory.cs', 'Beacon'): ('SkyIslandGates.AddMemorialPost(', '纪念物 / 归航船名册：木桩 + 小木牌'),
-    ('SkyIslandPreludeFlow.cs', 'CreateObjective'): ('CreateInstrumentPiece(', '零号区摔坏的航向仪'),
+    ('SkyIslandPreludeFlow.cs', 'CreateObjective'): ('SkyIslandPreludeInstrument.Build(', '零号区摔坏的航向仪'),
     ('SkyIslandResidents.cs', 'AttachStoryInteraction'): ('child.transform.SetParent(npc.transform', '挂在居民角色身上'),
     ('SkyIslandRewardCrate.cs', 'Build'): ('GameplayDataSettings.Prefabs', '官方搜刮箱预制体自带箱子模型（地上的搜刮点再换木箱外观）'),
     ('SkyIslandStoryPresentation_Parts.cs', 'Create'): (None, '剧情交互体工厂：实物由调用方（Beacon / PlacePigeon）挂'),

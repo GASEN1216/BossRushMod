@@ -206,7 +206,7 @@ namespace BossRush
                 {
                     bundleWarned = true;
                     ModBehaviour.CriticalLog("sky-island-bundle-missing",
-                        "[SkyIsland] 缺少 " + SkyIslandRaidLease.BundleRelativePath + "，本次不开放天空岛航路入口。");
+                        "[SkyIsland] 缺少或没下完整 " + SkyIslandRaidLease.MissingBundle() + "，本次不开放天空岛航路入口。");
                 }
                 return;
             }

@@ -22,7 +22,8 @@ def main():
     enc = read("SkyIsland/SkyIslandEncounters.cs")
     rules = read("SkyIsland/SkyIslandStoryRules.cs")
     # 会话每帧子系统 2026-09-29 提取到同一 partial 的 SkyIslandSessionTick.cs（发版审查 A-01），断言照旧针对整个类。
-    session = read("SkyIsland/SkyIslandSession.cs") + "\n" + read("SkyIsland/SkyIslandSessionTick.cs")
+    # 撤离圈的装配 2026-12-24 同样原样提取到 SkyIslandSessionSurface.cs。
+    session = "\n".join(read("SkyIsland/SkyIslandSession%s.cs" % part) for part in ("", "Tick", "Surface"))
     errors = []
 
     def need(source, label, *tokens):

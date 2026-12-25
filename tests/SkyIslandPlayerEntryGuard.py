@@ -1,5 +1,7 @@
 """天空岛正式玩家入口、探索地图与手柄服务接线；不替代真实船点/UI smoke。"""
 from pathlib import Path
+import re
+
 from cs_source_util import clean_source
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +57,31 @@ def main():
     lease = read("SkyIsland/SkyIslandRaidLease.cs")
     if "internal static bool IsBundleDeployed()" not in lease:
         errors.append("缺少场景包可用性检查")
+    # 岛面在另一个包里：只问场景包的话，漏装观感包也照样收入场费，读条之后装不出岛才把人送回来，钱不退。
+    missing = lease.split("internal static string MissingBundle()", 1)[-1].split("\n        }", 1)[0]
+    if "return MissingBundle() == null;" not in lease or not all(token in missing for token in (
+            "if (!IsWhole(Path.Combine(root, BundleRelativePath))) return BundleRelativePath;",
+            "return IsWhole(Path.Combine(root, SurfaceRelativePath)) ? null : SurfaceRelativePath;")):
+        errors.append("出发前要把场景包和观感包都查一遍")
+    # 文件在还不够：下载断在半路时文件照样在，要拿包头里写的总长和文件长度比，对不上就算没装好。
+    whole = lease.split("private static bool IsWhole(string path)", 1)[-1].split("\n        }", 1)[0]
+    for token in ("if (!File.Exists(path)) return false;", "long total = 0;", "total = total << 8 | head[at + i];", "return total == file.Length;"):
+        if token not in whole:
+            errors.append("没下完整的包也会照样收入场费：IsWhole 缺 " + token)
+    # 长度对、却打不开的包：趁人还在基地就打开观感包，打不开当场报错，出发地图把入场费退回去；等读完条再报，钱就不退了。
+    prepare = lease.split("internal void Prepare(string modDirectory, TimeOfDayConfig template)", 1)[-1].split("\n        }", 1)[0]
+    opened = prepare.find("surface = ResourceBundleLoader.FindLoaded(SkyIslandSurface.BundleFile)")
+    refused = prepare.find("if (surface == null) throw new InvalidOperationException(")
+    if not 0 <= opened < refused < prepare.find("SkyIslandSceneReferenceBridge.BeginInitialization(this);"):
+        errors.append("观感包要在 Prepare 里、领初始化令牌之前打开，打不开就抛")
+    release = lease.split("private void TryRelease()", 1)[-1].split("\n        }", 1)[0]
+    if "if (surface != null) surface.Unload(true);" not in release:
+        errors.append("没装成岛就回来时，观感包要由 TryRelease 卸掉")
+    surface = read("SkyIsland/SkyIslandSurface.cs")
+    file = re.search(r'BundleFile = "(\w+)";', surface)
+    if (not file or 'SurfaceRelativePath = "Assets/SkyIsland/%s";' % file.group(1) not in lease
+            or "Path.Combine(ModBehaviour.GetModPath(), SkyIslandRaidLease.SurfaceRelativePath)" not in surface):
+        errors.append("入口查的观感包和装岛读的不是同一个文件")
 
     # ---- 与原版出击/撤离手感一致（2026-09-09 审核）----
     # 进图：官方 MapSelectionView.LoadTask 用 clickToConinue: true，读条完停在「点击继续」。

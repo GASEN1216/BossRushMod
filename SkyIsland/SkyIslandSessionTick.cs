@@ -91,6 +91,7 @@ namespace BossRush
             // 路灯跟着光照刚写下的日光色亮灭（与着色器自发光同一口径），白天 O(1) 早返。
             try { if (streetLamps != null && lighting != null) streetLamps.Tick(player.transform.position, lighting.AppliedSun); }
             catch (Exception e) { TickFault("street_lamps", e); }
+            try { TickSurface(); } catch (Exception e) { TickFault("surface", e); }
             SkyIslandFrameProfile.Mark(SkyIslandFrameSegment.Lighting);
             try
             {

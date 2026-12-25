@@ -8,9 +8,13 @@ namespace BossRush
     internal static class ResourceBundleLoader
     {
         internal static UnityEngine.AssetBundle LoadFromFile(string path) { return UnityEngine.AssetBundle.LoadFromFile(path); }
+        // 生产实现按包名在所有已打开的包里找；这里照样只认还开着的，卸掉的、打不开的都找不到。
+        internal static UnityEngine.AssetBundle FindLoaded(string file) { return UnityEngine.AssetBundle.Open.Find(bundle => bundle.File == file); }
         internal static System.Collections.IEnumerator Prepare(string path, bool prefabs, Func<bool> cancelled, Action consumer, float timeout)
         { if (!cancelled()) consumer(); yield break; }
     }
+    // 装岛那一半要显卡和真包，夹具里没有；这里只留包名。它和 SurfaceRelativePath 指同一个文件，由 SkyIslandPlayerEntryGuard 钉住。
+    internal static class SkyIslandSurface { internal const string BundleFile = "skyisland_surface"; }
     // 生产实现读官方 VolumeProfile 资产（FindObjectsOfTypeAll），宿主边界；这里只记「换的是副本、不是基地原件」。
     internal static class SkyIslandOutdoorDaylight
     {
@@ -68,12 +72,28 @@ namespace UnityEngine
     }
     public class AssetBundle : Object
     {
-        internal static AssetBundle Last;
+        /// <summary>最近一次打开的场景包、观感包；没打开过、没打开成都是 null。</summary>
+        internal static AssetBundle Last, Surface;
+        /// <summary>观感包在、长度也对，官方却打不开。</summary>
+        internal static bool SurfaceBroken;
+        internal static readonly List<AssetBundle> Open = new List<AssetBundle>();
         internal static string ScenePath = BossRush.SkyIslandSceneReferenceBridge.ScenePath;
+        internal string File;
         internal bool Unloaded;
-        public static AssetBundle LoadFromFile(string path) { return Last=new AssetBundle(); }
+        internal int Unloads;
+        /// <summary>和官方一样：打不开不抛，返回 null；同一个文件已经开着，再开一次也是 null。</summary>
+        public static AssetBundle LoadFromFile(string path)
+        {
+            string file=System.IO.Path.GetFileName(path);
+            bool look=file==BossRush.SkyIslandSurface.BundleFile;
+            var bundle=look && SurfaceBroken || Open.Exists(item => item.File==file) ? null : new AssetBundle {File=file};
+            if (!ReferenceEquals(bundle,null)) Open.Add(bundle);
+            if (look) Surface=bundle; else Last=bundle;
+            return bundle;
+        }
         public string[] GetAllScenePaths() { return new[] {ScenePath}; }
-        public void Unload(bool all) { Unloaded=true; }
+        /// <summary>官方卸完包，这个对象就算销毁了：和 null 比相等。</summary>
+        public void Unload(bool all) { Unloaded=true; Unloads++; Destroyed=true; Open.Remove(this); }
     }
     public struct Vector3 { public float x, y, z; public static Vector3 zero { get { return default(Vector3); } } }
     public static class Time { public static float unscaledTime, realtimeSinceStartup; }

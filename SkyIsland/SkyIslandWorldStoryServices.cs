@@ -382,27 +382,13 @@ namespace BossRush
         /// <summary>信鸽头顶那盏光：暖白，不再借 TextPrimary 的冷白（在暖色岛上发青）。</summary>
         private static readonly Color PigeonLight = new Color(1.0f, 0.92f, 0.80f);
 
-        private Material memorialWood;
-        private bool memorialWoodSearched;
+        private SkyIslandKit kit;
 
-        /// <summary>纪念物木桩用的作者木材质：每趟在世界根里找一次（与桥口木牌同一张），找不到就不建木桩。</summary>
-        private Material MemorialWood()
+        /// <summary>纪念物木桩与信鸽用的小件：每趟在世界根里找一次架子。</summary>
+        private SkyIslandKit Kit()
         {
-            if (!memorialWoodSearched)
-            {
-                memorialWoodSearched = true;
-                memorialWood = SkyIslandGates.FindWood(root);
-            }
-            return memorialWood;
-        }
-
-        private SkyIslandPropPalette propPalette;
-
-        /// <summary>信鸽物件用的作者材质表：每趟在世界根里扫一次（<see cref="SkyIslandPointProps"/>）。</summary>
-        private SkyIslandPropPalette PropPalette()
-        {
-            if (propPalette == null) propPalette = new SkyIslandPropPalette(root.transform);
-            return propPalette;
+            if (kit == null) kit = new SkyIslandKit(root.transform);
+            return kit;
         }
 
         #endregion

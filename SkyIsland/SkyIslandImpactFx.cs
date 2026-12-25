@@ -10,8 +10,9 @@
 // 这里只加表现，判定半径、延迟与伤害一字不动：
 //   1. SkyIslandBossRingFx：挂在 Boss 贴地圈上的附件——圈内一块随蓄力从 0 长到满圈的软边填充（计时读数），
 //      出现 0.18 s 淡入、收起 0.16 s 淡出；边界圈本身的半径永远是判定半径（SkyIslandBossForge.SetRing）。
-//   2. Play：结算时在原地放一圈「先闪一下、再扩到 1.08 R 淡出」的余波圈（判定此刻已经结算完）+ 圈沿扬尘。
-//   3. Streak / Puff / Shatter / Splash / Sparks：风痕、扬尘团、桩碎、泥点、电火花。
+//   2. Play：结算时在原地放一圈「先闪一下、再扩到 1.08 R 淡出」的余波圈（判定此刻已经结算完）、
+//      一圈往外扫开的尘雾、一块翻出湿土的印子、圈沿扬尘和几粒抛起来的泥。
+//   3. Streak / Puff / Shatter / Splash / Sparks：飞白风痕、扬尘团、桩碎（碎片 + 火花）、泥点、电火花。
 //
 // 2026-09-27 发版复审补「光 + 声」两层（此前所有头目招式都是哑的、结算没有光）：
 //   4. Flash：结算、桩碎处一盏 0.3 s 内退掉的暖色点光（同时至多 4 盏，URP 逐像素光有上限就不再加）。
@@ -22,9 +23,9 @@
 //   6. SkyIslandBossSfx：蓄力、落地、桩碎、换阶段、倒下五种一次性音效（tools/gen_sky_island_sfx.py 程序化生成，
 //      走官方 PostCustomSFX，与岛上环境音同一条路），同一种 0.08 s 内只响一次，45 m 外不播。
 //
-// 粒子全部走三个世界空间的共享发射器（扬尘 / 碎屑 / 火花），挪到位置再 Emit 一次：已发出的粒子留在世界里，
-// 不随发射器移动。只在真的有招式结算时懒建（AGENTS §4.12），没有 Boss 战时零成本；数量有上限。
-// 材质走全 Mod 共享工厂 BossRushFxMaterials（软圆 / 本文件的软边带 / 软边圆盘）。
+// 2026-12-24 天空岛观感重做：颗粒搬到 SkyIslandGrain（尘、泥、碎片跟着眼下的天光变亮变暗，夜里不再发亮），
+// 尘雾环和土印是 SkyIslandGroundTrace，风痕换成手绘飞白；贴图用百兽志那套手绘特效图（BestiaryFxAtlas）。
+// 都在真的有招式结算时才建（AGENTS §4.12），没有 Boss 战时零成本；数量有上限。
 // ============================================================================
 
 using System;
@@ -44,13 +45,13 @@ namespace BossRush
         /// <summary>桩被打碎的震屏强度。</summary>
         internal const float ShatterShake = 0.3f;
 
-        private const int DustCap = 192;
-        private const int ChipCap = 96;
-        private const int SparkCap = 96;
-        private const float ImpactLift = 0.1f;
-        private static readonly Color DustColor = new Color(0.78f, 0.70f, 0.58f, 1f);
+        /// <summary>扫开的尘雾、翻出来的湿土（线性反照率，按眼下的光折算）。</summary>
+        private static readonly Color HazeAlbedo = new Color(0.40f, 0.36f, 0.30f, 1f);
+        private static readonly Color ScarAlbedo = new Color(0.040f, 0.030f, 0.021f, 1f);
+        private static readonly Color ShardBase = new Color(0.46f, 0.36f, 0.24f, 1f);
+        /// <summary>土印画到多大的圈为止：再大的圈是风，不是砸下来的。</summary>
+        private const float ScarMaxRadius = 5f;
 
-        private static ParticleSystem dust, chips, sparks;
         private static Texture2D bandTexture, discTexture;
         /// <summary>同时亮着的结算闪光上限：噬风一轮三波 + 三圈星焰也只点得出这么多盏。</summary>
         private const int FlashCap = 4;
@@ -65,7 +66,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 结算表现：原地一圈余波（先闪、再扩到 1.08 R 淡出）+ 圈沿扬尘。伤害已由调用方结算完，这里只画。
+        /// 结算表现：原地一圈余波（先闪、再扩到 1.08 R 淡出）、往外扫开的尘雾、地上翻出湿土的印子、圈沿扬尘。伤害已由调用方结算完，这里只画。
         /// <paramref name="root"/> 是地图根（可为 null）；<paramref name="dustCount"/> ≤ 0 时按 <see cref="DustFor"/>。
         /// </summary>
         internal static void Play(Transform root, Vector3 origin, float radius, Color tint, int dustCount)
@@ -83,7 +84,10 @@ namespace BossRush
             try
             {
                 SkyIslandImpactRingFade.Spawn(root, origin, radius, tint);
-                EmitDust(root, origin, radius, dustCount > 0 ? dustCount : DustFor(radius), 1f);
+                Sweep(root, origin, radius * 0.6f, radius * 1.3f, 0.34f, 0.6f);
+                if (radius <= ScarMaxRadius) Scar(root, origin, radius);
+                SkyIslandGrain.Dust(root, origin, radius, dustCount > 0 ? dustCount : DustFor(radius), 1f);
+                SkyIslandGrain.Soil(root, origin, radius * 0.6f, Mathf.Clamp(Mathf.RoundToInt(3f * radius), 5, 14));
                 // 光跟判定半径走：小招 1.8、6 m 以上的风暴 2.6；光照范围约两倍半径、封顶 14 m。
                 Flash(root, origin, Mathf.Clamp(radius * 2.2f, 3f, 14f), tint, radius >= 6f ? 2.6f : 1.8f, 0.32f);
                 if (thump) SkyIslandBossSfx.Play(root, SkyIslandBossCue.Impact, origin);
@@ -98,25 +102,43 @@ namespace BossRush
         /// <summary>一小团扬尘（换位起落点、钻进根洞）：<paramref name="radius"/> 米的圈上 <paramref name="count"/> 颗、个头小一号。</summary>
         internal static void Puff(Transform root, Vector3 at, float radius, int count)
         {
-            try { EmitDust(root, at, Mathf.Max(0.1f, radius), count, 0.6f); }
+            try { SkyIslandGrain.Dust(root, at, Mathf.Max(0.1f, radius), count, 0.6f); }
             catch (System.Exception e) { Debug.LogWarning("[SkyIslandBoss] 扬尘失败：" + e.Message); }
         }
 
-        /// <summary>风痕：从起点到落点一道贴地的带子，0.22 s 内收窄淡出（冲步 / 换位的「它冲过来了」）。</summary>
+        /// <summary>往外扫开的一圈尘雾：贴着地，从 <paramref name="from"/> 铺到 <paramref name="to"/> 米就散了。</summary>
+        private static void Sweep(Transform root, Vector3 at, float from, float to, float alpha, float seconds)
+        {
+            // 雾环贴图的可见外沿不到半幅，按它折算，画出来的外沿才落在给定半径上
+            float reach = 1f / BestiaryFxAtlas.VisibleRadius(BestiaryFxTex.GroundFogRing);
+            SkyIslandGroundTrace.Spawn(root, at, BestiaryFxTex.GroundFogRing, from * reach, to * reach, SkyIslandGrain.Lit(HazeAlbedo, alpha), seconds, 0f, -4);
+        }
+
+        /// <summary>砸下来的地方翻出湿土，过一两秒干了就看不出来。</summary>
+        private static void Scar(Transform root, Vector3 at, float radius)
+        {
+            float size = Mathf.Clamp(radius * 0.72f, 0.5f, 2.6f);
+            SkyIslandGroundTrace.Spawn(root, at, UnityEngine.Random.value < 0.5f ? BestiaryFxTex.InkSplatter : BestiaryFxTex.InkBlot,
+                size * 0.9f, size, SkyIslandGrain.Lit(ScarAlbedo, 0.40f), Mathf.Lerp(1.3f, 2.4f, Mathf.InverseLerp(1f, ScarMaxRadius, radius)), 0.35f, -5);
+        }
+
+        /// <summary>风痕：从起点到落点一笔贴地的飞白，0.3 s 内收窄淡出（冲步 / 换位的「它冲过来了」）。</summary>
         internal static void Streak(Transform root, Vector3 from, Vector3 to, Color tint)
         {
             try { SkyIslandStreakFade.Spawn(root, from, to, tint); }
             catch (System.Exception e) { Debug.LogWarning("[SkyIslandBoss] 风痕失败：" + e.Message); }
         }
 
-        /// <summary>桩被打碎：一把飞散的碎片火花 + 一圈 0.9 → 1.6 m 的地面余波 + 轻微震屏。</summary>
+        /// <summary>桩被打碎：崩开的碎片和火花 + 一圈 0.9 → 1.6 m 的地面余波 + 扬尘 + 轻微震屏。</summary>
         internal static void Shatter(Transform root, Vector3 at, Vector3 ground, Color tint)
         {
             try
             {
-                Sparks(root, at, tint, 12);
+                Sparks(root, at, tint, 14);
+                // 碎片半是招式的颜色、半是木头和铜的底子
+                SkyIslandGrain.Shards(root, at, Color.Lerp(tint, ShardBase, 0.6f), 14);
                 SkyIslandImpactRingFade.SpawnBurst(root, ground, 0.9f, 1.6f, tint);
-                EmitDust(root, ground, 0.6f, 8, 0.6f);
+                SkyIslandGrain.Dust(root, ground, 0.6f, 9, 0.7f);
                 Shake(at, ShatterShake);
                 Flash(root, at, 3.5f, tint, 1.6f, 0.25f);
                 SkyIslandBossSfx.Play(root, SkyIslandBossCue.Shatter, at);
@@ -133,8 +155,9 @@ namespace BossRush
             try
             {
                 SkyIslandImpactRingFade.SpawnWave(root, at, 1.2f, 6.5f, tint, 0.55f, 0.6f, 0.15f);
-                Sparks(root, at + Vector3.up * 1.2f, tint, 16);
-                EmitDust(root, at, 1.2f, 18, 0.8f);
+                Sweep(root, at, 1.2f, 7f, 0.40f, 0.9f);
+                Sparks(root, at + Vector3.up * 1.2f, tint, 20);
+                SkyIslandGrain.Dust(root, at, 1.2f, 20, 0.9f);
                 Flash(root, at, 9f, tint, 3f, 0.5f);
                 Shake(at, 0.4f);
                 SkyIslandBossSfx.Play(root, SkyIslandBossCue.Phase, at);
@@ -151,8 +174,10 @@ namespace BossRush
             try
             {
                 SkyIslandImpactRingFade.SpawnWave(root, at, 0.8f, 4.5f, tint, 0.7f, 0.5f, 0.12f);
-                EmitDust(root, at, 1f, 28, 1f);
-                Sparks(root, at + Vector3.up * 1f, tint, 20);
+                Sweep(root, at, 0.8f, 5.2f, 0.42f, 1.2f);
+                SkyIslandGrain.Dust(root, at, 1f, 28, 1.1f);
+                SkyIslandGrain.Soil(root, at, 0.8f, 10);
+                Sparks(root, at + Vector3.up * 1f, tint, 24);
                 Flash(root, at, 7f, tint, 2.4f, 0.9f);
                 Shake(at, 0.3f);
                 SkyIslandBossSfx.Play(root, SkyIslandBossCue.Defeat, at);
@@ -188,30 +213,14 @@ namespace BossRush
         /// <summary>泥点：脚下溅起几粒（穗镰的泥地）。</summary>
         internal static void Splash(Transform root, Vector3 at, Color color, int count)
         {
-            try
-            {
-                ParticleSystem ps = Chips(root);
-                if (ps == null) return;
-                ParticleSystem.MainModule main = ps.main;
-                main.startColor = color;
-                ps.transform.position = at + Vector3.up * 0.05f;
-                EmitNow(ps, count);
-            }
+            try { SkyIslandGrain.Drops(root, at, color, count); }
             catch (System.Exception e) { Debug.LogWarning("[SkyIslandBoss] 泥点失败：" + e.Message); }
         }
 
-        /// <summary>火花：加色、拉伸，≤ 0.12 m（电弧击中、桩碎）。</summary>
+        /// <summary>火花：热亮的细丝，先快后慢（电弧击中、桩碎）。</summary>
         internal static void Sparks(Transform root, Vector3 at, Color color, int count)
         {
-            try
-            {
-                ParticleSystem ps = SparkEmitter(root);
-                if (ps == null) return;
-                ParticleSystem.MainModule main = ps.main;
-                main.startColor = new ParticleSystem.MinMaxGradient(Color.Lerp(color, Color.white, 0.6f), color);
-                ps.transform.position = at;
-                EmitNow(ps, count);
-            }
+            try { SkyIslandGrain.Sparks(root, at, color, count); }
             catch (System.Exception e) { Debug.LogWarning("[SkyIslandBoss] 火花失败：" + e.Message); }
         }
 
@@ -257,7 +266,7 @@ namespace BossRush
             line.widthMultiplier = width;
         }
 
-        /// <summary>实心、外缘 10% 羽化的圆盘（预警填充、泥地面）。</summary>
+        /// <summary>晕开的一块地（预警填充、泥地面）：外沿落在判定圈的带子下面。</summary>
         internal static Material DiscMaterial()
         {
             return BossRushFxMaterials.Get(BossRushFxBlend.Alpha, DiscTexture());
@@ -292,154 +301,13 @@ namespace BossRush
         private static Texture2D DiscTexture()
         {
             if (discTexture != null) return discTexture;
-            const int size = 64;
-            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false, false);
-            texture.name = "SkyIslandFx_SoftDisc";
-            texture.wrapMode = TextureWrapMode.Clamp;
-            texture.filterMode = FilterMode.Bilinear;
-            texture.hideFlags = HideFlags.HideAndDontSave;
-            Color32[] pixels = new Color32[size * size];
-            float half = size * 0.5f;
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = (x + 0.5f - half) / half;
-                    float dy = (y + 0.5f - half) / half;
-                    float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    // 0.9 以内实心，外缘 10% 羽化到 0：填满时边缘正好落在判定圈的带子下面。
-                    float alpha = 1f - BossRushUI.SmoothStep((r - 0.9f) / 0.1f);
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha) * 255f));
-                }
-            }
-            texture.SetPixels32(pixels);
-            texture.Apply(false, false);
-            discTexture = texture;
+            discTexture = SkyIslandBrushTextures.Wash();
             return discTexture;
         }
 
         // ====================================================================
-        // 共享发射器（世界空间，挪过去再 Emit；已发出的粒子不跟着动）
+        // 热浪（匠首过热）
         // ====================================================================
-
-        private static void EmitDust(Transform root, Vector3 at, float radius, int count, float sizeScale)
-        {
-            ParticleSystem ps = Dust(root);
-            if (ps == null || count <= 0) return;
-            ParticleSystem.ShapeModule shape = ps.shape;
-            shape.radius = Mathf.Max(0.05f, radius);
-            ParticleSystem.MainModule main = ps.main;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.5f * sizeScale, 1.1f * sizeScale);
-            ps.transform.position = at + Vector3.up * ImpactLift;
-            EmitNow(ps, Mathf.Min(count, 48));
-        }
-
-        private static ParticleSystem Dust(Transform root)
-        {
-            if (dust != null) return dust;
-            Material material = BossRushFxMaterials.Get(BossRushFxBlend.Alpha);
-            if (material == null) return null;
-            dust = NewEmitter(root, "SkyIslandImpactDust", material, DustCap);
-            ParticleSystem.MainModule main = dust.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.8f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1f, 2.5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.5f, 1.1f);
-            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = DustColor;
-            ParticleSystem.ShapeModule shape = dust.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            // Circle 默认在发射器局部 XY 平面（竖着）：转 90° 放平到地面上，出生方向随之变成水平向外。
-            shape.rotation = new Vector3(90f, 0f, 0f);
-            shape.radiusThickness = 0f;
-            ParticleSystem.VelocityOverLifetimeModule rise = dust.velocityOverLifetime;
-            rise.enabled = true;
-            rise.space = ParticleSystemSimulationSpace.World;
-            rise.x = new ParticleSystem.MinMaxCurve(0f, 0f);
-            rise.y = new ParticleSystem.MinMaxCurve(0.25f, 0.6f);
-            rise.z = new ParticleSystem.MinMaxCurve(0f, 0f);
-            SetFade(dust, DustColor, DustColor, 0.35f, 0.15f);
-            SetGrow(dust, 0.6f, 1.4f);
-            return dust;
-        }
-
-        private static ParticleSystem Chips(Transform root)
-        {
-            if (chips != null) return chips;
-            Material material = BossRushFxMaterials.Get(BossRushFxBlend.Alpha);
-            if (material == null) return null;
-            chips = NewEmitter(root, "SkyIslandImpactChips", material, ChipCap);
-            ParticleSystem.MainModule main = chips.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.45f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 3f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.18f);
-            main.gravityModifier = 1.5f;
-            ParticleSystem.ShapeModule shape = chips.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Cone;
-            shape.angle = 35f;
-            shape.radius = 0.15f;
-            // 锥形默认朝 +Z：转到朝上。
-            shape.rotation = new Vector3(-90f, 0f, 0f);
-            SetFade(chips, Color.white, Color.white, 1f, 0.05f);
-            SetGrow(chips, 1f, 0.5f);
-            return chips;
-        }
-
-        private static ParticleSystem SparkEmitter(Transform root)
-        {
-            if (sparks != null) return sparks;
-            Material material = BossRushFxMaterials.Get(BossRushFxBlend.Additive);
-            if (material == null) return null;
-            sparks = NewEmitter(root, "SkyIslandImpactSparks", material, SparkCap);
-            ParticleSystem.MainModule main = sparks.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.4f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
-            main.gravityModifier = 1f;
-            ParticleSystem.ShapeModule shape = sparks.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.08f;
-            ParticleSystemRenderer renderer = sparks.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Stretch;
-            renderer.lengthScale = 1.5f;
-            renderer.velocityScale = 0.05f;
-            SetFade(sparks, Color.white, Color.white, 1f, 0.02f);
-            SetGrow(sparks, 1f, 0.3f);
-            return sparks;
-        }
-
-        /// <summary>
-        /// 发一把：发射器保持「在播、但不自己发」（发射模块关着、循环），Emit 出来的粒子一定被模拟。
-        /// 地图根被停用再启用后发射器会停在非播放态，这里补一次 Play。
-        /// </summary>
-        private static void EmitNow(ParticleSystem ps, int count)
-        {
-            if (!ps.isPlaying) ps.Play();
-            ps.Emit(count);
-        }
-
-        private static ParticleSystem NewEmitter(Transform root, string name, Material material, int cap)
-        {
-            GameObject go = new GameObject(name);
-            if (root != null) go.transform.SetParent(root, false);
-            ParticleSystem ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            ParticleSystem.MainModule main = ps.main;
-            main.playOnAwake = false;
-            main.loop = true;
-            main.maxParticles = cap;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            ParticleSystem.EmissionModule emission = ps.emission;
-            emission.enabled = false;
-            ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            return ps;
-        }
 
         /// <summary>寿命内的颜色与透明度：<paramref name="rampIn"/> 之前从 0 淡入到峰值，之后淡出到 0。</summary>
         private static void SetFade(ParticleSystem ps, Color start, Color end, float peak, float rampIn)
@@ -466,7 +334,7 @@ namespace BossRush
         /// </summary>
         internal static ParticleSystem CreateHeatShimmer(Transform parent)
         {
-            Material material = BossRushFxMaterials.Get(BossRushFxBlend.Additive);
+            Material material = BestiaryFxAtlas.MaterialOf(BestiaryFxTex.MistWisp, BossRushFxBlend.Additive, BossRushFxKit.GainSoft);
             if (material == null || parent == null) return null;
             GameObject go = new GameObject("HeatShimmer");
             go.transform.SetParent(parent, false);
@@ -480,7 +348,7 @@ namespace BossRush
             main.maxParticles = 40;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.85f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 2.6f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.startColor = new Color(1f, 0.72f, 0.42f, 1f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
@@ -549,13 +417,10 @@ namespace BossRush
             return ps;
         }
 
-        /// <summary>由 SkyIslandBossForge.ResetStaticCaches（SkyIslandRuntimeModule.OnDestroy）调用：收掉共享发射器与程序化贴图。</summary>
+        /// <summary>由 SkyIslandBossForge.ResetStaticCaches（SkyIslandRuntimeModule.OnDestroy）调用：收掉共享颗粒、闪光、音效、特效小包与程序化贴图。</summary>
         internal static void ResetStaticCaches()
         {
-            if (dust != null) UnityEngine.Object.Destroy(dust.gameObject);
-            if (chips != null) UnityEngine.Object.Destroy(chips.gameObject);
-            if (sparks != null) UnityEngine.Object.Destroy(sparks.gameObject);
-            dust = chips = sparks = null;
+            SkyIslandGrain.ResetStaticCaches();
             for (int i = 0; i < flashes.Count; i++) if (flashes[i] != null) UnityEngine.Object.Destroy(flashes[i].gameObject);
             flashes.Clear();
             SkyIslandBossSfx.ResetStaticCaches();
@@ -830,11 +695,13 @@ namespace BossRush
         }
     }
 
-    /// <summary>冲步 / 换位留下的风痕：贴地一道从起点到落点的带子，0.22 s 内从 0.7 m 收窄到 0、淡出后自毁。</summary>
+    /// <summary>冲步 / 换位留下的风痕：贴地一笔飞白，落点那头是墨头、起点那头拖成细丝，0.3 s 内收窄淡出后自毁。</summary>
     internal sealed class SkyIslandStreakFade : MonoBehaviour
     {
-        private const float Seconds = 0.22f;
-        private const float StartWidth = 0.7f;
+        private const float Seconds = 0.3f;
+        private const float StartWidth = 0.75f;
+        /// <summary>笔触只占飞白贴图高度的约五分之一：带宽按它放大，看见的那一笔才是标称宽度。</summary>
+        private const float BandPerStroke = 4.6f;
 
         private LineRenderer line;
         private Color tint;
@@ -842,7 +709,7 @@ namespace BossRush
 
         internal static void Spawn(Transform root, Vector3 from, Vector3 to, Color tint)
         {
-            Material material = SkyIslandImpactFx.SoftLineMaterial(false);
+            Material material = BestiaryFxAtlas.MaterialOf(BestiaryFxTex.BrushDryStroke, BossRushFxBlend.Alpha, BossRushFxKit.GainBright);
             if (material == null) return;
             Vector3 flat = to - from;
             flat.y = 0f;
@@ -854,7 +721,7 @@ namespace BossRush
             LineRenderer line = go.AddComponent<LineRenderer>();
             line.useWorldSpace = true;
             line.positionCount = 2;
-            line.numCapVertices = 4;
+            line.numCapVertices = 0;
             line.alignment = LineAlignment.TransformZ;
             line.textureMode = LineTextureMode.Stretch;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -862,13 +729,13 @@ namespace BossRush
             line.sortingOrder = SkyIslandGroundRing.SortingOrder;
             line.sharedMaterial = material;
             Vector3 lift = Vector3.up * SkyIslandGroundRing.GroundLift;
-            line.SetPosition(0, from + lift);
-            line.SetPosition(1, to + lift);
-            // 起点细、落点粗：看得出往哪边冲。
-            line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.35f), new Keyframe(1f, 1f));
+            // 贴图左端是墨头：第 0 点放在落点，看得出往哪边冲
+            line.SetPosition(0, to + lift + flat.normalized * 0.35f);
+            line.SetPosition(1, from + lift);
             SkyIslandStreakFade fade = go.AddComponent<SkyIslandStreakFade>();
             fade.line = line;
-            fade.tint = tint;
+            // 风带起来的尘色里掺着招式的颜色：晴天看得清，夜里也不刺眼
+            fade.tint = Color.Lerp(tint, SkyIslandGrain.Lit(new Color(0.42f, 0.38f, 0.32f, 1f), 1f), 0.35f);
             fade.Apply(0f);
         }
 
@@ -885,12 +752,11 @@ namespace BossRush
 
         private void Apply(float k)
         {
-            float eased = BossRushUI.EaseOut(k);
-            line.widthMultiplier = Mathf.Lerp(StartWidth, 0f, eased);
-            Color head = new Color(tint.r, tint.g, tint.b, 0.8f * (1f - eased));
-            Color tail = new Color(tint.r, tint.g, tint.b, 0.25f * (1f - eased));
-            line.startColor = tail;
-            line.endColor = head;
+            float fade = 1f - BossRushUI.SmoothStep(k);
+            line.widthMultiplier = BandPerStroke * StartWidth * Mathf.Lerp(0.35f, 1f, fade);
+            // 细尾先散，墨头最后走
+            line.startColor = new Color(tint.r, tint.g, tint.b, 0.85f * fade);
+            line.endColor = new Color(tint.r, tint.g, tint.b, 0.55f * fade * fade);
         }
     }
 

@@ -30,7 +30,7 @@ method += 'private System.Collections.IEnumerator DriveEntryPrewarm() {\n' + ses
 extracted=OUT/'SessionReturn.cs'
 extracted.write_text('using System; using System.Collections; using UnityEngine; using UnityEngine.SceneManagement; namespace BossRush { internal sealed partial class SkyIslandSession {\n'+method+'\n}}', encoding='utf-8')
 (OUT/'session-return-source.json').write_text(json.dumps({'source':'SkyIsland/SkyIslandSession.cs','method_sha256':hashlib.sha256(method.encode('utf-8')).hexdigest()},indent=2),encoding='utf-8')
-sources = [ROOT/'SkyIsland'/name for name in ('SkyIslandSession.cs','SkyIslandSessionEntry.cs','SkyIslandSessionTick.cs','SkyIslandRaidLease.cs')]
+sources = [ROOT/'SkyIsland'/name for name in ('SkyIslandSession.cs','SkyIslandSessionEntry.cs','SkyIslandSessionTick.cs','SkyIslandRaidLease.cs')] + [ROOT/'Utilities/RaidScenes/ModRaidLease.cs']
 (OUT/'production-sha256.json').write_text(json.dumps({str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},indent=2),encoding='utf-8')
 code, log = run_project_fixture(
     HERE / "Regression.csproj", OUT, ROOT,

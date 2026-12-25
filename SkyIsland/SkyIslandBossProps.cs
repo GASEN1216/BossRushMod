@@ -71,8 +71,8 @@ namespace BossRush
     /// <summary>头目 / 岛主招式共用的场上小件与动作。全部是可失败的表现层：出错只记警告，不影响这场战斗能不能打完。</summary>
     internal static class SkyIslandBossProps
     {
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        private static readonly int TintColorId = Shader.PropertyToID("_TintColor");
+        private static readonly int GhostMap = Shader.PropertyToID("_BaseMap"), GhostTint = Shader.PropertyToID("_Tint"),
+            GhostFoot = Shader.PropertyToID("_Foot"), GhostBorn = Shader.PropertyToID("_Born");
         /// <summary>倒影最多烤这么多块渲染器（角色本体 + 挂点上的装备模型），挡住异常模型把一帧烤爆。</summary>
         private const int DecoyPartLimit = 32;
 
@@ -152,7 +152,8 @@ namespace BossRush
         /// <summary>
         /// 倒影：把 <paramref name="source"/> 此刻的样子烤成静态网格挂在一个接收体下面（会吸准星、能打碎），**已激活**。
         /// 蒙皮网格用 BakeMesh 快照当前姿势（带缩放），不带骨骼、动画与脚本；挂点上的普通网格（装备模型）共享原网格。
-        /// 复用共享 Alpha 特效材质并保留原贴图，用 MaterialPropertyBlock 调色；烤出的 Mesh 记进 <paramref name="baked"/>，由调用方在倒影销毁时 Destroy。
+        /// 材质是观感包的倒影（水光从脚到头浮上来、边缘亮一圈、看不穿到自己身体里），保留原贴图，用 MaterialPropertyBlock 给色调与落脚高度；
+        /// 烤出的 Mesh 记进 <paramref name="baked"/>，由调用方在倒影销毁时 Destroy。
         /// </summary>
         internal static GameObject CreateDecoy(Transform root, CharacterMainControl source, float health, Color tint, List<Mesh> baked)
         {
@@ -161,7 +162,12 @@ namespace BossRush
             if (go == null) return null;
             try
             {
+                Material ghost = new SkyIslandKit(root).Paint("ghost");
                 MaterialPropertyBlock block = new MaterialPropertyBlock();
+                block.SetVector(GhostTint, tint);
+                block.SetFloat(GhostFoot, source.transform.position.y);
+                // 与着色器读的时钟同一个（SkyIslandSurface 每帧写进 _SkyWind.w 的 Time.time）
+                block.SetFloat(GhostBorn, Time.time);
                 int parts = 0;
                 SkinnedMeshRenderer[] skins = source.characterModel.GetComponentsInChildren<SkinnedMeshRenderer>(false);
                 for (int i = 0; i < skins.Length && parts < DecoyPartLimit; i++)
@@ -171,7 +177,7 @@ namespace BossRush
                     Mesh mesh = new Mesh();
                     skin.BakeMesh(mesh, true);
                     if (baked != null) baked.Add(mesh);
-                    AddDecoyPart(go.transform, skin.transform, mesh, skin.sharedMaterials, false, tint, block);
+                    AddDecoyPart(go.transform, skin.transform, mesh, skin.sharedMaterials, false, ghost, block);
                     parts++;
                 }
                 MeshRenderer[] meshes = source.characterModel.GetComponentsInChildren<MeshRenderer>(false);
@@ -180,7 +186,7 @@ namespace BossRush
                     MeshRenderer renderer = meshes[i];
                     MeshFilter filter = renderer == null ? null : renderer.GetComponent<MeshFilter>();
                     if (renderer == null || !renderer.enabled || filter == null || filter.sharedMesh == null) continue;
-                    AddDecoyPart(go.transform, renderer.transform, filter.sharedMesh, renderer.sharedMaterials, true, tint, block);
+                    AddDecoyPart(go.transform, renderer.transform, filter.sharedMesh, renderer.sharedMaterials, true, ghost, block);
                     parts++;
                 }
                 if (parts == 0) throw new InvalidOperationException("角色模型上没有可烤的渲染器");
@@ -195,7 +201,7 @@ namespace BossRush
             }
         }
 
-        private static void AddDecoyPart(Transform parent, Transform from, Mesh mesh, Material[] materials, bool copyScale, Color tint,
+        private static void AddDecoyPart(Transform parent, Transform from, Mesh mesh, Material[] materials, bool copyScale, Material ghost,
             MaterialPropertyBlock block)
         {
             GameObject part = new GameObject("DecoyPart");
@@ -206,31 +212,27 @@ namespace BossRush
             if (copyScale) part.transform.localScale = from.lossyScale;
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer renderer = part.AddComponent<MeshRenderer>();
-            // 本体的 SodaCharacter 是不透明材质，单改颜色 alpha 不会变透明。
-            // 倒影按原贴图取共享 Alpha 材质，不改本体材质、不逐次 new Material。
-            Material[] ghostMaterials = new Material[materials != null && materials.Length > 0 ? materials.Length : 1];
-            for (int i = 0; i < ghostMaterials.Length; i++)
+            // 本体的 SodaCharacter 是不透明材质，单改颜色 alpha 不会变透明：整件换成倒影材质，一个子网格一份。
+            // 角色材质尾上那一份描边（CharacterShowBack）不带过来，否则最后一块会画两遍、比别处浓。
+            int slots = Mathf.Max(1, mesh.subMeshCount);
+            Material[] ghostMaterials = new Material[slots];
+            for (int i = 0; i < slots; i++) ghostMaterials[i] = ghost;
+            renderer.sharedMaterials = ghostMaterials;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            for (int i = 0; i < slots; i++)
             {
                 Material original = materials != null && i < materials.Length ? materials[i] : null;
-                Texture texture = Texture2D.whiteTexture;
+                Texture texture = null;
                 // CharacterShowBack 等轮廓材质没有贴图属性；访问 mainTexture 会由 Unity 直接报错。
                 if (original != null)
                 {
                     if (original.HasProperty("_BaseMap")) texture = original.GetTexture("_BaseMap");
                     else if (original.HasProperty("_MainTex")) texture = original.GetTexture("_MainTex");
                 }
-                ghostMaterials[i] = BossRushFxMaterials.Get(BossRushFxBlend.Alpha, texture != null ? texture : Texture2D.whiteTexture);
-                if (ghostMaterials[i] == null) throw new InvalidOperationException("倒影透明材质不可用");
+                block.SetTexture(GhostMap, texture != null ? texture : Texture2D.whiteTexture);
+                renderer.SetPropertyBlock(block, i);
             }
-            renderer.sharedMaterials = ghostMaterials;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            block.Clear();
-            Material first = ghostMaterials[0];
-            if (first.HasProperty(BaseColorId)) block.SetColor(BaseColorId, tint);
-            // Legacy Alpha Blended 片元乘 2：按共享特效工厂口径写半值，不能把倒影洗成白块。
-            if (first.HasProperty(TintColorId)) block.SetVector(TintColorId, new Vector4(tint.r, tint.g, tint.b, tint.a) * 0.5f);
-            renderer.SetPropertyBlock(block);
         }
 
         /// <summary>销毁倒影与它烤出来的网格。</summary>

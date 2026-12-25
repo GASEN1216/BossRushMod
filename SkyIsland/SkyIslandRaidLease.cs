@@ -15,8 +15,10 @@ namespace BossRush
     internal sealed class SkyIslandRaidLease
     {
         internal const string BundleRelativePath = "Assets/arenas/sky_island_raid";
-        private AssetBundle bundle;
-        private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed;
+        /// <summary>岛面、房屋、草木、水、云海都在这一包里（SkyIslandSurface）。缺了它场景进得去、岛装不出来，人被送回基地，入场费已经收了。</summary>
+        internal const string SurfaceRelativePath = "Assets/SkyIsland/skyisland_surface";
+        private AssetBundle bundle, surface;
+        private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed, evacuationSettled;
         private TimeOfDayConfig timeOfDay;
         private SkyIslandRaidRecovery recovery;
         private float retryAt;
@@ -64,13 +66,45 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 场景包是否已随 Mod 部署。入口在挂交互之前先问一次：缺包时不挂船点选项、不立招牌、不发公告，
-        /// 免得玩家点进去才在 Prepare 里撞见 FileNotFound。
+        /// 场景包和观感包是否都已随 Mod 部署、都下载完整。入口在挂交互之前先问一次：缺包时不挂船点选项、不立招牌、不发公告，
+        /// 免得玩家点进去才在 Prepare 里撞见 FileNotFound，或者付了入场费才被送回来。
         /// </summary>
         internal static bool IsBundleDeployed()
         {
-            try { return File.Exists(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath)); }
-            catch (Exception) { return false; }
+            return MissingBundle() == null;
+        }
+
+        /// <summary>缺的、或者没下完整的是哪一个包；两个都好就是 null。</summary>
+        internal static string MissingBundle()
+        {
+            try
+            {
+                string root = ModBehaviour.GetModPath();
+                if (!IsWhole(Path.Combine(root, BundleRelativePath))) return BundleRelativePath;
+                return IsWhole(Path.Combine(root, SurfaceRelativePath)) ? null : SurfaceRelativePath;
+            }
+            catch (Exception) { return BundleRelativePath; }
+        }
+
+        /// <summary>
+        /// 文件在，长度也和包头里写的一样。下载断在半路时文件照样在，Unity 只读开头的目录也照样打得开，
+        /// 要到读完条、装岛的时候才报错，入场费已经收了。只读开头几十个字节。
+        /// </summary>
+        private static bool IsWhole(string path)
+        {
+            if (!File.Exists(path)) return false;
+            using (FileStream file = File.OpenRead(path))
+            {
+                var head = new byte[64];
+                int read = file.Read(head, 0, head.Length);
+                // 包头：签名、4 字节格式号、两段引擎版本，三段文字都以 0 收尾；接着 8 字节总长，高位在前。
+                int at = "UnityFS".Length + 1 + 4;
+                for (int ends = 0; ends < 2 && at < read; at++) if (head[at] == 0) ends++;
+                if (at + 8 > read) return false;
+                long total = 0;
+                for (int i = 0; i < 8; i++) total = total << 8 | head[at + i];
+                return total == file.Length;
+            }
         }
 
         internal void Prepare(string modDirectory, TimeOfDayConfig template)
@@ -101,6 +135,11 @@ namespace BossRush
             string[] scenes = bundle.GetAllScenePaths();
             if (scenes.Length != 1 || !string.Equals(scenes[0], SkyIslandSceneReferenceBridge.ScenePath, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("天空岛独立场景包版本与程序不匹配");
+            // 观感包也趁人还在基地打开，装岛时 SkyIslandSurface 接着用这一份。它打不开，岛就装不出来：
+            // 在这儿报错人还没走，出发地图照「没走成」把入场费退回去；等读完条再报，钱就不退了。
+            surface = ResourceBundleLoader.FindLoaded(SkyIslandSurface.BundleFile)
+                ?? ResourceBundleLoader.LoadFromFile(Path.Combine(modDirectory, SurfaceRelativePath));
+            if (surface == null) throw new InvalidOperationException("天空岛观感包无法读取");
             if (!subscribed)
             {
                 SceneManager.sceneLoaded += OnSceneLoaded;
@@ -211,14 +250,20 @@ namespace BossRush
                 // 官方自己也会在 LoadScene 内部再 notify 一次（notifyEvacuation: true），
                 // 这个「两次」是原版既有行为，订阅方本来就要容忍，这里如实照搬。
                 SceneReference curtain = null;
+                // 官方加载器出错会自动重试。通知和结算页一趟只走一次：重来的话玩家要多点一次「继续」，官方后台也多记一次撤离。
+                bool settle = evacuated && !evacuationSettled;
                 if (evacuated)
                 {
                     try
                     {
-                        if (LevelManager.Instance != null)
-                            LevelManager.Instance.NotifyEvacuated(
-                                new EvacuationInfo(MultiSceneCore.ActiveSubSceneID, Vector3.zero));
-                        await ClosureView.ShowAndReturnTask(1f);
+                        if (settle)
+                        {
+                            evacuationSettled = true;
+                            if (LevelManager.Instance != null)
+                                LevelManager.Instance.NotifyEvacuated(
+                                    new EvacuationInfo(MultiSceneCore.ActiveSubSceneID, Vector3.zero));
+                            await ClosureView.ShowAndReturnTask(1f);
+                        }
                         curtain = GameplayDataSettings.SceneManagement.EvacuateScreenScene;
                     }
                     catch (Exception e)
@@ -230,7 +275,7 @@ namespace BossRush
                 }
                 SkyIslandSceneReferenceBridge.BeginLoadVisuals(this, GameplayDataSettings.SceneManagement.BaseScene, returnFailed);
                 await SceneLoader.Instance.LoadScene(GameplayDataSettings.SceneManagement.BaseScene,
-                    curtain, clickToConinue: false, notifyEvacuation: evacuated, saveToFile: true);
+                    curtain, clickToConinue: false, notifyEvacuation: settle, saveToFile: true);
                 returnFailed = false;
                 baseReturned = true;
             }
@@ -339,6 +384,9 @@ namespace BossRush
             SkyIslandExplosionObstaclePatch.Disarm();
             if (bundle != null) bundle.Unload(true);
             bundle = null;
+            // 装过岛的话 SkyIslandSurface 已经卸过了，这里只管没装成的那几条路。
+            if (surface != null) surface.Unload(true);
+            surface = null;
             // 天气副本是 DontDestroyOnLoad 的，不会随任何场景卸载消失，必须自己收；
             // Unity 的 != null 对已销毁对象为 false，重复释放天然幂等。
             if (timeOfDay != null) UnityEngine.Object.Destroy(timeOfDay.gameObject);

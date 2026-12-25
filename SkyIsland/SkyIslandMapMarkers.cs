@@ -39,6 +39,11 @@ namespace BossRush
         private int appliedExits = -1;
         private SystemLanguage appliedLanguage;
         private Transform contactAnchor, appliedContact;
+        /// <summary>走过的岛在地图上的名字：和进岛时报的同一张名表。没走过的还是灰影，不提前写。</summary>
+        private static readonly string[] Islands = { "A", "B", "C", "D", "E", "F", "G", "H", "S1", "S2", "S3", "S4" };
+        private readonly List<GameObject> names = new List<GameObject>();
+        private int namedMask = -1;
+        private SystemLanguage namedLanguage;
         private GameObject followPoint;
         private float nextFollowCheck;
         private bool disposed;
@@ -63,6 +68,7 @@ namespace BossRush
             int exits = (bell != null ? 1 : 0) | (wind != null ? 2 : 0) | (star != null ? 4 : 0);
             // 标签是按当前语言注入的覆盖文本（见 Add）：换了语言也整体重建一次，地图上的字才跟着换。
             SystemLanguage language = LocalizationManager.CurrentLanguage;
+            if (data.visitedRegions != namedMask || language != namedLanguage) NameIslands(data.visitedRegions, language);
             // 清掉一伙航标守卫只改清场表、不改旗标：地图圈要跟着从这伙人挪到下一伙 / 灯本身，所以清场数也算变化。
             int cleared = data.clearedEncounters == null ? 0 : data.clearedEncounters.Length;
             // 要找的居民刚刷出来、或者这一趟不在了：圈要在居民与兜底装置之间换一次。
@@ -105,6 +111,27 @@ namespace BossRush
                     "Star lamp lit: an extraction ring has opened on the Fallen Star Workshop plaza; step into the green ring to extract."), false);
             if ((opened & 1) != 0)
                 notify(L10n.T("两端航标都亮了：归航钟庭的撤离点开了", "Both beacons lit: the Bell Court extraction is open"), false);
+        }
+
+        /// <summary>
+        /// 把走过的岛的名字写在岛中央：目标圈、任务和信里都按名字说地方，地图上却一个名字也没有，得挨个走过去认。
+        /// 只有字，没有图标和圈；字色比出口、目标淡一档，挤在一起时由共用的避让换边。
+        /// </summary>
+        private void NameIslands(int visited, SystemLanguage language)
+        {
+            namedMask = visited;
+            namedLanguage = language;
+            Remove(names);
+            foreach (string island in Islands)
+            {
+                if ((visited & SkyIslandStoryService.RegionBit(island)) == 0) continue;
+                Transform at = root.Find("Region_" + island);
+                // 码头中央挤着撤离点和怪件发件台两块字，岛名写到右边空着的那半边
+                Vector3 aside = island == "A" ? new Vector3(28.5f, 0f, 24.5f) : Vector3.zero;
+                GameObject point = at == null ? null : Pin("SkyIslandMapName_" + island, "BossRush_SkyIslandMapName_" + island, at.position + aside,
+                    "<color=#F2E9D2C8>" + SkyIslandSession.RegionLabel(island) + "</color>", Color.white, 1.15f, 0f, null, true);
+                if (point != null) names.Add(point);
+            }
         }
 
         /// <summary>
@@ -284,37 +311,49 @@ namespace BossRush
         private GameObject Add(Transform anchor, string label, Color color, float areaRadius, Sprite icon)
         {
             if (anchor == null) return null;
+            GameObject go = Pin("SkyIslandMapPoint_" + anchor.name, "BossRush_SkyIslandMap_" + spawned.Count, anchor.position, label, color,
+                areaRadius > 0f ? 1f : 1.4f, areaRadius, icon, false);
+            if (go != null) spawned.Add(go);
+            return go;
+        }
+
+        private GameObject Pin(string name, string key, Vector3 at, string label, Color color, float scale, float areaRadius, Sprite icon, bool nameOnly)
+        {
             try
             {
-                var go = new GameObject("SkyIslandMapPoint_" + anchor.name);
+                var go = new GameObject(name);
                 go.transform.SetParent(root, false);
-                go.transform.position = anchor.position;
+                go.transform.position = at;
                 SimplePointOfInterest poi = go.AddComponent<SimplePointOfInterest>();
                 poi.Color = color;
-                poi.ScaleFactor = areaRadius > 0f ? 1f : 1.4f;
+                poi.ScaleFactor = scale;
                 poi.IsArea = areaRadius > 0f;
                 poi.AreaRadius = areaRadius;
+                poi.HideIcon = nameOnly;
                 // 官方 SimplePointOfInterest.DisplayName 把 displayName 当本地化键去查（ToPlainText），查不到就显示「*键*」：
                 // 直接传成品文字，地图上天空岛的标签全带星号（2026-09-15 第五轮截图）。按标记注册一条覆盖文本，再把键交给它。
-                string key = "BossRush_SkyIslandMap_" + spawned.Count;
                 LocalizationHelper.InjectLocalization(key, label);
                 poi.Setup(icon, key);
-                spawned.Add(go);
                 return go;
             }
             catch (Exception e)
             {
                 // 纯表现层：标不上地图也绝不能拦住旅程本身。
-                Debug.LogWarning("[SkyIsland] 地图标记创建失败 " + anchor.name + "：" + e.Message);
+                Debug.LogWarning("[SkyIsland] 地图标记创建失败 " + name + "：" + e.Message);
                 return null;
             }
         }
 
+        private static void Remove(List<GameObject> points)
+        {
+            for (int i = 0; i < points.Count; i++)
+                if (points[i] != null) UnityEngine.Object.Destroy(points[i]);
+            points.Clear();
+        }
+
         private void Clear()
         {
-            for (int i = 0; i < spawned.Count; i++)
-                if (spawned[i] != null) UnityEngine.Object.Destroy(spawned[i]);
-            spawned.Clear();
+            Remove(spawned);
             followPoint = null;
         }
 
@@ -323,6 +362,7 @@ namespace BossRush
             if (disposed) return;
             disposed = true;
             Clear();
+            Remove(names);
         }
     }
 }

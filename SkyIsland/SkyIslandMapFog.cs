@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Duckov.MiniMaps;
+using Duckov.MiniMaps.UI;
 using UnityEngine;
 
 namespace BossRush
@@ -22,12 +23,17 @@ namespace BossRush
     {
         internal const string SpritePrefix = "sky_island_minimap_";
 
+        /// <summary>换图前的样子：离岛先换回去，再卸观感包。</summary>
+        private struct Before { internal MiniMapSettings.MapEntry Entry; internal Sprite Sprite; internal float Size; }
+        private readonly List<Before> repainted = new List<Before>();
+
         private readonly Dictionary<string, MiniMapSettings.MapEntry> layers =
             new Dictionary<string, MiniMapSettings.MapEntry>(StringComparer.Ordinal);
         /// <summary>官方 `MiniMapSettings.Instance` 是私有 setter 的静态属性，只在 Awake 里「为空才赋值」。</summary>
         private static readonly MethodInfo InstanceSetter = InstanceSetterOrNull();
 
         private MiniMapSettings settings;
+        private MiniMapView spread;
         private bool bound, disposed, centerWarned;
         private int appliedMask = -1;
         private float nextCenterCheck;
@@ -63,6 +69,28 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 换上按现场俯拍重画的地图（2026-12-24）：同名换图，路、屋、树、水池都和走到的一样。
+        /// 新图四周多留一圈崖边的淡墨，世界边长照图上的每米像素反推；中心与分区偏移不动，标记不会移位。
+        /// 缺一张就抛错：新旧两种画法拼在一张图上比全用旧图更糟。底图只走 maps 首条，`combinedSprite` 必须留空——
+        /// 官方一见到它就把全部分区图层藏掉。
+        /// </summary>
+        internal void Repaint(Dictionary<string, Sprite> charts)
+        {
+            if (disposed || !Bind() || repainted.Count > 0) return;
+            foreach (MiniMapSettings.MapEntry entry in settings.maps)
+            {
+                if (entry == null || entry.sprite == null) continue;
+                Sprite chart;
+                if (!charts.TryGetValue(entry.sprite.name, out chart) || !chart)
+                    throw new InvalidOperationException("天空岛观感包里没有地图 " + entry.sprite.name);
+                repainted.Add(new Before { Entry = entry, Sprite = entry.sprite, Size = entry.imageWorldSize });
+                entry.sprite = chart;
+                entry.imageWorldSize = chart.rect.width / chart.pixelsPerUnit;
+            }
+            if (repainted.Count != charts.Count) throw new InvalidOperationException("天空岛地图换了 " + repainted.Count + " 张，观感包里有 " + charts.Count + " 张");
+        }
+
+        /// <summary>
         /// 让官方地图的换算原点等于底图的烘焙中心。会话每帧推进里调用，自己按 0.5 秒节流，一次只比一个引用和 13 个向量。
         ///
         /// 官方地图上的区域圈、撤离点、玩家自己的标记与右键标点，都按 `MiniMapCenter.GetCenter` 换算：
@@ -79,6 +107,7 @@ namespace BossRush
         {
             if (disposed || settings == null || settings.maps == null || Time.unscaledTime < nextCenterCheck) return;
             nextCenterCheck = Time.unscaledTime + 0.5f;
+            SpreadLabels();
             try
             {
                 Vector3 center = settings.combinedCenter;
@@ -104,6 +133,18 @@ namespace BossRush
                 centerWarned = true;
                 Debug.LogWarning("[SkyIslandMap] 地图原点校准失败（标记可能偏移）：" + e.Message);
             }
+        }
+
+        /// <summary>
+        /// 官方把名字一律写在图标正下方：码头一带的撤离点、发件台、路牌挨得近，名字压成一团。
+        /// 用潮闸镇那套避让，给名字换到不压别人的一边；只挪名字那一行，图标与点选不动。一张图只挂一次。
+        /// </summary>
+        private void SpreadLabels()
+        {
+            MiniMapView view = MiniMapView.Instance;
+            if (view == null || view == spread) return;
+            spread = view;
+            TidegateMapLabels.Attach(view.GetComponentInChildren<MiniMapDisplay>(true));
         }
 
         private static MethodInfo InstanceSetterOrNull()
@@ -159,8 +200,17 @@ namespace BossRush
         {
             if (disposed) return;
             disposed = true;
-            // `MiniMapSettings` 随天空岛场景一起销毁，不需要还原 hide；
-            // 这里只放开引用，避免会话结束后还抓着场景对象。
+            if (spread != null) TidegateMapLabels.Detach();
+            spread = null;
+            // `MiniMapSettings` 随天空岛场景一起销毁，不需要还原 hide。
+            // 图要换回去：观感包随后就卸，场景晚一步才走，中间不能留着指向已卸贴图的条目。
+            foreach (Before before in repainted)
+            {
+                before.Entry.sprite = before.Sprite;
+                before.Entry.imageWorldSize = before.Size;
+            }
+            repainted.Clear();
+            // 放开引用，避免会话结束后还抓着场景对象。
             layers.Clear();
             settings = null;
             bound = false;

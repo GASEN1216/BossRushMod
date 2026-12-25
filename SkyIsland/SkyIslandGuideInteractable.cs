@@ -15,7 +15,7 @@ namespace BossRush
 
         internal static void Attach(GameObject root, SkyIslandSession owner)
         {
-            SkyIslandPropPalette palette = null;
+            SkyIslandKit kit = null;
             foreach (Transform marker in root.GetComponentsInChildren<Transform>(true))
             {
                 if (marker.name != "Search_A_02" && marker.name != "Search_B_02") continue;
@@ -28,8 +28,8 @@ namespace BossRush
                     marker, "SkyIsland_TravelGuide", GuideOffset(root.transform, marker), value => value.session = owner);
                 if (guide == null) continue;
                 // 航路图架：以前这里只有一个 0.65 m 的触发球，地上什么都没有（2026-10-17 交互点可见性盘点）。
-                if (palette == null) palette = new SkyIslandPropPalette(root.transform);
-                SkyIslandPointProps.ChartStand(guide.gameObject, marker.name, palette);
+                if (kit == null) kit = new SkyIslandKit(root.transform);
+                SkyIslandPointProps.ChartStand(guide.gameObject, kit);
                 SphereCollider trigger = guide.GetComponent<SphereCollider>();
                 trigger.isTrigger = true;
                 trigger.center = Vector3.up * 0.8f;

@@ -27,128 +27,79 @@ namespace BossRush
         internal SkyIslandGates(GameObject root, ArenaPrototypeNavigation navigation, SkyIslandContentData content, int wallLayer)
         {
             this.navigation = navigation; this.content = content;
-            Material wood = FindWood(root);
-            if (wood == null) throw new InvalidOperationException("天空岛进度门缺少作者木材质");
+            var kit = new SkyIslandKit(root.transform);
             // 布局 v2（2026-09-10）：门在受控端往桥内 8m 的桥中心线上、横跨整个桥面；坐标由 layout.json 离线算出，
             // 32 种开闭组合与门体横跨桥宽由 tests/SkyIslandGateNavigationPropertyTest.py 逐个验证。
             // 三条回程捷径的门放在风铃集（B）一侧桥头：中继平台上的搜刮点只能从远端岛走过去，
             // 不会变成出生点旁不设防的高档箱；从风铃集出发也不用白走一整座锁着的桥。
-            Add(root, wood, wallLayer, "K1", new Vector3(-33f, 5.754f, -34.5f), 180, 7);
-            Add(root, wood, wallLayer, "K2", new Vector3(21.276f, 5.825f, -34.512f), -172.231f, 7);
-            Add(root, wood, wallLayer, "K3", new Vector3(-6f, 6.66f, -34.5f), 0, 7);
-            Add(root, wood, wallLayer, "BellCourt", new Vector3(5f, 19.333f, 140.5f), 0, 9);
-            Add(root, wood, wallLayer, "ZhelingPass", new Vector3(190f, 16.606f, 3f), 0, 8);
+            Add(root, kit, wallLayer, "K1", new Vector3(-33f, 5.754f, -34.5f), 180, 7);
+            Add(root, kit, wallLayer, "K2", new Vector3(21.276f, 5.825f, -34.512f), -172.231f, 7);
+            Add(root, kit, wallLayer, "K3", new Vector3(-6f, 6.66f, -34.5f), 0, 7);
+            Add(root, kit, wallLayer, "BellCourt", new Vector3(5f, 19.333f, 140.5f), 0, 9);
+            Add(root, kit, wallLayer, "ZhelingPass", new Vector3(190f, 16.606f, 3f), 0, 8);
             // 桥口向岛内退 5~8m、沿岸侧移 8~10m，木桩落在入口岛的导航面上；落点由几何回归逐个验证。
-            AddSign(root, wood, wallLayer, "K1", new Vector3(-100f, 16, 42f));
-            AddSign(root, wood, wallLayer, "K1", new Vector3(-25f, 5, -47.5f));
-            AddSign(root, wood, wallLayer, "K2", new Vector3(122.5f, 21, 63f));
-            AddSign(root, wood, wallLayer, "K2", new Vector3(29f, 5, -47.5f));
-            AddSign(root, wood, wallLayer, "K3", new Vector3(2f, 5, -47.5f));
-            AddSign(root, wood, wallLayer, "K3", new Vector3(-14f, 18, 32.5f));
-            AddSign(root, wood, wallLayer, "BellCourt", new Vector3(13f, 18, 127.5f));
-            AddSign(root, wood, wallLayer, "BellCourt", new Vector3(-3f, 26, 177.5f));
-            AddSign(root, wood, wallLayer, "ZhelingPass", new Vector3(198f, 15, -10f));
-            AddSign(root, wood, wallLayer, "ZhelingPass", new Vector3(182f, 21, 27.5f));
+            AddSign(root, kit, wallLayer, "K1", new Vector3(-100f, 16, 42f));
+            AddSign(root, kit, wallLayer, "K1", new Vector3(-25f, 5, -47.5f));
+            AddSign(root, kit, wallLayer, "K2", new Vector3(122.5f, 21, 63f));
+            AddSign(root, kit, wallLayer, "K2", new Vector3(29f, 5, -47.5f));
+            AddSign(root, kit, wallLayer, "K3", new Vector3(2f, 5, -47.5f));
+            AddSign(root, kit, wallLayer, "K3", new Vector3(-14f, 18, 32.5f));
+            AddSign(root, kit, wallLayer, "BellCourt", new Vector3(13f, 18, 127.5f));
+            AddSign(root, kit, wallLayer, "BellCourt", new Vector3(-3f, 26, 177.5f));
+            AddSign(root, kit, wallLayer, "ZhelingPass", new Vector3(198f, 15, -10f));
+            AddSign(root, kit, wallLayer, "ZhelingPass", new Vector3(182f, 21, 27.5f));
             // 三处只有触发盒的装置各立一块小木牌（2026-10-17）：地图圈罩得住它们，走进圈里却要贴到跟前才出交互提示。
             // 牌在见闻点背向相机一侧 2–2.2 m、触发盒外，无碰撞体不挡交互；落点由运行时摆放表与场景净空审计复核。
-            AddPointSign(root, wood, wallLayer, "Search_B", new Vector3(-12f, 5, -102f));
-            AddPointSign(root, wood, wallLayer, "Search_E", new Vector3(-17.2f, 18, 60f));
-            AddPointSign(root, wood, wallLayer, "Search_H", new Vector3(-26.1f, 26, 206.9f));
+            AddPointSign(root, kit, wallLayer, "Search_B", new Vector3(-12f, 5, -102f));
+            AddPointSign(root, kit, wallLayer, "Search_E", new Vector3(-17.2f, 18, 60f));
+            AddPointSign(root, kit, wallLayer, "Search_H", new Vector3(-26.1f, 26, 206.9f));
             // 其余 17 处见闻点同一口径（2026-10-17 交互点可见性盘点，docs/reports/reviews/2026-10-17-天空岛交互点可见性盘点.md）：
             // 落点离线求解——先试相机反方向 2.2 m，挡了再按 10° 摆开、2.0–3.0 m 外扩；木桩不压路缘、不穿实体，
             // 牌心 1 m 圈不罩硬物，不进任何触发盒，离自家见闻点最近（SkyIslandInteractionCompetitionPropertyTest / SkyIslandPointPropsPropertyTest）。
-            AddPointSign(root, wood, wallLayer, "Search_A_02", new Vector3(30.1f, 0, -188.9f));
-            AddPointSign(root, wood, wallLayer, "Search_B_02", new Vector3(30.9f, 5, -66.9f));
-            AddPointSign(root, wood, wallLayer, "Search_C", new Vector3(-196.9f, 10, -98.9f));
-            AddPointSign(root, wood, wallLayer, "Search_C_02", new Vector3(-134.1f, 10, -48.1f));
-            AddPointSign(root, wood, wallLayer, "Search_D_02", new Vector3(-146.7f, 16, 107.4f));
-            AddPointSign(root, wood, wallLayer, "Search_E_02", new Vector3(45.9f, 18, 111.9f));
-            AddPointSign(root, wood, wallLayer, "Search_F", new Vector3(205f, 15, -42.4f));
-            AddPointSign(root, wood, wallLayer, "Search_F_02", new Vector3(143.2f, 15, -41.6f));
-            AddPointSign(root, wood, wallLayer, "Search_G", new Vector3(143.1f, 21, 56.1f));
-            AddPointSign(root, wood, wallLayer, "Search_G_02", new Vector3(205.9f, 21, 106.9f));
-            AddPointSign(root, wood, wallLayer, "Search_H_02", new Vector3(35.9f, 26, 256.9f));
-            AddPointSign(root, wood, wallLayer, "Search_S1", new Vector3(-309.1f, 7, -113.1f));
-            AddPointSign(root, wood, wallLayer, "Search_S2", new Vector3(-295.6f, 13, 92.9f));
-            AddPointSign(root, wood, wallLayer, "Search_S3", new Vector3(288.4f, 10, -73.2f));
-            AddPointSign(root, wood, wallLayer, "Search_S4", new Vector3(283f, 26, 68.2f));
+            AddPointSign(root, kit, wallLayer, "Search_A_02", new Vector3(30.1f, 0, -188.9f));
+            AddPointSign(root, kit, wallLayer, "Search_B_02", new Vector3(30.9f, 5, -66.9f));
+            AddPointSign(root, kit, wallLayer, "Search_C", new Vector3(-196.9f, 10, -98.9f));
+            AddPointSign(root, kit, wallLayer, "Search_C_02", new Vector3(-134.1f, 10, -48.1f));
+            AddPointSign(root, kit, wallLayer, "Search_D_02", new Vector3(-146.7f, 16, 107.4f));
+            AddPointSign(root, kit, wallLayer, "Search_E_02", new Vector3(45.9f, 18, 111.9f));
+            AddPointSign(root, kit, wallLayer, "Search_F", new Vector3(205f, 15, -42.4f));
+            AddPointSign(root, kit, wallLayer, "Search_F_02", new Vector3(143.2f, 15, -41.6f));
+            AddPointSign(root, kit, wallLayer, "Search_G", new Vector3(143.1f, 21, 56.1f));
+            AddPointSign(root, kit, wallLayer, "Search_G_02", new Vector3(205.9f, 21, 106.9f));
+            AddPointSign(root, kit, wallLayer, "Search_H_02", new Vector3(35.9f, 26, 256.9f));
+            AddPointSign(root, kit, wallLayer, "Search_S1", new Vector3(-309.1f, 7, -113.1f));
+            AddPointSign(root, kit, wallLayer, "Search_S2", new Vector3(-295.6f, 13, 92.9f));
+            AddPointSign(root, kit, wallLayer, "Search_S3", new Vector3(288.4f, 10, -73.2f));
+            AddPointSign(root, kit, wallLayer, "Search_S4", new Vector3(283f, 26, 68.2f));
             // 码头整备与风标两处站在铺装广场中间，3 m 内放不下两根木桩：只立一根桩的窄牌。
             // 码头那块贴着货仓外的空地 1.4 m；风标那块在广场东北沿 3.7 m，正对 9.6 m 外的大风标（场景里最近的可见件）。
-            AddPointPost(root, wood, wallLayer, "Search_A", new Vector3(-29.5f, 0, -238.7f));
-            AddPointPost(root, wood, wallLayer, "Search_D", new Vector3(-188.7f, 16, 58.5f));
+            AddPointPost(root, kit, wallLayer, "Search_A", new Vector3(-29.5f, 0, -238.7f));
+            AddPointPost(root, kit, wallLayer, "Search_D", new Vector3(-188.7f, 16, 58.5f));
         }
-        private void Add(GameObject world, Material material, int layer, string id, Vector3 position, float yaw, float width)
+        private void Add(GameObject world, SkyIslandKit kit, int layer, string id, Vector3 position, float yaw, float width)
         {
             GameObject root = new GameObject("StoryGate_" + id);
             root.transform.SetParent(world.transform, false); root.transform.localPosition = position;
             root.transform.localRotation = Quaternion.Euler(0, yaw, 0); root.layer = layer;
             BoxCollider blocker = root.AddComponent<BoxCollider>();
             blocker.center = Vector3.up * 3; blocker.size = new Vector3(width + 3, 8, 1.8f);
-            // 木梁和竖栏均复用场景材质；整幅 collider 保证玩家无法挤过视觉间隙。
-            for (int i = 0; i < 2; i++) Beam(root, material, layer, new Vector3(0, 1 + i * 2, 0), new Vector3(width + 1, 0.4f, 0.5f));
-            for (int i = 0; i <= 8; i++) Beam(root, material, layer, new Vector3((i / 8f - 0.5f) * width, 2.1f, 0), new Vector3(0.35f, 4.2f, 0.45f));
+            // 削尖的原木栅、两道横木一道斜撑：按桥宽 7 / 8 / 9 米各一件；整幅 collider 保证玩家无法挤过视觉间隙。
+            kit.Take("gate_" + Mathf.RoundToInt(width), root.transform, Vector3.zero, root.transform.rotation, layer);
             gates.Add(new Gate { Id = id, Root = root, Blocker = blocker });
         }
-        /// <summary>作者场景里第一张名字带 wood 的材质（Sky_Wood 一类，作者着色器 BossRush/SkyIsland/Environment）。找不到返回 null。</summary>
-        internal static Material FindWood(GameObject root)
-        {
-            if (root == null) return null;
-            foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>(true))
-                if (renderer.sharedMaterial != null && renderer.sharedMaterial.name.IndexOf("wood", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return renderer.sharedMaterial;
-            return null;
-        }
-
-        /// <summary>木纹大约每多少米重复一次（UE-24）。</summary>
-        private const float WoodTileMeters = 1.2f;
-
-        /// <summary>
-        /// 一根木料：立方体 + 作者木材质，无碰撞体。立方体每个面的 UV 都是 0–1，7.5 m 长的牌面会把一张木纹拉成糊掉的色带（UE-24），
-        /// 所以按尺寸给这一根单独写贴图平铺：<c>_BaseMap_ST</c>（作者着色器声明在 UnityPerMaterial 里、贴图是 Repeat）约每 1.2 m 重复一次，
-        /// 偏移按位置错开，相邻的木料纹理不一样。只写这一个渲染器的属性块，共享材质不动。
-        /// </summary>
-        private static void Beam(GameObject parent, Material material, int layer, Vector3 position, Vector3 scale)
-        {
-            GameObject beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            beam.name = "GateTimber"; beam.layer = layer; beam.transform.SetParent(parent.transform, false);
-            beam.transform.localPosition = position; beam.transform.localScale = scale;
-            Collider collider = beam.GetComponent<Collider>();
-            collider.enabled = false;
-            UnityEngine.Object.Destroy(collider);
-            MeshRenderer renderer = beam.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            if (material != null && material.HasProperty("_BaseMap_ST"))
-            {
-                var block = new MaterialPropertyBlock();
-                renderer.GetPropertyBlock(block);
-                float offset = Mathf.Repeat(position.x * 0.37f + position.y * 0.61f, 1f);
-                block.SetVector("_BaseMap_ST", new Vector4(Mathf.Max(0.25f, Mathf.Max(scale.x, scale.z) / WoodTileMeters),
-                    Mathf.Max(0.25f, scale.y / WoodTileMeters), offset, 0f));
-                renderer.SetPropertyBlock(block);
-            }
-        }
-
         /// <summary>
         /// 纪念物脚下的一根木桩 + 一块小木牌（UE-08）：纪念物原来只是空地上悬一行字加一盏光，看不出「那里有个东西」。
-        /// 复用桥口木牌同一张作者木材质与同一个 Beam 构件，无碰撞体、不挡交互触发，挂在纪念物下面随它一起重建 / 销毁。
-        /// 木材质找不到就什么都不建（纯装饰，fail-open）。
+        /// 无碰撞体、不挡交互触发，挂在纪念物下面随它一起重建 / 销毁。
         /// </summary>
-        internal static void AddMemorialPost(GameObject memorial, Material wood)
+        internal static void AddMemorialPost(GameObject memorial, SkyIslandKit kit)
         {
-            if (memorial == null || wood == null) return;
-            GameObject post = new GameObject("MemorialPost");
-            post.transform.SetParent(memorial.transform, false);
-            int layer = 0;
-            Beam(post, wood, layer, new Vector3(0f, 0.6f, 0f), new Vector3(0.14f, 1.2f, 0.14f));
-            GameObject board = new GameObject("MemorialBoard");
-            board.transform.SetParent(post.transform, false);
-            board.transform.localPosition = new Vector3(0f, 1.15f, -0.09f);
-            // 牌面朝向固定俯视相机（口径同桥口木牌），近处读得到它是一块牌子。
-            Camera camera = GameCamera.Instance == null ? null : GameCamera.Instance.renderCamera;
-            if (camera != null) board.transform.rotation = Quaternion.Euler(0f, camera.transform.eulerAngles.y, 0f);
-            Beam(board, wood, layer, Vector3.zero, new Vector3(0.9f, 0.46f, 0.07f));
+            if (memorial == null || kit == null) return;
+            Quaternion facing = SkyIslandKit.Facing();
+            GameObject post = kit.Take("memorial_post", memorial.transform, Vector3.zero, facing);
+            kit.Take("memorial_board", post.transform, new Vector3(0f, 1.15f, -0.09f), facing);
         }
-        private void AddSign(GameObject world, Material wood, int layer, string id, Vector3 position)
+
+        private void AddSign(GameObject world, SkyIslandKit kit, int layer, string id, Vector3 position)
         {
             Gate gate = gates.Find(candidate => candidate.Id == id);
             if (gate == null) throw new InvalidOperationException("桥口木牌缺少对应剧情门 " + id);
@@ -157,16 +108,17 @@ namespace BossRush
             // 独立于开门时隐藏的 gate.Root，开放以后仍保留方向与通行提示。
             sign.transform.SetParent(world.transform, false);
             sign.transform.localPosition = position;
+            // 两根桩按镜头朝向排开、站在牌背后。原来沿世界 X 排，牌面却朝镜头斜着，右边那根从牌面右下角穿出来，正好压住最后一行字。
+            sign.transform.localRotation = Quaternion.Euler(0f, SignYaw, 0f);
             sign.layer = layer;
-            Beam(sign, wood, layer, new Vector3(-2.4f, 1.45f, 0), new Vector3(.22f, 2.9f, .22f));
-            Beam(sign, wood, layer, new Vector3(2.4f, 1.45f, 0), new Vector3(.22f, 2.9f, .22f));
+            kit.Take("bridge_posts", sign.transform, Vector3.zero, sign.transform.rotation, layer);
             GameObject board = new GameObject("BridgeNoticeBoard");
             board.transform.SetParent(sign.transform, false);
             board.transform.localPosition = Vector3.up * 3;
             Camera camera = GameCamera.Instance == null ? null : GameCamera.Instance.renderCamera;
             // 与固定俯视游戏相机同向，木板与文字一起倾斜，近桥时可直接阅读。
             if (camera != null) board.transform.rotation = camera.transform.rotation;
-            Beam(board, wood, layer, Vector3.zero, new Vector3(7.5f, 2.8f, .28f));
+            kit.Take("bridge_board", board.transform, Vector3.zero, board.transform.rotation, layer);
             GameObject label = new GameObject("BridgeNoticeText");
             label.transform.SetParent(board.transform, false);
             label.transform.localPosition = new Vector3(0, 0, -.16f);
@@ -189,52 +141,51 @@ namespace BossRush
             gate.Labels.Add(text);
         }
 
-        /// <summary>小木牌的木桩按官方默认相机朝向（<c>CameraArm.globalYaw</c>）排开，与朝相机的牌面平行；离线摆放表按同一朝向复算木桩落点。</summary>
-        private const float PointSignYaw = -30f;
+        /// <summary>牌子的木桩按官方默认相机朝向（<c>CameraArm.globalYaw</c>）排开，与朝相机的牌面平行；离线摆放表按同一朝向复算木桩落点。</summary>
+        private const float SignYaw = -30f;
 
         /// <summary>
         /// 见闻点装置旁的小木牌（20 处 Search_* 原来只有触发盒，场景里看不见；先补 B / E / H，同日补齐其余 17 处）：两根木桩 + 一块朝相机的木牌 + 地名。
         /// 字与交互提示同词（<see cref="SkyIslandPointText.Name"/>，「 · 」处换行）。构件同桥口木牌，无碰撞体、不在交互层，
         /// 不抢交互；随 <see cref="signs"/> 回收。
         /// </summary>
-        private void AddPointSign(GameObject world, Material wood, int layer, string key, Vector3 position)
+        private void AddPointSign(GameObject world, SkyIslandKit kit, int layer, string key, Vector3 position)
         {
             GameObject sign = new GameObject("PointNotice_" + key);
             signs.Add(sign);
             sign.transform.SetParent(world.transform, false);
             sign.transform.localPosition = position;
-            sign.transform.localRotation = Quaternion.Euler(0f, PointSignYaw, 0f);
+            sign.transform.localRotation = Quaternion.Euler(0f, SignYaw, 0f);
             sign.layer = layer;
-            Beam(sign, wood, layer, new Vector3(-0.9f, 1f, 0), new Vector3(.14f, 2f, .14f));
-            Beam(sign, wood, layer, new Vector3(0.9f, 1f, 0), new Vector3(.14f, 2f, .14f));
-            AddPointBoard(sign, wood, layer, key, 2.1f, new Vector2(2.8f, 1.1f));
+            kit.Take("point_posts", sign.transform, Vector3.zero, sign.transform.rotation, layer);
+            AddPointBoard(sign, kit, layer, key, 2.1f, new Vector2(2.8f, 1.1f), "point_board");
         }
 
         /// <summary>
         /// 单桩窄牌：铺装广场中间的见闻点（码头整备、风标）3 m 内放不下两根木桩，只立一根桩。
         /// 字、换语言、回收与 <see cref="AddPointSign"/> 相同；离线摆放表按一根桩（`#P`）记。
         /// </summary>
-        private void AddPointPost(GameObject world, Material wood, int layer, string key, Vector3 position)
+        private void AddPointPost(GameObject world, SkyIslandKit kit, int layer, string key, Vector3 position)
         {
             GameObject sign = new GameObject("PointNotice_" + key);
             signs.Add(sign);
             sign.transform.SetParent(world.transform, false);
             sign.transform.localPosition = position;
-            sign.transform.localRotation = Quaternion.Euler(0f, PointSignYaw, 0f);
+            sign.transform.localRotation = Quaternion.Euler(0f, SignYaw, 0f);
             sign.layer = layer;
-            Beam(sign, wood, layer, new Vector3(0f, 1f, 0), new Vector3(.14f, 2f, .14f));
-            AddPointBoard(sign, wood, layer, key, 2.0f, new Vector2(1.9f, 0.95f));
+            kit.Take("narrow_post", sign.transform, Vector3.zero, sign.transform.rotation, layer);
+            AddPointBoard(sign, kit, layer, key, 2.0f, new Vector2(1.9f, 0.95f), "narrow_board");
         }
 
         /// <summary>见闻点木牌的牌面与地名：牌面朝固定俯视相机，字取 <see cref="PointNotice"/>，随语言在 <see cref="WriteLabels"/> 里重写。</summary>
-        private void AddPointBoard(GameObject sign, Material wood, int layer, string key, float height, Vector2 size)
+        private void AddPointBoard(GameObject sign, SkyIslandKit kit, int layer, string key, float height, Vector2 size, string model)
         {
             GameObject board = new GameObject("PointNoticeBoard");
             board.transform.SetParent(sign.transform, false);
             board.transform.localPosition = Vector3.up * height;
             Camera camera = GameCamera.Instance == null ? null : GameCamera.Instance.renderCamera;
             if (camera != null) board.transform.rotation = camera.transform.rotation;
-            Beam(board, wood, layer, Vector3.zero, new Vector3(size.x, size.y, .1f));
+            kit.Take(model, board.transform, Vector3.zero, board.transform.rotation, layer);
             GameObject label = new GameObject("PointNoticeText");
             label.transform.SetParent(board.transform, false);
             label.transform.localPosition = new Vector3(0, 0, -.07f);

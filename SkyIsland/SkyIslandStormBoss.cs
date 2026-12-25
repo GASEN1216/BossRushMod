@@ -58,6 +58,8 @@ namespace BossRush
         private GameObject warningObject, ringObject;
         /// <summary>这一档预警灯（随蓄力升亮、结束时淡出）。</summary>
         private Light warningLight;
+        /// <summary>收拢风眼的那阵风（只在蓄力时有）。</summary>
+        private SkyIslandStormEye gather;
         /// <summary>预警灯的峰值强度与圈的出现 / 波间过渡时长（纯表现）。</summary>
         private const float WarningPeak = 4f;
         private const float RingAppearSeconds = 0.18f;
@@ -199,6 +201,10 @@ namespace BossRush
                 yield break;
             }
 
+            // 收风：圈外的尘雾打着旋往里卷，贴地的弧越转越紧。只是样子，建不出来照常打。
+            try { gather = SkyIslandStormEye.Begin(boss.transform.parent, eyeOrigin, RadiusForWave(0), PulseTelegraph, RingTint); }
+            catch (Exception e) { Debug.LogWarning("[SkyIslandBoss] 收风表现失败：" + e.Message); }
+
             // 预警阶段：地面圈按 wave0 的实际半径画出来，并随倒计时加粗、提亮。
             // 只靠一盏点光源读不出「这一圈到底多大」，而三波 38 伤害站在中心必死。
             // 预警灯随蓄力从 0 亮到 4、照亮范围就是第一波半径（VB-23：旧灯恒 4.5、照 14 m，亮区本身在误导范围）。
@@ -211,6 +217,7 @@ namespace BossRush
                 if (warningLight != null) warningLight.intensity = WarningPeak * charge;
                 yield return null;
             }
+            LetGather();
             // 预警结束：灯 0.2 s 淡出后自毁，不再一帧熄灭。
             if (warningLight != null) SkyIslandLightFade.FadeTo(warningLight, 0f, 0.2f, true);
             else if (warning != null) Destroy(warning);
@@ -257,6 +264,13 @@ namespace BossRush
                 yield return null;
             }
             if (line != null) SetRing(line, to, 1f);
+        }
+
+        /// <summary>风眼合上了：卷进来的弧和尘雾自己散掉。</summary>
+        private void LetGather()
+        {
+            if (gather != null) gather.Let();
+            gather = null;
         }
 
         private bool Aborted()
@@ -351,6 +365,7 @@ namespace BossRush
         {
             if (finished) return;
             finished = true;
+            LetGather();
             // 官方死亡帧先停用 Boss 物体（控制器挂在它身上），预警 / 脉冲协程随之中止、走不到自己的收尾：
             // 挂在地图根上的圈与预警灯由这里淡出回收，否则 Boss 死了地上还亮着一圈（发版审查 B-03）。
             if (warningLight != null) SkyIslandLightFade.FadeTo(warningLight, 0f, 0.2f, true);
@@ -381,6 +396,8 @@ namespace BossRush
         {
             if (subscribed && health != null) health.OnDeadEvent.RemoveListener(OnDead);
             subscribed = false;
+            if (gather != null) Destroy(gather.gameObject);
+            gather = null;
             // 两种战斗的圈与光都挂在地图根上：协程随组件停下时需要由 owner 主动回收。
             if (warningObject != null) Destroy(warningObject);
             if (ringObject != null) Destroy(ringObject);

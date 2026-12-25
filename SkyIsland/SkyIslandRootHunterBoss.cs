@@ -34,9 +34,9 @@ namespace BossRush
         /// <summary>绊住时脚下那一小圈的半径：只炸被绊的人，够不着绊索两头的根桩。</summary>
         private const float TripBlastRadius = 0.9f;
         private const float StakeCoreHeight = 0.6f;
-        private const float StakeTopHeight = 1.3f;
-        private const float StakeWidth = 0.22f;
         private const float SnareLineHeight = 0.35f;
+        /// <summary>还松着的绊索垂下来多少：一眼看得出它没绷紧。</summary>
+        private const float SnareSlackDrop = 0.24f;
         private const float SnareSlackWidth = 0.05f;
         private const float SnareTautWidth = 0.1f;
         /// <summary>立桩落点找不到地面时隔这么久再试。</summary>
@@ -57,6 +57,8 @@ namespace BossRush
         private readonly List<Vector3> hollows = new List<Vector3>();
         private readonly List<GameObject> hollowMarks = new List<GameObject>();
         private readonly List<LineRenderer> ambushRings = new List<LineRenderer>();
+        /// <summary>观感包的小件架：第一次立桩才取。</summary>
+        private SkyIslandKit kit;
         private GameObject stakeA, stakeB;
         private LineRenderer snareLine;
         private Vector3 snareFrom, snareTo;
@@ -271,6 +273,7 @@ namespace BossRush
                 if (!snareTaut)
                 {
                     snareTaut = true;
+                    SkyIslandBossRigs.Bow(snareLine, snareFrom + Vector3.up * SnareLineHeight, snareTo + Vector3.up * SnareLineHeight, 0f);
                     snareLine.widthMultiplier = SnareTautWidth;
                     snareLine.startColor = SnareTautTint;
                     snareLine.endColor = SnareTautTint;
@@ -316,8 +319,7 @@ namespace BossRush
             try
             {
                 snareLine = SkyIslandBossForge.StraightLine(context.Root, "SkyIslandRootSnare", SnareSlackWidth, SnareSlackTint);
-                snareLine.SetPosition(0, groundA + Vector3.up * SnareLineHeight);
-                snareLine.SetPosition(1, groundB + Vector3.up * SnareLineHeight);
+                SkyIslandBossRigs.Bow(snareLine, groundA + Vector3.up * SnareLineHeight, groundB + Vector3.up * SnareLineHeight, -SnareSlackDrop);
             }
             catch (Exception e)
             {
@@ -342,10 +344,9 @@ namespace BossRush
             try
             {
                 // 桩身挂在桩自己身上：官方 HealthSimpleBase 打空后停用根物体，桩身跟着一起消失；
-                // 砍倒的那一下由 TickSnare 在原位补碎裂（VB-24）。桩身底宽顶窄、顶端淡出。
-                LineRenderer column = SkyIslandBossForge.ColumnLine(go.transform, "Column", StakeWidth, StakeTint);
-                column.SetPosition(0, ground + Vector3.up * 0.05f);
-                column.SetPosition(1, ground + Vector3.up * StakeTopHeight);
+                // 砍倒的那一下由 TickSnare 在原位补碎裂（VB-24）。
+                if (kit == null) kit = new SkyIslandKit(context.Root);
+                SkyIslandBossRigs.Stake(go.transform, StakeCoreHeight, kit);
             }
             catch (Exception e)
             {
