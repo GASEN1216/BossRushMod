@@ -362,6 +362,10 @@ BossRushMod 的 Harmony 注入体系通过清晰的分组管理与精细化的�
 - 失配：找不到预期 IL 时原样返回并告警，不抛异常，不影响其它 Hurt 补丁。官方更新后先跑执行回归 `DeathBroadcastIsolation`（现装 DLL 上核对 IL 命中与真实 UnityEvent 行为）。
 - 守卫：`DeathBroadcastIsolationGuard`；`ModeGSpawnTransactionGuard` 按精确路径 / 类名登记该 Hurt 补丁。
 
+## 2026-12-23 迷雾贴图初始化（COMPAT）
+
+[FowClearPatch](file://Patches/Compatibility/FowClearPatch.cs) 只处理官方 FOW.FogOfWarWorld.InitFOWRT() 以 GL.Begin(4) 包住一次 GL.Clear 后立即调用 GL.End 的序列。没有绘制顶点，空绘制却要求已有材质。补丁以 Pop 消耗模式参数，以 Nop 保留末端标签，原有清屏、纹理创建和渲染目标还原均保留。遇到其他 IL 形态时跳过并记开发日志。隔离实机确认补丁命中，迷雾纹理透明度覆盖 0 至 255。
+
 ## 2026-09-07 启动自检报告快照（COMPAT）
 
 `HarmonyBindingSelfCheck` 保留本次启动的完成态、验证/总数/动态跳过数及失败原因，ResetStaticCaches 同步复位；`ValidateStartupSnapshot` 只读这些结果。F3 的 HARMONY_STARTUP_BINDINGS 将早于测试发生的静态绑定缺失带进同一份日志。既有逐类/逐方法身份验证和动态目标明确跳过的口径不变，不重新安装补丁，也不声称验证了所有动态反射或 Unity 行为。
