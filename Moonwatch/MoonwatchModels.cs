@@ -129,6 +129,9 @@ namespace BossRush
             BindVisuals(hat, actor);
         }
 
+        /// <summary>五件头目衣服做大了一圈（半宽 .46，鸭身半宽 .28），原样挂上像套着一只桶；左右、前后收到贴身，高度不动（2026-12-24 离线照鸭身网格核过）。</summary>
+        private static readonly Vector3 OutfitFit = new Vector3(.76f, 1f, .92f);
+
         internal static void Dress(CharacterMainControl actor, string marker)
         {
             var model = actor.characterModel;
@@ -143,16 +146,11 @@ namespace BossRush
                 case "wangshu": part = "mw_wangshu_outfit"; break;
                 default: return;
             }
-            if (!Copy(part, model.ArmorSocket, actor)) return;
+            var outfit = Copy(part, model.ArmorSocket, actor);
+            if (!outfit) return;
+            outfit.transform.localScale = OutfitFit;
             foreach (var agent in model.ArmorSocket.GetComponentsInChildren<ItemAgent>(true))
                 agent.gameObject.SetActive(false);
-            if (marker == "baitouweng" && model.CustomFace)
-            {
-                var face = model.CustomFace.ConvertToSaveData();
-                face.savedSetting = true;
-                face.headSetting.mainColor = Color.white;
-                model.SetFaceFromData(face);
-            }
             if (marker == "wangshu" && model.FaceMaskSocket)
                 Copy("mw_lunar_goggles", model.FaceMaskSocket, actor);
         }

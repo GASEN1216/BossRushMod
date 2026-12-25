@@ -57,8 +57,10 @@ namespace BossRush
         private System.Collections.IEnumerator DressGround()
         {
             finish = new MoonwatchSurface();
+            var step = finish.Prepare();
+            while (step.MoveNext()) yield return step.Current;
             skin = new MoonwatchSkin(root.transform, finish);
-            var step = skin.Dress();
+            step = skin.Dress();
             while (step.MoveNext()) yield return step.Current;
             step = finish.Dress(root.transform);
             while (step.MoveNext()) yield return step.Current;
@@ -75,7 +77,7 @@ namespace BossRush
 
         private void BindCountryside()
         {
-            greens = new MoonwatchGreens(root.transform);
+            greens = new MoonwatchGreens(root.transform, finish);
             blessedSeed = rng.Next();
             foreach (var entry in Crops)
             {
@@ -156,14 +158,26 @@ namespace BossRush
 
         private void Worship(string id)
         {
-            Item gift = Gift();
-            if (!gift) return;
-            TidegateInventory.Consume(gift);
+            int index = Array.IndexOf(Shrines, id);
+            if (index < 0 || !Fresh(id)) return;
+            int bit = 1 << index;
+            bool counts = Pending(ShrineErrand) && (Zones.Current.Shrines & bit) == 0;
+            TidegateInventory.Reservation offering;
+            if (!TidegateInventory.Reservation.TryCreate(Gift(), false, out offering)) return;
+            using (offering)
+            {
+                if (counts && !Zones.Change(d =>
+                {
+                    d.Shrines |= bit;
+                    if (MoonwatchStory.Count(d.Shrines) >= ShrinesWanted) d.Goals |= 1 << ShrineErrand;
+                })) return;
+                offering.Commit();
+            }
             visitedSites.Add(id);
             blessings += Blessed;
             sounds.Play("offering", player.transform);
-            if (CountShrine(id)) return;
-            Status(ShrineReaction(id), false);
+            if (counts) ShowShrineProgress();
+            else Status(ShrineReaction(id), false);
         }
 
         private static string ShrineReaction(string id)

@@ -72,7 +72,7 @@ namespace BossRush
                 return CalmMoonChatter[seed % CalmMoonChatter.Length];
             if ((beaten & StormEnvoyRules.AllBeaten) == StormEnvoyRules.AllBeaten)
                 return WindColumnChatter[seed % WindColumnChatter.Length];
-            if (TourLit != 0 && SkyIslandNight.IsNight(SkyIslandLighting.ClockHours()))
+            if (Zones != null && Zones.Completed(LampErrand) && SkyIslandNight.IsNight(SkyIslandLighting.ClockHours()))
                 return LampLitChatter[seed % LampLitChatter.Length];
             return null;
         }
@@ -117,22 +117,13 @@ namespace BossRush
             errands.Add(new TaskSite { Spot = point, Name = title, Active = () => IsReady && region == "main" && test() });
         }
 
-        /// <summary>供过的庙记一座；够三座就能回去交差。</summary>
-        private bool CountShrine(string id)
+        private void ShowShrineProgress()
         {
-            int bit = 1 << Array.IndexOf(Shrines, id);
-            if (!Pending(ShrineErrand) || bit <= 0 || (Zones.Current.Shrines & bit) != 0) return false;
-            if (!Zones.Change(d =>
-            {
-                d.Shrines |= bit;
-                if (MoonwatchStory.Count(d.Shrines) >= ShrinesWanted) d.Goals |= 1 << ShrineErrand;
-            })) return false;
             map?.Invalidate();
             int done = Mathf.Min(ShrinesWanted, MoonwatchStory.Count(Zones.Current.Shrines));
             Status(done == ShrinesWanted
                 ? L10n.T("三座都供上了。供台底下压着张旧红纸，写着「风调雨顺」。", "That makes three. Under the ledge lies an old slip of red paper asking for kind weather.")
                 : string.Format(L10n.T("香灰落了一截。（{0}/{1}）", "A length of ash drops from the incense. ({0}/{1})"), done, ShrinesWanted), false);
-            return true;
         }
 
         private void LightTour(int bit, Transform spot)
@@ -177,28 +168,33 @@ namespace BossRush
             if (near == null || near != talker) { talker = near; listened = 0f; }
             if (near == null || (listened += dt) < EarSeconds) return;
             listened = 0f;
-            quietUntil = elapsed + EarRest;
-            overheard.Add(near);
             Gossip line = null;
+            int heard = 0;
             if (Pending(GossipErrand))
             {
-                int heard = MoonwatchStory.Count(Zones.Current.Gossip), bit = 1 << heard;
-                if (heard < GossipWanted && Zones.Change(d =>
+                heard = MoonwatchStory.Count(Zones.Current.Gossip);
+                if (heard < GossipWanted)
                 {
-                    d.Gossip |= bit;
-                    if (MoonwatchStory.Count(d.Gossip) >= GossipWanted) d.Goals |= 1 << GossipErrand;
-                }))
-                {
+                    int bit = 1 << heard;
+                    if (!Zones.Change(d =>
+                    {
+                        d.Gossip |= bit;
+                        if (MoonwatchStory.Count(d.Gossip) >= GossipWanted) d.Goals |= 1 << GossipErrand;
+                    })) return;
                     line = Secrets[heard];
-                    quietUntil = elapsed + 6f;
-                    map?.Invalidate();
-                    Status(string.Format(L10n.T("记下一段。（{0}/{1}）", "One more to remember. ({0}/{1})"), heard + 1, GossipWanted), false);
                 }
             }
+            overheard.Add(near);
             bool secret = line != null;
+            quietUntil = elapsed + (secret ? 6f : EarRest);
             if (line == null && UnityEngine.Random.value < 0.35f) line = PickAmbientChatter(chatterNext);
             if (line == null) line = Chatter[chatterNext++ % Chatter.Length];
-            else if (!secret) chatterNext++;
+            else if (secret)
+            {
+                map?.Invalidate();
+                Status(string.Format(L10n.T("记下一段。（{0}/{1}）", "One more to remember. ({0}/{1})"), heard + 1, GossipWanted), false);
+            }
+            else chatterNext++;
             Shout(near, L10n.T(line.Zh, line.En));
             if (line.ReplyZh == null) return;
             reply = L10n.T(line.ReplyZh, line.ReplyEn);

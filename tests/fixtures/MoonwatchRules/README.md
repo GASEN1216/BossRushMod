@@ -4,10 +4,11 @@
 
 在仓库根运行 `python tools/run_runtime_regressions.py --filter MoonwatchRules`。
 
-有私有导出时，在 PowerShell 里指定 v0.5.2 白模目录。夹具同时读取上一级的阶段 5.3 `navigation.json`。
+有私有导出时，在 PowerShell 里指定现行出击包所用的那份导出 `5.10-art-tour/export`（夹具同时读取它上一级的 `navigation.json`），箱位表另给一个变量。`ArtSource/Moonwatch/export` 是早一版的底本，只供重放和认件对照，别拿它验收。
 
 ```powershell
-$env:BOSSRUSH_MOONWATCH_NEXT_EXPORT = (Resolve-Path 'ArtSource/Moonwatch/export').Path
+$env:BOSSRUSH_MOONWATCH_NEXT_EXPORT = (Resolve-Path 'ArtSource/Moonwatch/5.10-art-tour/export').Path
+$env:BOSSRUSH_MOONWATCH_MARKERS = (Resolve-Path 'ArtSource/Moonwatch/markers.json').Path
 python tools/run_runtime_regressions.py --filter MoonwatchRules
 ```
 

@@ -99,7 +99,11 @@ namespace BossRush
             if (boards.Count == 0 || states.Current("outer.teahouse") != (open ? "shut" : "open")) return;
             teaStarted = elapsed;
             openingTea = open;
-            foreach (string id in boards) states.StartMotion("outer.teahouse", id);
+            foreach (string id in boards)
+            {
+                states.StartMotion("outer.teahouse", id);
+                states.Blend(id, "open", "shut", open ? 1 : 0);     // 上回合到一半就停的门板还留在半道上，先摆回起手的样子
+            }
         }
 
         private bool InArena(Post boss)
@@ -134,7 +138,9 @@ namespace BossRush
             }
             for (int i = 0; i < boards.Count; i++)
             {
-                float step = Mathf.Clamp01((elapsed - teaStarted - .12f * i) / .45f);
+                float step = (elapsed - teaStarted - .12f * i) / .45f;
+                if (step < 0 || step > 1.5f) continue;                      // 还没轮到的、已经到位的不动
+                step = Mathf.SmoothStep(0, 1, step);
                 states.Blend(boards[i], "open", "shut", openingTea ? 1 - step : step);
             }
             if (elapsed - teaStarted < .45f + .12f * (boards.Count - 1)) return;
@@ -294,7 +300,7 @@ namespace BossRush
         private void TickChiefs()
         {
             TickBreakables();
-            TickTea();
+            if (teaStarted < 0) TickTea();
             if (strikes > 0 && elapsed >= gongDue)
             {
                 if (!gongActor.Alive) strikes = 0;
@@ -390,8 +396,18 @@ namespace BossRush
             if (elapsed < hazardAt) return;
             hazardAt = elapsed + 1;
             if (lampUntil > elapsed && (feet - burning).sqrMagnitude <= 9 ||
-                kilnOpen && Mathf.Abs(feet.x + 88) < 12 && Mathf.Abs(feet.z - 64) < 2 && Mathf.Abs(feet.y - 7.5f) < 2)
+                kilnOpen && InKiln(feet))
                 Impact(playerHealth, .06f, feet);
+        }
+
+        // 回转窑斜着躺。窑膛里的火和烫脚的范围都按窑身量，24 米长、4 米宽。
+        private static readonly Vector3 KilnHeart = new Vector3(-87.65f, 7.5f, 65.08f), KilnWay = new Vector3(.975f, 0, .222f);
+        private Transform kilnFire;
+
+        private static bool InKiln(Vector3 feet)
+        {
+            float x = feet.x - KilnHeart.x, z = feet.z - KilnHeart.z;
+            return Mathf.Abs(x * KilnWay.x + z * KilnWay.z) < 12 && Mathf.Abs(z * KilnWay.x - x * KilnWay.z) < 2 && Mathf.Abs(feet.y - KilnHeart.y) < 2;
         }
 
         private void NextPhase(Post p)
@@ -402,8 +418,13 @@ namespace BossRush
                     show?.Act(p.Actor, "captain", "pull_switch");
                     kilnOpen = true;
                     Shout(p, L10n.T("窑门开了——踩碎了这把灰，我看你怎么往外跑！", "The kiln's open — try running once your boots catch that hot ash!"));
-                    var kiln = root.transform.Find("Markers/POI/field-19");
-                    if (kiln) show?.Loop("baitouweng_kiln", 1, kiln);
+                    if (!kilnFire)
+                    {
+                        kilnFire = new GameObject("KilnFire").transform;
+                        kilnFire.SetParent(root.transform, false);
+                        kilnFire.SetPositionAndRotation(KilnHeart, Quaternion.LookRotation(KilnWay));
+                    }
+                    show?.Loop("baitouweng_kiln", 1, kilnFire);
                     p.AI.MoveToPos(new Vector3(-77, 7.5f, 64));
                     break;
                 case "taosuo":

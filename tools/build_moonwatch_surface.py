@@ -1,7 +1,7 @@
 """望月川表面质感：写出 ArtSource/Moonwatch/surface/out/ 下的平铺细节图、分区地坪图和近地高度图。
 
 2026-12-22 实拍，副图（导流洞、厂房三层、人防、档案库、测月站、输料廊道、摄影棚）的地板和墙是整块纯色，主图的楼内地面、
-坝顶路面也一样。着色器 v10（ArtSource/Moonwatch/surface/surface_edit.py）留了三个口子，这里画它们要的图：
+坝顶路面也一样。着色器（ArtSource/Moonwatch/surface/MoonwatchSurface.shader）留了三个口子，这里画它们要的图：
   surface.png        RGBA，6.4 m 一循环：R 颗粒、G 云斑、B 竖向雨痕、A 裂纹，四边可拼
   floor_<区>.png     每米 16 像素（主图 4 像素）：地坪颜色 ÷ 原地面颜色 ÷ 2，着色器乘回去；接缝、地砖、油渍、墙根和物件根上的暗边
   height_<区>.bin    0.25 m（主图 0.5 m）一格的地面高度，半精度浮点；墙里、物件底下填最近的地面
@@ -28,6 +28,15 @@ REGIONS = {"tunnel": (1296, 768, "#797768"), "G": (256, 304, "#a59e88"), "T": (2
            "air_raid": (720, 480, "#836451"), "archive": (560, 400, "#b8b7a7"), "observatory": (368, 288, "#7d8b8b"), "obs2": (368, 288, "#7d8b8b"),
            "obs3": (368, 288, "#7d8b8b"), "obs4": (368, 288, "#384444"), "conveyor": (800, 320, "#8b8276"), "soundstage": (480, 320, "#65483d")}
 MAIN = (2880, 2400)
+
+
+def opened(name, free):
+    """厂房下面两层的检修段每趟只开一台机组：三种开法走得到的地方合起来画，哪台开着脚下都不是一片死黑。"""
+    if name in ("T", "D"):
+        states = next(g for g in json.loads((SRC / "state_grid.json").read_text(encoding="utf-8"))["groups"] if g["id"] == "maint")["states"]
+        for state in states:
+            free.reshape(-1)[state["delta"].get(name, {}).get("release", [])] = True
+    return free
 
 
 def srgb(text):
@@ -87,7 +96,7 @@ class Canvas:
         self.X, self.Z = np.meshgrid(self.xs.astype("f4"), self.zs.astype("f4"))
         self.seed = seed * 131
         flag = np.fromfile(SRC / ("grid_%s_flag.u8" % name), "u1").reshape(h, w)
-        self.free = (flag & 1) == 0
+        self.free = opened(name, (flag & 1) == 0)
         for x0, z0, x1, z1 in {"archive": [(15.6, 13.6, 50.4, 35.4)], "soundstage": [(11.6, 5, 48.4, 36)],
                                "tunnel": [(72, 56, 84, 69), (122, 13, 135, 23)]}.get(name, ()):          # 货架、布景板、台车每局换位置，不烤死暗影
             self.free[int(z0 * 8):int(z1 * 8), int(x0 * 8):int(x1 * 8)] = True
@@ -373,9 +382,9 @@ def _hall(c, plan):
                 ring(c, x, z, r + .5)
         damp(c, np.exp(-trench / 1.1) * .55 + c.noise(55, 2) * .4, .65)
     else:
-        c.image[:] = cement(c, "#77776b", "#54554b", np.abs((c.Z + 1.2) % 2.4 - 1.2))
-        damp(c, c.noise(56, 3) * .8 + .15, .8)
-        c.shade([.78, .88, .76], np.exp(-c.wall / .4) * .6)
+        c.image[:] = cement(c, "#8b8a7c", "#6d6e62", np.abs((c.Z + 1.2) % 2.4 - 1.2))
+        damp(c, c.noise(56, 3) * .8 + .1, .62)
+        c.shade([.84, .92, .80], np.exp(-c.wall / .4) * .5)
     oil(c, 57, 14 if c.name == "G" else 10)
 
 
@@ -578,7 +587,7 @@ def job(name, plan, out):
         w, h, _ = REGIONS[name]
         flag = np.fromfile(SRC / ("grid_%s_flag.u8" % name), "u1").reshape(h, w)
         height = np.fromfile(SRC / ("grid_%s_height.f32" % name), "<f4").reshape(h, w)
-        (out / ("height_%s.bin" % name)).write_bytes(heights(height, (flag & 1) > 0, 2).tobytes())
+        (out / ("height_%s.bin" % name)).write_bytes(heights(height, ~opened(name, (flag & 1) == 0), 2).tobytes())
     return name
 
 

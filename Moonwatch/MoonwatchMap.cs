@@ -39,10 +39,11 @@ namespace BossRush
         private readonly Transform root;
         private readonly System.Collections.Generic.List<GameObject> points = new System.Collections.Generic.List<GameObject>();
         private string shownRegion;
+        private readonly MoonwatchMapPlate plate;
         private Sprite floorPlan;
-        private bool borrowedPlan;
+        private bool hidden;
         private float nextCheck;
-        private int revision = -1, signature = -1;
+        private int revision = -1, signature = -1, trackedErrands;
         private bool dirty = true;
         private SystemLanguage language;
 
@@ -53,6 +54,7 @@ namespace BossRush
             exits = extraction;
             root = world.Root.transform;
             nav = navigation;
+            plate = new MoonwatchMapPlate(root);
             previous = MiniMapSettings.Instance;
             // 官方 Awake 只在单例为空时赋值。只借本趟服务根下的底图，单例留作退场还原。
             foreach (var group in world.Root.scene.GetRootGameObjects())
@@ -89,6 +91,33 @@ namespace BossRush
             }
         }
 
+        // 副图上写清是哪条路：同一层常有好几处通往同一个地方，只写去处就成了几个一样的名字。
+        private static string WayLabel(string id, string to)
+        {
+            // 发电机层在图上只写短名：带着「含安装间」要占三行，南头那几处梯口挤在一起看不清。
+            string oneWay = "\n" + L10n.T("单程出口", "One-way exit"), there = "\n" + (to == "G" ? L10n.T("发电机层", "Generator Floor") : MoonwatchSession.Destination(to));
+            if (id.StartsWith("pit", StringComparison.Ordinal)) return L10n.T("机坑爬梯", "Generator Pit Ladder") + there;
+            if (id.StartsWith("cone", StringComparison.Ordinal)) return L10n.T("锥管爬梯", "Draft Cone Ladder") + there;
+            switch (id)
+            {
+                case "S1": case "S1b": return L10n.T("南头楼梯", "South Stairs") + there;
+                case "S2": return L10n.T("北头楼梯", "North Stairs") + there;
+                case "door": return L10n.T("厂房南门", "Powerhouse South Door") + there;
+                case "tail": case "tail2": case "tail3": return L10n.T("尾水闸门爬梯", "Tailrace Gate Ladder") + oneWay;
+                case "well": return L10n.T("泵房检修井", "Pump House Manhole") + oneWay;
+                case "outlet": return L10n.T("水帘铁栅", "Water-Curtain Grille") + oneWay;
+                case "air_raid_1": return L10n.T("茶馆地窖", "Teahouse Cellar") + oneWay;
+                case "air_raid_2": return L10n.T("河边排水口", "Riverside Drain") + oneWay;
+                case "archive_1": return L10n.T("纪念品商店后仓", "Gift Shop Stockroom") + oneWay;
+                case "archive_2": return L10n.T("停车场卸货口", "Parking Lot Loading Dock") + oneWay;
+                case "conveyor_1": return L10n.T("采石场台阶下", "Below the Quarry Benches") + oneWay;
+                case "conveyor_2": return L10n.T("窑头平台下", "Below the Kiln Head") + oneWay;
+                case "soundstage_1": return L10n.T("放映厅道具间", "Theater Prop Room") + oneWay;
+                case "soundstage_2": return L10n.T("芦苇丛里的涵管", "Culvert in the Reeds") + oneWay;
+                default: return MoonwatchSession.LinkLabel(id, to);
+            }
+        }
+
         internal static bool InStation(Vector3 at)
         {
             float x = at.x - 350, z = at.z - 95;
@@ -106,7 +135,7 @@ namespace BossRush
         }
 
         // 官方标注字挂在图标容器下，随 ScaleFactor 一起缩放，横排在图标下方。默认缩放下一个汉字约占 6 m。
-        // 机关、入口、居民和线索这类次要标注缩小；相距 12 m 内的次要标注并进最近的出口或次要标注，另起一行。
+        // 机关、入口、居民和线索这类次要标注缩小；相距 12 m 内的次要标注并进最近的出口或次要标注，另起一行。副图放得大，按图幅收紧。
         private const float Secondary = .72f, MergeRadius = 12f;
         private readonly System.Collections.Generic.List<Spec> specs = new System.Collections.Generic.List<Spec>();
 
@@ -139,7 +168,7 @@ namespace BossRush
             {
                 if (near.Scale != Secondary || near.Label == null) continue;
                 Spec into = null;
-                float best = MergeRadius * MergeRadius;
+                float reach = Mathf.Min(MergeRadius, sheet.imageWorldSize / 10f), best = reach * reach;
                 foreach (var other in specs)
                 {
                     if (other == near || other.Label == null || other.Boss || other.Scale != Secondary && other.Icon == null) continue;
@@ -147,7 +176,8 @@ namespace BossRush
                     if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; into = other; }
                 }
                 if (into == null) continue;
-                into.Label += "\n" + near.Label;
+                foreach (string line in near.Label.Split('\n'))
+                    if (Array.IndexOf(into.Label.Split('\n'), line) < 0) into.Label += "\n" + line;
                 near.Label = null;
             }
             foreach (var spec in specs)
@@ -199,13 +229,16 @@ namespace BossRush
             foreach (var link in nav.Mechanisms.GetArray("links"))
             {
                 if (link.GetString("from","") != shownRegion) continue;
+                // 三台机组各有一套检修口，只标这一局开着的那台
+                string unit = link.GetString("variant","");
+                if (unit.Length != 0 && unit != owner.InspectionUnit) continue;
                 string dest = link.GetString("to","");
                 if (!MoonwatchRaidScene.OpenLayer(dest)) continue;
                 string id = link.GetString("sourceId","");
                 if (shownRegion == "G" && id == "lift") continue;
                 string label = id == "adit" ? L10n.T("导流洞支洞口（可进出）","Diversion Adit Portal (Entry / Exit)") :
                     id == "soundstage_0" ? L10n.T("片场活板门（下地下摄影棚）","Film Set Trapdoor (To the Sound Stage)") :
-                    MoonwatchSession.LinkLabel(id,dest);
+                    shownRegion == "main" ? MoonwatchSession.LinkLabel(id,dest) : WayLabel(id, dest);
                 Place("Interact/" + link.GetString("id",""), label);
             }
             // 地表的上下层走导航跳点，和跨场景入口分开登记。只标当前一侧的梯口。
@@ -243,16 +276,13 @@ namespace BossRush
                         Pin(mark.name, mark.position, L10n.T("守备合围阵地","Guard Cordon Position"), Color.red);
         }
 
-        private void ReleasePlan()
+        // 同一层接、交委托也会改变现场标记，任务总数相同的换单也要识别。
+        private static int TrackedErrands()
         {
-            if (!floorPlan) return;
-            if (!borrowedPlan)
-            {
-                UnityEngine.Object.Destroy(floorPlan.texture);
-                UnityEngine.Object.Destroy(floorPlan);
-            }
-            borrowedPlan = false;
-            floorPlan = null;
+            int mask = 0;
+            for (int i = 0; i < MoonwatchContracts.Count; i++)
+                if (NpcQuestRuntimeModule.Tracking(MoonwatchContracts.Start + i)) mask |= 1 << i;
+            return mask;
         }
 
         internal void Tick(Vector3 feet)
@@ -269,21 +299,29 @@ namespace BossRush
             {
                 shownRegion = layer;
                 revision = nav.Revision;
-                ReleasePlan();
                 Vector3 c = center;
-                float width = size;
-                if (!unread && shownRegion != "main") floorPlan = nav.FloorPlan(shownRegion, out c, out width, out borrowedPlan);
-                sheet.sprite = floorPlan ? floorPlan : original;
+                float width = size, depth;
+                if (!unread && shownRegion != "main")
+                {
+                    Vector3 origin = nav.Frame(shownRegion, out width, out depth);
+                    c = origin + new Vector3(width * .5f, 0, depth * .5f);
+                }
+                if (moved) Unload();
                 sheet.mapWorldCenter = settings.combinedCenter = c;
                 sheet.imageWorldSize = settings.combinedSize = width;
                 dirty = true;
             }
-            bool hidden = unread || !nav.ShowsMap(shownRegion);
+            hidden = unread || !nav.ShowsMap(shownRegion);
             bool jammed = hidden || owner.Region == "main" && InStation(feet);
             int code = exits.OpenMask() | (owner.HasSiege ? 1 << 11 : 0) |
                 ((owner.FloodPhase == "peak" || owner.FloodPhase == "warning") ? 1 << 12 : 0);
-            if (!dirty && language == LocalizationManager.CurrentLanguage && sheet.noSignal == jammed && signature == code) return;
+            int tracked = shownRegion == "main" ? TrackedErrands() : 0;
+            // 夜游灯和仪表读数在 22 点开放、6 点关闭，与交互用同一只钟。
+            if (tracked != 0 && SkyIslandNight.IsNight(SkyIslandLighting.ClockHours())) code |= 1 << 13;
+            if (!dirty && language == LocalizationManager.CurrentLanguage && sheet.noSignal == jammed &&
+                signature == code && trackedErrands == tracked) return;
             signature = code;
+            trackedErrands = tracked;
             sheet.noSignal = jammed;
             // 站墙只隐去定位；人防未读图与无地图层则连底图一起隐藏。
             sheet.hide = hidden;
@@ -321,14 +359,35 @@ namespace BossRush
         {
             if (!point || disposed) return false;
             if (points.Contains(point.gameObject)) return true;
+            if (sheet.noSignal || sheet.hide) return false;
             var main = CharacterMainControl.Main;
-            return !sheet.noSignal && main && (point.gameObject == main.gameObject || point.transform.IsChildOf(main.transform));
+            if (main && (point.gameObject == main.gameObject || point.transform.IsChildOf(main.transform))) return true;
+            // 出击图在 Unity 里的 buildIndex 都是 -1，须认本趟场景和实际发布者，且地表图钉不能透到副图。
+            if (shownRegion != "main" || !(point is SimplePointOfInterest) || !root ||
+                point.gameObject.scene != root.gameObject.scene) return false;
+            var raid = BestiaryRuntimeModule.Current?.Raid;
+            if (raid != null && raid.Level == LevelManager.Instance && raid.Pins.OwnsPoint(point)) return true;
+            var sign = point.GetComponentInParent<ModMapTravelSignpost>();
+            return sign && sign.Destination?.Id == MoonwatchRaidScene.SceneId && sign.transform.IsChildOf(root);
         }
 
         public void BeforeOpen()
         {
             nextCheck = 0;
-            if (CharacterMainControl.Main) Tick(CharacterMainControl.Main.transform.position);
+            var player = CharacterMainControl.Main;
+            if (!player) return;
+            Tick(player.transform.position);
+            if (disposed || !settings || !owner.IsReady || hidden || shownRegion == "main") return;
+            float width, depth;
+            Vector3 origin = nav.Frame(shownRegion, out width, out depth);
+            sheet.sprite = floorPlan = plate.Take(shownRegion, revision, origin, width, depth, player.transform.position);
+        }
+
+        private void Unload()
+        {
+            floorPlan = null;
+            sheet.sprite = original;
+            plate.Release();
         }
 
         public void PlacePin(Vector3 at)
@@ -418,7 +477,7 @@ namespace BossRush
                 if (MiniMapSettings.Instance == settings && previous && previous != settings)
                     InstanceSetter?.Invoke(null, new object[] { previous });
             }
-            ReleasePlan();
+            plate.Dispose();
         }
     }
 }

@@ -3,8 +3,8 @@
 灯位由 tools/build_moonwatch_night_lamps.py 离线挑好写成 Moonwatch/MoonwatchNightLampTable.cs。这里盯住：
   1. 立杆只落在「人本来就站不进去、又紧挨着能走处」的格子，不占路、不进水、不挡箱子机关；本机有设计导出时逐盏核对；
   2. 坝顶一排立在南侧护栏上，z 147.25–159 的场地一格不占，并且全部要合上主闸才亮；
-  3. 任何一屏（半径 24 m）里的灯不超过着色器的 16 格，不会走着走着灭掉一盏；
-  4. 不建 Unity Light（照不到自研材质），光只经 MoonwatchLamps 的灯池；白天与没变化时早返；退图销毁灯架和材质。
+  3. 任何一屏（半径 24 m）里的灯不超过 16 盏：官方网格灯按盏画，再密就是白花帧时；
+  4. 自己不建灯，光只经 MoonwatchLamps 的灯池；白天与没变化时早返；退图销毁灯架和材质。
 """
 import json
 import re
@@ -65,10 +65,10 @@ def check_code(stand, fixed):
     assert "if (live == this) live = null;" in dispose, NIGHT + " 退图须放掉静态引用"
     for piece in ("UnityEngine.Object.Destroy(root)", "UnityEngine.Object.Destroy(rack)", "UnityEngine.Object.Destroy(wood)"):
         assert piece in dispose, NIGHT + " Dispose 须销毁：" + piece
-    pick = body(LAMPS, "private int Pick(")
-    assert "source.Street != null ? source.Street.Glow < .01f" in pick, LAMPS + " 白天主图的灯不占格、不开自研光照"
-    assert "s.Street != null ? s.Street.Glow : 1f" in body(
-        LAMPS, "internal void Apply(string region, Vector3 at, bool powered, bool tripped, string unit)"), LAMPS + " 灯池亮度须跟昼夜"
+    apply = body(LAMPS, "internal void Apply(string region, Vector3 at, bool powered, bool tripped, bool alarm, string unit)")
+    assert "source.Glow = source.Street != null ? source.Street.Glow : Lit(" in apply, LAMPS + " 灯池亮度须跟昼夜"
+    dark = "if (source.Glow < .01f || (source.At - at).sqrMagnitude > reach * reach)"
+    assert dark in apply and apply.index(dark) < apply.index("new MoonwatchGlow("), LAMPS + " 白天和画面外的灯不建、已建的关掉"
 
 
 def check_wiring():

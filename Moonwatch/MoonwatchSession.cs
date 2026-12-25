@@ -119,16 +119,17 @@ namespace BossRush
                 if (floodArrival <= 0) StartFlood(false);
                 return;
             }
+            RollTide(dt);
             if (FloodPhase == "receded") return;
             floodRemaining -= dt;
-            if (floodRemaining > 0) return;
             bool high = FloodPhase == "warning";
+            // 闸门比水先动：切换前几秒就开始起落，河面跟着它涨。
+            if (states != null && gateOpen != high && floodRemaining <= MoonwatchTide.Lead) { gateOpen = high; gateAge = 0; }
+            if (floodRemaining > 0) return;
             if (states != null)
             {
                 if (high) baseSeep = states.Current("seep");
                 states.SwitchTogether("flood", high ? "peak" : "base", "seep", high ? "high" : baseSeep, high, Wet, closedDoors);
-                gateOpen = high;
-                gateAge = 0;
             }
             else
             {
@@ -136,7 +137,11 @@ namespace BossRush
                 navigation.Apply(false, high, Wet, closedDoors);
             }
             sounds.Play("spillway", root.transform.Find("Markers/POI/flood"));
-            if (high && region == "tunnel") sounds.Play("tunnel_flood", player.transform);
+            if (high && region == "tunnel")
+            {
+                sounds.Play("tunnel_flood", player.transform);
+                TunnelCrest();
+            }
             FloodPhase = high ? "peak" : "receded";
             if (high) InterruptFloodReads();
             var alarm = root.transform.Find("Markers/POI/flood");
@@ -146,13 +151,21 @@ namespace BossRush
             {
                 if (high)
                 {
-                    show?.Cue("spillway_release", 1, gates.position);
-                    show?.Loop("spillway_release", 2, gates);
-                    if (!afterDark) show?.Cue("spillway_release", 3, gates.position);
+                    // 闸门往上提，水从门底下往下游（南）冲：挂点钉在闸下的水面上，不跟着门走。
+                    if (!spill)
+                    {
+                        spill = new GameObject("MoonwatchSpill").transform;
+                        spill.SetParent(root.transform, false);
+                        spill.SetPositionAndRotation(new Vector3(gates.position.x, .5f, gates.position.z - .3f), Quaternion.Euler(0, 180, 0));
+                    }
+                    show?.Cue("spillway_release", 1, spill.position, spill.rotation);
+                    show?.Loop("spillway_release", 2, spill);
+                    if (!afterDark) show?.Cue("spillway_release", 3, spill.position, spill.rotation, 45);
                 }
-                else show?.Stop("spillway_release", 2, gates);
+                else show?.Stop("spillway_release", 2, spill);
             }
             floodRemaining += high ? 180 : 0;
+            RollTide(0);        // 刚换上来的那套水面当帧就摆到该在的高度，不闪一帧满水
             if (!high)
             {
                 var point = root.transform.Find("Markers/Interact/flood_bag");
@@ -169,6 +182,16 @@ namespace BossRush
                 boat.targetPoint.position = new Vector3(114, y, 55);
             }
             Debug.Log("[Moonwatch] FLOOD " + FloodPhase);
+        }
+
+        private Transform spill;
+        private MoonwatchTide tide;
+        private float gateRest;
+
+        private void RollTide(float dt)
+        {
+            if (tide == null) return;
+            tide.Tick(FloodPhase, floodRemaining, MoonwatchTide.Short(states.Mover("spillway_2").position.y, gateRest), baseSeep != "high", dt);
         }
 
         private bool fishingBound;
@@ -250,6 +273,12 @@ namespace BossRush
             if (!MoonwatchRaidScene.IsBundleDeployed())
             {
                 reason = L10n.T("少了望月川的出击场景包，先更新 Mod 资源", "The Moonwatch raid scene bundle is missing. Update the mod's assets");
+                return false;
+            }
+            if (!MoonwatchRaidScene.HasWorldAssets())
+            {
+                reason = L10n.T("望月川的地表、植被或遮挡资源不全，请先更新 Mod 资源",
+                    "Moonwatch terrain, foliage or occlusion assets are missing. Update the mod's assets first.");
                 return false;
             }
             if (owner.GetComponent<TidegateSession>() != null || owner.GetComponent<MoonwatchSession>() != null || owner.GetComponent<SkyIslandSession>() != null
@@ -396,6 +425,8 @@ namespace BossRush
             {
                 states = new MoonwatchStates(root.transform, navigation);
                 states.Start(rng, PinnedState);
+                tide = new MoonwatchTide(root.transform);
+                gateRest = states.PosePosition("spillway_2", "rest").y;
                 FerryReady = states.Current("ferry") == "near";
             }
             else
@@ -415,7 +446,7 @@ namespace BossRush
             BindStage();
             BindScenery();
             BindDistrict();
-            Safe("lamps", delegate { lamps = new MoonwatchLamps(root.transform); });
+            Safe("lamps", delegate { lamps = new MoonwatchLamps(world); });
             Safe("night_lamps", LightStreets);
             BindCountryside();
             BindClues();
@@ -490,6 +521,7 @@ namespace BossRush
             map = new MoonwatchMap(this, world, navigation, extraction);
             map.Tick(player.transform.position);
             MoonwatchRuntimeModule.Visits.Arrived();
+            ModMapTravelRuntimeModule.Current?.ConfirmMoonwatchEntry(report);
             MarkLoad("ready");
             Debug.Log("[Moonwatch] ENTER_PASS scene=" + entryScene.path + " spawn=" + Spawn + " exits=" + world.Exits.Count);
         }
@@ -580,11 +612,8 @@ namespace BossRush
                         "Gongs and opera singing carry down the slope — Old Street's market fair is on today, and familiar faces have stalls lined up."), false);
                 }
             }
-            if (tunnelLight)
-            {
-                try { TickTunnelLight(); }
-                catch (Exception e) { TickFault("tunnel_light", e); }
-            }
+            try { gloom?.Tick(player, Time.deltaTime); lamps?.Tick(Time.time, Time.deltaTime); }
+            catch (Exception e) { TickFault("interior_light", e); }
             try { TickRoster(advance); }
             catch (Exception e) { TickFault("roster", e); }
             try { TickCabinets(advance); }
@@ -758,6 +787,7 @@ namespace BossRush
             Safe("graph", delegate { if (navigation != null) navigation.Dispose(); });
             navigation = null;
             states = null;
+            tide = null;
             Safe("lighting", delegate { if (lighting != null) lighting.Dispose(); });
             lighting = null;
             Safe("world", delegate { if (world != null) world.Dispose(); });

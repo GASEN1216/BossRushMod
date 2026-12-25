@@ -63,7 +63,9 @@ namespace BossRush
             reopen = elapsed + 30;
             sounds.Play("tripwire", w.From);
             sounds.Play("shutter_down", w.From);
-            show?.Cue("jinlaba_infrared", 3, player.transform.position);
+            // 闪的是被碰断的那一根线，不是脚底下
+            var flash = show?.Cue("jinlaba_infrared", 3, w.From.position, w.From.rotation, 1);
+            if (flash) flash.transform.localScale = new Vector3(1, 1, w.Length);
             if (!trippedWire) Rally(Role.Museum, player.transform.position, rng.Next(2,4), 40);
             trippedWire = true;
         }

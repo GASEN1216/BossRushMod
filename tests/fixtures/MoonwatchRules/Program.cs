@@ -151,7 +151,7 @@ internal static class Program
         var conditions = new MoonwatchConditions(data, nav);
         var graphs = nav.GetArray("graphs");
         var hops = nav.GetArray("hops");
-        Check(graphs.Count == 20 && conditions.Open.Length == 100 && hops.Count == 75, "5.3 navigation");
+        Check(graphs.Count == 20 && conditions.Open.Length == 100 && hops.Count == 85, "navigation");
         var keys = new HashSet<string>();
         int faces = 0;
         foreach (var g in graphs)
@@ -166,7 +166,7 @@ internal static class Program
             }
         }
         conditions.Verify();
-        Check(keys.Count == 690 && faces == 264104, "5.3 tile and face totals");
+        Check(keys.Count == 689 && faces == 267601, "tile and face totals");
 
         var shaft = new HashSet<string> { "observatory", "obs2", "obs3", "obs4" };
         var links = mechanisms.GetArray("links");
@@ -184,7 +184,7 @@ internal static class Program
                 link.GetBool("oneWay", !oneWay) == oneWay && hop.GetBool("oneWay", !oneWay) == oneWay &&
                 link.GetString("lockMode", null) == mode && hop.GetString("lockMode", null) == mode, id);
         }
-        CheckLink("observatory_0", "main", "observatory", 52960, true);
+        CheckLink("observatory_0", "main", "observatory", 52959, true);
         CheckLink("observatory_1", "obs2", "main", 6085087, true, "insideOnly");
         CheckLink("observatory_2", "obs3", "main", 6612135, true, "insideOnly");
         CheckLink("spiral_0", "observatory", "obs2", 37059, false);
@@ -200,6 +200,8 @@ internal static class Program
             var flags = System.IO.File.ReadAllBytes(System.IO.Path.Combine(directory, "grid" + suffix + "_flag.u8"));
             foreach (var hop in group)
             {
+                // 三台机组的检修口每趟只开一套，底表按 1 号机开着算，另两套的井口此时是封着的。
+                if ((hop.GetString("variant", null) ?? "U1") != "U1") continue;
                 int cell = hop.GetInt("landingCell", -1);
                 Check(cell >= 0 && cell < flags.Length && (flags[cell] & 1) == 0, "blocked " + hop.GetString("source", ""));
             }
@@ -307,9 +309,9 @@ internal static class Program
             if (ink) ++marks;
         }
         Check(GC.GetAllocatedBytesForCurrentThread() == before, "print lookup allocated");
-        Check(marks == 325309, "print total");
+        Check(marks == 323021, "print total");
         CheckConditions(data, Environment.GetEnvironmentVariable("BOSSRUSH_MOONWATCH_NEXT_CONDITIONS"), 378);
-        Console.WriteLine("v0.5.2 and 5.3 data PASS, 9 observatory links, 75 landings, print=" + marks + "/" + mask.Length + " cells, 0 lookup allocations");
+        Console.WriteLine("current export PASS, 9 observatory links, 85 landings, print=" + marks + "/" + mask.Length + " cells, 0 lookup allocations");
     }
 
     // 搜刮圈层：品质表、件数、成套格与中心点。边缘不低于 12-17 之前的普通箱（外区 58/29/13、坝区 51/31/18）。

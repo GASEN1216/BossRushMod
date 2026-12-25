@@ -76,12 +76,12 @@ namespace BossRush
             show?.Loop("captain_blackout", 0, emergency);
             var lamp = new GameObject("EmergencyLight");
             lamp.transform.SetParent(emergency, false);
-            lamp.transform.localPosition = Vector3.up * 4;
+            lamp.transform.localPosition = Vector3.up * 5;
             redBulb = lamp.AddComponent<Light>();
             redBulb.enabled = false;
             redBulb.color = Color.red;
             redBulb.range = 23;
-            redBulb.intensity = 3;
+            redBulb.intensity = 9;
         }
 
         private void StartJet(Vector3 at, Vector3 direction)

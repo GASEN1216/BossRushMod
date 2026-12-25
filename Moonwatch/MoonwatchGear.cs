@@ -111,25 +111,31 @@ namespace BossRush
 
         private readonly Collider[] hits = new Collider[192];
         private readonly HashSet<Health> counted = new HashSet<Health>();
+        private readonly HashSet<CharacterMainControl> apart = new HashSet<CharacterMainControl>();
 
-        private void Consider(CharacterMainControl who, Vector3 at, float radius, List<CharacterMainControl> result)
+        private void Consider(CharacterMainControl who, Vector3 at, float radius, List<CharacterMainControl> result, Vector3? body = null)
         {
             if (!who || who == main || !who.gameObject.activeInHierarchy || !who.Health || who.Health.IsDead ||
-                !Team.IsEnemy(main.Team, who.Team) || (who.transform.position - at).sqrMagnitude > radius * radius ||
+                !Team.IsEnemy(main.Team, who.Team) || ((body ?? who.transform.position) - at).sqrMagnitude > radius * radius ||
                 !counted.Add(who.Health)) return;
             result?.Add(who);
         }
 
         // 百兽志的出击清点同时覆盖官方与 Mod 驻军。没有这份清点的模式才做有界物理查询。
-        internal int Nearby(Vector3 at, float radius, List<CharacterMainControl> result)
+        // 岚君、岚使、险境的追猎者和侍从、仓库区的断风游猎、玩家亡魂都不进清点：主角手上的家伙（direct：水枪、闸刀、喇叭、捕兽夹）
+        // 和只数人头的到站铃，看完清点再补这次查询，按生命去重，一个人只算一回。192 格装不下时漏的也只会是没进清点的。
+        // 落箱、涨水和掉月亮照旧只认清点：后两样按生命上限扣真伤，压不进岚君的最快击杀时长。
+        internal int Nearby(Vector3 at, float radius, List<CharacterMainControl> result, bool direct = false)
         {
             result?.Clear();
+            apart.Clear();
             if (!main) return 0;
             int n = 0;
             try
             {
                 var raid = BestiaryRuntimeModule.Current?.Raid;
-                if (raid != null && raid.Level == LevelManager.Instance)
+                bool listed = raid != null && raid.Level == LevelManager.Instance;
+                if (listed)
                 {
                     var ecology = raid.Ecology;
                     for (int i = 0; ecology != null && i < ecology.MemberCount; i++)
@@ -142,15 +148,19 @@ namespace BossRush
                     for (int i = 0; people != null && i < people.Count; i++)
                         Consider(people[i], at, radius, result);
                 }
-                else
+                if (!listed || direct)
                 {
                     n = Physics.OverlapSphereNonAlloc(at, radius, hits, FenHuangHalberdRuntime.DamageReceiverLayerMask,
                         QueryTriggerInteraction.Collide);
                     for (int i = 0; i < n; i++)
                     {
                         var receiver = FenHuangHalberdRuntime.TryGetDamageReceiver(hits[i]);
-                        if (receiver && !receiver.useSimpleHealth && receiver.health)
-                            Consider(receiver.health.TryGetCharacter(), at, radius, result);
+                        if (!receiver || receiver.useSimpleHealth || !receiver.health) continue;
+                        var who = receiver.health.TryGetCharacter();
+                        if (!who) continue;
+                        bool big = !receiver.transform.IsChildOf(who.transform);
+                        if (big) apart.Add(who);
+                        Consider(who, at, radius, result, big ? hits[i].ClosestPoint(at) : who.transform.position);
                     }
                 }
                 return counted.Count;
@@ -158,9 +168,33 @@ namespace BossRush
             finally { Array.Clear(hits, 0, n); counted.Clear(); }
         }
 
+        // 岚君和岚使挨打的是另外摆着的一串球，角色那一点悬在头底下，按它量打不着身子。刚才那次查询里碰到的这种大家伙记在 apart 里。
+        internal bool Apart(CharacterMainControl who) { return apart.Contains(who); }
+
+        // 从 from 到 to、粗 thick 的一段碰着它哪颗球，就打在哪儿。钻进云里、登场和必杀时那些球关着，碰不着。
+        internal bool Touches(CharacterMainControl who, Vector3 from, Vector3 to, float thick, out Vector3 spot)
+        {
+            spot = from;
+            float best = float.MaxValue;
+            int n = Physics.OverlapCapsuleNonAlloc(from, to, thick, hits, FenHuangHalberdRuntime.DamageReceiverLayerMask,
+                QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
+            {
+                var receiver = FenHuangHalberdRuntime.TryGetDamageReceiver(hits[i]);
+                if (!receiver || receiver.useSimpleHealth || receiver.health != who.Health) continue;
+                Vector3 near = hits[i].ClosestPoint(from);
+                float far = (near - from).sqrMagnitude;
+                if (far >= best) continue;
+                best = far;
+                spot = near;
+            }
+            Array.Clear(hits, 0, n);
+            return best < float.MaxValue;
+        }
+
         internal int CountNearby()
         {
-            return main ? Math.Min(5, Nearby(main.transform.position, 25, null)) : 0;
+            return main ? Math.Min(5, Nearby(main.transform.position, 25, null, true)) : 0;
         }
 
         private readonly MoonwatchAbilities abilities = new MoonwatchAbilities();
@@ -203,6 +237,7 @@ namespace BossRush
             bell = ash = Armband = Buoyant = goggles = false;
             chimes = 0;
             main = null;
+            apart.Clear();
             sounds?.Dispose();
             sounds = null;
         }

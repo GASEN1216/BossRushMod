@@ -253,14 +253,14 @@ Found only in Moonwatch Vale and excluded from random reward pools:
 
 Except where noted for Vale-specific mechanics, all twelve pieces work across every raid map and combat zone and never appear in random pools:
 
-- **Breaker Blade** (melee, grade 6, 18,000, 2.5 kg): works anywhere. Hold right-click 0.8 s to release a ~100° forward arc up to 3 m (65 electric dmg, 0.6 s stagger) chaining 4 m; vs soaked enemies chains 8 m to one extra target for +40% dmg. Source: 10% from Captain Breaker.
-- **Pressure Lance** (tool weapon, grade 6, 16,000, 3.0 kg): works anywhere, no ammo needed. Hold to spray an 8 m jet pushing back rushes and soaking targets for 4 s (-15% speed, +40% electric dmg taken, extinguishes fire); 6 s tank, refills 3 s after release. Source: **Old Zha**'s Flush the Silt and shop.
+- **Breaker Blade** (melee, grade 6, 18,000, 2.5 kg): works anywhere. Hold the aim key (right-click by default) 0.8 s to release a ~100° forward arc up to 3 m (65 electric dmg, 0.6 s stagger; bosses and lair lords take the damage but don't stagger) chaining 4 m; vs soaked enemies chains 8 m to one extra target for +40% dmg. Source: 10% from Captain Breaker.
+- **Pressure Lance** (tool weapon, grade 6, 16,000, 3.0 kg): works anywhere, no ammo needed. Hold to spray an 8 m jet pushing back rushes (bosses and lair lords can't be pushed or held in place) and soaking targets for 4 s (-15% speed, +40% electric dmg taken, extinguishes fire); 6 s tank, refills 3 s after release. Source: **Old Zha**'s Flush the Silt and shop.
 - **Arrival Bell** (totem, grade 6, 12,000, 0.2 kg): all raid maps (silent at base). Counts living enemies within 25 m every 12 s and chimes once per target (peals at 5+); tells count, never direction. Source: **Auntie Bell** at 6 duty log entries.
 - **Flood Life Vest** (armor, grade 2, 3,000, 1.2 kg): works in all water hazards (Vale rapids, Tidegate high tide); halves water/tide damage; light armor. Source: **Old Zha**'s shop after Flush the Silt.
 - **Ash Treads** (totem, grade 5, 6,000, 0.65 kg): works everywhere—leaves zero footprints in Moonwatch Vale, and cuts walk/run noise range by 20% on all other maps. Source: 10% from Old Greyhead.
-- **Bear Trap** (single-use raid item, grade 4, 2,000, 1.0 kg): usable on any raid map; places a jaw on level ground holding the first enemy for 2 s. Source: 10% from Lasso.
+- **Bear Trap** (single-use raid item, grade 4, 2,000, 1.0 kg): usable on any raid map; places a jaw on level ground holding the first enemy for 2 s; no effect on bosses. Source: 10% from Lasso.
 - **Bamboo Pack Basket** (backpack, grade 5, 7,500, 1.5 kg): works everywhere; +27 inventory slots, -5% walk and run speed. Source: 10% from Racketeer.
-- **Guide's Bullhorn** (reusable raid item, grade 4, 4,800, 0.9 kg): usable on any raid map (60 s CD); stuns enemies within 5 m for 1 s. Source: 10% from Golden Horn.
+- **Guide's Bullhorn** (reusable raid item, grade 4, 4,800, 0.9 kg): usable on any raid map (60 s CD); stuns enemies within 5 m for 1 s; no effect on bosses. Source: 10% from Golden Horn.
 - **Lunar Surveyor's Goggles** (face mask, grade 5, 7,200, 0.3 kg): works everywhere; +20% view distance at night. Source: 10% from Wangshu.
 - **Closure Crew Hard Hat** (helmet, grade 4, 4,200, 0.8 kg): head armor 3, repairable. Source: 40% from Closure Crew · Rammer.
 - **Closure Crew Coveralls** (armor, grade 4, 5,600, 3.5 kg): body armor 3, +4 inventory slots, repairable. Source: 40% from Closure Crew · Closer.

@@ -11,12 +11,11 @@ namespace BossRush
     /// 主图成片植被：田块、河边芦苇带、茶垄、林下蕨草、荒坡杂草与灌丛。种在哪由 tools/build_moonwatch_greens.py 离线算好
     /// （避开路、水、楼、能摸的东西和头目空场），这里只在镜头周围把那几块拼成网格，走远了收回复用。
     /// 没有碰撞、不动导航，人穿得过去；高秆那几种另有一张 1 m 格表，给 <see cref="MoonwatchHide"/> 判藏身。
-    /// 材质就是出击包里的环境着色器（顶点色、无贴图），光照、灯池、阴影和雾与场景同一套。
+    /// 材质与场景同一个着色器（<see cref="MoonwatchSurface"/> 的「枝叶」类），光照、阴影和风也是同一套。
     /// </summary>
     internal sealed class MoonwatchGreens : IDisposable
     {
         internal const string DataFile = "moonwatch_greens.bytes";
-        private const string EnvironmentShader = "BossRush/Moonwatch/Environment";
         private const int PlantBytes = 10;
         /// <summary>镜头落点到块边不足 Near 就建，超过 Far 才收；一屏半对角线约 17 m，留出跑动时逐块补的余量。</summary>
         private const float Near = 27f, Far = 38f;
@@ -24,7 +23,7 @@ namespace BossRush
         private const float Jump = 14f;
 
         /// <summary>编号与生成器的 KINDS 一一对应（MoonwatchGreensGuard）。</summary>
-        internal enum Kind { Grass, TallGrass, Stubble, Corn, Rape, Reed, Tea, Cabbage, Garlic, Fern, Flower, Shrub }
+        internal enum Kind { Grass, TallGrass, Stubble, Corn, Rape, Reed, Tea, Cabbage, Garlic, Fern, Flower, Shrub, Pebble }
 
         private struct Patch { internal int Offset, Count; }
 
@@ -47,8 +46,8 @@ namespace BossRush
         private Vector3 lastFocus = new Vector3(float.NaN, 0f, 0f);
         private bool complete, disposed;
 
-        /// <summary>读表、取着色器。表缺失或坏了直接抛，不进一张半秃的图（口径同 MoonwatchOverheadFade）。</summary>
-        internal MoonwatchGreens(Transform world)
+        /// <summary>读表、备材质。表缺失或坏了直接抛，不进一张半秃的图（口径同 MoonwatchOverheadFade）。</summary>
+        internal MoonwatchGreens(Transform world, MoonwatchSurface surface)
         {
             string file = Path.Combine(ModBehaviour.GetModPath(), "Assets", "Moonwatch", DataFile);
             if (!File.Exists(file)) throw new InvalidOperationException("缺植被表 " + file + "，请重新安装 Mod");
@@ -74,22 +73,12 @@ namespace BossRush
             coverAt = at + 12;
             if (coverAt + (coverWidth * coverHeight + 7) / 8 != data.Length) throw new InvalidOperationException("植被表长度不对 " + file);
 
-            Shader shader = null;
-            int layer = 0;
-            var visual = world.Find("Visual");
-            foreach (var renderer in visual.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                var m = renderer.sharedMaterial;
-                if (m && m.shader && m.shader.name == EnvironmentShader) { shader = m.shader; layer = renderer.gameObject.layer; break; }
-            }
-            if (!shader) throw new InvalidOperationException("出击包里没有 " + EnvironmentShader);
             // 叶片朝着镜头摆，但影子要从太阳那头也投得出来，所以两面都画。
-            material = new Material(shader) { name = "MoonwatchGreens", hideFlags = HideFlags.HideAndDontSave };
+            material = surface.Make("MoonwatchGreens", MoonwatchSurface.Leaves);
+            material.SetFloat("_Packed", 1f);
             material.SetFloat("_Cull", (float)CullMode.Off);
-            material.SetFloat("_UseVertexColor", 1f);
-            material.SetFloat("_Smoothness", .08f);
             root = new GameObject("MoonwatchGreens");
-            root.layer = layer;
+            root.layer = world.Find("Visual/VIS_CORE_ground").GetComponentInChildren<MeshRenderer>(true).gameObject.layer;
             root.transform.SetParent(world, false);
         }
 

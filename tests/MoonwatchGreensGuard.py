@@ -52,10 +52,10 @@ def check_code():
     code = source(GREENS) + source(MESH)
     for banned in ("Collider", "FindObjectsOfType", "Resources.", "MonoBehaviour"):
         assert banned not in code, "植被不建碰撞、不做全场查找、不挂组件回调：" + banned
-    ctor = body(GREENS, "internal MoonwatchGreens(Transform world)")
-    for piece in ("if (!File.Exists(file)) throw new InvalidOperationException(",
-                  'if (!shader) throw new InvalidOperationException('):
-        assert piece in ctor, GREENS + " 缺表或缺着色器须当场失败：" + piece
+    ctor = body(GREENS, "internal MoonwatchGreens(Transform world, MoonwatchSurface surface)")
+    assert "if (!File.Exists(file)) throw new InvalidOperationException(" in ctor, GREENS + " 缺表须当场失败"
+    assert 'material = surface.Make("MoonwatchGreens", MoonwatchSurface.Leaves);' in ctor and 'material.SetFloat("_Packed", 1f);' in ctor, \
+        GREENS + " 植被和场景用同一个着色器（缺着色器由 MoonwatchSurface 当场失败）"
     tick = body(GREENS, "internal void Tick(Vector3 focus, bool visible)")
     assert "if (complete && moved < 1f) return;" in tick, GREENS + " 站着不动须 O(1) 早返"
     assert "if (!complete) Show(next); } while (jumped && !complete);" in tick, GREENS + " 平时每帧最多补一块，传送当帧补齐"
@@ -92,6 +92,10 @@ def check_wiring():
     for name in ("MoonwatchGreens", "MoonwatchGreensMesh", "MoonwatchHide", "MoonwatchCountryside"):
         assert len(re.findall(r"^echo\(Moonwatch\\%s\.cs\s*$" % name, bat, re.M)) == 1, "compile_official.bat 须登记 " + name
     assert "moonwatch_greens.bytes) do (" in bat, "compile_official.bat 须部署植被表"
+    check = r'fc /b "Assets\Moonwatch\moonwatch_greens.bytes" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\moonwatch_greens.bytes"'
+    after = bat.split("moonwatch_greens.bytes) do (", 1)[1].partition(check)[2]
+    assert re.match(r'\s*>nul\s+if errorlevel 1 \(\s+echo [^\n]+\s+set "BUILD_EXIT_CODE=1"', after), \
+        "植被表是进图必需文件，部署后缺失或内容不一致须返回失败"
 
 
 def check_table(names):

@@ -22,6 +22,7 @@ See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonw
 ## Reading the M Map & First-Run Route
 
 - Press **M** to check your live map: green extraction markers are open, while grey markers are closed or waiting on a condition. Opening your backpack or pausing freezes extraction countdowns; stepping out resets them.
+- Inside the powerhouse, diversion tunnel, screening hall, archive and conveyor gallery, **M** shows the floor you are standing on. Hatches that are shut this trip are not marked.
 - Powering the Central Control monitor room marks live dam guards on the map for 30 s. Under Old Street, the Civil Defense Tunnel only draws on the map after reading the wall map. Inside the Lunar Station walls and deep underground shafts, positioning signals drop out—follow posted floor signs instead.
 - **Recommended First Visit**: Starting south of town, head into Old Street first to learn the market red line and meet the residents, then hike northeast to extract on the Visitor Center Coach. On later trips, branch toward the dam or East Hill Tunnel depending on your spawn.
 

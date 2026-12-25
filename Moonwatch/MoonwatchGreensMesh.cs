@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Kind = BossRush.MoonwatchGreens.Kind;
 
 namespace BossRush
@@ -9,6 +11,8 @@ namespace BossRush
     /// 每种植物的低模样子，以及把一块地里的几百株拼成一张网格。
     /// 官方镜头朝向固定（偏航 −30°、俯角 55°），叶片只朝镜头那半边转，一面就够，顶点省一半。
     /// 叶片法线大多朝上，明暗跟着地面走，不会一片草东一块亮西一块黑。颜色是线性 RGB，每株按色偏在两套之间取。
+    /// 顶点编码与出击包一致（tools/moonwatch_art4_model.py）：颜色存平方根，法线 w 是遮蔽（根部暗、梢头敞亮，风里也只有梢头在动），
+    /// uv 里是「枝叶」类别与单株随机数，材质要把 _Packed 设成 1。
     /// </summary>
     internal sealed class MoonwatchGreensMesh
     {
@@ -22,6 +26,7 @@ namespace BossRush
             internal readonly List<Vector3> At = new List<Vector3>(), Normal = new List<Vector3>();
             internal readonly List<Vector3> Young = new List<Vector3>(), Dry = new List<Vector3>();
             internal readonly List<ushort> Index = new List<ushort>();
+            internal sbyte[] Open;
 
             internal int Point(Vector3 at, Vector3 normal, Vector3 young, Vector3 dry)
             {
@@ -42,12 +47,32 @@ namespace BossRush
             }
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Point
+        {
+            internal Vector3 At;
+            internal sbyte Nx, Ny, Nz, Open;
+            internal Color32 Color;
+            internal ushort U, V;
+        }
+
+        private static readonly VertexAttributeDescriptor[] Layout =
+        {
+            new VertexAttributeDescriptor(VertexAttribute.Position),
+            new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.SNorm8, 4),
+            new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float16, 2)
+        };
+        /// <summary>根部遮蔽：贴地那一截几乎晒不到天光。</summary>
+        private const float RootOpen = .38f;
+        private const MeshUpdateFlags Quiet = MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontResetBoneBounds;
+
         private static Shape[][] library;
         private const int MaxPoints = 65000;
-        private readonly Vector3[] at = new Vector3[MaxPoints], normals = new Vector3[MaxPoints];
-        private readonly Color32[] colors = new Color32[MaxPoints];
+        private readonly Point[] buffer = new Point[MaxPoints];
         private readonly ushort[] index = new ushort[MaxPoints * 3];
         private int points, corners;
+        private Vector3 low, high;
 
         internal MoonwatchGreensMesh()
         {
@@ -57,6 +82,8 @@ namespace BossRush
         internal void Clear()
         {
             points = corners = 0;
+            low = Vector3.one * float.MaxValue;
+            high = -low;
         }
 
         internal void Add(Kind kind, int serial, Vector3 position, float turn, float scale, float tint)
@@ -65,32 +92,41 @@ namespace BossRush
             var shape = shapes[(serial * 7 + (int)(turn * 97f)) % shapes.Length];
             if (points + shape.At.Count > MaxPoints || corners + shape.Index.Count > index.Length) return;
             // 四面都长叶的随便转；其余只在朝镜头的 ±60° 里转。
-            bool round = kind == Kind.Tea || kind == Kind.Cabbage || kind == Kind.Fern || kind == Kind.Shrub;
+            bool round = kind == Kind.Tea || kind == Kind.Cabbage || kind == Kind.Fern || kind == Kind.Shrub || kind == Kind.Pebble;
             float yaw = round ? turn * 360f : CameraYaw + (turn - .5f) * 120f;
             float sin = Mathf.Sin(yaw * Mathf.Deg2Rad), cos = Mathf.Cos(yaw * Mathf.Deg2Rad);
             int first = points;
+            // uv = 4 ×（类别、随机数）+ 1 + 棱边；草叶没有棱边，都取正中。
+            ushort u = Mathf.FloatToHalf((kind == Kind.Pebble ? MoonwatchSurface.Rock : MoonwatchSurface.Leaves) * 4f + 1.5f), v = Mathf.FloatToHalf((serial * 11 + (int)(turn * 31f) & 31) * 4f + 1.5f);
             for (int i = 0; i < shape.At.Count; i++)
             {
-                Vector3 p = shape.At[i], n = shape.Normal[i];
-                at[points] = new Vector3(position.x + (p.x * cos + p.z * sin) * scale, position.y + p.y * scale,
-                    position.z + (p.z * cos - p.x * sin) * scale);
-                normals[points] = new Vector3(n.x * cos + n.z * sin, n.y, n.z * cos - n.x * sin);
-                Vector3 c = Vector3.LerpUnclamped(shape.Young[i], shape.Dry[i], tint);
-                colors[points++] = new Color32(Tone(c.x), Tone(c.y), Tone(c.z), 255);
+                Vector3 p = shape.At[i], n = shape.Normal[i], c = Vector3.LerpUnclamped(shape.Young[i], shape.Dry[i], tint);
+                var at = new Vector3(position.x + (p.x * cos + p.z * sin) * scale, position.y + p.y * scale, position.z + (p.z * cos - p.x * sin) * scale);
+                low = Vector3.Min(low, at);
+                high = Vector3.Max(high, at);
+                buffer[points++] = new Point
+                {
+                    At = at, Nx = Signed(n.x * cos + n.z * sin), Ny = Signed(n.y), Nz = Signed(n.z * cos - n.x * sin), Open = shape.Open[i],
+                    Color = new Color32(Tone(c.x), Tone(c.y), Tone(c.z), 255), U = u, V = v
+                };
             }
             for (int i = 0; i < shape.Index.Count; i++) index[corners++] = (ushort)(first + shape.Index[i]);
         }
 
-        private static byte Tone(float v) { return (byte)Mathf.Clamp(v * 255f + .5f, 0f, 255f); }
+        private static byte Tone(float v) { return (byte)Mathf.Clamp(Mathf.Sqrt(Mathf.Max(v, 0f)) * 255f + .5f, 0f, 255f); }
+        private static sbyte Signed(float v) { return (sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f); }
 
         internal void Write(Mesh mesh)
         {
             mesh.Clear();
             if (points == 0) return;
-            mesh.SetVertices(at, 0, points);
-            mesh.SetNormals(normals, 0, points);
-            mesh.SetColors(colors, 0, points);
-            mesh.SetTriangles(index, 0, corners, 0, true);
+            mesh.SetVertexBufferParams(points, Layout);
+            mesh.SetVertexBufferData(buffer, 0, 0, points, 0, Quiet);
+            mesh.SetIndexBufferParams(corners, IndexFormat.UInt16);
+            mesh.SetIndexBufferData(index, 0, 0, corners, Quiet);
+            mesh.subMeshCount = 1;
+            mesh.SetSubMesh(0, new SubMeshDescriptor(0, corners), Quiet);
+            mesh.bounds = new Bounds((low + high) * .5f, high - low);
         }
 
         private static Vector3 C(float r, float g, float b) { return new Vector3(r, g, b); }
@@ -129,6 +165,10 @@ namespace BossRush
                 {
                     var s = all[k][v] = new Shape();
                     Draw(s, (Kind)k, new System.Random(k * 101 + v * 17 + 5));
+                    float top = .05f;
+                    foreach (var p in s.At) top = Mathf.Max(top, p.y);
+                    s.Open = new sbyte[s.At.Count];
+                    for (int i = 0; i < s.Open.Length; i++) s.Open[i] = Signed(Mathf.Lerp(RootOpen, 1f, Mathf.Sqrt(Mathf.Clamp01(s.At[i].y / top))));
                 }
             }
             return all;
@@ -171,6 +211,7 @@ namespace BossRush
                 case Kind.Fern: Fern(s, r); break;
                 case Kind.Flower: Flower(s, r); break;
                 case Kind.Shrub: Shrub(s, r); break;
+                case Kind.Pebble: Pebbles(s, r); break;
             }
         }
 
@@ -232,30 +273,37 @@ namespace BossRush
 
         private static void Tea(Shape s, System.Random r)
         {
-            // 一段修剪过的茶蓬：圆顶矮墩，表面稍有起伏，一垄里前后相接。
-            const int sides = 7;
-            float[] radius = { .40f, .47f, .30f }, height = { .04f, .36f, .66f };
-            Vector3[] young = { C(.045f, .075f, .028f), C(.085f, .15f, .042f), C(.16f, .25f, .065f) };
-            Vector3[] dry = { C(.06f, .075f, .03f), C(.12f, .16f, .05f), C(.22f, .27f, .075f) };
-            int[,] ring = new int[3, sides];
-            for (int y = 0; y < 3; y++)
-                for (int i = 0; i < sides; i++)
+            // 一段修剪过的茶蓬：顶上修平、两肩圆下来，顺着垄（局部 x）前后叠着接成一条，中间不断开；几片嫩叶冒出顶面。
+            const int cuts = 6, rim = 7;
+            float[] wide = { -.40f, -.49f, -.35f, 0f, .35f, .49f, .40f }, high = { .02f, .38f, .63f, .68f, .63f, .38f, .02f };
+            float[] along = { -.60f, -.46f, -.16f, .16f, .46f, .60f }, full = { .62f, .94f, 1f, 1f, .94f, .62f };
+            Vector3 deepA = C(.045f, .075f, .028f), deepB = C(.06f, .075f, .03f), topA = C(.15f, .235f, .060f), topB = C(.21f, .26f, .072f);
+            var ring = new int[cuts, rim];
+            for (int c = 0; c < cuts; c++)
+                for (int i = 0; i < rim; i++)
                 {
-                    float a = (i + y * .5f) / sides * Mathf.PI * 2f, w = radius[y] * R(r, .9f, 1.1f);
-                    var side = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                    ring[y, i] = s.Point(side * w + Vector3.up * (height[y] + R(r, -.03f, .03f)), side + Vector3.up * (.25f + y * .75f), young[y], dry[y]);
+                    float bump = R(r, .93f, 1.06f), lit = Mathf.Clamp01(high[i] / .68f);
+                    var at = new Vector3(along[c] + R(r, -.03f, .03f), high[i] * Mathf.Lerp(1f, full[c], .55f) * (i == 0 || i == rim - 1 ? 1f : bump), wide[i] * full[c] * bump);
+                    var normal = new Vector3((c - 2.5f) * (c == 0 || c == cuts - 1 ? .5f : .06f), .25f + lit * lit * 1.5f, wide[i] * 2.4f);
+                    ring[c, i] = s.Point(at, normal, Vector3.Lerp(deepA, topA, lit * lit) * bump, Vector3.Lerp(deepB, topB, lit * lit) * bump);
                 }
-            int cap = s.Point(new Vector3(0f, .74f, 0f), Vector3.up, young[2] * 1.12f, dry[2] * 1.12f);
-            for (int i = 0; i < sides; i++)
+            for (int c = 0; c + 1 < cuts; c++)
+                for (int i = 0; i + 1 < rim; i++)
+                {
+                    Vector3 face = s.Normal[ring[c, i]] + s.Normal[ring[c, i + 1]] + s.Normal[ring[c + 1, i]];
+                    s.Face(ring[c, i], ring[c, i + 1], ring[c + 1, i], face);
+                    s.Face(ring[c, i + 1], ring[c + 1, i + 1], ring[c + 1, i], face);
+                }
+            for (int side = 0; side < cuts; side += cuts - 1)
+                for (int i = 1; i + 1 < rim; i++)
+                    s.Face(ring[side, 0], ring[side, i], ring[side, i + 1], new Vector3(side == 0 ? -1f : 1f, .1f, 0f));
+            for (int i = 0; i < 9; i++)
             {
-                int n = (i + 1) % sides;
-                for (int y = 0; y < 2; y++)
-                {
-                    Vector3 face = s.Normal[ring[y, i]] + s.Normal[ring[y, n]];
-                    s.Face(ring[y, i], ring[y, n], ring[y + 1, i], face);
-                    s.Face(ring[y, n], ring[y + 1, n], ring[y + 1, i], face);
-                }
-                s.Face(ring[2, i], ring[2, n], cap, Vector3.up);
+                float turn = R(r, 0f, Mathf.PI * 2f), z = R(r, -.32f, .32f), reach = R(r, .10f, .17f);
+                Vector3 dir = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn)), across = Vector3.Cross(Vector3.up, dir) * .035f;
+                Vector3 foot = new Vector3(R(r, -.5f, .5f), .63f - Mathf.Abs(z) * .12f, z), tip = foot + dir * reach + Vector3.up * R(r, .07f, .13f), n = Vector3.up + dir * .4f;
+                int a = s.Point(foot - across, n, topA, topB), b = s.Point(foot + across, n, topA, topB), d = s.Point(tip, n, topA * 1.35f, topB * 1.3f);
+                s.Face(a, b, d, Vector3.up);
             }
         }
 
@@ -294,6 +342,36 @@ namespace BossRush
                 for (int i = 0; i < leaves; i++)
                     Leaf(s, (i + layer * .5f + R(r, -.3f, .3f)) / leaves * Mathf.PI * 2f, reach * R(r, .8f, 1.2f), rise * R(r, .85f, 1.2f),
                         R(r, .04f, .16f), .24f - layer * .03f, .03f, a * bright, b * bright);
+            }
+        }
+
+        /// <summary>地上几颗半埋的散石、土坷垃：都不高过 5 厘米，踩得过去，没有碰撞也不会硌着谁。</summary>
+        private static void Pebbles(Shape s, System.Random r)
+        {
+            const int sides = 6;
+            int stones = 3 + r.Next(3);
+            for (int n = 0; n < stones; n++)
+            {
+                float turn = R(r, 0f, 6.28f), far = R(r, .02f, .34f), wide = R(r, .035f, .10f) * (n == 0 ? 1.25f : 1f), tall = Mathf.Min(.046f, wide * R(r, .45f, .75f)), shade = R(r, .78f, 1.18f);
+                var middle = new Vector3(Mathf.Sin(turn) * far, 0f, Mathf.Cos(turn) * far);
+                Vector3 a = C(.215f, .180f, .135f) * shade, b = C(.40f, .365f, .305f) * shade;
+                var ring = new int[2, sides];
+                for (int i = 0; i < sides; i++)
+                {
+                    float at = (i + R(r, -.3f, .3f)) / sides * Mathf.PI * 2f, reach = wide * R(r, .78f, 1.18f);
+                    var side = new Vector3(Mathf.Sin(at), 0f, Mathf.Cos(at) * .8f);
+                    ring[0, i] = s.Point(middle + side * reach + Vector3.down * .012f, side + Vector3.up * .25f, a * .8f, b * .8f);
+                    ring[1, i] = s.Point(middle + side * reach * .68f + Vector3.up * tall * R(r, .7f, .95f), side * .8f + Vector3.up, a, b);
+                }
+                int cap = s.Point(middle + Vector3.up * tall, Vector3.up, a * 1.1f, b * 1.1f);
+                for (int i = 0; i < sides; i++)
+                {
+                    int k = (i + 1) % sides;
+                    Vector3 face = s.Normal[ring[0, i]] + s.Normal[ring[0, k]];
+                    s.Face(ring[0, i], ring[0, k], ring[1, i], face);
+                    s.Face(ring[0, k], ring[1, k], ring[1, i], face);
+                    s.Face(ring[1, i], ring[1, k], cap, Vector3.up);
+                }
             }
         }
 

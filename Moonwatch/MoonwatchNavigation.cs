@@ -43,7 +43,6 @@ namespace BossRush
             internal Vector3 Origin;
             internal int Size, Width, Height;
             internal RecastGraph Graph;
-            internal Sprite Map;
             internal bool ShowMap = true;
             internal int GridWidth, GridHeight;
             internal float Pitch { get { return Size / 120000f; } }
@@ -79,11 +78,7 @@ namespace BossRush
                     (GridWidth + 119) / 120 != Width || (GridHeight + 119) / 120 != Height)
                     throw new FormatException("图层尺寸 " + Id);
                 Transform mark = source.transform.Find(Id + "/Map");
-                if (!mark) return;
-                ShowMap = mark.gameObject.activeSelf;
-                bool found;
-                Map = source.GetReferenceValue(new PropertyName("map/" + Id), out found) as Sprite;
-                if (!found || !Map) throw new FormatException("map/" + Id);
+                if (mark) ShowMap = mark.gameObject.activeSelf;
             }
             internal readonly List<Tile> Tiles = new List<Tile>();
         }
@@ -297,61 +292,14 @@ namespace BossRush
 
         internal int Revision { get; private set; }
 
-        // 缺作者底图时只画当前层可走面。车顶和环道保留原格精度，避免半米取样吞掉窄道。
-        internal Sprite FloorPlan(string graph, out Vector3 center, out float width, out bool borrowed)
+        /// <summary>一层的西南角与宽、深（米）。M 图拿它定图幅。</summary>
+        internal Vector3 Frame(string graph, out float width, out float depth)
         {
             var layer = layers.Find(l => l.Id == graph);
             if (layer == null) throw new InvalidOperationException(graph);
-            borrowed = layer.Map != null;
-            if (borrowed)
-            {
-                width = layer.Pitch * layer.GridWidth;
-                center = layer.Origin + new Vector3(width * .5f, 0, layer.Pitch * layer.GridHeight * .5f);
-                return layer.Map;
-            }
-            float tileSize = layer.Size * .001f;
-            width = layer.GridWidth > 0 ? layer.Pitch * layer.GridWidth : layer.Width * tileSize;
-            float height = layer.GridHeight > 0 ? layer.Pitch * layer.GridHeight : layer.Height * tileSize;
-            float density = graph == "truck_roof" || graph == "dome_ring" ? 1f / layer.Pitch : 2f;
-            center = layer.Origin + new Vector3(width*.5f,0,height*.5f);
-            int sx = Mathf.CeilToInt(width*density), sy = Mathf.CeilToInt(height*density);
-            var pixels = new Color32[sx*sy];
-            bool dark = graph.StartsWith("obs", StringComparison.Ordinal);
-            for (int k=0;k<pixels.Length;k++) pixels[k] = new Color32(25,32,37,236);
-            if (!dark)
-            foreach (var source in layer.Tiles)
-            {
-                Tile tile = source;
-                Vector3 shift = new Vector3(tile.X*tileSize,0,tile.Z*tileSize);
-                var indices = tile.Filter(previousMask, previousDoors, conditions);
-                for (int i=0;i<indices.Length;i+=3)
-                {
-                    var a = ((Vector3)tile.Points[indices[i]] + shift)*density;
-                    var b = ((Vector3)tile.Points[indices[i+1]] + shift)*density;
-                    var c = ((Vector3)tile.Points[indices[i+2]] + shift)*density;
-                    float sign = Mathf.Sign(Side(a,b,c));
-                    int x0 = Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.x,Mathf.Min(b.x,c.x))));
-                    int x1 = Mathf.Min(sx,Mathf.CeilToInt(Mathf.Max(a.x,Mathf.Max(b.x,c.x))));
-                    int y0 = Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.z,Mathf.Min(b.z,c.z))));
-                    int y1 = Mathf.Min(sy,Mathf.CeilToInt(Mathf.Max(a.z,Mathf.Max(b.z,c.z))));
-                    for (int y=y0;y<y1;y++)
-                        for (int x=x0;x<x1;x++)
-                        {
-                            var p = new Vector3(x+.5f,0,y+.5f);
-                            if (Side(a,b,p)*sign >= 0 && Side(b,c,p)*sign >= 0 && Side(c,a,p)*sign >= 0)
-                                pixels[y*sx+x] = new Color32(118,143,145,255);
-                        }
-                }
-            }
-            var tex = new Texture2D(sx,sy,TextureFormat.RGBA32,false);
-            tex.name = "MoonwatchFloor_" + graph;
-            tex.filterMode = FilterMode.Point;
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.SetPixels32(pixels);
-            tex.Apply(false, true);
-            var plan = Sprite.Create(tex,new Rect(0,0,sx,sy),new Vector2(.5f,.5f),sx/width,0,SpriteMeshType.FullRect);
-            plan.name = tex.name;
-            return plan;
+            width = layer.Pitch * layer.GridWidth;
+            depth = layer.Pitch * layer.GridHeight;
+            return layer.Origin;
         }
 
         internal void Prepare()
@@ -623,11 +571,6 @@ namespace BossRush
         private static long SideMm(Int3 a, Int3 b, Int3 c)
         {
             return (long)(b.x - a.x) * (c.z - a.z) - (long)(b.z - a.z) * (c.x - a.x);
-        }
-
-        private static float Side(Vector3 a, Vector3 b, Vector3 c)
-        {
-            return (b.x-a.x)*(c.z-a.z) - (b.z-a.z)*(c.x-a.x);
         }
 
         internal void Apply(bool initial, bool peak, bool wet, HashSet<string> closed)
