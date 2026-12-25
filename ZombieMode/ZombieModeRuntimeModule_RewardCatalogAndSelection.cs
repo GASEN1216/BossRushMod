@@ -25,9 +25,59 @@ namespace BossRush
             }
 
             runState.CombatPhase = ZombieModeCombatPhase.RewardSelection;
-            EnsureZombieModeRewardNode(bossNode);
-            // 同一节点内的刷新 / 追加选择 / 休息时长：面板原地重排，不重建遮罩与输入租约（审美审查 UC-08）。
-            ShowZombieModeRewardSelectionPresentationForRuntimeModule(runId, restEditorExpanded);
+            try
+            {
+                EnsureZombieModeRewardNode(bossNode);
+                ZombieModeRewardNode node = runState.CurrentRewardNode;
+                int pending = node.RemainingSelections;
+                if (node.Options.Count == 0 && pending > 0)
+                {
+                    RollZombieModeRewardOptions();
+                }
+
+                // Boss 加选只出有限的强化。跳过耗尽的部分，末次仍可选普通奖励，最多再抽一轮。
+                if (node.Options.Count == 0 && IsZombieModeBossBonusRewardSelection(node))
+                {
+                    int skipped = node.RemainingSelections - 1;
+                    node.RemainingSelections = 1;
+                    RollZombieModeRewardOptions();
+                    if (node.Options.Count > 0)
+                    {
+                        ReportZombieModeRewardIssue("BossRush_ZombieMode_Reward_BonusEmpty", skipped);
+                    }
+                }
+
+                if (node.Options.Count > 0 && node.RemainingSelections > 0)
+                {
+                    ShowZombieModeRewardSelectionPresentationForRuntimeModule(runId, restEditorExpanded);
+                    return;
+                }
+
+                ReportZombieModeRewardIssue("BossRush_ZombieMode_Reward_Empty", pending);
+            }
+            catch (System.Exception exception)
+            {
+                // 重建时旧面板可能已销毁，不能让它继续持有暂停租约。
+                ReportZombieModeRewardIssue("BossRush_ZombieMode_Reward_Unavailable",
+                    runState.CurrentRewardNode?.RemainingSelections ?? 0, exception);
+            }
+
+            FinishZombieModeRewardSelection(runId, runState.CurrentRewardNode);
+        }
+
+        private void ReportZombieModeRewardIssue(string key, int skipped, System.Exception exception = null)
+        {
+            UnityEngine.Debug.LogWarning("[ZombieMode] " + key + " run=" + runState.RunId +
+                " wave=" + runState.CurrentWave + " skipped=" + skipped +
+                (exception != null ? " " + exception : string.Empty));
+            try
+            {
+                NotificationText.Push(string.Format(L10n.T(key), skipped));
+            }
+            catch (System.Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] Reward notification failed: " + e.Message);
+            }
         }
 
         internal void ShowZombieModeStarterFreePick(int runId)
@@ -46,9 +96,7 @@ namespace BossRush
             runState.FreeRefreshesRemainingCurrentNode = Mathf.Max(0, ZombieModeTuning.FreeRefreshCapPerNode + freeBonus);
             runState.PaidRefreshIndexCurrentNode = 0;
             runState.PendingFreeRefreshNextNode = 0;
-            RollZombieModeRewardOptions();
-            runState.CombatPhase = ZombieModeCombatPhase.RewardSelection;
-            ShowZombieModeRewardSelectionPresentationForRuntimeModule(runId, false);
+            ShowZombieModeRewardSelection(runId, false);
         }
 
         internal static int GetRemainingBanCount(int runId)
@@ -136,9 +184,10 @@ namespace BossRush
                 runState.CurrentRewardNode = new ZombieModeRewardNode();
                 runState.CurrentRewardNode.Wave = runState.CurrentWave;
                 runState.CurrentRewardNode.BossNode = bossNode;
-                runState.CurrentRewardNode.RemainingSelections = (bossNode
+                int basePicks = (bossNode
                     ? owner.GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(runState.CurrentWave)
-                    : 1) + (isMilestone ? 1 : 0) + bonusSurgePicks;
+                    : 1) + (isMilestone ? 1 : 0);
+                runState.CurrentRewardNode.RemainingSelections = basePicks + Mathf.Min(bonusSurgePicks, int.MaxValue - basePicks);
                 int freeBonus = ZombieModeMetaService.GetFreeRefreshBonus();
                 int freeCap = ZombieModeTuning.FreeRefreshCapPerNode + freeBonus;
                 runState.FreeRefreshesRemainingCurrentNode = Mathf.Clamp(
@@ -147,20 +196,6 @@ namespace BossRush
                     freeCap);
                 runState.PaidRefreshIndexCurrentNode = 0;
                 runState.PendingFreeRefreshNextNode = 0;
-                RollZombieModeRewardOptions();
-                return;
-            }
-
-            runState.CurrentRewardNode.BossNode = bossNode;
-            if (runState.CurrentRewardNode.RemainingSelections <= 0)
-            {
-                runState.CurrentRewardNode.RemainingSelections = bossNode
-                    ? owner.GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(runState.CurrentWave)
-                    : 1;
-            }
-            if (runState.CurrentRewardNode.Options.Count <= 0)
-            {
-                RollZombieModeRewardOptions();
             }
         }
 
@@ -970,18 +1005,12 @@ namespace BossRush
 
             if (IsZombieModeRewardUnaffordable(rewardType))
             {
+                selectedNode.Options.Clear();
+                ShowZombieModeRewardSelection(runId, selectedNode.BossNode);
                 NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RefreshNoPoints"));
-                if (runState.CurrentRewardNode != null)
-                {
-                    bool currentBossNode = runState.CurrentRewardNode.BossNode;
-                    RollZombieModeRewardOptions();
-                    ShowZombieModeRewardSelection(runId, currentBossNode);
-                }
-
                 return;
             }
 
-            bool extractionOpportunity = selectedNode.BossNode;
             if (!ApplyZombieModeReward(rewardType))
             {
                 NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RewardDeliveryFailed"));
@@ -998,27 +1027,40 @@ namespace BossRush
             if (selectedNode.RemainingSelections > 1)
             {
                 selectedNode.RemainingSelections = Mathf.Max(1, selectedNode.RemainingSelections - 1);
-                RollZombieModeRewardOptions();
-                ShowZombieModeRewardSelection(runId, extractionOpportunity);
+                selectedNode.Options.Clear();
+                ShowZombieModeRewardSelection(runId, selectedNode.BossNode);
                 return;
             }
 
-            bool starterFreePick = selectedNode.Wave == 0;
-            if (starterFreePick)
+            FinishZombieModeRewardSelection(runId, selectedNode);
+        }
+
+        internal void SkipZombieModeRewardSelection(int runId)
+        {
+            FinishZombieModeRewardSelection(runId, runState.CurrentRewardNode);
+        }
+
+        private void FinishZombieModeRewardSelection(int runId, ZombieModeRewardNode selectedNode)
+        {
+            if (!IsZombieModeRunValid(runId) || runState.CombatPhase != ZombieModeCombatPhase.RewardSelection ||
+                selectedNode == null || runState.CurrentRewardNode != selectedNode || selectedNode.Wave != runState.CurrentWave)
             {
-                runState.StarterFreePickPending = false;
-                runState.CurrentRewardNode = null;
-                runState.FreeRefreshesRemainingCurrentNode = 0;
-                runState.PaidRefreshIndexCurrentNode = 0;
-                ClearZombieModeRewardShell();
-                runState.CombatPhase = ZombieModeCombatPhase.InitialPreparation;
                 return;
             }
 
+            // 先摘掉节点，防止旧回调重复结算。已选的临时 NPC 仍随节点交给准备区。
             runState.CurrentRewardNode = null;
             runState.FreeRefreshesRemainingCurrentNode = 0;
             runState.PaidRefreshIndexCurrentNode = 0;
             ClearZombieModeRewardShell();
+            if (selectedNode.Wave == 0)
+            {
+                runState.StarterFreePickPending = false;
+                runState.CombatPhase = ZombieModeCombatPhase.InitialPreparation;
+                return;
+            }
+
+            bool extractionOpportunity = selectedNode.BossNode;
             if (extractionOpportunity)
             {
                 owner.BeginZombieModeExtractionOpportunityForRewardRuntimeModule(runId);
@@ -1084,7 +1126,7 @@ namespace BossRush
                 runState.FreeRefreshesRemainingCurrentNode--;
             }
 
-            RollZombieModeRewardOptions();
+            runState.CurrentRewardNode.Options.Clear();
             ShowZombieModeRewardSelection(runId, runState.CurrentRewardNode.BossNode);
         }
 

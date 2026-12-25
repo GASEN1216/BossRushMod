@@ -47,18 +47,20 @@ def main():
     damage_raw = damage_path.read_bytes()
     production = 'using System; using System.Collections.Generic; using Pathfinding; using UnityEngine; using UnityEngine.AI; using Duckov.Buffs; using Cysharp.Threading.Tasks;\nnamespace BossRush { internal sealed partial class ZombieModeRuntimeModule {\n'
     production += '\n'.join(member(text, signature) for signature in signatures)
+    production += '\n' + member(text, 'private sealed class ZombieModeSpawnStarts')
     # 由近到远扫与同帧失败记忆用到的字段、排序结构（2026-10-17 J-Lab 掉帧）。
     production += '\n' + member(text, 'private struct ZombieModeSpawnScanEntry')
     production += '\n' + member(text, 'private static int CompareZombieModeSpawnScanEntries(')
     production += '\n' + member(text, 'private struct ZombieModeSpawnPlacement')
     fields = [line.strip() for line in text.splitlines()
               if line.strip().startswith(('private int zombieModeReliableSpawnFailedFrame',
+                                          'private ZombieModeSpawnStarts zombieModeSpawnStarts;',
                                           'private readonly List<ZombieModeSpawnScanEntry> zombieModeSpawnScanEntries',
                                           'private static readonly System.Comparison<ZombieModeSpawnScanEntry> ZombieModeSpawnScanOrder',
                                           'private static readonly Vector3[] ZombieModeSpawnSpreadDirections',
                                           'private readonly List<ZombieModeSpawnPlacement> zombieModeRecentSpawnPlacements',
                                           'private int zombieModeSpawnSpreadCursor'))]
-    assert len(fields) == 6, fields
+    assert len(fields) == 7, fields
     production += '\n' + '\n'.join(fields) + '\n'
     wave_path = ROOT / 'ZombieMode/ZombieModeRuntimeModule_WaveController.cs'
     wave_text = wave_path.read_text(encoding='utf-8-sig')
@@ -86,7 +88,8 @@ def main():
     # 散开常量按生产 ZombieModeTuning.Spawn 的原值生成，调参后夹具跟着走。
     tuning_path = ROOT / 'ZombieMode/ZombieModeTuning.cs'
     spread_constants = re.findall(r'public const (?:float|int) SpawnSpread\w+ = [0-9.]+f?;', tuning_path.read_text(encoding='utf-8-sig'))
-    assert len(spread_constants) == 9, spread_constants
+    spread_constants += re.findall(r'public const int MaxNormalZombieCount = [0-9]+;', tuning_path.read_text(encoding='utf-8-sig'))
+    assert len(spread_constants) == 10, spread_constants
     production += 'public static partial class ZombieModeTuning {\n' + '\n'.join(spread_constants) + '\n}}'
     generated = OUT / 'Production.cs'
     generated.write_text(production, encoding='utf-8')

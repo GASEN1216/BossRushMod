@@ -139,8 +139,9 @@ namespace UnityEngine
 }
 internal sealed partial class ZombieModeRuntimeModule
 {
-    private RunState runState=new RunState();
-    private float zombieModeLastDropPickupScanTime, now;
+    internal RunState runState=new RunState();
+    private float zombieModeLastDropPickupScanTime;
+    internal float now;
     private float GetZombieModeRuntimeNow() => now;
     private void RemoveZombieModeRunOnlyObjectRecord(GameObject o) {}
     internal int PruneCalls;

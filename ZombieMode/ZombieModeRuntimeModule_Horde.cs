@@ -202,7 +202,8 @@ namespace BossRush
             GrantZombieModeFieldRequisitionCharges(charges, defeated ? "HordeDefeated" : "HordeInterrupted");
             if (defeated)
             {
-                runState.BonusSurgePicksPending += ZombieModeHordeTuning.DefeatExtraCardPicks;
+                runState.BonusSurgePicksPending = AddZombieModeSurgeCount(
+                    runState.BonusSurgePicksPending, ZombieModeHordeTuning.DefeatExtraCardPicks);
                 try { TrySpawnZombieModeEliteLootbox(runState.RunId, at); }
                 catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 尸团精英匣失败: " + e.Message); }
             }

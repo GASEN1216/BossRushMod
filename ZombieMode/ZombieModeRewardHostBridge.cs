@@ -1,22 +1,9 @@
-using System.Collections;
-using Cysharp.Threading.Tasks;
 using ItemStatsSystem;
-using ItemStatsSystem.Stats;
 using UnityEngine;
-using UnityEngine.AI;
-using System;
 using System.Collections.Generic;
 using Duckov.Utilities;
 using Duckov.UI;
-using TMPro;
-using UnityEngine.SceneManagement;
-using UnityEngine.UI;
-using Duckov.MiniMaps;
-using Duckov.Scenes;
-using Duckov.Economy;
-using ItemStatsSystem.Data;
 using ItemStatsSystem.Items;
-using Duckov.Buffs;
 
 namespace BossRush
 {
@@ -234,6 +221,12 @@ namespace BossRush
         {
             ZombieModeRuntimeModule module = zombieModeRuntimeModule;
             if (module != null) module.SelectZombieModeReward(runId, rewardType);
+        }
+
+        internal void SkipZombieModeRewardSelection(int runId)
+        {
+            ZombieModeRuntimeModule module = zombieModeRuntimeModule;
+            if (module != null) module.SkipZombieModeRewardSelection(runId);
         }
 
         public void RefreshZombieModeRewardSelection(int runId, bool paid)

@@ -22,6 +22,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace BossRush
 {
@@ -33,6 +34,65 @@ namespace BossRush
         private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<Sprite> ownedSprites = new HashSet<Sprite>();
         private static readonly HashSet<Texture2D> ownedTextures = new HashSet<Texture2D>();
+
+        // 共享纸底只需 Texture。让 Unity 在工作线程解码本地散图，避免在 Canvas 重建中同步读文件和创建 Sprite。
+        private static UnityWebRequest paperRequest;
+        private static Texture2D paperTexture;
+
+        internal static void RequestPaperTexture(string relativePath, Action<Texture2D> ready)
+        {
+            if (paperTexture != null) { ready(paperTexture); return; }
+            if (paperRequest != null) return;   // 由 BossRushPaperSheet 统一通知所有启用中的纸面
+            string root = ModBehaviour.GetModPath();
+            if (string.IsNullOrEmpty(root)) return;
+            try
+            {
+                string path = Path.GetFullPath(Path.Combine(root, relativePath));
+                if (!File.Exists(path)) return;
+                UnityWebRequest request = UnityWebRequestTexture.GetTexture(new Uri(path).AbsoluteUri, true);
+                paperRequest = request;
+                request.SendWebRequest().completed += _ => FinishPaper(request, ready);
+            }
+            catch (Exception e)
+            {
+                CancelPaper();
+                ModBehaviour.DevLog(LogPrefix + "纸底读取失败: " + e.Message);
+            }
+        }
+
+        private static void FinishPaper(UnityWebRequest request, Action<Texture2D> ready)
+        {
+            if (!ReferenceEquals(request, paperRequest)) return;
+            paperRequest = null;
+            using (request)
+            {
+                try
+                {
+                    if (request.result != UnityWebRequest.Result.Success) return;
+                    Texture2D texture = DownloadHandlerTexture.GetContent(request);
+                    if (texture == null) return;
+                    ownedTextures.Add(texture);
+                    texture.name = "skyisland_paper";
+                    texture.hideFlags = HideFlags.DontSave;
+                    texture.wrapMode = TextureWrapMode.Clamp;
+                    paperTexture = texture;
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog(LogPrefix + "纸底解码失败: " + e.Message);
+                    return;
+                }
+            }
+            ready(paperTexture);
+        }
+
+        private static void CancelPaper()
+        {
+            UnityWebRequest request = paperRequest;
+            paperRequest = null;
+            if (request == null) return;
+            using (request) request.Abort();
+        }
 
         /// <summary>按相对路径取图：压缩包优先，Dev 或缺包时解码散图。取不到返回 null。</summary>
         internal static Sprite Get(string relativePath)
@@ -178,6 +238,8 @@ namespace BossRush
         /// <summary>Mod 卸载：销毁本类解码出来的 Sprite / Texture，清缓存。借来的压缩图归 ProductionIconCache。</summary>
         internal static void ResetStaticCaches()
         {
+            CancelPaper();
+            paperTexture = null;
             sprites.Clear();
             // 已销毁（Unity-null）的跳过，保证每个对象只销毁一次；单个销毁失败不拖住 ItemFactory.Shutdown 的其余清理。
             foreach (Sprite sprite in ownedSprites)

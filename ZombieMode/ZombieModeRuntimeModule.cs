@@ -86,6 +86,11 @@ namespace BossRush
             }
 
             RefreshZombieModeRuntimePauseClock();
+            if (TryRecoverZombieModeRewardPanel())
+            {
+                return;
+            }
+
             if (IsZombieModeRuntimePaused())
             {
                 return;

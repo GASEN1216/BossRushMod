@@ -193,6 +193,7 @@ namespace BossRush
         public bool IsBoss, DeathSettled, RemovedFromRuntime;
         public CharacterMainControl Owner;
         public AICharacterController CachedAI;
+        public ECM2.CharacterMovement CachedMovement;
         public float SuppressedForceTraceDistance;
         public bool HasSuppressedForceTraceDistance;
     }

@@ -261,6 +261,7 @@ namespace BossRush
 
     public sealed class ZombiePurificationStar
     {
+        internal int PendingIndex = -1;
         public Vector3 SpawnPosition;
         public int PointsValue;
         public bool Settled;
@@ -427,6 +428,7 @@ namespace BossRush
         public int Wave;
         public bool BossNode;
         public int RemainingSelections = 1;
+        internal bool RewardPanelRestored;
         public readonly List<ZombieModeRewardType> Options = new List<ZombieModeRewardType>();
         internal readonly List<ZombieModeRewardType> PendingTemporaryNpcRewards = new List<ZombieModeRewardType>();
     }

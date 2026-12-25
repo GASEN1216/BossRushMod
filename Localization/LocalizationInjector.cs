@@ -613,7 +613,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionRerollMax", "腐化已逼近上限 (>=95%)，无法继续重铸", "Corruption cap reached (>=95%)");
             InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionTierUp", "腐化升阶 [{0}]：全伤 +{1}% · 结算倍率 ×{2}", "Corruption Tier [{0}]: +{1}% DMG · x{2} Bounty");
             InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionSuppressed", "注射腐化抑制剂：-{0}% 腐化（当前 {1}%）", "Suppressant injected: -{0}% Corruption (now {1}%)");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_SurgeOvercharge", "异变涌动爆发！额外异变选卡 ({0} 选) · 支援令 +1 (现 {1})", "SURGE OVERCHARGE! Extra pick pending ({0}) · Requisition +1 ({1})");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_SurgeOvercharge", "异变涌动爆发！额外选卡待领 {0} 次 · 支援令 {1}", "Surge overcharge! Bonus picks pending: {0} · Requisitions: {1}");
             InjectZombieModeString("BossRush_ZombieMode_Notify_CrucibleBurst", "熔炉炉火爆发！已装备武器/护甲耐久全满 · 支援令 +1", "CRUCIBLE FORGE BURST! Equipped gear repaired 100% · Requisition +1");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RiftOverdrive", "裂隙加压激活：腐化 {0}% · 支援令 {1} · 下波精英提质 +1", "RIFT OVERDRIVE: Corruption {0}% · Reqs {1} · +1 Elite Quality");
             InjectZombieModeString("BossRush_ZombieMode_Notify_PointsShort", "还差 {0} 枚支援令", "Need {0} more Requisitions");
@@ -629,7 +629,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Notify_BeaconChannelStarted", "尸潮信标已启动，3 秒后开波。", "Zombie beacon activated. Wave starts in 3 seconds.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_ExtractionCash", "剩余净化点数结算为 {0} 现金。", "Remaining Purification Points settled as {0} cash.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RewardGranted", "获得 {0} 点净化点。", "Gained {0} Purification Points.");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_RewardDeliveryFailed", "奖励发放失败，请重试。", "Reward delivery failed. Please try again.");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_RewardDeliveryFailed", "奖励发放失败，请重试、换一张或跳过。", "Reward delivery failed. Retry, pick another card or skip.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RewardFallbackPurification", "奖励物品不可用，已改为净化点 +{0}。", "Reward item unavailable; converted to Purification +{0}.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_AttributeMaxHealth", "最大生命强化已累计至 +{0}%。", "Max health bonus is now +{0}%.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_AttributeBonus", "{0} 已累计至 +{1}%。", "{0} is now +{1}%.");
@@ -674,6 +674,14 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Reward_NextBossPreview", "下一波 {0}：Boss 强度 {1} | 数量 {2} | 生命 {3}% | 伤害 {4}% | 支援 {5} | 净化收益 {6}%", "Next Wave {0}: Boss Tier {1} | Count {2} | HP {3}% | Damage {4}% | Support {5} | Purification {6}%");
             InjectZombieModeString("BossRush_ZombieMode_Reward_PointsHeader", "净化点数 {0}", "Purification {0}");
             InjectZombieModeString("BossRush_ZombieMode_Reward_PickButton", "选择", "Pick");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Skip", "跳过剩余 [K]", "Skip Remaining [K]");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipTitle", "跳过剩余选卡？", "Skip remaining picks?");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipBody", "将放弃本轮剩余的 {0} 次选卡机会。已选奖励保留。", "Give up all remaining picks this round ({0})? You keep the rewards already chosen.");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipConfirm", "确认跳过", "Skip All");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipCancel", "继续选卡", "Keep Picking");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_BonusEmpty", "强化已选尽，已跳过 {0} 次加选。还可选 1 次常规奖励。", "No upgrades left. Skipped {0} bonus picks. Choose one regular reward.");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Empty", "没有可选奖励，已跳过剩余 {0} 次选卡。", "No rewards available. Skipped the remaining picks ({0}).");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Unavailable", "选卡界面加载失败，已结束本轮选卡。已选奖励保留。", "Could not load the cards. Picks ended for this round. You keep the rewards already chosen.");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshFree", "免费刷新（{0}）", "Free Refresh ({0})");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshPaid", "腐化重铸 ({0})", "Corrupted Reroll ({0})");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RerollFull", "腐化已达上限", "Corruption Maxed");

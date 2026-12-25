@@ -525,6 +525,31 @@ namespace BossRush
             ModBehaviour.DevLog("[ZombieMode] medical candidate fail-closed id=" + typeId + " reason=" + reason);
         }
 
+        // 外部关闭 UI 时，输入租约可能仍在，须先于暂停早退检查。每个节点只原样恢复一次。
+        private bool TryRecoverZombieModeRewardPanel()
+        {
+            if (runState.CombatPhase != ZombieModeCombatPhase.RewardSelection) return false;
+
+            ZombieModeRewardNode node = runState.CurrentRewardNode;
+            ZombieModeRewardSelectionView view = zombieModeRewardUiRoot != null
+                ? zombieModeRewardUiRoot.GetComponent<ZombieModeRewardSelectionView>() : null;
+            if (view != null && view.HasActivePanel && node != null && node.Options.Count > 0) return false;
+
+            int runId = runState.RunId;
+            if (node == null || !IsZombieModeRunValid(runId)) return false;
+            if (node.RewardPanelRestored)
+            {
+                ReportZombieModeRewardIssue("BossRush_ZombieMode_Reward_Unavailable", node.RemainingSelections);
+                FinishZombieModeRewardSelection(runId, node);
+                return true;
+            }
+
+            node.RewardPanelRestored = true;
+            ClearZombieModeRewardShell();
+            ShowZombieModeRewardSelection(runId, node.BossNode);
+            return true;
+        }
+
         internal void ShowZombieModeRewardSelectionPresentationForRuntimeModule(int runId, bool restEditorExpanded)
         {
             ZombieModeRewardSelectionView current = zombieModeRewardUiRoot != null

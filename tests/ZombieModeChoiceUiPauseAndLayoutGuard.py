@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import sys
+from cs_source_util import clean_source
 
 
 ENTRY = Path("ZombieMode/ZombieModeEntryHostBridge.cs")
@@ -147,6 +148,22 @@ def main() -> int:
         ]:
             if snippet not in class_text:
                 return fail(class_name + " missing shared pause/cursor/input handling: " + snippet)
+
+    reward_view = " ".join(clean_source(extract_block(rewards, "public sealed class ZombieModeRewardSelectionView")).split())
+    confirm = extract_block(reward_view, "private void ConfirmSkipRemaining()")
+    skip_call = "owner.SkipZombieModeRewardSelection(runId);"
+    if (reward_view.count(skip_call) != 1 or skip_call not in confirm or
+            "BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options" not in confirm or
+            "SortingOrder = BossRushUILayers.ZombieConfirm," not in confirm or
+            "Anchor = sourcePanel," not in confirm or "OnConfirm = delegate" not in confirm or
+            skip_call not in extract_block(confirm, "OnConfirm = delegate")):
+        return fail("SkipRemaining must be confirmed above the active reward panel")
+    update = extract_block(reward_view, "private void Update()")
+    if "!BossRushConfirmDialog.IsOpen" not in reward_view or "if (!CanInteract ||" not in update:
+        return fail("reward hotkeys must be blocked behind the skip confirmation")
+    tick = " ".join(clean_source(module_tick).split())
+    if not 0 <= tick.find("if (TryRecoverZombieModeRewardPanel()) { return; }") < tick.find("if (IsZombieModeRuntimePaused())"):
+        return fail("check for a lost reward panel before the modal pause early return")
 
     # 2026-09-24 UI 共识对照审查 B-01（CR-2026-09-24-003）：撤离抉择的模态租约只在宿主受理后还。
     # 旧版按钮回调先 RestoreInputState() 再调宿主；宿主拒绝（信标引导中、撤离点建不出来）时页面不关，
