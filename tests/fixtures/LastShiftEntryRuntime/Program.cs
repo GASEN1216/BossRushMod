@@ -195,6 +195,11 @@ internal static class Program
         Check(Entry.GetComponentInChildren<DuckovDialogueActor>().DisplayName == "余响"
             && Entry.GetComponentInChildren<SimplePointOfInterest>().DisplayedName == "末班车剪票处",
             "actor name and visible map pin refresh language");
+        // 切语言时全 Mod 重跑各图的 InjectLocalization：敌人名字和杰夫引导的标题也要在里面，不然还是旧语言
+        int labels = LastShiftEnemyIdentity.Injected, jeff = LastShiftJeffIntro.Injected;
+        LastShiftRaidScene.InjectLocalization();
+        Check(LastShiftEnemyIdentity.Injected == labels + 1 && LastShiftJeffIntro.Injected == jeff + 1,
+            "a language change also renames the enemies and Jeff's quest");
         Page();
         LocalizationManager.SetLanguage(SystemLanguage.English);
         LastShiftStory.Current.Notes = 7;

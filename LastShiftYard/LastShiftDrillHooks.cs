@@ -79,10 +79,11 @@ namespace BossRush
         /// <summary>交互「看班次运单牌」读完条后的那一步（生产 <see cref="ReadManifest"/>，只发一条字幕）。</summary>
         internal void DevReadManifest() { ReadManifest(); }
 
-        /// <summary>演练收尾：地面箭头提前收起（生产 8 秒后自己收）。</summary>
-        internal void DevHideArrows() { noticeUntil = -1f; HideArrows(); }
+        /// <summary>演练收尾：扳岔后的贴轨流光提前熄掉（生产 8 秒后自己熄）。</summary>
+        internal void DevHideArrows() { if (Yard != null) Yard.HideRoute(); }
 
-        internal int DevArrowCount { get { int n = 0; foreach (GameObject a in arrows) if (a != null) n++; return n; } }
+        /// <summary>扳岔后的贴轨流光亮着几条：亮着 1，没亮 0。</summary>
+        internal int DevArrowCount { get { return Yard != null && Yard.RouteLit ? 1 : 0; } }
         internal string DevNavState { get { return navState; } }
         internal int DevWallLayer { get { return wallLayer; } }
         internal int DevInteractCount { get { int n = 0; foreach (GameObject g in interactables) if (g != null) n++; return n; } }

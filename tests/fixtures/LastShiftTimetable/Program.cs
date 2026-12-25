@@ -41,6 +41,8 @@ internal static class Program
         Determinism();
         EventOdds();
         FrontHitAndEnvelope();
+        RunsLikeATrain();
+        NoCarVanishesInTheOpen();
         ParkedTrainNavigation();
         FastCycle();
         LastTrainClosesYard();
@@ -236,6 +238,111 @@ internal static class Program
         heavy.TrySwitch('E', out reason);
         Run(heavy, heavy.SecondsLeft + 1, AwayX, AwayZ);
         Check(heavy.Cars().Count == 5, "重载货列多挂一节（五节）");
+    }
+
+    // ---------------- 2026-12-24 行车曲线：停车前制动、发车时加速，不再一帧停死、一帧起步 ----------------
+    private static void RunsLikeATrain()
+    {
+        int seed;
+        foreach (LastShiftEvent kind in new[] { LastShiftEvent.Normal, LastShiftEvent.Heavy, LastShiftEvent.Express })
+        {
+            var t = FindReturn(kind, LastShiftPhase.Approach, out seed);
+            Run(t, t.SecondsLeft + 0.01, AwayX, AwayZ, 0.01);
+            string name = kind.ToString();
+            double sharpest, back, dockGap;
+            double peak = Ride(t, name, out sharpest, out back, out dockGap);
+            Check(back < 1e-9, name + "：车头只往前走");
+            Check(dockGap < 0.11, name + "：进站、停靠、出站之间不跳一下（换相位那一步走了 " + dockGap.ToString("0.000") + " 米）");
+            Check(sharpest < 2.6, name + "：每秒最多变 " + sharpest.ToString("0.00") + " 米/秒，没有一帧停死或起步");
+            Check(peak < 10.5, name + "：最快 " + peak.ToString("0.0") + " 米/秒");
+        }
+        var first = new LastShiftTimetable(5, false);
+        Run(first, LastShiftTimetable.TrainingApproach + 0.01, RailX, RailZ, 0.01);
+        double held = 0, before = first.Speed;
+        while (!first.DispatchWait && held < 30) { before = first.Speed; Run(first, 0.01, RailX, RailZ, 0.01); held += 0.01; }
+        Check(first.LeadZ == 20 && before < 0.1 && first.Speed == 0, "首班在岔心前慢慢停稳（停住前 " + before.ToString("0.00") + " 米/秒，车头 z=20）");
+        string reason;
+        first.TrySwitch('W', out reason);
+        double jerk, reverse, gap;
+        Ride(first, "首班", out jerk, out reverse, out gap);
+        Check(jerk < 2.9 && reverse < 1e-9 && gap < 0.11, "首班扳岔后重新起步进台，不突跳（" + jerk.ToString("0.00") + "）");
+    }
+
+    /// <summary>从进站一直开到出清，返回最高速度；sharpest = 车头速度每秒变化的最大值（按 0.2 秒一段的实际位移算），back = 倒退过多少，dockGap = 换相位那一步走了多远。</summary>
+    /// <summary>场上看得见的车厢（在线的整列，或刚算净空还在开的尾车），键是车厢序号。</summary>
+    private static Dictionary<int, LastShiftCar> Seen(LastShiftTimetable t)
+    {
+        var seen = new Dictionary<int, LastShiftCar>();
+        List<LastShiftCar> list = t.Cars();
+        foreach (LastShiftCar c in list.Count > 0 ? list : t.LeavingCars())
+            if (c.Z >= LastShiftTimetable.ShedZ && c.Z <= 84) seen[c.Index] = c;
+        return seen;
+    }
+
+    /// <summary>
+    /// 2026-12-25 自审：出站 16 秒一到整列就收起来，重载列（末班车必是重载）的尾车那时还整节露在北端车棚外，当着玩家的面消失。
+    /// 现在每节车都要等车尾进棚 3 米以上（棚口 z = -69，镜头俯 55 度往棚里最多看进 3.3 米）才收，收之前一步都不跳。
+    /// </summary>
+    private static void NoCarVanishesInTheOpen()
+    {
+        const double step = 0.02, mouth = -69, deep = 3.5;
+        int seed;
+        foreach (LastShiftEvent kind in new[] { LastShiftEvent.Normal, LastShiftEvent.Heavy, LastShiftEvent.Slow, LastShiftEvent.Express })
+        {
+            var t = FindReturn(kind, LastShiftPhase.Approach, out seed);
+            char line = t.Line;
+            Run(t, t.SecondsLeft + 0.01, AwayX, AwayZ, 0.01);
+            line = t.LineUsed;
+            Dictionary<int, LastShiftCar> before = Seen(t);
+            double jump = 0, open = double.NegativeInfinity, spinless = 0, after = 0;
+            bool switched = false;
+            for (int i = 0; i < 12000 && t.Phase != LastShiftPhase.Approach; i++)
+            {
+                string reason;
+                if (t.Phase == LastShiftPhase.Clear && !switched) switched = t.TrySwitch(line == 'W' ? 'E' : 'W', out reason);   // 刚算净空就扳道岔：尾车不许跟着跳到另一股道
+                t.Tick(step, AwayX, AwayZ);
+                Dictionary<int, LastShiftCar> now = Seen(t);
+                foreach (KeyValuePair<int, LastShiftCar> old in before)
+                {
+                    LastShiftCar c;
+                    if (now.TryGetValue(old.Key, out c)) jump = Math.Max(jump, Math.Sqrt((c.X - old.Value.X) * (c.X - old.Value.X) + (c.Z - old.Value.Z) * (c.Z - old.Value.Z)));
+                    else open = Math.Max(open, old.Value.Z + old.Value.Depth * 0.5);
+                }
+                if (t.Phase == LastShiftPhase.Clear && now.Count > 0) { after += step; if (t.Speed <= 0) spinless++; }
+                before = now;
+            }
+            string name = kind.ToString();
+            Check(open <= mouth - deep, name + "：每节车都进了棚才收（最靠外的一节，车尾在棚口里 " + (mouth - open).ToString("0.0") + " 米）");
+            Check(jump < 0.25, name + "：换到净空那一步不跳（最大一步 " + jump.ToString("0.000") + " 米），扳道岔也不影响尾车");
+            Check(spinless == 0, name + "：余车在开的 " + after.ToString("0.0") + " 秒里车轮照转");
+            Check(t.LeavingCars().Count == 0 && before.Count <= 4 + (t.IsHeavy ? 1 : 0), name + "：下一班预告时没有余车");
+        }
+    }
+
+    private static double Ride(LastShiftTimetable t, string name, out double sharpest, out double back, out double dockGap)
+    {
+        const double step = 0.01;
+        const int window = 20;
+        double peak = 0, last = -1, travelled = 0, lastZ = t.LeadZ, lastX = LastShiftTimetable.RailX(lastZ, t.LineUsed);
+        int ticks = 0;
+        sharpest = 0; back = 0; dockGap = 0;
+        LastShiftPhase phase = t.Phase;
+        for (int i = 0; i < 12000 && t.TrainOnLine; i++)
+        {
+            t.Tick(step, AwayX, AwayZ);
+            if (!t.TrainOnLine) break;
+            double z = t.LeadZ, x = LastShiftTimetable.RailX(z, t.LineUsed), moved = Math.Sqrt((z - lastZ) * (z - lastZ) + (x - lastX) * (x - lastX));
+            if (t.Phase != phase) dockGap = Math.Max(dockGap, moved);
+            back = Math.Max(back, z - lastZ);
+            travelled += moved;
+            lastZ = z; lastX = x; phase = t.Phase;
+            if (++ticks % window != 0) continue;
+            double speed = travelled / (step * window);
+            if (last >= 0) sharpest = Math.Max(sharpest, Math.Abs(speed - last) / (step * window));
+            peak = Math.Max(peak, speed);
+            last = speed; travelled = 0;
+        }
+        return peak;
     }
 
     private static void ParkedTrainNavigation()

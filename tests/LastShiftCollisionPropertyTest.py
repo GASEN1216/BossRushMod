@@ -90,7 +90,8 @@ def check_entry():
     import numpy as np
 
     visual, _ = scene_geometry(BUNDLES / 'lastshift_entry', entry=True)
-    assert len(visual) >= 15, '入口实体对照用的实际网格不全'
+    parts = {'Stand', 'Signs', 'Ticket stub', 'Lamp', 'Mesh_1', 'Mesh_12', 'Mesh_13', 'Mesh_14'}
+    assert {p.rsplit('/', 1)[1] for p in visual} == parts and all(len(t) for t in visual.values()), '入口实体对照用的实际网格不全'
     mesh = np.concatenate(list(visual.values()))
     attach = read_code('LastShiftEntryCollision.cs')
     literal = re.compile(r'Box\(root, layer, "([A-Za-z]+)", ([^;()]+)\)')
@@ -152,7 +153,10 @@ def check_yard(layout):
     doors = {(tuple(fvec(values)), east == 'true'): name for name, values, east in calls}
     for building in layout['buildings']:
         room = building['id']
-        mesh, = (v for k, v in visuals.items() if '/BLD_' + room + '/' in k and k.endswith('walls-and-doorheads'))
+        # 屋面收起时一起收的那块墙；信号楼另有一圈矮墙留在原地，两块都要在、都不许多
+        parts = {k.split('/BLD_' + room + '/', 1)[1].split('/', 1)[0]: v for k, v in visuals.items() if '/BLD_' + room + '/' in k and k.endswith('walls-and-doorheads')}
+        assert set(parts) == {'BLD_' + room + '_Roof'} | ({'BLD_signal_LowWalls'} if room == 'signal' else set()), '墙面分块不对 ' + room + ' ' + str(sorted(parts))
+        mesh = np.concatenate([parts[k] for k in sorted(parts)])
         for door in building['doors']:
             east = door['side'] == 'E'
             x, floor, z = door['position']

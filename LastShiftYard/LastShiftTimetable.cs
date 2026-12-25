@@ -87,16 +87,23 @@ namespace BossRush
         internal const double SlowDwell = 58, ExpressArrival = 13, ExpressDepart = 10;
         /// <summary>末班车是第几班（首班教学那一趟也算第 1 班）；它出站后封站。</summary>
         internal const int LastTrip = 8;
-        private const double DwellLeadZ = -38;
+        private const double EntryLeadZ = 78, DwellLeadZ = -38, ExitLeadZ = -105, HoldLeadZ = 20;
+        /// <summary>车厢中心过了这条线就整节进了北端车棚，镜头看不见，收起来（棚口在 z = -69）。</summary>
+        internal const double ShedZ = -81;
         /// <summary>首班的鸣笛预告只等 8 秒（owner 2026-11-11：站在护栏后干等半分钟太闷）；之后每班 15 秒。</summary>
         internal const double TrainingApproach = 8;
         /// <summary>
-        /// 首班停靠 90 秒（之后每班 47 秒）：首班停在岔心等你扳道岔，选东台时车身横在司机室和东台之间，
-        /// 要绕过车尾走约 226 m（导航网格离线量，西台约 121 m），47 秒第一次来的人赶不上（2026-11-11 流程走查）。
+        /// 首班停靠 90 秒（之后每班 40 秒）：首班停在岔心等你扳道岔，选东台时车身横在司机室和东台之间，
+        /// 要绕过车尾走约 226 m（导航网格离线量，西台约 121 m），按平常的停靠时间，第一次来的人赶不上（2026-11-11 流程走查）。
         /// </summary>
         internal const double TrainingDwell = 90;
         /// <summary>首班在岔心前减速等调度：车头到 z = 20 时停住（原型 TRAINING_HOLD）。</summary>
-        internal const double TrainingHold = (78.0 - 20.0) / 116.0 * Arrival;
+        internal const double TrainingHold = (EntryLeadZ - HoldLeadZ) / (EntryLeadZ - DwellLeadZ) * Arrival;
+        /// <summary>
+        /// 行车曲线（2026-12-24）：原来车头按 z 匀速推进，一帧停死、一帧起步，过弯时反而更快。现在按沿股道的弧长走：
+        /// 停车前制动、发车时缓慢加速、快车匀速通过。各相位的时长一秒没动，只改这段时间里怎么走。单位秒。
+        /// </summary>
+        private const double BrakeSeconds = 4, StartSeconds = 6, HoldBrakeSeconds = 4, HoldStartSeconds = 3.5, SwitchedBrakeSeconds = 4;
         /// <summary>首班要等玩家站到南护栏后才发车；离开累计这么久仍照常发车（第七轮 owner 采纳，不会卡死）。</summary>
         internal const double DemoFallback = 60;
         internal const double BellWait = 14;
@@ -137,6 +144,10 @@ namespace BossRush
         private char carsLine;
         private LastShiftPhase carsPhase;
         private bool carsHeavy;
+        private readonly List<LastShiftCar> leaving = new List<LastShiftCar>(5);
+        private double leftAt = -1;
+        private char leftLine;
+        private bool leftHeavy;
         /// <summary>这一趟的末班是第几班：恒为 <see cref="LastTrip"/>；只有 Dev 演练快进时往后推（见 LastShiftDrillHooks.cs）。</summary>
         private int lastTrip = LastTrip;
 
@@ -231,13 +242,52 @@ namespace BossRush
             {
                 switch (Phase)
                 {
-                    case LastShiftPhase.Approach: return 78;
-                    case LastShiftPhase.Arrival: return 78 - 116 * PhaseTime / PhaseLength(LastShiftPhase.Arrival);
+                    case LastShiftPhase.Approach: return EntryLeadZ;
+                    case LastShiftPhase.Arrival: return ZAtArc(ArrivalArc(PhaseTime));
                     case LastShiftPhase.Dwell: return DwellLeadZ;
-                    case LastShiftPhase.Depart: return DwellLeadZ - 67 * PhaseTime / PhaseLength(LastShiftPhase.Depart);
-                    default: return -105;
+                    case LastShiftPhase.Depart: return DwellLeadZ - (IsExpress ? ArcToDwell / ExpressArrival * PhaseTime : Run(PhaseTime, Depart, StartSeconds, 0, DwellLeadZ - ExitLeadZ));
+                    default: return ExitLeadZ;
                 }
             }
+        }
+
+        /// <summary>出站末速：起步加速完就匀速开，离场余车照这个速度开进棚。</summary>
+        private const double LeaveSpeed = (DwellLeadZ - ExitLeadZ) / (Depart - StartSeconds * 0.5);
+
+        /// <summary>车头此刻的速度（米/秒，沿股道）；停靠、净空时为 0（净空开头余车还在开的那几秒是出站末速）。只给车轮、排烟、刹车火花这些表现用。</summary>
+        internal double Speed
+        {
+            get
+            {
+                if (Phase == LastShiftPhase.Clear) return LeavingCars().Count > 0 ? LeaveSpeed : 0;
+                if (Phase != LastShiftPhase.Arrival && Phase != LastShiftPhase.Depart) return 0;
+                if (DispatchWait) return 0;
+                const double step = 0.02;
+                double length = PhaseLength(Phase), t = Math.Min(PhaseTime, length - step);
+                if (Phase == LastShiftPhase.Arrival) return Math.Max(0, (ArrivalArc(t + step) - ArrivalArc(t)) / step);
+                return IsExpress ? ArcToDwell / ExpressArrival : Math.Max(0, (Run(t + step, length, StartSeconds, 0, DwellLeadZ - ExitLeadZ) - Run(t, length, StartSeconds, 0, DwellLeadZ - ExitLeadZ)) / step);
+            }
+        }
+
+        /// <summary>进站 t 秒时车头走过的弧长。快车匀速；首班分两段，先在岔心前停稳，再起步进台；其余匀速进来、临停制动。</summary>
+        private double ArrivalArc(double t)
+        {
+            if (IsExpress) return ArcToDwell * t / ExpressArrival;
+            if (!Training) return Run(t, Arrival, 0, BrakeSeconds, ArcToDwell);
+            const double held = EntryLeadZ - HoldLeadZ; // 岔心以南是直线，弧长就是 z 差
+            return t <= TrainingHold ? Run(t, TrainingHold, 0, HoldBrakeSeconds, held)
+                : held + Run(t - TrainingHold, Arrival - TrainingHold, HoldStartSeconds, SwitchedBrakeSeconds, ArcToDwell - held);
+        }
+
+        /// <summary>起步 up 秒匀加速、中间匀速、末 down 秒匀减速，用 total 秒走完 distance。</summary>
+        private static double Run(double t, double total, double up, double down, double distance)
+        {
+            t = Math.Max(0, Math.Min(total, t));
+            double v = distance / (total - up * 0.5 - down * 0.5);
+            if (t < up) return 0.5 * v * t * t / up;
+            if (t <= total - down) return v * (t - up * 0.5);
+            double left = total - t;
+            return distance - 0.5 * v * left * left / down;
         }
 
         /// <summary>列车在轨道上、会挡路和撞人的相位。</summary>
@@ -286,6 +336,7 @@ namespace BossRush
         private void SetPhase(LastShiftPhase next)
         {
             LastShiftPhase previous = Phase;
+            if (previous == LastShiftPhase.Depart) { leftAt = Clock; leftLine = LineUsed; leftHeavy = IsHeavy; }
             Phase = next; PhaseTime = 0; DispatchWait = false;
             if (next == LastShiftPhase.Approach) { LockedLine = '\0'; EastUnloaded = false; }
             if (next == LastShiftPhase.Arrival) LockedLine = Line;
@@ -354,6 +405,31 @@ namespace BossRush
             return (line == 'E' ? 1 : -1) * 24 * n * n * (3 - 2 * n);
         }
 
+        private const double ArcStep = 0.25;
+        /// <summary>从 z = 78 沿股道走到 z = 78 - i * 0.25 的弧长；东西两线左右对称，共用一张表。</summary>
+        private static readonly double[] arcTable = BuildArcTable();
+        private static readonly double ArcToDwell = arcTable[(int)((EntryLeadZ - DwellLeadZ) / ArcStep)];
+
+        private static double[] BuildArcTable()
+        {
+            var table = new double[(int)((EntryLeadZ - DwellLeadZ) / ArcStep) + 1];
+            for (int i = 1; i < table.Length; i++)
+            {
+                double z = EntryLeadZ - i * ArcStep, dx = RailX(z, 'E') - RailX(z + ArcStep, 'E');
+                table[i] = table[i - 1] + Math.Sqrt(ArcStep * ArcStep + dx * dx);
+            }
+            return table;
+        }
+
+        private static double ZAtArc(double arc)
+        {
+            if (arc <= 0) return EntryLeadZ;
+            int lo = 0, hi = arcTable.Length - 1;
+            if (arc >= arcTable[hi]) return DwellLeadZ;
+            while (hi - lo > 1) { int mid = (lo + hi) / 2; if (arcTable[mid] <= arc) lo = mid; else hi = mid; }
+            return EntryLeadZ - ArcStep * (lo + (arc - arcTable[lo]) / (arcTable[hi] - arcTable[lo]));
+        }
+
         private static double ArcBehind(double z, double meters, char line)
         {
             double at = z;
@@ -383,6 +459,21 @@ namespace BossRush
                 carsPhase = Phase;
             }
             return currentCars;
+        }
+
+        /// <summary>
+        /// 离场余车：出站 16 秒一到股道就算空了，出口、寻路、下一班都按那个时刻走；可那时车头才到 z = -105，普通列的尾车刚进北端车棚，
+        /// 重载列（末班车必是重载）的尾车还整节露在棚外，以前就当着玩家的面整列消失。净空开头几秒让它们照出站末速开进棚里（重载约 3 秒），
+        /// 只给画面和车身碰撞用，不算在线的车。快车出站时早已进棚，这里是空的。
+        /// </summary>
+        internal List<LastShiftCar> LeavingCars()
+        {
+            leaving.Clear();
+            double gone = Clock - leftAt;
+            if (Phase != LastShiftPhase.Clear || leftAt < 0 || IsExpress || gone > Depart) return leaving;
+            BuildCars(leaving, leftLine, ExitLeadZ - LeaveSpeed * gone, leftHeavy);
+            for (int i = leaving.Count - 1; i >= 0; i--) if (leaving[i].Z < ShedZ) leaving.RemoveAt(i);
+            return leaving;
         }
 
         internal static LastShiftParkedTrain ParkedTrain(char line, bool heavy)

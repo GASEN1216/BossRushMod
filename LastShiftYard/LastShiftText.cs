@@ -16,19 +16,6 @@ namespace BossRush
             }
         }
 
-        /// <summary>出口没开时写明开启条件（第七轮 owner 采纳：锁着的出口说清楚怎么才开）。封站后条件出口都关。</summary>
-        internal static string ExitRule(string id)
-        {
-            switch (id)
-            {
-                case "west": return L10n.T("西线上没有列车时才开；封站后落锁", "Opens when no train is on the west line; locked once the yard closes");
-                case "east": return L10n.T("东台卸完一班货才开；封站后落锁", "Opens after a train unloads at the east platform; locked once the yard closes");
-                case "bell": return L10n.T("先拉轨道车铃，等轨道车到；封站后不来", "Ring the railcar bell and wait for it; it stops running once the yard closes");
-                case "last": return L10n.T("末班车停靠和出站时才有", "Only while the last train stands and pulls out");
-                default: return "";
-            }
-        }
-
         // ---------------- 快节奏改版（2026-11-13）：末班车、封站、签收、小队长 ----------------
         internal static string LastTrainLabel { get { return L10n.T("末班车", "Last train"); } }
 
@@ -61,6 +48,49 @@ namespace BossRush
             get { return L10n.T("车头把押运员撞飞了出去。", "The engine sends an escort flying."); }
         }
 
+        /// <summary>M 键地图上的出口短名。</summary>
+        internal static string ExitMapName(string id)
+        {
+            switch (id)
+            {
+                case "north": return L10n.T("北公路", "North road");
+                case "west": return L10n.T("西便门", "West gate");
+                case "east": return L10n.T("东押运门", "East gate");
+                case "bell": return L10n.T("接客亭", "Shelter");
+                case "last": return L10n.T("末班尾梯", "Last train");
+                default: return ExitName(id);
+            }
+        }
+
+        /// <summary>地图标签第二行：开着、已封站，或几时才开。</summary>
+        internal static string ExitMapState(string id, bool open, bool yardClosed)
+        {
+            if (open) return L10n.T("可撤离", "Open");
+            if (yardClosed) return L10n.T("已封站", "Yard closed");
+            switch (id)
+            {
+                case "west": return L10n.T("西线不走车才开", "When the west line is idle");
+                case "east": return L10n.T("东台卸完才开", "After an east unload");
+                case "bell": return L10n.T("拉铃等车", "Ring for the railcar");
+                case "last": return L10n.T("停靠时才有", "While it stands");
+                default: return "";
+            }
+        }
+
+        /// <summary>M 键地图上的地名；返回 null 的不标（出生点、岔心和护栏画面上看得出来，写上去只会挤）。</summary>
+        internal static string MapPlaceName(string marker)
+        {
+            switch (marker)
+            {
+                case "POI_poi_platformW": return L10n.T("西货台", "West platform");
+                case "POI_poi_platformE": return L10n.T("东货台", "East platform");
+                case "POI_poi_signal": return L10n.T("司机室", "Switch cab");
+                case "POI_poi_repair": return L10n.T("维修棚", "Repair shed");
+                case "POI_poi_bond": return L10n.T("押运库", "Bond store");
+                default: return null;
+            }
+        }
+
         /// <summary>站进关着的出口时看到的样子（owner 2026-11-11：不念规则，写现场）。封站后条件出口另有一句。</summary>
         internal static string ExitLockedLine(string id, bool yardClosed)
         {
@@ -73,8 +103,8 @@ namespace BossRush
         {
             switch (id)
             {
-                case "west": return L10n.T("便门挂着锁，西线还有车压着。", "The service gate is padlocked. There's still a train on the west line.");
-                case "east": return L10n.T("押运门从里面闩着，东台那班还没卸完。", "The escort gate is barred from inside. The east platform hasn't finished unloading.");
+                case "west": return L10n.T("便门挂着锁，西线这会儿要走车。", "The service gate is padlocked. The west line is in use.");
+                case "east": return L10n.T("押运门从里面闩着，里头的人在等东台卸货。", "The escort gate is barred from inside. They're waiting for the east platform to unload.");
                 case "bell": return L10n.T("接客亭空着，铃绳垂在柱子边上。", "The shelter is empty. The bell rope hangs by the post.");
                 case "last": return L10n.T("尾梯收起来了。", "The step has been pulled up.");
                 default: return "";
@@ -111,7 +141,7 @@ namespace BossRush
         {
             switch (e)
             {
-                case LastShiftEvent.Slow: return L10n.T("停七十秒，押运会到齐。", "It stands for seventy seconds and the whole escort turns up.");
+                case LastShiftEvent.Slow: return L10n.T("停五十八秒，押运会到齐。", "It stands for fifty-eight seconds and the whole escort turns up.");
                 case LastShiftEvent.Heavy: return L10n.T("多挂了一节车。", "One car longer than usual.");
                 case LastShiftEvent.Express: return L10n.T("不停站，离股道远点！", "It's not stopping. Get clear of the track!");
                 default: return "";

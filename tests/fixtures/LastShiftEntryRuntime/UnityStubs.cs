@@ -182,7 +182,7 @@ namespace UnityEngine
             prefab = new GameObject("EntryPrefab");
             prefab.AddComponent<Renderer>().sharedMaterials = new[] { new Material
             {
-                shader = new Shader { name = "BossRush/LastShift/Environment", isSupported = !FailShader },
+                shader = new Shader { name = "BossRush/LastShift/Stand", isSupported = !FailShader },
             } };
             return prefab as T;
         }

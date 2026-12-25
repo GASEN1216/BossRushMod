@@ -15,7 +15,7 @@ namespace BossRush
     ///   进图时逐个吸到导航、查脚下与墙层胶囊，站不住的位置本趟不用（日志 SQUAD_SITE），不足 3 个的整处不用。离线核对：`tests/LastShiftSquadPlacementPropertyTest.py`。
     /// - 姿态：风险柜与押运库（Vault）和卡口醒着站岗；没箱子的歇脚地围坐；其余有箱子的地方每趟按种子一半站岗一半围坐。
     ///   重要的几处由小队长带队（信号工长 / 调车长 / 押运班长，招式见 LastShiftLeaders.cs）。
-    /// - 开张：玩家走到圈心 29–71 m（卡口 26 m 起）才刷，离得近的先开；同时在场 ≤ <see cref="GarrisonCap"/> 人、全趟 ≤ <see cref="GarrisonPopulation"/> 人。
+    /// - 开张：玩家走到圈心 29–71 m（卡口 26 m 起）才刷，离得近的先开；同时在场 ≤ <see cref="GarrisonCap"/> 人、全趟 ≤ <see cref="GarrisonPopulation"/> 人（末班的卡口四人另算）。
     ///   没交过手、玩家走远到 85 m 外的那一队收岗（人收走、名额退回、这处以后还会再开），座位留给玩家正走向的地方；打光了的那处要等
     ///   下一班车停到这一侧才补岗（<see cref="RestaffSide"/>，2026-11-13 owner「每趟火车来都会刷新」）。
     /// - 围坐（冻结）：官方 AI 挂在角色子物体上，整只子物体停用——行为树、寻路、AI 的 Update 与官方听觉订阅一起停；再 SetSleeping(true)，
@@ -82,48 +82,51 @@ namespace BossRush
 
         private const LastShiftPost Walk = LastShiftPost.Walker, Check = LastShiftPost.Inspector, Escorted = LastShiftPost.Escort;
         private const LastShiftPost Lamp = LastShiftPost.Signalman, Shunt = LastShiftPost.Shunter, Sarge = LastShiftPost.Sergeant;
+        // 2026-12-24：轨检机与道钉工（LastShiftCrew.cs）只顶巡道工、检车员的席位，不加人；第一位留给会说话的人。
+        private const LastShiftPost Crawl = LastShiftPost.Crawler, Spike = LastShiftPost.Spiker;
 
         // three.js (x, z) 坐标对；圈心是摆件本身或摆件围出来的那块空地。离线核对见 tests/LastShiftSquadPlacementPropertyTest.py。
         // 小队长总在第一个位次（Posts[0]）。
         private static readonly SquadDef[] SquadDefs =
         {
             // 夜班职工小院：饭桌（-47, 32）和长凳（-47, 34）四边各站一人。没有箱子。
-            new SquadDef("canteen", -47f, 32.6f, new[] { -47.8f, 30.1f, -44.4f, 32.2f, -49.6f, 32.2f, -46.2f, 35.2f }, new[] { Walk, Check, Walk, Walk }, 1,
+            new SquadDef("canteen", -47f, 32.6f, new[] { -47.8f, 30.1f, -44.4f, 32.2f, -49.6f, 32.2f, -46.2f, 35.2f }, new[] { Walk, Check, Spike, Walk }, 1,
                 "饭都凉了，车还没来。", "The food's gone cold and the train's still not here.", GarrisonKind.Camp),
             // 中场换轨备料：钢轨束、枕木垛、扣件托盘三面围着的空地，道班在这儿抽烟。没有箱子。
-            new SquadDef("relay", 16.9f, 23.4f, new[] { 15.4f, 23.6f, 17.4f, 21.9f, 18.4f, 23.9f }, new[] { Walk, Walk, Walk }, 1,
+            new SquadDef("relay", 16.9f, 23.4f, new[] { 15.4f, 23.6f, 17.4f, 21.9f, 18.4f, 23.9f }, new[] { Walk, Spike, Crawl }, 1,
                 "再抽一根就上道。", "One more smoke, then back on the track.", GarrisonKind.Camp),
             // 东北退件堆场：退件垛和空托盘西侧，挨着东线风箱（风险柜 eastRisk）。押运班长带队。
-            new SquadDef("returns", 65.2f, -44.6f, new[] { 63.6f, -44.4f, 65f, -43f, 66.7f, -44.9f, 65.4f, -46.1f }, new[] { Sarge, Escorted, Check, Escorted }, 2,
+            new SquadDef("returns", 65.2f, -44.6f, new[] { 63.6f, -44.4f, 65f, -43f, 66.7f, -44.9f, 65.4f, -46.1f }, new[] { Sarge, Escorted, Spike, Escorted }, 2,
                 "没人认领的，先点清楚再说。", "Nobody's claimed this lot. Count it properly first.", GarrisonKind.Vault),
             // 北桥下排水检修点：围着桥下那件遗失货件分东西，离公路补给柜十来米。
-            new SquadDef("lost", -16f, -43f, new[] { -13.6f, -42.9f, -15.8f, -40.6f, -15.6f, -45.4f }, new[] { Walk, Check, Walk }, 1,
+            new SquadDef("lost", -16f, -43f, new[] { -13.6f, -42.9f, -15.8f, -40.6f, -15.6f, -45.4f }, new[] { Walk, Check, Crawl }, 1,
                 "失物？谁捡着算谁的。", "Lost property? Finders keepers.", GarrisonKind.Loot),
             // 西场煤灰过磅间：雨棚下、磅砣台和地磅表头之间烤手，挨着维修棚的钳工箱。信号工长带队。
-            new SquadDef("coal", -63.3f, -9.3f, new[] { -64.8f, -9.4f, -63.1f, -7.8f, -61.8f, -9.6f }, new[] { Lamp, Check, Walk }, 1,
+            new SquadDef("coal", -63.3f, -9.3f, new[] { -64.8f, -9.4f, -63.1f, -7.8f, -61.8f, -9.6f }, new[] { Lamp, Check, Spike }, 1,
                 "炉灰还热乎，手伸过来烤烤。", "The ash is still warm. Get your hands over here.", GarrisonKind.Loot),
             // 西台卸货棚：补给柜和工具箱之间的空地，离西线不远。调车长带队。
-            new SquadDef("westDeck", -42f, -36f, new[] { -40.5f, -36f, -42f, -34.5f, -43.5f, -36f, -42f, -37.5f }, new[] { Shunt, Escorted, Walk, Check }, 2,
+            new SquadDef("westDeck", -42f, -36f, new[] { -40.5f, -36f, -42f, -34.5f, -43.5f, -36f, -42f, -37.5f }, new[] { Shunt, Escorted, Walk, Crawl }, 2,
                 "卸货棚的工具谁动过？", "Who's been at the tools in the unloading shed?", GarrisonKind.Loot),
             // 检修库：库外那片空地守着库里的货柜（风险柜 westRisk）。押运班长带队。
-            new SquadDef("westStore", -56f, -30f, new[] { -54.5f, -30f, -56.8f, -31.3f, -55f, -31.7f, -54.8f, -27.8f }, new[] { Sarge, Escorted, Escorted, Check }, 2,
+            new SquadDef("westStore", -56f, -30f, new[] { -54.5f, -30f, -56.8f, -31.3f, -55f, -31.7f, -54.8f, -27.8f }, new[] { Sarge, Escorted, Escorted, Spike }, 2,
                 "检修库那柜子别碰，押运长点过数。", "Leave the cabinet in the inspection shed alone. The chief counted it.", GarrisonKind.Vault),
             // 东台：随车药箱南边的空地，离东线十几米（与西台卸货棚对称）。调车长带队。
-            new SquadDef("eastDeck", 40f, -41f, new[] { 41.5f, -41f, 40f, -39.5f, 38.7f, -41.8f, 40f, -43f }, new[] { Shunt, Escorted, Check, Walk }, 2,
+            new SquadDef("eastDeck", 40f, -41f, new[] { 41.5f, -41f, 40f, -39.5f, 38.7f, -41.8f, 40f, -43f }, new[] { Shunt, Escorted, Crawl, Walk }, 2,
                 "东台的随车药箱谁打开过？", "Who's been into the east platform's first-aid box?", GarrisonKind.Loot),
             // 押运库门前：库内货柜（风险柜 bondCab）与铅封侧柜。信号工长带队。
             new SquadDef("bond", 51f, -17.5f, new[] { 52.3f, -16.8f, 50.2f, -16.2f, 49f, -17.5f, 51f, -20f }, new[] { Lamp, Escorted, Escorted, Escorted }, 2,
                 "库里的货一件都不能少。", "Not one piece goes missing from the store.", GarrisonKind.Vault),
             // 押运场：工具箱旁边，几个人拿空推车打赌。调车长带队。
-            new SquadDef("escortYard", 49f, 4.5f, new[] { 50.5f, 4.5f, 49f, 6f, 47.5f, 4.5f, 49f, 3f }, new[] { Shunt, Escorted, Walk, Walk }, 1,
+            new SquadDef("escortYard", 49f, 4.5f, new[] { 50.5f, 4.5f, 49f, 6f, 47.5f, 4.5f, 49f, 3f }, new[] { Shunt, Escorted, Spike, Walk }, 1,
                 "推车再溜一回，看谁先躲开。", "Let one more cart roll. See who jumps first.", GarrisonKind.Loot),
             // 东班房外：补给柜往南、接客亭药箱往北的中间。信号工长带队。
-            new SquadDef("eastCrew", 41f, 28f, new[] { 42.5f, 28f, 41f, 29.5f, 39.5f, 28f, 41f, 26.5f }, new[] { Lamp, Walk, Check, Walk }, 1,
+            new SquadDef("eastCrew", 41f, 28f, new[] { 42.5f, 28f, 41f, 29.5f, 39.5f, 28f, 41f, 26.5f }, new[] { Lamp, Walk, Check, Crawl }, 1,
                 "东班房的灯又闪了。", "The east crew-room light's flickering again.", GarrisonKind.Loot),
-            // 北公路卡口：北跨线桥中间楼梯东侧、桥面底下的路面，离常开撤离点约 12 m，末班车进站后才拉路障。押运班长带队。
+            // 北公路卡口：北跨线桥中间楼梯东侧、桥南沿外的地面，离常开撤离点约 12 m，末班车进站后才拉路障。押运班长在后，三名押运朝站场排开。
             // 2026-11-13 实机日志：原圈心 (0, -45) 四个站位全压在中间楼梯（x ±2.5、z -46.2..-29）的实心台阶里，运行时全部站不住、整处不开。
-            new SquadDef("checkpoint", 4.5f, -46f, new[] { 5.8f, -45.2f, 3.8f, -44.7f, 3.7f, -47.3f, 5.5f, -47.7f }, new[] { Sarge, Escorted, Escorted, Escorted }, 2,
-                "末班走了，谁也别想出站。", "The last train's gone. Nobody leaves the yard.", GarrisonKind.Checkpoint),
+            // 2026-12-24：后两个站位原在桥底（z -46.2 以北），导航在那里只有 5.4 m 高的桥面一层，吸不到地面，不足三人、整队从没开过；站位别再往桥底放。
+            new SquadDef("checkpoint", 4.5f, -46f, new[] { 5.8f, -45.2f, 3.8f, -44.7f, 7.1f, -44.6f, 5.0f, -43.3f }, new[] { Sarge, Escorted, Escorted, Escorted }, 2,
+                "末班车了，谁也别想出站。", "That's the last train. Nobody leaves the yard.", GarrisonKind.Checkpoint),
         };
 
         private readonly List<SquadSite> squadPlan = new List<SquadSite>(SquadDefs.Length);
@@ -182,12 +185,18 @@ namespace BossRush
             squadPlan.Clear();
         }
 
-        /// <summary>守货岗此刻在场（含正在生成）的人数。</summary>
+        /// <summary>守货岗此刻在场（含正在生成）的人数；末班的卡口另算，不在里面。</summary>
         private int GarrisonLive()
         {
             int n = 0;
-            foreach (Guard g in guards) if (g.Squad != null && Counts(g)) n++;
+            foreach (Guard g in guards) if (g.Squad != null && !AtCheckpoint(g) && Counts(g)) n++;
             return n;
+        }
+
+        /// <summary>末班车进站后在北公路设卡的那一队。</summary>
+        private static bool AtCheckpoint(Guard g)
+        {
+            return g.Squad != null && g.Squad.Site.Def.Kind == GarrisonKind.Checkpoint;
         }
 
         private int QueuedGarrison()
@@ -209,24 +218,37 @@ namespace BossRush
             }
             // 一次只开一处：上一处的人还在排队就等。
             if (QueuedGarrison() > 0) return;
+            if (checkpointWanted && OpenCheckpoint(now, at)) return;
             int seats = GarrisonCap - GarrisonLive();
             if (seats < SquadMin) return;
             SquadSite best = null;
             float bestDistance = float.MaxValue;
             foreach (SquadSite site in squadPlan)
             {
-                if (site.Spent || site.Open || now < site.RetryAt) continue;
-                bool checkpoint = site.Def.Kind == GarrisonKind.Checkpoint;
-                if (checkpoint && !checkpointWanted) continue;
+                if (site.Spent || site.Open || now < site.RetryAt || site.Def.Kind == GarrisonKind.Checkpoint) continue;
                 float d = FlatDistance(site.Focus, at);
-                // 卡口也有上限：玩家远在南边时等他往北公路走近了再拉路障（刷得出、也看得见）。
-                if (d < (checkpoint ? CheckpointOpenMin : GarrisonOpenMin) || d > GarrisonOpenMax) continue;
+                if (d < GarrisonOpenMin || d > GarrisonOpenMax) continue;
                 if (garrisonSpawned + Math.Min(site.Spots.Count, seats) > GarrisonPopulation) continue;
-                // 卡口优先：末班车一进站就拉路障。其余离得近的先开。
-                if (checkpoint) d = -1f;
                 if (d < bestDistance) { bestDistance = d; best = site; }
             }
             if (best != null) OpenGarrison(best, Math.Min(best.Spots.Count, seats));
+        }
+
+        /// <summary>
+        /// 末班车一进站就去北公路拉路障，四个人另算，不占守货岗同时 10 人、全趟 80 人的名额：那一刻名额多半已被别处两队站满，
+        /// 排队等名额的话整趟都轮不到它（2026-12-24 owner「让它出现」）。玩家远在南边时，等他往北公路走近了再开（刷得出、也看得见）。
+        /// </summary>
+        private bool OpenCheckpoint(float now, Vector3 at)
+        {
+            foreach (SquadSite site in squadPlan)
+            {
+                if (site.Def.Kind != GarrisonKind.Checkpoint || site.Spent || site.Open || now < site.RetryAt) continue;
+                float d = FlatDistance(site.Focus, at);
+                if (d < CheckpointOpenMin || d > GarrisonOpenMax) continue;
+                OpenGarrison(site, site.Spots.Count);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -282,7 +304,7 @@ namespace BossRush
                 var g = new Guard
                 {
                     Id = "squad_" + site.Def.Id + "#" + serial, Group = "squad", Duty = "squad:" + site.Def.Id, Quality = site.Def.Quality,
-                    Index = serial++, Post = posts[i % posts.Length], Position = spot, Home = spot,
+                    Index = serial++, Post = Staffed(posts[i % posts.Length]), Position = spot, Home = spot,
                     Forward = face.sqrMagnitude > .01f ? face.normalized : Vector3.forward, Squad = s, Slot = i,
                     IgnoreRing = true,
                 };
@@ -350,6 +372,8 @@ namespace BossRush
                 ai.noticed = false;
                 ai.defaultWeaponOut = false;
                 ai.PutBackWeapon();
+                // 机器的枪就是它的炮塔：歇着也装在上面，收了只剩一个光底盘。
+                if (g.Post == LastShiftPost.Crawler) c.SwitchToFirstAvailableWeapon();
                 ai.patrolPosition = g.Home;
                 c.SetMoveInput(Vector3.zero);
                 c.SetRunInput(false);
@@ -419,14 +443,15 @@ namespace BossRush
                 m.WakeDue = now + SquadStagger * order++;
                 m.WakeToPlayer = toPlayer;
             }
-            Guard voice = spotter != null && IsAlive(spotter) ? spotter : FirstAwake(s);
+            Guard voice = spotter != null && IsAlive(spotter) && spotter.Post != LastShiftPost.Crawler ? spotter : FirstAwake(s);
             if (voice != null) Bark(voice, WakeLine(s.Serial));
             Debug.Log(LastShiftRaidScene.LogTag + " SQUAD_ALERT site=" + s.Site.Def.Id + " why=" + why);
         }
 
         private static Guard FirstAwake(Squad s)
         {
-            foreach (Guard m in s.Members) if (IsAlive(m)) return m;
+            // 机器不会说话：喊话、闲聊都轮给下一个活人。
+            foreach (Guard m in s.Members) if (IsAlive(m) && m.Post != LastShiftPost.Crawler) return m;
             return null;
         }
 

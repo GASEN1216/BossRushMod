@@ -29,8 +29,11 @@ internal static class Program
         Run("fallback takes the room's size into account", FallbackRoomChange);
         Run("the active room diagnostic reports native lamp parameters and clears on exit", IndoorFillDiagnostic);
         Run("environment follows official weather without retiming the station lamps", ReadOfficialLighting);
+        Run("the yard soaks in the rain, dries slowly and starts at the current weather", WetGround);
+        Run("yard lamps shine from the hood and brief lights queue behind them", YardLampsAndAccents);
         Run("Tidegate builds, switches and cleans up its official room lamps", TidegateRooms);
         Run("Tidegate retains beacon and flashlight slots with four indoor lamps", TidegateLampBudget);
+        Run("lighting the Tidegate beacon never dims the room the player stands in", TidegateBeaconKeepsRoomLamps);
         Run("Tidegate back-door zone hides only that roof and never lights the room", TidegateDoorway);
         Console.WriteLine("LastShiftLightingRuntime: " + passed + " scenarios passed");
     }
@@ -49,7 +52,10 @@ internal static class Program
         Resources.Scans = 0;
         Debug.Warnings.Clear();
         Debug.Messages.Clear();
-        Time.time = Time.unscaledTime = 0f;
+        Time.time = Time.unscaledTime = Time.deltaTime = 0f;
+        TimeOfDayController.Instance = null;
+        RenderSettings.ambientSkyColor = new Color(0.6f, 0.7f, 0.9f);
+        RenderSettings.ambientGroundColor = new Color(0.4f, 0.3f, 0.2f);
         SkyIslandLighting.Hours = 12.0;
         RaidOfficialLighting.Sunlight = new Color(1f, 1f, 1f);
         RaidOfficialLighting.Ambient = new Color(0.5f, 0.5f, 0.5f);
@@ -197,6 +203,79 @@ internal static class Program
         }
     }
 
+    private static float Global(string name) { return Shader.GetGlobalFloat(Shader.PropertyToID(name)); }
+
+    private static void Advance(Setup setup, float seconds)
+    {
+        for (float done = 0f; done < seconds - 1e-3f; done += 0.5f)
+        {
+            Time.deltaTime = 0.5f;
+            Time.time += 0.5f;
+            Time.unscaledTime += 0.5f;
+            setup.Lighting.Tick();
+        }
+    }
+
+    private static void WetGround()
+    {
+        using (var setup = new Setup())
+        {
+            setup.BindInRaid();
+            setup.Enter(null);
+            Check(Shader.GetGlobalVector(Shader.PropertyToID("_LastShiftSkyColor")).z == 0.9f && Shader.GetGlobalVector(Shader.PropertyToID("_LastShiftGroundColor")).x == 0.4f,
+                "official sky and ground colours did not reach the map shaders");
+            Check(Global("_LastShiftWet") == 0f, "no weather controller must read as dry");
+            var clock = TimeOfDayController.Instance = new TimeOfDayController { CurrentWeather = Duckov.Weathers.Weather.Rainy };
+            setup.Lighting.Tick();
+            Check(Global("_LastShiftWet") > 0.85f && Global("_LastShiftRain") == 0.7f, "arriving in the rain must not show the ground turning wet");
+            Advance(setup, 4f);
+            clock.CurrentWeather = Duckov.Weathers.Weather.Sunny;
+            Advance(setup, 30f);
+            Check(Global("_LastShiftRain") == 0f && Global("_LastShiftWet") > 0.5f && Global("_LastShiftWet") < 0.8f, "the ground must dry slowly after the rain stops");
+            Advance(setup, 120f);
+            Check(setup.Lighting.Wet == 0f, "the ground never dried");
+            clock.CurrentWeather = Duckov.Weathers.Weather.Stormy_II;
+            Advance(setup, 10f);
+            Check(Global("_LastShiftRain") == 1f && setup.Lighting.Wet > 0.1f && setup.Lighting.Wet < 0.5f, "a storm must soak the ground gradually");
+            clock.CurrentWeather = Duckov.Weathers.Weather.Snow;
+            Advance(setup, 200f);
+            Check(setup.Lighting.Wet == 0f, "snow must not leave the ground wet");
+        }
+        Check(Global("_LastShiftWet") == 0f && Global("_LastShiftRain") == 0f, "raid teardown left the ground wet");
+    }
+
+    private static void YardLampsAndAccents()
+    {
+        using (var setup = new Setup())
+        {
+            SkyIslandLighting.Hours = 23.0;
+            setup.OpenRaidCamera();
+            setup.World = new LastShiftWorld();
+            for (int i = 0; i < 13; i++) setup.World.NightLamps.Add(new Vector3(i * 10f, 4.2f, 5f));
+            setup.Lighting.Bind(setup.World);
+            var player = new GameObject("Player").AddComponent<CharacterMainControl>();
+            CharacterMainControl.Main = player;
+            setup.Enter(null);
+            Vector4[] at = Shader.Arrays[LampPositions];
+            Check(Shader.GetGlobalFloat(LampCount) == 13f && Math.Abs(at[0].y - 3.84f) < 1e-4f && Math.Abs(at[0].z - 4.44f) < 1e-4f, "lamp light must start at the hood, not on top of the pole");
+            player.FlashLight = true;
+            setup.Lighting.SetAccent(0, new Vector3(1f, 2f, 3f), 5f, new Color(1f, 0.5f, 0.2f));
+            setup.Lighting.SetAccent(1, new Vector3(4f, 5f, 6f), 8f, new Color(1f, 0.4f, 0.1f));
+            setup.Lighting.Tick();
+            at = Shader.Arrays[LampPositions];
+            Check(Shader.GetGlobalFloat(LampCount) == 16f && at[14].w == 5f && at[15].w == 8f, "flashlight, sparks and beacon must queue behind the yard lamps");
+            setup.Lighting.SetAccent(0, new Vector3(1f, 2f, 3f), 5f, new Color(0f, 0f, 0f));
+            player.FlashLight = false;
+            setup.Lighting.Tick();
+            Check(Shader.GetGlobalFloat(LampCount) == 14f && Shader.Arrays[LampPositions][13].w == 8f, "a dead spark must free its slot");
+            setup.Enter("repair");
+            Check(Shader.GetGlobalFloat(LampCount) == 16f, "indoor lamps, nearest yard lamps and one brief light must fit the array");
+            setup.Lighting.SetAccent(1, new Vector3(4f, 5f, 6f), 0f, new Color(1f, 1f, 1f));
+            setup.Enter(null);
+            Check(Shader.GetGlobalFloat(LampCount) == 13f, "all brief lights must go out");
+        }
+    }
+
     private static void InvalidFeatureOrLayer()
     {
         foreach (Action<Setup> tamper in new Action<Setup>[]
@@ -281,12 +360,16 @@ internal static class Program
                 "only the active Tidegate roof should receive the official hide call");
             tide.SetViewFocus(cabin.center);
             tide.Tick(0f);
-            Check(first.SequenceEqual(AssertTidegateSodaFill(cabin)) && hallRoof.shadowCastingMode == ShadowCastingMode.On
-                && cabinRoof.shadowCastingMode == ShadowCastingMode.ShadowsOnly, "Tidegate did not reuse lamps or switch official roofs on the same tick");
+            Check(hallRoof.shadowCastingMode == ShadowCastingMode.On && cabinRoof.shadowCastingMode == ShadowCastingMode.ShadowsOnly
+                && ActiveTidegateLights().Length == 4, "Tidegate did not switch official roofs and lamps on the same tick");
+            SettleTidegateLamps(tide);
+            Check(first.SequenceEqual(AssertTidegateSodaFill(cabin)), "Tidegate rebuilt its lamps when switching rooms");
             tide.SetViewFocus(cabin.center + Vector3.up * 6f);
             tide.Tick(0f);
-            Check(ActiveTidegateLights().Length == 0 && Shader.GetGlobalFloat(Shader.PropertyToID("_TidegateLampCount")) == 0f
-                && cabinRoof.shadowCastingMode == ShadowCastingMode.On, "foot point outside the vertical room should clear both indoor light paths and restore the roof");
+            Check(ActiveTidegateLights().Length == 0 && cabinRoof.shadowCastingMode == ShadowCastingMode.On,
+                "foot point outside the vertical room should clear the official lamps and restore the roof");
+            SettleTidegateLamps(tide);
+            Check(Shader.GetGlobalFloat(Shader.PropertyToID("_TidegateLampCount")) == 0f, "the environment lamps never faded out after leaving the room");
             tide.Dispose();
             world.IndoorRoofs.Dispose();
             Check(first.All(lamp => lamp == null) && setup.Mesh != null && setup.Proxy != null
@@ -371,18 +454,114 @@ internal static class Program
             tide.SetViewFocus(hall.center);
             tide.Tick(0f);
             int count = Shader.PropertyToID("_TidegateLampCount"), positions = Shader.PropertyToID("_TidegateLampPositions");
-            Check(Shader.GetGlobalFloat(count) == 16f && Shader.Arrays[positions][0].x == 100f && Shader.Arrays[positions][15].w == 6.5f,
+            // 先后不算数：街灯先认领、灯塔和屋里的灯后排，着色器按格子掩码取灯。要的是一盏都没被挤掉，手电永远在最后一格。
+            Vector4[] shown = Shader.Arrays[positions];
+            Check(Shader.GetGlobalFloat(count) == 16f && shown.Take(15).Count(lamp => lamp.x == 100f && lamp.w == 16f) == 1 && shown[15].w == 6.5f,
                 "the beacon or flashlight was displaced by the indoor lights");
-            for (int i = 0; i < 4; i++)
-                Check(Shader.Arrays[positions][i + 1].x == ActiveTidegateLights()[i].transform.position.x, "room lights did not retain their four positions");
-            Check(Shader.Arrays[positions][5].x == hall.center.x + 1f && Shader.Arrays[positions][14].x == hall.center.x + 10f,
+            foreach (GameObject lamp in ActiveTidegateLights())
+                Check(shown.Take(15).Count(slot => slot.x == lamp.transform.position.x && slot.z == lamp.transform.position.z && slot.w != 9f) == 1, "room lights did not retain their four positions");
+            Check(shown.Where(lamp => lamp.w == 9f).Select(lamp => lamp.x - hall.center.x).OrderBy(x => x).SequenceEqual(Enumerable.Range(1, 10).Select(i => (float)i)),
                 "night lamps did not fill remaining slots nearest-first");
             CharacterMainControl.Main.FlashLight = false;
             tide.Tick(0f);
             Check(Shader.GetGlobalFloat(count) == 15f, "turning off the flashlight did not remove only its slot");
+            AssertLampCells();
             tide.Dispose();
             world.IndoorRoofs.Dispose();
             Check(Shader.GetGlobalFloat(count) == 0f, "Tidegate cleanup left shader lamps active");
+            Check(Shader.GetGlobalVector(Shader.PropertyToID("_TidegateLampGrid")).w == 0f, "Tidegate cleanup left the lamp grid active");
+        }
+    }
+
+    /// <summary>
+    /// 夜里灯位占满时点灯塔，屋里四盏一帧都不许变暗。次序是先白天进屋、再入夜、再点灯塔：屋里的灯排在名单最前面，
+    /// 灯塔要是先顶「不要的」第一盏，顶掉的就是它们。写成夜里进屋直接点灯，旧规则也照样过，等于没测。
+    /// </summary>
+    private static void TidegateBeaconKeepsRoomLamps()
+    {
+        using (var setup = new Setup())
+        using (var tide = new TidegateTide())
+        {
+            tide.PrepareIndoorFill();
+            setup.OpenRaidCamera();
+            var world = new TidegateWorld();
+            Transform rooms = CreateRooms(world.Root, "TidegateIndoorRooms", out Transform buildings);
+            var hall = new Bounds(new Vector3(-18f, 2.3f, 32.5f), new Vector3(20f, 4f, 7f));
+            CreateRoom(rooms, buildings, "hall", hall);
+            world.IndoorRoofs = new RaidIndoorRoofs(world.Root, false);
+            Transform markers = Child(world.Root.transform, "Markers"), lamps = Child(markers, "NightLamps");
+            for (int i = 20; i > 0; i--)
+                Child(lamps, "NightLamp_" + i).position = hall.center + new Vector3(i, 0f, 0f);
+            tide.Bind(world);
+            CharacterMainControl.Main = new GameObject("Player").AddComponent<CharacterMainControl>();
+            CharacterMainControl.Main.transform.position = hall.center;
+            tide.SetViewFocus(hall.center);
+            SkyIslandLighting.Hours = 12d;
+            tide.Tick(0f);
+            SkyIslandLighting.Hours = 23d;
+            Time.unscaledTime += 0.5f;
+            tide.Tick(1f);
+            int count = Shader.PropertyToID("_TidegateLampCount"), positions = Shader.PropertyToID("_TidegateLampPositions"), colors = Shader.PropertyToID("_TidegateLampColors");
+            Func<GameObject, float> level = lamp =>
+            {
+                int at = Array.FindIndex(Shader.Arrays[positions], 0, 15, slot => slot.x == lamp.transform.position.x && slot.z == lamp.transform.position.z && slot.w != 9f);
+                return at < 0 ? 0f : Shader.Arrays[colors][at].x;
+            };
+            GameObject[] room = ActiveTidegateLights();
+            float[] full = room.Select(level).ToArray();
+            Check(room.Length == 4 && full.All(v => v > 0f) && Shader.GetGlobalFloat(count) == 15f, "the lamp list must be full before the beacon is lit");
+            tide.SetBeacon(new Vector3(100f, 8f, 20f), 16f, new Color(1f, .9f, .7f));
+            for (int frame = 0; frame < 45; frame++)
+            {
+                Time.unscaledTime += 1f / 60f;
+                tide.Tick(1f / 60f);
+                for (int i = 0; i < room.Length; i++)
+                    Check(level(room[i]) >= full[i] - 1e-3f, "lighting the beacon dimmed a room lamp");
+            }
+            Check(Shader.Arrays[positions].Take(15).Count(lamp => lamp.x == 100f && lamp.w == 16f) == 1, "the beacon never got a slot");
+            tide.Dispose();
+            world.IndoorRoofs.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// 分格掩码不能漏灯：格子里随便取一点，照得到它的灯必须记在这一格里（多记几盏只是慢，漏一盏地上就缺一块光）；
+    /// 也不能退化成每格全记，那样等于没分。
+    /// </summary>
+    private static void AssertLampCells()
+    {
+        int count = (int)Shader.GetGlobalFloat(Shader.PropertyToID("_TidegateLampCount"));
+        Vector4 grid = Shader.GetGlobalVector(Shader.PropertyToID("_TidegateLampGrid"));
+        Vector4[] lamps = Shader.Arrays[Shader.PropertyToID("_TidegateLampPositions")], cells = Shader.Arrays[Shader.PropertyToID("_TidegateLampCells")];
+        Vector3 player = CharacterMainControl.Main.transform.position;
+        Check(count > 0 && grid.w > 0.5f && cells.Length == 16, "the lamp grid was not published with the lamps");
+        Check(player.x - grid.x >= 28f && grid.x + 8f / grid.z - player.x >= 28f && player.z - grid.y >= 28f && grid.y + 8f / grid.z - player.z >= 28f,
+            "the lamp grid does not cover the screen around the player");
+        var random = new Random(7);
+        int reached = 0, skipped = 0;
+        for (int n = 0; n < 20000; n++)
+        {
+            float u = (float)random.NextDouble() * 7.999f, v = (float)random.NextDouble() * 7.999f;
+            float x = grid.x + u / grid.z, z = grid.y + v / grid.z;
+            int cell = (int)v * 8 + (int)u, mask = (int)cells[cell >> 2][cell & 3];
+            for (int i = 0; i < count; i++)
+            {
+                float dx = lamps[i].x - x, dz = lamps[i].z - z;
+                bool listed = (mask & 1 << i) != 0;
+                if (dx * dx + dz * dz < lamps[i].w * lamps[i].w) { reached++; Check(listed, "a lamp that reaches this cell is missing from its mask"); }
+                else if (!listed) skipped++;
+            }
+        }
+        Check(reached > 1000 && skipped > reached, "the lamp cells do not narrow the list down");
+    }
+
+    /// <summary>环境灯是慢慢过渡的：等旧灯位熄完、新灯位亮满再看名单。</summary>
+    private static void SettleTidegateLamps(TidegateTide tide)
+    {
+        for (int i = 0; i < 12; i++)
+        {
+            Time.unscaledTime += 0.5f;
+            tide.Tick(0.5f);
         }
     }
 
@@ -441,6 +620,7 @@ internal static class Program
             MeshRenderer renderer = go.GetComponent<MeshRenderer>();
             Check(go.layer == 15 && go.GetComponent<Light>() == null && go.GetComponent<MeshFilter>().sharedMesh == setup.Mesh
                 && renderer.sharedMaterial == setup.Proxy, "official camera feature was not given the original mesh/material/layer");
+            Check(renderer.enabled, "a lamp cloned from the switched-off warehouse lamp never lit up");
             Check(renderer.shadowCastingMode == ShadowCastingMode.Off && !renderer.receiveShadows && renderer.lightProbeUsage == LightProbeUsage.Off,
                 "volume renderer participates in shadow or probe sampling");
             Check(fill != null && fill.Updates == 3 && !fill.enviromentTint,
@@ -549,6 +729,7 @@ internal static class Program
             Source.AddComponent<MeshFilter>().sharedMesh = Mesh;
             MeshRenderer renderer = Source.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = Proxy;
+            renderer.enabled = false; // 仓库里那盏模板灯本来就是关着的
             lamp.BindRenderer(renderer);
         }
 

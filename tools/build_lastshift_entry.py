@@ -1,4 +1,5 @@
-"""Blender：把末班编组站仓库区剪票处（three.js `buildEntryProp`，export.js 写出 `lastshift_entry.glb`）转成 Unity 入口小包用的 FBX。
+"""【第一代，2026-12-24 起已被 `tools/build_lastshift_art.py entry` 取代，留作旧小包的出处，出包流程不再调用】
+Blender：把末班编组站仓库区剪票处（three.js `buildEntryProp`，export.js 写出 `lastshift_entry.glb`）转成 Unity 入口小包用的 FBX。
 
 和大图 FBX 不同，这里照潮闸镇竹筏的口径把轴向与单位烘进网格（bake_space_transform + FBX_SCALE_ALL），进 Unity 后是单位变换：
 Unity 本地 = (-three.x, three.y, three.z)，即 three.js 坐标绕 Y 转 180°。原点在检票桌底面中心；`DeskLamp` 空物体是灯位。

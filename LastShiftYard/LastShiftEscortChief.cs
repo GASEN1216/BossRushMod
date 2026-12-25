@@ -12,7 +12,7 @@ namespace BossRush
     /// <summary>
     /// 押运长（2026-11-12 owner「特效塑料、机制简单；血可以减 1/3，机制要有趣」后重做）。平时的选敌、交火与追击全交给官方行为树，
     /// 这里只在官方 AI 已认准玩家、视线可达时轮流加两招站务招式，再加半血后的变化与专属掉落：
-    /// - 「封线」：站定、举红旗、两声短哨，脚下朝玩家铺出一条黄黑斜纹的封线带（半宽 1.3 m、≤ 40 m，在第一处墙层 / 车厢处截断）；
+    /// - 「封线」：站定、举红旗、两声短哨，脚下朝玩家铺出一条压着金斜杠的朱砂封线带（半宽 1.3 m、≤ 40 m，在第一处墙层 / 车厢处截断）；
     ///   预警 1.5 s 后沿带扫射 1.5 s，每 0.3 s 一跳 10 伤害（玩家在带内、两人胸口之间没有墙层才中）。带子锁定后不跟人转，
     ///   侧移出带、躲到墙或车厢后面就能避开；进站的车厢是墙层碰撞（<see cref="LastShiftTrains"/>），车身挡枪，车尾让开后恢复。检修蒸汽只挡起手不挡已锁定的扫射。
     /// - 「响墩」：一声长哨，朝玩家脚下（按走位提前 0.6 s）和身侧扔出 2 颗响墩，飞 0.55 s 落地，地上一圈红光与预警圈，
@@ -29,7 +29,7 @@ namespace BossRush
         internal const float BossHealth = 1000f, BossDamage = 1.25f;
         // 封线
         internal const float LaneReach = 36f, LaneMaxLength = 40f, LaneHalfWidth = 1.3f, LaneWarning = 1.5f, LaneWarningRaged = 1.2f;
-        internal const float LaneVolley = 1.5f, LaneTick = .3f, LaneDamage = 10f, LaneSplay = 28f, LaneDraw = .45f;
+        internal const float LaneVolley = 1.5f, LaneTick = .3f, LaneDamage = 10f, LaneSplay = 28f;
         // 响墩
         internal const float CapReach = 26f, CapFlight = .55f, CapFuse = 1.3f, CapFuseRaged = 1.05f, CapRadius = 2.2f, CapDamage = 25f;
         internal const float CapSpacing = 3.6f, CapLead = .6f, CapStagger = .12f, CapApex = 2.2f;
@@ -154,10 +154,10 @@ namespace BossRush
             float age = now - moveStart, warn = laneWarn;
             if (now >= nextCut) { nextCut = now + .1f; Cut(); }
             bool firing = age >= warn;
-            float draw = Mathf.Clamp01(age / LaneDraw), charge = Mathf.Clamp01(age / warn);
+            float charge = Mathf.Clamp01(age / warn);
             float alpha = firing ? Mathf.Clamp01((warn + LaneVolley + .25f - age) / .35f) : BossRushUI.SmoothStep(Mathf.Clamp01(age / .2f));
             for (int i = 0; i < lanes; i++)
-                fx.Lane(i, laneOrigin, laneOrigin + laneDir[i] * (laneShown[i] * (firing ? 1f : draw)), LaneHalfWidth, charge, firing, alpha, now);
+                fx.Lane(i, laneOrigin, laneOrigin + laneDir[i] * laneShown[i], LaneHalfWidth, charge, firing, alpha);
             fx.Flag(!firing, now);
             fx.Tick(now);
             if (firing)
@@ -186,7 +186,7 @@ namespace BossRush
                     nextTick = now + LaneTick;
                     // 判定画到哪里就打到哪里：带内（截断之前）且两人胸口之间没有墙层（含进站车厢）。
                     Vector3 feet = player.transform.position;
-                    for (int i = 0; i < lanes; i++)
+                    for (int i = 0; i < lanes && !player.Dashing; i++) // 翻滚中不算，和官方子弹同一口径
                         if (InLane(laneOrigin, laneDir[i], laneShown[i] + .5f, LaneHalfWidth, feet) && !Blocked(Chest(laneOrigin), Chest(feet)))
                         { Hit(player, laneDir[i]); break; }
                 }

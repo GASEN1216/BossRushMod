@@ -60,8 +60,14 @@ internal static class Program
         Surface(basins, "East", new Vector3(66f, .016f, 0f), new Vector3(6.62f, 0f, 8.62f));
         Surface(basins, "Solid", Vector3.zero, new Vector3(5f, 1f, 5f));
         Surface(Child(basins, "Basin rim"), "Grating", Vector3.zero, new Vector3(5f, 0f, 5f));
+        // 烟、蒸汽、扬尘共用的材质必须在包里；缺了直接装配失败，不拿别的材质顶。
+        try { new LastShiftWorld(root).Dispose(); throw new Exception("missing smoke material accepted"); }
+        catch (InvalidOperationException) { }
+        var smoke = new Material { name = "LS_A_Smoke", shader = new Shader { name = "BossRush/LastShift/Smoke", isSupported = true } };
+        Child(Child(Child(root.transform, "Templates"), "VIS_fx"), "Smoke").gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] { smoke };
         using (var world = new LastShiftWorld(root))
         {
+            Check(ReferenceEquals(world.SmokeMaterial, smoke), "smoke material comes from the scene bundle");
             root.SetActive(false);
             world.ApplyLayers();
             Check(wall.gameObject.layer == 9, "official wall layer");

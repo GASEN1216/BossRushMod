@@ -12,7 +12,7 @@ namespace BossRush
     ///   巡逻、固定岗与押运长：全趟可遇 <see cref="PopulationMin"/>–<see cref="PopulationMin"/>+6 人，同时活动 ≤ <see cref="LiveCap"/>，
     ///   流动（非固定岗）≤ <see cref="MobileCap"/>（封站后 +2）；北门、南班、押运库三处固定岗各保一人。
     ///   列车押运：不占全趟名额，每班停靠一波，同时在场 ≤ <see cref="TrainLiveCap"/>；新一波下车时，上一波里远在玩家视野外、没在交火的人跟车走了（收掉）。
-    ///   守货岗（LastShiftSquads.cs）：每处有箱子的地方一队，同时在场 ≤ <see cref="GarrisonCap"/> 人、全趟 ≤ <see cref="GarrisonPopulation"/> 人；
+    ///   守货岗（LastShiftSquads.cs）：每处有箱子的地方一队，同时在场 ≤ <see cref="GarrisonCap"/> 人、全趟 ≤ <see cref="GarrisonPopulation"/> 人（末班的北公路卡口四人另算）；
     ///   来车给停靠那一侧打光的守货岗补岗。
     /// - 只在离玩家 25–75 m、可走、2.75 m 内没有活人的点刷；开局一批，之后补员间隔随签收柜数缩短（16 秒起，每签一柜 −3 秒，最少 8 秒）。
     /// - 来车时流动押运跟车去那一台的封签货两侧；停靠时押运车厢在车尾放下一波押运员：3 人起，每签一柜多 1 人（最多 5 人），
@@ -59,7 +59,7 @@ namespace BossRush
             internal string Id, Group, Duty;
             internal Spot Spot;
             internal LastShiftPost Post;
-            internal int Quality, Index, DwellTrip = -1;
+            internal int Quality, Index, DwellTrip = -1, Wear = -1;
             internal bool Boss, FromTrain, IgnoreRing, Regular;
             internal Vector3 Position, Forward, Home;
             internal bool Spawning, Failed;
@@ -158,6 +158,7 @@ namespace BossRush
             foreach (Spot spot in spots) BestiaryRuntimeModule.RegisterModGarrisonSlot(spot.Marker.position, -1);
             CollectRoutes();
             BuildDevices();
+            BuildCrew();
             BuildSquads();
             BuildLeaderProps();
             timetable.PhaseChanged += OnPhase;
@@ -240,11 +241,12 @@ namespace BossRush
 
         private Guard NewGuard(Spot spot, Vector3 position, string duty)
         {
+            LastShiftPost post = Crewed(PostFor(spot.Type, spot.Group), duty);
             var g = new Guard
             {
                 Id = spot.Id + "#" + serial, Spot = spot, Group = spot.Group, Duty = duty, Quality = spot.Quality, Index = serial++,
                 Boss = spot.Type == "boss", Regular = spot.Type == "regular", Position = position,
-                Forward = spot.Marker.forward, Post = PostFor(spot.Type, spot.Group),
+                Forward = spot.Marker.forward, Post = post,
             };
             List<Vector3> route;
             if (routes.TryGetValue(duty ?? spot.Group, out route) || routes.TryGetValue("outer", out route)) g.Route = route;
@@ -298,7 +300,7 @@ namespace BossRush
                 if (now < g.RetryAfter) continue;
                 queue.RemoveAt(i);
                 // 守货岗的座位在开张时已经核过；成员彼此只隔两三米，不走流动的「2.75 m 内没人」那条。
-                if (g.Squad != null) { if (GarrisonLive() >= GarrisonCap || garrisonSpawned >= GarrisonPopulation) { g.Failed = true; return; } }
+                if (g.Squad != null) { if (!AtCheckpoint(g) && (GarrisonLive() >= GarrisonCap || garrisonSpawned >= GarrisonPopulation)) { g.Failed = true; return; } }
                 else if (!g.Boss && (!CanAdd(g.Duty, g.FromTrain) || !Eligible(g.Position))) return; // 原型 newGuard 返回空：这一名不刷。
                 Spawn(g);
                 return;
@@ -419,7 +421,7 @@ namespace BossRush
                 Debug.LogWarning(LastShiftRaidScene.LogTag + " 找不到官方「路障」预设，押运长改用拾荒者底模");
             }
             if (scav == null) scav = SkyIslandEnemySources.Named("EnemyPreset_Scav") ?? SkyIslandEnemySources.ScavReference();
-            return scav; // 普通点绝不退回到 Boss 池；没有官方拾荒者就明确报刷怪失败。
+            return CrewSource(g.Post) ?? scav; // 普通点绝不退回到 Boss 池；没有官方拾荒者就明确报刷怪失败。
         }
 
         private async void Spawn(Guard g)
@@ -450,6 +452,7 @@ namespace BossRush
                 clone.dropBoxOnDead = true;
                 clone.setActiveByPlayerDistance = false;
                 LastShiftEnemyIdentity.Tune(clone, g.Post);
+                TuneCrew(clone, g.Post);
                 if (g.Boss) LastShiftEscortChief.Tune(clone);
                 else LastShiftCombatTuning.Apply(clone, g.Post);
                 // 固定岗无事时只在岗位附近转，保留官方选敌、交火与追击。
@@ -468,14 +471,15 @@ namespace BossRush
                 if (!Team.IsEnemy(created.Team, Teams.player)) created.SetTeam(Teams.wolf);
                 created.transform.SetParent(world.Root.transform, true);
                 // 东台队长、押运护卫与三种小队长按原定武器 Q3（天空岛普通档 3–4，达标的官方原装不换）；其余保留官方原装。
-                if (!g.Boss && (g.Quality >= 3 || IsLeaderPost(g.Post))) SkyIslandEnemyArmory.Arm(created, SkyIslandEnemyTier.Scav);
-                LastShiftEnemyIdentity.Dress(created, g.Post);
+                if (!g.Boss && !IsCrewPost(g.Post) && (g.Quality >= 3 || IsLeaderPost(g.Post))) SkyIslandEnemyArmory.Arm(created, SkyIslandEnemyTier.Scav);
+                LastShiftEnemyIdentity.Dress(created, g.Post, WearSeat(g, position));
                 // 克隆 preset 要活到角色销毁：官方死亡掉落、经验都还会读它。
                 created.gameObject.AddComponent<TidegatePresetOwner>().Preset = clone;
                 clone = null;
                 g.Character = created; g.Ai = ai; g.Home = g.Boss && g.FromTrain ? ChiefPost(g.CargoLine) : position; g.GoalKey = 0;
                 g.Wp = NearestWaypoint(g.Route, position);
                 ai.patrolPosition = position;
+                if (IsCrewPost(g.Post)) BindCrew(g);
                 if (g.Squad != null) SquadMemberReady(g);
                 if (IsLeaderPost(g.Post)) BindLeader(g);
                 if (g.Boss)
@@ -496,7 +500,7 @@ namespace BossRush
                         + L10n.T("台放下了押运员。", " platform."), false);
                 }
                 retained = true;
-                if (g.Squad != null) garrisonSpawned++; else if (TrainEscort(g)) trainSpawned++; else spawned++;
+                if (g.Squad != null) { if (!AtCheckpoint(g)) garrisonSpawned++; } else if (TrainEscort(g)) trainSpawned++; else spawned++;
                 BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);
                 // 岚潮后把具名首领报进去，雨雪、暴风天可能被挑成岚化首领（StormSurgeField；翻转前 O(1) 返回）。
                 StormSurgeMapBuff.OnModGarrison(created, g.Boss ? MapBossIds.LastShiftChief : null);
@@ -698,7 +702,7 @@ namespace BossRush
             float da = float.MaxValue, db = float.MaxValue, dc = float.MaxValue;
             foreach (Guard g in guards)
             {
-                if (!IsAlive(g) || g.Duty != null || g.Boss || g.Ai == null) continue;
+                if (!IsAlive(g) || g.Duty != null || g.Boss || g.Ai == null || OffLeash(g)) continue;
                 float d = (g.Character.transform.position - at).sqrMagnitude;
                 if (d < da) { c = b; dc = db; b = a; db = da; a = g; da = d; }
                 else if (d < db) { c = b; dc = db; b = g; db = d; }
@@ -725,7 +729,7 @@ namespace BossRush
             int n = 0;
             foreach (Guard g in guards)
             {
-                if (!IsAlive(g) || g.Duty != null || g.Boss || (g.Character.transform.position - at).sqrMagnitude > BellRadius * BellRadius) continue;
+                if (!IsAlive(g) || g.Duty != null || g.Boss || OffLeash(g) || (g.Character.transform.position - at).sqrMagnitude > BellRadius * BellRadius) continue;
                 g.BellUntil = until;
                 g.BellTarget = Snap(at + new Vector3((g.Index % 3 - 1) * 2f, 0f, -2f));
                 g.GoalKey = 0;
@@ -765,6 +769,7 @@ namespace BossRush
                 { g.Lured = false; g.GoalKey = 0; }
                 if (Engaged(g, 4f)) continue;
                 if (g.Boss) { GuardCargo(g, now); continue; }
+                if (OffLeash(g)) { Patrol(g, now); continue; }
                 if (g.Lured)
                 {
                     bool back = now >= g.LureUntil;
@@ -864,7 +869,7 @@ namespace BossRush
             int n = 0;
             foreach (Guard g in guards)
             {
-                if (!IsAlive(g) || g.Boss || g.Duty != null || g.Squad != null || g.Ai == null || g.Suspended || Engaged(g, 4f)) continue;
+                if (!IsAlive(g) || g.Boss || g.Duty != null || g.Squad != null || g.Ai == null || g.Suspended || OffLeash(g) || Engaged(g, 4f)) continue;
                 float angle = (g.Index % 6) * Mathf.PI / 3f;
                 Lure(g, Snap(at + new Vector3(Mathf.Cos(angle) * 6f, 0f, Mathf.Sin(angle) * 6f)), now + HuntSeconds);
                 n++;
@@ -990,6 +995,7 @@ namespace BossRush
             }
             guards.Clear();
             queue.Clear();
+            DisposeCrew();
         }
     }
 }

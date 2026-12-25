@@ -8,6 +8,8 @@
   与原型 layout.mjs 的 walkable() 同一口径（原型对实心体留 0.29 m 身位，这里按 03 指南留 0.4 m，兜底 0.25 m）。
 - 断崖：相邻两格（格心都可走）高差超过 0.5 m（原型 graph 的台阶上限）就切开，两边各让出离墙距离。
   坡道、司机室楼面、北端跨线桥都靠这一条和地面分开，只能从坡道 / 梯段上下。
+- 坡面单独成块：坡脚、坡顶都有顶点，面才贴着坡走。2026-12-25 以前跨线桥两头只有首尾有顶点，寻路面拉成一条斜线，
+  比真桥面低到 2 米，人站在楼梯底下，最近的寻路点会落到头顶的桥上。
 - 机制状态是列车占线，不是潮水：西线、东线车体包络（原型 trainEnvelope，司机室楼面与跨线桥下除外）
   按格切块，块边界就是三角形的边。每个三角形带 train 位掩码（1 = 西线包络，2 = 东线包络，3 = 两线重叠），
   运行时哪条线上有车停着或在走，就把掩码含这一位的三角形设为不可走。
@@ -44,6 +46,7 @@ DEFAULT_OUT = REPO / 'ArtSource' / 'LastShiftYard' / 'navigation.json'
 
 MAX_VERTICES = 4095
 TARGET_VERTICES = 3500
+SLOPE = 0.2                                   # 每米升高超过它算坡面
 STATES = {'clear': 0, 'westTrain': 1, 'eastTrain': 2, 'bothTrains': 3}
 
 
@@ -119,7 +122,7 @@ def blocked_geometry(layout):
 
 
 def classify(grid: Grid, args):
-    """格心可走（导出时按原型 walkable() 算）+ 断崖 + 列车包络标签。"""
+    """格心可走（导出时按原型 walkable() 算）+ 断崖 + 标签（1、2 = 列车包络，4 = 坡面）。"""
     walk = (grid.f & grid.F['walkable']) != 0
     label = (((grid.f & grid.F['trainW']) != 0).astype(np.int32) | (((grid.f & grid.F['trainE']) != 0).astype(np.int32) << 1))
     cliffs = []
@@ -129,6 +132,13 @@ def classify(grid: Grid, args):
         for j, i in zip(*np.nonzero(a & (dh > args.cliff))):
             x, z = grid.OX + i + di, grid.OZ + j + dj
             cliffs.append(((x, z), (x + dj, z + di)))
+    h = np.where(walk, grid.h, np.nan)
+    for ax in (0, 1):
+        prev, nxt = np.full_like(h, np.nan), np.full_like(h, np.nan)
+        np.swapaxes(prev, 0, ax)[1:], np.swapaxes(nxt, 0, ax)[:-1] = np.swapaxes(h, 0, ax)[:-1], np.swapaxes(h, 0, ax)[1:]
+        a, b = np.abs(prev - h) <= args.cliff, np.abs(nxt - h) <= args.cliff
+        rise = np.abs(np.where(b, nxt, h) - np.where(a, prev, h))
+        label |= (walk & (rise > SLOPE * np.maximum(a.astype(int) + b, 1))).astype(np.int32) << 2
     return walk, label, cliffs
 
 
@@ -421,7 +431,7 @@ def main() -> int:
         if len(mesh.vertices) <= TARGET_VERTICES:
             break
     bad = t_junctions(mesh.vertices, mesh.triangles)
-    train = list(mesh.labels)
+    train = [lab & 3 for lab in mesh.labels]      # 坡面那一位只用来分块
     verts_u = [(round(x, 4), round(y, 4), round(-z, 4)) for x, y, z in mesh.vertices]
     tris_u = []
     for a, b, c in mesh.triangles:

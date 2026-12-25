@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BossRush
 {
-    /// <summary>官方仓库区剪票处的实体。小包按材质合并网格且网格不可读，实体尺寸取自同一作者模型。</summary>
+    /// <summary>官方仓库区剪票处的实体。小包合并了网格且网格不可读，实体尺寸和 `tools/lastshift_art/entry.py` 里的模型一一对应。</summary>
     internal static class LastShiftEntryCollision
     {
         private const string RuntimeRootName = "BR_LastShiftEntryCollision";
@@ -19,7 +19,6 @@ namespace BossRush
             var root = new GameObject(RuntimeRootName).transform;
             root.SetParent(model, false);
 
-            // 本地坐标和尺寸对应 transfer.mjs 的 desk / van / buildEntryProp，进游戏只翻转原型 X。
             Box(root, layer, "DeskBase", 0f, .08f, 0f, 1.75f, .13f, 1.03f);
             Box(root, layer, "DeskBody", 0f, .6f, 0f, 1.55f, 1.02f, .85f);
             Box(root, layer, "DeskTop", 0f, 1.16f, 0f, 1.91f, .18f, 1.13f);
@@ -30,9 +29,11 @@ namespace BossRush
             Box(root, layer, "TicketPunchBase", -.54f, 1.31f, -.12f, .29f, .069f, .25f);
             Box(root, layer, "TicketPunchStand", -.55f, 1.43f, -.135f, .20f, .19f, .19f);
             Box(root, layer, "TicketPunchAxle", -.55f, 1.53f, -.13f, .26f, .13f, .13f);
-            Box(root, layer, "DeskLampBase", .49f, 1.29f, -.22f, .34f, .086f, .34f);
+            Box(root, layer, "StampRack", .49f, 1.415f, -.22f, .30f, .33f, .30f);
+            Box(root, layer, "DeskMug", .80f, 1.30f, .36f, .11f, .10f, .11f);
             Box(root, layer, "SignPost", 1.43f, 1.35f, -.28f, .13f, 2.68f, .14f);
             Box(root, layer, "SignBoard", 1.43f, 2.40f, -.23f, 1.70f, .61f, .085f);
+            Box(root, layer, "SignLamp", 1.43f, 2.91f, -.06f, .26f, .24f, .42f);
 
             // 车底、驾驶室与开放货斗分开处理，驾驶室下方、斗内及车旁保持模型实际的空隙。
             Box(root, layer, "VanChassis", 3f, .61f, -2.15f, 2.38f, .33f, 4.12f);
@@ -40,7 +41,12 @@ namespace BossRush
             Box(root, layer, "VanCabWindows", 3f, 2.06f, -3.63f, 2.22f, .42f, .93f);
             Box(root, layer, "VanCabRoof", 3f, 2.40f, -3.63f, 2.43f, .17f, 1.22f);
             Box(root, layer, "VanHood", 3f, 1.45f, -4.37f, 2.28f, .69f, .85f);
-            Box(root, layer, "VanFrontBumper", 3f, .88f, -4.8f, 2.49f, .18f, .21f);
+            Box(root, layer, "VanFrontBumper", 3f, .88f, -4.83f, 2.49f, .18f, .15f);
+            Box(root, layer, "VanLeftHeadlight", 2.095f, 1.235f, -4.86f, .31f, .31f, .13f);
+            Box(root, layer, "VanRightHeadlight", 3.905f, 1.235f, -4.86f, .31f, .31f, .13f);
+            Box(root, layer, "VanLeftMirror", 1.67f, 2.05f, -4.135f, .13f, .23f, .04f);
+            Box(root, layer, "VanRightMirror", 4.33f, 2.05f, -4.135f, .13f, .23f, .04f);
+            Box(root, layer, "VanExhaust", 3.93f, 2.0f, -2.925f, .14f, 1.1f, .14f);
             Box(root, layer, "VanBed", 3f, 1f, -1.86f, 2.39f, .29f, 3.07f);
             Box(root, layer, "VanBedLeft", 1.925f, 1.57f, -1.83f, .14f, .79f, 2.88f);
             Box(root, layer, "VanBedRight", 4.075f, 1.57f, -1.83f, .14f, .79f, 2.88f);
@@ -49,6 +55,10 @@ namespace BossRush
             Beam(root, layer, "VanBoardLeftBrace", 1.96f, 1.36f, .095f, 0f, .76f, -.99f, .036f);
             Beam(root, layer, "VanBoardRightBrace", 4.04f, 1.36f, .095f, 0f, .76f, -.99f, .036f);
             Box(root, layer, "VanCargo", 3.27f, 1.39f, -1.76f, 1.20f, .55f, 1.18f);
+            Box(root, layer, "VanSacks", 2.32f, 1.45f, -2.48f, .50f, .60f, .86f);
+            Box(root, layer, "VanSuitcases", 2.29f, 1.32f, -1.28f, .46f, .34f, .66f);
+            Box(root, layer, "VanMilkCan", 3.72f, 1.43f, -2.72f, .34f, .57f, .34f);
+            Box(root, layer, "VanRope", 3.30f, 1.235f, -.74f, .45f, .17f, .45f);
             Wheel(root, layer, "VanWheelFrontLeft", 1.87f, -3.52f);
             Wheel(root, layer, "VanWheelFrontRight", 4.13f, -3.52f);
             Wheel(root, layer, "VanWheelRearLeft", 1.87f, -.86f);
@@ -67,6 +77,7 @@ namespace BossRush
             Box(root, layer, name, x, .49f, z, .29f, .54f, .89f);
             Box(root, layer, name + "Bottom", x, .1325f, z, .29f, .175f, .60f);
             Box(root, layer, name + "Top", x, .8475f, z, .29f, .175f, .60f);
+            Box(root, layer, name + "Fender", x, .87f, z, .35f, .28f, .92f);
         }
 
         private static void Beam(Transform root, int layer, string name, float x, float y, float z,

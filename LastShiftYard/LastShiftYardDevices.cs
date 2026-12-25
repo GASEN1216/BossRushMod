@@ -1,17 +1,16 @@
 using System;
 using System.Collections.Generic;
 using BossRush.Utils;
-using ItemStatsSystem;
 using UnityEngine;
 
 namespace BossRush
 {
     /// <summary>
     /// 维修棚的两件现场设备（原型 yard-interactions-data.mjs，第五轮）。归敌人 owner：两件都只作用于巡逻。
-    /// - 试车蜂鸣器：32 m 内最多 2 名普通巡逻（刷点类型 regular、流动、没被别的事叫走）走到维修棚西侧查看 10 秒再回原处，冷却 30 秒。
+    /// - 试车蜂鸣器：32 m 内最多 2 名普通巡逻（刷点类型 regular、流动、没被别的事叫走、没短路）走到维修棚西侧查看 10 秒再回原处，冷却 30 秒。
     /// - 检修蒸汽阀：在阀前 7 × 7 × 3.4 m 放 7 秒蒸汽，冷却 25 秒。只遮视线：官方 AI 的视线检查走 fowBlockLayers，
     ///   子弹走 blockBulletLayers（官方 AIMainBrain.CheckObsticle / Projectile），所以放一块 FowBlock 层触发盒，已锁定的扫射和子弹照样穿过。
-    ///   看得见的蒸汽借官方烟雾弹（660）爆开后生成的 FowSmoke，寿命改成 7 秒；取不到时只剩遮挡盒，照样生效。
+    ///   看得见的蒸汽、警灯和两台设备的就绪小灯归 <see cref="LastShiftYardFx"/>；它不在时只剩遮挡盒，照样生效。
     /// 维修台试灯是纯装饰，不在这里。不产出物品，本趟保留冷却，下趟归零。
     /// </summary>
     internal sealed partial class LastShiftEnemies
@@ -19,14 +18,13 @@ namespace BossRush
         internal const float BuzzerSeconds = 10f, BuzzerCooldown = 30f, BuzzerRadius = 32f, BuzzerReach = 23.5f;
         internal const int BuzzerGuards = 2;
         internal const float SteamSeconds = 7f, SteamCooldown = 25f;
-        private const int SmokeGrenadeTypeId = 660;
 
         private readonly List<GameObject> deviceHosts = new List<GameObject>();
         private BoxCollider steamBlock;
-        private GameObject steamFx;
-        private GameObject smokePrefab;
-        private bool smokeLookedUp;
         private float buzzerReady, steamReady, steamUntil = -1f;
+
+        /// <summary>站场表现，会话装好后接上。</summary>
+        internal LastShiftYardFx Yard { get; set; }
 
         private void BuildDevices()
         {
@@ -37,7 +35,7 @@ namespace BossRush
                 int layer = LayerMask.NameToLayer("FowBlock");
                 int bulletMask = Duckov.Utilities.GameplayDataSettings.Layers.blockBulletLayers.value | Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask.value;
                 if (layer < 0 || (bulletMask & (1 << layer)) != 0)
-                    Debug.LogWarning(LastShiftRaidScene.LogTag + " FowBlock 层不可用或会挡子弹，蒸汽只剩官方烟雾表现");
+                    Debug.LogWarning(LastShiftRaidScene.LogTag + " FowBlock 层不可用或会挡子弹，蒸汽只有表现、不遮视线");
                 else
                 {
                     var go = new GameObject("LastShiftSteamBlock");
@@ -83,6 +81,7 @@ namespace BossRush
                 return;
             }
             buzzerReady = now + BuzzerCooldown;
+            if (Yard != null) Yard.Buzz(BuzzerSeconds, BuzzerCooldown);
             Transform anchor;
             Vector3 source = world.Interacts.TryGetValue("repairBuzzer", out anchor) ? anchor.position : Three(-40.2f, 5.5f);
             // 原型 targets：维修棚西侧 (-53.2, 5) 与 (-50.8, 5)。
@@ -95,7 +94,7 @@ namespace BossRush
                 float best = BuzzerRadius * BuzzerRadius;
                 foreach (Guard g in guards)
                 {
-                    if (!IsAlive(g) || g.Ai == null || g.Duty != null || g.Boss || !g.Regular || g.Lured || g.Suspended) continue;
+                    if (!IsAlive(g) || g.Ai == null || g.Duty != null || g.Boss || !g.Regular || g.Lured || g.Suspended || OffLeash(g)) continue;
                     float d = (g.Character.transform.position - source).sqrMagnitude;
                     if (d > best) continue;
                     Vector3 target = sent == 0 ? first : second;
@@ -124,7 +123,7 @@ namespace BossRush
             steamReady = now + SteamCooldown;
             steamUntil = now + SteamSeconds;
             if (steamBlock != null) steamBlock.gameObject.SetActive(true);
-            PlaySteam();
+            if (Yard != null) Yard.Steam(SteamSeconds, SteamCooldown);
             status(L10n.T("白汽一下涌出来，七八秒里谁也看不清谁。押运长画好的火线照样打得穿。",
                 "Steam floods out. For seven or eight seconds nobody can see anybody, though the chief's line of fire still cuts through it."), false);
         }
@@ -133,57 +132,15 @@ namespace BossRush
         {
             if (steamUntil < 0f || now < steamUntil) return;
             steamUntil = -1f;
+            // 遮挡随阀门计时结束，已经喷出去的汽自己散。
             if (steamBlock != null) steamBlock.gameObject.SetActive(false);
-            FadeSteam();
-        }
-
-        // 到点先撤官方烟雾的遮挡体，让粒子自然散。这一步让遮挡随阀门计时结束，粒子可以继续淡出。
-        private void FadeSteam()
-        {
-            if (steamFx == null) return;
-            try
-            {
-                FowSmoke smoke = steamFx.GetComponentInChildren<FowSmoke>();
-                if (smoke != null)
-                {
-                    if (smoke.colParent != null) smoke.colParent.gameObject.SetActive(false);
-                    if (smoke.particles != null) foreach (ParticleSystem p in smoke.particles) if (p != null) p.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-                }
-                UnityEngine.Object.Destroy(steamFx, smoke != null ? Mathf.Max(.5f, smoke.particleFadeTime) : 0f);
-            }
-            catch (Exception) { UnityEngine.Object.Destroy(steamFx); }
-            steamFx = null;
-        }
-
-        // 按官方物品设置取烟雾技能的爆开预制件，保持物品本体不实例化。
-        private void PlaySteam()
-        {
-            try
-            {
-                if (!smokeLookedUp)
-                {
-                    smokeLookedUp = true;
-                    Item prefab = ItemAssetsCollection.GetPrefab(SmokeGrenadeTypeId);
-                    ItemSetting_Skill setting = prefab != null ? prefab.GetComponent<ItemSetting_Skill>() : null;
-                    Skill_Grenade skill = setting != null ? setting.Skill as Skill_Grenade : null;
-                    if (skill != null && skill.grenadePfb != null) smokePrefab = skill.grenadePfb.createOnExlode;
-                }
-                if (smokePrefab == null) return;
-                if (steamFx != null) UnityEngine.Object.Destroy(steamFx);
-                Vector3 at = steamBlock != null ? steamBlock.transform.position - Vector3.up * 1.7f : Three(-31f, 7f);
-                steamFx = UnityEngine.Object.Instantiate(smokePrefab, at, Quaternion.identity, world.Root.transform);
-                FowSmoke smoke = steamFx.GetComponentInChildren<FowSmoke>();
-                if (smoke != null) smoke.lifeTime = SteamSeconds;
-            }
-            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 蒸汽表现失败（遮挡照常）：" + e.Message); }
         }
 
         private void DisposeDevices()
         {
             foreach (GameObject host in deviceHosts) if (host != null) UnityEngine.Object.Destroy(host);
             deviceHosts.Clear();
-            if (steamFx != null) UnityEngine.Object.Destroy(steamFx);
-            steamFx = null;
+            Yard = null;
             if (steamBlock != null) UnityEngine.Object.Destroy(steamBlock.gameObject);
             steamBlock = null;
         }

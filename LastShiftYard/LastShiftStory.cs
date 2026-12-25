@@ -5,6 +5,7 @@ using Duckov.MiniMaps;
 using Duckov.NoteIndexs;
 using ItemStatsSystem;
 using Saves;
+using SodaCraft.Localizations;
 using UnityEngine;
 
 namespace BossRush
@@ -283,6 +284,7 @@ namespace BossRush
         private readonly bool journal;
         private readonly GameObject[] pins = new GameObject[LastShiftStory.NoteCount];
         private int notes, records;
+        private SystemLanguage pinLanguage;
         private bool stubGiven;
         private float shadowStart = -1f;
         // 借车影换边（原型 layout.facilities.shadowTransfer）：进站或出站时从中线西侧穿到东台，8 秒内。three.js (x,z) → Unity (x,-z)。
@@ -297,6 +299,7 @@ namespace BossRush
             this.status = status; this.valid = valid;
             journal = LastShiftStory.Journal;
             notes = LastShiftStory.Notes;
+            pinLanguage = LocalizationManager.CurrentLanguage;
             for (int i = 0; i < LastShiftStory.NoteCount; i++)
             {
                 int index = i;
@@ -324,8 +327,6 @@ namespace BossRush
             GameObject pin = null;
             try
             {
-                string key = "BossRush_LastShift_ClueMap_" + (index + 1);
-                LocalizationHelper.InjectLocalization(key, LastShiftText.ClueMapName(index));
                 pin = new GameObject("LastShiftCluePin_" + (index + 1));
                 pin.transform.SetParent(world.Root.transform, false);
                 pin.transform.position = at;
@@ -334,10 +335,26 @@ namespace BossRush
                 poi.Color = new Color(0.93f, 0.84f, 0.62f);
                 poi.ScaleFactor = 1f;
                 poi.IsArea = false;
-                poi.Setup(null, key);
+                NamePin(poi, index);
             }
             catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 线索地图标记失败：" + e.Message); }
             return pin;
+        }
+
+        /// <summary>地图上的字是登记那一刻取的：名字注入以后要再 Setup 一次才换（同 <see cref="LastShiftMap"/> 的地名）。</summary>
+        private static void NamePin(SimplePointOfInterest poi, int index)
+        {
+            string key = "BossRush_LastShift_ClueMap_" + (index + 1);
+            LocalizationHelper.InjectLocalization(key, LastShiftText.ClueMapName(index));
+            poi.Setup(null, key);
+        }
+
+        /// <summary>局里切了语言：还没找到的线索重新取名。先记下语言，出错也只试一次。</summary>
+        private void RenamePins()
+        {
+            pinLanguage = LocalizationManager.CurrentLanguage;
+            for (int i = 0; i < pins.Length; i++)
+                if (pins[i] != null) NamePin(pins[i].GetComponent<SimplePointOfInterest>(), i);
         }
 
         internal void Record(string id)
@@ -394,6 +411,7 @@ namespace BossRush
         /// <summary>借车影换边：进站或出站时，从中线这头穿到东台那头，8 秒内。</summary>
         internal void Tick(Vector3 position, LastShiftPhase phase)
         {
+            if (pinLanguage != LocalizationManager.CurrentLanguage) RenamePins();
             if (phase != LastShiftPhase.Arrival && phase != LastShiftPhase.Depart) { shadowStart = -1f; return; }
             if (Flat(position, ShadowFrom) < ShadowRadius) shadowStart = Time.time;
             else if (shadowStart >= 0f && Flat(position, ShadowTo) < ShadowRadius && Time.time - shadowStart < ShadowSeconds)
