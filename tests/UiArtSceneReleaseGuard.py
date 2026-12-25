@@ -10,6 +10,7 @@
    其余条目移出缓存，再调 ProductionIconCache.ReleaseSprites；不销毁任何对象、不整表清空。
 3. CodexPortraitCache.ReleasePortraits 只清两张立绘字典：不卸包、不动官方图标表与 preset 表。
 4. CodexView.ReleaseHiddenCards 面板开着就返回，关着才拆卡片；Open 仍然全量 RefreshAll（拆掉的卡片下次打开会重建）。
+   RefreshAll 只有「界面没建好」和「当前是百兽志页」两处提前返回：加一条「数据没变就不刷」，切图后打开就是空网格。
 5. IntegrationRuntimeModule 幂等订阅 SceneLoader.onStartedLoadingScene，OnAwake 订阅、OnDestroy 退订；
    回调逐项用 SafeRuntime.Run 隔离（官方直接 Invoke 这个事件，回调抛异常会打断整个切图流程）。
 6. 这几个放手方法只在那一个回调里调，别处不得顺手清缓存。
@@ -53,6 +54,17 @@ HANDLER_BODY = (
 
 def compact(text):
     return re.sub(r"\s+", "", text)
+
+
+def has_plain_call(packed, call, depth=0):
+    """去空白的方法体里，call 单独成句、正好在第 depth 层花括号里，前面没挂条件（if / else / 循环）。"""
+    at = packed.find(call)
+    while at >= 0:
+        level = packed.count("{", 0, at) - packed.count("}", 0, at)
+        if level == depth and (at == 0 or packed[at - 1] in ";{}"):
+            return True
+        at = packed.find(call, at + 1)
+    return False
 
 
 def validate(root=ROOT):
@@ -99,6 +111,10 @@ def validate(root=ROOT):
         errors.append(VIEW + ": ReleaseHiddenCards 必须是「没有实例或面板开着就返回，否则 ClearCards」")
     if "RefreshAll();" not in body(view, "public void Open()", VIEW):
         errors.append(VIEW + ": Open 必须全量 RefreshAll，切图时拆掉的卡片才会重建")
+    refresh = body(view, "public void RefreshAll()", VIEW)
+    if not refresh.startswith("if(!_uiBuilt)return;") or "if(RefreshBestiaryTab())return;" not in refresh \
+            or refresh.count("return") != 2 or not has_plain_call(refresh, "PopulateGrid(data);", 1):
+        errors.append(VIEW + ": RefreshAll 除了「界面没建好」「当前是百兽志页」不许提前返回，最后要 PopulateGrid(data)")
 
     # ---------- 5：订阅、退订与回调 ----------
     hook = code(HOOK)
@@ -111,9 +127,9 @@ def validate(root=ROOT):
     if body(hook, "private void OnSceneLoadingReleaseUiArt(SceneLoadingContext context)", HOOK) != HANDLER_BODY:
         errors.append(HOOK + ": OnSceneLoadingReleaseUiArt 必须逐项 SafeRuntime.Run：先拆关着的图鉴卡片，再放立绘，再放按路径取的压缩图")
     module = code(MODULE)
-    if "SubscribeUiArtRelease();" not in body(module, "public override void OnAwake(ModBehaviour owner)", MODULE):
+    if not has_plain_call(body(module, "public override void OnAwake(ModBehaviour owner)", MODULE), "SubscribeUiArtRelease();"):
         errors.append(MODULE + ": OnAwake 必须调 SubscribeUiArtRelease()")
-    if "UnsubscribeUiArtRelease();" not in body(module, "public override void OnDestroy()", MODULE):
+    if not has_plain_call(body(module, "public override void OnDestroy()", MODULE), "UnsubscribeUiArtRelease();"):
         errors.append(MODULE + ": OnDestroy 必须调 UnsubscribeUiArtRelease()")
 
     # ---------- 6：放手方法只有一个调用点 ----------

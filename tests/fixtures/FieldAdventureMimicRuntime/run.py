@@ -46,6 +46,8 @@ def main():
          "a wall before the player blocks same-frame shell damage"),
         ("ignore-pounce-wall", b"&& Unblocked(leapTo, p)", b"&& true",
          "a wall between landing and player blocks the pounce slam"),
+        ("leave-with-food", b"|| busy || Rules.Meals > 0) return;", b"|| busy) return;",
+         "a fed mimic stays with what it was given"),
     )
     try:
         for label, anchor, replacement, expected in probes:

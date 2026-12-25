@@ -40,7 +40,7 @@ namespace Saves
         public static int CurrentSlot, Attempts, Writes, FailAt;
         private static bool saving;
         public static bool IsSaving { get { return saving; } set { saving = value; } }
-        public static string FailReadback, FailWrite;
+        public static string FailReadback, FailWrite, FailWritesUntilCleared;
         private static string pendingReadFailure;
         public static Dictionary<string, object> Cache = new Dictionary<string, object>();
         public static Dictionary<string, object> Disk = new Dictionary<string, object>();
@@ -54,6 +54,7 @@ namespace Saves
         }
         public static void Save<T>(string key, T value)
         {
+            if (FailWritesUntilCleared == key) throw new IOException("repeated key write");
             if (FailWrite == key) { FailWrite = null; throw new IOException("key write"); }
             Cache[key] = value;
             if (FailReadback == key) { pendingReadFailure = key; FailReadback = null; }
@@ -77,7 +78,7 @@ namespace Saves
         public static void Reset()
         {
             Cache.Clear(); Disk.Clear(); History.Clear(); CurrentSlot = 1;
-            IsSaving = false; Attempts = Writes = FailAt = 0; FailReadback = FailWrite = pendingReadFailure = null;
+            IsSaving = false; Attempts = Writes = FailAt = 0; FailReadback = FailWrite = FailWritesUntilCleared = pendingReadFailure = null;
             OnSetFile = OnSaveDeleted = OnCollectSaveData = null;
         }
     }
@@ -288,7 +289,7 @@ namespace BossRush
         static Inventory TryGetInventory(out string error) { error = null; return TestInventory; }
         static int CountOccurrences(ModeHItemTreeSnapshotDto expected) { return 1; }
     }
-    static class L10n { public static string T(string cn, string en) { return en; } }
+    static class L10n { public static bool Chinese; public static string T(string cn, string en) { return Chinese ? cn : en; } }
     class ModBehaviour
     {
         public static ModBehaviour Instance;
@@ -354,6 +355,10 @@ namespace BossRush
         public long SeasonScore(out string tag) { return ComputeGroupSeasonScore(out tag); }
         public void DropRunOwner() { _runState = null; _season = null; }
         public bool ResolveBeforeAbandon() { return TryResolveCashBetBeforeAbandon(); }
+        public bool HasEscrow;
+        private bool HasUnsettledStakeJournal() { return HasEscrow; }
+        public string AbandonPreview() { return DescribeAbandonedBets(); }
+        public bool CanReplace() { return CanReplaceChipSeason(_season); }
         public void OnReady() { HandleLevelReady(); }
         private bool IsLevelAfterInit() { return LevelReady; }
         private void EnsureContentScanned() { }

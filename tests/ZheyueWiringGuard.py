@@ -94,6 +94,14 @@ def main():
     scatter = body(src["Controller"], "private void Scatter(bool hard)")
     require(scatter.startswith("EndDash(false);") and "ride.StopAction();" in scatter, "[收尾] Scatter 要先收突进和飞行")
     require("Scatter(true);" in body(src["Controller"], "internal void OnSceneChanged()"), "[收尾] 切图要全收")
+    # 瞄准键读的是绑在官方输入动作上的委托：切图不放下，上一张图的输入对象就被它一直拿着（2026-12-24 自审）。
+    require("aimPressed=null;" in body(src["Controller"], "internal void OnSceneChanged()"), "[收尾] 切图要放下绑好的瞄准键委托")
+    pressed = body(src["Controller"], "private bool Pressed()")
+    require(pressed.startswith("if(aimPressed==null&&Time.unscaledTime>=nextResolve)")
+            and "if(aimPressed==null)returnInput.GetMouseButtonDown(1);" in pressed
+            and "catch{aimPressed=null;returnfalse;}" in pressed
+            and not re.search(r"\bprivate\s+object\s+aim\b", src["Controller"]),
+            "[右键] 瞄准键只留委托这一个状态：没绑上就读鼠标右键，调用抛错就放下重取，不再另存输入动作对象")
     require("Scatter(true);" in body(src["Controller"], "private void OnDestroy()"), "[收尾] 销毁要全收")
     update = body(src["Controller"], "private void Update()")
     require(update.startswith("ZheyueSound.Tick();if(!wasHolding&&breakClock<0f&&!ModBehaviour.CanRunGameplayRuntimeCached())return;")

@@ -26,7 +26,7 @@ internal static partial class Program
 
         var cake = Prefab(BossRushItemIds.BirthdayCake);
         Item cakeItem = cake.GetComponent<Item>();
-        GameplayDataSettings.Buffs.allBuffs.Add(new Buff { name = "Happy", DisplayName = "Happy" });
+        GameplayDataSettings.Buffs.allBuffs.Add(new Buff { name = "1061_Food_Smile", DisplayName = "Cheerful", DisplayNameKey = "Buff_Happy" });
         ResourceBundleLoader.Assets = new UnityEngine.Object[] { cake };
         ItemAssetsCollection.Rejected.Add(cakeItem.TypeID);
         Check(!owner.EnsureBirthdayCakeItemRegisteredForDynamicRegistry() && cakeItem.AppliedUsage != null,

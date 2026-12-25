@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""水墨主题界面与钟罩的原创程序化音效；标准库生成 32 kHz / mono / PCM16 WAV，不依赖外部录音（形态照 tools/gen_lastshift_sfx.py）。
+"""水墨主题界面与钟罩的原创程序化音效；标准库生成 32 kHz / mono / PCM16 WAV，不依赖外部录音。
 
 python tools/gen_ink_ui_sfx.py [--check] [--only 文件名]
 产物属于 Assets/Sounds/InkUI（local-only，走私有仓库同步），由正式编译脚本随 Assets\\Sounds 整树部署；

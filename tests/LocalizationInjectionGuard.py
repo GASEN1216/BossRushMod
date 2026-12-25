@@ -50,6 +50,26 @@ RE_STRING_LITERAL = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"')
 RE_QUALIFIED = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b")
 RE_IDENT = re.compile(r"\b([A-Za-z_]\w*)\b")
 
+# 资源包里的七件物品：装载时各自注入一次，游戏里切语言只重跑 InjectLocalization_Extra_Integration，
+# 不挂在那里名字和说明就停在旧语言（2026-12-25 实机：切成英文后七件仍是中文）。
+LANGUAGE_CHAIN = "Integration/BossRushIntegrationRuntimeModule_ContentRegistration.cs"
+BUNDLED_ITEM_INJECTS = (
+    "InjectBossRushTicketLocalization_Integration(BossRushTicketTypeId);",
+    "InjectBirthdayCakeLocalization();",
+    "InjectWikiBookLocalization();",
+    "AchievementMedalConfig.InjectLocalization();",
+    "FlightTotemConfig.InjectLocalization();",
+    "FenHuangHalberdWeaponConfig.InjectLocalization();",
+    "FrostmourneWeaponConfig.InjectLocalization();",
+)
+# 船票资源包里写死的键。2.7.0 统一写法时注入用的键跟着显示名改了，船票从此显示成 *Boss Rush船票*。
+TICKET_INJECTOR = "Localization/LocalizationInjector_NpcUiAndItems.cs"
+TICKET_KEY_LINES = (
+    'private const string TICKET_PREFAB_KEY = "Boss Rush船票";',
+    "LocalizationHelper.InjectLocalization(TICKET_PREFAB_KEY, L10n.T(TICKET_NAME_CN, TICKET_NAME_EN));",
+    'LocalizationHelper.InjectLocalization(TICKET_PREFAB_KEY + "_Desc", L10n.T(TICKET_DESC_CN, TICKET_DESC_EN));',
+)
+
 
 def fail(message):
     print("LocalizationInjectionGuard: FAIL - " + message)
@@ -93,8 +113,34 @@ def extract_call_args(text, open_paren_index):
     return text[open_paren_index + 1:open_paren_index + 400]
 
 
+def live_lines(rel):
+    """去掉行注释后的代码行，注释掉的调用不算数。"""
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    return [line.split("//", 1)[0].strip() for line in text.splitlines()]
+
+
+def check_bundled_items():
+    """返回第一条毛病；没有就返回 None。"""
+    lines = live_lines(LANGUAGE_CHAIN)
+    start = next((i for i, line in enumerate(lines) if line == "internal void InjectLocalization_Extra_Integration()"), -1)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("internal ")), len(lines)) if start >= 0 else -1
+    chain = lines[start:end] if start >= 0 else []
+    lost = [call for call in BUNDLED_ITEM_INJECTS if chain.count(call) != 1]
+    if lost:
+        return "这几件没挂进 InjectLocalization_Extra_Integration，游戏里切语言后停在旧语言: " + "、".join(lost)
+    ticket = live_lines(TICKET_INJECTOR)
+    lost = [line for line in TICKET_KEY_LINES if ticket.count(line) != 1]
+    if lost:
+        return "船票资源包里的键「Boss Rush船票」要照原样注入名字和说明: " + "、".join(lost)
+    return None
+
+
 def main():
     print("LocalizationInjectionGuard: 开始核对 DisplayNameRaw 与本地化注入的配对...")
+
+    bundled = check_bundled_items()
+    if bundled:
+        return fail(bundled)
 
     allowlist = load_allowlist()
 

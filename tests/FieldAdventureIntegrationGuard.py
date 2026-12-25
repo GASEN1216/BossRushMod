@@ -213,6 +213,15 @@ def validate(root=ROOT):
             "visual.Grow(Rules);", "CreateReceiver();", "if (Rules.Meals == GreedyMimicRules.MaximumMeals) BeginCombat();")
     require(encounter, "private void RemoveReceiver()", "health.OnHurtEvent -= OnHurt;",
             "health.OnDeadEvent -= OnDead;", "receiverRoot.SetActive(false);", "UnityEngine.Object.Destroy(receiverRoot);")
+    # 2026-12-25：打岚君时没惊动的宝箱怪自己退场、这一趟不再冒；喂过的、打起来的留着，不吞玩家喂进去的东西。
+    ordered(update, mimic + ": 岚君在场时先退场再走帧、先封口再倒计时",
+            "if (StormLord.Active != null) encounter.Leave();", "encounter.Tick(Mathf.Clamp(deltaTime, 0f, 0.1f), player);",
+            "if (StormLord.Active != null) spawned = true;", "if (spawned) return;", "readyTime -= 1f;")
+    leave = body(encounter, "internal void Leave()")
+    ordered(leave, encounter + ": 退场只收没喂过、没惊动的，不掉东西",
+            "if (disposed || fighting || pendingDeath || settled || busy || Rules.Meals > 0) return;", "settled = true;",
+            "RemoveReceiver();", "visual.Leave();")
+    check("Reward(" not in leave, encounter + ": 自己走开的宝箱怪不掉奖励")
     require(encounter, "public void Dispose()", "if (disposed) return;", "disposed = true;", "RemoveReceiver();",
             "if (visual != null) visual.Dispose();")
     require(mimic, "private void Cleanup()", "if (encounter != null) encounter.Dispose();", "encounter = null;")

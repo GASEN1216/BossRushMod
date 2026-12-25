@@ -319,9 +319,37 @@ internal static class Program
         ShellWallCase(1f, 2f, 0f, true, "a wall beyond this frame cannot block an earlier player hit");
     }
 
+    /// <summary>岚君来了：没喂过、没惊动的自己走开，不掉东西；喂过的、打起来的留着。</summary>
+    private static void Leaving()
+    {
+        GreedyMimicInventory.Rewards = 0;
+        using (var subject = new Subject(false))
+        {
+            subject.Encounter.Leave(); subject.Encounter.Leave();
+            Check(subject.Visual.Leaves == 1 && subject.Receiver == null && !Get<bool>(subject.Encounter, "subscribed"), "an untouched mimic leaves once and stops taking hits");
+            Check(!subject.Encounter.Finished, "leaving waits for the sinking animation");
+            subject.Encounter.Tick(1.29f, subject.Player);
+            Check(!subject.Encounter.Finished, "leaving is still visible just before its duration");
+            subject.Encounter.Tick(0.02f, subject.Player);
+            Check(subject.Encounter.Finished && GreedyMimicInventory.Rewards == 0 && FieldAdventureSupport.Notices.Count == 0, "leaving drops nothing and says nothing");
+            Check(subject.Player.Health.DamageCalls == 0, "a leaving mimic never attacks");
+        }
+        using (var subject = new Subject(true))
+        {
+            subject.Encounter.Leave();
+            Check(subject.Visual.Leaves == 0 && subject.Receiver != null, "a fed mimic stays with what it was given");
+        }
+        using (var subject = new Subject(false))
+        {
+            subject.Hit(10f);
+            subject.Encounter.Leave();
+            Check(subject.Visual.Leaves == 0 && Get<bool>(subject.Encounter, "fighting"), "a fight already started is finished");
+        }
+    }
+
     private static void Main()
     {
-        RecoveryThresholds(); FilterAndAccumulation(); TongueAndPounce(); PounceWalls(); FlyingVolley(); FlyingVolleyWalls(); ShellArmor();
+        RecoveryThresholds(); FilterAndAccumulation(); TongueAndPounce(); PounceWalls(); FlyingVolley(); FlyingVolleyWalls(); ShellArmor(); Leaving();
         Console.WriteLine("PASS FieldAdventureMimicRuntime: " + assertions + " assertions; real Encounter, Rules, official HealthSimpleBase and DamageReceiver; host/visual are stubs.");
     }
 }

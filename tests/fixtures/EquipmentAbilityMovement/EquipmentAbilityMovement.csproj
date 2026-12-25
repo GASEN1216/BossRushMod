@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Common/Equipment/EquipmentAbilityAction.cs" Link="Production/EquipmentAbilityAction.cs" />
+    <Compile Include="../../../Common/Equipment/EquipmentAbilityConfig.cs" Link="Production/EquipmentAbilityConfig.cs" />
+    <Compile Include="../../../Common/Utils/ReflectionCache.cs" Link="Production/ReflectionCache.cs" />
+    <Compile Include="../../../Integration/FlightTotem/CA_Flight.cs" Link="Production/CA_Flight.cs" />
+    <Compile Include="../../../Integration/FlightTotem/FlightConfig.cs" Link="Production/FlightConfig.cs" />
+  </ItemGroup>
+</Project>

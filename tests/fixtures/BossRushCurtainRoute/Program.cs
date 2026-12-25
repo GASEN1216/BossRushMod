@@ -86,6 +86,9 @@ internal static class Program
         Check(BossRushCurtainCatalog.BackdropAssetName(BossRushCurtainTheme.Zombie, BossRushCurtainVariant.Fallen) == "curtain_backdrop_zombie_back", "倒下复用归来的远景");
         Check(BossRushCurtainCatalog.BackdropAssetName(BossRushCurtainTheme.Arena, BossRushCurtainVariant.Go) == "curtain_backdrop_arena_go", "出发远景资源名");
         Check(BossRushCurtainCatalog.Key(BossRushCurtainTheme.None) == null, "None 没有资源键");
+        // 地图自己的小景包按 <键>_curtain 认，文件名与 compile_official.bat 的部署段、发布清单一致
+        Check(BossRushCurtainCatalog.OwnSetBundle(BossRushCurtainTheme.LastShift) == "Assets/arenas/lastshift_curtain", "末班编组站自己的小景包");
+        Check(BossRushCurtainCatalog.OwnSetBundle(BossRushCurtainTheme.SkyIsland) == "Assets/arenas/skyisland_curtain", "天空岛自己的小景包");
         foreach (BossRushCurtainTheme theme in new[] { BossRushCurtainTheme.SkyIsland, BossRushCurtainTheme.Tidegate, BossRushCurtainTheme.LastShift, BossRushCurtainTheme.Moonwatch, BossRushCurtainTheme.Arena, BossRushCurtainTheme.Zombie })
         {
             Check(!string.IsNullOrEmpty(BossRushCurtainCatalog.SealGlyph(theme)) && BossRushCurtainCatalog.SealGlyph(theme).Length == 1, theme + " 印文是一个字");

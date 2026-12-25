@@ -10,6 +10,7 @@
     <Compile Include="../../../Common/Equipment/EquipmentEffectManager.cs" Link="Production/EquipmentEffectManager.cs" />
     <Compile Include="../../../Common/Equipment/EquipmentAbilityManager.cs" Link="Production/EquipmentAbilityManager.cs" />
     <Compile Include="../../../Common/Equipment/EquipmentAbilityConfig.cs" Link="Production/EquipmentAbilityConfig.cs" />
+    <Compile Include="../../../Common/Utils/ReflectionCache.cs" Link="Production/ReflectionCache.cs" />
     <Compile Include="../../../Integration/FlightTotem/FlightTotemEffectManager.cs" Link="Production/FlightTotemEffectManager.cs" />
     <Compile Include="../../../Integration/FlightTotem/FlightAbilityManager.cs" Link="Production/FlightAbilityManager.cs" />
     <Compile Include="../../../Integration/FlightTotem/FlightConfig.cs" Link="Production/FlightConfig.cs" />

@@ -821,6 +821,113 @@ class Program
             "another season's final report never cashes out these chips");
     }
 
+    static ModeHRuntimeModule CompleteChipSeason(string runId)
+    {
+        string reason; long ignored;
+        Check(ModeHCashBetService.TryReserveChips(runId, 1, 5, 5434, out reason, ModeHCashBetService.BetSideBlue, 500)
+            && ModeHCashBetService.TrySettle(runId, 1, true, 0L, 0L, "", out ignored)
+            && ModeHCashBetService.ChipsFor(runId) == 14556, "first-match win, no bet in final match");
+        var runtime = new ModeHRuntimeModule(42);
+        runtime.Configure(ChipSeasonDto(runId, 1, 2, 3, 4, 5, 6));
+        return runtime;
+    }
+
+    static void ChipCashOutRecovery()
+    {
+        foreach (string fault in new[] { "write", "readback", "repeated", "wallet", "file" })
+        {
+            Reset(); LevelManager.Instance.IsBaseLevel = false;
+            SavesSystem.Save("EconomyData", (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData());
+            var runtime = CompleteChipSeason("final");
+            if (fault == "write") SavesSystem.FailWrite = BetKey;
+            if (fault == "readback") SavesSystem.FailReadback = BetKey;
+            if (fault == "repeated") SavesSystem.FailWritesUntilCleared = BetKey;
+            if (fault == "wallet") SavesSystem.FailWrite = "EconomyData";
+            if (fault == "file") SavesSystem.FailAt = SavesSystem.Attempts + 1;
+            runtime.Reconcile();
+            Check(EconomyManager.Money == 104556 && EconomyManager.AddCalls == 1, "accepted payout once " + fault);
+            SavesSystem.FailAt = 0;
+            // 中场存档可早于账本 Tick。这里刻意跳过宿主采集，直接把共享缓存写出。
+            UnityEngine.Time.frameCount++;
+            SavesSystem.SaveFile(false);
+            string id = SavedBet().GetString("cashedRunId", "");
+            Check((id == "final" && DiskMoney() == 104556) || (id == "" && DiskMoney() == 100000),
+                "independent intermission save sees both or neither " + fault);
+            SavesSystem.FailWritesUntilCleared = null;
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                ReloadCashJournal(); runtime.Reconcile(); Tick();
+                Check(EconomyManager.Money == 104556 && DiskMoney() == 104556 && SavedBet().GetString("cashedRunId", "") == "final",
+                    "reload preserves a single payout " + fault + " " + cycle);
+            }
+        }
+
+        Reset(); LevelManager.Instance.IsBaseLevel = false;
+        var delayed = CompleteChipSeason("delayed");
+        SavesSystem.FailWritesUntilCleared = BetKey;
+        delayed.Reconcile();
+        Check(!delayed.CanReplace(), "failed cache repair prevents replacement of the only final report");
+        SavesSystem.FailWritesUntilCleared = null;
+        Tick();
+        Check(delayed.CanReplace() && DiskMoney() == 104556 && EconomyManager.AddCalls == 1,
+            "recovery outside base retries only the paired snapshot");
+
+        Reset(); EconomyManager.Money = long.MaxValue;
+        SavesSystem.Save("EconomyData", (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData());
+        for (int i = 1; i <= 2; i++)
+        {
+            var full = CompleteChipSeason("full" + i);
+            full.Reconcile(); full.Reconcile();
+            Check(full.CanReplace() && EconomyManager.Money == long.MaxValue, "full wallet can start another season");
+            ReloadCashJournal(); full.Reconcile();
+            Check(ModeHCashBetService.Current.pendingChipTotal == i * 4556L
+                && ModeHCashBetService.Current.pendingChipRunId == "full" + i, "unpaid seasons add once across reloads " + i);
+        }
+        string failure;
+        Check(ModeHCashBetService.TryReserveChips("next", 1, 5, 500, out failure, ModeHCashBetService.BetSideBlue, 500),
+            "new bet accepted while old seasons await payment");
+        ReloadCashJournal();
+        var next = new ModeHRuntimeModule(42); next.Configure(ChipSeasonDto("next"));
+        EconomyManager.Money = 100000;
+        SavesSystem.FailWrite = BetKey;
+        next.Reconcile(); SavesSystem.SaveFile(false); ReloadCashJournal(); next.Reconcile();
+        var ledger = ModeHCashBetService.Current;
+        Check(EconomyManager.Money == 109112 && ledger.pendingChipTotal == 0 && ledger.cashedRunId == "full2"
+            && ledger.cashedAmount == 4556 && ledger.chipRunId == "next" && ledger.chips == 9500
+            && ledger.status == ModeHCashBetService.StatusReserved, "pay both old seasons once without consuming new bet");
+    }
+
+    static void AbandonPreviews()
+    {
+        foreach (bool items in new[] { false, true })
+        foreach (int state in new[] { 0, 1, 2 })
+        {
+            Reset();
+            string reason;
+            if (items) Reserve(Add());
+            else Check(ModeHCashBetService.TryReserve("run", 1, 5, 1000, out reason), "legacy cash bet");
+            if (state != 0) Check(ModeHCashBetService.TryMarkCombatStarted("run", 1), "legacy fight started");
+            var runtime = new ModeHRuntimeModule(42);
+            runtime.Configure(state == 2 ? ChipSeasonDto("run", 1) : ChipSeasonDto("run"));
+            long wallet = EconomyManager.Money; int count = Bag.Count; int writes = SavesSystem.Writes;
+            L10n.Chinese = true; string chinese = runtime.AbandonPreview();
+            L10n.Chinese = false; string english = runtime.AbandonPreview();
+            Check(chinese.Contains(state == 0 ? "原样退回" : state == 2 ? "已记录的胜负" : items ? "物品会被收走" : "押金不退")
+                && english.Contains(state == 0 ? "will be returned" : state == 2 ? "recorded result" : items ? "items will be taken" : "not be refunded")
+                && !chinese.Contains("托管") && !english.Contains("escrow") && chinese.Contains("未完赛的筹码作废"),
+                "bilingual abandon preview matches bet and result " + items + "/" + state);
+            runtime.HasEscrow = true;
+            Check(runtime.AbandonPreview().Contains("separate escrow"), "warehouse escrow only appears when present");
+            runtime.HasEscrow = false;
+            Check(EconomyManager.Money == wallet && Bag.Count == count && SavesSystem.Writes == writes
+                && ModeHCashBetService.Current.status == ModeHCashBetService.StatusReserved, "preview and cancel do not settle");
+            Check(runtime.ResolveBeforeAbandon() && (state == 0
+                ? EconomyManager.Money == 100000 && Bag.Count == count
+                : state == 1 ? EconomyManager.Money == wallet && Bag.Count == (items ? 0 : count)
+                : ModeHCashBetService.IsWinningRecord(ModeHCashBetService.Current)), "confirmed abandonment follows preview");
+        }
+    }
+
     static void HallOfFameScore()
     {
         // 2026-12-25 owner「只改名人堂」：筹码赛季入堂记这一季最后的筹码，不封顶；旧档里押过真钱的那一季仍记净赚、不带筹码记号
@@ -1244,6 +1351,8 @@ class Program
             OfficialEconomyContract.Verify(args[0]);
             InterruptedSlotNotification();
             FirstStoreBindsSlot();
+            ChipCashOutRecovery();
+            AbandonPreviews();
             ReturnToBase();
             EvacuationSave();
             DailyCollectOnly();

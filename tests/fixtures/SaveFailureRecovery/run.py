@@ -67,6 +67,8 @@ host = clean_source((ROOT / 'ModeH/ModeHRuntimeModule.cs').read_text(encoding='u
 extracted += 'partial class ModeHRuntimeModule {\n' + member(bet, 'private void ReconcileCashBetOnRestore()') + '\n'
 extracted += member(bet, 'private void CashOutSeasonChipsIfDue()') + '\n'
 extracted += member(bet, 'private static bool HasFinalMatchReport(ModeHSeasonDto season)') + '\n'
+extracted += member(bet, 'private static bool CanReplaceChipSeason(ModeHSeasonDto season)') + '\n'
+extracted += member(bet, 'private string DescribeAbandonedBets()') + '\n'
 extracted += member(bet, 'private long ComputeGroupSeasonNet()') + '\n'
 extracted += member(bet, 'private long ComputeGroupSeasonScore(out string tag)') + '\n'
 extracted += member(bet, 'private bool TryResolveCashBetBeforeAbandon()') + '\n'

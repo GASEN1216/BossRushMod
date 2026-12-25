@@ -17,6 +17,7 @@ internal static class Program
         CatalogShape();
         ValuesFollowOfficialBands();
         LocalizationCoversEveryItem();
+        DescriptionStatusPrefix();
         AppearanceRatesAndQualityWeights();
         JackpotRarity();
         LocalSeriesStaysOnItsMap();
@@ -495,6 +496,50 @@ internal static class Program
             CollectibleSeriesInfo info = CollectibleCatalog.GetSeries((CollectibleSeries)s);
             Check(info.CountsForSet == (CollectibleTuning.BonusOf((CollectibleSeries)s) != null), "every set has exactly one bonus: " + info.NameEN);
             Check(info.CountsForSet == (CollectibleTuning.SeriesCash((CollectibleSeries)s) > 0), "every set pays cash: " + info.NameEN);
+        }
+    }
+
+    private static void DescriptionStatusPrefix()
+    {
+        const string regHex = "#94D19E";
+        const string unregHex = "#FFC966";
+        bool savedChinese = L10n.IsChinese;
+        try
+        {
+            L10n.IsChinese = true;
+            Check(CollectiblesLocalization.StatusLabel(true) == "已登记", "cn registered label");
+            Check(CollectiblesLocalization.StatusLabel(false) == "未登记", "cn unregistered label");
+            string cnReg = CollectiblesLocalization.PrependStatusLine("一段见闻。", true, regHex, unregHex);
+            string cnUnreg = CollectiblesLocalization.PrependStatusLine("一段见闻。", false, regHex, unregHex);
+            Check(cnReg == "<color=#94D19E>[已登记]</color>\n一段见闻。", "cn registered prefix");
+            Check(cnUnreg == "<color=#FFC966>[未登记]</color>\n一段见闻。", "cn unregistered prefix");
+            Check(CollectiblesLocalization.PrependStatusLine(cnReg, true, regHex, unregHex) == cnReg, "cn registered idempotent");
+            Check(CollectiblesLocalization.PrependStatusLine(cnUnreg, false, regHex, unregHex) == cnUnreg, "cn unregistered idempotent");
+            Check(CollectiblesLocalization.PrependStatusLine(string.Empty, false, regHex, unregHex) == "<color=#FFC966>[未登记]</color>", "empty description has no trailing newline");
+            Check(CollectiblesLocalization.PrependStatusLine(null, true, regHex, unregHex) == "<color=#94D19E>[已登记]</color>", "null description has no trailing newline");
+
+            L10n.IsChinese = false;
+            Check(CollectiblesLocalization.StatusLabel(true) == "Logged", "en registered label");
+            Check(CollectiblesLocalization.StatusLabel(false) == "Not logged", "en unregistered label");
+            string enReg = CollectiblesLocalization.PrependStatusLine("A note.", true, regHex, unregHex);
+            string enUnreg = CollectiblesLocalization.PrependStatusLine("A note.", false, regHex, unregHex);
+            Check(enReg == "<color=#94D19E>[Logged]</color>\nA note.", "en registered prefix");
+            Check(enUnreg == "<color=#FFC966>[Not logged]</color>\nA note.", "en unregistered prefix");
+            Check(CollectiblesLocalization.PrependStatusLine(enReg, true, regHex, unregHex) == enReg, "en registered idempotent");
+
+            L10n.IsChinese = true;
+            LocalizationHelper.Injected.Clear();
+            CollectiblesLocalization.Inject();
+            foreach (KeyValuePair<string, string> pair in LocalizationHelper.Injected)
+            {
+                if (!pair.Key.EndsWith("_Desc", StringComparison.Ordinal)) continue;
+                Check(!pair.Value.Contains("[已登记]") && !pair.Value.Contains("[未登记]") && !pair.Value.Contains("<color="),
+                    "raw localization description stays clean: " + pair.Key);
+            }
+        }
+        finally
+        {
+            L10n.IsChinese = savedChinese;
         }
     }
 }

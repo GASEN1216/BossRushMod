@@ -279,7 +279,7 @@ namespace UnityEngine.Rendering.Universal
 
 namespace Umbra
 {
-    public sealed class UmbraProfile : ScriptableObject { public float contactStrength; }
+    public sealed class UmbraProfile : ScriptableObject { public float contactStrength; public int shadowSource; public bool downsample, contactShadows; }
     public sealed class UmbraSoftShadows : Component { public UmbraProfile profile; }
 }
 

@@ -269,6 +269,12 @@ internal static class Program
             Check(copy.type == LightType.Directional && copy.shadows == LightShadows.Soft && !copy.isActiveAndEnabled &&
                 copy.GetComponent<UniversalAdditionalLightData>() != null, "官方运行时灯光组件未准备");
             Check(shadows.profile != officialProfile && shadows.profile.contactStrength == 0.6f, "未隔离官方 Umbra 资源");
+            // 玩家半路改阴影画质：官方改的是自己那份，副本只跟画质那三项，别的不动
+            officialProfile.shadowSource = 1; officialProfile.downsample = officialProfile.contactShadows = true; officialProfile.contactStrength = 0.9f;
+            RaidOfficialLighting.FollowOfficialShadows(shadows.profile);
+            Check(shadows.profile.shadowSource == 1 && shadows.profile.downsample && shadows.profile.contactShadows, "半路改阴影画质没有跟到副本");
+            Check(shadows.profile.contactStrength == 0.6f, "跟随画质时改动了副本别的参数");
+            RaidOfficialLighting.FollowOfficialShadows(null);
             SceneManager.LoadSingle(7, "DefaultCurtain");
             Scene raid = SceneManager.Load(3, "TidegateRaid");
             lighting.Apply(new GameObject("World", raid));

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><NoWarn>0649;0169;0414;0660;0661</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../LastShiftYard/LastShiftCrew.cs" />
+    <Compile Include="../../../LastShiftYard/LastShiftCrawler.cs" />
+    <Compile Include="../../../LastShiftYard/LastShiftSpiker.cs" />
+    <Compile Include="../../../LastShiftYard/LastShiftSledge.cs" />
+    <Compile Include="../../../Tidegate/TidegateHauler.cs" />
+  </ItemGroup>
+</Project>

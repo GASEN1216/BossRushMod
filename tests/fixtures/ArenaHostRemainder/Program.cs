@@ -62,17 +62,19 @@ namespace BossRush
             WavesArenaRuntimeModule.CachedLootBoxTemplateWithLoader=null;WavesArenaRuntimeModule.CachedDifficultyRewardLootBoxTemplate=null;
             CharacterMainControl.Main=new CharacterMainControl("player");
         }
+        // 官方名称键（ChineseSimplified.csv：Cname_XING 大兴兴、Cname_XINGS 小小兴）。显示名随界面语言变，这里故意给英文的。
+        private const string DaXingXing="Cname_XING",LittleXing="Cname_XINGS";
         private static CharacterRandomPreset Preset(string key,CharacterMainControl result)
-        { return new CharacterRandomPreset { name=key,nameKey=key,DisplayName=key,showName=true,team=Teams.wolf,Factory=()=>Task.FromResult(result) }; }
+        { return new CharacterRandomPreset { name=key,nameKey=key,DisplayName=key==DaXingXing?"Big Xing":key==LittleXing?"Little Xing":key,showName=true,team=Teams.wolf,Factory=()=>Task.FromResult(result) }; }
         private static EnemyPresetInfo Info(string key) { return new EnemyPresetInfo{name=key,displayName=key,team=(int)Teams.wolf}; }
         private static async Task Run()
         {
             VerifyTrialCleanupOwnership();
             await VerifyExpeditionAffixOwnership();
-            Reset();var owner=new Owner();var enemy=new CharacterMainControl("enemy");var preset=Preset("daxing",enemy);
+            Reset();var owner=new Owner();var enemy=new CharacterMainControl("enemy");var preset=Preset(DaXingXing,enemy);
             enemy.characterPreset=preset;var ai=enemy.gameObject.Add(new AICharacterController());ObjectCache.Presets=new[]{preset};
             owner.Runtime.InfiniteHellMode=true;owner.Runtime.InfiniteHellWaveIndex=5;owner.Runtime.BossesPerWave=2;
-            var actual=await owner.Runtime.SpawnEnemyAtPositionAsync(Info("daxing"),Vector3.zero,()=>true);
+            var actual=await owner.Runtime.SpawnEnemyAtPositionAsync(Info(DaXingXing),Vector3.zero,()=>true);
             Check(actual==enemy&&preset.Calls==1&&enemy.Team==Teams.wolf,"exact preset factory and neutral-team safety net");
             Check(owner.Runtime.CurrentBoss==enemy&&owner.Runtime.CurrentWaveBosses.Single()==enemy&&owner.Runtime.OwnedDaXingXing.Contains(enemy),"ordinary spawn records current, wave and owned identities");
             Check(Math.Abs(enemy.Health.CurrentHealth-110)<.001f&&Math.Abs(enemy.CharacterItem.GetStat("GunDamageMultiplier").BaseValue-110)<.001f&&Math.Abs(enemy.CharacterItem.GetStat("MeleeDamageMultiplier").BaseValue-110)<.001f,"infinite scaling preserves health and both damage stats");
@@ -111,10 +113,13 @@ namespace BossRush
 
             Reset();owner=new Owner();var own=new CharacterMainControl("own");var companion=new CharacterMainControl("pet"){Companion=true};var modeG=new CharacterMainControl("G"){ModeGOwned=true};
             var foreign=new CharacterMainControl("foreign");var distant=new CharacterMainControl("outside");distant.transform.position=new Vector3(501,0,0);
-            foreach(var c in new[]{own,companion,modeG,foreign,distant,CharacterMainControl.Main}) c.characterPreset=Preset("daxing",c);
+            var little=new CharacterMainControl("little");little.characterPreset=Preset(LittleXing,little);
+            var renamed=new CharacterMainControl("renamed");renamed.characterPreset=Preset("other-boss",renamed);renamed.characterPreset.DisplayName="大兴兴";
+            foreach(var c in new[]{own,companion,modeG,foreign,distant,CharacterMainControl.Main}) c.characterPreset=Preset(DaXingXing,c);
             owner.Runtime.OwnedDaXingXing.Add(own);WavesArenaRuntimeModule.SetArenaCenterFromSign(Vector3.zero);
             owner.Runtime.TryCleanNonBossRushDaXingXing();
             Check(foreign==null&&own!=null&&companion!=null&&modeG!=null&&distant!=null&&CharacterMainControl.Main!=null,"cleanup preserves owned companion ModeG player and out-of-range identities");
+            Check(little!=null&&renamed!=null,"cleanup matches the official name key only: Little Xing and a same-named other boss stay");
             Check(UnityEngine.Object.SceneScans==1,"first cleanup refreshes dirty character cache once");
             owner.Runtime.TryCleanNonBossRushDaXingXing();Check(UnityEngine.Object.SceneScans==1,"non-demo cleanup reuses cache");
             SceneManager.Name="Level_DemoChallenge_1";WavesArenaRuntimeModule.PrepareSceneCharacterCacheForLoad();owner.Runtime.TryCleanNonBossRushDaXingXing();int scans=UnityEngine.Object.SceneScans;
@@ -248,9 +253,9 @@ namespace BossRush
             Check(staging != null && refill != null && scans == UnityEngine.Object.SceneScans &&
                 disables == owner.Runtime.SpawnerDisableCalls, "blood hunt protects staging and committed bodies before any scan or spawner mutation");
 
-            refill.characterPreset = Preset("daxing", refill);
+            refill.characterPreset = Preset(DaXingXing, refill);
             var outsider = SceneEnemy("vanilla-daxing");
-            outsider.characterPreset = Preset("daxing", outsider);
+            outsider.characterPreset = Preset(DaXingXing, outsider);
             owner.Runtime.TryCleanNonBossRushDaXingXing();
             Check(refill != null && outsider == null, "targeted cleanup preserves the registered blood hunt boss and removes a vanilla copy");
         }
@@ -339,9 +344,9 @@ namespace BossRush
             owner.Host.IsActive = true;
             var affix = new CharacterMainControl("affix");
             var native = new CharacterMainControl("native");
-            affix.characterPreset = Preset("daxing", affix);
-            native.characterPreset = Preset("daxing", native);
-            var spawned = await owner.Runtime.SpawnExpeditionAffixBodyAsync(Info("daxing"), affix.characterPreset,
+            affix.characterPreset = Preset(DaXingXing, affix);
+            native.characterPreset = Preset(DaXingXing, native);
+            var spawned = await owner.Runtime.SpawnExpeditionAffixBodyAsync(Info(DaXingXing), affix.characterPreset,
                 Teams.wolf, Vector3.zero, () => true);
             Check(spawned == affix && owner.Runtime.OwnedDaXingXing.Contains(affix), "expedition affix factory registers its exact instance");
             owner.Runtime.TryCleanNonBossRushDaXingXing();

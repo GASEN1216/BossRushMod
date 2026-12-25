@@ -113,6 +113,17 @@ class Refs(object):
 
 
 # ── 官方快照 ──────────────────────────────────────────────────────────
+# 官方生物图鉴快照里没有无人机。这一条离线读自本机 resources.assets（2026-12-24；同一次读出的 138 个共有 preset 与快照逐条比对，0 差异）。
+EXTRA_PRESETS = {
+    "EnemyPreset_Drone_Rifle": {
+        "id": "EnemyPreset_Drone_Rifle", "name": "无人机", "nameKey": "Cname_Drone", "isBoss": False,
+        "combatStats": {"health": 100},
+        "elementFactor": {"physics": 1, "fire": 1, "poison": 0, "electricity": 2, "space": 1, "ghost": 1, "ice": 1},
+        "buffs": {"buffResist": ["Poison", "Bleeding"]},
+    },
+}
+
+
 def load_presets():
     if not os.path.isfile(SNAPSHOT):
         raise SystemExit("build_wiki_enemy_stats: 缺官方快照 %s（local-only，先跑私有仓库同步）" % SNAPSHOT)
@@ -129,6 +140,8 @@ def load_presets():
             presets[obj["id"]] = obj
     if len(presets) < 100:
         raise SystemExit("build_wiki_enemy_stats: 快照只解析出 %d 个 preset，格式可能变了" % len(presets))
+    for pid, preset in EXTRA_PRESETS.items():
+        presets.setdefault(pid, preset)
     return presets
 
 
@@ -494,6 +507,16 @@ def sky_pool(presets, english):
     return out
 
 
+def crew(eid, group, page, ident, zh, en, presets, pid, src, symbol, tune, factor, note):
+    """不是拾荒者身形的岗位：底数写在自己的文件里，再乘本图普通 / 精锐守备的血量倍率。"""
+    r = Refs()
+    names = (r.literal(ident, zh), r.literal(ident, en))
+    base, f = r.const(src, symbol), r.const(tune, factor)
+    r.literal("Utilities/EnemyBodyKit.cs", pid)
+    return make(eid, group, page, names, presets, pid, base * f, r, note=note,
+                health_note=T("底数 %g 血 ×%g" % (base, f), "base %g HP ×%g" % (base, f)))
+
+
 def tidegate(presets):
     ident = "Tidegate/TidegateEnemyIdentity.cs"
     tune = "Tidegate/TidegateCombatTuning.cs"
@@ -523,6 +546,13 @@ def tidegate(presets):
                                    "vanilla %s %g HP ×%g" % ("wolf" if "Wolf" in pid else "scavenger", base, f)))
         entry["members"] = [{"zh": z, "en": e} for z, e in zip(zhs, ens)]
         out.append(entry)
+    out.append(crew("tidegate-drone", "tidegate", "/maps/tidegate", ident, "巡检无人机", "Patrol Drone", presets,
+                    "EnemyPreset_Drone_Rifle", "Tidegate/TidegateDrone.cs", "DroneHealth", tune, "GuardHealthFactor",
+                    T("官方四旋翼的机身，血和枪都比原版弱；打爆后往前栽，会砸到人",
+                      "a vanilla quadcopter body with less health and a weaker gun; it crashes forward when destroyed")))
+    out.append(crew("tidegate-hauler", "tidegate", "/maps/tidegate", ident, "扛砂工", "Sand Hauler", presets,
+                    "EnemyPreset_Scav_Melee", "Tidegate/TidegateHauler.cs", "HaulerHealth", tune, "HealthFactor",
+                    T("壮汉身体，背着沙袋走得慢，看见你换弹就甩掉沙袋冲上来", "a big body, slowed by a sandbag until he sees you reload; then he throws it off and charges")))
     r = Refs()
     names = (r.literal(ident, "沙老大·铅锤"), r.literal(ident, "Leadline, the Dredge Boss"))
     hp = r.const("Tidegate/TidegateSandBoss.cs", "BossHealth")
@@ -553,6 +583,13 @@ def last_shift(presets):
                      health_note=T("官方拾荒者 %g 血 ×%g" % (scav, f), "vanilla scavenger %g HP ×%g" % (scav, f)))
         entry["members"] = [{"zh": z, "en": e} for z, e in zip(zhs, ens)]
         out.append(entry)
+    out.append(crew("lastshift-crawler", "last-shift", "/maps/last-shift-yard", ident, "轨检机", "Track Crawler", presets,
+                    "EnemyPreset_Spider_Rifle_Strong", "LastShiftYard/LastShiftCrew.cs", "CrawlerHealth", ident, "HealthFactor",
+                    T("官方机器蛛的机身，血和枪都比原版弱；血掉到六成以下会短路，见谁打谁",
+                      "a vanilla spider robot body with less health and a weaker gun; below 60% health it shorts out and attacks anyone")))
+    out.append(crew("lastshift-spiker", "last-shift", "/maps/last-shift-yard", ident, "道钉工", "Spike Driver", presets,
+                    "EnemyPreset_Scav_Melee", "LastShiftYard/LastShiftCrew.cs", "SpikerHealth", ident, "HealthFactor",
+                    T("壮汉身体，把大锤沿一条直线甩过来，甩完要自己跑去捡", "a big body; hurls his sledgehammer down a straight line, then has to run and fetch it")))
     r = Refs()
     names = (r.literal(ident, "押运长"), r.literal(ident, "Chief Escort"))
     hp = r.const("LastShiftYard/LastShiftEscortChief.cs", "BossHealth")
