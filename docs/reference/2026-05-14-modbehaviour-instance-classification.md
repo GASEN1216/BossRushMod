@@ -7,7 +7,8 @@
 - 2026-09-27 合并后复算：新增后山变身、丧尸 Boss 及初始出生读取按实际位置计数；保留 P3 owner 迁移和 SkyIsland 正式目录。初始出生仍在主角销毁前冻结同一入场判据。
 
 - Command: `rg -n "ModBehaviour\\.Instance" --glob "*.cs"`
-- Raw matches: 379
+- Raw matches: 387
+- 2026-12-25 血猎追击新增 8 处 Keep: gameplay state。寻路派发前与创建路径时各检查一次本局 Boss 身份，路点跟随、搜索、枪声各检查一次，弹丸命中列表、检测起点和命中历史各检查一次。补丁由官方对象调用，按当前宿主及会话判断是否启用，取消任务的工作线程不读取宿主。
 - 2026-11-20：异步物品恢复先记录宿主、跨帧后再核对身份，两处归 Keep: Unity owner。GetModPath 在宿主类内直接使用 Instance，通过官方 info.path 读取启用目录。
 - 2026-09-24 P3：DeathWraith 异步生成与 Wedding 配偶恢复迁入各自 RuntimeModule 后，两处原先在宿主内使用的 `Instance` 校验改为显式 `ModBehaviour.Instance == owner`。行数增加 2，旧请求隔离条件保持不变。
 - 2026-09-24 P3/P4：Integration 的当前净值从 270 降为 267。临时哥布林商店由创建者传入现金 / 净化点策略，通用商店不再用 `ModBehaviour.Instance` 猜测丧尸模式；各运行时模块保留异步请求的宿主身份校验。
@@ -32,7 +33,7 @@
 | `ZombieMode/` | 40 | gameplay state and runtime owner | Runtime components ask for `ZombieModeCurrentRunId`, pause state, reward UI, temporary NPC service opening, and projectile/reward effects. These stay direct to avoid changing mode behavior. |
 | `Interactables/` | 22 | gameplay command and UI notification | 2026-11-24 −1：竞技场路牌的三个阵容子选项收进「出征令」面板，原来读无间每波 Boss 数的两行合成一次宿主取法。BossRush sign, difficulty selection, lootbox return/clear actions call active mode commands. The Mode G entry path reuses one captured host instead of repeatedly resolving the singleton; the remaining calls are player-facing commands and should not be event-bus migrated without smoke. |
 | `ModeE/` | 26 | gameplay state / cached instance | Harmony patches and Mode E merchant/UI use the current active mode state and cached instance; guarded by Mode E/F no-gameplay-throttle and parity tests. |
-| `ModeF/` | 6 | gameplay state / UI | Mode F bounty radar/merchant/transponder paths use active Mode F session state. |
+| `ModeF/` | 14 | gameplay state / UI | Mode F radar, merchant, transponder, navigation, search, sound and projectile hooks use the active session. |
 | `Campaign/` | 12 | notification + gameplay state | 2026-09-22 −4：公告板自绘面板退役（CampaignBoardView 删除，征程改由官方 Jeff 发放；官方任务客户端持模块引用，不用 Instance）。2026-09-18 +1：切槽主动取消终章生成并回收 Boss，防旧槽异步结果进入新槽。2026-08-30 新增。鸭王征程用它做三件事：玩家可见通知（`ShowMessage`：接约/交付/线索到手）、开关与波次查询（采集器与桥读活动模式状态）、以及公告板面板的宿主。2026-09-03 +1：终章冠军独白拿不到对话 actor 时的飘字兜底（`PlayFinalBossPrologueAsync`），与既有交付剧情的兜底同款。全部属 Keep 类别——契约状态机本来就长在 `ModBehaviour` 的 partial 上（`CampaignModeBridge`），走事件总线反而要把私有模式状态再导出一遍。 |
 | `Audio/` | 9 | candidate notification + Unity owner | Audio manager uses `ModBehaviour.Instance` as the component host and sound playback bridge. It is a later candidate for a narrow audio service, not a broad event bus. 2026-08-30 +1：`BossBgmCoordinator` 经它播 stinger（复用既有 `PlaySoundEffect`，不另起音频通道）。 |
 | `Patches/` | 10 | patch entrypoint / Unity owner | Harmony patches need the current mod singleton to route base-game callbacks into the mod. `MagicBlendInitializationOrderPatch` additionally uses it as a coroutine owner while waiting for the official `MagicBlending.Start()` initialization, then replays the same state entry. Async item restoration captures the owner and checks it again after yielding. |

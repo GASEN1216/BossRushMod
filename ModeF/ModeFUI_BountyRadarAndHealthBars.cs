@@ -16,7 +16,7 @@ namespace BossRush
         {
             if (modeFActive)
             {
-                MarkModeFHealthBarNamesDirty();
+                MarkModeFActorHealthBarNameDirty(CharacterMainControl.Main);
                 EnsureModeFPlayerNameTag();
             }
         }
@@ -32,6 +32,8 @@ namespace BossRush
             try
             {
                 player.Health.showHealthBar = true;
+                // 其他角色的印记变化不再使玩家名称失效，沿用原有的玩家名查询冷却。
+                GetModeFPlayerName();
 
                 // 玩家血条已存在时只刷新名字，避免反复 RequestHealthBar 导致 UI 释放/重建抖动。
                 HealthBar healthBar = FindModeFPlayerHealthBar(player.Health);
@@ -75,16 +77,20 @@ namespace BossRush
 
             try
             {
-                boss.Health.showHealthBar = true;
+                Health health = boss.Health;
+                health.showHealthBar = true;
+                // Hidden 时官方 LateUpdate 会立即回收，重新显示时 CharacterMainControl.Show 会主动请求。
+                if (health.Hidden) return;
 
-                HealthBar healthBar = FindModeFHealthBar(boss.Health);
-                if (healthBar != null)
+                HealthBar healthBar;
+                if (TryGetCachedModeFHealthBar(health, out healthBar))
                 {
-                    ForceRefreshModeFHealthBarName(healthBar);
+                    ApplyModeFHealthBarNameOverride(healthBar);
                     return;
                 }
 
-                boss.Health.RequestHealthBar();
+                // 新生成的 Boss 通常还没登记。官方管理器会复用已存在的血条，无需扫描全场。
+                health.RequestHealthBar();
             }
             catch (Exception e)
             {
@@ -143,17 +149,13 @@ namespace BossRush
 
             SyncModeFHealthBarNameLanguageState();
             int barId = healthBar.GetInstanceID();
-            int targetId = target.GetInstanceID();
             string desiredText = null;
             int appliedVersion = 0;
-            int cachedTargetId = 0;
             bool needsRebuild =
                 !modeFHealthBarDesiredTextByBarId.TryGetValue(barId, out desiredText) ||
                 string.IsNullOrEmpty(desiredText) ||
                 !modeFHealthBarAppliedVersionByBarId.TryGetValue(barId, out appliedVersion) ||
-                appliedVersion != modeFHealthBarNameVersion ||
-                !modeFHealthBarTargetIdsByBarId.TryGetValue(barId, out cachedTargetId) ||
-                cachedTargetId != targetId;
+                appliedVersion != modeFHealthBarNameVersion;
 
             if (needsRebuild)
             {
@@ -166,7 +168,6 @@ namespace BossRush
 
                 modeFHealthBarDesiredTextByBarId[barId] = desiredText;
                 modeFHealthBarAppliedVersionByBarId[barId] = modeFHealthBarNameVersion;
-                modeFHealthBarTargetIdsByBarId[barId] = targetId;
             }
 
             if (!nameText.gameObject.activeSelf)
@@ -283,27 +284,43 @@ namespace BossRush
                 }
 
                 Vector3 bossPos = bossTransform.position;
+                Vector3 delta = bossPos - playerPos;
+                float displayDistanceSqr = delta.sqrMagnitude;
+                delta.y = 0f;
+                float distanceSqr = delta.sqrMagnitude;
+
+                // 只显示最近的五个屏外目标。已排满时，比末位远的目标连投影也可以跳过。
+                int count = modeFBountyRadarTargetScratch.Count;
+                if (count == MODEF_BOUNTY_RADAR_MAX_TARGETS &&
+                    distanceSqr >= modeFBountyRadarTargetScratch[count - 1].distanceSqr)
+                {
+                    continue;
+                }
                 if (IsModeFBountyRadarTargetVisible(radarCamera, bossPos))
                 {
                     continue;
                 }
 
-                Vector3 delta = bossPos - playerPos;
-                float displayDistanceSqr = delta.sqrMagnitude;
-                delta.y = 0f;
-                modeFBountyRadarTargetScratch.Add(new ModeFBountyRadarTarget
+                if (count == MODEF_BOUNTY_RADAR_MAX_TARGETS)
+                {
+                    modeFBountyRadarTargetScratch.RemoveAt(--count);
+                }
+                int index = count;
+                while (index > 0 && distanceSqr < modeFBountyRadarTargetScratch[index - 1].distanceSqr)
+                {
+                    index--;
+                }
+                modeFBountyRadarTargetScratch.Insert(index, new ModeFBountyRadarTarget
                 {
                     boss = boss,
                     position = bossPos,
                     marks = marks,
-                    distanceSqr = delta.sqrMagnitude,
+                    distanceSqr = distanceSqr,
                     displayDistanceSqr = displayDistanceSqr
                 });
             }
 
-            modeFBountyRadarTargetScratch.Sort((a, b) => a.distanceSqr.CompareTo(b.distanceSqr));
-
-            int regularCount = Mathf.Min(MODEF_BOUNTY_RADAR_MAX_TARGETS, modeFBountyRadarTargetScratch.Count);
+            int regularCount = modeFBountyRadarTargetScratch.Count;
             for (int i = 0; i < modeFBountyRadarEntries.Count; i++)
             {
                 if (i < regularCount)
@@ -315,7 +332,6 @@ namespace BossRush
                         target.marks,
                         MODEF_BOUNTY_RADAR_REGULAR_RADIUS,
                         MODEF_BOUNTY_RADAR_REGULAR_SIZE,
-                        false,
                         target.position,
                         target.displayDistanceSqr,
                         playerPos,
@@ -343,7 +359,6 @@ namespace BossRush
                     leaderMarks,
                     MODEF_BOUNTY_RADAR_LEADER_RADIUS,
                     MODEF_BOUNTY_RADAR_LEADER_SIZE,
-                    true,
                     leaderPos,
                     leaderDisplayDistanceSqr,
                     playerPos,
@@ -353,11 +368,6 @@ namespace BossRush
             else
             {
                 BeginModeFBountyRadarEntryHide(modeFBountyLeaderRadarEntry);
-            }
-
-            if (modeFBountyRadarGuideImage != null)
-            {
-                modeFBountyRadarGuideImage.gameObject.SetActive(false);
             }
         }
 
@@ -432,22 +442,8 @@ namespace BossRush
             centerRect.anchoredPosition = Vector2.zero;
             centerRect.sizeDelta = Vector2.zero;
 
-            GameObject guideObject = new GameObject("GuideRing", typeof(RectTransform), typeof(Image));
-            RectTransform guideRect = guideObject.GetComponent<RectTransform>();
-            guideRect.SetParent(centerRect, false);
-            guideRect.anchorMin = new Vector2(0.5f, 0.5f);
-            guideRect.anchorMax = new Vector2(0.5f, 0.5f);
-            guideRect.pivot = new Vector2(0.5f, 0.5f);
-            guideRect.sizeDelta = new Vector2(MODEF_BOUNTY_RADAR_GUIDE_SIZE, MODEF_BOUNTY_RADAR_GUIDE_SIZE);
-
-            Image guideImage = guideObject.GetComponent<Image>();
-            guideImage.sprite = GetModeFBountyRadarGuideSprite();
-            guideImage.raycastTarget = false;
-
             modeFBountyRadarCanvasObject = root;
             modeFBountyRadarCenterRect = centerRect;
-            modeFBountyRadarGuideImage = guideImage;
-            modeFBountyRadarGuideImage.gameObject.SetActive(false);
 
             modeFBountyRadarEntries.Clear();
             for (int i = 0; i < MODEF_BOUNTY_RADAR_MAX_TARGETS; i++)
@@ -526,6 +522,7 @@ namespace BossRush
 
             Image icon = iconObject.GetComponent<Image>();
             icon.sprite = leaderStyle ? GetModeFBountyRadarLeaderSprite() : GetModeFBountyRadarRegularSprite();
+            icon.color = Color.white;
             icon.raycastTarget = false;
 
             GameObject countObject = new GameObject("Count", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -535,6 +532,7 @@ namespace BossRush
             countRect.anchorMax = Vector2.one;
             countRect.offsetMin = Vector2.zero;
             countRect.offsetMax = Vector2.zero;
+            countRect.anchoredPosition = leaderStyle ? new Vector2(0f, -4f) : Vector2.zero;
 
             TextMeshProUGUI countText = countObject.GetComponent<TextMeshProUGUI>();
             if (font != null)
@@ -601,11 +599,9 @@ namespace BossRush
                 pulseRect = pulseRect,
                 pulseImage = pulseImage,
                 directionRect = directionRect,
-                directionImage = directionImage,
                 icon = icon,
                 countText = countText,
                 distanceRect = distanceRect,
-                distanceBackground = distanceBackground,
                 distanceText = distanceText,
                 leaderStyle = leaderStyle
             };
@@ -617,7 +613,6 @@ namespace BossRush
             int marks,
             float radius,
             float size,
-            bool leaderStyle,
             Vector3 targetPos,
             float displayDistanceSqr,
             Vector3 playerPos,
@@ -630,7 +625,6 @@ namespace BossRush
             }
 
             Vector2 direction = GetModeFBountyRadarDirection(playerPos, targetPos, radarForward, radarRight);
-            entry.rect.sizeDelta = new Vector2(size, size);
             float safeRadius = GetModeFBountyRadarSafeRadius(radius, size);
             entry.rect.anchoredPosition = direction * safeRadius;
 
@@ -641,23 +635,18 @@ namespace BossRush
                 entry.directionRect.localRotation = Quaternion.Euler(0f, 0f, directionAngle);
             }
 
-            if (entry.directionImage != null)
+            // 首领和普通目标各用固定样式的槽位，图标只在创建时未就绪或资源被卸载时补取。
+            if (entry.icon != null && entry.icon.sprite == null)
             {
-                entry.directionImage.color = leaderStyle ? ModeFBountyRadarLeaderColor : ModeFBountyRadarRegularColor;
+                entry.icon.sprite = entry.leaderStyle ? GetModeFBountyRadarLeaderSprite() : GetModeFBountyRadarRegularSprite();
             }
 
-            if (entry.icon != null)
+            // 槽位可能换目标，按实际显示值判断是否需要拼接字符串。
+            int displayedMarks = Mathf.Max(1, marks);
+            if (entry.countText != null && entry.shownMarks != displayedMarks)
             {
-                entry.icon.sprite = leaderStyle ? GetModeFBountyRadarLeaderSprite() : GetModeFBountyRadarRegularSprite();
-                entry.icon.color = Color.white;
-            }
-
-            if (entry.countText != null)
-            {
-                entry.countText.fontSize = leaderStyle ? 23f : 20f;
-                entry.countText.fontSizeMax = leaderStyle ? 23f : 20f;
-                entry.countText.rectTransform.anchoredPosition = leaderStyle ? new Vector2(0f, -4f) : Vector2.zero;
-                entry.countText.text = "x" + Mathf.Max(1, marks);
+                entry.countText.text = "x" + displayedMarks.ToString();
+                entry.shownMarks = displayedMarks;
             }
 
             if (entry.distanceRect != null)
@@ -665,12 +654,6 @@ namespace BossRush
                 float horizontalDistanceBias = Mathf.Abs(direction.x);
                 float labelDistance = Mathf.Lerp(size * 0.82f, size * 1.25f, horizontalDistanceBias);
                 entry.distanceRect.anchoredPosition = -direction * labelDistance;
-                entry.distanceRect.sizeDelta = leaderStyle ? ModeFBountyRadarLeaderLabelSize : ModeFBountyRadarRegularLabelSize;
-            }
-
-            if (entry.distanceBackground != null)
-            {
-                entry.distanceBackground.color = ModeFBountyRadarDistancePanelColor;
             }
 
             if (entry.distanceText != null)
@@ -679,11 +662,14 @@ namespace BossRush
                 {
                     displayDistanceSqr = 0f;
                 }
-                entry.distanceText.fontSize = leaderStyle ? 15f : 14f;
-                entry.distanceText.fontSizeMax = leaderStyle ? 15f : 14f;
-                entry.distanceText.color = leaderStyle ? ModeFBountyRadarLeaderColor : Color.white;
                 int meters = Mathf.RoundToInt(Mathf.Sqrt(displayDistanceSqr));
-                entry.distanceText.text = leaderStyle ? L10n.T("首领 · ", "Leader · ") + meters + "m" : meters + "m";
+                string prefix = entry.leaderStyle ? L10n.T("首领 · ", "Leader · ") : string.Empty;
+                if (entry.shownMeters != meters || entry.shownDistancePrefix != prefix)
+                {
+                    entry.distanceText.text = prefix + meters.ToString() + "m";
+                    entry.shownMeters = meters;
+                    entry.shownDistancePrefix = prefix;
+                }
             }
 
             entry.hiding = false;
@@ -723,13 +709,19 @@ namespace BossRush
             }
 
             RectTransform canvasRect = modeFBountyRadarCenterRect.parent as RectTransform;
-            if (canvasRect == null || canvasRect.rect.width <= 1f || canvasRect.rect.height <= 1f)
+            if (canvasRect == null)
             {
                 return desiredRadius;
             }
 
-            float halfWidth = canvasRect.rect.width * 0.5f;
-            float halfHeight = canvasRect.rect.height * 0.5f;
+            Rect bounds = canvasRect.rect;
+            if (bounds.width <= 1f || bounds.height <= 1f)
+            {
+                return desiredRadius;
+            }
+
+            float halfWidth = bounds.width * 0.5f;
+            float halfHeight = bounds.height * 0.5f;
             float markerClearance = MODEF_BOUNTY_RADAR_EDGE_MARGIN + size * 0.9f;
             float maxRadius = Mathf.Max(72f, Mathf.Min(halfWidth, halfHeight) - markerClearance);
             return Mathf.Min(desiredRadius, maxRadius);
@@ -754,11 +746,14 @@ namespace BossRush
 
             if (entry.canvasGroup != null)
             {
-                entry.canvasGroup.alpha = Mathf.MoveTowards(
-                    entry.canvasGroup.alpha,
-                    entry.hiding ? 0f : 1f,
-                    Time.unscaledDeltaTime * 7f);
-                if (entry.hiding && entry.canvasGroup.alpha <= 0f)
+                float alpha = entry.canvasGroup.alpha;
+                float targetAlpha = entry.hiding ? 0f : 1f;
+                if (alpha != targetAlpha)
+                {
+                    alpha = Mathf.MoveTowards(alpha, targetAlpha, Time.unscaledDeltaTime * 7f);
+                    entry.canvasGroup.alpha = alpha;
+                }
+                if (entry.hiding && alpha <= 0f)
                 {
                     entry.hiding = false;
                     entry.root.SetActive(false);
@@ -882,11 +877,6 @@ namespace BossRush
                     entry.root.SetActive(false);
                 }
             }
-
-            if (modeFBountyRadarGuideImage != null)
-            {
-                modeFBountyRadarGuideImage.gameObject.SetActive(false);
-            }
         }
 
         private void CleanupModeFBountyRadarUI()
@@ -898,7 +888,6 @@ namespace BossRush
 
             modeFBountyRadarCanvasObject = null;
             modeFBountyRadarCenterRect = null;
-            modeFBountyRadarGuideImage = null;
             modeFBountyLeaderRadarEntry = null;
             modeFBountyRadarEntries.Clear();
             modeFBountyRadarTargetScratch.Clear();

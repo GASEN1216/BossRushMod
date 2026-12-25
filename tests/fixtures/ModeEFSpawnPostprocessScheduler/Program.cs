@@ -134,6 +134,18 @@ namespace BossRush
                 "deadline sprint raises bounded work and per-job steps at frame 55");
             scheduler.ClearModeEFSpawnPostprocessScheduler();
 
+            ResetClock(); scheduler = Scheduler();
+            a = Queue(scheduler, new CharacterMainControl("early"), 1);
+            Time.frameCount = 20;
+            Queue(scheduler, new CharacterMainControl("late"), 100);
+            scheduler.TickModeEFSpawnPostprocessScheduler();
+            Check(a.IsCompleted, "early job finishes while the later job keeps rotating");
+            Events.Clear(); Time.frameCount = 55; scheduler.TickModeEFSpawnPostprocessScheduler();
+            Check(Events.Count == 8, "completed job cannot start a sprint for a younger job");
+            Events.Clear(); Time.frameCount = 75; scheduler.TickModeEFSpawnPostprocessScheduler();
+            Check(Events.Count == 16, "remaining job sprints on its own deadline");
+            scheduler.ClearModeEFSpawnPostprocessScheduler();
+
             ResetClock(); scheduler = Scheduler(); Queue(scheduler, new CharacterMainControl("timed"), 100);
             Time.Advance = .01f; scheduler.TickModeEFSpawnPostprocessScheduler();
             Check(Events.SequenceEqual(new[] { "equipment:timed" }), "elapsed frame budget stops work before step ceiling");

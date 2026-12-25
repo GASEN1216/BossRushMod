@@ -142,18 +142,23 @@ namespace BossRush
         internal void UnregisterModeEEnemyLootHandler(CharacterMainControl enemy)
         { enemyRegistry.UnregisterModeEEnemyLootHandler(enemy); }
 
-        private Modifier AddModeEScalingModifier(CharacterMainControl character, string statName, float percent)
+        private Modifier SetModeEScalingModifier(Stat stat, float percent, Modifier current = null)
         {
-            if (character == null || percent <= 0f) return null;
-            Item characterItem = character.CharacterItem;
-            if (characterItem == null) return null;
+            if (current != null)
+            {
+                // 官方 Value setter 会将所属 Stat 标脏，常规叠层无需先移除、再重新添加。
+                // 若属性被换掉或其他系统摘掉了加成，旧引用不能用来更新新属性。
+                if (stat != null && percent > 0f && stat.Modifiers.Contains(current))
+                {
+                    current.Value = stat.BaseValue * percent;
+                    return current;
+                }
+                current.RemoveFromTarget();
+            }
 
-            Stat stat = characterItem.GetStat(statName);
-            if (stat == null) return null;
-
+            if (stat == null || percent <= 0f) return null;
             Modifier mod = new Modifier(ModifierType.Add, stat.BaseValue * percent, modeEHost);
             stat.AddModifier(mod);
-
             return mod;
         }
 
@@ -170,7 +175,7 @@ namespace BossRush
                 return -1f;
             }
 
-            Stat maxHealthStat = characterItem.GetStat("MaxHealth");
+            Stat maxHealthStat = BossStatScaling.GetGrowthStat(characterItem, "MaxHealth");
             return maxHealthStat != null ? maxHealthStat.Value : -1f;
         }
 
@@ -187,7 +192,7 @@ namespace BossRush
                 return;
             }
 
-            Stat maxHealthStat = characterItem.GetStat("MaxHealth");
+            Stat maxHealthStat = BossStatScaling.GetGrowthStat(characterItem, "MaxHealth");
             if (maxHealthStat == null)
             {
                 return;
@@ -228,13 +233,13 @@ namespace BossRush
                 return;
             }
 
-            Stat hpStat = characterItem.GetStat("MaxHealth");
+            Stat hpStat = BossStatScaling.GetGrowthStat(characterItem, "MaxHealth");
             if (hpStat != null && modeEPlayerScalingState.hp != null) hpStat.RemoveModifier(modeEPlayerScalingState.hp);
 
-            Stat gunStat = characterItem.GetStat("GunDamageMultiplier");
+            Stat gunStat = BossStatScaling.GetGrowthStat(characterItem, "GunDamageMultiplier");
             if (gunStat != null && modeEPlayerScalingState.gunDmg != null) gunStat.RemoveModifier(modeEPlayerScalingState.gunDmg);
 
-            Stat meleeStat = characterItem.GetStat("MeleeDamageMultiplier");
+            Stat meleeStat = BossStatScaling.GetGrowthStat(characterItem, "MeleeDamageMultiplier");
             if (meleeStat != null && modeEPlayerScalingState.meleeDmg != null) meleeStat.RemoveModifier(modeEPlayerScalingState.meleeDmg);
 
             modeEPlayerScalingState = null;
@@ -262,9 +267,10 @@ namespace BossRush
             }
 
             modeEPlayerScalingItem = player.CharacterItem;
-            modeEPlayerScalingState.hp = AddModeEScalingModifier(player, "MaxHealth", hpPercent);
-            modeEPlayerScalingState.gunDmg = AddModeEScalingModifier(player, "GunDamageMultiplier", damagePercent);
-            modeEPlayerScalingState.meleeDmg = AddModeEScalingModifier(player, "MeleeDamageMultiplier", damagePercent);
+            if (modeEPlayerScalingItem == null) return;
+            modeEPlayerScalingState.hp = SetModeEScalingModifier(BossStatScaling.GetGrowthStat(modeEPlayerScalingItem, "MaxHealth"), hpPercent);
+            modeEPlayerScalingState.gunDmg = SetModeEScalingModifier(BossStatScaling.GetGrowthStat(modeEPlayerScalingItem, "GunDamageMultiplier"), damagePercent);
+            modeEPlayerScalingState.meleeDmg = SetModeEScalingModifier(BossStatScaling.GetGrowthStat(modeEPlayerScalingItem, "MeleeDamageMultiplier"), damagePercent);
             SyncModeEHealthAfterMaxHealthRefresh(player, oldMaxHealth);
         }
 
@@ -314,22 +320,22 @@ namespace BossRush
                     {
                         try
                         {
-                            Stat oldHpStat = characterItem.GetStat("MaxHealth");
-                            if (oldHpStat != null && scalingState.hp != null) oldHpStat.RemoveModifier(scalingState.hp);
+                            if (scalingState.hp != null)
+                                BossStatScaling.GetGrowthStat(characterItem, "MaxHealth")?.RemoveModifier(scalingState.hp);
                         }
                         catch { }
 
                         try
                         {
-                            Stat oldGunStat = characterItem.GetStat("GunDamageMultiplier");
-                            if (oldGunStat != null && scalingState.gunDmg != null) oldGunStat.RemoveModifier(scalingState.gunDmg);
+                            if (scalingState.gunDmg != null)
+                                BossStatScaling.GetGrowthStat(characterItem, "GunDamageMultiplier")?.RemoveModifier(scalingState.gunDmg);
                         }
                         catch { }
 
                         try
                         {
-                            Stat oldMeleeStat = characterItem.GetStat("MeleeDamageMultiplier");
-                            if (oldMeleeStat != null && scalingState.meleeDmg != null) oldMeleeStat.RemoveModifier(scalingState.meleeDmg);
+                            if (scalingState.meleeDmg != null)
+                                BossStatScaling.GetGrowthStat(characterItem, "MeleeDamageMultiplier")?.RemoveModifier(scalingState.meleeDmg);
                         }
                         catch { }
                     }
@@ -564,16 +570,8 @@ namespace BossRush
                 CleanupModeEEnemyRuntimeState(enemy, enemyFaction);
 
                 // 递增该阵营死亡计数
-                if (modeEFactionDeathCount.ContainsKey(enemyFaction))
-                {
-                    modeEFactionDeathCount[enemyFaction]++;
-                }
-                else
-                {
-                    modeEFactionDeathCount[enemyFaction] = 1;
-                }
-
-                int deathCount = modeEFactionDeathCount[enemyFaction];
+                int deathCount = GetModeEFactionDeathCount(enemyFaction) + 1;
+                modeEFactionDeathCount[enemyFaction] = deathCount;
                 ModBehaviour.DevLog("[ModeE] 阵营 " + enemyFaction + " 单位阵亡，累计死亡: " + deathCount);
 
                 // 标记该阵营需要延迟缩放（不立即执行，等批量定时器触发）
@@ -634,7 +632,7 @@ namespace BossRush
         /// <summary>
         /// 对指定阵营的所有存活单位应用属性缩放（生命值 + 伤害）
         /// 个人层数 = 当前阵营死亡计数 - 该敌人出生时基线（deathBaseline）
-        /// 每层提供 5% 生命/伤害；每次先移除旧 Modifier 再添加新的，避免累积叠加
+        /// 每层提供 5% 生命和伤害。按总层数更新已有 Modifier，避免重复叠加。
         /// [P4性能优化] 使用阵营独立存活列表，只遍历同阵营单位，避免全量遍历
         /// </summary>
         private void ApplyFactionDeathScaling(Teams faction)
@@ -677,13 +675,13 @@ namespace BossRush
 
                         float hpPercent = personalStacks * 0.05f;
                         float damagePercent = personalStacks * 0.05f;
-                        float oldMaxHealth = GetModeEMaxHealthValue(enemy);
-
-                        RemoveModeEScalingModifiers(enemy);
-
-                        scalingState.hp = AddModeEScalingModifier(enemy, "MaxHealth", hpPercent);
-                        scalingState.gunDmg = AddModeEScalingModifier(enemy, "GunDamageMultiplier", damagePercent);
-                        scalingState.meleeDmg = AddModeEScalingModifier(enemy, "MeleeDamageMultiplier", damagePercent);
+                        Item item = enemy.CharacterItem;
+                        if (item == null) continue;
+                        Stat hp = BossStatScaling.GetGrowthStat(item, "MaxHealth");
+                        float oldMaxHealth = hp != null ? hp.Value : -1f;
+                        scalingState.hp = SetModeEScalingModifier(hp, hpPercent, scalingState.hp);
+                        scalingState.gunDmg = SetModeEScalingModifier(BossStatScaling.GetGrowthStat(item, "GunDamageMultiplier"), damagePercent, scalingState.gunDmg);
+                        scalingState.meleeDmg = SetModeEScalingModifier(BossStatScaling.GetGrowthStat(item, "MeleeDamageMultiplier"), damagePercent, scalingState.meleeDmg);
                         scalingState.appliedStacks = personalStacks;
                         SyncModeEHealthAfterMaxHealthRefresh(enemy, oldMaxHealth);
                     }

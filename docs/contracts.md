@@ -755,6 +755,18 @@ Breaking/Operational:
 
 官方更新后按 `docs/architecture/Harmony补丁契约稳定性.md` 复查。
 
+血猎追击（2026-12-25，COMPAT / WIRE+）用 `ModeFPathRequests` 核对 `AI_PathControl.MoveToPos(Vector3)` 的回调构造与 `Seeker.StartPath(Vector3, Vector3, OnPathDelegate)`。仅本局登记的 Boss 按控制器复用回调。同帧合并排队或计算中的同一请求时也核对默认预处理、即时回调、回调身份、寻点策略与导航图。ABPath.Prepare 会写入区域及工作坐标，这两项只在排队时核对。跨帧要求 PathQueue、NotCalculated、原始和生效起终点完全一致、默认寻点条件及相同图和回调配置，且自入队不足 2.5 秒。变更官方程序集后需检查 Path.Reset、Seeker.StartPathInternal、pathID、取消后的队列行为和 StopMove 清除等待标志的行为。
+
+移动追击按新坐标重新派发。`ModeFCancelledPathPatch` 只在新请求成功替代旧请求后标记已取消的在队 ABPath。工作线程仅查托管字段和弱表，核对错误状态、Processing、pathID、约束和回调引用。附加寻路监听或身份不符走原版。升级 A* 后核对 ABPath.Prepare 前的 PrepareBase、失败后不执行 CalculateStep、空临时节点清理、回调及对象池重置。`ModeFPathFollow` 匹配 `AI_PathControl.Update()` 中路点读数和方向计算。只沿用本帧最后一次 Distance 的输入和长度，保留原版路点推进、减速与停止。
+
+血猎追击的 `ModeFSearch` 匹配 `AIMainBrain.DoSearch(AIMainBrain.SearchTaskContext)`。仅限同一同步搜索的方向和同一候选的连续位置读取。官方更新后检查高度判定到角度计算之间的指令、候选顺序、遮挡射线前的位置重读及拾取回调。匹配失败保留原版搜索并记录诊断。
+
+`ModeFSoundBroadcast` 匹配 `AIMainBrain.MakeSound(AISound)` 内 OnSoundSpawned 委托调用，保留后续 FilterPlayerHearSound。只在血猎的 combatSound 同步分发内共享 Time.time，嵌套和异常用 finally 还原。`ModeFSoundListener` 在 `AICharacterController.OnSound(AISound)` 保留原 Distance 和严格听距比较，复用距离求方向。Unity 更新后需复核 Vector3.Normalize 的阈值及除法顺序。
+
+`ModeFProjectileBuffers.cs` 匹配 `Projectile.UpdateMoveAndCheck()` 中的检测起点计算、SphereCastAll 后写入 hits 的 ToList、单次命中从 Contains 到 `GetComponent<DamageReceiver>` 之前的同索引访问，以及 `Projectile.Init()` 中赋值给 damagedObjects 后立即 Clear 的列表构造。默认起点运算在各模式中只取一次 transform，血猎指定首帧检测起点时直接采用该坐标。单次命中的碰撞体和场景对象不得跨 Hurt 回调复用。仅血猎追击启用时复用各弹丸的列表。保留物理查询、排序、命中处理和原版清空操作。若未匹配到相应指令，保留对应原版分配并记录诊断。
+
+`ModeFBleedAnimation` 依赖 `Health.CurrentHealth` 的同步通知和 `BarDisplayController_HP.OnHealthChange(Health)` 的基类字段 bar。转写只匹配 `HealthBar.Refresh()` 和 `BarDisplay.SetValue(float, float, string, float)` 末尾的 DOKill / DOFillAmount 动画段，HUD 还需 SetEase。按官方具体返回类型绑定 ChangeEndValue、播放方向与 onKill。匹配失败时保留官方调用并记录诊断。用 `python tools/run_runtime_regressions.py --fixtures ModeFOfficialContract` 检查本机 DLL 的签名和 IL，实机挂载情况另看补丁日志。
+
 丧尸模式寻路节流（2026-11-24，COMPAT / WIRE+）：`ZombieModePathRequestThrottlePatch` 是官方 `AI_PathControl.MoveToPos(Vector3)`
 的前缀，显式指定 `Vector3` 重载，只在丧尸模式激活、调用者是本局在册且未结算的丧尸时生效。前缀返回 false 只是这一拍不重新寻路：
 保留官方已算好的路径或在途请求，不改写 `path`、`seeker` 与 `waitingForPathResult`。官方更新后核对 `MoveToPos` 仍先取消在途请求、

@@ -102,7 +102,9 @@ namespace BossRush
                 return filtered;
             }
 
-            Dictionary<Vector2Int, List<Vector3>> acceptedByCell = new Dictionary<Vector2Int, List<Vector3>>();
+            // 每格只记最后一个已选点的下标。同格可能有不同楼层，沿索引检查全部已选点。
+            Dictionary<Vector2Int, int> acceptedByCell = new Dictionary<Vector2Int, int>(sorted.Length);
+            int[] previousInCell = new int[sorted.Length];
             for (int i = 0; i < sorted.Length; i++)
             {
                 Vector3 candidate = sorted[i];
@@ -114,15 +116,15 @@ namespace BossRush
                     for (int dz = -1; dz <= 1; dz++)
                     {
                         Vector2Int neighborCell = new Vector2Int(cell.x + dx, cell.y + dz);
-                        List<Vector3> acceptedPoints;
-                        if (!acceptedByCell.TryGetValue(neighborCell, out acceptedPoints))
+                        int last;
+                        if (!acceptedByCell.TryGetValue(neighborCell, out last))
                         {
                             continue;
                         }
 
-                        for (int j = 0; j < acceptedPoints.Count; j++)
+                        for (int j = last; j >= 0; j = previousInCell[j])
                         {
-                            Vector3 acceptedPoint = acceptedPoints[j];
+                            Vector3 acceptedPoint = filtered[j];
                             if ((candidate - acceptedPoint).sqrMagnitude < MODE_E_SPAWN_MIN_DISTANCE_SQR)
                             {
                                 tooClose = true;
@@ -142,15 +144,10 @@ namespace BossRush
                     continue;
                 }
 
+                int previous;
+                previousInCell[filtered.Count] = acceptedByCell.TryGetValue(cell, out previous) ? previous : -1;
+                acceptedByCell[cell] = filtered.Count;
                 filtered.Add(candidate);
-                List<Vector3> cellPoints;
-                if (!acceptedByCell.TryGetValue(cell, out cellPoints))
-                {
-                    cellPoints = new List<Vector3>();
-                    acceptedByCell[cell] = cellPoints;
-                }
-
-                cellPoints.Add(candidate);
             }
 
             return filtered;

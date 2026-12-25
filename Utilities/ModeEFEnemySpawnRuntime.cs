@@ -120,7 +120,8 @@ namespace BossRush
         {
             List<EnemyPresetInfo> filteredBossPool = GetFilteredEnemyPresets();
             int bossPoolCount = filteredBossPool != null ? filteredBossPool.Count : 0;
-            int minionPoolCount = MinionPresets != null ? MinionPresets.Count : 0;
+            IReadOnlyList<EnemyPresetInfo> minions = MinionPresets;
+            int minionPoolCount = minions != null ? minions.Count : 0;
             if (modeEFactionPresetCachesBuilt &&
                 object.ReferenceEquals(modeECachedBossPoolSource, filteredBossPool) &&
                 modeECachedBossPoolCount == bossPoolCount &&
@@ -157,11 +158,11 @@ namespace BossRush
                 }
             }
 
-            if (MinionPresets != null)
+            if (minions != null)
             {
-                for (int i = 0; i < MinionPresets.Count; i++)
+                for (int i = 0; i < minionPoolCount; i++)
                 {
-                    EnemyPresetInfo minion = MinionPresets[i];
+                    EnemyPresetInfo minion = minions[i];
                     if (minion == null || string.IsNullOrEmpty(minion.name))
                     {
                         continue;
@@ -283,26 +284,20 @@ namespace BossRush
                 if (playerRef != null) playerPos = playerRef.transform.position;
 
                 Vector3[] flattenedSpawnPoints = GetModeEFlattenedSpawnPoints();
-                var spawnTasks = flattenedSpawnPoints.Length > 0
-                    ? new List<(Teams faction, Vector3 pos)>(flattenedSpawnPoints.Length)
-                    : new List<(Teams faction, Vector3 pos)>();
+                var spawnTasks = new List<(Teams faction, Vector3 pos, float distanceSqr)>(flattenedSpawnPoints.Length);
                 foreach (var kvp in modeESpawnAllocation)
                 {
                     Teams faction = kvp.Key;
                     List<Vector3> spawnPoints = kvp.Value;
                     for (int i = 0; i < spawnPoints.Count; i++)
                     {
-                        spawnTasks.Add((faction, spawnPoints[i]));
+                        Vector3 pos = spawnPoints[i];
+                        spawnTasks.Add((faction, pos, Vector3.SqrMagnitude(pos - playerPos)));
                     }
                 }
 
-                // 按距离玩家由近到远排序
-                spawnTasks.Sort((a, b) =>
-                {
-                    float distA = Vector3.SqrMagnitude(a.pos - playerPos);
-                    float distB = Vector3.SqrMagnitude(b.pos - playerPos);
-                    return distA.CompareTo(distB);
-                });
+                // 同一开场快照只算一次距离，等距点仍交给原来的 List.Sort 排序。
+                spawnTasks.Sort((a, b) => a.distanceSqr.CompareTo(b.distanceSqr));
 
                 // 开局延迟刷怪期间，未来待生成 Boss 也要计入重刷道具的压力上限。
                 modeETotalSpawnExpected = spawnTasks.Count;
@@ -550,9 +545,17 @@ namespace BossRush
                     reservedDragonDescendantSlot = true;
                 }
 
-                CharacterMainControl modeEPlayer = CharacterMainControl.Main;
-                Vector3 modeEPlayerPos = modeEPlayer != null ? modeEPlayer.transform.position : Vector3.zero;
-                Vector3 spawnPos = reachableOpeningPosition ?? GetModeEPreferredSpawnPosition(faction, spawnPoint, modeEPlayerPos);
+                Vector3 spawnPos;
+                if (reachableOpeningPosition.HasValue)
+                {
+                    spawnPos = reachableOpeningPosition.Value;
+                }
+                else
+                {
+                    CharacterMainControl modeEPlayer = CharacterMainControl.Main;
+                    Vector3 modeEPlayerPos = modeEPlayer != null ? modeEPlayer.transform.position : Vector3.zero;
+                    spawnPos = GetModeEPreferredSpawnPosition(faction, spawnPoint, modeEPlayerPos);
+                }
 
                 if (countSpawnAttemptImmediately)
                 {
@@ -665,8 +668,9 @@ namespace BossRush
         /// </summary>
         private EnemyPresetInfo GetAllFactionMinionPreset()
         {
-            if (MinionPresets == null || MinionPresets.Count == 0) return null;
-            return MinionPresets[UnityEngine.Random.Range(0, MinionPresets.Count)];
+            IReadOnlyList<EnemyPresetInfo> minions = MinionPresets;
+            if (minions == null || minions.Count == 0) return null;
+            return minions[UnityEngine.Random.Range(0, minions.Count)];
         }
 
         #endregion

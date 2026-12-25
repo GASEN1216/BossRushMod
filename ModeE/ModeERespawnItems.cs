@@ -341,7 +341,7 @@ namespace BossRush
             out int respawnCount)
         {
             respawnCount = 0;
-            ModeEFSpawnProfiler profiler = new ModeEFSpawnProfiler("ModeERespawn", itemNameEn);
+            ModeEFSpawnProfiler profiler = ModeEFSpawnProfiler.Start("ModeERespawn", itemNameEn);
             if (points == null || points.Count == 0)
             {
                 profiler.Complete("failed: no points");

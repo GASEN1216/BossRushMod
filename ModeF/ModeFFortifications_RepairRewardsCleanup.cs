@@ -76,22 +76,15 @@ namespace BossRush
 
         private bool IsValidModeFRepairTarget(ModeFFortificationMarker marker, CharacterMainControl player, float maxDistance)
         {
-            if (marker == null || player == null || marker.IsDestroyed || marker.BoundHealth == null || marker.BoundHealth.IsDead)
-            {
-                return false;
-            }
+            return player != null && IsDamagedModeFFortification(marker, player.GetInstanceID()) &&
+                   (marker.transform.position - player.transform.position).sqrMagnitude <= maxDistance * maxDistance;
+        }
 
-            if (marker.OwnerCharacterId != player.GetInstanceID())
-            {
-                return false;
-            }
-
-            if (marker.BoundHealth.CurrentHealth >= marker.MaxHealth - 0.01f)
-            {
-                return false;
-            }
-
-            return (marker.transform.position - player.transform.position).sqrMagnitude <= maxDistance * maxDistance;
+        private static bool IsDamagedModeFFortification(ModeFFortificationMarker marker, int ownerId)
+        {
+            if (marker == null || marker.IsDestroyed || marker.OwnerCharacterId != ownerId) return false;
+            Health health = marker.BoundHealth;
+            return health != null && !health.IsDead && !(health.CurrentHealth >= marker.MaxHealth - 0.01f);
         }
 
         private ModeFFortificationMarker FindNearestOwnedModeFFortification(CharacterMainControl player, float maxDistance, bool requireDamaged = false)
@@ -237,7 +230,8 @@ namespace BossRush
                 return;
             }
 
-            EnsureModeFFortificationHighlight(marker);
+            if (marker.HighlightRoot == null) EnsureModeFFortificationHighlight(marker);
+            modeFOldestFadedHighlight = 0f;
             if (enabled)
             {
                 marker.HighlightUntilTime = Mathf.Max(marker.HighlightUntilTime, Time.unscaledTime + FORT_HIGHLIGHT_DURATION);
@@ -262,8 +256,14 @@ namespace BossRush
                 return;
             }
 
-            bool hasActiveHighlight = false;
             float now = Time.unscaledTime;
+            if (modeFOldestFadedHighlight > 0f && now >= modeFOldestFadedHighlight &&
+                now - modeFOldestFadedHighlight <= FORT_HIGHLIGHT_OUTLINE_DESTROY_DELAY)
+                return;
+
+            bool hasActiveHighlight = false;
+            bool needsAnimation = false;
+            float oldest = float.MaxValue;
             modeFActiveFortificationSnapshot.Clear();
             foreach (var kvp in modeFState.ActiveFortifications)
             {
@@ -279,7 +279,9 @@ namespace BossRush
                 }
 
                 bool shouldShow = !marker.IsDestroyed && now < marker.HighlightUntilTime;
-                if (marker.HighlightRoot.activeSelf != shouldShow)
+                bool active = marker.HighlightRoot.activeSelf;
+                if (active || shouldShow) needsAnimation = true;
+                if (active != shouldShow)
                 {
                     // 0.15 s 淡入淡出（VA-19）；淡出期间根物体仍亮着，这里每帧再告诉它一次「要藏」是 O(1)
                     ModeFFortificationHologramFx.ShowHighlight(marker.HighlightRoot, shouldShow);
@@ -302,15 +304,15 @@ namespace BossRush
                     }
                     else
                     {
-                        // 延迟销毁窗口期内，仍需保持 Update 循环活跃；否则入口的
-                        // `if (!modeFHasActiveFortificationHighlight) return;` 会使本函数提前退出，
-                        // 导致 outline 永远无法到达销毁分支（低端机优化失效）。
+                        // 与原版一样，仅在严格超过延迟后销毁。显示或淡出中的轮廓仍逐帧处理。
+                        oldest = Mathf.Min(oldest, marker.HighlightUntilTime);
                         hasActiveHighlight = true;
                     }
                 }
             }
             modeFActiveFortificationSnapshot.Clear();
 
+            modeFOldestFadedHighlight = hasActiveHighlight && !needsAnimation ? oldest : 0f;
             modeFHasActiveFortificationHighlight = hasActiveHighlight;
         }
 
@@ -566,6 +568,7 @@ namespace BossRush
 
                 modeFState.ActiveFortifications.Clear();
                 modeFHasActiveFortificationHighlight = false;
+                modeFOldestFadedHighlight = 0f;
                 ModBehaviour.DevLog("[ModeF] All fortifications have been cleaned up.");
             }
             catch { }

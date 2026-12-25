@@ -1,5 +1,35 @@
 # Mode E：划地为营
 
+## 2026-12-25 血条与雇佣报价（COMPAT）
+
+[血条名称](file://ModeE/ModeEIntegrityAndHelpers.cs)只对以 `</color>` 结尾的名字尝试剥离阵营后缀。按阵营缓存后缀，显示名变化时重建。[雇佣报价](file://ModeE/ModeELotteryAndHiring.cs)在贝壳变化时照常更新价格和可见性，余额不足、已雇佣或有人占用的报价跳过角色阵营与生命检查。确认交易时仍核对当前会话和角色状态。
+
+## 2026-12-25 集中死亡与原生掉落（COMPAT）
+
+[死亡结算](file://ModeE/ModeEBattle_ScalingAndRuntime.cs)逐名确认阵营死亡数、击杀成长、贝壳、挑衅烟雾弹和扫箱令。成长属性先查官方哈希索引，缺失时按名称兜底。[存活名册](file://Utilities/ModeEFEnemyRegistry.cs)确认列表和集合一致时按同一引用移除，保留其余角色的出场顺序。外部改写或只有同一实例编号的其他包装对象时，回到原有相等判断。
+
+[掉落入口](file://WavesArena/WavesArenaRuntimeModule_BossLootEvent.cs)保留官方箱和后山种子判定。正式版在两个独立模式下省去标准波次专用的名称读取与龙王判定，开发版保留日志所需的读取。尸体仍由游戏的 Health.DestroyOnDelay 清理，掉落箱的标记和清理单独处理。
+
+## 2026-12-25 开场和批量增援（COMPAT）
+
+[点位准备](file://Utilities/ModeEFSpawnPreparation.cs)用格子索引串起同一格里的所有已选点，包含不同楼层。仍用三维距离严格小于 10 米的条件排除近点。[开场队列](file://Utilities/ModeEFEnemySpawnRuntime.cs)按本次玩家位置预先计算每个任务的平方距离。同距离按原排序处理，所有待刷名额都计入预计数量。
+
+[挑衅烟雾弹和混沌引爆器](file://ModeE/ModeERespawnItems.cs)仍以 250 毫秒间隔派发已接受的点位。普通 Boss 使用[分帧配装](file://ModeD/ModeDEquipment.cs)，保留独立武器、配件、背包和随机状态。特殊掉落按原先的阵营、晋升和生命值条件处理。
+
+## 2026-12-25 血条绑定与地图标记（COMPAT）
+
+[血条登记](file://ModeE/ModeEUiAndHealthBars.cs)先核对目标、血条的双向映射及实例。重复登记同一对实例时直接返回，池化换绑、同编号不同实例和缺失映射仍照常处理。[自检](file://ModeE/ModeEIntegrityAndHelpers.cs)每项只读取一次 Health。共享的[烽烟圈](file://Utilities/BossMapBeacon/BossMapBeaconRuntimeModule.cs)核对已有标记时只检查相应角色的状态，留有空位时仍按原顺序重新找最近的敌对 Boss。
+
+## 2026-12-25 敌人登记、阵营成长和防卡地形检查（COMPAT）
+
+划地为营和血猎追击共用[存活名单](file://Utilities/ModeEFEnemyRegistry.cs)与[虚拟刷怪器](file://Utilities/ModeEFVirtualSpawnerRegistry.cs)。新角色登记前先核对集合与列表，确认从未登记就跳过移除扫描。外部改写存活名单后回退到原有的逐项清理。虚拟刷怪器在列表变动时重建索引，仍逐个调用官方登记接口。
+
+[掉落箱登记](file://Interactables/BossRushLootboxInteractables.cs)按箱子复用链表节点，停用或销毁时直接摘除。收集时从最后登记的箱子开始，检查场景、模式、会话和空箱条件，顺带剔除失效引用。
+
+[阵营成长](file://ModeE/ModeEBattle_ScalingAndRuntime.cs) 每 5 秒结算有死亡的阵营。已有的生命、枪械伤害和近战伤害加成只更新数值，按当前基础值 × 个人层数 × 5% 计算。原加成被摘掉或属性实例更换时重新绑定，层数归零时移除。血量仍按生命上限的增量补回。
+
+[敌人脱困检查](file://Utilities/EnemyRecoveryMonitor.cs)的[分帧调度](file://Utilities/EnemyRecoveryMonitor_ModeEF.cs)在划地为营和血猎追击中按每秒一轮运行。最后 0.25 秒分帧读取当轮角色的位置和碰撞体，已注销的角色跳过，中途补位的角色从下一轮开始检查。退出时丢弃未完成的名单。
+
 ## 2026-10-08 当前实现补记（COMPAT）
 
 普通 DEMO 竞技场加载不再调用整套 Mode E 启动预热；`WavesArena/BossRushEntryFlow.cs` 的 E/F 分支仍按需执行。修复发生在 `Integration/BossRushIntegration_StartAndScene.cs`，不改变 E/F 的入口或装备发放流程。此前对话记录的 1607.5 ms 是先前观察，本轮仅复核代码；可找到的最新 10-07 日志没有竞技场样本，不能据此宣称已测得提速。

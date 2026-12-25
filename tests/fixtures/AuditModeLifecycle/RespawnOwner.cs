@@ -6,7 +6,7 @@ namespace BossRush {
  public class EnemyPresetInfo {public string displayName="dragon";}
  public class EnemySpawnContext {}
  public class EnemySpawnCoreResult {public bool success; public string failureReason="controlled failure";}
- public class ModeEFSpawnProfiler {public ModeEFSpawnProfiler(string a,string b){}public void Mark(string s){}public void Complete(string s){}}
+ public class ModeEFSpawnProfiler {public static ModeEFSpawnProfiler Start(string a,string b){return new ModeEFSpawnProfiler();}public void Mark(string s){}public void Complete(string s){}}
  public class ModeFState {public int RuntimeSessionToken; public readonly System.Collections.Generic.List<object> ActiveBosses=new System.Collections.Generic.List<object>();}
  public class ModBehaviour {
   public TaskCompletionSource<EnemySpawnCoreResult> Pending;

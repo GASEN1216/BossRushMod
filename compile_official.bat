@@ -708,6 +708,7 @@ echo(Utilities\ModeEFEnemyRegistry.cs
 echo(Utilities\ModeEFEnemySpawnRuntime.cs
 echo(Utilities\ZombieSpawnSanitizer.cs
 echo(Utilities\EnemyRecoveryMonitor.cs
+echo(Utilities\EnemyRecoveryMonitor_ModeEF.cs
 echo(Utilities\EnemyRecoveryTransformSafety.cs
 echo(Utilities\EnemyRecoveryHostBridge.cs
 echo(Utilities\GameplayRuntimeHooks.cs
@@ -864,6 +865,12 @@ echo(ModeF\ModeFHostBridge.cs
 echo(ModeF\ModeFRuntimeHooks.cs
 echo(ModeF\ModeFEntry.cs
 echo(ModeF\ModeFPhases.cs
+echo(ModeF\ModeFPathRequests.cs
+echo(ModeF\ModeFPathFollow.cs
+echo(ModeF\ModeFProjectileBuffers.cs
+echo(ModeF\ModeFSoundBroadcast.cs
+echo(ModeF\ModeFSearch.cs
+echo(ModeF\ModeFBleedAnimation.cs
 echo(ModeF\ModeFBloodfire.cs
 echo(ModeF\ModeFBounty.cs
 echo(ModeG\ModeGEntry.cs

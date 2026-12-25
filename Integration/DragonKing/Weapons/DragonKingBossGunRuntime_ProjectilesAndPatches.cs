@@ -1055,8 +1055,8 @@ namespace BossRush
             private static void Prefix(ItemAgent_Gun __instance, out bool __state)
             {
                 __state = __instance != null &&
-                          IsDragonKingBossGun(__instance.Item) &&
-                          __instance.IsReloading();
+                          __instance.IsReloading() &&
+                          IsDragonKingBossGun(__instance.Item);
             }
 
             [HarmonyPostfix]

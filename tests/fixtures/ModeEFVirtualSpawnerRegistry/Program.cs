@@ -47,11 +47,23 @@ namespace BossRush
     public sealed class CharacterMainControl:Component { }
     public sealed class CharacterSpawnerRoot:Component
     {
+        // Count the registry's indexed reads without including assertions made through List<T>.
+        private sealed class CountedList:List<CharacterMainControl>,System.Collections.IList
+        {
+            internal int IndexedReads;
+            object System.Collections.IList.this[int index]
+            {
+                get { IndexedReads++; return this[index]; }
+                set { this[index]=(CharacterMainControl)value; }
+            }
+        }
         // Same shape as the official type: lower-case private field, public getter.
-        private readonly List<CharacterMainControl> createdCharacters=new List<CharacterMainControl>();
+        private readonly List<CharacterMainControl> createdCharacters=new CountedList();
         public List<CharacterMainControl> CreatedCharacters { get { return createdCharacters; } }
+        internal int IndexedReads { get { return ((CountedList)createdCharacters).IndexedReads; } }
+        internal int RegistrationCalls;
         public bool enabled=true;
-        public void AddCreatedCharacter(CharacterMainControl character) { createdCharacters.Add(character); }
+        public void AddCreatedCharacter(CharacterMainControl character) { RegistrationCalls++; createdCharacters.Add(character); }
     }
     internal static class ModBehaviour { internal static void DevLog(string text) { } }
     internal static class Program
@@ -79,6 +91,14 @@ namespace BossRush
             Check(first.CreatedCharacters.SequenceEqual(new[]{b}),"unregister removes the exact character from official list");
             registry.ClearRegisteredEnemies();
             Check(first.CreatedCharacters.SequenceEqual(new[]{b}),"early bookkeeping clear does not prematurely clear official list");
+            registry.RegisterModeEEnemyToSpawnerRoot(b);
+            Check(first.CreatedCharacters.SequenceEqual(new[]{b}),"registration after a bookkeeping clear checks the official list");
+            first.CreatedCharacters[0]=a;
+            registry.RegisterModeEEnemyToSpawnerRoot(a);
+            Check(first.CreatedCharacters.SequenceEqual(new[]{a}),"same-size external replacement cannot duplicate a new recruit");
+            first.CreatedCharacters[0]=null;
+            registry.RegisterModeEEnemyToSpawnerRoot(b);
+            Check(first.CreatedCharacters.SequenceEqual(new[]{b}),"same-size null replacement is cleaned before a fresh registration");
             other.RegisterModeEEnemyToSpawnerRoot(a); var second=Roots.Last();
             registry.CleanupModeEVirtualSpawnerRoot();
             Check(DestroyCounts.SequenceEqual(new[]{0}) && first==null && second!=null
@@ -92,6 +112,24 @@ namespace BossRush
             UnityEngine.Object.Destroy(Roots.Last().gameObject);
             registry.RegisterModeEEnemyToSpawnerRoot(a);
             Check(Roots.Count==4 && Roots.Last().CreatedCharacters.SequenceEqual(new[]{a}),"externally destroyed root is replaced on next registration");
+
+            var wave=new ModeEFVirtualSpawnerRegistry();
+            var recruits=Enumerable.Range(0,256).Select(i=>Character("recruit"+i)).ToArray();
+            foreach(var recruit in recruits)
+            {
+                // E and F both unregister stale state before tracking a fresh character.
+                wave.UnregisterModeEEnemyFromSpawnerRoot(recruit);
+                wave.RegisterModeEEnemyToSpawnerRoot(recruit);
+            }
+            var root=Roots.Last();
+            Check(root.RegistrationCalls==recruits.Length && root.CreatedCharacters.SequenceEqual(recruits),
+                  "a fresh wave registers each character through the official API in order");
+            Check(root.IndexedReads<=2*recruits.Length,
+                  "256 fresh spawns use a linear list-read budget, indexed reads="+root.IndexedReads);
+            UnityEngine.Object.Destroy(recruits[7].gameObject);
+            wave.UnregisterModeEEnemyFromSpawnerRoot(recruits[7]);
+            Check(root.CreatedCharacters.SequenceEqual(recruits.Where((c,i)=>i!=7)),
+                  "unregister removes the exact destroyed reference and preserves survivor order");
         }
     }
 }

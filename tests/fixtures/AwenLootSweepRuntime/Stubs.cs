@@ -89,8 +89,12 @@ namespace BossRush
         internal static bool IsMarkedLootbox(InteractableLootbox box, int scene=int.MinValue) { return box != null && box.Marked; }
         internal static int CollectMarkedLootboxes(List<InteractableLootbox> output, int scene)
         { Scans++; foreach (var box in Boxes) if (IsMarkedLootbox(box)) output.Add(box); return output.Count; }
-        internal static void StampLootboxMarker(InteractableLootbox box, BossRushTrackedLootboxMode mode, int token)
-        { box.Mode=mode; box.Session=token; }
+        internal static bool StampLootboxMarker(InteractableLootbox box, BossRushTrackedLootboxMode mode, int token, int scene)
+        {
+            if (token <= 0 || !IsMarkedLootbox(box,scene)) return false;
+            box.Mode=mode; box.Session=token;
+            return true;
+        }
     }
     internal static class AwenLootSweepTokenConfig
     {

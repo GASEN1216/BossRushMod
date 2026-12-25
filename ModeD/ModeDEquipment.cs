@@ -68,74 +68,119 @@ namespace BossRush
             return Mathf.Clamp01((clampedHealth - 100f) / 1000f);
         }
 
+        private static bool ShouldKeepOriginalMeleeSetup(CharacterMainControl enemy)
+        {
+            // 只在没有枪时检查近战槽。纯近战已确定保留，无需再遍历子节点查 PetAI。
+            bool hasGun = false;
+            try
+            {
+                Slot primary = enemy.PrimWeaponSlot();
+                hasGun = primary != null && primary.Content != null;
+            }
+            catch { }
 
+            if (!hasGun)
+            {
+                try
+                {
+                    Slot secondary = enemy.SecWeaponSlot();
+                    hasGun = secondary != null && secondary.Content != null;
+                }
+                catch { }
+            }
 
+            if (!hasGun)
+            {
+                try
+                {
+                    Slot melee = enemy.MeleeWeaponSlot();
+                    if (melee != null && melee.Content != null) return true;
+                }
+                catch { }
+            }
+
+            try { return enemy.GetComponentInChildren<PetAI>() != null; }
+            catch { return false; }
+        }
+
+        private sealed class SharedLootSelectionScratch
+        {
+            internal readonly HashSet<int> Ids = new HashSet<int>();
+            internal readonly Dictionary<int, List<int>> Buckets = CreateModeDQualityBuckets();
+        }
+
+        private SharedLootSelectionScratch availableSharedLootScratch;
 
         private bool TryCreateBossRushStyleInventoryLootItemForSharedModes(float enemyHealth, out Item item)
         {
             item = null;
             float bonusFactor = ComputeModeDStyleEnemyLootBonusFactorFromHealth(enemyHealth);
-
-            Dictionary<int, List<int>> qualityBuckets = new Dictionary<int, List<int>>();
-            if (ShouldUseLegacyModeDStyleEnemyLootQualityDistribution())
+            bool legacy = ShouldUseLegacyModeDStyleEnemyLootQualityDistribution();
+            int typeId;
+            if (legacy && WavesArenaRuntimeModule.LegacyBossLootCandidateCacheInitialized &&
+                WavesArenaRuntimeModule.LegacyBossLootCandidateIds != null &&
+                WavesArenaRuntimeModule.LegacyBossLootCandidateIds.Count > 0)
             {
-                List<int> candidateIds = new List<int>();
-                if (!lootCatalog.TryGetLegacyBossLootCandidates(candidateIds, qualityBuckets))
+                // 与 TryGetLegacyBossLootCandidates 的就绪条件一致。只在本次抽取中读桶，不跨步骤持有。
+                Dictionary<int, List<int>> qualityBuckets = WavesArenaRuntimeModule.LegacyBossLootCandidateIdsByQuality;
+                if (qualityBuckets == null)
                 {
-                    return false;
+                    qualityBuckets = new Dictionary<int, List<int>>();
+                    if (!lootCatalog.TryGetLegacyBossLootCandidates(new List<int>(), qualityBuckets))
+                    {
+                        return false;
+                    }
                 }
 
-                LegacyBossLootQualityDistribution distribution =
-                    LegacyBossLootProbabilityModel.BuildDistribution(bonusFactor);
-                int selectedQuality = PickBossRushStyleQualityByLegacyDistribution(distribution, qualityBuckets, 1, 8);
-                if (selectedQuality <= 0)
+                typeId = PickSharedInventoryLootTypeId(qualityBuckets, bonusFactor, legacy);
+            }
+            else
+            {
+                // 动态候选每次重查。临时借出容器，搜索期间发生嵌套配装时使用独立容器。
+                SharedLootSelectionScratch scratch = availableSharedLootScratch ?? new SharedLootSelectionScratch();
+                availableSharedLootScratch = null;
+                try
                 {
-                    return false;
-                }
+                    if (!lootCatalog.BuildGeneralBossLootCandidateIdSet(scratch.Ids))
+                    {
+                        return false;
+                    }
 
-                List<int> bucket;
-                if (!qualityBuckets.TryGetValue(selectedQuality, out bucket) || bucket == null || bucket.Count == 0)
+                    // 只添加不删除，游戏 Mono 的 HashSet 遍历顺序与原 AddRange 复制顺序相同。
+                    lootCatalog.BuildLegacyBossLootQualityBucketsFromIds(scratch.Ids, scratch.Buckets);
+                    typeId = PickSharedInventoryLootTypeId(scratch.Buckets, bonusFactor, legacy);
+                }
+                finally
                 {
-                    return false;
+                    scratch.Ids.Clear();
+                    ClearModeDQualityBuckets(scratch.Buckets);
+                    availableSharedLootScratch = scratch;
                 }
-
-                int typeId = PickBossRushStyleBucketItemId(bucket);
-                if (typeId <= 0)
-                {
-                    return false;
-                }
-
-                item = ItemAssetsCollection.InstantiateSync(typeId);
-                return item != null;
             }
 
-            HashSet<int> dynamicIds = lootCatalog.BuildGeneralBossLootCandidateIdSet();
-            if (dynamicIds.Count <= 0)
+            if (typeId <= 0)
             {
                 return false;
             }
 
-            lootCatalog.BuildLegacyBossLootQualityBucketsFromIds(dynamicIds, qualityBuckets);
-            int quality = PickBossRushStyleQualityByNonLegacyWeights(bonusFactor, qualityBuckets, 1, 8);
-            if (quality <= 0)
-            {
-                return false;
-            }
-
-            List<int> selectedBucket;
-            if (!qualityBuckets.TryGetValue(quality, out selectedBucket) || selectedBucket == null || selectedBucket.Count == 0)
-            {
-                return false;
-            }
-
-            int selectedTypeId = PickBossRushStyleBucketItemId(selectedBucket);
-            if (selectedTypeId <= 0)
-            {
-                return false;
-            }
-
-            item = ItemAssetsCollection.InstantiateSync(selectedTypeId);
+            item = ItemAssetsCollection.InstantiateSync(typeId);
             return item != null;
+        }
+
+        private int PickSharedInventoryLootTypeId(
+            Dictionary<int, List<int>> qualityBuckets, float bonusFactor, bool legacy)
+        {
+            int quality = legacy
+                ? PickBossRushStyleQualityByLegacyDistribution(
+                    LegacyBossLootProbabilityModel.BuildDistribution(bonusFactor), qualityBuckets, 1, 8)
+                : PickBossRushStyleQualityByNonLegacyWeights(bonusFactor, qualityBuckets, 1, 8);
+            List<int> bucket;
+            if (quality <= 0 || !qualityBuckets.TryGetValue(quality, out bucket) || bucket == null || bucket.Count == 0)
+            {
+                return 0;
+            }
+
+            return PickBossRushStyleBucketItemId(bucket);
         }
 
 
@@ -223,47 +268,7 @@ namespace BossRush
                 // 根据血量和波次计算品质等级（1-6）
                 int qualityLevel = CalculateQualityLevel(waveIndex, enemyHealth);
 
-                bool hasPrimaryOrSecondaryWeapon = false;
-                bool hasMeleeWeapon = false;
-
-                try
-                {
-                    Slot prim = enemy.PrimWeaponSlot();
-                    if (prim != null && prim.Content != null)
-                    {
-                        hasPrimaryOrSecondaryWeapon = true;
-                    }
-                }
-                catch {}
-
-                try
-                {
-                    Slot sec = enemy.SecWeaponSlot();
-                    if (sec != null && sec.Content != null)
-                    {
-                        hasPrimaryOrSecondaryWeapon = true;
-                    }
-                }
-                catch {}
-
-                try
-                {
-                    Slot meleeSlot = enemy.MeleeWeaponSlot();
-                    if (meleeSlot != null && meleeSlot.Content != null)
-                    {
-                        hasMeleeWeapon = true;
-                    }
-                }
-                catch {}
-
-                bool hasPetAI = false;
-                try
-                {
-                    hasPetAI = enemy.GetComponentInChildren<PetAI>() != null;
-                }
-                catch {}
-
-                bool keepOriginalMeleeSetup = (!hasPrimaryOrSecondaryWeapon && hasMeleeWeapon) || hasPetAI;
+                bool keepOriginalMeleeSetup = ShouldKeepOriginalMeleeSetup(enemy);
 
                 Item characterItem = enemy.CharacterItem;
                 if (characterItem == null) return;
@@ -427,47 +432,7 @@ namespace BossRush
                 }
 
                 int qualityLevel = CalculateQualityLevel(waveIndex, enemyHealth);
-                bool hasPrimaryOrSecondaryWeapon = false;
-                bool hasMeleeWeapon = false;
-
-                try
-                {
-                    Slot prim = enemy.PrimWeaponSlot();
-                    if (prim != null && prim.Content != null)
-                    {
-                        hasPrimaryOrSecondaryWeapon = true;
-                    }
-                }
-                catch {}
-
-                try
-                {
-                    Slot sec = enemy.SecWeaponSlot();
-                    if (sec != null && sec.Content != null)
-                    {
-                        hasPrimaryOrSecondaryWeapon = true;
-                    }
-                }
-                catch {}
-
-                try
-                {
-                    Slot meleeSlot = enemy.MeleeWeaponSlot();
-                    if (meleeSlot != null && meleeSlot.Content != null)
-                    {
-                        hasMeleeWeapon = true;
-                    }
-                }
-                catch {}
-
-                bool hasPetAI = false;
-                try
-                {
-                    hasPetAI = enemy.GetComponentInChildren<PetAI>() != null;
-                }
-                catch {}
-
-                bool keepOriginalMeleeSetup = (!hasPrimaryOrSecondaryWeapon && hasMeleeWeapon) || hasPetAI;
+                bool keepOriginalMeleeSetup = ShouldKeepOriginalMeleeSetup(enemy);
                 Inventory inventory = characterItem.Inventory;
                 bool hasInventory = inventory != null;
                 int minQ = Mathf.Max(1, qualityLevel - 1);
@@ -539,7 +504,26 @@ namespace BossRush
                 // Deferred materialization must consume the same RNG stream it would have
                 // consumed on the original spawn frame, otherwise unrelated systems can
                 // perturb equipment/drop results between yields.
-                return ExecuteSharedModeEnemyPlanStepWithCapturedRandomState(plan, () =>
+                if (!plan.hasCapturedRandomState)
+                {
+                    return MaterializeStep();
+                }
+
+                UnityEngine.Random.State previousState = UnityEngine.Random.state;
+                try
+                {
+                    UnityEngine.Random.state = plan.capturedRandomState;
+                    bool result = MaterializeStep();
+                    plan.capturedRandomState = UnityEngine.Random.state;
+                    return result;
+                }
+                finally
+                {
+                    UnityEngine.Random.state = previousState;
+                }
+
+                // 直接调用局部函数，避免在每个装备步骤创建捕获角色和计划的委托。
+                bool MaterializeStep()
                 {
                     switch (plan.phase)
                     {
@@ -692,40 +676,12 @@ namespace BossRush
                         default:
                             return true;
                     }
-                });
+                }
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[ModeD] [ERROR] MaterializeNextSharedModeEnemyEquipmentPlanStep 失败: " + e.Message);
                 return true;
-            }
-        }
-
-        private bool ExecuteSharedModeEnemyPlanStepWithCapturedRandomState(
-            SharedModeEnemyEquipmentMaterializationPlan plan,
-            Func<bool> action)
-        {
-            if (action == null)
-            {
-                return true;
-            }
-
-            if (plan == null || !plan.hasCapturedRandomState)
-            {
-                return action();
-            }
-
-            UnityEngine.Random.State previousState = UnityEngine.Random.state;
-            try
-            {
-                UnityEngine.Random.state = plan.capturedRandomState;
-                bool result = action();
-                plan.capturedRandomState = UnityEngine.Random.state;
-                return result;
-            }
-            finally
-            {
-                UnityEngine.Random.state = previousState;
             }
         }
 
