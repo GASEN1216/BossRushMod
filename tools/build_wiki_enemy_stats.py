@@ -317,8 +317,8 @@ def custom_bosses(presets):
                     "EnemyPreset_Animal_Ghost", hp, r, icon="boss_phantomwitch",
                     role=T("本 Mod 原创 Boss", "Original boss"),
                     element_override={"ghost": min(ghost, 1.0)},
-                    note=T("底模是官方幽灵：原版灵伤 ×%s，女巫改回 ×1" % fmt_factor(ghost),
-                           "built on the vanilla ghost, which takes ×%s Psionic; the witch is set back to ×1"
+                    note=T("官方幽灵吃 ×%s 灵伤，女巫只吃 ×1" % fmt_factor(ghost),
+                           "vanilla ghosts take ×%s Psionic; the witch only takes ×1"
                            % fmt_factor(ghost))))
 
     # 蚀日花冠 / 冠军之影：都按 Cname_Boss_Red → Cname_Ghost → Cname_Boss_Shot 的顺序找底模，
@@ -528,8 +528,7 @@ def tidegate(presets):
     hp = r.const("Tidegate/TidegateSandBoss.cs", "BossHealth")
     r.literal("Tidegate/TidegateSandBoss.cs", "EnemyPreset_Scav")
     out.append(make("tidegate-boss", "tidegate", "/maps/tidegate", names, presets, "EnemyPreset_Scav", hp, r,
-                    role=T("地图 Boss", "Map boss"), note=T("底模是官方拾荒者，只把血量定成 %g" % hp,
-                                                          "a vanilla scavenger body with health set to %g" % hp)))
+                    role=T("地图 Boss", "Map boss"), note=T("抗性和官方拾荒者一样", "same resistances as a vanilla scavenger")))
     return out
 
 
@@ -560,7 +559,7 @@ def last_shift(presets):
     r.literal("LastShiftYard/LastShiftEscortChief.cs", "EnemyPreset_Boss_Roadblock")
     out.append(make("lastshift-chief", "last-shift", "/maps/last-shift-yard", names, presets,
                     "EnemyPreset_Boss_Roadblock", hp, r, role=T("地图 Boss", "Map boss"),
-                    note=T("底模是官方「路障」", "built on the vanilla Roadblock boss")))
+                    note=T("抗性和官方「路障」一样", "same resistances as the vanilla Roadblock boss")))
     return out
 
 
@@ -579,13 +578,13 @@ def zombie(presets):
     entry = make("zombie", "zombie", "/game-modes/zombie-mode", ("丧尸（全部种类）", "Zombies (every type)"),
                  presets, variants[0], T("见上文倍率", "see the multipliers above"), r,
                  element_override=elements, status=common_status,
-                 note=T("普通、特殊、精英和五种 Boss 共用这一底模；毒伤倍率随游戏载入的丧尸变体在 %s 之间"
+                 note=T("普通、特殊、精英和五种 Boss 抗性都一样；毒伤倍率看这一只的变体，在 %s 之间"
                         % "–".join(fmt_factor(x) for x in elements["poison"]) if isinstance(elements["poison"], list) else
-                        "普通、特殊、精英和五种 Boss 共用这一底模",
-                        "normal, special, elite zombies and all five bosses share this body; poison varies %s with "
-                        "the zombie variant the game loads" % "–".join(fmt_factor(x) for x in elements["poison"])
+                        "普通、特殊、精英和五种 Boss 抗性都一样",
+                        "the same for normal, special and elite zombies and all five bosses; poison varies %s by "
+                        "zombie variant" % "–".join(fmt_factor(x) for x in elements["poison"])
                         if isinstance(elements["poison"], list) else
-                        "normal, special, elite zombies and all five bosses share this body"))
+                        "the same for normal, special and elite zombies and all five bosses"))
     entry["base"]["presets"] = variants
     return [entry]
 
@@ -630,37 +629,37 @@ def moonwatch(presets):
     # 6 名大头目 + 10 名小头目：均按 Bosses 数组里的真实生命与底模计算
     boss_rows = [
         ("captain", "卫队长 · 闸刀", "Captain Breaker", 1800, "EnemyPreset_Boss_PMCLeader",
-         T("六大头目之一（底模为官方 PMC 队长，仅重设生命）", "Major chief (built on vanilla PMC Leader with fixed HP)")),
+         T("大头目", "Major chief")),
         ("baitouweng", "白头翁", "Old Greyhead", 1400, "EnemyPreset_Scav",
-         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+         T("大头目", "Major chief")),
         ("lasso", "套索", "Lasso", 1400, "EnemyPreset_Scav",
-         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+         T("大头目", "Major chief")),
         ("zuodihu", "坐地虎", "Racketeer", 1400, "EnemyPreset_Scav",
-         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+         T("大头目", "Major chief")),
         ("jinlaba", "金喇叭", "Golden Horn", 1400, "EnemyPreset_Scav",
-         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+         T("大头目", "Major chief")),
         ("wangshu", "望舒", "Wangshu", 1600, "EnemyPreset_Scav",
-         T("六大头目之一（底模为官方拾荒者，重设生命）", "Major chief (built on vanilla Scavenger with fixed HP)")),
+         T("大头目", "Major chief")),
         ("tailer", "跟脚", "Tailer", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("blaster", "爆破手", "Blaster", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("sawyer", "锯工", "Sawyer", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("whistler", "哨子", "Whistler", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("roofcat", "飞猫", "Roof Cat", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("pawnbroker", "朝奉", "Pawnbroker", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("wirer", "布线师傅", "Wirer", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("busdriver", "大巴司机", "Coach Driver", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("towerscope", "塔哨", "Tower Scope", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
         ("signalman", "信号员", "Signalman", 700, "EnemyPreset_Scav",
-         T("小头目（底模为官方拾荒者）", "Minor chief (vanilla Scavenger body)")),
+         T("小头目", "Minor chief")),
     ]
     mult = const_value(SKY_BALANCE, "Multiplier")
     floor = const_value(SKY_BALANCE, "BossHealthFloor")
@@ -683,7 +682,7 @@ def moonwatch(presets):
     usec_hp = presets["EnemyPreset_USEC_HiddenWareHouse"]["combatStats"]["health"]
     out.append(make("moonwatch-taskforce", "moonwatch", "/maps/moonwatch-chiefs", ("行动队", "Task Force"),
                     presets, "EnemyPreset_USEC_HiddenWareHouse", usec_hp * mult, r_tf,
-                    note=T("底模为官方仓储 USEC，与守备队互为敌对", "vanilla Warehouse USEC body; fights Dam Guards and player")))
+                    note=T("和守备队也是敌人，碰上就打", "Fights the Dam Guards as well as you")))
 
     # 地盘头目：Turfs 表里每片一位（官方 Boss 原身份，或望月川原创「合龙班」档案），生命 ×%g、不足保底的抬到保底
     src = read_source(tuning)
@@ -759,10 +758,10 @@ def build():
                                "Health is the reference boss's vanilla value ×%g, raised to %g if lower."
                                % (mult, floor)),
         "sky-island-pool": T("生命已按岛上的 ×%g 算好。" % mult, "Health already includes the islands' ×%g." % mult),
-        "moonwatch": T("具名头目不足 %g 血的抬到 %g；守备与头目手下的底模和天空岛小兵一样从上面那张官方 Boss 表里按岗位抽，数值同样 ×%g。"
-                       % (floor, floor, mult),
-                       "Named chiefs below %g HP are raised to %g. Guards and henchmen draw their body from the same vanilla boss "
-                       "pool as the island patrols, with the same ×%g." % (floor, floor, mult)),
+        "moonwatch": T("有名字的头目至少 %g 血。守备和头目手下是随机的官方 Boss，和天空岛小兵抽的是同一批，数值同样 ×%g。"
+                       % (floor, mult),
+                       "Named chiefs have at least %g HP. Guards and henchmen are random vanilla bosses from the same pool as "
+                       "the island patrols, with the same ×%g." % (floor, mult)),
     }
     groups = []
     for gid, title in GROUPS:

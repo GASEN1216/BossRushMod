@@ -8,9 +8,9 @@
  * 现在只维护本文件：
  *   - config.mts        由 CATEGORIES 生成 nav 与 sidebar；
  *   - WikiHome.vue      由 CATEGORIES 生成首页门户宫格；
- *   - WikiCardGrid.vue  由 CATEGORIES 生成类目主页底部的条目宫格；
+ *   - WikiCardGrid.vue  由 CATEGORIES 生成类目主页的条目宫格；
  *   - WikiNavbox.vue    由 CATEGORIES 生成页尾的同类导航；
- *   - WikiBreadcrumb    由 CATEGORIES 反查当前页所属类目。
+ *   - WikiContentSub    由 CATEGORIES 反查当前页所属类目。
  *
  * 与 WikiContent/catalog.tsv 的关系：
  *   catalog.tsv 是**游戏内 Wiki 书**的目录，同时决定 sync-content.mjs 生成哪些页面。
@@ -39,6 +39,17 @@ export interface WikiEntry {
   /** 卡片右上角的小徽标：武器类型、难度星级等 */
   tagZh?: string
   tagEn?: string
+  /** 实机截图：image-manifest.json 里 covers 组的 key。有它的条目在宫格里出大图卡片 */
+  cover?: string
+  /** 归到所属类目 groups 里的哪一组；不写就按速查框眉标的第一段认 */
+  group?: string
+}
+
+/** 类目内的分组：类目主页的宫格、页尾导航和对比表共用一份，顺序就是展示顺序。 */
+export interface WikiGroup {
+  id: string
+  zh: string
+  en: string
 }
 
 export interface WikiCategory {
@@ -50,6 +61,9 @@ export interface WikiCategory {
   icon: string
   blurbZh: string
   blurbEn: string
+  groups?: WikiGroup[]
+  /** 主页底部出速查对比表，每组一张。没有同类数据可比、或页面里已有更细的表，就不写 */
+  compare?: boolean
   entries: WikiEntry[]
 }
 
@@ -196,6 +210,11 @@ export const CATEGORIES: WikiCategory[] = [
     icon: 'cat-bosses',
     blurbZh: '原创 Boss 与独立挑战，各有技能与专属掉落',
     blurbEn: 'Original bosses and standalone challenges with unique drops',
+    groups: [
+      { id: 'arena', zh: '竞技场与常规地图', en: 'Arena and regular maps' },
+      { id: 'solo', zh: '独立挑战', en: 'Standalone challenge' },
+      { id: 'surge', zh: '岚潮外溢之后', en: 'After the Storm Surge' },
+    ],
     entries: [
       {
         path: '/bosses/',
@@ -210,6 +229,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '龙裔遗族',
         en: 'Dragon Descendant',
         icon: 'dragondescendant',
+        group: 'arena',
         blurbZh: '入门级自定义 Boss，半血假死狂暴',
         blurbEn: 'Entry-tier boss — fakes death at half HP, then rages',
         tagZh: '500 血',
@@ -220,8 +240,9 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '焚天龙皇',
         en: 'Skyburner Dragon Lord',
         icon: 'boss_dragonking',
-        blurbZh: '最终 Boss，7 技能双阶段，毕业装来源',
-        blurbEn: 'Final boss — 7 skills, two phases, endgame drops',
+        group: 'arena',
+        blurbZh: '最终 Boss，8 种技能、双阶段，毕业装来源',
+        blurbEn: 'Final boss — 8 skills, two phases, endgame drops',
         tagZh: '800 血',
         tagEn: '800 HP',
       },
@@ -230,6 +251,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '幽灵女巫',
         en: 'Phantom Witch',
         icon: 'boss_phantomwitch',
+        group: 'arena',
         blurbZh: '隐身闪现 + 诅咒领域 + 召唤亡灵',
         blurbEn: 'Blinks, curses the ground, raises the dead',
         tagZh: '1000 血',
@@ -239,7 +261,8 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/bosses/eclipse-bloom',
         zh: '蚀日花冠',
         en: 'Eclipse Bloom',
-        icon: 'cat-bosses',
+        icon: 'bossrush_eclipsebloom_name',
+        group: 'solo',
         blurbZh: '杰夫引导前往 37 号实验区（兼容 Boss 池亦出），击碎四瓣破防',
         blurbEn: 'Jeff leads you to Experimental Area 37 (also in Boss pool); break four petals',
         tagZh: '独立挑战',
@@ -249,7 +272,8 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/bosses/storm-envoys',
         zh: '三只岚使',
         en: 'The Three Storm Envoys',
-        icon: 'it-anchor-chain-cannon',
+        icon: 'sc-envoy-anchor',
+        group: 'surge',
         blurbZh: '沉锚、脱轨、长帆，各带一把兵器和一件信物',
         blurbEn: 'Sunken Anchor, Derailed and Longsail, each with a weapon and a keepsake',
         tagZh: '岚潮',
@@ -259,9 +283,10 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/bosses/stormlord',
         zh: '岚君',
         en: 'The Stormlord',
-        icon: 'it-storm-bell',
-        blurbZh: '望月川上空的风暴龙，14 招',
-        blurbEn: 'A storm dragon over Moonwatch Vale with 14 moves',
+        icon: 'sc-stormlord',
+        group: 'surge',
+        blurbZh: '望月川上空的风暴龙，16 招',
+        blurbEn: 'A storm dragon over Moonwatch Vale with 16 moves',
         tagZh: '岚潮',
         tagEn: 'Storm Surge',
       },
@@ -273,8 +298,17 @@ export const CATEGORIES: WikiCategory[] = [
     zh: '装备',
     en: 'Equipment',
     icon: 'cat-equipment',
-    blurbZh: '26 篇指南，共 44 件原创武器、图腾与防具',
-    blurbEn: '26 guides covering 44 original weapons, totems, and armor pieces',
+    blurbZh: '52 件原创武器、图腾、头甲与配件',
+    blurbEn: '52 original weapons, totems, armor pieces and attachments',
+    groups: [
+      { id: 'melee', zh: '近战武器', en: 'Melee weapons' },
+      { id: 'gun', zh: '枪械', en: 'Guns' },
+      { id: 'set', zh: '套装', en: 'Armor sets' },
+      { id: 'totem', zh: '图腾', en: 'Totems' },
+      { id: 'mod', zh: '配件', en: 'Attachments' },
+      { id: 'island', zh: '天空岛', en: 'Sky Islands' },
+    ],
+    compare: true,
     entries: [
       {
         path: '/equipment/',
@@ -287,7 +321,7 @@ export const CATEGORIES: WikiCategory[] = [
       {
         path: '/equipment/phantom-scythe',
         zh: '噬魂挽歌',
-        en: 'Soulreaper Requiem',
+        en: "Soulreaper's Requiem",
         icon: 'eq-phantom-scythe',
         blurbZh: '幽灵大镰，普攻叠诅咒减速',
         blurbEn: 'Spectral scythe that stacks slowing curses',
@@ -378,6 +412,7 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/equipment/silence-bell',
         zh: '止语钟罩',
         en: 'Hushbell Ward',
+        icon: 'it-silence-bell',
         blurbZh: '先替你挨打的铜钟护罩，静下来就自己回满',
         blurbEn: 'A bronze ward that takes hits first and refills when things go quiet',
         tagZh: '图腾',
@@ -448,6 +483,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '岚使的兵器与望月',
         en: 'Envoy Arms & Moonwatcher',
         icon: 'it-moonwatcher',
+        group: 'gun',
         blurbZh: '锚链炮、道钉连弩、帆刃和望月，各会一招',
         blurbEn: 'A chain, a railway, a sail and an eye',
         tagZh: '武器',
@@ -654,6 +690,7 @@ export const CATEGORIES: WikiCategory[] = [
     icon: 'cat-npcs',
     blurbZh: '三位基地伙伴与外域永久居民：打铁、治病、搬家与羁绊',
     blurbEn: 'Three base companions plus island and raid residents',
+    groups: [{ id: 'npc', zh: 'NPC', en: 'NPCs' }],
     entries: [
       {
         path: '/npcs/',
@@ -698,6 +735,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '好感度与婚姻',
         en: 'Affinity & Marriage',
         icon: 'sys-marriage',
+        group: 'npc',
         blurbZh: '10 级好感、送礼、约会与结婚',
         blurbEn: 'Ten affinity tiers, gifts, dates, and weddings',
       },
@@ -711,6 +749,10 @@ export const CATEGORIES: WikiCategory[] = [
     icon: 'cat-maps',
     blurbZh: '9 张竞技场地图、天空岛探索旅程、潮闸镇、末班编组站与望月川',
     blurbEn: 'Nine arena maps, a journey through the Sky Islands, Tidegate, Last Shift Yard and Moonwatch Vale',
+    groups: [
+      { id: 'raid', zh: '独立出击地图', en: 'Standalone raid maps' },
+      { id: 'vale', zh: '望月川分篇', en: 'Moonwatch Vale in detail' },
+    ],
     entries: [
       {
         path: '/maps/',
@@ -724,7 +766,9 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/maps/sky-island',
         zh: '天空岛 · 晴岚群岛',
         en: 'Sky Islands · Qinglan',
-        icon: 'cat-maps',
+        icon: 'it-homecoming-badge',
+        group: 'raid',
+        cover: 'cover-sky-island',
         blurbZh: '修复航标、寻找旧信，让归航钟再次响起',
         blurbEn: 'Restore the beacons, find the old letter and ring the homecoming bell',
       },
@@ -732,7 +776,9 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/maps/tidegate',
         zh: '潮闸镇',
         en: 'Tidegate',
-        icon: 'cat-maps',
+        icon: 'sc-tidegate-watch',
+        group: 'raid',
+        cover: 'cover-tidegate',
         blurbZh: '跟着潮水搜刮，开闸取回沉没金库里的怀表',
         blurbEn: 'Loot with the tide, lift the gate and recover the watch from the sunken vault',
       },
@@ -740,7 +786,9 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/maps/last-shift-yard',
         zh: '末班编组站',
         en: 'Last Shift Yard',
-        icon: 'cat-maps',
+        icon: 'sc-lastshift-stub',
+        group: 'raid',
+        cover: 'cover-last-shift-yard',
         blurbZh: '从仓库区剪票上车，扳道岔挑战场，替余响找回没人来领的末班票',
         blurbEn: 'Board from the warehouse, pick your battlefield with the switch, and find the ticket nobody came for',
       },
@@ -748,7 +796,9 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/maps/moonwatch',
         zh: '望月川',
         en: 'Moonwatch Vale',
-        icon: 'cat-maps',
+        icon: 'sc-mw-col-moon-shard',
+        group: 'raid',
+        cover: 'cover-moonwatch',
         blurbZh: '坐班车进山谷、过河路线、十处撤离、值班簿、18 件收藏品与 9 项成就',
         blurbEn: 'Ride the commuter bus into the valley: river crossings, ten exits, the duty log, 18 collectibles and 9 achievements',
       },
@@ -756,7 +806,8 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/maps/moonwatch-dam',
         zh: '望月川 · 坝区',
         en: 'Moonwatch Vale · The Dam',
-        icon: 'cat-maps',
+        icon: 'sc-mw-col-model-dam',
+        group: 'vale',
         blurbZh: '中控楼、开关站、坝顶与七号片场、泄洪、合围，以及主厂房等三处内部区域',
         blurbEn: 'Central Control, switchyard, Dam Crest, film set, floods, lockdown and three interior dam zones',
       },
@@ -764,17 +815,19 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/maps/moonwatch-valley',
         zh: '望月川 · 河谷五区',
         en: 'Moonwatch Vale · Valley Districts',
-        icon: 'cat-maps',
-        blurbZh: '水泥厂、林场、老街、坝史馆、测月站、四处地下通道与 17 条居民委托',
-        blurbEn: 'Five districts, four underground passages, twelve residents, in-run stalls and 17 errands',
+        icon: 'sc-mw-bamboo-basket',
+        group: 'vale',
+        blurbZh: '水泥厂、林场、老街、坝史馆、测月站、四处地下通道与 20 条居民委托',
+        blurbEn: 'Five districts, four underground passages, twelve residents, in-run stalls and 20 errands',
       },
       {
         path: '/maps/moonwatch-chiefs',
         zh: '望月川 · 头目与装备',
         en: 'Moonwatch Vale · Chiefs & Gear',
-        icon: 'cat-maps',
-        blurbZh: '6 名大头目、10 名小头目、全图敌人抗性表、8 件工具胶片与 9 件专属装备',
-        blurbEn: 'Six major chiefs, ten minor chiefs, enemy resistance tables, 8 key/film items and 9 signature gear pieces',
+        icon: 'bossrush_moonwatch_captain',
+        group: 'vale',
+        blurbZh: '6 名大头目、10 名小头目、30 名地盘头目、全图敌人抗性表、8 件工具胶片与 12 件专属装备',
+        blurbEn: 'Six major chiefs, ten minor chiefs, 30 turf chiefs, enemy resistance tables, 8 key/film items and 12 signature gear pieces',
       },
     ],
   },
@@ -786,6 +839,14 @@ export const CATEGORIES: WikiCategory[] = [
     icon: 'cat-systems',
     blurbZh: '掉落、重铸、图鉴、征程、后山……',
     blurbEn: 'Loot, reforging, codex, campaign, backyard, and more',
+    groups: [
+      { id: 'loot', zh: '打完一局，东西从哪来', en: 'Where the loot comes from' },
+      { id: 'gear', zh: '把装备改成你要的样子', en: 'Reshaping your gear' },
+      { id: 'base', zh: '基地里能造、能养的东西', en: 'Things to build and raise at base' },
+      { id: 'wild', zh: '出击路上的野外', en: 'Out in the wild' },
+      { id: 'story', zh: '剧情与关系', en: 'Story and relationships' },
+      { id: 'tuning', zh: '调教这个 Mod', en: 'Tuning the mod' },
+    ],
     entries: [
       {
         // 类目主页来自 wiki-site/hubs/systems.{zh,en}.md（sync 复制），不来自 WikiContent
@@ -801,22 +862,25 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '掉落与奖励',
         en: 'Loot & Rewards',
         icon: 'sys-loot',
-        blurbZh: '各模式的战利品规则一览',
-        blurbEn: 'How loot works in every mode',
+        group: 'loot',
+        blurbZh: '先看这页：各模式的战利品箱、现金池与严格奖励',
+        blurbEn: 'Read first: crates, cash pools and strict rewards, mode by mode',
       },
       {
         path: '/systems/death-wraith',
         zh: '死亡亡魂',
         en: 'Death Wraith',
         icon: 'sys-wraith',
-        blurbZh: '把一次死亡变成一场回头补课',
-        blurbEn: 'Turns one death into a rematch you must win',
+        group: 'loot',
+        blurbZh: '死过的地方冒出穿你那身装备的亡魂，打赢才算清账',
+        blurbEn: 'A wraith in your old gear waits where you died; beat it to settle the score',
       },
       {
         path: '/systems/starwish-fountain',
         zh: '星愿许愿台',
         en: 'StarWish Fountain',
         icon: 'sys-fountain',
+        group: 'base',
         blurbZh: '基地可建造的许愿互动建筑',
         blurbEn: 'A buildable wishing fountain for your base',
       },
@@ -825,14 +889,16 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '重铸系统',
         en: 'Reforge System',
         icon: 'sys-reforge',
-        blurbZh: '重铸装备数值，冷淬液锁词条',
-        blurbEn: 'Reroll stats, lock affixes with quench fluid',
+        group: 'gear',
+        blurbZh: '找叮当重掷数值，冷淬液锁住想留的属性',
+        blurbEn: "Reroll numbers at Dingdang's; lock stats with quench fluid",
       },
       {
         path: '/systems/affix-forge',
         zh: '词缀锻造',
         en: 'Affix Forging',
         icon: 'forge-stone',
+        group: 'gear',
         blurbZh: '重铸改数值，词缀锻造改行为',
         blurbEn: 'Reforging changes numbers; forging changes behaviour',
       },
@@ -841,15 +907,17 @@ export const CATEGORIES: WikiCategory[] = [
         zh: 'Boss 筛选器',
         en: 'Boss Filter',
         icon: 'sys-filter',
-        blurbZh: 'Ctrl+F10 禁用 Boss、调出场权重',
-        blurbEn: 'Ctrl+F10 to ban bosses or tune their weights',
+        group: 'tuning',
+        blurbZh: 'Ctrl+F10 禁用 Boss，或调无间炼狱出场权重',
+        blurbEn: 'Ctrl+F10 to ban a boss or tune its Infinite Hell weight',
       },
       {
         path: '/systems/mutators',
         zh: '变异词条系统',
         en: 'Mutator System',
         icon: 'sys-mutator',
-        blurbZh: '28 条词条池，每局随机改写规则',
+        group: 'loot',
+        blurbZh: '开局随机抽、改写本局规则的 28 条词条池',
         blurbEn: '28 mutators that rewrite the rules each run',
       },
       {
@@ -857,7 +925,8 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '遗种巢',
         en: 'PetNest',
         icon: 'sys-petnest',
-        blurbZh: '打 Boss 捡崽、基地养崽、崽陪你打',
+        group: 'base',
+        blurbZh: '打 Boss 捡蛋、回基地孵崽、带崽上阵',
         blurbEn: 'Collect hatchlings, raise them, take them to war',
       },
       {
@@ -865,6 +934,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '鸭科夫日报',
         en: 'The Duckov Daily',
         icon: 'sys-daily',
+        group: 'base',
         blurbZh: '每个游戏日一期，报道你昨天干了啥',
         blurbEn: 'A daily paper about everything you did yesterday',
       },
@@ -873,6 +943,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '鸭皇图鉴',
         en: 'Duckov Codex',
         icon: 'codex-book',
+        group: 'base',
         blurbZh: '会自己记账的 Boss 收集册',
         blurbEn: 'A boss collection book that tracks itself',
       },
@@ -881,6 +952,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '局内随机事件',
         en: 'Random Events',
         icon: 'sys-events',
+        group: 'loot',
         blurbZh: '鸭生无常：补给空投、血月、天降怪',
         blurbEn: 'Supply drops, blood moons, and worse surprises',
       },
@@ -888,7 +960,8 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/systems/field-adventures',
         zh: '野外趣事',
         en: 'Field Adventures',
-        icon: 'sys-events',
+        icon: 'sc-awen-token',
+        group: 'wild',
         blurbZh: '贪吃宝箱怪、怪件快递与叮当的危险试用品',
         blurbEn: 'Hungry mimics, odd parcels, and Dingdang’s dangerous prototypes',
       },
@@ -896,31 +969,35 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/systems/collectibles',
         zh: '收集品与收藏册',
         en: 'Collectibles & Album',
-        icon: 'sys-loot',
-        blurbZh: '箱底翻出的老物件：登记、凑套、送人',
-        blurbEn: 'Old odds and ends from crates: log them, complete sets, give them away',
+        icon: 'sc-collect-book',
+        group: 'base',
+        blurbZh: '箱底 100 件老物件：登记、凑套换奖金与小加成、送给喜欢的人',
+        blurbEn: '100 odds and ends from crates: log them, complete sets for cash and small bonuses, or gift them',
       },
       {
         path: '/systems/bestiary',
         zh: '鸭科夫百兽志',
         en: 'Duckov Bestiary',
-        icon: 'sys-events',
-        blurbZh: '野外的成群家族、巢穴主与小动物，攒材料做本地装备',
-        blurbEn: 'Wild packs, lair lords and critters; gather materials for regional gear',
+        icon: 'it-bestiary-banner',
+        group: 'wild',
+        blurbZh: '野外的成群家族、巢穴主与小动物：攒本地材料做装备，打够数领旗',
+        blurbEn: 'Wild packs, lair lords and critters: gather local materials for gear, earn banners with enough kills',
       },
       {
         path: '/systems/storm-surge',
         zh: '岚潮外溢',
         en: 'Storm Surge',
-        icon: 'sys-mutator',
-        blurbZh: '打倒口口口口之后，风暴漫出风暴区',
-        blurbEn: 'Beat Koko Koko and the storm spills out of the Storm Zone',
+        icon: 'it-storm-crystal',
+        group: 'wild',
+        blurbZh: '打倒口口口口之后，每张图的几处兽窝变成岚眼，怪更强，也出岚晶',
+        blurbEn: 'Beat Koko Koko and a few dens on every map become Storm Eyes: tougher creatures, and Storm Crystals',
       },
       {
         path: '/systems/bestiary-events',
         zh: '赤月夜、兽潮与斥候',
         en: 'Red Moon, Beast Tides & Scouts',
-        icon: 'sys-events',
+        icon: 'evt-bloodmoon',
+        group: 'wild',
         blurbZh: '红月、成批涌来的兽群和跑掉会叫人的无人机',
         blurbEn: 'A red moon, waves of beasts, and a drone that calls for help',
       },
@@ -928,7 +1005,8 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/systems/bestiary-consumables',
         zh: '百兽志消耗品',
         en: 'Bestiary Consumables',
-        icon: 'sys-loot',
+        icon: 'it-bestiary-lure',
+        group: 'wild',
         blurbZh: '十四种一件一用的小东西：饵、烛、膏、桩',
         blurbEn: 'Fourteen single-purpose tools: baits, candles, salves and stakes',
       },
@@ -937,22 +1015,25 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '鸭王征程',
         en: 'Duck King Campaign',
         icon: 'sys-campaign',
-        blurbZh: '六章剧情契约，串联现有全部模式',
-        blurbEn: 'Six story contracts that string every mode together',
+        group: 'story',
+        blurbZh: '六章剧情契约，串起指定模式与基地养成',
+        blurbEn: 'Six story contracts linking modes and base progression',
       },
       {
         path: '/systems/arena-backyard',
         zh: '竞技场后山',
         en: 'Arena Backyard',
         icon: 'sys-backyard',
-        blurbZh: '种地、摆战利品、换战歌',
-        blurbEn: 'Farm, display trophies, pick your battle anthem',
+        group: 'base',
+        blurbZh: '种地、摆战利品、换战歌，随鸭王征程前三章解锁',
+        blurbEn: 'Farm, display trophies, pick your battle anthem; unlocked through the campaign',
       },
       {
         path: '/systems/affinity-marriage',
         zh: '好感度与婚姻',
         en: 'Affinity & Marriage',
         icon: 'sys-marriage',
+        group: 'story',
         blurbZh: '10 级好感、送礼、约会与结婚',
         blurbEn: 'Ten affinity tiers, gifts, dates, and weddings',
       },
@@ -960,7 +1041,8 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/systems/raid-tiers',
         zh: '每图险境档位',
         en: 'Map Raid Tiers',
-        icon: 'sys-loot',
+        icon: 'evt-intrusion',
+        group: 'tuning',
         blurbZh: '7 张官方图与 4 张自研图的 0–12 档累进律令与更高掉率',
         blurbEn: 'Tier 0–12 cumulative challenges and bonus loot across all 11 raid maps',
       },
@@ -969,6 +1051,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '配置选项',
         en: 'Configuration',
         icon: 'sys-config',
+        group: 'tuning',
         blurbZh: '全部可调参数，改完马上生效',
         blurbEn: 'Every tunable setting; changes apply right away',
       },
@@ -980,16 +1063,16 @@ export const CATEGORIES: WikiCategory[] = [
     zh: '成就',
     en: 'Achievements',
     icon: 'cat-achievements',
-    blurbZh: '46 个成就、9 个分类、现金奖励',
-    blurbEn: '46 achievements across 9 categories, all paying cash',
+    blurbZh: '55 个成就、9 个分类、现金奖励',
+    blurbEn: '55 achievements across 9 categories, all paying cash',
     entries: [
       {
         path: '/achievements/',
         zh: '成就大全',
         en: 'Achievement List',
         icon: 'cat-achievements',
-        blurbZh: '全部 46 个成就与奖金难度表',
-        blurbEn: 'All 46 achievements with payouts and difficulty',
+        blurbZh: '全部 55 个成就与奖金难度表',
+        blurbEn: 'All 55 achievements with payouts and difficulty',
       },
     ],
   },
@@ -1001,6 +1084,11 @@ export const CATEGORIES: WikiCategory[] = [
     icon: 'cat-guides',
     blurbZh: '从新手路线到地狱模式打法',
     blurbEn: 'From the beginner route to hell-tier tactics',
+    groups: [
+      { id: 'start', zh: '刚装上 Mod', en: 'Just installed the mod' },
+      { id: 'boss', zh: '某个 Boss 打不过', en: 'A boss keeps killing you' },
+      { id: 'mode', zh: '某个模式过不去', en: 'A mode keeps beating you' },
+    ],
     entries: [
       {
         // 类目主页来自 wiki-site/hubs/guides.{zh,en}.md（sync 复制），不来自 WikiContent
@@ -1015,23 +1103,26 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/guides/beginner-route',
         zh: '新手推荐路线',
         en: 'Beginner Route',
-        icon: 'cat-guides',
-        blurbZh: '第一张船票到第一件毕业装',
-        blurbEn: 'From your first ticket to your first endgame piece',
+        icon: 'sc-bossrush-ticket',
+        group: 'start',
+        blurbZh: '第一张船票到第一件毕业装，先读这篇',
+        blurbEn: 'First ticket to first endgame piece. Read this first',
       },
       {
         path: '/guides/boss-fights',
         zh: 'Boss 战攻略',
         en: 'Boss Fights',
-        icon: 'cat-bosses',
-        blurbZh: '两位龙系 Boss 的逐阶段打法（幽灵女巫与蚀日花冠见 Boss 页）',
-        blurbEn: 'Phase-by-phase tactics for the two dragon bosses (see Boss pages for Witch & Bloom)',
+        icon: 'boss_dragonking',
+        group: 'boss',
+        blurbZh: '龙裔遗族与焚天龙皇的逐阶段打法与配装',
+        blurbEn: 'Phase-by-phase tactics and gear for Dragon Descendant and Skyburner Dragon Lord',
       },
       {
         path: '/guides/hell-and-mode-d',
         zh: '无间炼狱与白手起家',
         en: 'Infinite Hell & From Scratch',
         icon: 'mode-hell',
+        group: 'mode',
         blurbZh: '两种无限模式的续航思路',
         blurbEn: 'Staying alive in the two endless modes',
       },
@@ -1040,7 +1131,8 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '划地为营攻略',
         en: 'Faction War Guide',
         icon: 'mode-faction',
-        blurbZh: '阵营选择、工事布置与混战节奏',
+        group: 'mode',
+        blurbZh: '阵营选择、贝壳经济、工事与雇佣',
         blurbEn: 'Picking a side, building works, pacing the brawl',
       },
       {
@@ -1048,6 +1140,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '血猎追击攻略',
         en: 'Blood Hunt Guide',
         icon: 'mode-bloodhunt',
+        group: 'mode',
         blurbZh: '四阶段失血曲线与续命节奏',
         blurbEn: 'The four bleed phases and how to outrun them',
       },
@@ -1056,6 +1149,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '宿命回响攻略',
         en: 'Fate Echo Guide',
         icon: 'mode-fate',
+        group: 'mode',
         blurbZh: '被反制之后怎么换打法',
         blurbEn: 'How to switch builds once it starts countering you',
       },
@@ -1082,6 +1176,7 @@ export const CATEGORIES: WikiCategory[] = [
         path: '/easter-eggs/crownworm',
         zh: '冠菌蚓与冠军之影',
         en: 'The Crownworm and the Champion',
+        icon: 'it-crowncap-worm',
         blurbZh: '农场镇夜里的菌冠和水边的来客',
         blurbEn: 'A mushroom by the bank and a visitor from the water',
       },
@@ -1097,6 +1192,7 @@ export const CATEGORIES: WikiCategory[] = [
     icon: 'sys-fountain',
     blurbZh: '献给捐赠者的物品',
     blurbEn: 'Items dedicated to donors',
+    groups: [{ id: 'donor', zh: '捐赠物品', en: 'Donor items' }],
     entries: [
       {
         path: '/donor-items',
@@ -1111,6 +1207,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '祝融喷火器',
         en: 'Zhurong Flamethrower',
         icon: 'it-zhurong-flamethrower',
+        group: 'donor',
         blurbZh: '献给「卢敖」',
         blurbEn: 'Dedicated to 「卢敖」',
         tagZh: '枪械',
@@ -1121,6 +1218,7 @@ export const CATEGORIES: WikiCategory[] = [
         zh: '沙鹰刺客模组',
         en: 'Desert Eagle Assassin Module',
         icon: 'it-deagle-spin-module',
+        group: 'donor',
         blurbZh: '献给「卢敖」',
         blurbEn: 'Dedicated to 「卢敖」',
         tagZh: '配件',
@@ -1218,7 +1316,7 @@ export function locateAll(canonical: string): Located[] {
   return hits
 }
 
-/** 该路径是否是某个类目的主页（决定要不要在页尾铺条目宫格）。 */
+/** 该路径是否是某个类目的主页。 */
 export function categoryOfHub(canonical: string): WikiCategory | null {
   for (const category of CATEGORIES) {
     if (samePath(category.path, canonical)) return category

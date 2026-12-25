@@ -10,6 +10,16 @@ import { getRoute, readCatalog } from '../../scripts/entry-map.mjs'
 import { SEARCH } from './search.mts'
 import { decoratePage, headFor, siteUrl } from './seo.mts'
 import { writeChangelogFeed } from './feed.mts'
+import { TOC_MIN } from './theme/composables/useToc.ts'
+import {
+  cjkEmphasis,
+  figureShapePlugin,
+  findFigures,
+  imageSize,
+  isDiagram,
+  numberedList,
+  tableColumns,
+} from './figures.mts'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -553,126 +563,200 @@ export function enemyStatsSlotPlugin(md: any) {
     // 倒序插：后面的位置先插，前面的下标不受影响；同一位置按登记顺序排
     inserts.sort((a, b) => b.at - a.at || b.order - a.order)
     for (const ins of inserts) {
-      const slot = new state.Token('html_block', '', 0)
-      slot.content = ins.html
-      slot.block = true
-      tokens.splice(ins.at, 0, slot)
+      insertHtml(state, ins.at, ins.html)
+      // 游戏内百科放不下这张表，原文写的是「见在线百科」；网页上表就在这里，那句收掉
+      if (tokens[ins.at - 3]?.type === 'paragraph_open' && /在线百科|online wiki/.test(tokens[ins.at - 2].content)) {
+        tokens.splice(ins.at - 3, 3)
+      }
     }
   })
 }
 
-// ── 速查框注入到 h1 之后 ────────────────────────────────────
+// ── 标题之后的插槽 ──────────────────────────────────────────
 /**
- * 速查框（WikiInfobox）从前挂在默认主题的 `doc-before` 插槽上。那个插槽落在
- * `.content-container` 里、`main > .vp-doc` **之前**，于是 DOM 顺序是
- * 「速查框 → h1」：宽屏上框右浮，h1 却在更深一层、仍是整宽块，它那条 2px 底线
- * 就整幅画过框身（实测 1500 视口下正好穿过第一行数据）；窄屏上更直白——
- * 读者先看到一张大卡片，才看到标题。
+ * h1 之后依次是：位置提示 → 速查框 → 目录 → 导语。
  *
- * 正确的位置是**标题之后、正文之前**，和泰拉瑞亚 / 维基百科一样。
- * 但正文来自 sync 产物，一个字节都不能改（`ZombieModeMutantWikiGuard` 逐字节比对），
- * 所以和 entityLinkPlugin 同一套办法：在**渲染层**往 token 流里插一个 `html_block`，
- * 内容是 `<WikiInfobox path="..." />`。它随后由 VitePress 的 markdown→Vue 编译原样带进模板，
- * 解析成全局注册的组件（`docs/index.md` 里的 `<WikiHome />` 走的就是这条路）。
+ * 正文来自 sync 产物，一个字节都不能改（`ZombieModeMutantWikiGuard` 逐字节比对），
+ * 所以都在**渲染层**往 token 流里插 `html_block`，内容是组件标签。它随后由 VitePress 的
+ * markdown→Vue 编译原样带进模板，解析成 theme/index.ts 全局注册的组件。
  *
- * 两个必须这么写的点：
- *   - 组件名后面带 `path` 属性（规范路径），**不让组件自己去查路由**。
- *     它现在渲染在页面组件里而不是 Layout 里，SSR 阶段少一层对路由的依赖，
- *     就少一类 hydration 不一致的风险；顺带 DOM 上能直接看出这框属于哪个条目。
- *   - 只给 `INFOBOX` 里有数据的页面插。没有数据的页面插了也只会渲染出空，
- *     组件里那句 `v-if="box && located"` 是第二道闸。
+ * 速查框和目录排在导语**之前**：窄屏上速查框右浮，浮动框只能和排在它后面的内容并排。
+ * 宽屏上两者由 columnsSlotPlugin 收进正文右边那一栏。
  *
- * 搜索索引器用的是同一个 markdown 实例（见 vitepress 的 localSearchPlugin），
- * 所以索引里的 HTML 也会带上这个标签——它随后被 `clearHtmlTags` 整个剥掉，
- * 索引内容不受影响。
+ * 几个必须这么写的点：
+ *   - 组件带 `path` 属性（规范路径），**不让组件自己去查路由**：它渲染在页面组件里，
+ *     SSR 阶段少一层对路由的依赖，就少一类 hydration 不一致；
+ *   - 只给 `INFOBOX` 里有数据的页面插速查框；
+ *   - 搜索索引器用的是同一个 markdown 实例，索引里的标签随后被 `clearHtmlTags` 剥掉。
  */
+function afterTitle(tokens: any[]): number {
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== 'heading_open' || tokens[i].tag !== 'h1') continue
+    for (let j = i + 1; j < tokens.length; j++) {
+      if (tokens[j].type === 'heading_close' && tokens[j].tag === 'h1') return j + 1
+    }
+  }
+  return -1
+}
+
+function insertHtml(state: any, at: number, html: string) {
+  const slot = new state.Token('html_block', '', 0)
+  slot.content = html
+  slot.block = true
+  state.tokens.splice(at, 0, slot)
+}
+
+/** 这个 token 是不是本文件插进来的某个组件标签 */
+const isSlot = (token: any, name: string) =>
+  token?.type === 'html_block' && token.content.startsWith(`<${name}`)
+
+/** 条目的中英文名，都不带空白与大小写差别，用来认「这张图拍的是不是本条目」。 */
+const ENTRY_NAMES = new Map<string, Set<string>>()
+const nameKey = (s: string) => s.replace(/\s+/g, '').toLowerCase()
+for (const category of CATEGORIES) {
+  for (const entry of category.entries) {
+    ENTRY_NAMES.set(norm(entry.path), new Set([nameKey(entry.zh), nameKey(entry.en)]))
+  }
+}
+
+/**
+ * 导语里唯一一张、图注就是本条目名字的配图，收进速查框当主图。
+ *
+ * 不收的话同一把武器在一屏里出现两次：框里一枚站点图标，框外再来一张带边框的游戏图标，
+ * 把导语挤到下面去。几张图并排的（三只岚使）、拍的是别人的（止语钟罩页上的无声钟守）、
+ * 机制图，都留在正文里。
+ */
+function takeLeadPicture(tokens: any[], start: number, canonical: string): { src: string; w: number; h: number } | null {
+  let end = tokens.findIndex((t: any, i: number) => i >= start && t.type === 'heading_open')
+  if (end < 0) end = tokens.length
+  const figures = findFigures(tokens, start, end)
+  if (figures.length !== 1 || figures[0].images.length !== 1) return null
+  const [{ src, alt }] = figures[0].images
+  if (isDiagram(src) || !ENTRY_NAMES.get(canonical)?.has(nameKey(alt))) return null
+  const size = imageSize(src)
+  if (!size) return null
+  tokens.splice(figures[0].from, figures[0].to - figures[0].from + 1)
+  return { src, ...size }
+}
+
 export function infoboxSlotPlugin(md: any) {
   md.core.ruler.push('brs_infobox_slot', (state: any) => {
     // md.parseInline() 也会跑 core 规则（VitePress 推断页面标题时就会调它），
     // 那趟的 env 是空对象、tokens 是一条 inline。不挡住就会往标题里插一个组件标签。
     if (state.inlineMode) return
-
     const { canonical } = pageIdentity(state.env?.relativePath ?? '')
     if (!INFOBOX[canonical]) return
 
-    const tokens = state.tokens
-
-    // 插在第一个 h1 的 heading_close 之后；没有 h1 的页面退回开头
-    // （等于旧的 doc-before 位置，宁可版式退化也不能把框弄丢）。
-    let at = 0
-    for (let i = 0; i < tokens.length; i++) {
-      if (tokens[i].type !== 'heading_open' || tokens[i].tag !== 'h1') continue
-      for (let j = i + 1; j < tokens.length; j++) {
-        if (tokens[j].type === 'heading_close' && tokens[j].tag === 'h1') {
-          at = j + 1
-          break
-        }
-      }
-      break
-    }
-
-    const slot = new state.Token('html_block', '', 0)
-    slot.content = `<WikiInfobox path="${canonical}" />\n`
-    slot.block = true
-    tokens.splice(at, 0, slot)
+    // 没有 h1 的页面退回开头：宁可版式退化也不能把框弄丢
+    const at = Math.max(0, afterTitle(state.tokens))
+    const lead = takeLeadPicture(state.tokens, at, canonical)
+    const picture = lead ? ` image="${lead.src}" :image-w="${lead.w}" :image-h="${lead.h}"` : ''
+    insertHtml(state, at, `<WikiInfobox path="${canonical}"${picture} />\n`)
   })
 }
 
 /**
- * #siteSub / #contentSub：标题之下那两行小字，插在第一个 h1 之后。
- *
- * 与速查框同一套办法（渲染期往 token 流里塞一个 html_block），因此 sync 的
- * 产物一个字节不变。**必须比 infoboxSlotPlugin 后登记**：两者插入点都是
- * 「h1 之后」，后登记的先执行完再被前一个推开，最终顺序才是
- * h1 → #contentSub → 速查框，与目标站一致。
+ * 版本日志的第一节是「发布日期」，底下只有一行日期。网页上把这一节收起来，
+ * 日期并进标题下的位置提示（正文第一眼就是改了什么）。原文不动，游戏内日志照样显示。
+ */
+function takeReleaseDate(tokens: any[], from: number): string {
+  const [open, title, , list] = tokens.slice(from)
+  if (open?.type !== 'heading_open' || open.tag !== 'h2') return ''
+  if (!/^(发布日期|release date)$/i.test(title.content) || list?.type !== 'bullet_list_open') return ''
+  const end = tokens.findIndex((t, i) => i > from && t.type === 'bullet_list_close' && t.level === list.level)
+  const lines = tokens.slice(from + 3, end).filter((t) => t.type === 'inline')
+  if (lines.length !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(lines[0].content)) return ''
+  tokens.splice(from, end - from + 1)
+  return lines[0].content
+}
+
+/**
+ * 标题之下那行位置提示。**必须比 infoboxSlotPlugin 后登记**：两者插入点都是
+ * 「h1 之后」，后登记的把先登记的往后推，最终顺序才是 h1 → 位置提示 → 速查框。
  */
 export function contentSubSlotPlugin(md: any) {
   md.core.ruler.push('brs_contentsub_slot', (state: any) => {
     if (state.inlineMode) return
     const { canonical } = pageIdentity(state.env?.relativePath ?? '')
-    if (canonical === '/') return // 首页是门户版式，没有这两行
-
-    const tokens = state.tokens
-    let at = -1
-    for (let i = 0; i < tokens.length; i++) {
-      if (tokens[i].type !== 'heading_open' || tokens[i].tag !== 'h1') continue
-      for (let j = i + 1; j < tokens.length; j++) {
-        if (tokens[j].type === 'heading_close' && tokens[j].tag === 'h1') {
-          at = j + 1
-          break
-        }
-      }
-      break
-    }
+    if (canonical === '/') return // 首页是门户版式，没有这一行
+    const at = afterTitle(state.tokens)
     if (at < 0) return // 没有 h1 就不插：位置提示挂在标题下面才讲得通
-
-    const slot = new state.Token('html_block', '', 0)
-    slot.content = `<WikiContentSub path="${canonical}" />\n`
-    slot.block = true
-    tokens.splice(at, 0, slot)
+    const date = canonical.startsWith('/changelog/') ? takeReleaseDate(state.tokens, at) : ''
+    insertHtml(state, at, `<WikiContentSub path="${canonical}"${date ? ` date="${date}"` : ''} />\n`)
   })
 }
 
-/**
- * 目录框：插在**第一个 h2 之前**（MediaWiki 的位置——导语之后、正文之前）。
- *
- * 组件自己判断标题够不够四个，不够就整个不渲染，所以这里无脑插即可。
- * 没有 h2 的页面（首页、少数短页）不插。
- */
+/** 目录：接在速查框后面。标题不够 TOC_MIN 个就不插，那种页面一眼看得完。 */
 export function tocSlotPlugin(md: any) {
   md.core.ruler.push('brs_toc_slot', (state: any) => {
     if (state.inlineMode) return
     const { canonical } = pageIdentity(state.env?.relativePath ?? '')
     if (canonical === '/') return
-
     const tokens = state.tokens
-    const at = tokens.findIndex((t: any) => t.type === 'heading_open' && t.tag === 'h2')
-    if (at < 0) return
+    const headings = tokens.filter((t: any) => t.type === 'heading_open' && /^h[23]$/.test(t.tag))
+    if (headings.length < TOC_MIN) return
+    let at = Math.max(0, afterTitle(tokens))
+    while (isSlot(tokens[at], 'WikiContentSub') || isSlot(tokens[at], 'WikiInfobox')) at++
+    insertHtml(state, at, '<WikiToc />\n')
+  })
+}
 
-    const slot = new state.Token('html_block', '', 0)
-    slot.content = '<WikiToc />\n'
-    slot.block = true
-    tokens.splice(at, 0, slot)
+/**
+ * 宽屏两栏：左边正文，右边速查框和跟着滚动的目录。
+ *
+ * 把已经插好的速查框 / 目录收进 .mw-rail，后面的正文全部进 .mw-main。两栏各自成块，
+ * 正文里的浮动和清除浮动都碰不到右边那一栏。两样都没有的页面不开栏，正文照旧占满。
+ * 窄屏上 .mw-columns 退成普通块，顺序仍是速查框 → 目录 → 正文（responsive.css）。
+ * **必须排在速查框、目录之后登记。**
+ */
+export function columnsSlotPlugin(md: any) {
+  md.core.ruler.push('brs_columns', (state: any) => {
+    if (state.inlineMode) return
+    const inRail = (t: any) => isSlot(t, 'WikiInfobox') || isSlot(t, 'WikiToc')
+    const from = state.tokens.findIndex(inRail)
+    if (from < 0) return
+    let to = from
+    while (inRail(state.tokens[to])) to++
+    insertHtml(state, state.tokens.length, '</div></div>\n')
+    insertHtml(state, to, '</div><div class="mw-main">\n')
+    insertHtml(state, from, '<div class="mw-columns"><div class="mw-rail">\n')
+  })
+}
+
+/**
+ * 类目主页：条目宫格接在导语后面，读者一进来就能点，不用先翻完整页说明。
+ * 落点是导语之后的第一张配图或第一个 h2，哪个先到算哪个。
+ */
+export function hubGridSlotPlugin(md: any) {
+  md.core.ruler.push('brs_hub_grid', (state: any) => {
+    if (state.inlineMode) return
+    const { canonical } = pageIdentity(state.env?.relativePath ?? '')
+    const category = CATEGORIES.find((c) => norm(c.path) === canonical)
+    if (!category || category.entries.length < 2) return
+    const tokens = state.tokens
+    const start = Math.max(0, afterTitle(tokens))
+    let at = tokens.findIndex((t: any, i: number) => i >= start && t.type === 'heading_open')
+    if (at < 0) at = tokens.length
+    const firstFigure = findFigures(tokens, start, at)[0]
+    insertHtml(state, firstFigure ? firstFigure.from : at, `<WikiCardGrid category="${category.id}" />\n`)
+  })
+}
+
+/**
+ * 更新日志总览：原文是一份「大版本：一句话」的清单，网页上换成带日期和要点的时间线
+ * （那句话成了每段的标题）。原文不动，游戏内日志照样显示清单。
+ */
+export function timelineSlotPlugin(md: any) {
+  md.core.ruler.push('brs_timeline', (state: any) => {
+    if (state.inlineMode) return
+    const { canonical } = pageIdentity(state.env?.relativePath ?? '')
+    if (canonical !== '/changelog') return
+    const tokens = state.tokens
+    const from = tokens.findIndex((t: any) => t.type === 'bullet_list_open')
+    if (from < 0) return
+    const to = tokens.findIndex((t: any, i: number) => i > from && t.type === 'bullet_list_close' && t.level === tokens[from].level)
+    tokens.splice(from, to - from + 1)
+    insertHtml(state, from, '<WikiTimeline />\n')
   })
 }
 
@@ -725,9 +809,10 @@ export default defineConfig({
     headers: { level: [2, 3] },
 
     config(md) {
-      // 表格套 terraria 皮（内框 + 高亮表头），外面那层横向滚动框保持不变
+      // 表格套 terraria 皮（内框 + 高亮表头），外面那层横向滚动框保持不变；
+      // tabindex 让键盘也能停上去左右滚
       md.renderer.rules.table_open = () =>
-        '<div class="brs-table-scroll"><table class="terraria lined">'
+        '<div class="brs-table-scroll" tabindex="0"><table class="terraria lined">'
       md.renderer.rules.table_close = () => '</table></div>'
 
       // h1 补 firstHeading：正文里那条标题线与 MediaWiki 同名同款
@@ -753,12 +838,19 @@ export default defineConfig({
         md.renderer.rules[`container_${name}_close`] = () => '</div></div>\n'
       }
 
+      md.use(cjkEmphasis)
+      md.use(numberedList)
+      md.use(tableColumns)
       md.use(entityLinkPlugin)
       md.use(infoboxSlotPlugin)
       // 顺序要紧：contentSub 后登记，才会排在速查框**之前**（两者插入点同为 h1 之后）
       md.use(contentSubSlotPlugin)
       md.use(tocSlotPlugin)
+      md.use(hubGridSlotPlugin)
+      md.use(timelineSlotPlugin)
       md.use(enemyStatsSlotPlugin)
+      md.use(columnsSlotPlugin)
+      md.use(figureShapePlugin)
 
       /*
        * 正文配图一律懒加载。
@@ -768,14 +860,22 @@ export default defineConfig({
        * 而首屏最多看得到十来张。WikiIcon.vue 那些组件图标一直是 lazy 的，
        * 只有走 markdown 这条路的漏了。
        *
+       * 宽高也在这里补：懒加载的图在下载完之前不知道自己多大，只占一小条，
+       * 图一到下面的正文就整段往下跳。
+       *
        * 包住既有规则而不是替换：图片 src 的 base 前缀是 VitePress 在别处做的，
-       * 这里只往 token 上补两个属性再交回去，不碰它的渲染逻辑。
+       * 这里只往 token 上补属性再交回去，不碰它的渲染逻辑。
        */
       const renderImage = md.renderer.rules.image
       md.renderer.rules.image = (tokens: any, idx: number, options: any, env: any, self: any) => {
         const token = tokens[idx]
         if (!token.attrGet('loading')) token.attrSet('loading', 'lazy')
         if (!token.attrGet('decoding')) token.attrSet('decoding', 'async')
+        const size = imageSize(token.attrGet('src') ?? '')
+        if (size) {
+          token.attrSet('width', String(size.w))
+          token.attrSet('height', String(size.h))
+        }
         return renderImage
           ? renderImage(tokens, idx, options, env, self)
           : self.renderToken(tokens, idx, options)

@@ -1,14 +1,14 @@
 /* ══════════════════════════════════════════════════════════════
-   widgets.css — 构件：稀有度 / 信息框 / 导航盒 / 条目卡 / 对比表 /
-   悬停预览 / 灯箱 / 搜索联想
+   widgets.css — 构件：稀有度 / 信息框 / 导航盒 / 条目宫格 / 对比表 /
+   悬停预览 / 灯箱 / 搜索联想 / 抗性表 / 更新日志时间线
 
    §0 的稀有度规则**不许**搬进任何组件的 <style>：信息框、对比表、宫格、
    页尾导航、正文实体链接五处共用它，写进组件就等于依赖「那个块没加 scoped」。
    ══════════════════════════════════════════════════════════════ */
 
 /* ── §0 稀有度 ─────────────────────────────────────────── */
-/* 泰拉瑞亚 Wiki 里物品名每一处出现都带稀有度色。本站四档（5 / 6 / 7 / 8）
-   取自 infobox.mts 的 tier 字段；没写 tier 的条目保持默认色。
+/* 物品名每一处出现都带稀有度色。四档（5 / 6 / 7 / 8）取自 infobox.mts 的 tier 字段；
+   没写 tier 的条目保持默认色。
    第 8 档是龙王套装 / 龙铳那一级，值是从预制体 typetree 里读出来的。 */
 .wiki-rarity {
   display: inline-block;
@@ -43,12 +43,9 @@
 }
 
 /* ── §1 信息框 ─────────────────────────────────────────── */
+/* 宽屏站在右栏里，窄屏右浮、手机上通栏（responsive.css） */
 .infobox {
-  float: right;
-  clear: right;
-  width: 300px;
-  max-width: 100%;
-  margin: 0.5em 0 0.5em 1em;
+  margin: 0 0 var(--layout-gap-l);
   padding: var(--layout-box-padding);
   border: 1px solid var(--theme-box-border-color);
   border-radius: var(--theme-box-border-radius-inner);
@@ -101,13 +98,24 @@
   justify-content: center;
   gap: 5px;
   min-height: 40px;
-  padding: 6px 0;
+  padding: 10px 0;
   text-align: center;
 }
 .infobox .section.images img,
 .infobox .section.images .wiki-icon {
   max-width: 100%;
   height: auto;
+}
+/* 物品图标、立绘、实机截图共用：横图顶到框宽，方图和竖图按高度收住 */
+.infobox-picture {
+  width: auto;
+  max-height: 210px;
+  border-radius: var(--theme-box-border-radius);
+}
+.infobox .section.images .wiki-icon {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .infobox table.stat {
@@ -118,19 +126,23 @@
 }
 .infobox table.stat th,
 .infobox table.stat td {
-  padding: 2px;
+  padding: 5px 4px;
   border: 0;
-  vertical-align: middle;
+  border-bottom: 1px solid var(--theme-box-border-color-light);
+  vertical-align: top;
+}
+.infobox table.stat tr:last-child > * {
+  border-bottom: 0;
 }
 .infobox table.stat th {
   width: 5em;
   white-space: nowrap;
-  text-align: right;
-  font-weight: bold;
+  text-align: left;
+  font-weight: normal;
   color: var(--theme-text-color-note);
 }
 .infobox table.stat td {
-  padding-left: 6px;
+  padding-left: 8px;
   color: var(--theme-text-color);
 }
 
@@ -163,14 +175,13 @@
   text-align: center;
 }
 
-.infobox .section.links ul {
+.mw-parser-output .infobox .section.links ul {
   margin: 0;
-  padding: 0;
   list-style: none;
 }
 .infobox .section.links li {
   margin: 0;
-  padding: 2px 0;
+  padding: 3px 0;
   border-bottom: 1px solid var(--theme-box-border-color-light);
 }
 .infobox .section.links li:last-child {
@@ -214,7 +225,7 @@
   position: relative;
   clear: both;
   width: 100%;
-  margin: var(--layout-gap-l) 0 0;
+  margin: 24px 0 0;
   padding: var(--layout-box-padding);
   border: 1px solid var(--theme-box-border-color-inner);
   border-radius: var(--theme-box-border-radius-inner);
@@ -298,6 +309,11 @@
 .navbox-row > .title::after {
   content: "：";
 }
+/* 链接多了会折成好几行，行距不到 24px 手指容易点到隔壁那行 */
+.navbox-row > .dotlist {
+  padding-block: 2px;
+  line-height: 24px;
+}
 
 .dotlist ul {
   display: inline;
@@ -308,6 +324,9 @@
 .dotlist li {
   display: inline-block;
   margin: 0;
+}
+.navbox-row > .dotlist:first-child {
+  text-align: center;
 }
 .dotlist li::after {
   content: "•";
@@ -322,120 +341,186 @@
   font-weight: bold;
 }
 
-/* ── §3 条目卡与图标清单（类目宫格 / 首页盒）──────────── */
+/* ── §3 首页的盒子：外框 + 标题条（里面的清单在 mainpage.css）── */
 .infocard {
   box-sizing: border-box;
-  margin: var(--layout-gap-l) 0 0;
-  padding: 1em;
   border: 1px solid;
   border-color: var(--theme-widget-border-color);
   border-radius: var(--theme-box-border-radius-inner);
   background: var(--theme-box-background);
 }
-.infocard.compact {
-  padding: 0.5em;
-}
-.infocard * {
-  box-sizing: border-box;
-}
 .infocard > .main-heading {
-  position: relative;
-  margin: -0.5em -0.5em 0.5em;
-  padding-left: 1em;
-  border-right: 3em solid transparent;
+  padding-left: 16px;
+  border-radius: var(--theme-box-border-radius-inner) var(--theme-box-border-radius-inner) 0 0;
   background: var(--theme-highlight-background);
-  line-height: 1;
 }
 .infocard > .main-heading .hgroup {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 1em;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 6px 16px;
   background: var(--theme-background);
 }
-.infocard > .main-heading .hgroup > .main {
-  display: inline-block;
-  padding: 0.35em 0;
-  font-family: var(--font-family-heading);
-  font-size: 1.25em;
+.infocard > .main-heading .main {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
   color: var(--theme-text-color-highlight);
 }
-.infocard > .main-heading .hgroup > .main a {
+.infocard > .main-heading .main::after {
+  display: none;
+}
+.infocard > .main-heading .main a {
   color: inherit;
 }
-.infocard > .main-heading .hgroup > .namenote {
-  margin-left: 0.5em;
+.infocard > .main-heading .namenote {
+  font-size: var(--font-size-s);
+  line-height: 20px;
+  color: var(--theme-text-color-note);
+}
+
+/* ── §3b 类目主页的条目宫格（WikiCardGrid）────────────── */
+.mw-parser-output .entrygrid__heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 0 10px;
+  font-size: 19px;
+  line-height: 28px;
+}
+.mw-parser-output .entrygrid__heading::after {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.entrygrid__count {
+  font-family: var(--font-family);
   font-size: var(--font-size-s);
   color: var(--theme-text-color-note);
 }
-.infocard > .main-heading .icon {
-  position: absolute;
-  top: 50%;
-  right: -2.5em;
-  z-index: 1;
+.mw-parser-output .entrygrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 8px;
+  margin: 0;
+  list-style: none;
+}
+.mw-parser-output .entrygrid > li {
+  display: flex;
+  margin: 0;
+}
+.entrycard {
   display: flex;
   align-items: center;
-  justify-content: center;
-  transform: translateY(-50%);
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--theme-box-border-color);
+  border-radius: var(--theme-box-border-radius-inner);
+  background: var(--theme-box-background);
+  color: var(--theme-text-color);
+  transition: background 0.15s, border-color 0.15s;
+}
+.entrycard:visited {
+  color: var(--theme-text-color);
+}
+.entrycard:hover {
+  border-color: var(--theme-link-color);
+  background: var(--theme-highlight-background);
+  color: var(--theme-text-color);
+  text-decoration: none;
+}
+.entrycard > .wiki-icon {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.entrycard__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.entrycard__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.entrycard__name {
+  font-weight: bold;
+  line-height: 22px;
+  color: var(--theme-link-color);
+}
+.entrycard__tag {
+  padding: 0 6px;
+  border: 1px solid var(--theme-box-border-color-light);
+  border-radius: 3px;
+  background: var(--theme-highlight-background);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  color: var(--theme-text-color-note);
+}
+.entrycard__blurb {
+  font-size: var(--font-size-s);
+  line-height: 19px;
+  color: var(--theme-text-color-note);
 }
 
-.mclist {
-  overflow-x: auto;
+/* 自研地图：实机截图在上，名字和说明在下 */
+.mw-parser-output .entrygrid--cover {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
 }
-.mclist ul {
-  margin: 0;
+/* 四张排成 2×2，免得第四张自己占一行 */
+.mw-parser-output .entrygrid:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+.entrycard--cover {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   padding: 0;
-  list-style: none;
-  columns: 3;
-  column-gap: 1em;
+  overflow: hidden;
 }
-.mclist li {
-  margin: 0 0 1px;
-  break-inside: avoid;
+.entrycard__cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
-.mclist .i {
+.entrycard--cover .entrycard__text {
+  padding: 10px 12px 12px;
+}
+
+/* ── §4 对比表 ─────────────────────────────────────────── */
+/* 表头与名字一律不折行：窄了就在框里横向滚动，别把两个字压成一字一行。
+   名字那一列钉在左边，滚到右边也看得见这一行是谁。 */
+.brs-compare table.terraria th {
+  white-space: nowrap;
+}
+.brs-compare table.terraria tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  /* 表头底色是半透明的，叠一层实底，滚过去的格子才不会透出来 */
+  background: linear-gradient(var(--theme-highlight-background), var(--theme-highlight-background)),
+    var(--theme-background);
+}
+.brs-compare .wiki-rarity {
+  white-space: nowrap;
+}
+.brs-compare .i {
   display: flex;
   align-items: center;
   gap: 6px;
-  width: 100%;
-  min-height: 32px;
-  padding: 2px 4px;
-  border-radius: 3px;
+}
+.brs-compare .i > span {
   white-space: nowrap;
 }
-.mclist .i:hover {
-  background: var(--theme-highlight-background);
-  text-decoration: none;
-}
-.mclist .i > .wiki-icon {
-  flex: 0 0 auto;
-}
-.mclist .i .mclist__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.mclist .i .mclist__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mclist .i .mclist__blurb {
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-xs);
-  color: var(--theme-text-color-note);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.mclist--wide ul {
-  columns: 2;
-}
-.mclist--wide .i {
-  min-height: 60px;
-}
-.mclist--single ul {
-  columns: 1;
-}
-
-/* ── §4 对比表的排序表头 ───────────────────────────────── */
 table.terraria.sortable th.headerSort {
   padding: 0;
 }
@@ -474,35 +559,37 @@ table.terraria.sortable th.headerSortUp .headerSort__arrow {
 .brs-compare {
   display: flow-root;
   clear: both;
-  margin-top: var(--layout-gap-l);
+  margin-top: 28px;
 }
 .brs-compare__title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.6em;
-  margin: 18px 0 12px;
+  margin: 0 0 12px;
   font-family: var(--font-family-heading);
-  font-size: 26px;
+  font-size: 24px;
   line-height: 32px;
 }
 .brs-compare__title::after {
   content: "";
   display: block;
+  order: 1;
   flex: 1 1 auto;
   height: 0;
   border-top: 1px solid var(--theme-hr-color-top);
   border-bottom: 1px solid var(--theme-hr-color-bottom);
 }
 .brs-compare__hint {
+  order: 2;
   flex: 0 0 auto;
   font-family: var(--font-family);
   font-size: var(--font-size-s);
   color: var(--theme-text-color-note);
 }
 .brs-compare__subtitle {
-  margin: 14px 0 7px;
+  margin: 20px 0 8px;
   font-family: var(--font-family-heading);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: bold;
 }
 .brs-compare__count {
@@ -576,9 +663,9 @@ table.terraria.sortable th.headerSortUp .headerSort__arrow {
 /* ── §6 灯箱（MediaWiki MultimediaViewer 口径）─────────── */
 /* 可点开的图给 zoom-in 光标——不给提示就没人知道图能点。
    这四条选择器和 WikiLightbox.vue 里的 SELECTOR 一一对应，guard 会核对。 */
-.mw-parser-output .brs-gallery img,
-.mw-parser-output .brs-figure img,
-.mw-parser-output .brs-icon img,
+.mw-parser-output .brs-gallery img:not(.brs-eref__icon),
+.mw-parser-output .brs-figure img:not(.brs-eref__icon),
+.mw-parser-output .brs-icon img:not(.brs-eref__icon),
 .infobox .section.images img {
   cursor: zoom-in;
 }
@@ -759,7 +846,7 @@ mark {
    一眼扫过去只剩「它抗什么、怕什么」。 */
 .brs-enemy {
   display: flow-root;
-  clear: both;
+  clear: right; /* 十来列的表，挤在配图旁边就只能横着滚 */
   margin: var(--layout-gap-l) 0;
 }
 .brs-enemy__title {
@@ -781,6 +868,9 @@ details.brs-enemy__box > summary.brs-enemy__title {
   min-width: 6em;
 }
 .brs-enemy__table th.brs-enemy__name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
   text-align: left;
   font-weight: normal;
   background: var(--theme-background);
@@ -847,4 +937,125 @@ details.brs-enemy__box > summary.brs-enemy__title {
   margin: 4px 0 0;
   font-size: var(--font-size-s);
   color: var(--theme-text-color-note);
+}
+
+/* ── §9 更新日志：时间线（WikiTimeline）与前后版本（WikiVersionNav）── */
+.timeline__series {
+  margin: 0 0 8px;
+  border: 1px solid var(--theme-box-border-color);
+  border-radius: var(--theme-box-border-radius-inner);
+  background: var(--theme-box-background);
+}
+.timeline__head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: inherit;
+  list-style: none;
+  cursor: pointer;
+}
+.timeline__head::-webkit-details-marker {
+  display: none;
+}
+.timeline__head:hover {
+  background: var(--theme-highlight-background);
+}
+.timeline__head::after {
+  content: "";
+  flex: 0 0 auto;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  background-color: var(--theme-icon-color);
+  -webkit-mask: var(--icon-chevron-down) no-repeat center / 100% 100%;
+  mask: var(--icon-chevron-down) no-repeat center / 100% 100%;
+}
+.timeline__series[open] > .timeline__head::after {
+  transform: scaleY(-1);
+}
+.timeline__name {
+  flex: 0 0 3.2em;
+  font-family: var(--font-family-heading);
+  font-size: 18px;
+  color: var(--theme-text-color-highlight);
+}
+.timeline__summary {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.timeline__count {
+  flex: 0 0 auto;
+  font-size: var(--font-size-s);
+  color: var(--theme-text-color-note);
+}
+.mw-parser-output .timeline__list {
+  margin: 0;
+  padding: 0 14px 6px;
+  list-style: none;
+}
+.mw-parser-output .timeline__row {
+  display: grid;
+  grid-template-columns: 4.2em 6.2em minmax(0, 1fr);
+  column-gap: 12px;
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--theme-box-border-color-light);
+  line-height: 24px;
+}
+.timeline__version {
+  font-weight: bold;
+}
+.timeline__date {
+  font-size: var(--font-size-s);
+  color: var(--theme-text-color-note);
+  font-variant-numeric: tabular-nums;
+}
+.timeline__note:not(:last-child)::after {
+  content: " · ";
+  color: var(--theme-text-color-note);
+}
+.timeline__latest {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+  color: var(--theme-text-color-green);
+}
+
+.version-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 28px 0 0;
+}
+.version-nav__link {
+  display: flex;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--theme-box-border-color);
+  border-radius: var(--theme-box-border-radius-inner);
+  background: var(--theme-box-background);
+}
+.version-nav__link:hover {
+  background: var(--theme-highlight-background);
+  text-decoration: none;
+}
+.version-nav__link--newer {
+  justify-content: flex-end;
+  text-align: right;
+}
+.version-nav__dir,
+.version-nav__date {
+  font-size: var(--font-size-s);
+  color: var(--theme-text-color-note);
+}
+.version-nav__name {
+  font-weight: bold;
 }

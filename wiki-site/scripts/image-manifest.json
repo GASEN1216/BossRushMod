@@ -57,20 +57,20 @@
     {
       "key": "bossrush_moonwatch_crewbrace",
       "src": "/images/codex/bossrush-moonwatch-crewbrace.webp",
-      "zh": "bossrush_moonwatch_crewbrace",
-      "en": "bossrush_moonwatch_crewbrace"
+      "zh": "合龙班 · 顶",
+      "en": "Closure Crew · Brace"
     },
     {
       "key": "bossrush_moonwatch_crewcloser",
       "src": "/images/codex/bossrush-moonwatch-crewcloser.webp",
-      "zh": "bossrush_moonwatch_crewcloser",
-      "en": "bossrush_moonwatch_crewcloser"
+      "zh": "合龙班 · 合",
+      "en": "Closure Crew · Closer"
     },
     {
       "key": "bossrush_moonwatch_crewrammer",
       "src": "/images/codex/bossrush-moonwatch-crewrammer.webp",
-      "zh": "bossrush_moonwatch_crewrammer",
-      "en": "bossrush_moonwatch_crewrammer"
+      "zh": "合龙班 · 夯",
+      "en": "Closure Crew · Rammer"
     },
     {
       "key": "bossrush_moonwatch_jinlaba",
@@ -231,26 +231,26 @@
     {
       "key": "bossrush_stormenvoy_anchor",
       "src": "/images/codex/bossrush-stormenvoy-anchor.webp",
-      "zh": "bossrush_stormenvoy_anchor",
-      "en": "bossrush_stormenvoy_anchor"
+      "zh": "沉锚",
+      "en": "Sunken Anchor"
     },
     {
       "key": "bossrush_stormenvoy_derail",
       "src": "/images/codex/bossrush-stormenvoy-derail.webp",
-      "zh": "bossrush_stormenvoy_derail",
-      "en": "bossrush_stormenvoy_derail"
+      "zh": "脱轨",
+      "en": "Derailed"
     },
     {
       "key": "bossrush_stormenvoy_longsail",
       "src": "/images/codex/bossrush-stormenvoy-longsail.webp",
-      "zh": "bossrush_stormenvoy_longsail",
-      "en": "bossrush_stormenvoy_longsail"
+      "zh": "长帆",
+      "en": "Longsail"
     },
     {
       "key": "bossrush_stormlord",
       "src": "/images/codex/bossrush-stormlord.webp",
-      "zh": "bossrush_stormlord",
-      "en": "bossrush_stormlord"
+      "zh": "岚君",
+      "en": "The Stormlord"
     },
     {
       "key": "bossrush_tidegatemap_boss",
@@ -1012,7 +1012,7 @@
       "key": "eq-phantom-scythe",
       "src": "/images/ui/eq-phantom-scythe.webp",
       "zh": "噬魂挽歌",
-      "en": "Soulreaper Requiem"
+      "en": "Soulreaper's Requiem"
     },
     {
       "key": "eq-dragon-set",
@@ -1042,19 +1042,19 @@
       "key": "eq-halberd",
       "src": "/images/ui/eq-halberd.webp",
       "zh": "焚皇断界戟",
-      "en": "Inferno Emperor's Realm-Breaking Halberd"
+      "en": "Skyburner Dragon Lord's Halberd"
     },
     {
       "key": "eq-dragon-breath",
       "src": "/images/ui/eq-dragon-breath.webp",
       "zh": "龙息",
-      "en": "Dragon Breath"
+      "en": "Dragon's Breath"
     },
     {
       "key": "eq-dragon-cannon",
       "src": "/images/ui/eq-dragon-cannon.webp",
       "zh": "焚天龙铳",
-      "en": "Dragon Cannon"
+      "en": "Skyburner Dragon Cannon"
     },
     {
       "key": "eq-frostmourne",
@@ -1156,7 +1156,7 @@
       "key": "npc-nurse",
       "src": "/images/ui/npc-nurse.webp",
       "zh": "羽织",
-      "en": "Yuori"
+      "en": "Yu Zhi"
     },
     {
       "key": "npc-courier",
@@ -1281,6 +1281,18 @@
       "en": ""
     },
     {
+      "key": "it-moonwatcher",
+      "src": "/images/items/it-moonwatcher.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
+      "key": "it-moonsquall-helm",
+      "src": "/images/items/it-moonsquall-helm.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
       "key": "it-empty-magazine-mine",
       "src": "/images/items/it-empty-magazine-mine.webp",
       "zh": "",
@@ -1289,6 +1301,36 @@
     {
       "key": "it-residual-sun-shield",
       "src": "/images/items/it-residual-sun-shield.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
+      "key": "it-silence-bell",
+      "src": "/images/items/it-silence-bell.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
+      "key": "it-crowncap-worm",
+      "src": "/images/items/it-crowncap-worm.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
+      "key": "it-bestiary-banner",
+      "src": "/images/items/it-bestiary-banner.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
+      "key": "it-bestiary-lure",
+      "src": "/images/items/it-bestiary-lure.webp",
+      "zh": "",
+      "en": ""
+    },
+    {
+      "key": "it-storm-crystal",
+      "src": "/images/items/it-storm-crystal.webp",
       "zh": "",
       "en": ""
     },
@@ -1669,18 +1711,6 @@
       "src": "/images/items/it-sailblade.webp",
       "zh": "帆刃",
       "en": "Sailblade"
-    },
-    {
-      "key": "it-moonwatcher",
-      "src": "/images/items/it-moonwatcher.webp",
-      "zh": "望月",
-      "en": "Moonwatcher"
-    },
-    {
-      "key": "it-moonsquall-helm",
-      "src": "/images/items/it-moonsquall-helm.webp",
-      "zh": "月岚盔",
-      "en": "Moonsquall Helm"
     },
     {
       "key": "it-moonsquall-armor",
@@ -2155,6 +2185,24 @@
       "en": "Weibai (Lamp-keeper & Contracts)"
     },
     {
+      "key": "npc-portrait-goblin",
+      "src": "/images/scenes/npc-portrait-goblin.webp",
+      "zh": "叮当",
+      "en": "Dingdang"
+    },
+    {
+      "key": "npc-portrait-nurse",
+      "src": "/images/scenes/npc-portrait-nurse.webp",
+      "zh": "羽织",
+      "en": "Yu Zhi"
+    },
+    {
+      "key": "npc-portrait-courier",
+      "src": "/images/scenes/npc-portrait-courier.webp",
+      "zh": "阿稳",
+      "en": "Awen"
+    },
+    {
       "key": "sky-portrait-fuzhou",
       "src": "/images/scenes/sky-portrait-fuzhou.webp",
       "zh": "浮舟（渡口整备与商店）",
@@ -2362,7 +2410,7 @@
       "key": "sc-halberd",
       "src": "/images/scenes/sc-halberd.webp",
       "zh": "焚皇断界戟",
-      "en": "Inferno Emperor's Halberd"
+      "en": "Skyburner Dragon Lord's Halberd"
     },
     {
       "key": "sc-flight-totem",
@@ -3293,6 +3341,40 @@
       "src": "/images/scenes/sc-mw-ach-face-moon.webp",
       "zh": "对月",
       "en": "Facing the Moon"
+    }
+  ],
+  "covers": [
+    {
+      "key": "cover-sky-island",
+      "src": "/images/covers/sky-island.webp",
+      "zh": "天空岛 · 晴岚群岛",
+      "en": "Sky Islands · Qinglan",
+      "w": 960,
+      "h": 582
+    },
+    {
+      "key": "cover-tidegate",
+      "src": "/images/covers/tidegate.webp",
+      "zh": "潮闸镇",
+      "en": "Tidegate",
+      "w": 960,
+      "h": 582
+    },
+    {
+      "key": "cover-last-shift-yard",
+      "src": "/images/covers/last-shift-yard.webp",
+      "zh": "末班编组站",
+      "en": "Last Shift Yard",
+      "w": 960,
+      "h": 582
+    },
+    {
+      "key": "cover-moonwatch",
+      "src": "/images/covers/moonwatch.webp",
+      "zh": "望月川",
+      "en": "Moonwatch Vale",
+      "w": 960,
+      "h": 540
     }
   ]
 }

@@ -2,13 +2,15 @@
 
 **52 custom equipment pieces** (sets counted per piece): 35 regular pieces from arena overlords, regional bosses, and NPC shops, plus 17 Sky Islands pieces from island lords and chiefs.
 
+## Full List
+
 <div class="brs-gallery">
 
 ![Dragon Lord's Crown](/images/scenes/sc-dragon-king-helm.webp)
 *Dragon Lord's Crown*
 
-![Inferno Emperor's Halberd](/images/scenes/sc-halberd.webp)
-*Inferno Emperor's Halberd*
+![Skyburner Dragon Lord's Halberd](/images/scenes/sc-halberd.webp)
+*Skyburner Dragon Lord's Halberd*
 
 ![Astral Staff](/images/scenes/sc-astral-staff.webp)
 *Astral Staff*
@@ -24,8 +26,6 @@
 
 </div>
 
-
-## Full List
 
 - **Dragon Set** — Helmet + Armor (Dragon Descendant), starter gear
 - **Dragon Lord Set** — Helmet + Armor (Dragon Lord), **direct upgrade**

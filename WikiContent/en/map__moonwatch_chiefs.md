@@ -90,7 +90,7 @@ All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a 
 
 ### Vale Enemies and Chiefs
 
-(The online wiki automatically renders the full Moonwatch Vale chief and enemy resistance table here.)
+The full health, resistance and immunity table is on the online wiki.
 
 ### Keys, Tools & Film (8)
 

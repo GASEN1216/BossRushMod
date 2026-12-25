@@ -2,11 +2,10 @@
  * useUiText.ts — 界面词表（中 / 英）。
  *
  * 为什么不放 themeConfig：VitePress 会把 themeConfig 整份序列化进**每一页**的
- * 站点数据，几十条界面文案乘以 229 页都是白搭的字节。这些字符串只有主题层用得到，
+ * 站点数据，几十条界面文案乘以几百页都是白搭的字节。这些字符串只有主题层用得到，
  * 打进 JS bundle 里一份就够。
  *
- * 措辞照抄目标站中文版的口径（「查看源代码」而不是「源码」、「此页面最后编辑于」
- * 而不是「最后更新」），这样版式与文案是同一套语言。
+ * 外壳（标签行、门户栏、页脚）的措辞走 MediaWiki 中文版的口径，和它的版式配套。
  */
 import { computed } from 'vue'
 import { useData } from 'vitepress'
@@ -38,14 +37,17 @@ const TEXT = {
     toggleNavbox: '折叠 / 展开本组导航',
     navboxLabel: (name: string) => `${name}：同类条目导航`,
     latestVersion: '最新版本',
+    released: '发布于',
     siteTools: '站点工具',
     fromWiki: '来自 异象 Wiki',
     categories: '分类',
     jumpToContent: '跳转到正文',
     seeAlso: '相关条目',
-    statistics: '详细信息',
-    allEntries: '全部条目',
-    andMore: (n: number) => `还有 ${n} 条`,
+    otherEntries: '其它',
+    versionNav: '前后版本',
+    newerVersion: '下一版',
+    olderVersion: '上一版',
+    versionCount: (n: number) => `${n} 个版本`,
     morePropsOnPage: (n: number) => `条目页还有 ${n} 项`,
     // 搜索
     // 模组改名后全称放不进 15em 的搜索框，占位文字只写「Wiki」
@@ -95,14 +97,17 @@ const TEXT = {
     toggleNavbox: 'Toggle this navigation group',
     navboxLabel: (name: string) => `${name}: related entries`,
     latestVersion: 'Latest version',
+    released: 'Released',
     siteTools: 'Site tools',
     fromWiki: 'From Anomaly Wiki',
     categories: 'Categories',
     jumpToContent: 'Jump to content',
     seeAlso: 'See also',
-    statistics: 'Statistics',
-    allEntries: 'All entries',
-    andMore: (n: number) => `${n} more`,
+    otherEntries: 'Other',
+    versionNav: 'Neighbouring versions',
+    newerVersion: 'Next version',
+    olderVersion: 'Previous version',
+    versionCount: (n: number) => (n === 1 ? '1 version' : `${n} versions`),
     morePropsOnPage: (n: number) => `${n} more on the entry page`,
     searchPlaceholder: 'Search the wiki',
     search: 'Search',

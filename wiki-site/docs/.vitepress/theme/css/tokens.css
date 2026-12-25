@@ -4,7 +4,7 @@
    变量名用 --theme-* / --layout-* 口径，日后加主题只要照抄一段
    html.theme-<Name> 覆盖块（见 wiki-site/AGENTS.md §9）。
 
-   默认主题 Overworld 是**深色**（与目标站一致），浅色主题是 Snow。
+   默认主题 Overworld 是**深色**，浅色主题是 Snow。
    主题类由 config.mts 的 skin-theme-init 内联脚本在首屏前写到 <html> 上，
    所以刷新不会闪一下白。
    ══════════════════════════════════════════════════════════════ */
@@ -13,8 +13,12 @@
   /* ── 版式尺寸 ───────────────────────────────────────── */
   --wikigg-header-height: 35px;
   --layout-sidebar-width: 188px;
-  --layout-sidespace: 24px;
-  --layout-content-width: minmax(0, 1fr);
+  /* 内容面板封顶：再宽一行就要读七八十个字，眼睛会找不回下一行。多出来的宽度两边平分 */
+  --layout-sidespace: minmax(0, 1fr);
+  --layout-content-width: minmax(0, 1240px);
+  /* 正文右边那一栏：速查框 + 跟着滚动的目录 */
+  --layout-rail-width: 300px;
+  --layout-rail-gap: 24px;
   --layout-box-gap-x: 12px;
   --layout-box-gap-y: 12px;
   --layout-footerspace: 24px;
@@ -39,14 +43,17 @@
   --font-family-netbar: Nunito, Helvetica, Arial, sans-serif;
   --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-weight-heading: normal;
+  /* --font-size 管外壳（标签行、门户栏、页脚），正文大一号单独走 -content */
   --font-size: 14px;
   --line-height: 24px;
-  --font-size-s: 12px;
+  --font-size-content: 15px;
+  --line-height-content: 26px;
+  --font-size-s: 13px;
   --line-height-s: 20px;
   --font-size-l: 16px;
   --line-height-l: 24px;
-  --font-size-xs: 10px;
-  --line-height-xs: 16px;
+  --font-size-xs: 12px;
+  --line-height-xs: 18px;
 
   /* ══ Overworld（默认，深色）══════════════════════════ */
   /* 站底与 Logo */
@@ -182,12 +189,15 @@
   --theme-meta-color: #000538;
   --theme-code-background: #282828;
   --theme-code-color: #f4f4f4;
-  /* 稀有度 5–8：按泰拉瑞亚稀有度序的粉 / 紫 / 绿 / 黄 */
+  /* 稀有度 5–8：粉 / 紫 / 绿 / 黄 */
   --theme-rarity-5: #ff96ff;
   /* 原 #d2a0ff 在内容底上是 4.44，差一点点到 AA；提亮到 4.87，色相不动 */
   --theme-rarity-6: #d8abff;
   --theme-rarity-7: #96ff0a;
   --theme-rarity-8: #ffff0a;
+  /* 提示框垫了一层浅底，粉和紫在上面只有 3.3，再提亮一档 */
+  --theme-rarity-5-tinted: #ffccff;
+  --theme-rarity-6-tinted: #ead3ff;
 }
 
 /* ══ Snow（浅色）══════════════════════════════════════ */
@@ -206,7 +216,7 @@ html.theme-Snow {
   --theme-text-color-em: #1d3b28;
   --theme-text-color-highlight: #000;
   --theme-text-color-placeholder: rgba(8, 10, 19, 0.45);
-  --theme-text-color-green: #007e00;
+  --theme-text-color-green: #007400;
   --theme-text-color-orange: #9d5900;
   --theme-text-color-red: #d61616;
   --theme-text-color-expert: #9b5700;
@@ -272,6 +282,8 @@ html.theme-Snow {
   /* 这两档原本是 4.28 / 4.39，压暗到 5.3 左右；色相不动 */
   --theme-rarity-7: #376a00;
   --theme-rarity-8: #6b5d00;
+  --theme-rarity-5-tinted: #a1189f;
+  --theme-rarity-6-tinted: #6f3bbd;
 }
 
 /* 动效偏好：一律关掉，交给读者的系统设置 */

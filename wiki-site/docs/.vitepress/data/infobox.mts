@@ -96,7 +96,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '伤害倍率', en: 'Damage scale', vz: '0.3x' },
       { zh: '碰撞伤害', en: 'Contact damage', vz: '15（1.5 米）', ve: '15 (1.5 m)' },
       { zh: '悬浮高度', en: 'Hover height', vz: '3–5 米（玩家上方）', ve: '3–5 m above player' },
-      { zh: '技能数', en: 'Skills', vz: '7' },
+      { zh: '技能数', en: 'Skills', vz: '8' },
     ],
     links: [
       '/equipment/dragon-king-set',
@@ -115,7 +115,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '伤害倍率', en: 'Damage scale', vz: '1.1x' },
       { zh: '体型', en: 'Size', vz: '普通幽灵的 2 倍', ve: '2× a normal ghost' },
       { zh: '阶段', en: 'Phases', vz: '3（100% / 60% / 25%）', ve: '3 (100% / 60% / 25%)' },
-      { zh: '持有武器', en: 'Wields', vz: '噬魂挽歌', ve: 'Soulreaper Requiem' },
+      { zh: '持有武器', en: 'Wields', vz: '噬魂挽歌', ve: "Soulreaper's Requiem" },
     ],
     links: ['/equipment/phantom-scythe', '/guides/boss-fights'],
   },
@@ -154,7 +154,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '生命值', en: 'Health', vz: '20000' },
       { zh: '普通招', en: 'Regular hit', vz: '三下倒', ve: 'Three hits down you' },
       { zh: '必杀', en: 'Ultimate', vz: '一下倒，两个', ve: 'Two, each kills in one' },
-      { zh: '招数', en: 'Moves', vz: '14' },
+      { zh: '招数', en: 'Moves', vz: '16' },
       { zh: '断招', en: 'Interrupt', vz: '金光处 3000 伤害，倒 6 秒', ve: '3,000 damage on the glow, down 6 s' },
       { zh: '怎么来', en: 'How to meet it', vz: '三只岚使都打倒过；之后摇召岚铃', ve: 'Beat all three envoys; later, ring a Storm Bell' },
       { zh: '掉落', en: 'Drops', vz: '望月、月岚套、一截龙脊、岚晶', ve: 'Moonwatcher, Moonsquall Set, Length of Dragon Spine, Storm Crystals' },
@@ -165,7 +165,8 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowZh: '图腾 · 翻滚护盾',
     eyebrowEn: 'Totem · Dodge guard',
     rows: [
-      { zh: '品质', en: 'Rarity', vz: '6（史诗）', ve: '6 (Epic)', tier: 6 },
+      { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
+      { zh: '效果', en: 'Effect', vz: '翻滚展开正面护盾，挡住后充能反击', ve: 'Dodging raises a frontal guard; a block charges a riposte' },
       { zh: '护盾', en: 'Guard', vz: '0.65 秒 · 正面 120°', ve: '0.65 s · frontal 120°' },
       { zh: '阻挡', en: 'Block', vz: '70% · 单次最多 60', ve: '70% · up to 60 per hit' },
       { zh: '冷却', en: 'Cooldown', vz: '4 秒', ve: '4 s' },
@@ -181,7 +182,7 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowZh: '近战武器 · 幽灵',
     eyebrowEn: 'Melee · Spectral',
     rows: [
-      { zh: '品质', en: 'Rarity', vz: '6（史诗）', ve: '6 (Epic)', tier: 6 },
+      { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
       { zh: '伤害', en: 'Damage', vz: '35.5' },
       { zh: '攻速 / 范围', en: 'Speed / Range', vz: '1.56 / 2.22 米', ve: '1.56 / 2.22 m' },
       { zh: '暴击', en: 'Crit', vz: '5.5% · 1.33x' },
@@ -196,7 +197,7 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowZh: '近战武器 · 火焰',
     eyebrowEn: 'Melee · Fire',
     rows: [
-      { zh: '品质', en: 'Rarity', vz: '7（传说）', ve: '7 (Legendary)', tier: 7 },
+      { zh: '品质', en: 'Rarity', vz: '7', tier: 7 },
       { zh: '基础伤害', en: 'Base damage', vz: '55' },
       { zh: '攻速 / 范围', en: 'Speed / Range', vz: '2.2 / 2.5 米', ve: '2.2 / 2.5 m' },
       { zh: '暴击', en: 'Crit', vz: '10% · 2.0x' },
@@ -304,6 +305,7 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowZh: '枪械与近战 · 岚潮',
     eyebrowEn: 'Guns & Melee · Storm Surge',
     rows: [
+      { zh: '品质', en: 'Rarity', vz: '7；望月 8', ve: '7; Moonwatcher 8', tier: 7 },
       { zh: '锚链炮', en: 'Anchor Chain Cannon', vz: '185 × 8 发', ve: '185 × 8' },
       { zh: '道钉连弩', en: 'Spike Repeater', vz: '92 × 16 发', ve: '92 × 16' },
       { zh: '帆刃', en: 'Sailblade', vz: '130，2.2 刀/秒', ve: '130 at 2.2/s' },
@@ -315,13 +317,15 @@ export const INFOBOX: Record<string, Infobox> = {
     links: ['/bosses/storm-envoys', '/bosses/stormlord'],
   },
   '/equipment/moonsquall-set': {
-    eyebrowZh: '头盔 + 护甲 · 岚潮',
-    eyebrowEn: 'Helmet + Armor · Storm Surge',
+    eyebrowZh: '套装 · 岚潮',
+    eyebrowEn: 'Armor set · Storm Surge',
     rows: [
-      { zh: '护甲等级', en: 'Armor level', vz: '8', tier: 8 },
+      { zh: '品质', en: 'Rarity', vz: '8', tier: 8 },
+      { zh: '部件', en: 'Pieces', vz: '月岚盔（头盔）/ 月岚甲（护甲）', ve: 'Moonsquall Helm / Moonsquall Armor' },
+      { zh: '护甲等级', en: 'Armor level', vz: '8' },
       { zh: '生命', en: 'Health', vz: '+15（两件）', ve: '+15 (both)' },
       { zh: '物理承伤', en: 'Physical taken', vz: '−40%（两件）', ve: '-40% (both)' },
-      { zh: '两件套', en: '2-piece', vz: '月亮 16 秒满一次，满时挨打推开身边的怪', ve: 'A moon fills every 16 s; get hit while full to throw enemies back' },
+      { zh: '套装效果', en: 'Set bonus', vz: '月亮 16 秒满一次，满时挨打推开身边的怪', ve: 'A moon fills every 16 s; get hit while full to throw enemies back' },
       { zh: '来源', en: 'Source', vz: '岚君', ve: 'The Stormlord' },
       { zh: '物品 ID', en: 'Internal ID', vz: '500525、500526', ve: '500525, 500526' },
     ],
@@ -331,7 +335,8 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowZh: '近战武器 · 岚潮',
     eyebrowEn: 'Melee · Storm Surge',
     rows: [
-      { zh: '左键一剑', en: 'Left-click', vz: '87' },
+      { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
+      { zh: '伤害', en: 'Damage', vz: '87（左键一剑）', ve: '87 per left-click' },
       { zh: '九道全中', en: 'All nine folds', vz: '约 4,670', ve: 'About 4,670' },
       { zh: '突进', en: 'Lunge', vz: '3–8 米', ve: '3–8 m' },
       { zh: '穿甲', en: 'Armor piercing', vz: '6' },
@@ -383,12 +388,41 @@ export const INFOBOX: Record<string, Infobox> = {
     links: ['/donor-items', '/equipment/deagle-spin-module', '/equipment/dragon-breath', '/bosses/dragon-king'],
   },
 
+  '/equipment/astral-staff': {
+    eyebrowZh: '近战武器 · 光棍',
+    eyebrowEn: 'Melee · Light staff',
+    rows: [
+      { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
+      { zh: '伤害', en: 'Damage', vz: '42' },
+      { zh: '攻速 / 范围', en: 'Speed / Range', vz: '1.45 / 2.3 米', ve: '1.45 / 2.3 m' },
+      { zh: '重击', en: 'Heavy attacks', vz: '1–3 豆棍势，共三式', ve: 'Three moves, 1–3 Focus' },
+      { zh: '耐久', en: 'Durability', vz: '100' },
+      { zh: '来源', en: 'Source', vz: '冠军之影', ve: 'Shadow of the Champion' },
+      { zh: '物品 ID', en: 'Internal ID', vz: '500104' },
+    ],
+    links: ['/systems/campaign'],
+  },
+
   // ── 图腾 ────────────────────────────────────────────────
+  '/equipment/reload-metronome': {
+    eyebrowZh: '图腾',
+    eyebrowEn: 'Totem',
+    rows: [
+      { zh: '品质', en: 'Rarity', vz: '5', tier: 5 },
+      { zh: '重量', en: 'Weight', vz: '0.3' },
+      { zh: '基础价值', en: 'Base value', vz: '16,000' },
+      { zh: '触发', en: 'Trigger', vz: '换弹到金色窗口时再按一次换弹键', ve: 'Press reload again inside the gold window' },
+      { zh: '窗口', en: 'Window', vz: '进度约 62% 处，0.16–0.30 秒', ve: 'At about 62%, 0.16–0.30 s wide' },
+      { zh: '来源', en: 'Source', vz: '急速团长掉落 20% / 钟守的旧物匣（好感 5 级，20 贝壳）', ve: "20% from Speedy Group Commander / Bell Keeper's Keepsakes (affinity Lv.5, 20 seashells)" },
+      { zh: '物品 ID', en: 'Internal ID', vz: '500107' },
+    ],
+    links: ['/equipment/silence-bell', '/systems/affinity-marriage'],
+  },
   '/equipment/flight-totem': {
     eyebrowZh: '图腾',
     eyebrowEn: 'Totem',
     rows: [
-      { zh: '品质', en: 'Rarity', vz: '6（史诗）', ve: '6 (Epic)', tier: 6 },
+      { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
       { zh: '效果', en: 'Effect', vz: '按住翻滚键起飞，松开滑翔', ve: 'Hold Dash to fly, release to glide' },
       { zh: '代价', en: 'Cost', vz: '持续消耗体力', ve: 'Drains stamina while airborne' },
       { zh: '死亡掉落', en: 'Drops on death', vz: '装备在槽位时保留', ve: 'Kept while equipped in its slot' },
@@ -401,7 +435,7 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowZh: '图腾 · 一次性',
     eyebrowEn: 'Totem · One-shot',
     rows: [
-      { zh: '品质', en: 'Rarity', vz: '6（史诗）', ve: '6 (Epic)', tier: 6 },
+      { zh: '品质', en: 'Rarity', vz: '6', tier: 6 },
       { zh: '触发', en: 'Trigger', vz: '血量降到 1 或以下', ve: 'HP drops to 1 or below' },
       { zh: '回复', en: 'Heal', vz: '最大生命值 50%', ve: '50% of max HP' },
       { zh: '反击', en: 'Counter', vz: '8 向棱彩弹，每颗 15 伤害', ve: '8 prism bolts, 15 damage each' },
@@ -449,7 +483,7 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '品质', en: 'Rarity', vz: '5', tier: 5 },
       { zh: '重量', en: 'Weight', vz: '0.4' },
       { zh: '基础价值', en: 'Base value', vz: '18,000' },
-      { zh: '护罩', en: 'Ward', vz: '80 点，先于生命吃敌方伤害', ve: '80 points, absorbs enemy damage before health' },
+      { zh: '效果', en: 'Effect', vz: '80 点护罩，先于生命吃敌方伤害', ve: 'An 80-point ward that takes enemy damage before your health' },
       { zh: '回充', en: 'Refill', vz: '挨打 5 秒后每秒 20；打碎后至少 9 秒', ve: '20/s from 5 s after the last hit; at least 9 s after shattering' },
       { zh: '不吃', en: 'Ignores', vz: '持续伤害、装备效果', ve: 'Damage over time, equipment effects' },
       { zh: '来源', en: 'Source', vz: '钟守的铜钟罩（无声钟守好感 5 级，30 贝壳）', ve: "Bell Keeper's Bronze Ward (Silent Bell Keeper, affinity Lv.5, 30 seashells)" },
@@ -487,6 +521,7 @@ export const INFOBOX: Record<string, Infobox> = {
     eyebrowEn: 'Totem',
     rows: [
       { zh: '品质', en: 'Rarity', vz: '5', tier: 5 },
+      { zh: '效果', en: 'Effect', vz: '受击蓄力，满层放出雷电', ve: 'Stores charge when hit; releases lightning at full stacks' },
       { zh: '蓄力', en: 'Charge', vz: '每次被攻击命中 +1 层，最多 5 层（持续伤害不计）', ve: '+1 stack per hit taken, max 5 (damage over time excluded)' },
       { zh: '蓄力冷却', en: 'Stack cooldown', vz: '0.3 秒', ve: '0.3 s' },
       { zh: '衰减', en: 'Decay', vz: '8 秒未受击清空', ve: 'All stacks drop after 8 s without a hit' },
@@ -701,6 +736,57 @@ export const INFOBOX: Record<string, Infobox> = {
       { zh: '地图', en: 'Maps', vz: '能摆下擂台的 BossRush 地图', ve: 'BossRush maps that fit an arena' },
       { zh: '难度', en: 'Difficulty', vz: '★★★☆☆' },
     ],
+  },
+
+  // ── 独立出击地图 ────────────────────────────────────────
+  '/maps/sky-island': {
+    eyebrowZh: '独立出击地图',
+    eyebrowEn: 'Standalone raid map',
+    rows: [
+      { zh: '怎么去', en: 'Getting there', vz: '做完杰夫的「云上的坐标」，在基地船边出发', ve: "Finish Jeff's Coordinates Above the Clouds, then leave from the boat at base" },
+      { zh: '快速出发', en: 'Quick Departure', vz: '5,000（先钉路牌）', ve: '5,000 (mark the signpost first)' },
+      { zh: '撤离', en: 'Extraction', vz: '码头光环一直开着，站 3 秒', ve: 'The dock ring is always open; stand in it for 3 s' },
+      { zh: '主线', en: 'Main goal', vz: '修好风标和星灯，去归航钟庭敲钟', ve: 'Fix the wind beacon and the star lamp, then ring the bell' },
+    ],
+    links: [
+      '/bosses/storm-envoys',
+      '/equipment/sky-island-starworks-gear',
+      '/equipment/sky-island-lords-gear',
+      '/equipment/sky-island-chiefs-gear',
+    ],
+  },
+  '/maps/tidegate': {
+    eyebrowZh: '独立出击地图',
+    eyebrowEn: 'Standalone raid map',
+    rows: [
+      { zh: '怎么去', en: 'Getting there', vz: '读过闸伯的信，从地堡下水道坐竹筏', ve: "Read Old Zha's letter, then take the raft in the bunker sewer" },
+      { zh: '快速出发', en: 'Quick Departure', vz: '3,000（先钉路牌）', ve: '3,000 (mark the signpost first)' },
+      { zh: '撤离', en: 'Extraction', vz: '公路检查站随时能走，站 10 秒', ve: 'The Highway Checkpoint is always open; stand there for 10 s' },
+      { zh: '头目', en: 'Boss', vz: '沙老大 · 铅锤（1,500 血）', ve: 'Leadline, the Dredge Boss (1,500 HP)' },
+    ],
+    links: ['/bosses/storm-envoys'],
+  },
+  '/maps/last-shift-yard': {
+    eyebrowZh: '独立出击地图',
+    eyebrowEn: 'Standalone raid map',
+    rows: [
+      { zh: '怎么去', en: 'Getting there', vz: '仓库区西场第二座龙门吊外，找余响剪票', ve: 'Hidden Warehouse, west yard, past the second gantry crane: see Yu Xiang' },
+      { zh: '快速出发', en: 'Quick Departure', vz: '2,000（先钉路牌）', ve: '2,000 (mark the signpost first)' },
+      { zh: '撤离', en: 'Extraction', vz: '北公路随时能走；末班车进站后有卡口', ve: 'The north road is always open; a checkpoint goes up once the last train is in' },
+      { zh: '头目', en: 'Boss', vz: '押运长（1,000 血）', ve: 'Chief Escort (1,000 HP)' },
+    ],
+    links: ['/bosses/storm-envoys'],
+  },
+  '/maps/moonwatch': {
+    eyebrowZh: '独立出击地图',
+    eyebrowEn: 'Standalone raid map',
+    rows: [
+      { zh: '怎么去', en: 'Getting there', vz: '解锁农场镇两个信标，从 13 号门车库坐班车', ve: 'Unlock both Farm Town beacons, then take the bus behind door 13' },
+      { zh: '快速出发', en: 'Quick Departure', vz: '3,000（先钉路牌）', ve: '3,000 (mark the signpost first)' },
+      { zh: '撤离', en: 'Extraction', vz: '十处，每趟开的不一样', ve: 'Ten points; which ones open changes every run' },
+      { zh: '头目', en: 'Bosses', vz: '16 名头目 + 30 名地盘头目', ve: '16 chiefs + 30 turf chiefs' },
+    ],
+    links: ['/maps/moonwatch-dam', '/maps/moonwatch-valley', '/maps/moonwatch-chiefs', '/bosses/stormlord'],
   },
 
   // ── NPC ─────────────────────────────────────────────────

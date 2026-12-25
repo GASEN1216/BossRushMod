@@ -135,7 +135,7 @@
     "key": "eq-phantom-scythe",
     "src": "/images/ui/eq-phantom-scythe.webp",
     "zh": "噬魂挽歌",
-    "en": "Soulreaper Requiem"
+    "en": "Soulreaper's Requiem"
   },
   {
     "key": "eq-dragon-set",
@@ -165,19 +165,19 @@
     "key": "eq-halberd",
     "src": "/images/ui/eq-halberd.webp",
     "zh": "焚皇断界戟",
-    "en": "Inferno Emperor's Realm-Breaking Halberd"
+    "en": "Skyburner Dragon Lord's Halberd"
   },
   {
     "key": "eq-dragon-breath",
     "src": "/images/ui/eq-dragon-breath.webp",
     "zh": "龙息",
-    "en": "Dragon Breath"
+    "en": "Dragon's Breath"
   },
   {
     "key": "eq-dragon-cannon",
     "src": "/images/ui/eq-dragon-cannon.webp",
     "zh": "焚天龙铳",
-    "en": "Dragon Cannon"
+    "en": "Skyburner Dragon Cannon"
   },
   {
     "key": "eq-frostmourne",
@@ -279,7 +279,7 @@
     "key": "npc-nurse",
     "src": "/images/ui/npc-nurse.webp",
     "zh": "羽织",
-    "en": "Yuori"
+    "en": "Yu Zhi"
   },
   {
     "key": "npc-courier",

@@ -2,7 +2,7 @@
 
 An upstream concrete dam cuts across a mountain gorge, splitting the spillway below into West and East Banks around an island powerhouse and Central Control; beyond the dam stretch five valley districts—Cement Works to the west, Forest Farm to the southwest, Old Street to the south, Visitor Center & Museum to the southeast, and the Lunar Station on the east ridge.
 
-See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 20 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 17 unique items.
+See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 20 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 20 unique items.
 
 ### Getting There & Run Rules
 

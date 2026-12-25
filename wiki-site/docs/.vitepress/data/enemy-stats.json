@@ -245,8 +245,8 @@
     "moonwatch-turf-prison-boss"
    ],
    "note": {
-    "zh": "具名头目不足 1000 血的抬到 1000；守备与头目手下的底模和天空岛小兵一样从上面那张官方 Boss 表里按岗位抽，数值同样 ×1.5。",
-    "en": "Named chiefs below 1000 HP are raised to 1000. Guards and henchmen draw their body from the same vanilla boss pool as the island patrols, with the same ×1.5."
+    "zh": "有名字的头目至少 1000 血。守备和头目手下是随机的官方 Boss，和天空岛小兵抽的是同一批，数值同样 ×1.5。",
+    "en": "Named chiefs have at least 1000 HP. Guards and henchmen are random vanilla bosses from the same pool as the island patrols, with the same ×1.5."
    }
   },
   {
@@ -459,8 +459,8 @@
     "en": "Original boss"
    },
    "note": {
-    "zh": "底模是官方幽灵：原版灵伤 ×6.5，女巫改回 ×1",
-    "en": "built on the vanilla ghost, which takes ×6.5 Psionic; the witch is set back to ×1"
+    "zh": "官方幽灵吃 ×6.5 灵伤，女巫只吃 ×1",
+    "en": "vanilla ghosts take ×6.5 Psionic; the witch only takes ×1"
    },
    "summary": {
     "zh": {
@@ -3412,8 +3412,8 @@
     "en": "Map boss"
    },
    "note": {
-    "zh": "底模是官方拾荒者，只把血量定成 1500",
-    "en": "a vanilla scavenger body with health set to 1500"
+    "zh": "抗性和官方拾荒者一样",
+    "en": "same resistances as a vanilla scavenger"
    },
    "summary": {
     "zh": {
@@ -3714,8 +3714,8 @@
     "en": "Map boss"
    },
    "note": {
-    "zh": "底模是官方「路障」",
-    "en": "built on the vanilla Roadblock boss"
+    "zh": "抗性和官方「路障」一样",
+    "en": "same resistances as the vanilla Roadblock boss"
    },
    "summary": {
     "zh": {
@@ -3778,8 +3778,8 @@
    ],
    "icon": "bossrush_moonwatch_captain",
    "role": {
-    "zh": "六大头目之一（底模为官方 PMC 队长，仅重设生命）",
-    "en": "Major chief (built on vanilla PMC Leader with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -3840,8 +3840,8 @@
    ],
    "icon": "bossrush_moonwatch_baitouweng",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -3902,8 +3902,8 @@
    ],
    "icon": "bossrush_moonwatch_lasso",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -3964,8 +3964,8 @@
    ],
    "icon": "bossrush_moonwatch_zuodihu",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -4026,8 +4026,8 @@
    ],
    "icon": "bossrush_moonwatch_jinlaba",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -4088,8 +4088,8 @@
    ],
    "icon": "bossrush_moonwatch_wangshu",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -4150,8 +4150,8 @@
    ],
    "icon": "bossrush_moonwatch_tailer",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4212,8 +4212,8 @@
    ],
    "icon": "bossrush_moonwatch_blaster",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4274,8 +4274,8 @@
    ],
    "icon": "bossrush_moonwatch_sawyer",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4336,8 +4336,8 @@
    ],
    "icon": "bossrush_moonwatch_whistler",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4398,8 +4398,8 @@
    ],
    "icon": "bossrush_moonwatch_roofcat",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4460,8 +4460,8 @@
    ],
    "icon": "bossrush_moonwatch_pawnbroker",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4522,8 +4522,8 @@
    ],
    "icon": "bossrush_moonwatch_wirer",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4584,8 +4584,8 @@
    ],
    "icon": "bossrush_moonwatch_busdriver",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4646,8 +4646,8 @@
    ],
    "icon": "bossrush_moonwatch_towerscope",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4708,8 +4708,8 @@
    ],
    "icon": "bossrush_moonwatch_signalman",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4761,8 +4761,8 @@
     }
    ],
    "note": {
-    "zh": "底模为官方仓储 USEC，与守备队互为敌对",
-    "en": "vanilla Warehouse USEC body; fights Dam Guards and player"
+    "zh": "和守备队也是敌人，碰上就打",
+    "en": "Fights the Dam Guards as well as you"
    },
    "summary": {
     "zh": {
@@ -6247,8 +6247,8 @@
     }
    ],
    "note": {
-    "zh": "普通、特殊、精英和五种 Boss 共用这一底模；毒伤倍率随游戏载入的丧尸变体在 0.1–1 之间",
-    "en": "normal, special, elite zombies and all five bosses share this body; poison varies 0.1–1 with the zombie variant the game loads"
+    "zh": "普通、特殊、精英和五种 Boss 抗性都一样；毒伤倍率看这一只的变体，在 0.1–1 之间",
+    "en": "the same for normal, special and elite zombies and all five bosses; poison varies 0.1–1 by zombie variant"
    },
    "summary": {
     "zh": {

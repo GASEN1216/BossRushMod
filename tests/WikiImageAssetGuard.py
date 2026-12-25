@@ -23,6 +23,9 @@
     5. 游戏内冒险家日志用的 asset / assetEn 路径都登记在 tools/production_icon_manifest.json：
        正式构建按路径取图只认 production_icons 压缩包（包在时不读散图），漏登记的插图在游戏里静默不出现
        （WikiIllustrations.ResolveAssets 跳过取不到图的条目）。
+    6. 每处配图写明 section（小节标题原文），与 at（标题序号）指到的是同一节，且中英两版标题层级一一对应：
+       at 只是「第几个标题」，前面插进一节，后面的图就整体错到隔壁去，不报错也不缺图
+       （望月川与丧尸模式出过：钥匙图排在敌人一节、Boss 图排在精英丧尸一节）。
 
     本 guard **不**校验图片内容或尺寸——那是 build_wiki_images.py 的职责。
 """
@@ -42,11 +45,35 @@ ILLUSTRATIONS = os.path.join(REPO_ROOT, "WikiContent", "illustrations.json")
 ICON_MANIFEST = os.path.join(REPO_ROOT, "tools", "production_icon_manifest.json")
 VALID_MODES = {"after-heading", "section-end"}
 VALID_KINDS = {"gallery", "figure", "icon"}
+WIKI_CONTENT = os.path.join(REPO_ROOT, "WikiContent")
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*)$")
 
 
 def fail(message):
     print("WikiImageAssetGuard: FAIL - " + message)
     return 1
+
+
+def content_files(lang):
+    """entryId -> WikiContent 源文件（条目分放在各类目子目录里）。"""
+    out = {}
+    for current, _dirs, files in os.walk(os.path.join(WIKI_CONTENT, lang)):
+        for name in files:
+            if name.endswith(".md"):
+                out[name[:-3]] = os.path.join(current, name)
+    return out
+
+
+def headings(path):
+    """按出现顺序给出 (层级, 标题)，与 sync-content.mjs / WikiIllustrations.cs 数标题的口径一致。"""
+    out = []
+    if path and os.path.isfile(path):
+        with open(path, "r", encoding="utf-8-sig") as handle:
+            for line in handle:
+                match = HEADING_RE.match(line.rstrip("\r\n"))
+                if match:
+                    out.append((len(match.group(1)), match.group(2).strip()))
+    return out
 
 
 def main():
@@ -139,10 +166,15 @@ def main():
                 bad_specs.append(asset_key + "(webSrcEn缺失:" + web_src_en + ")")
 
     placement_count = 0
+    misplaced = []
+    zh_files, en_files = content_files("zh"), content_files("en")
     for entry_id, specs in ill_entries.items():
         if not isinstance(specs, list) or not specs:
             bad_specs.append(entry_id + "(空列表)")
             continue
+        zh_heads, en_heads = headings(zh_files.get(entry_id)), headings(en_files.get(entry_id))
+        if [level for level, _ in zh_heads] != [level for level, _ in en_heads]:
+            misplaced.append(entry_id + "(中英两版标题对不上，同一个 at 会指到不同的小节)")
         for spec in specs:
             placement_count += 1
             mode = spec.get("mode", "") if isinstance(spec, dict) else ""
@@ -150,6 +182,10 @@ def main():
             if mode not in VALID_MODES or kind not in VALID_KINDS or not isinstance(spec.get("at"), int):
                 bad_specs.append(entry_id + "(字段无效)")
                 continue
+            at, section = spec["at"], spec.get("section")
+            actual = zh_heads[at][1] if 0 <= at < len(zh_heads) else "（没有这个标题）"
+            if section != actual:
+                misplaced.append("%s at=%d 现在是「%s」，section 写的是「%s」" % (entry_id, at, actual, section or ""))
             keys = spec.get("keys") or []
             group = spec.get("group") or ""
             if not keys and not group:
@@ -174,6 +210,9 @@ def main():
         if missing_groups:
             detail.append("group " + ", ".join(sorted(set(missing_groups))))
         return fail("WikiContent/illustrations.json 与 manifest 未对齐：" + "；".join(detail))
+    if misplaced:
+        return fail("%d 处配图不在它该在的小节（加了小节要把后面的 at 一起挪；新配图要写 section）：%s"
+                    % (len(misplaced), "；".join(misplaced[:6])))
 
     # ── 5. 游戏内插图都进了 production_icons 压缩包清单 ────────────────
     if not os.path.isfile(ICON_MANIFEST):

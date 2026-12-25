@@ -1,24 +1,15 @@
 <script setup lang="ts">
 /**
- * Layout — 整站骨架，照 MediaWiki Vector-legacy 的 DOM 重建。
+ * Layout — 整站骨架，DOM 与类名用 MediaWiki Vector-legacy 那一套。
  *
- * 这一版**不再继承 VitePress 默认主题**。默认主题的 DOM（固定顶栏 VPNav、
- * 272px 的 VPSidebar、右侧 VPDocAside 目录、上下篇 VPDocFooter）在 Vector 那套
- * 皮里一个都没有对应物：网络栏、Logo 带、门户框、标签页、分类栏、页脚全得新造。
- * 继续套着它就只能「先 display:none 掉一半，再往插槽里塞另一半」，最后是两套 DOM
- * 叠着加上千行 !important。自己写这二百行反而是改动更小的那条路。
- *
- * 换掉的只有表现层。数据与逻辑一行没动：structure.mts / infobox.mts /
- * useWiki / searchIndex / search.mts / seo.mts / feed.mts / sync-content.mjs
- * 全部照旧，VitePress 仍然管构建、路由、i18n、<Content>、page.headers、
- * lastUpdated 与本地搜索索引。
+ * **不继承 VitePress 默认主题**：默认主题的 DOM（固定顶栏 VPNav、272px 的 VPSidebar、
+ * 右侧 VPDocAside 目录、上下篇 VPDocFooter）在这套版式里一个都没有对应物，套着它就只能
+ * 「先 display:none 掉一半，再往插槽里塞另一半」。VitePress 仍然管构建、路由、i18n、
+ * <Content>、page.headers、lastUpdated 与本地搜索索引。
  *
  * id 与 class 一律沿用 MediaWiki 的原名（#mw-panel / #mw-head / #content /
- * .catlinks / .mw-parser-output …）：它们是通用名字，照抄能让 CSS 逐条对着
- * 目标站的实现改，将来排错不用做心智转换。
- *
- * 网格挂在 .mw-layout 而不是 <body> 上——VitePress 的根是 #app，
- * 这是与目标站唯一的结构性差别。
+ * .catlinks / .mw-parser-output …）：它们是通用名字，排错时不用做心智转换。
+ * 网格挂在 .mw-layout 而不是 <body> 上——VitePress 的根是 #app。
  */
 import { computed, onMounted } from 'vue'
 import { Content, useData } from 'vitepress'
@@ -28,7 +19,7 @@ import WikiHead from './components/WikiHead.vue'
 import WikiCatlinks from './components/WikiCatlinks.vue'
 import WikiFooter from './components/WikiFooter.vue'
 import WikiCompare from './components/WikiCompare.vue'
-import WikiCardGrid from './components/WikiCardGrid.vue'
+import WikiVersionNav from './components/WikiVersionNav.vue'
 import WikiNavbox from './components/WikiNavbox.vue'
 import WikiNotFound from './components/WikiNotFound.vue'
 import WikiRefPreview from './components/WikiRefPreview.vue'
@@ -38,10 +29,15 @@ import { useUiText } from './composables/useUiText'
 
 const ui = useUiText()
 const { page, frontmatter, localeIndex, theme, site } = useData()
-const { hubCategory } = useWiki()
+const { canonical, hubCategory, isChangelog } = useWiki()
 
 /** 首页是门户版式：不出分类栏，也不出页尾同类导航。 */
 const isHome = computed(() => frontmatter.value.layout === 'page')
+
+/** 类目主页和更新日志总览本身就是全部条目，页尾不再列一遍。 */
+const isIndexPage = computed(
+  () => hubCategory.value != null || canonical.value.replace(/\/$/, '') === '/changelog'
+)
 
 /**
  * 搜索预热（原样保留，只把「意图」的选择器换成新搜索框的 #searchInput）。
@@ -111,13 +107,13 @@ onMounted(scheduleWarmup)
         <template v-else>
           <div id="bodyContent" class="vector-body">
             <div id="mw-content-text" class="mw-body-content">
-              <!-- 正文内部的顺序由 config.mts 在渲染期决定：
-                   h1 → #contentSub → 速查框 → 导语 → 目录框 → h2 … -->
+              <!-- 正文内部的顺序由 config.mts 在渲染期决定：h1 → 位置提示 → 速查框 → 目录 →
+                   导语 → h2 …，速查框和目录宽屏上站右边一栏；类目主页在导语之后插条目宫格 -->
               <Content class="mw-parser-output" />
 
-              <WikiCompare v-if="hubCategory" :category="hubCategory" />
-              <WikiCardGrid v-if="hubCategory" :category="hubCategory" />
-              <WikiNavbox v-if="!isHome" />
+              <WikiCompare v-if="hubCategory?.compare" :category="hubCategory" />
+              <WikiVersionNav v-if="isChangelog && !isIndexPage" />
+              <WikiNavbox v-if="!isHome && !isIndexPage" />
             </div>
           </div>
           <WikiCatlinks v-if="!isHome" />

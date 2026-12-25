@@ -173,6 +173,10 @@ All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a 
 
 ## Vale Enemies and Chiefs
 
+The full health, resistance and immunity table is on the online wiki.
+
+## Keys, Tools & Film (8)
+
 <div class="brs-gallery">
 
 ![Dam Access Card](/images/scenes/sc-mw-access-card.webp)
@@ -202,9 +206,18 @@ All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a 
 </div>
 
 
-(The online wiki automatically renders the full Moonwatch Vale chief and enemy resistance table here.)
+Found only in Moonwatch Vale and excluded from random reward pools:
 
-## Keys, Tools & Film (8)
+- **Dam Access Card** (grade 4, 2,000, 0.02 kg): unlocks the Central Control 1F vault room once after power is on. Drops from Captain Breaker (100%) and rarely in duty desk or Barracks 2 lockers.
+- **Armory Key** (grade 3, 800, 0.05 kg): opens the Guard Camp armory once. Carried by the West Bridge Tower Sentry (50%) or Barracks 1 north bunk locker (15%).
+- **Freight Lift Crank** (grade 5, 0, 1.2 kg): never breaks; cranks the freight lift loudly without power. Given by **Auntie Bell** for the **Uncut Final Reel**.
+- **Duty Armband** (totem, grade 4, 4,800, 0.1 kg): Moonwatch Vale only; resting posts ignore you past 12 m unless you shoot, open crates in sight, sprint close, or enter 6 m (Captain and Plant Guards ignore it). Found in Barracks 1 north locker (12%) or Dam Patrollers.
+- **Sealed Film Canister** (grade 4, 4,500, 0.6 kg): spawns 60% of runs (100% on Moonlit Set); sell sealed or open for a **Location Claim Slip**.
+- **Location Claim Slip** (grade 2, 0, 0.01 kg): matches one of four Location Equipment Lockers by its back photo.
+- **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
+- **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
+
+## Signature Gear (12)
 
 <div class="brs-gallery">
 
@@ -237,19 +250,6 @@ All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a 
 
 </div>
 
-
-Found only in Moonwatch Vale and excluded from random reward pools:
-
-- **Dam Access Card** (grade 4, 2,000, 0.02 kg): unlocks the Central Control 1F vault room once after power is on. Drops from Captain Breaker (100%) and rarely in duty desk or Barracks 2 lockers.
-- **Armory Key** (grade 3, 800, 0.05 kg): opens the Guard Camp armory once. Carried by the West Bridge Tower Sentry (50%) or Barracks 1 north bunk locker (15%).
-- **Freight Lift Crank** (grade 5, 0, 1.2 kg): never breaks; cranks the freight lift loudly without power. Given by **Auntie Bell** for the **Uncut Final Reel**.
-- **Duty Armband** (totem, grade 4, 4,800, 0.1 kg): Moonwatch Vale only; resting posts ignore you past 12 m unless you shoot, open crates in sight, sprint close, or enter 6 m (Captain and Plant Guards ignore it). Found in Barracks 1 north locker (12%) or Dam Patrollers.
-- **Sealed Film Canister** (grade 4, 4,500, 0.6 kg): spawns 60% of runs (100% on Moonlit Set); sell sealed or open for a **Location Claim Slip**.
-- **Location Claim Slip** (grade 2, 0, 0.01 kg): matches one of four Location Equipment Lockers by its back photo.
-- **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
-- **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
-
-## Signature Gear (12)
 
 Except where noted for Vale-specific mechanics, all twelve pieces work across every raid map and combat zone and never appear in random pools:
 
