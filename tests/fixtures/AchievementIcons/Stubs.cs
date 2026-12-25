@@ -137,3 +137,40 @@ namespace UnityEngine
         }
     }
 }
+
+namespace UnityEngine.Networking
+{
+    public sealed class UnityWebRequest : IDisposable
+    {
+        public enum Result { Success, DataProcessingError }
+        public Result result;
+        public Texture2D Content;
+        public int Disposals;
+        public bool Aborted;
+        public event Action<UnityWebRequest> completed;
+        public UnityWebRequest SendWebRequest() { return this; }
+        public void Complete(Texture2D texture)
+        {
+            Content = texture;
+            result = texture == null ? Result.DataProcessingError : Result.Success;
+            completed?.Invoke(this);
+        }
+        public void Abort() { Aborted = true; }
+        public void Dispose() { Disposals++; }
+    }
+
+    public static class UnityWebRequestTexture
+    {
+        public static UnityWebRequest Last;
+        public static UnityWebRequest GetTexture(string url, bool nonReadable)
+        {
+            if (!new Uri(url).IsFile || !nonReadable) throw new Exception("expected a local, GPU-only texture");
+            return Last = new UnityWebRequest();
+        }
+    }
+
+    public static class DownloadHandlerTexture
+    {
+        public static Texture2D GetContent(UnityWebRequest request) { return request.Content; }
+    }
+}

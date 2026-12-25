@@ -33,12 +33,18 @@ def main():
 
     effects = read('ZombieModeRewardEffects.cs')
     fields = member(effects, 'internal sealed partial class ZombieModeRuntimeModule')
-    source = 'using System; using System.Collections.Generic; using UnityEngine; using ItemStatsSystem; using ItemStatsSystem.Stats;\nnamespace BossRush {\n' + fields
+    source = 'using System; using System.Collections.Generic; using UnityEngine; using Random = UnityEngine.Random; using ItemStatsSystem; using ItemStatsSystem.Stats;\nnamespace BossRush {\n' + fields
     models = read('ZombieModeModels.cs')
     for signature in ('public enum ZombieModeCombatPhase', 'public enum ZombieModeRewardType',
+                      'public enum ZombieModeStarterLoadout', 'public sealed class ZombieModeRewardCatalogEntry',
                       'public enum ZombieModeRewardCategory', 'public sealed class ZombieModeRewardNode'):
         source += member(models, signature) + '\n'
+    # Keep node creation, eligibility, all reroll paths and settlement together.
+    source += member(read('ZombieModeRuntimeModule_RewardCatalogAndSelection.cs'),
+                     'internal sealed partial class ZombieModeRuntimeModule') + '\n'
     source += '\ninternal sealed partial class ZombieModeRuntimeModule {\n'
+    source += '\n'.join(line for line in read('ZombieModeRewards.cs').splitlines()
+                        if line.strip().startswith('private const string ZombieModeAttribute')) + '\n'
     selections = {
         'ZombieModeRewardNpcServices.cs': [
             'internal ZombieModeTemporaryNpc FindZombieModeTemporaryNpc(',
@@ -48,9 +54,10 @@ def main():
             'private bool TryPurchaseZombieModeGuaranteedMerchantStockFromPool(',
             'public bool TryUseZombieModeNurseService(',
         ],
-        'ZombieModeRuntimeModule_RewardCatalogAndSelection.cs': [
-            'public bool SpendZombieModePurificationPoints(', 'internal void RefundZombieModePurificationPoints(',
-            'public void SelectZombieModeReward(',
+        'ZombieModeRewardItemGrants.cs': [
+            'internal string GetZombieModeAttributeKey(',
+            'internal float GetZombieModeAttributeCap(',
+            'internal static bool IsZombieModeAttributeBonusAtCap(',
         ],
         'ZombieModeRewards.cs': [
             'internal static ZombieModeRewardCategory GetZombieModeRewardCategory(',
@@ -70,6 +77,12 @@ def main():
             'private void RestoreExistingZombieModeProjectileSpreadSnapshot(',
         ],
         'ZombieModeRewardOptionCore.cs': [
+            'private bool ApplyZombieModeOptionReward(',
+            'private bool IsZombieModePhase2ContractReward(',
+            'internal int GetZombieModeLifestealRewardChanceGain(',
+            'private void ApplyZombieModeLifestealReward(',
+            'internal int GetZombieModeOptionTradeoffPurificationCost(',
+            'private bool TrySpendZombieModeOptionPurificationCost(',
             'internal void RemoveZombieModeOptionRuntimeEffects()',
             'private float GetZombieModeOptionTradeoffGunDamagePenalty(',
             'private float GetZombieModeOptionTradeoffReloadSpeedPenalty(',
@@ -77,6 +90,7 @@ def main():
         'ZombieModeRewardEffectsAndNpc.cs': [
             'internal void BindZombieModeTemporaryNpcServices(', 'private GameObject CreateZombieModeTemporaryCourierNpc(',
             'internal string GetZombieModePendingTemporaryNpcServiceType(',
+            'internal ZombieModeTemporaryRealNpcRecord FindZombieModeTemporaryRealNpc(',
         ],
         'ZombieModeDropsAndPerformance.cs': [
             'internal void RecycleZombieModeTemporaryNpcs(', 'internal void RecycleZombieModeTemporaryRealNpcs(',
@@ -110,7 +124,8 @@ def main():
     generated = OUT / 'Production.cs'
     generated.write_text(source, encoding='utf-8')
     (OUT / 'production-sha256.json').write_text(json.dumps(hashes, indent=2), encoding='utf-8')
-    sources = [generated, HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'SpreadRegression.cs', ROOT / 'Utilities/RunScopedRegistry.cs']
+    sources = [generated, HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'SpreadRegression.cs',
+               HERE / 'SelectionRegression.cs', ROOT / 'Utilities/RunScopedRegistry.cs']
     includes = ''.join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in sources)
     project = OUT / 'Regression.csproj'
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'

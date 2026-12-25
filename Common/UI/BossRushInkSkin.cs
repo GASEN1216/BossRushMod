@@ -21,7 +21,6 @@
 // ============================================================================
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using TMPro;
 using UnityEngine;
@@ -153,16 +152,28 @@ namespace BossRush
             const int size = 160;
             const int border = 36;
             Color32[] pixels = new Color32[size * size];
+            // 同一列共用上下纸边，同一行共用左右纸边。四条边各采样 size 次即可。
+            float[] bottomEdge = new float[size];
+            float[] topEdge = new float[size];
+            for (int x = 0; x < size; x++)
+            {
+                bottomEdge[x] = 10f + 2.6f * Fbm(x * 0.045f, 5.7f, Seed + 33, 3);
+                topEdge[x] = size - 1 - 3.5f - 2.4f * Fbm(x * 0.045f, 9.9f, Seed + 34, 3);
+            }
             for (int y = 0; y < size; y++)
             {
+                float left = 6f + 2.4f * Fbm(y * 0.045f, 3.1f, Seed + 31, 3);
+                float right = size - 1 - 6f - 2.4f * Fbm(y * 0.045f, 8.3f, Seed + 32, 3);
                 for (int x = 0; x < size; x++)
                 {
-                    // 纸边：四边各留出影子的位置，下边留得最多（y 向上）。
-                    float left = 6f + 2.4f * Fbm(y * 0.045f, 3.1f, Seed + 31, 3);
-                    float right = size - 1 - 6f - 2.4f * Fbm(y * 0.045f, 8.3f, Seed + 32, 3);
-                    float bottom = 10f + 2.6f * Fbm(x * 0.045f, 5.7f, Seed + 33, 3);
-                    float top = size - 1 - 3.5f - 2.4f * Fbm(x * 0.045f, 9.9f, Seed + 34, 3);
+                    float bottom = bottomEdge[x];
+                    float top = topEdge[x];
                     float d = Mathf.Min(Mathf.Min(x - left, right - x), Mathf.Min(y - bottom, top - y));
+                    if (d >= 5f)
+                    {
+                        pixels[y * size + x] = new Color32(255, 255, 255, 255);
+                        continue;
+                    }
                     float paper = Mathf.Clamp01(d + 0.5f);
                     // 影子：以纸块下移 4 像素为中心，向外 9 像素收净。
                     float sx = Mathf.Max(0f, Mathf.Max(left - x, x - right));
@@ -236,6 +247,17 @@ namespace BossRush
             const int size = 128;
             const int border = 40;
             Color32[] pixels = new Color32[size * size];
+            // 笔心和笔宽只依赖最近的边和沿边坐标。
+            float[] centers = new float[4 * size];
+            float[] widths = new float[4 * size];
+            for (int edge = 0; edge < 4; edge++)
+            {
+                for (int i = 0; i < size; i++)
+                {
+                    centers[edge * size + i] = 10f + 2.4f * (Fbm(i * 0.03f, edge * 5.1f + 11f, Seed + 6, 2) - 0.5f);
+                    widths[edge * size + i] = 1.3f + 1.7f * Fbm(i * 0.05f, edge * 3.3f, Seed + 7, 2);
+                }
+            }
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
@@ -243,20 +265,25 @@ namespace BossRush
                     int edge;
                     float along;
                     float d = EdgeDistance(x, y, size, size, out edge, out along);
-                    float center = 10f + 2.4f * (Fbm(along * 0.03f, edge * 5.1f + 11f, Seed + 6, 2) - 0.5f);
-                    float width = 1.3f + 1.7f * Fbm(along * 0.05f, edge * 3.3f, Seed + 7, 2);
+                    int index = edge * size + (int)along;
+                    float center = centers[index];
+                    float width = widths[index];
                     // 四角积墨：两条边都近的地方笔更粗。
                     float cornerX = Mathf.Min(x, size - 1 - x);
                     float cornerY = Mathf.Min(y, size - 1 - y);
                     float corner = 1f - Mathf.Clamp01((Mathf.Max(cornerX, cornerY) - 6f) / 22f);
                     width *= 1f + 0.9f * corner;
                     float t = (d - center) / width;
+                    if (t * t > 7f || d > border - 2)
+                    {
+                        pixels[y * size + x] = new Color32(255, 255, 255, 0);
+                        continue;
+                    }
                     float alpha = Mathf.Exp(-t * t);
                     // 飞白：沿笔方向的断口，越往笔尾（每条边的后半段）越干。
                     float gap = Fbm(along * 0.11f, edge * 7.9f + d * 0.35f, Seed + 8, 2);
                     alpha *= 0.18f + 0.82f * Smooth01((gap - 0.28f) / 0.18f);
                     alpha *= 0.72f + 0.28f * Fbm(along * 0.6f, d * 1.9f, Seed + 9, 1);
-                    if (d > border - 2) alpha = 0f;
                     pixels[y * size + x] = ToPixel(1f, Mathf.Clamp01(alpha * 1.15f));
                 }
             }
@@ -366,31 +393,60 @@ namespace BossRush
             return sealSprite;
         }
 
+        // 墨晕、墨环的轮廓只随角度变化。用临时的等角采样表插值，避免逐像素重复算多层圆周噪声。
+        // 首尾共用一个采样点，透明像素也写白色 RGB，保留双线性过滤下的边缘颜色。
+        private const int InkAngleSteps = 2048;
+
+        private static int InkAngleIndex(float dx, float dy, out float fraction)
+        {
+            float angle = (Mathf.Atan2(dy, dx) + Mathf.PI) * (InkAngleSteps / (2f * Mathf.PI));
+            int index = (int)angle;
+            fraction = angle - index;
+            return index & (InkAngleSteps - 1);
+        }
+
+        private static float BlotRim(float theta)
+        {
+            return 0.62f + 0.18f * CircleNoise(theta, 2.4f, Seed + 17) + 0.05f * CircleNoise(theta, 9f, Seed + 18);
+        }
+
         /// <summary>墨晕：一滴墨在纸上洇开的形状，边缘不规则、带几点溅墨。</summary>
         internal static Sprite GetBlotSprite()
         {
             if (blotSprite != null) return blotSprite;
             const int size = 256;
+            float[] rims = new float[InkAngleSteps + 1];
+            for (int i = 0; i < InkAngleSteps; i++)
+                rims[i] = BlotRim(i * (2f * Mathf.PI / InkAngleSteps) - Mathf.PI);
+            rims[InkAngleSteps] = rims[0];
             Color32[] pixels = new Color32[size * size];
             float half = (size - 1) * 0.5f;
             for (int y = 0; y < size; y++)
             {
+                float dy = (y - half) / half;
                 for (int x = 0; x < size; x++)
                 {
                     float dx = (x - half) / half;
-                    float dy = (y - half) / half;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    float theta = Mathf.Atan2(dy, dx);
-                    float rim = 0.62f + 0.18f * CircleNoise(theta, 2.4f, Seed + 17) + 0.05f * CircleNoise(theta, 9f, Seed + 18);
-                    float alpha = Smooth01((rim - r) / 0.22f);
-                    alpha *= 0.78f + 0.22f * Fbm(x * 0.03f, y * 0.03f, Seed + 19, 2);
-                    // 溅墨：外圈零星小点。
-                    if (r > rim && r < 0.97f)
+                    float alpha = 0f;
+                    if (r < 0.97f)
                     {
-                        float splat = Fbm(x * 0.09f, y * 0.09f, Seed + 20, 2);
-                        if (splat > 0.78f) alpha = Mathf.Max(alpha, Smooth01((splat - 0.78f) / 0.06f) * 0.6f);
+                        float fraction;
+                        int i = InkAngleIndex(dx, dy, out fraction);
+                        float rim = Mathf.LerpUnclamped(rims[i], rims[i + 1], fraction);
+                        // 溅墨的开关是不连续的，贴近轮廓时用原公式判定。
+                        if (Mathf.Abs(rim - r) < 0.001f) rim = BlotRim(Mathf.Atan2(dy, dx));
+                        if (r <= rim)
+                        {
+                            alpha = Smooth01((rim - r) / 0.22f);
+                            alpha *= 0.78f + 0.22f * Fbm(x * 0.03f, y * 0.03f, Seed + 19, 2);
+                        }
+                        else
+                        {
+                            float splat = Fbm(x * 0.09f, y * 0.09f, Seed + 20, 2);
+                            if (splat > 0.78f) alpha = Smooth01((splat - 0.78f) / 0.06f) * 0.6f;
+                        }
                     }
-                    if (r >= 0.99f) alpha = 0f;
                     pixels[y * size + x] = ToPixel(1f, alpha);
                 }
             }
@@ -403,23 +459,38 @@ namespace BossRush
         {
             if (ringSprite != null) return ringSprite;
             const int size = 256;
+            Vector3[] profile = new Vector3[InkAngleSteps + 1];
+            for (int i = 0; i < InkAngleSteps; i++)
+            {
+                float theta = i * (2f * Mathf.PI / InkAngleSteps) - Mathf.PI;
+                float center = 0.80f + 0.025f * CircleNoise(theta, 3f, Seed + 21);
+                float width = 0.030f + 0.030f * (0.5f + 0.5f * CircleNoise(theta, 2f, Seed + 22));
+                float gap = 0.5f + 0.5f * CircleNoise(theta, 7f, Seed + 23);
+                profile[i] = new Vector3(center, width, gap);
+            }
+            profile[InkAngleSteps] = profile[0];
             Color32[] pixels = new Color32[size * size];
             float half = (size - 1) * 0.5f;
             for (int y = 0; y < size; y++)
             {
+                float dy = (y - half) / half;
                 for (int x = 0; x < size; x++)
                 {
                     float dx = (x - half) / half;
-                    float dy = (y - half) / half;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    float theta = Mathf.Atan2(dy, dx);
-                    float center = 0.80f + 0.025f * CircleNoise(theta, 3f, Seed + 21);
-                    float width = 0.030f + 0.030f * (0.5f + 0.5f * CircleNoise(theta, 2f, Seed + 22));
-                    float t = (r - center) / width;
+                    // 笔心在 0.775 至 0.825，笔宽至多 0.06。超出 2.5 倍笔宽后 alpha 舍入为 0。
+                    if (r < 0.625f || r > 0.975f)
+                    {
+                        pixels[y * size + x] = new Color32(255, 255, 255, 0);
+                        continue;
+                    }
+                    float fraction;
+                    int i = InkAngleIndex(dx, dy, out fraction);
+                    Vector3 sample = Vector3.LerpUnclamped(profile[i], profile[i + 1], fraction);
+                    float t = (r - sample.x) / sample.y;
                     float alpha = Mathf.Exp(-t * t);
-                    float gap = 0.5f + 0.5f * CircleNoise(theta, 7f, Seed + 23);
-                    alpha *= 0.2f + 0.8f * Smooth01((gap - 0.3f) / 0.2f);
-                    pixels[y * size + x] = ToPixel(1f, Mathf.Clamp01(alpha));
+                    alpha *= 0.2f + 0.8f * Smooth01((sample.z - 0.3f) / 0.2f);
+                    pixels[y * size + x] = ToPixel(1f, alpha);
                 }
             }
             ringSprite = BuildSprite("BossRushInk_Ring", size, size, pixels, Vector4.zero);
@@ -989,7 +1060,10 @@ namespace BossRush
             float b = Hash(xi + 1, yi, seed);
             float c = Hash(xi, yi + 1, seed);
             float d = Hash(xi + 1, yi + 1, seed);
-            return Mathf.Lerp(Mathf.Lerp(a, b, sx), Mathf.Lerp(c, d, sx), sy);
+            // sx 和 sy 已在 [0,1]，无需三次重复钳位。
+            float lower = a + (b - a) * sx;
+            float upper = c + (d - c) * sx;
+            return lower + (upper - lower) * sy;
         }
 
         /// <summary>分形噪声，输出约 0–1。</summary>
@@ -1062,100 +1136,6 @@ namespace BossRush
             DestroySprite(ref ringSprite);
             DestroySprite(ref glowSprite);
             soundWarned = false;
-        }
-    }
-
-    /// <summary>
-    /// 标记：面板打开时要「写」出来的墨笔（<see cref="BossRushInkSkin.PlayInkReveal"/>，
-    /// 以及共享打开动效经 <see cref="BossRushInkTheme.WriteRevealStrokes"/>）。
-    /// </summary>
-    internal sealed class BossRushInkRevealStroke : MonoBehaviour
-    {
-        /// <summary>整笔宽度；小于 0 = 还没写过。</summary>
-        internal float FullWidth = -1f;
-    }
-
-    /// <summary>
-    /// 水墨动效的驱动器：挂在动效所属的界面物体上，物体销毁动效就停。
-    /// unscaled 时间（模态面板会把 timeScale 压到 0），官方暂停菜单开着时冻结。
-    /// 缓动只用 <see cref="BossRushUI.EaseOut"/> 与 <see cref="BossRushUI.SmoothStep"/>。
-    /// </summary>
-    internal sealed class BossRushInkMotion : MonoBehaviour
-    {
-        private sealed class Track
-        {
-            internal float Delay;
-            internal float Duration;
-            internal bool EaseOut;
-            internal Action<float> Apply;
-            internal Action Done;
-            internal float Elapsed;
-            internal bool Started;
-        }
-
-        private readonly List<Track> tracks = new List<Track>();
-
-        internal static BossRushInkMotion For(GameObject host)
-        {
-            BossRushInkMotion motion = host.GetComponent<BossRushInkMotion>();
-            if (motion == null) motion = host.AddComponent<BossRushInkMotion>();
-            motion.enabled = true;
-            return motion;
-        }
-
-        /// <summary>加一段动效：<paramref name="delay"/> 秒后开始，<paramref name="duration"/> 秒内把 0→1 交给 <paramref name="apply"/>。</summary>
-        internal void Add(float delay, float duration, bool easeOut, Action<float> apply, Action done = null)
-        {
-            if (apply == null) return;
-            Track track = new Track { Delay = Mathf.Max(0f, delay), Duration = Mathf.Max(0.01f, duration), EaseOut = easeOut, Apply = apply, Done = done };
-            tracks.Add(track);
-            if (track.Delay <= 0f)
-            {
-                track.Started = true;
-                SafeApply(track, 0f);
-            }
-            enabled = true;
-        }
-
-        private void Update()
-        {
-            if (tracks.Count == 0)
-            {
-                enabled = false;
-                return;
-            }
-            if (BossRushUI.IsGamePaused()) return;
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
-            for (int i = tracks.Count - 1; i >= 0; i--)
-            {
-                Track track = tracks[i];
-                track.Elapsed += dt;
-                if (track.Elapsed < track.Delay) continue;
-                track.Started = true;
-                float t = Mathf.Clamp01((track.Elapsed - track.Delay) / track.Duration);
-                SafeApply(track, t);
-                if (t >= 1f)
-                {
-                    tracks.RemoveAt(i);
-                    if (track.Done != null)
-                    {
-                        try { track.Done(); }
-                        catch (Exception e) { ModBehaviour.DevLog("[InkMotion] 收尾回调失败: " + e.Message); }
-                    }
-                }
-            }
-        }
-
-        private static void SafeApply(Track track, float t)
-        {
-            float eased = track.EaseOut ? BossRushUI.EaseOut(t) : BossRushUI.SmoothStep(t);
-            try { track.Apply(eased); }
-            catch (Exception e) { ModBehaviour.DevLog("[InkMotion] 动效回调失败: " + e.Message); }
-        }
-
-        private void OnDestroy()
-        {
-            tracks.Clear();
         }
     }
 }

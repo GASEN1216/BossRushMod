@@ -90,6 +90,7 @@ echo(/reference:UnityEngine.AudioModule.dll
 echo(/reference:UnityEngine.UnityWebRequestWWWModule.dll
 echo(/reference:UnityEngine.UnityWebRequestModule.dll
 echo(/reference:UnityEngine.UnityWebRequestAudioModule.dll
+echo(/reference:UnityEngine.UnityWebRequestTextureModule.dll
 echo(/reference:Eflatun.SceneReference.dll
 echo(/reference:Assembly-CSharp.dll
 echo(/reference:UnityEngine.UIModule.dll
@@ -154,6 +155,7 @@ echo(Common\UI\BossRushUISlider.cs
 echo(Common\UI\BossRushUIAnimation.cs
 echo(Common\UI\BossRushUIFeel.cs
 echo(Common\UI\BossRushInkSkin.cs
+echo(Common\UI\BossRushInkMotion.cs
 echo(Common\UI\BossRushInkTheme.cs
 echo(Common\UI\BossRushPaperSheet.cs
 echo(Common\UI\BossRushHudColors.cs

@@ -328,6 +328,25 @@ namespace BossRush
             return null;
         }
 
+        // 只复用容器。装备、碰撞和骨骼随角色变化，检查结果不能跨角色或跨次保留。
+        private sealed class ZombieModeVisualScan
+        {
+            internal readonly List<Renderer> Renderers = new List<Renderer>();
+            internal readonly List<Transform> Descendants = new List<Transform>();
+            internal readonly HashSet<Transform> SafePaths = new HashSet<Transform>();
+            internal readonly HashSet<Transform> Roots = new HashSet<Transform>();
+
+            internal void Clear()
+            {
+                Renderers.Clear();
+                Descendants.Clear();
+                SafePaths.Clear();
+                Roots.Clear();
+            }
+        }
+
+        private ZombieModeVisualScan zombieModeVisualScan;
+
         private void ApplyZombieModeMutationVisualIdentity(
             CharacterMainControl enemy,
             ZombieModeEnemyRuntimeMarker marker)
@@ -398,15 +417,36 @@ namespace BossRush
 
             visualScale = Mathf.Clamp(visualScale, 1f, ZombieModeTuning.ZombieModeMaxVisualScale);
             marker.VisualFaceApplied = TryApplyZombieModeCustomFaceIdentity(enemy, marker, targetColor);
-            Renderer[] renderers = null;
-            try { renderers = enemy.GetComponentsInChildren<Renderer>(true); } catch { renderers = null; }
-            HashSet<Transform> safeVisualRoots = new HashSet<Transform>();
-            if (renderers != null)
+            ZombieModeVisualScan scan = zombieModeVisualScan ?? new ZombieModeVisualScan();
+            zombieModeVisualScan = null;
+            try
             {
-                for (int i = 0; i < renderers.Length; i++)
+                ApplyZombieModeMutationRenderers(enemy, marker, visualScale, targetColor, hasTargetColor, scan);
+            }
+            finally
+            {
+                scan.Clear();
+                zombieModeVisualScan = scan;
+            }
+            if (!marker.VisualFaceApplied && !marker.VisualScaleApplied)
+            {
+                EnsureZombieModeFootMarkerFallback(enemy, marker, targetColor);
+            }
+        }
+
+        private void ApplyZombieModeMutationRenderers(
+            CharacterMainControl enemy, ZombieModeEnemyRuntimeMarker marker,
+            float visualScale, Color targetColor, bool hasTargetColor, ZombieModeVisualScan scan)
+        {
+            List<Renderer> renderers = scan.Renderers;
+            try { enemy.GetComponentsInChildren(true, renderers); } catch { renderers.Clear(); }
+            HashSet<Transform> safeVisualRoots = scan.Roots;
+            if (renderers.Count > 0)
+            {
+                for (int i = 0; i < renderers.Count; i++)
                 {
                     Renderer renderer = renderers[i];
-                    if (!IsZombieModeSafeVisualRenderer(enemy, renderer))
+                    if (!IsZombieModeSafeVisualRenderer(enemy, renderer, scan))
                     {
                         continue;
                     }
@@ -418,10 +458,10 @@ namespace BossRush
                         {
                             Color current = Color.white;
                             Material shared = renderer.sharedMaterial;
-                            if (shared != null && shared.HasProperty("_Color"))
-                                current = shared.GetColor("_Color");
-                            else if (shared != null && shared.HasProperty("_BaseColor"))
-                                current = shared.GetColor("_BaseColor");
+                            if (shared != null && shared.HasProperty(ZombieModeRendererColorProperty))
+                                current = shared.GetColor(ZombieModeRendererColorProperty);
+                            else if (shared != null && shared.HasProperty(ZombieModeRendererBaseColorProperty))
+                                current = shared.GetColor(ZombieModeRendererBaseColorProperty);
                             SetZombieModeRendererColor(renderer, Color.Lerp(current, targetColor, 0.65f));
                         }
                     }
@@ -472,10 +512,6 @@ namespace BossRush
             }
 
             marker.VisualScaleApplied = scaledRootCount > 0 && visualScale > 1.0001f;
-            if (!marker.VisualFaceApplied && !marker.VisualScaleApplied)
-            {
-                EnsureZombieModeFootMarkerFallback(enemy, marker, targetColor);
-            }
         }
 
         private static Color GetZombieModeEliteVisualColor(List<ZombieModeEliteAffix> affixes)
@@ -766,7 +802,8 @@ namespace BossRush
 
         private static bool IsZombieModeSafeVisualRenderer(
             CharacterMainControl enemy,
-            Renderer renderer)
+            Renderer renderer,
+            ZombieModeVisualScan scan)
         {
             if (enemy == null || renderer == null || renderer.transform == null ||
                 (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer)))
@@ -780,7 +817,7 @@ namespace BossRush
                 : null;
             if (visualRoot == enemy.transform || visualRoot == characterModelRoot ||
                 !visualRoot.IsChildOf(enemy.transform) ||
-                HasZombieModeUnsafeVisualAncestor(enemy.transform, visualRoot))
+                HasZombieModeUnsafeVisualPath(enemy, visualRoot, scan))
             {
                 return false;
             }
@@ -796,12 +833,15 @@ namespace BossRush
                     return false;
                 }
 
-                Transform[] descendants = visualRoot.GetComponentsInChildren<Transform>(true);
-                for (int i = 0; i < descendants.Length; i++)
+                // visualRoot 本身已在父链中查过，叶子不需要再查子树。
+                List<Transform> descendants = scan.Descendants;
+                descendants.Clear();
+                if (visualRoot.childCount > 0) visualRoot.GetComponentsInChildren(true, descendants);
+                for (int i = 0; i < descendants.Count; i++)
                 {
-                    string nodeName = descendants[i] != null && descendants[i].name != null
-                        ? descendants[i].name.ToLowerInvariant()
-                        : string.Empty;
+                    Transform child = descendants[i];
+                    if (child == null || child == visualRoot) continue;
+                    string nodeName = (child.name ?? string.Empty).ToLowerInvariant();
                     if (nodeName.Contains("socket") || nodeName.Contains("collider") ||
                         nodeName.Contains("attack") || nodeName.Contains("weapon") ||
                         nodeName.Contains("handheld") || nodeName.Contains("muzzle") ||
@@ -836,6 +876,26 @@ namespace BossRush
             return true;
         }
 
+        private static bool HasZombieModeUnsafeVisualPath(
+            CharacterMainControl enemy, Transform visualRoot, ZombieModeVisualScan scan)
+        {
+            // 同一头部或肢体下的多个网格常共用父链。只跳过本次扫描中已逐层验过的安全部分。
+            Transform parent = visualRoot.parent;
+            if (parent != null && scan.SafePaths.Contains(parent))
+            {
+                if (HasZombieModeUnsafeVisualAncestor(parent, visualRoot)) return true;
+                scan.SafePaths.Add(visualRoot);
+                return false;
+            }
+
+            if (HasZombieModeUnsafeVisualAncestor(enemy.transform, visualRoot)) return true;
+            Transform current = visualRoot;
+            Transform root = enemy.transform;
+            while (current != null && current != root && scan.SafePaths.Add(current))
+                current = current.parent;
+            return false;
+        }
+
         private static bool HasZombieModeUnsafeVisualAncestor(
             Transform enemyRoot,
             Transform visualRoot)
@@ -852,9 +912,7 @@ namespace BossRush
                 }
                 catch { return true; }
 
-                string nodeName = current.name != null
-                    ? current.name.ToLowerInvariant()
-                    : string.Empty;
+                string nodeName = (current.name ?? string.Empty).ToLowerInvariant();
                 if (nodeName.Contains("socket") || nodeName.Contains("collider") ||
                     nodeName.Contains("attack") || nodeName.Contains("weapon") ||
                     nodeName.Contains("handheld") || nodeName.Contains("muzzle") ||

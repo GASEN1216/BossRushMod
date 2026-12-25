@@ -597,6 +597,7 @@ namespace BossRush
             candidate.SpawnTime = GetZombieModeRuntimeNow();
             candidate.HighValue = highValue;
             candidate.BossDrop = bossDrop;
+            if (!highValue && !bossDrop) zombieModeProtectedDropCount = 0;
             runState.EntityDropCleanupCandidates.Add(candidate);
             RegisterZombieModeRunOnlyObject(runId, ZombieModeRunOnlyObjectKind.Unknown, gameObject, gameObject, null);
         }
@@ -608,6 +609,11 @@ namespace BossRush
             pendingDropBubbleEliteBoxes = 0;
             pendingDropBubbleConvertedBoxes = 0;
             lastDropBubbleFlushTime = 0f;
+            zombieModeLastDropPickupScanTime = 0f;
+            zombieModeProtectedDropCount = 0;
+            pendingSurgeNotification = false;
+            pendingSurgeVfx = false;
+            nextSurgeFeedbackTime = 0f;
         }
 
         private void RecordZombieModeAggregatedDrop(int stars, int ammo, int eliteBoxes, int convertedBoxes)
@@ -620,6 +626,7 @@ namespace BossRush
 
         internal void FlushZombieModeAggregatedDropBubble(bool forceImmediate)
         {
+            FlushZombieModeSurgeFeedback(forceImmediate);
             if (pendingDropBubbleStars <= 0 && pendingDropBubbleAmmo <= 0
                 && pendingDropBubbleEliteBoxes <= 0 && pendingDropBubbleConvertedBoxes <= 0)
             {
@@ -691,6 +698,7 @@ namespace BossRush
 
         /// <summary>候选掉落物的拾取检查上次执行时间。见 DropPickupScanIntervalSeconds。</summary>
         private float zombieModeLastDropPickupScanTime;
+        private int zombieModeProtectedDropCount;
 
         internal void CleanupZombieModeExpiredDropCandidates()
         {
@@ -736,8 +744,6 @@ namespace BossRush
                 return;
             }
 
-            CharacterMainControl player = CharacterMainControl.Main;
-            Vector3 playerPosition = player != null ? player.transform.position : Vector3.zero;
             float now = GetZombieModeRuntimeNow();
             // 拾取检查要对每个候选物做一次 GetComponent，中后期候选物有几十个，
             // 不能每帧跑；波次清理必须立即准确，所以强制清理时不受节流限制。
@@ -747,6 +753,14 @@ namespace BossRush
             {
                 zombieModeLastDropPickupScanTime = now;
             }
+            else if (zombieModeProtectedDropCount == runState.EntityDropCleanupCandidates.Count)
+            {
+                // 上次剩下的全是 Boss 箱或高价值箱，普通帧不会到期。拾取扫描、开波和退局仍逐个验归属。
+                return;
+            }
+            int protectedDrops = 0;
+            bool havePlayerPosition = false;
+            Vector3 playerPosition = Vector3.zero;
             bool shouldPruneDestroyedRunOnlyRecords = false;
             for (int i = runState.EntityDropCleanupCandidates.Count - 1; i >= 0; i--)
             {
@@ -771,17 +785,16 @@ namespace BossRush
                     }
                 }
 
+                // 开波只保留 Boss 奖励箱。普通高价值掉落只在波内免于到期。
+                if (candidate.BossDrop || (!forceWaveCleanup && candidate.HighValue))
+                {
+                    protectedDrops++;
+                    continue;
+                }
                 bool waveExpired = forceWaveCleanup ||
                                    runState.CurrentWave - candidate.WaveAtSpawn >= ZombieModeTuning.DropCleanupWaveAge;
                 bool timeExpired = now - candidate.SpawnTime >= ZombieModeTuning.DropCleanupAgeSeconds;
-                // 波次结算只保留 Boss 奖励箱；精英丧尸的普通高价值掉落也属于散落物，
-                // 不能因为 HighValue 标记而跨波次无限累积。
-                if (candidate.BossDrop ||
-                    (!forceWaveCleanup && candidate.HighValue) ||
-                    (!waveExpired && !timeExpired))
-                {
-                    continue;
-                }
+                if (!waveExpired && !timeExpired) continue;
 
                 // 全表拾取扫描可以降频，销毁前的所有权保护不能降频。
                 // 只给本帧实际到期的候选补查，避免重新引入每帧全表 GetComponent。
@@ -819,6 +832,12 @@ namespace BossRush
                     continue;
                 }
 
+                if (!havePlayerPosition)
+                {
+                    CharacterMainControl player = CharacterMainControl.Main;
+                    playerPosition = player != null ? player.transform.position : Vector3.zero;
+                    havePlayerPosition = true;
+                }
                 Vector3 delta = candidate.GameObject.transform.position - playerPosition;
                 delta.y = 0f;
                 if (delta.sqrMagnitude < 25f)
@@ -831,6 +850,7 @@ namespace BossRush
                 runState.EntityDropCleanupCandidates.RemoveAt(i);
             }
 
+            zombieModeProtectedDropCount = protectedDrops == runState.EntityDropCleanupCandidates.Count ? protectedDrops : 0;
             if (shouldPruneDestroyedRunOnlyRecords && !forceWaveCleanup)
             {
                 PruneZombieModeUnknownRunOnlyRecords();

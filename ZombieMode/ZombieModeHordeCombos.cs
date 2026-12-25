@@ -42,6 +42,7 @@ namespace BossRush
         private readonly List<ZombieModeEnemyRuntimeMarker> sprinters = new List<ZombieModeEnemyRuntimeMarker>();
         private readonly List<ZombieModeEnemyRuntimeMarker> plagues = new List<ZombieModeEnemyRuntimeMarker>();
         private readonly List<ZombieModeEnemyRuntimeMarker> exploders = new List<ZombieModeEnemyRuntimeMarker>();
+        private readonly List<int> igniteCandidates = new List<int>(3);
         private readonly List<ZombieModeEnemyRuntimeMarker> commanders = new List<ZombieModeEnemyRuntimeMarker>();
         private readonly List<ZombieModeEnemyRuntimeMarker> normals = new List<ZombieModeEnemyRuntimeMarker>();
         private readonly List<ZombieModeEnemyRuntimeMarker> reachable = new List<ZombieModeEnemyRuntimeMarker>();
@@ -264,18 +265,20 @@ namespace BossRush
                 ZombieModeEnemyRuntimeMarker pm = plagues[i];
                 CharacterMainControl pc = Owner(pm);
                 if (!Ready(igniteReady, pc.GetInstanceID(), now)) continue;
-                List<ZombieModeEnemyRuntimeMarker> near = new List<ZombieModeEnemyRuntimeMarker>();
-                for (int e = 0; e < exploders.Count && near.Count < 3; e++)
+                Vector3 source = pc.transform.position;
+                igniteCandidates.Clear();
+                for (int e = 0; e < exploders.Count && igniteCandidates.Count < 3; e++)
                 {
-                    if (FlatDistance(exploders[e].transform.position, pc.transform.position) <= ZombieModeHordeTuning.IgniteRadius) near.Add(exploders[e]);
+                    if (FlatDistance(exploders[e].transform.position, source) <= ZombieModeHordeTuning.IgniteRadius) igniteCandidates.Add(e);
                 }
-                if (near.Count < 2) continue;
+                if (igniteCandidates.Count < 2) continue;
                 ZombieModeHordeMember spitter = runtime.Claim(pc, pm);
                 if (spitter == null) continue;
-                List<ZombieModeHordeMember> fuses = new List<ZombieModeHordeMember>();
-                for (int e = 0; e < near.Count; e++)
+                List<ZombieModeHordeMember> fuses = new List<ZombieModeHordeMember>(igniteCandidates.Count);
+                for (int e = 0; e < igniteCandidates.Count; e++)
                 {
-                    ZombieModeHordeMember f = runtime.Claim(Owner(near[e]), near[e]);
+                    ZombieModeEnemyRuntimeMarker candidate = exploders[igniteCandidates[e]];
+                    ZombieModeHordeMember f = runtime.Claim(Owner(candidate), candidate);
                     if (f != null) fuses.Add(f);
                 }
                 if (fuses.Count < 2)
@@ -293,25 +296,29 @@ namespace BossRush
 
         private void TryEncircle(CharacterMainControl player, Vector3 p, float now)
         {
+            if (normals.Count < ZombieModeHordeTuning.EncircleMinimumZombies) return;
+            // 合围目标是同一个主角，与谁擂鼓无关。只在找到第一名合格指挥者时检查一次视线。
+            reachable.Clear();
             for (int i = 0; i < commanders.Count; i++)
             {
                 ZombieModeEnemyRuntimeMarker cm = commanders[i];
                 CharacterMainControl cc = Owner(cm);
                 if (!Ready(encircleReady, cc.GetInstanceID(), now)) continue;
                 if (FlatDistance(cc.transform.position, p) > ZombieModeHordeTuning.EncircleRadius) continue;
-                // 隔着墙、矮墙的不算（绕位是直线赶的，实测隔着地形的整场原地不动）。
-                reachable.Clear();
-                for (int n = 0; n < normals.Count; n++)
+                if (reachable.Count == 0)
                 {
-                    Vector3 at = normals[n].transform.position;
-                    if (FlatDistance(at, p) > ZombieModeHordeTuning.EncircleRadius) continue;
-                    if (!ZombieModeHordeRuntime.ClearLine(at, p)) continue;
-                    reachable.Add(normals[n]);
+                    for (int n = 0; n < normals.Count; n++)
+                    {
+                        Vector3 at = normals[n].transform.position;
+                        if (FlatDistance(at, p) > ZombieModeHordeTuning.EncircleRadius) continue;
+                        if (!ZombieModeHordeRuntime.ClearLine(at, p)) continue;
+                        reachable.Add(normals[n]);
+                    }
+                    if (reachable.Count < ZombieModeHordeTuning.EncircleMinimumZombies) return;
                 }
-                if (reachable.Count < ZombieModeHordeTuning.EncircleMinimumZombies) continue;
                 ZombieModeHordeMember commander = runtime.Claim(cc, cm);
                 if (commander == null) continue;
-                List<ZombieModeHordeMember> pack = new List<ZombieModeHordeMember>();
+                List<ZombieModeHordeMember> pack = new List<ZombieModeHordeMember>(12);
                 for (int n = 0; n < reachable.Count && pack.Count < 12; n++)
                 {
                     ZombieModeHordeMember m = runtime.Claim(Owner(reachable[n]), reachable[n]);
@@ -354,6 +361,7 @@ namespace BossRush
             sprinters.Clear();
             plagues.Clear();
             exploders.Clear();
+            igniteCandidates.Clear();
             commanders.Clear();
             normals.Clear();
             reachable.Clear();

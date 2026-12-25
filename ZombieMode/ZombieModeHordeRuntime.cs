@@ -41,6 +41,19 @@ namespace BossRush
         private readonly List<Splitter> splitters = new List<Splitter>();
         private readonly List<GameObject> tracked = new List<GameObject>();
         private readonly List<ZombieModeEnemyRuntimeMarker> scratch = new List<ZombieModeEnemyRuntimeMarker>();
+        private readonly List<PullCandidate> pullCandidates = new List<PullCandidate>();
+
+        private struct PullCandidate : IComparable<PullCandidate>
+        {
+            internal float DistanceSqr;
+            internal int Index;
+
+            public int CompareTo(PullCandidate other)
+            {
+                int order = DistanceSqr.CompareTo(other.DistanceSqr);
+                return order != 0 ? order : Index.CompareTo(other.Index);
+            }
+        }
         // 地形树坐标（按 x 排序）：官方的树是 Terrain 的树实例，没有单独的碰撞体和渲染器，只能从地形数据里读。
         private float[] treeX;
         private float[] treeZ;
@@ -327,28 +340,26 @@ namespace BossRush
             if (want <= 0) return;
             Host.CollectHordeCandidates(scratch);
             float radius2 = ZombieModeHordeTuning.GatherPullRadius * ZombieModeHordeTuning.GatherPullRadius;
-            // 简单的按距离挑：每轮挑最近的一只，want 不大（≤ 18），场上 ≤ 150。
-            for (int pick = 0; pick < want; pick++)
+            // 同一次集结只排一次距离，等距按登记顺序。按需检查接管资格和视线，避免每抽一只就再扫全场。
+            pullCandidates.Clear();
+            for (int i = 0; i < scratch.Count; i++)
             {
-                int best = -1;
-                float bestD = radius2;
-                for (int i = 0; i < scratch.Count; i++)
-                {
-                    ZombieModeEnemyRuntimeMarker m = scratch[i];
-                    if (!Pullable(m)) continue;
-                    float d = Flat(m.transform.position - formation.Center).sqrMagnitude;
-                    if (d >= bestD) continue;
-                    // 集结是直线赶过去的：中间隔着墙、树、矮墙的不抽，免得顶在那里 4 秒。
-                    if (!ClearLine(m.transform.position, formation.Center)) { scratch.RemoveAt(i); i--; continue; }
-                    bestD = d;
-                    best = i;
-                }
-                if (best < 0) break;
-                ZombieModeEnemyRuntimeMarker chosen = scratch[best];
-                scratch.RemoveAt(best);
+                ZombieModeEnemyRuntimeMarker marker = scratch[i];
+                if (marker == null) continue;
+                float distanceSqr = Flat(marker.transform.position - formation.Center).sqrMagnitude;
+                if (distanceSqr < radius2)
+                    pullCandidates.Add(new PullCandidate { DistanceSqr = distanceSqr, Index = i });
+            }
+            pullCandidates.Sort();
+            for (int i = 0; i < pullCandidates.Count && want > 0; i++)
+            {
+                ZombieModeEnemyRuntimeMarker chosen = scratch[pullCandidates[i].Index];
+                if (!Pullable(chosen) || !ClearLine(chosen.transform.position, formation.Center)) continue;
+                want--; // 与原抽调一致：接管失败的名额留给外围补刷。
                 ZombieModeHordeMember member = Claim(chosen.Owner != null ? chosen.Owner : chosen.GetComponent<CharacterMainControl>(), chosen);
                 if (member != null) formation.Adopt(member);
             }
+            pullCandidates.Clear();
             scratch.Clear();
         }
 
@@ -853,6 +864,7 @@ namespace BossRush
             }
             tracked.Clear();
             scratch.Clear();
+            pullCandidates.Clear();
             treeX = null;
             treeZ = null;
             wave = -1;

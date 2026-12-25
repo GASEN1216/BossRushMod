@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using BossRush;
 using UnityEngine;
+using UnityEngine.Networking;
 using UObject = UnityEngine.Object;
 
 // 生产 ModSprites（按路径取图的唯一入口）与借用它的 MapThumbnailCache。
@@ -22,6 +23,7 @@ internal static class ResourceOwnershipTests
         Directory.CreateDirectory(Path.Combine(root, "Assets", "Items"));
         ModSprites.ResetStaticCaches();
         ProductionIconCache.ResetStaticCaches();
+        CheckPaperRequest(root);
         CheckDecodeAndCache(root);
         CheckRejectedPaths();
         CheckFailures(root);
@@ -29,6 +31,37 @@ internal static class ResourceOwnershipTests
         CheckSceneRelease(root);
         CheckMapThumbnails(root);
         Console.WriteLine("ResourceOwnership: " + assertions + " PASS (production ModSprites + MapThumbnailCache, Unity doubles)");
+    }
+
+    private static void CheckPaperRequest(string root)
+    {
+        const string path = "Assets/Items/paper #1.png";
+        File.WriteAllBytes(Path.Combine(root, path), new byte[] { 1 });
+        Texture2D shown = null;
+        Action<Texture2D> ready = texture => shown = texture;
+        ModSprites.RequestPaperTexture(path, ready);
+        UnityWebRequest pending = UnityWebRequestTexture.Last;
+        ModSprites.RequestPaperTexture(path, ready);
+        Check(pending != null && pending == UnityWebRequestTexture.Last && shown == null, "one in-flight paper request");
+        ModSprites.ResetStaticCaches();
+        Check(pending.Aborted && pending.Disposals == 1, "shutdown cancels and disposes");
+        ModSprites.RequestPaperTexture(path, ready);
+        UnityWebRequest retry = UnityWebRequestTexture.Last;
+        pending.Complete(new Texture2D(2, 2, TextureFormat.RGBA32, false));
+        Check(shown == null && pending.Disposals == 1 && retry != pending, "late completion cannot replace a new request");
+        retry.Complete(null);
+        Check(shown == null && retry.Disposals == 1, "invalid paper retains gradient and permits retry");
+        ModSprites.RequestPaperTexture(path, ready);
+        UnityWebRequest success = UnityWebRequestTexture.Last;
+        Texture2D paper = new Texture2D(4, 4, TextureFormat.RGBA32, false);
+        success.Complete(paper);
+        Check(shown == paper && success.Disposals == 1 && paper.wrapMode == TextureWrapMode.Clamp, "decoded paper ready");
+        shown = null;
+        ModSprites.RequestPaperTexture(path, ready);
+        Check(shown == paper && UnityWebRequestTexture.Last == success, "reopened paper borrows texture");
+        ModSprites.ResetStaticCaches();
+        ModSprites.ResetStaticCaches();
+        Check(paper.destroyCalls == 1, "paper texture released once");
     }
 
     private static void CheckDecodeAndCache(string root)

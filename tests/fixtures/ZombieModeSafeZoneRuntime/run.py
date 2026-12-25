@@ -57,6 +57,7 @@ def main():
         start = spatial.index(field)
         source += spatial[start:spatial.index(";", start) + 1] + "\n"
     for signature in ("internal bool IsZombieModeKnownEnemy(",
+                      "internal bool TryGetZombieModeKnownEnemyMarker(",
                       "internal void RegisterZombieModeEnemyInstanceId(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker)",
                       "internal void UnregisterZombieModeEnemyInstanceId(",
                       "internal int CollectZombieModeRuntimeEnemyMarkers(",
