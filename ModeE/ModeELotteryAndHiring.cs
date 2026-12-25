@@ -587,21 +587,19 @@ namespace BossRush
         internal bool CanInteractWithModeEBossHireOffer(CharacterMainControl character)
         {
             ModeEBossHireState state;
-            return character != null &&
+            return modeEShellTransactionOwner == null &&
+                   character != null &&
                    modeEBossHireOffers.TryGetValue(character, out state) &&
-                   IsModeEBossHireStateCurrent(state) && !state.Hired &&
-                   state.Owner == null &&
-                   modeEShellTransactionOwner == null &&
-                   modeEShellEconomyAvailable &&
-                   modeEShellBalance >= GetCurrentModeEBossHirePrice(state);
+                   ShouldShowModeEBossHireOffer(state, out _);
         }
 
         private bool ShouldShowModeEBossHireOffer(ModeEBossHireState state, out int price)
         {
             price = state != null ? GetCurrentModeEBossHirePrice(state) : int.MaxValue;
-            return IsModeEBossHireStateCurrent(state) && !state.Hired &&
-                   state.Owner == null &&
-                   modeEShellEconomyAvailable && modeEShellBalance >= price;
+            // 每次贝壳余额变化都会刷新全部报价，买不起的报价无需再访问角色组件。
+            return modeEShellEconomyAvailable && modeEShellBalance >= price &&
+                   state != null && !state.Hired && state.Owner == null &&
+                   IsModeEBossHireStateCurrent(state);
         }
 
         private void RefreshModeEBossHireOffers()

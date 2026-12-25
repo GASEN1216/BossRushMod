@@ -99,12 +99,13 @@ namespace BossRush
 
             float halfSize = (textureSize - 1) * 0.5f;
             Color clear = new Color(0f, 0f, 0f, 0f);
+            Color[] row = new Color[textureSize];
             for (int y = 0; y < textureSize; y++)
             {
+                float normalizedY = (y - halfSize) / halfSize;
                 for (int x = 0; x < textureSize; x++)
                 {
                     float normalizedX = (x - halfSize) / halfSize;
-                    float normalizedY = (y - halfSize) / halfSize;
                     float distance = Mathf.Sqrt(normalizedX * normalizedX + normalizedY * normalizedY);
 
                     Color pixel = clear;
@@ -121,8 +122,9 @@ namespace BossRush
                         }
                     }
 
-                    texture.SetPixel(x, y, pixel);
+                    row[x] = pixel;
                 }
+                texture.SetPixels(0, y, textureSize, 1, row);
             }
 
             texture.Apply();

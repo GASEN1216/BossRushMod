@@ -11,6 +11,23 @@ internal static class Program
     }
     private static void Main()
     {
+        var wave = new ModeEFEnemyRegistry();
+        UnityEngine.Object.EqualityChecks = 0;
+        for (int i = 0; i < 256; i++)
+        {
+            var recruit = new CharacterMainControl("new" + i);
+            wave.UntrackModeEAliveEnemy(recruit);
+            wave.TrackModeEAliveEnemy(recruit, Teams.wolf);
+        }
+        int checks = UnityEngine.Object.EqualityChecks;
+        Console.WriteLine("256 fresh registrations, equality checks=" + checks);
+        Check(checks < 512 && wave.LegacyAliveEnemies.Count == 256 && wave.GetFactionAliveList(Teams.wolf).Count == 256,
+              "fresh registrations do not search the whole roster");
+        var external = new CharacterMainControl("external");
+        wave.LegacyAliveEnemies[10] = external;
+        wave.UntrackModeEAliveEnemy(external);
+        Check(wave.LegacyAliveEnemies.Count == 255 && !wave.LegacyAliveEnemies.Contains(external),
+              "legacy in-place replacements retain the cleanup fallback");
         var shared = new ModeEFEnemyRegistry();
         var first = new CharacterMainControl("first");
         var second = new CharacterMainControl("second");

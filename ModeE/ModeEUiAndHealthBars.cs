@@ -373,19 +373,26 @@ namespace BossRush
             int targetId = target.GetInstanceID();
             int barId = healthBar.GetInstanceID();
             int previousTargetId = 0;
-            if (modeEHealthBarTargetIdsByBarId.TryGetValue(barId, out previousTargetId) &&
-                previousTargetId != targetId)
+            if (modeEHealthBarTargetIdsByBarId.TryGetValue(barId, out previousTargetId))
             {
                 HealthBar previousBar = null;
                 if (modeEHealthBarCacheByTargetId.TryGetValue(previousTargetId, out previousBar) &&
                     object.ReferenceEquals(previousBar, healthBar))
                 {
+                    if (previousTargetId == targetId)
+                    {
+                        return;
+                    }
+
                     modeEHealthBarCacheByTargetId.Remove(previousTargetId);
                 }
 
-                modeEHealthBarBaseTextByBarId.Remove(barId);
-                modeEHealthBarDesiredTextByBarId.Remove(barId);
-                modeEHealthBarAppliedVersionByBarId.Remove(barId);
+                if (previousTargetId != targetId)
+                {
+                    modeEHealthBarBaseTextByBarId.Remove(barId);
+                    modeEHealthBarDesiredTextByBarId.Remove(barId);
+                    modeEHealthBarAppliedVersionByBarId.Remove(barId);
+                }
             }
 
             modeEHealthBarCacheByTargetId[targetId] = healthBar;

@@ -239,8 +239,66 @@ namespace BossRush
             Check(zombie.Teleports == 1 && bone.transform.parent == zombie.transform && Same(bone.transform.localPosition, new Vector3(0, 2, 0)) && Finite(lateHead.transform.position),
                 "current depth restores a reparented cached ancestor before its unsampled new head using the new parent snapshot");
         }
+        private static void CheckFactionRecovery(bool bloodHunt, int size)
+        {
+            Reset();
+            var owner = new Owner { EActive = !bloodHunt, FActive = bloodHunt };
+            var enemies = bloodHunt ? owner.F : owner.E;
+            for (int i = 0; i < size; i++)
+            {
+                var enemy = Enemy("faction" + i);
+                enemies.Add(enemy);
+                owner.Runtime.RegisterEnemyRecoveryAnchor(enemy, enemy.transform.position);
+            }
+
+            // Give every sample a frame number. Verify coverage and peak work independently of batch order.
+            var states = States(owner.Runtime);
+            int peak = 0;
+            var samples = new int[size];
+            for (int frame = 1; frame <= 32; frame++)
+            {
+                foreach (var enemy in enemies) enemy.transform.position = new Vector3(frame, 0, 0);
+                owner.Tick(1f / 32);
+                int sampled = 0;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var state = (EnemyRecoveryMonitor.EnemyRecoveryState)states[enemies[i]];
+                    if (state.lastSamplePosition.x != frame) continue;
+                    samples[i]++;
+                    sampled++;
+                }
+                peak = Math.Max(peak, sampled);
+            }
+            Check(Array.TrueForAll(samples, count => count == 1), "each E/F enemy sampled once in the first second");
+            Check(peak < size / 2, "recovery work spread across frames");
+            Console.WriteLine("Recovery " + (bloodHunt ? "F" : "E") + " size=" + size + " peak at 32 Hz=" + peak);
+
+            owner.Tick(.875f);
+            var retired = enemies[enemies.Count - 1];
+            owner.Runtime.UnregisterEnemyRecovery(retired);
+            enemies.Remove(retired);
+            var replacement = Enemy("replacement");
+            enemies.Add(replacement);
+            owner.Runtime.RegisterEnemyRecoveryAnchor(replacement, new Vector3(8, 0, 0));
+            replacement.transform.position = new Vector3(42, 0, 0);
+            owner.Tick(.125f);
+            Check(!states.Contains(retired) && states.Contains(replacement), "retirement and replacement during a sweep");
+            owner.Tick(1f);
+            var fresh = (EnemyRecoveryMonitor.EnemyRecoveryState)states[replacement];
+            Check(fresh.lastSamplePosition.x == 42 && fresh.excludedAnchorPosition.x == 8,
+                "next sweep covers replacement and preserves its spawn anchor");
+
+            owner.Tick(.875f);
+            owner.Runtime.ClearEnemyRecoveryMonitorState();
+            enemies.Clear();
+            owner.Tick(1f);
+            Check(states.Count == 0, "clearing the run also cancels the unfinished sweep");
+        }
+
         private static void Main()
         {
+            CheckFactionRecovery(false, 100);
+            CheckFactionRecovery(true, 389);
             InvalidTransformCases();
             Reset(); var owner = new Owner(); var enemy = Enemy("inactive");
             owner.Runtime.RegisterEnemyRecoveryAnchor(enemy, enemy.transform.position); owner.Tick(1);

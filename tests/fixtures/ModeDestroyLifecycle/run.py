@@ -46,6 +46,7 @@ groups = {
     },
 }
 generated = ['using System; using System.Collections.Generic; using UnityEngine; using UnityEngine.Events; using ItemStatsSystem; namespace BossRush {']
+generated.extend(['internal static class BossStatScaling {', member('Utilities/BossStatScaling.cs', 'internal static Stat GetGrowthStat('), '}'])
 for owner, sources in groups.items():
     generated.append('internal sealed partial class ' + owner + ' {')
     for source, signatures in sources.items():

@@ -8,7 +8,7 @@ using RecoveryTransformSnapshot = BossRush.EnemyRecoveryTransformSafety.Recovery
 
 namespace BossRush
 {
-    internal sealed class EnemyRecoveryMonitor
+    internal sealed partial class EnemyRecoveryMonitor
     {
         internal delegate void AppendRecoveryCandidates(List<Vector3> candidates, ref bool prevalidated);
         internal delegate bool TryRecoveryPosition(out Vector3 position);
@@ -183,6 +183,8 @@ namespace BossRush
         internal void ClearEnemyRecoveryMonitorState()
         {
             enemyRecoveryCheckTimer = 0f;
+            modeEFRecoveryBatch.Clear();
+            modeEFRecoveryCursor = -1;
             enemyRecoveryStates.Clear();
             enemyRecoverySeenEnemies.Clear();
             enemyRecoveryRemovalBuffer.Clear();
@@ -253,6 +255,8 @@ namespace BossRush
             }
 
             enemyRecoveryStates.Remove(enemy);
+            // 已排入本轮的对象可能在轮到它之前死亡或被移出模式。
+            enemyRecoverySeenEnemies.Remove(enemy);
         }
 
         internal void UpdateEnemyRecoveryMonitor()
@@ -278,6 +282,12 @@ namespace BossRush
                 }
 
                 enemyRecoveryCheckTimer += Time.deltaTime;
+                if (!modeDActive && (modeEActive || modeFActive))
+                {
+                    UpdateModeEFRecovery();
+                    return;
+                }
+
                 if (enemyRecoveryCheckTimer < EnemyRecoveryCheckInterval)
                 {
                     return;
@@ -295,14 +305,6 @@ namespace BossRush
                 if (modeDActive)
                 {
                     MonitorEnemyRecoveryList(modeDCurrentWaveEnemies, player);
-                }
-                else if (modeEActive)
-                {
-                    MonitorEnemyRecoveryList(modeEAliveEnemies, player);
-                }
-                else if (modeFActive)
-                {
-                    MonitorEnemyRecoveryList(getModeFBosses(), player);
                 }
                 else if (IsZombieModeActive)
                 {
@@ -338,7 +340,6 @@ namespace BossRush
                 ModBehaviour.DevLog("[EnemyRecovery] [ERROR] UpdateEnemyRecoveryMonitor failed: " + e.Message);
             }
         }
-
 
         private void MonitorEnemyRecoveryList(List<CharacterMainControl> enemies, CharacterMainControl player)
         {

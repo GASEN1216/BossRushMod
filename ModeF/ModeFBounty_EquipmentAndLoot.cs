@@ -214,7 +214,8 @@ namespace BossRush
             modeFTransferableAmmoScratch.Clear();
             try
             {
-                foreach (Item candidate in donorInventory)
+                // Inventory 的迭代器仅包装 Content 并跳过空项，兼容性检查已处理空项。
+                foreach (Item candidate in donorInventory.Content)
                 {
                     if (IsModeFCompatibleAmmoForGun(candidate, bulletTypeId, targetCaliber))
                     {
@@ -224,19 +225,15 @@ namespace BossRush
             }
             catch { }
 
-            modeFTransferableAmmoScratch.Sort((a, b) =>
+            if (modeFTransferableAmmoScratch.Count > 1)
             {
-                bool aExact = a != null && a.TypeID == bulletTypeId;
-                bool bExact = b != null && b.TypeID == bulletTypeId;
-                if (aExact != bExact)
+                modeFPreferredAmmoTypeId = bulletTypeId;
+                if (modeFAmmoPriorityComparison == null)
                 {
-                    return bExact.CompareTo(aExact);
+                    modeFAmmoPriorityComparison = CompareModeFTransferableAmmo;
                 }
-
-                int aQuality = a != null ? a.Quality : 0;
-                int bQuality = b != null ? b.Quality : 0;
-                return bQuality.CompareTo(aQuality);
-            });
+                modeFTransferableAmmoScratch.Sort(modeFAmmoPriorityComparison);
+            }
 
             int transferred = 0;
             for (int i = 0; i < modeFTransferableAmmoScratch.Count; i++)
@@ -291,6 +288,24 @@ namespace BossRush
             return transferred;
         }
 
+        // 仅在同步排序期间读取目标弹种。复用比较委托，不持有上次换枪的物品。
+        private int modeFPreferredAmmoTypeId;
+        private Comparison<Item> modeFAmmoPriorityComparison;
+
+        private int CompareModeFTransferableAmmo(Item a, Item b)
+        {
+            bool aExact = a != null && a.TypeID == modeFPreferredAmmoTypeId;
+            bool bExact = b != null && b.TypeID == modeFPreferredAmmoTypeId;
+            if (aExact != bExact)
+            {
+                return bExact.CompareTo(aExact);
+            }
+
+            int aQuality = a != null ? a.Quality : 0;
+            int bQuality = b != null ? b.Quality : 0;
+            return bQuality.CompareTo(aQuality);
+        }
+
         private bool HasModeFCompatibleAmmo(CharacterMainControl owner, Item gunItem)
         {
             if (owner == null || gunItem == null)
@@ -314,7 +329,7 @@ namespace BossRush
 
             try
             {
-                foreach (Item candidate in inventory)
+                foreach (Item candidate in inventory.Content)
                 {
                     if (IsModeFCompatibleAmmoForGun(candidate, bulletTypeId, targetCaliber))
                     {
@@ -373,11 +388,6 @@ namespace BossRush
 
         private bool IsModeFCompatibleAmmoForGun(Item ammoItem, int bulletTypeId, string targetCaliber)
         {
-            if (ammoItem == null)
-            {
-                return false;
-            }
-
             if (!DragonKingBossGunProfiles.IsBulletLike(ammoItem))
             {
                 return false;
@@ -424,9 +434,16 @@ namespace BossRush
             Item replaceCandidate = null;
             try
             {
-                foreach (Item candidate in inventory)
+                foreach (Item candidate in inventory.Content)
                 {
                     if (candidate == null || candidate == newBullet)
+                    {
+                        continue;
+                    }
+
+                    // 仅替换品质最低的兼容弹药；同品质保留先遇到的那组。
+                    if (candidate.Quality >= newBullet.Quality ||
+                        (replaceCandidate != null && candidate.Quality >= replaceCandidate.Quality))
                     {
                         continue;
                     }
@@ -450,15 +467,7 @@ namespace BossRush
                         continue;
                     }
 
-                    if (candidate.Quality >= newBullet.Quality)
-                    {
-                        continue;
-                    }
-
-                    if (replaceCandidate == null || candidate.Quality < replaceCandidate.Quality)
-                    {
-                        replaceCandidate = candidate;
-                    }
+                    replaceCandidate = candidate;
                 }
             }
             catch { }
@@ -534,69 +543,60 @@ namespace BossRush
             return Vector3.up * 0.5f;
         }
 
-        private void QueueModeFLeaderChangeContext(CharacterMainControl killer, CharacterMainControl victim)
-        {
-            string killerName = GetModeFActorDisplayName(killer, true);
-            string victimName = GetModeFActorDisplayName(victim, false);
-
-            modeFBountyLeaderContextZh = ModBehaviour.RichWarningTag + killerName + "</color> 杀死了 " + ModBehaviour.RichDangerTag + victimName
-                + "</color>，并成为悬赏榜首！";
-            modeFBountyLeaderContextEn = ModBehaviour.RichWarningTag + killerName + "</color> killed " + ModBehaviour.RichDangerTag + victimName
-                + "</color> and became the Bounty Leader!";
-        }
-
-        private bool TryConsumeModeFLeaderChangeContext(out string zh, out string en)
-        {
-            zh = modeFBountyLeaderContextZh;
-            en = modeFBountyLeaderContextEn;
-
-            if (string.IsNullOrEmpty(zh) || string.IsNullOrEmpty(en))
-            {
-                ClearModeFLeaderChangeContext();
-                return false;
-            }
-
-            modeFBountyLeaderContextZh = null;
-            modeFBountyLeaderContextEn = null;
-            return true;
-        }
-
-        private void ClearModeFLeaderChangeContext()
-        {
-            modeFBountyLeaderContextZh = null;
-            modeFBountyLeaderContextEn = null;
-        }
-
-        private void CheckAndBroadcastLeaderChange(CharacterMainControl preferredLeader = null)
+        private void CheckAndBroadcastLeaderChange(CharacterMainControl preferredLeader = null, CharacterMainControl victim = null)
         {
             try
             {
-                PruneModeFBountyMarksByCharacterId();
+                // 准备期通常没有任何印记。最后一枚印记被移除时也要清掉旧榜首。
+                if (modeFState.BountyMarksByCharacterId.Count == 0 && modeFState.PlayerBountyMarks == 0)
+                {
+                    modeFState.CurrentBountyLeader = null;
+                    modeFState.CurrentBountyLeaderMarks = 0;
+                    return;
+                }
 
                 CharacterMainControl oldLeader = modeFState.CurrentBountyLeader;
                 int oldLeaderMarks = modeFState.CurrentBountyLeaderMarks;
                 CharacterMainControl newLeader = null;
                 int maxMarks = 0;
 
-                for (int i = 0; i < modeFState.ActiveBosses.Count; i++)
+                // 按出场顺序选最高分，同一轮记下仍有效的正印记，保留原有的并列顺序。
+                modeFBountyIdScratch.Clear();
+                for (int i = 0; i < modeFState.ActiveBosses.Count && modeFState.BountyMarksByCharacterId.Count > 0; i++)
                 {
                     CharacterMainControl candidate = modeFState.ActiveBosses[i];
-                    if (candidate == null || candidate.Health == null || candidate.Health.IsDead)
+                    Health health = candidate != null ? candidate.Health : null;
+                    if (health == null || health.IsDead)
                     {
                         continue;
                     }
 
-                    int candidateMarks = 0;
-                    modeFState.BountyMarksByCharacterId.TryGetValue(candidate.GetInstanceID(), out candidateMarks);
-                    if (candidateMarks <= 0)
+                    int candidateId = candidate.GetInstanceID();
+                    int candidateMarks;
+                    if (!modeFState.BountyMarksByCharacterId.TryGetValue(candidateId, out candidateMarks) || candidateMarks <= 0)
                     {
                         continue;
                     }
 
+                    modeFBountyIdScratch.Add(candidateId);
                     if (candidateMarks > maxMarks)
                     {
                         maxMarks = candidateMarks;
                         newLeader = candidate;
+                    }
+                }
+
+                // 已同步的名册中，存活角色 ID 唯一。数量对不上或名册被外部改写时才建集合排查。
+                if (modeFBountyIdScratch.Count != modeFState.BountyMarksByCharacterId.Count || !IsModeFBossIndexCurrent())
+                {
+                    modeFActiveBossIdScratch.Clear();
+                    for (int i = 0; i < modeFBountyIdScratch.Count; i++)
+                    {
+                        modeFActiveBossIdScratch.Add(modeFBountyIdScratch[i]);
+                    }
+                    if (modeFActiveBossIdScratch.Count != modeFState.BountyMarksByCharacterId.Count)
+                    {
+                        PruneModeFBountyMarksByCharacterId();
                     }
                 }
 
@@ -642,7 +642,7 @@ namespace BossRush
 
                     if (maxMarks > 0)
                     {
-                        BroadcastModeFLeaderChange(newLeader, maxMarks);
+                        BroadcastModeFLeaderChange(newLeader, maxMarks, preferredLeader, victim);
                     }
                 }
             }
@@ -654,40 +654,23 @@ namespace BossRush
 
         private void PruneModeFBountyMarksByCharacterId()
         {
-            if (modeFState.BountyMarksByCharacterId.Count <= 0)
-            {
-                return;
-            }
-
-            modeFActiveBossIdScratch.Clear();
-            for (int i = 0; i < modeFState.ActiveBosses.Count; i++)
-            {
-                CharacterMainControl boss = modeFState.ActiveBosses[i];
-                if (boss == null || boss.Health == null || boss.Health.IsDead)
-                {
-                    continue;
-                }
-
-                modeFActiveBossIdScratch.Add(boss.GetInstanceID());
-            }
-
-            modeFStaleBountyIdScratch.Clear();
+            modeFBountyIdScratch.Clear();
             foreach (var kvp in modeFState.BountyMarksByCharacterId)
             {
-                if (kvp.Value > 0 && modeFActiveBossIdScratch.Contains(kvp.Key))
+                if (modeFActiveBossIdScratch.Contains(kvp.Key))
                 {
                     continue;
                 }
 
-                modeFStaleBountyIdScratch.Add(kvp.Key);
+                modeFBountyIdScratch.Add(kvp.Key);
             }
 
-            for (int i = 0; i < modeFStaleBountyIdScratch.Count; i++)
+            for (int i = 0; i < modeFBountyIdScratch.Count; i++)
             {
-                modeFState.BountyMarksByCharacterId.Remove(modeFStaleBountyIdScratch[i]);
+                modeFState.BountyMarksByCharacterId.Remove(modeFBountyIdScratch[i]);
             }
 
-            if (modeFStaleBountyIdScratch.Count > 0)
+            if (modeFBountyIdScratch.Count > 0)
             {
                 MarkModeFHealthBarNamesDirty();
             }

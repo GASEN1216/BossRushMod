@@ -35,10 +35,11 @@ namespace BossRush
         internal static bool TryFindReachableCombatPoint(Vector3? preferred, Vector3 anchor, Vector3[] points, out Vector3 resolved, float minDistance = 0f)
         {
             resolved = Vector3.zero;
-            if (!IsReachableAnchor(anchor)) return false;
+            CombatPointSearch search = new CombatPointSearch();
+            if (!search.TryPrepare(anchor)) return false;
             Vector3? near = null;
             float minSquared = minDistance * minDistance;
-            if (preferred.HasValue && TryResolveReachableFrom(preferred.Value, anchor, 2f, DefaultLiftOffset, out resolved))
+            if (preferred.HasValue && search.TryResolve(preferred.Value, out resolved))
             {
                 Vector3 delta = resolved - anchor;
                 delta.y = 0f;
@@ -50,7 +51,7 @@ namespace BossRush
             for (int i = 0; i < count; i++)
             {
                 Vector3 point = points[(start + i) % count];
-                if (!TryResolveReachableFrom(point, anchor, 2f, DefaultLiftOffset, out resolved)) continue;
+                if (!search.TryResolve(point, out resolved)) continue;
                 Vector3 delta = resolved - anchor;
                 delta.y = 0f;
                 if (delta.sqrMagnitude >= minSquared) return true;
@@ -68,10 +69,95 @@ namespace BossRush
                 for (int i = 0; i < 8; i++)
                 {
                     Vector3 candidate = anchor + Quaternion.Euler(0f, (firstDirection + i) * 45f, 0f) * Vector3.forward * radius;
-                    if (TryResolveReachableFrom(candidate, anchor, 2f, DefaultLiftOffset, out resolved)) return true;
+                    if (search.TryResolve(candidate, out resolved)) return true;
                 }
             }
             return false;
+        }
+
+        // 仅在血猎的一次同步选点里复用玩家落点。每个候选照常验证连通性，下一次补位或重试重新采样。
+        private struct CombatPointSearch
+        {
+            private Vector3 anchor;
+            private AstarPath astar;
+            private NavGraph[] graphs;
+            private GraphNode anchorNode;
+            private Vector3 navAnchor;
+            private NavMeshPath path;
+            private bool useSinglePointChecks;
+
+            internal bool TryPrepare(Vector3 position)
+            {
+                anchor = position;
+                try
+                {
+                    astar = AstarPath.active;
+                    if (astar != null)
+                    {
+                        if (astar.isScanning) return false;
+                        graphs = astar.graphs;
+                        NNInfo nearest = astar.GetNearest(anchor, NNConstraint.Walkable);
+                        if (!IsNearWalkableNode(nearest, anchor, ReachableAnchorSnapDistance)) return false;
+                        anchorNode = nearest.node;
+                        return true;
+                    }
+
+                    NavMeshHit hit;
+                    if (!NavMesh.SamplePosition(anchor, out hit, ReachableAnchorSnapDistance, NavMesh.AllAreas)) return false;
+                    navAnchor = hit.position;
+                    return Mathf.Abs(navAnchor.y - anchor.y) <= ReachableVerticalTolerance;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+
+            private bool CanReuseAnchor()
+            {
+                if (useSinglePointChecks || !object.ReferenceEquals(AstarPath.active, astar)) return false;
+                if (astar == null) return anchorNode == null;
+                return !astar.isScanning && object.ReferenceEquals(astar.graphs, graphs) &&
+                    anchorNode != null && !anchorNode.Destroyed && anchorNode.Walkable;
+            }
+
+            internal bool TryResolve(Vector3 point, out Vector3 resolved)
+            {
+                resolved = Vector3.zero;
+                try
+                {
+                    // 图切换、重新扫描或锚点失效后，余下候选退回逐点采样。
+                    if (!CanReuseAnchor())
+                    {
+                        useSinglePointChecks = true;
+                        return TryResolveReachableFrom(point, anchor, 2f, DefaultLiftOffset, out resolved);
+                    }
+
+                    if (anchorNode != null)
+                    {
+                        NNInfo target = astar.GetNearest(point, NNConstraint.Walkable);
+                        if (!IsNearWalkableNode(target, point, 2f) ||
+                            !PathUtilities.IsPathPossible(target.node, anchorNode)) return false;
+                        resolved = target.position + Vector3.up * DefaultLiftOffset;
+                        return true;
+                    }
+
+                    // CalculatePath 会先清空旧路径。此缓冲仅由当前搜索持有。
+                    if (path == null) path = new NavMeshPath();
+                    NavMeshHit hit;
+                    if (!NavMesh.SamplePosition(point, out hit, 2f, NavMesh.AllAreas) ||
+                        Mathf.Abs(hit.position.y - point.y) > ReachableVerticalTolerance ||
+                        !NavMesh.CalculatePath(hit.position, navAnchor, NavMesh.AllAreas, path) ||
+                        path.status != NavMeshPathStatus.PathComplete) return false;
+                    resolved = hit.position + Vector3.up * DefaultLiftOffset;
+                    return true;
+                }
+                catch
+                {
+                    useSinglePointChecks = true;
+                    return false;
+                }
+            }
         }
 
         /// <summary>

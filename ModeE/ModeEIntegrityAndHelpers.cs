@@ -41,7 +41,8 @@ namespace BossRush
                         continue;
                     }
 
-                    if (enemy == null || enemy.gameObject == null || enemy.Health == null || enemy.Health.IsDead)
+                    var health = enemy == null || enemy.gameObject == null ? null : enemy.Health;
+                    if (health == null || health.IsDead)
                     {
                         // 从虚拟 SpawnerRoot 移除
                         UnregisterModeEEnemyFromSpawnerRoot(enemy);
@@ -193,6 +194,9 @@ namespace BossRush
             return FactionDisplayHelper.GetHudFactionColorTag(faction);
         }
 
+        // 同一阵营的全部血条共用后缀，显示名随语言变化时替换该阵营的旧文本。
+        private Dictionary<Teams, (string Name, string Suffix)> modeEFactionSuffixCache;
+
         /// <summary>
         /// 获取阵营后缀字符串（供 Harmony 补丁在 HealthBar 名字后追加）
         /// 格式：" · 阵营名"，按阵营着 token 色（旧版是纯文本「 - 阵营名」，不同阵营看起来一样，UB-30）；
@@ -202,7 +206,19 @@ namespace BossRush
         {
             string name = GetFactionDisplayName(faction);
             if (string.IsNullOrEmpty(name)) return null;
-            return " " + GetModeEFactionTag(faction) + "· " + name + "</color>";
+            if (modeEFactionSuffixCache == null)
+            {
+                modeEFactionSuffixCache = new Dictionary<Teams, (string Name, string Suffix)>(6);
+            }
+
+            if (modeEFactionSuffixCache.TryGetValue(faction, out var cached) && cached.Name == name)
+            {
+                return cached.Suffix;
+            }
+
+            string suffix = " " + GetModeEFactionTag(faction) + "· " + name + "</color>";
+            modeEFactionSuffixCache[faction] = (name, suffix);
+            return suffix;
         }
 
         /// <summary>
@@ -399,6 +415,7 @@ namespace BossRush
 
         private bool TryTrimTrailingModeEFactionSuffix(ref string text)
         {
+            if (!text.EndsWith("</color>", StringComparison.Ordinal)) return false;
             return TryTrimOneModeEFactionSuffix(ref text, GetModeEFactionSuffix(Teams.scav)) ||
                    TryTrimOneModeEFactionSuffix(ref text, GetModeEFactionSuffix(Teams.usec)) ||
                    TryTrimOneModeEFactionSuffix(ref text, GetModeEFactionSuffix(Teams.bear)) ||

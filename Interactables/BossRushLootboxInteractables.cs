@@ -28,6 +28,8 @@ namespace BossRush
         public BossRushTrackedLootboxMode TrackedMode = BossRushTrackedLootboxMode.None;
         public int SessionToken = 0;
         private InteractableLootbox cachedLootbox;
+        // 节点随标记复用，停用后从登记表摘除，重新启用时再排到末尾。
+        [NonSerialized] internal LinkedListNode<BossRushLootboxMarker> RegistryNode;
 
         internal InteractableLootbox CachedLootbox
         {
@@ -64,7 +66,7 @@ namespace BossRush
 
     internal static partial class BossRushLootboxUtility
     {
-        private static readonly List<BossRushLootboxMarker> MarkedLootboxMarkers = new List<BossRushLootboxMarker>();
+        private static readonly LinkedList<BossRushLootboxMarker> MarkedLootboxMarkers = new LinkedList<BossRushLootboxMarker>();
         private static readonly Collider[] NearbyLootboxHits = new Collider[128];
         private static readonly Queue<LootboxDecorationRequest> PendingLootboxDecorationRequests = new Queue<LootboxDecorationRequest>();
         private const int DecorateLootboxesRetryFrames = 15;
@@ -82,41 +84,35 @@ namespace BossRush
 
         internal static void RegisterMarkedLootboxMarker(BossRushLootboxMarker marker)
         {
-            if (marker == null)
+            if (!TryGetLootboxFromMarker(marker, out _))
             {
+                UnregisterMarkedLootboxMarker(marker);
                 return;
             }
 
-            for (int i = MarkedLootboxMarkers.Count - 1; i >= 0; i--)
+            LinkedListNode<BossRushLootboxMarker> node = marker.RegistryNode;
+            if (node == null || !ReferenceEquals(node.Value, marker))
             {
-                BossRushLootboxMarker existing = MarkedLootboxMarkers[i];
-                if (!TryGetLootboxFromMarker(existing, out _))
-                {
-                    MarkedLootboxMarkers.RemoveAt(i);
-                    continue;
-                }
-
-                if (ReferenceEquals(existing, marker))
-                {
-                    return;
-                }
+                marker.RegistryNode = MarkedLootboxMarkers.AddLast(marker);
             }
-
-            if (TryGetLootboxFromMarker(marker, out _))
+            else if (node.List == null)
             {
-                MarkedLootboxMarkers.Add(marker);
+                MarkedLootboxMarkers.AddLast(node);
             }
         }
 
         internal static void UnregisterMarkedLootboxMarker(BossRushLootboxMarker marker)
         {
-            for (int i = MarkedLootboxMarkers.Count - 1; i >= 0; i--)
+            // OnDestroy 时 Unity 的空值判断可能已命中，托管节点仍需摘除。
+            if (ReferenceEquals(marker, null))
             {
-                BossRushLootboxMarker existing = MarkedLootboxMarkers[i];
-                if (!TryGetLootboxFromMarker(existing, out _) || ReferenceEquals(existing, marker))
-                {
-                    MarkedLootboxMarkers.RemoveAt(i);
-                }
+                return;
+            }
+
+            LinkedListNode<BossRushLootboxMarker> node = marker.RegistryNode;
+            if (node != null && ReferenceEquals(node.Value, marker) && node.List == MarkedLootboxMarkers)
+            {
+                MarkedLootboxMarkers.Remove(node);
             }
         }
 
@@ -140,50 +136,34 @@ namespace BossRush
             return lootbox != null && lootbox.gameObject != null;
         }
 
+        private static BossRushLootboxMarker GetLootboxMarker(InteractableLootbox lootbox, int requiredSceneBuildIndex)
+        {
+            if (lootbox == null) return null;
+            GameObject target = lootbox.gameObject;
+            if (target == null || (requiredSceneBuildIndex != int.MinValue &&
+                target.scene.buildIndex != requiredSceneBuildIndex))
+            {
+                return null;
+            }
+
+            try { return lootbox.GetComponent<BossRushLootboxMarker>(); }
+            catch { return null; }
+        }
+
         internal static bool IsMarkedLootbox(InteractableLootbox lootbox, int requiredSceneBuildIndex = int.MinValue)
         {
-            if (lootbox == null || lootbox.gameObject == null)
-            {
-                return false;
-            }
-
-            if (requiredSceneBuildIndex != int.MinValue &&
-                lootbox.gameObject.scene.buildIndex != requiredSceneBuildIndex)
-            {
-                return false;
-            }
-
-            BossRushLootboxMarker marker = null;
-            try
-            {
-                marker = lootbox.GetComponent<BossRushLootboxMarker>();
-            }
-            catch {}
-
-            return marker != null;
+            return GetLootboxMarker(lootbox, requiredSceneBuildIndex) != null;
         }
 
         internal static bool StampLootboxMarker(
             InteractableLootbox lootbox,
             BossRushTrackedLootboxMode mode,
-            int sessionToken)
+            int sessionToken,
+            int requiredSceneBuildIndex = int.MinValue)
         {
-            if (lootbox == null || lootbox.gameObject == null || sessionToken <= 0)
-            {
-                return false;
-            }
-
-            BossRushLootboxMarker marker = null;
-            try
-            {
-                marker = lootbox.GetComponent<BossRushLootboxMarker>();
-            }
-            catch {}
-
-            if (marker == null)
-            {
-                return false;
-            }
+            if (sessionToken <= 0) return false;
+            BossRushLootboxMarker marker = GetLootboxMarker(lootbox, requiredSceneBuildIndex);
+            if (marker == null) return false;
 
             marker.TrackedMode = mode;
             marker.SessionToken = sessionToken;
@@ -196,26 +176,9 @@ namespace BossRush
             int sessionToken,
             int requiredSceneBuildIndex = int.MinValue)
         {
-            if (!IsMarkedLootbox(lootbox, requiredSceneBuildIndex))
-            {
-                return false;
-            }
-
-            if (sessionToken <= 0 || mode == BossRushTrackedLootboxMode.None)
-            {
-                return false;
-            }
-
-            BossRushLootboxMarker marker = null;
-            try
-            {
-                marker = lootbox.GetComponent<BossRushLootboxMarker>();
-            }
-            catch {}
-
-            return marker != null &&
-                   marker.TrackedMode == mode &&
-                   marker.SessionToken == sessionToken;
+            BossRushLootboxMarker marker = GetLootboxMarker(lootbox, requiredSceneBuildIndex);
+            return marker != null && sessionToken > 0 && mode != BossRushTrackedLootboxMode.None &&
+                   marker.TrackedMode == mode && marker.SessionToken == sessionToken;
         }
 
         internal static bool IsEmptyLootbox(InteractableLootbox lootbox)
@@ -288,13 +251,16 @@ namespace BossRush
                 return 0;
             }
 
-            for (int i = MarkedLootboxMarkers.Count - 1; i >= 0; i--)
+            LinkedListNode<BossRushLootboxMarker> node = MarkedLootboxMarkers.Last;
+            while (node != null)
             {
-                BossRushLootboxMarker marker = MarkedLootboxMarkers[i];
+                LinkedListNode<BossRushLootboxMarker> current = node;
+                node = current.Previous;
+                BossRushLootboxMarker marker = current.Value;
                 InteractableLootbox lootbox = null;
                 if (!TryGetLootboxFromMarker(marker, out lootbox))
                 {
-                    MarkedLootboxMarkers.RemoveAt(i);
+                    MarkedLootboxMarkers.Remove(current);
                     continue;
                 }
 
@@ -332,18 +298,14 @@ namespace BossRush
             for (int i = 0; i < lootboxes.Count; i++)
             {
                 InteractableLootbox box = lootboxes[i];
-                if (box == null || box.gameObject == null)
-                {
-                    continue;
-                }
+                if (box == null) continue;
+                GameObject target = box.gameObject;
+                if (target == null) continue;
 
                 try
                 {
-                    if (box.gameObject != null)
-                    {
-                        removed++;
-                        UnityEngine.Object.Destroy(box.gameObject);
-                    }
+                    removed++;
+                    UnityEngine.Object.Destroy(target);
                 }
                 catch {}
             }
@@ -358,16 +320,40 @@ namespace BossRush
             return DestroyLootboxes(boxes);
         }
 
+        // 多个死亡点可能重复命中同一只箱。只缓存读字段的方式，每次仍读取现有交互组。
+        private static HarmonyLib.AccessTools.FieldRef<InteractableBase, List<InteractableBase>> readLootboxGroup;
+        private static bool lootboxGroupReaderChecked;
+
+        private static List<InteractableBase> ReadLootboxGroup(InteractableLootbox lootbox, FieldInfo field)
+        {
+            if (!lootboxGroupReaderChecked)
+            {
+                lootboxGroupReaderChecked = true;
+                try
+                {
+                    readLootboxGroup = HarmonyLib.AccessTools.FieldRefAccess<InteractableBase, List<InteractableBase>>(field);
+                }
+                catch {}
+            }
+
+            if (readLootboxGroup != null)
+            {
+                try { return readLootboxGroup(lootbox); }
+                catch { readLootboxGroup = null; }
+            }
+
+            return field.GetValue(lootbox) as List<InteractableBase>;
+        }
+
         internal static void DecorateLootbox(
             InteractableLootbox lootbox,
             ModBehaviour owner = null,
             bool registerSweepTracking = false,
             bool includeCarryInteraction = false)
         {
-            if (lootbox == null || lootbox.gameObject == null)
-            {
-                return;
-            }
+            if (lootbox == null) return;
+            GameObject target = lootbox.gameObject;
+            if (target == null) return;
 
             try
             {
@@ -392,7 +378,7 @@ namespace BossRush
                 BossRushLootboxMarker marker = lootbox.GetComponent<BossRushLootboxMarker>();
                 if (marker == null)
                 {
-                    lootbox.gameObject.AddComponent<BossRushLootboxMarker>();
+                    target.AddComponent<BossRushLootboxMarker>();
                 }
             }
             catch {}
@@ -400,7 +386,7 @@ namespace BossRush
             BossRushDeleteLootboxInteractable deleteInteract = null;
             try
             {
-                deleteInteract = lootbox.gameObject.GetComponent<BossRushDeleteLootboxInteractable>();
+                deleteInteract = target.GetComponent<BossRushDeleteLootboxInteractable>();
             }
             catch {}
 
@@ -408,7 +394,7 @@ namespace BossRush
             {
                 try
                 {
-                    deleteInteract = lootbox.gameObject.AddComponent<BossRushDeleteLootboxInteractable>();
+                    deleteInteract = target.AddComponent<BossRushDeleteLootboxInteractable>();
                 }
                 catch {}
             }
@@ -418,10 +404,10 @@ namespace BossRush
             {
                 try
                 {
-                    carryInteract = lootbox.gameObject.GetComponent<BossRushCarryInteractable>();
+                    carryInteract = target.GetComponent<BossRushCarryInteractable>();
                     if (carryInteract == null)
                     {
-                        carryInteract = lootbox.gameObject.AddComponent<BossRushCarryInteractable>();
+                        carryInteract = target.AddComponent<BossRushCarryInteractable>();
                     }
                 }
                 catch {}
@@ -434,11 +420,10 @@ namespace BossRush
                 System.Reflection.FieldInfo othersField = BossRushEagerReflectionCache.InteractableBase_OtherInterablesInGroup;
                 if (othersField != null)
                 {
-                    System.Collections.Generic.List<InteractableBase> hostList =
-                        othersField.GetValue(lootbox) as System.Collections.Generic.List<InteractableBase>;
+                    List<InteractableBase> hostList = ReadLootboxGroup(lootbox, othersField);
                     if (hostList == null)
                     {
-                        hostList = new System.Collections.Generic.List<InteractableBase>();
+                        hostList = new List<InteractableBase>();
                         othersField.SetValue(lootbox, hostList);
                     }
 

@@ -47,7 +47,19 @@ namespace BossRush
         private readonly List<InteractableLootbox> modeEFLootboxScratch = new List<InteractableLootbox>();
         private readonly List<AwenLootSweepTarget> awenLootSweepTargetScratch = new List<AwenLootSweepTarget>();
         private readonly List<AwenLootSweepTarget> cachedAwenLootSweepTargets = new List<AwenLootSweepTarget>();
+        private SweepCandidate[] sweepCandidates = Array.Empty<SweepCandidate>();
+        // 可用性查询只需要数量。缓存独立的位置快照，实时扫箱不会覆盖尚未取出的路线。
+        private readonly List<InteractableLootbox> cachedSweepBoxes = new List<InteractableLootbox>();
+        private SweepCandidate[] cachedSweepCandidates = Array.Empty<SweepCandidate>();
+        private Vector3 cachedSweepStart;
+        private int pendingSweepCount;
         private AwenLootSweepRunner awenLootSweepRunner = null;
+
+        private struct SweepCandidate
+        {
+            public int SourceIndex;
+            public Vector3 Position;
+        }
 
         private bool TryGetActiveModeEFLootboxContext(out BossRushTrackedLootboxMode mode, out int sessionToken)
         { return tryGetContext(out mode, out sessionToken); }
@@ -80,6 +92,8 @@ namespace BossRush
         internal void InvalidateAwenLootSweepTargetCache()
         {
             nextAwenSweepTargetCacheRefreshTime = 0f;
+            pendingSweepCount = 0;
+            cachedSweepBoxes.Clear();
             cachedAwenLootSweepTargets.Clear();
         }
 
@@ -97,6 +111,7 @@ namespace BossRush
 
             output.Clear();
             EnsureAwenLootSweepTargetCache();
+            CompleteCachedSweepRoute();
             for (int i = 0; i < cachedAwenLootSweepTargets.Count; i++)
             {
                 AwenLootSweepTarget source = cachedAwenLootSweepTargets[i];
@@ -132,7 +147,9 @@ namespace BossRush
                 return 0;
             }
 
-            BuildAwenLootSweepTargets(modeEFLootboxScratch, output);
+            Vector3 start;
+            int count = CaptureSweepCandidates(modeEFLootboxScratch, ref sweepCandidates, out start);
+            BuildAwenLootSweepTargets(modeEFLootboxScratch, output, sweepCandidates, count, start);
             return output.Count;
         }
 
@@ -158,12 +175,11 @@ namespace BossRush
 
             int activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
             if (!IsAwenLootSweepSessionStillValid(mode, sessionToken, activeScene) ||
-                !BossRushLootboxUtility.IsMarkedLootbox(lootbox, activeScene))
+                !BossRushLootboxUtility.StampLootboxMarker(lootbox, mode, sessionToken, activeScene))
             {
                 return;
             }
 
-            BossRushLootboxUtility.StampLootboxMarker(lootbox, mode, sessionToken);
             InvalidateAwenLootSweepTargetCache();
         }
 
@@ -406,25 +422,46 @@ namespace BossRush
                 RefreshAwenLootSweepTargetCache();
             }
 
-            return cachedAwenLootSweepTargets.Count;
+            return pendingSweepCount > 0 ? pendingSweepCount : cachedAwenLootSweepTargets.Count;
         }
 
         private void RefreshAwenLootSweepTargetCache()
         {
+            InvalidateAwenLootSweepTargetCache();
             nextAwenSweepTargetCacheRefreshTime = Time.realtimeSinceStartup + AWEN_SWEEP_TARGET_CACHE_REFRESH_INTERVAL;
-            cachedAwenLootSweepTargets.Clear();
 
-            if (!CanUseAwenLootSweepInCurrentMode() || getCourier() == null)
+            if (!CanUseAwenLootSweepInCurrentMode() || getCourier() == null ||
+                CollectTrackedModeEFLootboxes(cachedSweepBoxes, int.MinValue) <= 0)
             {
                 return;
             }
 
-            if (CollectTrackedModeEFLootboxes(modeEFLootboxScratch, int.MinValue) <= 0)
+            pendingSweepCount = CaptureSweepCandidates(cachedSweepBoxes, ref cachedSweepCandidates, out cachedSweepStart);
+            // 各点到原点的距离平方均小于 MaxValue / 8 时，两点间距离平方一定有限。
+            // 非有限或过大的坐标仍立刻跑原路线，让计数保留不可达时提前结束的语义。
+            const float safeRadiusSquared = float.MaxValue / 8f;
+            if (!(cachedSweepStart.sqrMagnitude < safeRadiusSquared))
             {
+                CompleteCachedSweepRoute();
                 return;
             }
+            for (int i = 0; i < pendingSweepCount; i++)
+            {
+                if (!(cachedSweepCandidates[i].Position.sqrMagnitude < safeRadiusSquared))
+                {
+                    CompleteCachedSweepRoute();
+                    break;
+                }
+            }
+        }
 
-            BuildAwenLootSweepTargets(modeEFLootboxScratch, cachedAwenLootSweepTargets);
+        private void CompleteCachedSweepRoute()
+        {
+            if (pendingSweepCount <= 0) return;
+            BuildAwenLootSweepTargets(cachedSweepBoxes, cachedAwenLootSweepTargets,
+                cachedSweepCandidates, pendingSweepCount, cachedSweepStart);
+            pendingSweepCount = 0;
+            cachedSweepBoxes.Clear();
         }
 
         private int CollectTrackedModeEFLootboxes(List<InteractableLootbox> output, int requiredSceneBuildIndex)
@@ -438,43 +475,52 @@ namespace BossRush
             return BossRushLootboxUtility.CollectMarkedLootboxes(output, requiredSceneBuildIndex);
         }
 
-        private void BuildAwenLootSweepTargets(List<InteractableLootbox> source, List<AwenLootSweepTarget> output)
+        private int CaptureSweepCandidates(List<InteractableLootbox> source, ref SweepCandidate[] sweepCandidates,
+            out Vector3 currentPos)
         {
-            if (source == null || output == null)
+            GameObject courier = getCourier();
+            currentPos = default(Vector3);
+            if (courier == null) return 0;
+
+            currentPos = courier.transform.position;
+            if (sweepCandidates.Length < source.Count)
             {
-                return;
+                sweepCandidates = new SweepCandidate[Math.Max(source.Count, sweepCandidates.Length * 2)];
             }
 
-            output.Clear();
-            if (getCourier() == null)
+            int remaining = 0;
+            for (int i = 0; i < source.Count; i++)
             {
-                return;
+                InteractableLootbox lootbox = source[i];
+                if (BossRushLootboxUtility.IsMarkedLootbox(lootbox))
+                {
+                    sweepCandidates[remaining++] = new SweepCandidate
+                    {
+                        SourceIndex = i,
+                        Position = lootbox.transform.position
+                    };
+                }
             }
 
-            Vector3 currentPos = getCourier().transform.position;
-            bool[] used = new bool[source.Count];
+            return remaining;
+        }
 
-            while (true)
+        private static void BuildAwenLootSweepTargets(List<InteractableLootbox> source, List<AwenLootSweepTarget> output,
+            SweepCandidate[] sweepCandidates, int remaining, Vector3 currentPos)
+        {
+            while (remaining > 0)
             {
                 int bestIndex = -1;
                 float bestDistanceSqr = float.MaxValue;
 
-                for (int i = 0; i < source.Count; i++)
+                for (int i = 0; i < remaining; i++)
                 {
-                    if (used[i])
-                    {
-                        continue;
-                    }
-
-                    InteractableLootbox candidate = source[i];
-                    if (!BossRushLootboxUtility.IsMarkedLootbox(candidate))
-                    {
-                        continue;
-                    }
-
-                    Vector3 candidatePos = candidate.transform.position;
-                    float distSqr = (candidatePos - currentPos).sqrMagnitude;
-                    if (distSqr < bestDistanceSqr)
+                    SweepCandidate candidate = sweepCandidates[i];
+                    float distSqr = (candidate.Position - currentPos).sqrMagnitude;
+                    // 末项补位会改变遍历顺序，同距仍按原箱子列表的顺序选取。
+                    if (distSqr < bestDistanceSqr ||
+                        (bestIndex >= 0 && distSqr == bestDistanceSqr &&
+                         candidate.SourceIndex < sweepCandidates[bestIndex].SourceIndex))
                     {
                         bestDistanceSqr = distSqr;
                         bestIndex = i;
@@ -486,22 +532,15 @@ namespace BossRush
                     break;
                 }
 
-                used[bestIndex] = true;
-
-                InteractableLootbox lootbox = source[bestIndex];
-                if (!BossRushLootboxUtility.IsMarkedLootbox(lootbox))
-                {
-                    continue;
-                }
-
-                Vector3 targetPos = lootbox.transform.position;
+                SweepCandidate best = sweepCandidates[bestIndex];
+                sweepCandidates[bestIndex] = sweepCandidates[--remaining];
                 output.Add(new AwenLootSweepTarget
                 {
-                    Lootbox = lootbox,
-                    VisitPosition = targetPos
+                    Lootbox = source[best.SourceIndex],
+                    VisitPosition = best.Position
                 });
 
-                currentPos = targetPos;
+                currentPos = best.Position;
             }
         }
 

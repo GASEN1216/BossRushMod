@@ -13,7 +13,8 @@ namespace UnityEngine
             return an || bn ? an == bn : ReferenceEquals(a, b);
         }
         public static bool operator !=(Object a, Object b) { return !(a == b); }
-        public override bool Equals(object other) { return ReferenceEquals(this, other); }
+        public static int EqualityChecks;
+        public override bool Equals(object other) { EqualityChecks++; return ReferenceEquals(this, other); }
         public override int GetHashCode() { return base.GetHashCode(); }
         public static void Destroy(GameObject go)
         {

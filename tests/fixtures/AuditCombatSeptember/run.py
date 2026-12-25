@@ -86,7 +86,11 @@ def main():
             "REALM_DAMAGE": realm[damage_start:damage_end]
         },
         "Curse": {
-            "CURSE_METHODS": methods(curse, ["private static void OnGlobalHurt(", "private static CharacterMainControl TryGetTargetCharacter(", "private static CharacterBuffManager TryGetBuffManager("]),
+            "CURSE_METHODS": methods(curse, [
+                "private static void OnGlobalHurt(", "private static CharacterMainControl TryGetTargetCharacter(",
+                "private static CharacterBuffManager TryGetBuffManager(", "private static Buff FindCurse(",
+                "private int GetCurseLayers("
+            ]),
             "CURSE_MODIFIER": modifier,
             "CURSE_SLOW": slow
         }

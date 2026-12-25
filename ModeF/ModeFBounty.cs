@@ -25,10 +25,8 @@ namespace BossRush
 
         private bool modeFBountyLeaderDirty = false;
         private CharacterMainControl modeFBountyLeaderPreferred = null;
-        private string modeFBountyLeaderContextZh = null;
-        private string modeFBountyLeaderContextEn = null;
         private readonly HashSet<int> modeFActiveBossIdScratch = new HashSet<int>();
-        private readonly List<int> modeFStaleBountyIdScratch = new List<int>();
+        private readonly List<int> modeFBountyIdScratch = new List<int>();
         private readonly Dictionary<int, int> modeFBossCarriedHighQualityLootCounts = new Dictionary<int, int>();
         private readonly Dictionary<int, int> modeFBossPendingHighQualityLootPenaltyCounts = new Dictionary<int, int>();
         private readonly HashSet<int> modeFHandledPreLootPlunderVictimIds = new HashSet<int>();
@@ -84,7 +82,7 @@ namespace BossRush
             }
         }
 
-        private void RefreshModeFBountyLeaderIfDirty()
+        private void RefreshModeFBountyLeaderIfDirty(CharacterMainControl victim = null)
         {
             if (!modeFBountyLeaderDirty)
             {
@@ -94,8 +92,7 @@ namespace BossRush
             CharacterMainControl preferredLeader = modeFBountyLeaderPreferred;
             modeFBountyLeaderDirty = false;
             modeFBountyLeaderPreferred = null;
-            CheckAndBroadcastLeaderChange(preferredLeader);
-            ClearModeFLeaderChangeContext();
+            CheckAndBroadcastLeaderChange(preferredLeader, victim);
         }
 
         /// <summary>
@@ -119,7 +116,9 @@ namespace BossRush
                     CharacterMainControl boss = alive[i];
                     if (boss == null || boss.gameObject == null || boss.Health == null || boss.Health.IsDead)
                     {
+                        bool indexed = IsModeFBossIndexCurrent();
                         alive.RemoveAt(i);
+                        if (indexed) RememberModeFBossIndex();
                         CleanupModeFBossRuntimeState(boss);
                     }
                 }
@@ -127,6 +126,7 @@ namespace BossRush
                 int total = alive.Count;
 
                 modeFState.BountyMarksByCharacterId.Clear();
+                MarkModeFHealthBarNamesDirty();
 
                 for (int i = 0; i < total; i++)
                 {
@@ -136,8 +136,7 @@ namespace BossRush
                     EnsureModeFBossNameTag(boss);
                 }
 
-                MarkModeFHealthBarNamesDirty();
-                ApplyModeFPhasePressure();
+                // EnterModeFPhase 在名单和补位就绪后统一施压一次。
                 MarkModeFBountyLeaderDirty();
                 RefreshModeFBountyLeaderIfDirty();
                 ModBehaviour.DevLog("[ModeF] [BOUNTY] allAliveMarked=" + total);
@@ -169,7 +168,8 @@ namespace BossRush
                     modeFState.BountyMarksByCharacterId.TryGetValue(killerId, out killerMarks);
                     modeFState.BountyMarksByCharacterId[killerId] = killerMarks + victimMarks;
                     modeFState.BountyMarksByCharacterId.Remove(victimId);
-                    MarkModeFHealthBarNamesDirty();
+                    MarkModeFActorHealthBarNameDirty(killer);
+                    MarkModeFActorHealthBarNameDirty(victim);
 
                     ModBehaviour.DevLog("[ModeF] Boss 继承印记: killer=" + killer.gameObject.name + " +" + victimMarks + " (总计=" + (killerMarks + victimMarks) + ")");
 
@@ -180,11 +180,10 @@ namespace BossRush
                 }
 
                 EnsureModeFBossNameTag(killer);
-                ApplyModeFPhasePressure();
 
-                QueueModeFLeaderChangeContext(killer, victim);
                 MarkModeFBountyLeaderDirty(killer);
-                RefreshModeFBountyLeaderIfDirty();
+                RefreshModeFBountyLeaderIfDirty(victim);
+                if (modeFState.CurrentPhase != ModeFPhase.Preparation) ApplyModeFPhasePressure();
             }
             catch (Exception e)
             {
@@ -209,7 +208,6 @@ namespace BossRush
                 if (isBounty)
                 {
                     modeFState.PlayerBountyMarks += 1;
-                    MarkModeFHealthBarNamesDirty();
                     MarkModeFPlayerNameTagDirty();
                     ModBehaviour.DevLog("[ModeF] 玩家获得 +1 悬赏印记 (总计=" + modeFState.PlayerBountyMarks + ")");
                 }
@@ -219,7 +217,10 @@ namespace BossRush
                 // 否则战役侧永远查不到"这一杀带印记"，第 4 章的 BountyKills 恒为 0。
                 LatchModeFPlayerBountyKill(victimId, isBounty);
 
-                modeFState.BountyMarksByCharacterId.Remove(victimId);
+                if (modeFState.BountyMarksByCharacterId.Remove(victimId))
+                {
+                    MarkModeFActorHealthBarNameDirty(victim);
+                }
                 modeFState.PlayerKillCount++;
 
                 // 回血和最大生命成长
@@ -238,12 +239,10 @@ namespace BossRush
                     killReward.overloadExtension);
                 ShowModeFRewardBubble(killMsg, killReward.overloadStarted ? 4f : 2.5f);
 
-                ApplyModeFPhasePressure();
-
                 CharacterMainControl mainPlayer = CharacterMainControl.Main;
-                QueueModeFLeaderChangeContext(mainPlayer, victim);
                 MarkModeFBountyLeaderDirty(mainPlayer);
-                RefreshModeFBountyLeaderIfDirty();
+                RefreshModeFBountyLeaderIfDirty(victim);
+                if (modeFState.CurrentPhase != ModeFPhase.Preparation) ApplyModeFPhasePressure();
             }
             catch (Exception e)
             {
@@ -319,19 +318,19 @@ namespace BossRush
                 {
                     try
                     {
-                        Stat oldHpStat = characterItem.GetStat("MaxHealth");
+                        Stat oldHpStat = BossStatScaling.GetGrowthStat(characterItem, "MaxHealth");
                         if (oldHpStat != null && oldMods.hp != null) oldHpStat.RemoveModifier(oldMods.hp);
                     }
                     catch { }
                     try
                     {
-                        Stat oldGunStat = characterItem.GetStat("GunDamageMultiplier");
+                        Stat oldGunStat = BossStatScaling.GetGrowthStat(characterItem, "GunDamageMultiplier");
                         if (oldGunStat != null && oldMods.gunDmg != null) oldGunStat.RemoveModifier(oldMods.gunDmg);
                     }
                     catch { }
                     try
                     {
-                        Stat oldMeleeStat = characterItem.GetStat("MeleeDamageMultiplier");
+                        Stat oldMeleeStat = BossStatScaling.GetGrowthStat(characterItem, "MeleeDamageMultiplier");
                         if (oldMeleeStat != null && oldMods.meleeDmg != null) oldMeleeStat.RemoveModifier(oldMods.meleeDmg);
                     }
                     catch { }
@@ -341,7 +340,7 @@ namespace BossRush
                 float existingGrowth = 0f;
                 if (hadOldMods && oldMods.hp != null)
                 {
-                    Stat hpStat = characterItem.GetStat("MaxHealth");
+                    Stat hpStat = BossStatScaling.GetGrowthStat(characterItem, "MaxHealth");
                     if (hpStat != null && hpStat.BaseValue > 0)
                     {
                         existingGrowth = oldMods.hp.Value / hpStat.BaseValue;
@@ -354,7 +353,7 @@ namespace BossRush
                 Modifier newMeleeMod = null;
 
                 // 生命值成长
-                Stat maxHealthStat = characterItem.GetStat("MaxHealth");
+                Stat maxHealthStat = BossStatScaling.GetGrowthStat(characterItem, "MaxHealth");
                 if (maxHealthStat != null)
                 {
                     float hpDelta = maxHealthStat.BaseValue * totalGrowth;
@@ -375,7 +374,7 @@ namespace BossRush
                 }
 
                 // 伤害成长
-                Stat gunDmgStat = characterItem.GetStat("GunDamageMultiplier");
+                Stat gunDmgStat = BossStatScaling.GetGrowthStat(characterItem, "GunDamageMultiplier");
                 if (gunDmgStat != null)
                 {
                     float gunDelta = gunDmgStat.BaseValue * totalGrowth;
@@ -387,7 +386,7 @@ namespace BossRush
                 }
 
                 // 近战伤害成长
-                Stat meleeDmgStat = characterItem.GetStat("MeleeDamageMultiplier");
+                Stat meleeDmgStat = BossStatScaling.GetGrowthStat(characterItem, "MeleeDamageMultiplier");
                 if (meleeDmgStat != null)
                 {
                     float meleeDelta = meleeDmgStat.BaseValue * totalGrowth;
@@ -426,19 +425,19 @@ namespace BossRush
                     Item characterItem = boss.CharacterItem;
                     if (characterItem != null)
                     {
-                        Stat oldHpStat = characterItem.GetStat("MaxHealth");
+                        Stat oldHpStat = BossStatScaling.GetGrowthStat(characterItem, "MaxHealth");
                         if (oldHpStat != null && oldMods.hp != null)
                         {
                             oldHpStat.RemoveModifier(oldMods.hp);
                         }
 
-                        Stat oldGunStat = characterItem.GetStat("GunDamageMultiplier");
+                        Stat oldGunStat = BossStatScaling.GetGrowthStat(characterItem, "GunDamageMultiplier");
                         if (oldGunStat != null && oldMods.gunDmg != null)
                         {
                             oldGunStat.RemoveModifier(oldMods.gunDmg);
                         }
 
-                        Stat oldMeleeStat = characterItem.GetStat("MeleeDamageMultiplier");
+                        Stat oldMeleeStat = BossStatScaling.GetGrowthStat(characterItem, "MeleeDamageMultiplier");
                         if (oldMeleeStat != null && oldMods.meleeDmg != null)
                         {
                             oldMeleeStat.RemoveModifier(oldMods.meleeDmg);
@@ -488,19 +487,18 @@ namespace BossRush
                     return false;
                 }
 
+                int victimId = victim.GetInstanceID();
+                int victimMarks;
+                if (!TryGetModeFBountyMarks(victimId, out victimMarks, "TryHandleModeFBossPreLootPlunder") || victimMarks <= 0)
+                {
+                    return false;
+                }
+
                 if (!IsTrackedModeFBoss(killer))
                 {
                     return false;
                 }
 
-                int victimMarks = 0;
-                try { modeFState.BountyMarksByCharacterId.TryGetValue(victim.GetInstanceID(), out victimMarks); } catch { }
-                if (victimMarks <= 0)
-                {
-                    return false;
-                }
-
-                int victimId = victim.GetInstanceID();
                 if (!modeFHandledPreLootPlunderVictimIds.Add(victimId))
                 {
                     return false;
@@ -548,7 +546,8 @@ namespace BossRush
         {
             try
             {
-                if (character == null || character.CharacterItem == null)
+                Item characterItem = character != null ? character.CharacterItem : null;
+                if (characterItem == null)
                 {
                     return 0;
                 }
@@ -558,10 +557,12 @@ namespace BossRush
 
                 try
                 {
-                    if (character.CharacterItem.Slots != null)
+                    var slots = characterItem.Slots;
+                    if (slots != null)
                     {
-                        foreach (Slot slot in character.CharacterItem.Slots)
+                        for (int i = 0; i < slots.Count; i++)
                         {
+                            Slot slot = slots[i];
                             Item slotItem = slot != null ? slot.Content : null;
                             if (slotItem == null)
                             {
@@ -585,10 +586,11 @@ namespace BossRush
 
                 try
                 {
-                    Inventory inventory = character.CharacterItem.Inventory;
+                    Inventory inventory = characterItem.Inventory;
                     if (inventory != null)
                     {
-                        foreach (Item inventoryItem in inventory)
+                        // 原版 Inventory 只包装 Content 并过滤空项，这里仍按原顺序判空、去重。
+                        foreach (Item inventoryItem in inventory.Content)
                         {
                             if (inventoryItem == null)
                             {
@@ -751,8 +753,10 @@ namespace BossRush
             {
                 if (killer == null || victim == null) return;
 
-                Item killerGun = killer.GetGun() != null ? killer.GetGun().Item : null;
-                Item victimGun = victim.GetGun() != null ? victim.GetGun().Item : null;
+                var killerAgent = killer.GetGun();
+                Item killerGun = killerAgent != null ? killerAgent.Item : null;
+                var victimAgent = victim.GetGun();
+                Item victimGun = victimAgent != null ? victimAgent.Item : null;
 
                 if (victimGun == null) return;
                 int victimQuality = victimGun.Quality;
@@ -776,43 +780,27 @@ namespace BossRush
             catch { }
         }
 
-        /// <summary>
-        /// 检查并广播榜首变化
-        /// </summary>
         private Item GetModeFEquippedItemBySlot(CharacterMainControl character, string slotKey)
         {
             try
             {
-                if (character == null || character.CharacterItem == null || character.CharacterItem.Slots == null)
-                {
-                    return null;
-                }
+                Item item = character != null ? character.CharacterItem : null;
+                var slots = item != null ? item.Slots : null;
+                if (slots == null) return null;
 
-                try
-                {
-                    var indexedSlot = character.CharacterItem.Slots[slotKey];
-                    if (indexedSlot != null)
-                    {
-                        return indexedSlot.Content;
-                    }
-                }
-                catch { }
-
-                try
-                {
-                    var namedSlot = character.CharacterItem.Slots.GetSlot(slotKey);
-                    if (namedSlot != null)
-                    {
-                        return namedSlot.Content;
-                    }
-                }
-                catch { }
-
-                return null;
+                // 官方字符串索引先查同一哈希表，未命中才按名称扫描。
+                Slot slot = slots.GetSlot(slotKey.GetHashCode()) ?? slots.GetSlot(slotKey);
+                return slot != null ? slot.Content : null;
             }
             catch
             {
-                return null;
+                // 槽位查询或读取失败时保留原有的第二次按名尝试。
+                try
+                {
+                    Slot slot = character.CharacterItem.Slots.GetSlot(slotKey);
+                    return slot != null ? slot.Content : null;
+                }
+                catch { return null; }
             }
         }
 

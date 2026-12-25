@@ -19,16 +19,21 @@ def compact(value):
 
 
 def main():
-    core = read("Utilities/EnemyRecoveryMonitor.cs")
+    paths = ("Utilities/EnemyRecoveryMonitor.cs", "Utilities/EnemyRecoveryMonitor_ModeEF.cs")
+    compile_sources = read_compile_sources()
+    assert all(path in compile_sources for path in paths), "both recovery partials must ship"
+    parts = [read(path) for path in paths]
+    for part in parts:
+        assert "internal sealed partial class EnemyRecoveryMonitor" in part and "partial class ModBehaviour" not in part, "recovery algorithm must belong to independent owner"
+    core = "\n".join(parts)
     host = read("Utilities/EnemyRecoveryHostBridge.cs")
     registration = read("ModBehaviourRuntimeModules.cs")
     zombie = read("ZombieMode/ZombieModeRuntimeModule_Recovery.cs")
     arena = read("WavesArena/WavesArenaRuntimeModule_Recovery.cs")
     validation = read("WavesArena/WavesArena.cs")
-    assert "internal sealed class EnemyRecoveryMonitor" in core and "partial class ModBehaviour" not in core, "recovery algorithm must belong to independent owner"
     for mode_type in ("ZombieModeEnemyRuntimeMarker", "ZombieModeTuning", "ModeGRuntimeGates", "ModBehaviour.Instance"):
         assert mode_type not in core, "recovery core must receive mode policy: " + mode_type
-    sources = [read(p) for p in read_compile_sources()]
+    sources = [read(p) for p in compile_sources]
     assert sum(len(re.findall(r"new\s+EnemyRecoveryMonitor\s*\(", src)) for src in sources) == 1, "one production recovery instance required"
     assert "private readonly EnemyRecoveryMonitor enemyRecoveryMonitor = new EnemyRecoveryMonitor();" in host, "host must own stable monitor reference"
     bindings = extract_method_body(host, "private void BindEnemyRecoveryServices(")
