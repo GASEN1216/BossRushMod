@@ -148,6 +148,8 @@ namespace BossRush
             points.Add(new Slot { Id = id, Group = group, Kind = kind, Marker = marker, Home = position });
         }
 
+        private static bool ScavStreet(string group) { return group == "town" || group == "docks"; }
+
         internal static List<string> CheckRaidVariety()
         {
             var errors = new List<string>();
@@ -177,6 +179,12 @@ namespace BossRush
                     || owner.slots.FindAll(s => s.Role == TidegateEnemyRole.Hound && s.Lead != null && ScavDistrict(s.Group)).Count != 2
                     || owner.slots.FindAll(s => s.Role == TidegateEnemyRole.Captain && s.Group == "town" && s.Lead == null).Count != 1)
                     { errors.Add("roles_or_teams_not_bounded_" + seed); break; }
+                // 两种不是拾荒者身形的岗位只换人、不加人：水厂院子一台无人机（不占狙击位和泵房屋里那个点），淘沙帮一名扛砂工，帮里还留得下普通伙计。
+                List<Slot> drones = owner.slots.FindAll(s => s.Role == TidegateEnemyRole.Drone), haulers = owner.slots.FindAll(s => s.Role == TidegateEnemyRole.Hauler);
+                if (drones.Count != 1 || drones[0].Group != "ww" || drones[0].Kind != "guard" || drones[0].Id == "SPAWN_ww_guard_8" || drones[0].Id == "SPAWN_ww_guard_9"
+                    || haulers.Count != 1 || haulers[0].Group != "dig" || haulers[0].Kind != "digger"
+                    || owner.slots.FindAll(s => s.Group == "dig" && s.Kind == "digger" && s.Role == TidegateEnemyRole.Regular).Count == 0)
+                    { errors.Add("new_bodies_misplaced_" + seed + "_drones_" + drones.Count + "_haulers_" + haulers.Count); break; }
                 foreach (Slot slot in owner.slots)
                 {
                     if (slot.Lead == null) continue;
@@ -189,6 +197,20 @@ namespace BossRush
                     if (CanJoin(slot, 103.9f) || !CanJoin(slot, 107f)) errors.Add("partner_delay");
                     slot.Lead.JoinedAt = -1f;
                 }
+                // 走在一起的人不撞脸：首哨和自己的同伴，成对的警卫、伏兵、灯塔守卫，沉船伙计，以及取完金库货一起上岸的三个。
+                for (int extra = 0; extra < 3; extra++)
+                    owner.slots.Add(new Slot { Id = "extra_" + extra, Group = "vault", Kind = "digger", Marker = points[0].Marker, Home = points[0].Home });
+                foreach (Slot one in owner.slots)
+                    foreach (Slot two in owner.slots)
+                    {
+                        if (one == two || one.Role != TidegateEnemyRole.Regular || two.Role != TidegateEnemyRole.Regular) continue;
+                        bool walking = two.Lead == one || one.Lead != null && one.Lead == two.Lead;
+                        bool posted = one.Lead == null && two.Lead == null && one.Group == two.Group && one.Kind == two.Kind && !ScavStreet(one.Group);
+                        int faces = one.Kind == "digger" || ScavStreet(one.Group) ? 3 : 2;
+                        if ((walking || posted) && owner.LookFor(one) % faces == owner.LookFor(two) % faces)
+                            errors.Add("same_duck_side_by_side_" + seed + "_" + one.Id + "_" + two.Id);
+                    }
+                if (errors.Count > 0) break;
                 foreach (Slot slot in points) { slot.Role = TidegateEnemyRole.Regular; slot.HasPatrol = false; }
             }
             if (used.Count != points.Count) errors.Add("some_authored_spawn_positions_never_participate");

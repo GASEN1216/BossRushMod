@@ -5,6 +5,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +30,7 @@ def read_json(path):
 def source_check():
     source = SOURCE.read_text(encoding='utf-8')
     world = (ROOT / 'Tidegate/TidegateWorld.cs').read_text(encoding='utf-8')
+    station_lip_check(source, read_json(ART / 'fit_colliders.json'))
     assert source.count('node.gameObject.AddComponent<BoxCollider>().size = part.Size;') == 1
     assert world.count('TidegateBuildingCollision.RestoreMissingParts(Root.transform);') == 1
     assert world.index('TidegateBuildingCollision.RestoreMissingParts(Root.transform);') < world.index('foreach (Collider collider')
@@ -36,6 +38,22 @@ def source_check():
     assert blocks_player(box, (0, 0, 0))
     assert not blocks_player(dict(box, center=(0, 1.75, 0)), (0, 0, 0)), '上方门楣不可当成地面障碍'
     assert not blocks_player(box, (.72, 0, .72)), '胶囊不可按方形脚印判断转角'
+
+
+def station_lip_check(source, data):
+    """潮位站坡道顶上那块斜面，坐标写在代码里：顶端顺到门口平台，脚贴着坡道，夹在两道挡墙中间，坡不过 45 度。石阶挪了它也得跟着挪。"""
+    line = re.search(r'foot = new Vector3\((\S+)f, (\S+)f, (\S+)f\), top = new Vector3\((\S+)f, (\S+)f, (\S+)f\)', source)
+    size = re.search(r'size = new Vector3\(run\.magnitude, 0\.2f, (\S+)f\)', source)
+    assert line and size, '潮位站的斜面找不到了'
+    foot_x, foot_y, foot_z, top_x, top_y, top_z = map(float, line.groups())
+    stoop = data['plan']['stoop']
+    assert abs(top_x - stoop['head']) < .02 and abs(top_y - stoop['top']) < .01, '斜面顶端没接上门口的平台'
+    assert foot_z == top_z == stoop['z'], '斜面没对准石阶正中'
+    assert 1.8 < float(size.group(1)) < 2 * (stoop['half'] - stoop['cheek']) + .01, '斜面伸进了两边的挡墙，或者太窄'
+    assert 0 < top_y - foot_y < top_x - foot_x, '斜面陡过 45 度'
+    ramp = next(r for r in data['ramps'] if r[4] == 'x' and abs(r[7] - stoop['head']) < .01 and r[0] <= foot_x <= r[1])
+    under = ramp[6] + (ramp[8] - ramp[6]) * (foot_x - ramp[5]) / (ramp[7] - ramp[5])
+    assert 0 <= foot_y - under < .06, '斜面的脚没贴着坡道'
 
 
 def serialized_boxes(scene):
@@ -63,7 +81,9 @@ def serialized_boxes(scene):
             center = m[:3, :3] @ xyz(box.m_Center) + m[:3, 3]
             size = [s * math.sqrt(sum(m[r, i] ** 2 for r in range(3))) for i, s in enumerate(xyz(box.m_Size))]
             yield dict(id=go.m_Name, center=(center[0], center[1], -center[2]), size=size,
-                       yaw=-math.atan2(m[0, 2], m[2, 2]))
+                       yaw=-math.atan2(m[0, 2], m[2, 2]),
+                       turn=[[m[r, i] / math.sqrt(sum(m[k, i] ** 2 for k in range(3))) * (-1 if (r == 2) != (i == 2) else 1)
+                              for i in range(3)] for r in range(3)])
 
 
 def door_routes(building, boxes):
@@ -168,8 +188,9 @@ def verify_visuals(scene, parts):
             building = fields[1]
             nodes = tuple(scene.unique(f'BLD_{building}_{suffix}') for suffix in ('Contents', 'LowWalls', 'Roof'))
         else:
-            nodes = tuple(node for name in scene.named if name.startswith(f'Scatter_{fields[0]}_')
-                          for node in scene.named[name])
+            # 单块礁石由作者工程 TidegateRocks.cs 按原位重做，三种合在 Reef_Loose 一张网格里
+            prefix = 'Reef_Loose' if fields[0] in ('rock1', 'rock2', 'rock3') else f'Scatter_{fields[0]}_'
+            nodes = tuple(node for name in scene.named if name.startswith(prefix) for node in scene.named[name])
         if nodes not in vertices:
             points = []
             for node in nodes:
@@ -192,6 +213,53 @@ def verify_visuals(scene, parts):
         )
 
 
+# 两头翘出去的枝杈盒子包不住，另有贴身碰撞兜着（COL_Prop_Fit_Driftwood*）
+LOOSE = {'driftwood': .6}
+
+
+def snug(row, points):
+    """这只盒子和它那一件模型贴不贴：盒子外 0.3 米以内看得见的顶点，有几成落在盒子里（放宽 3 厘米）。"""
+    import numpy as np
+    c, s = math.cos(row['yaw']), math.sin(row['yaw'])
+    local = (points - row['center']) @ np.array(row.get('turn') or [[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    half = np.asarray(row['size']) * .5
+    near = np.all(np.abs(local) <= half + .3, axis=1)
+    return np.count_nonzero(np.all(np.abs(local) <= half + .03, axis=1)) / max(1, np.count_nonzero(near))
+
+
+def verify_scatter(scene, original, parts):
+    """散件的盒子要跟着模型走：模型挪了、照坡摆歪了，盒子还留在原处，就是一块看不见却挡人的东西。
+    包里的、进图时照旧表补的都查。只看「有没有一个点落在盒子里」查不出歪一点、低一截的。"""
+    import numpy as np
+    import re
+    from verify_raid_indoor_roofs import world_matrix
+    from UnityPy.helpers.MeshHelper import MeshHandler
+    clouds = {}
+    for name in scene.named:
+        kind = re.match(r'Scatter_([A-Za-z0-9]+)_PROTO', name)
+        for node in scene.named[name] if kind else ():
+            for ref in scene.components(node, 'MeshFilter'):
+                filt = ref.read()
+                mesh = MeshHandler(filt.m_Mesh.read())
+                mesh.process()
+                matrix = world_matrix(scene, node)
+                world = np.asarray(mesh.m_Vertices) @ matrix[:3, :3].T + matrix[:3, 3]
+                clouds.setdefault(kind.group(1), []).append(world * [1, 1, -1])
+    clouds = {kind: np.concatenate(v) for kind, v in clouds.items()}
+    checked, wrong = 0, []
+    for row in original + parts:
+        piece = re.fullmatch(r'(?:COL_Prop_O_)?([A-Za-z0-9]+)_\d+', row['id'])
+        if not piece or piece.group(1) not in clouds:
+            continue
+        checked += 1
+        share = snug(row, clouds[piece.group(1)])
+        if share < LOOSE.get(piece.group(1), .9):
+            wrong.append('%s 只包住 %d%%' % (row['id'], round(share * 100)))
+    assert not wrong, '散件的盒子和看得见的模型错开了：' + '，'.join(wrong)
+    assert checked >= 50, f'只对到 {checked} 件散件，命名或打包变了'
+    return checked
+
+
 def artifact_check():
     from tidegate_legacy_collision import legacy_interactions, legacy_parts, runtime_rows, scatter_bounds
     from verify_raid_indoor_roofs import Scene
@@ -210,6 +278,7 @@ def artifact_check():
     existing = {row['id'] for row in original}
     parts = [row for row, line in zip(parts, actual) if line.split('"')[1] not in existing]
     verify_visuals(scene, parts)
+    scattered = verify_scatter(scene, original, parts)
     boxes = original + parts
     from verify_raid_indoor_roofs import world_matrix
     spawn_height = world_matrix(scene, scene.indexed('Markers')['PlayerSpawn'])[1, 3]
@@ -227,7 +296,7 @@ def artifact_check():
         assert any(can_interact(foot, anchor, yaw, name.startswith('GP_valve_')) for foot in routes[building]), (
             f'{name} 从 {building} 门口到不了官方交互触发范围'
         )
-    print(f'实包复算：{len(parts)} 块新增实体、{len(markers)} 个交互点、{len(routes)} 座建筑入口、{open_doors} 个原有门洞保持可通行')
+    print(f'实包复算：{len(parts)} 块新增实体、{scattered} 件散件的盒子贴着模型、{len(markers)} 个交互点、{len(routes)} 座建筑入口、{open_doors} 个原有门洞保持可通行')
 
 
 def main():

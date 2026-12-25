@@ -16,6 +16,10 @@ namespace BossRush
         // 作者触发盒底边比实际楼面低 0.5 m。灯位按楼面以上 2.6 m 放置。
         private const float IndoorLampHeight = 3.1f;
         private static readonly Color IndoorColor = new Color(1f, 0.95f, 0.86f) * 1.25f;
+        /// <summary>晒热的街面往墙上回多少光。官方太阳从西北照来，镜头看得见的墙全背光，没有这一份，砖缝和水痕都糊在暗处。</summary>
+        private const float GroundBounce = 0.45f;
+        // 白天屋里比太阳地暗一档：窗外天光已经够看清东西，灯只补墙角；入夜才开足。
+        private const float IndoorDayShare = 0.45f;
         private static readonly int LightingEnabledId = Shader.PropertyToID("_TidegateLightingEnabled");
         private static readonly int SunDirectionId = Shader.PropertyToID("_TidegateSunDirection");
         private static readonly int SunColorId = Shader.PropertyToID("_TidegateSunColor");
@@ -28,6 +32,11 @@ namespace BossRush
         private static readonly int LampCountId = Shader.PropertyToID("_TidegateLampCount");
         private static readonly int LampPositionsId = Shader.PropertyToID("_TidegateLampPositions");
         private static readonly int LampColorsId = Shader.PropertyToID("_TidegateLampColors");
+        private static readonly int LampGridId = Shader.PropertyToID("_TidegateLampGrid");
+        private static readonly int LampCellsId = Shader.PropertyToID("_TidegateLampCells");
+        /// <summary>夜灯分格：玩家周围 64×64 米切成 8×8 格，格数与着色器 TidegateCommon.hlsl 里写死的一致。</summary>
+        private const int LampGridSide = 8;
+        private const float LampCell = 8f;
         private static readonly Color LampColor = new Color(1f, 0.72f, 0.42f) * 1.6f;
         /// <summary>灯塔灯头那盏灯白天的亮度份额：白天太阳压着看不出来，黄昏到夜里才是一圈暖光。</summary>
         private const float BeaconDayShare = 0.35f;
@@ -45,6 +54,7 @@ namespace BossRush
         private readonly List<Vector3> lamps = new List<Vector3>();
         private readonly Vector4[] lampPositions = new Vector4[MaxLamps];
         private readonly Vector4[] lampColors = new Vector4[MaxLamps];
+        private readonly Vector4[] lampCells = new Vector4[LampGridSide * LampGridSide / 4];
         private ArenaPrototypeNavigation navigation;
         private TidegateTidePhase phase;
         private bool sluiceOpen, disposed, phaseKnown, beaconOn, flashlightShown;
@@ -53,8 +63,22 @@ namespace BossRush
         private float navigationLevel = float.NaN, navigationLagoon = float.NaN;
         private Vector4 beaconPosition;
         private Color beaconColor;
-        /// <summary>每 0.5 秒排好的灯（灯塔 + 最近的夜灯）占前几格；手电每帧写在它们后面那一格。</summary>
+        /// <summary>一盏进了灯数组的灯：排上了慢慢亮，排下去慢慢灭，灭透了才让出那一格。</summary>
+        private sealed class ShownLamp
+        {
+            internal Vector4 At;
+            internal Color Color;
+            /// <summary>白天剩几成：夜灯 0、灯塔一小份、屋里的灯不到一半。</summary>
+            internal float DayShare, Level;
+            internal bool Wanted;
+        }
+        private const float LampFadeSeconds = 0.45f;
+        private readonly List<ShownLamp> shownLamps = new List<ShownLamp>(MaxLamps);
+        private bool lampsReady;
+        /// <summary>灯塔、室内灯和最近的夜灯占前几格；手电每帧写在它们后面那一格。</summary>
         private int staticLamps;
+        /// <summary>此刻落在白色东西上的天光（官方太阳 + 环境色，压到 0–1）：雾、浪花、水沫按它着色，不自己发光。</summary>
+        internal Color Daylight { get; private set; } = new Color(0.8f, 0.8f, 0.8f, 1f);
 
         internal float Level { get { return level; } }
         internal float LagoonLevel { get { return lagoon; } }
@@ -178,7 +202,9 @@ namespace BossRush
             {
                 Shader.SetGlobalVector(SunDirectionId, new Vector4(direction.x, direction.y, direction.z, 0f));
                 Shader.SetGlobalVector(SunColorId, new Vector4(sun.r, sun.g, sun.b, 1f));
-                Shader.SetGlobalVector(AmbientId, new Vector4(ambient.r, ambient.g, ambient.b, 1f));
+                Shader.SetGlobalVector(AmbientId, new Vector4(ambient.r, ambient.g, ambient.b, GroundBounce));
+                Color lit = ambient * 0.72f + sun * 0.20f;
+                Daylight = new Color(Mathf.Clamp01(lit.r), Mathf.Clamp01(lit.g), Mathf.Clamp01(lit.b), 1f).gamma;
             }
             Shader.SetGlobalFloat(NightId, night);
             Shader.SetGlobalFloat(TideId, level);
@@ -186,6 +212,7 @@ namespace BossRush
             Shader.SetGlobalFloat(WetTideId, wetTide);
             Shader.SetGlobalFloat(WetLagoonId, wetLagoon);
             if (Time.unscaledTime >= nextLamps) { nextLamps = Time.unscaledTime + 0.5f; PublishLamps(); }
+            FadeLamps(deltaTime);
             TickFlashlight();
             if (navigation != null && Time.unscaledTime >= nextNavigation) { nextNavigation = Time.unscaledTime + 1f; ApplyNavigation(); }
             if (!phaseKnown) { phaseKnown = true; phase = next; return; }
@@ -199,45 +226,74 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 先保留灯塔和当前房间的灯位，夜里再按距离排站外夜灯，最后一格留给手电（<see cref="TickFlashlight"/>）。
+        /// 每 0.5 秒排一次该亮哪几盏：灯塔和当前房间的灯位一定要有，夜里剩下的名额按距离给站外夜灯，最后一格留给手电
+        /// （<see cref="TickFlashlight"/>）。这里只排名单，亮灭由 <see cref="FadeLamps"/> 慢慢过渡，走在街上不会一格一格硬跳。
         /// </summary>
         private void PublishLamps()
         {
             CharacterMainControl player = CharacterMainControl.Main;
-            int count = 0;
-            if (beaconOn)
-            {
-                Color beacon = beaconColor * Mathf.Lerp(BeaconDayShare, 1f, night);
-                lampPositions[count] = beaconPosition;
-                lampColors[count] = new Vector4(beacon.r, beacon.g, beacon.b, 1f);
-                count++;
-            }
-            if (litRoom != null)
-            {
-                float range = Mathf.Max(litBounds.extents.x, litBounds.extents.z) * 1.2f;
-                for (int i = 0; i < RaidOfficialIndoorLighting.LampCount; i++, count++)
-                {
-                    Vector3 at = RaidOfficialIndoorLighting.LampPosition(litBounds, i, IndoorLampHeight);
-                    lampPositions[count] = new Vector4(at.x, at.y, at.z, range);
-                    lampColors[count] = new Vector4(IndoorColor.r, IndoorColor.g, IndoorColor.b, 1f);
-                }
-            }
+            foreach (ShownLamp lamp in shownLamps) lamp.Wanted = false;
+            int count = (beaconOn ? 1 : 0) + (litRoom != null ? RaidOfficialIndoorLighting.LampCount : 0);
             if (night > 0.01f && player != null && lamps.Count > 0)
             {
                 Vector3 origin = player.transform.position;
                 lamps.Sort((a, b) => (a - origin).sqrMagnitude.CompareTo((b - origin).sqrMagnitude));
                 int take = Math.Min(MaxLamps - 1 - count, lamps.Count);
-                Color color = LampColor * night;
-                for (int i = 0; i < take; i++, count++)
+                for (int i = 0; i < take; i++) Want(new Vector4(lamps[i].x, lamps[i].y, lamps[i].z, LampRange), LampColor, 0f, false);
+            }
+            // 街灯认领完再排这几盏：名单满了就顶掉一盏已经不要的远处街灯，进门当帧就开始亮，不等它淡完。
+            if (beaconOn) Want(beaconPosition, beaconColor, BeaconDayShare, true);
+            if (litRoom != null)
+            {
+                float range = Mathf.Max(litBounds.extents.x, litBounds.extents.z) * 1.2f;
+                for (int i = 0; i < RaidOfficialIndoorLighting.LampCount; i++)
                 {
-                    lampPositions[count] = new Vector4(lamps[i].x, lamps[i].y, lamps[i].z, LampRange);
-                    lampColors[count] = new Vector4(color.r, color.g, color.b, 1f);
+                    Vector3 at = RaidOfficialIndoorLighting.LampPosition(litBounds, i, IndoorLampHeight);
+                    Want(new Vector4(at.x, at.y, at.z, range), IndoorColor, IndoorDayShare, true);
                 }
             }
-            for (int i = count; i < MaxLamps; i++) { lampPositions[i] = Vector4.zero; lampColors[i] = Vector4.zero; }
+            lampsReady = true;
+        }
+
+        private void Want(Vector4 at, Color color, float dayShare, bool atOnce)
+        {
+            foreach (ShownLamp lamp in shownLamps) if (lamp.At == at) { lamp.Wanted = true; lamp.Color = color; return; }
+            // 满了：街灯等淡出的那几盏让位，下一轮再排；灯塔和屋里的灯当场顶掉一盏不要的。进图第一轮直接亮着，不从黑里慢慢起。
+            if (shownLamps.Count >= MaxLamps - 1)
+            {
+                int spare = -1;
+                if (atOnce)
+                {
+                    // 先顶不要的街灯（白天不亮，DayShare 是 0）：灯塔排在前面，屋里那四盏这一轮还没认领，先顶它们会一盏接一盏从黑里重来。
+                    spare = shownLamps.FindIndex(lamp => !lamp.Wanted && lamp.DayShare <= 0f);
+                    if (spare < 0) spare = shownLamps.FindIndex(lamp => !lamp.Wanted);
+                }
+                if (spare < 0) return;
+                shownLamps.RemoveAt(spare);
+            }
+            shownLamps.Add(new ShownLamp { At = at, Color = color, DayShare = dayShare, Wanted = true, Level = lampsReady ? 0f : 1f });
+        }
+
+        private void FadeLamps(float deltaTime)
+        {
+            float step = deltaTime / LampFadeSeconds;
+            for (int i = shownLamps.Count - 1; i >= 0; i--)
+            {
+                ShownLamp lamp = shownLamps[i];
+                lamp.Level = Mathf.MoveTowards(lamp.Level, lamp.Wanted ? 1f : 0f, step);
+                if (!lamp.Wanted && lamp.Level <= 0f) shownLamps.RemoveAt(i);
+            }
+            int count = 0;
+            foreach (ShownLamp lamp in shownLamps)
+            {
+                Color color = lamp.Color * (lamp.Level * Mathf.Lerp(lamp.DayShare, 1f, night));
+                lampPositions[count] = lamp.At;
+                lampColors[count++] = new Vector4(color.r, color.g, color.b, 1f);
+            }
+            bool changed = count > 0 || staticLamps > 0;
             staticLamps = count;
-            flashlightShown = false;
-            UploadLamps(count);
+            for (int i = count; i < MaxLamps; i++) { lampPositions[i] = Vector4.zero; lampColors[i] = Vector4.zero; }
+            if (changed) UploadLamps(count);
         }
 
         /// <summary>手电那一格每帧跟着玩家与瞄准方向走（0.5 秒一排会拖在人后面）；没开时只在关掉那一帧补写一次。</summary>
@@ -247,7 +303,7 @@ namespace BossRush
             bool on = night >= FlashlightMinNight && player != null && staticLamps < MaxLamps && player.FlashLight;
             if (!on)
             {
-                if (flashlightShown) { flashlightShown = false; lampColors[staticLamps] = Vector4.zero; UploadLamps(staticLamps); }
+                if (flashlightShown) { flashlightShown = false; UploadLamps(staticLamps); }
                 return;
             }
             Vector3 aim = player.CurrentAimDirection;
@@ -267,8 +323,33 @@ namespace BossRush
             {
                 Shader.SetGlobalVectorArray(LampPositionsId, lampPositions);
                 Shader.SetGlobalVectorArray(LampColorsId, lampColors);
+                SortLampsIntoCells(count);
             }
             Shader.SetGlobalFloat(LampCountId, count);
+        }
+
+        /// <summary>每格记一个位掩码：哪几盏灯照得到这一格。着色器只算掩码里的灯，不用每个像素把十几盏的距离都量一遍；格子外照旧全算。</summary>
+        private void SortLampsIntoCells(int count)
+        {
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player == null) { Shader.SetGlobalVector(LampGridId, Vector4.zero); return; }
+            Vector3 origin = player.transform.position;
+            float x0 = (Mathf.FloorToInt(origin.x / LampCell + 0.5f) - LampGridSide / 2) * LampCell;
+            float z0 = (Mathf.FloorToInt(origin.z / LampCell + 0.5f) - LampGridSide / 2) * LampCell;
+            for (int cell = 0; cell < LampGridSide * LampGridSide; cell++)
+            {
+                float left = x0 + cell % LampGridSide * LampCell, low = z0 + cell / LampGridSide * LampCell;
+                int mask = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector4 lamp = lampPositions[i];
+                    float dx = lamp.x - Mathf.Clamp(lamp.x, left, left + LampCell), dz = lamp.z - Mathf.Clamp(lamp.z, low, low + LampCell);
+                    if (dx * dx + dz * dz < lamp.w * lamp.w) mask |= 1 << i;
+                }
+                lampCells[cell >> 2][cell & 3] = mask;
+            }
+            Shader.SetGlobalVectorArray(LampCellsId, lampCells);
+            Shader.SetGlobalVector(LampGridId, new Vector4(x0, z0, 1f / LampCell, 1f));
         }
 
         /// <summary>
@@ -324,6 +405,7 @@ namespace BossRush
             if (world != null)
             {
                 Shader.SetGlobalFloat(LampCountId, 0f);
+                Shader.SetGlobalVector(LampGridId, Vector4.zero);
                 Shader.SetGlobalFloat(LightingEnabledId, 0f);
                 Shader.SetGlobalFloat(NightId, 0f);
                 world = null;

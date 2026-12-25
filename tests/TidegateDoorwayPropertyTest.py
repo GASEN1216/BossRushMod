@@ -4,6 +4,7 @@
 `Tidegate/TidegateDoorways.cs` 把原型布局里的门写死，按官方默认机位（俯仰 55°、偏航 -30°）只给背对镜头的门登记门前区，
 门前区深度取「楼高 × 背向分 / tan(俯仰)」与「回到墙面前横移出墙端」两个约束的小者，再加余量。这里：
 1. 写死的门表与 `ArtSource/Tidegate/export/tidegate_layout.json` 逐项一致（楼号、边、沿墙坐标、门宽）；
+   灯塔底屋不在布局的楼表里，照 `ArtSource/Tidegate/fit_colliders.json` 的 plan.light 比；
 2. 背向判定恰好是北墙、西墙（朝南、朝东的门本来看得见）；
 3. 用光线步进独立复算「门洞前哪段地被本栋挡住」（门洞两边与中点），门前区要盖住它、又不能多出太多；
    另钉源码里的闭式确实取两个约束的小者（Python 端是它的移植）；
@@ -18,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'Tidegate/TidegateDoorways.cs'
 LAYOUT = ROOT / 'ArtSource/Tidegate/export/tidegate_layout.json'
+SOLIDS = ROOT / 'ArtSource/Tidegate/fit_colliders.json'
 HEIGHTS = (3.0, 6.2, 9.0, 12.0)
 OUTWARD = {'n': (0.0, 1.0), 's': (0.0, -1.0), 'e': (1.0, 0.0), 'w': (-1.0, 0.0)}
 
@@ -164,6 +166,10 @@ def main():
         print('TidegateDoorwayPropertyTest: PARTIAL 缺 ArtSource/Tidegate/export/tidegate_layout.json（local-only 证据）')
         return 1 if errors else 2
     layout = json.loads(LAYOUT.read_text(encoding='utf-8'))
+    light = json.loads(SOLIDS.read_text(encoding='utf-8'))['plan']['light']
+    x, z, half = light['x'], -light['z'], light['room'] / 2  # 数据是 Unity 坐标
+    layout['buildings'].append({'id': 'lighthouse', 'footprint': [x - half, z - half, x + half, z + half], 'floorY': light['floor'],
+                                'doors': [['w', z, light['door'] * 2]]})
     errors += check(consts, doors, layout)
     missed = self_check(consts, doors, layout)
     if missed:

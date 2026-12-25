@@ -33,7 +33,7 @@ namespace BossRush
                 var tag = __instance.elementFactors as HazardElements;
                 if (tag == null) return;
                 if (tag.Description != null) { __result = tag.Description(); return; }
-                __result = tag.Sluice ? L10n.T("卷入大闸泄洪口", "Swept into the sluice intake")
+                __result = tag.Sluice ? L10n.T("卷入大闸吸水口", "Swept into the sluice intake")
                     : L10n.T("被码头吊货砸中", "Crushed by the dock crane");
             }
         }
@@ -79,7 +79,7 @@ namespace BossRush
             catch (Exception e) { Report("crane_tick", e); Release(ref crane); }
             if (!swept && !crushed) return false;
             bool dead = ResolveImpact(player.Health, at, swept);
-            if (dead && announce != null) announce(swept ? L10n.T("你被卷进了泄洪口。", "You were swept into the open sluice.")
+            if (dead && announce != null) announce(swept ? L10n.T("你被大闸的吸水口卷走了。", "You were swept into the sluice intake.")
                 : L10n.T("吊货落下，你没来得及离开落区。", "You were caught beneath the falling load."), true);
             Debug.Log(TidegateRaidScene.LogTag + " HAZARD_IMPACT kind=" + (swept ? "sluice" : "crane") + " dead=" + dead);
             return dead;

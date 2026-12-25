@@ -16,8 +16,8 @@ namespace BossRush
 
     /// <summary>
     /// 潮闸镇的刷怪 owner。每趟在作者摆的点位中按地区抽守备队，选中的点只刷一次，玩家走到 25–75 m 之间才刷
-    /// （官方 `CharacterSpawnerRoot` 同样不在玩家 25 m 内出怪，避免背后刷怪）。拾荒者、水厂与灯塔岬的守卫、淘沙帮都用官方拾荒者预设，
-    /// 守卫另按天空岛精英档配枪；沙老大也在拾荒者底模上配专属装备、潮相招式和响铊。
+    /// （官方 `CharacterSpawnerRoot` 同样不在玩家 25 m 内出怪，避免背后刷怪）。拾荒者、水厂与灯塔岬的守卫、淘沙帮多用官方拾荒者预设，
+    /// 巡街猎犬、巡检无人机、扛砂工各有自己的身体（TidegateEnemyActors）；守卫另按天空岛精英档配枪；沙老大也在拾荒者底模上配专属装备、潮相招式和响铊。
     /// 刷出后的六步与天空岛相同：关距离激活 → 官方创建 → 导航限定本图 → 解除距离休眠 → 敌对性安全网 `SetTeam(Teams.wolf)` → 挂到世界根下。
     /// </summary>
     internal sealed partial class TidegateEnemies : IDisposable
@@ -147,12 +147,17 @@ namespace BossRush
 
         private void AssignRoles()
         {
-            bool townDog = false, dockDog = false, gunner = false, captain = false;
+            bool townDog = false, dockDog = false, gunner = false, captain = false, drone = false, hauler = false;
             foreach (Slot slot in slots)
             {
                 if (slot.Id == "SPAWN_ww_guard_8") slot.Role = TidegateEnemyRole.Marksman;
                 else if (slot.Group == "dig" && slot.Kind == "digger" && !gunner)
                 { slot.Role = TidegateEnemyRole.Gunner; gunner = true; }
+                // 不加人：水厂院子里换一台巡检无人机（9 号在泵房屋里，飞不开），淘沙帮里换一名扛砂工，帮里至少还留一名普通伙计。
+                else if (!drone && slot.Group == "ww" && slot.Kind == "guard" && slot.Id != "SPAWN_ww_guard_9")
+                { slot.Role = TidegateEnemyRole.Drone; drone = true; }
+                else if (!hauler && slot.Group == "dig" && slot.Kind == "digger")
+                { slot.Role = TidegateEnemyRole.Hauler; hauler = true; }
                 else if (slot.Lead != null && slot.Group == "town" && !townDog)
                 { slot.Role = TidegateEnemyRole.Hound; townDog = true; }
                 else if (slot.Lead != null && slot.Group == "docks" && !dockDog)
@@ -160,6 +165,22 @@ namespace BossRush
                 else if (slot.Group == "town" && slot.Lead == null && !captain)
                 { slot.Role = TidegateEnemyRole.Captain; captain = true; }
             }
+        }
+
+        /// <summary>
+        /// 同岗里排第几，决定穿哪一身、长哪张脸：首哨与固定岗按同区同岗的先后数；同伴接着自己的首哨往下数，走在一起的两三个人不会撞脸。
+        /// 用名册编号直接取余会撞：两名水厂警卫的编号可能同奇同偶。
+        /// </summary>
+        private int LookFor(Slot slot)
+        {
+            int before = 0;
+            foreach (Slot other in slots)
+            {
+                if (other == slot) break;
+                if (slot.Lead != null ? other == slot.Lead || other.Lead == slot.Lead
+                    : other.Lead == null && other.Group == slot.Group && other.Kind == slot.Kind && other.Role == slot.Role) before++;
+            }
+            return slot.Lead != null ? LookFor(slot.Lead) + before : before;
         }
 
         // 从作者巡逻点挑出离首哨 5–26 m 的侧位，优先每个首哨配一人；不给进图点加伏兵。
@@ -270,6 +291,7 @@ namespace BossRush
                 CharacterRandomPreset source = TidegateEnemyActors.Source(slot.Role, SourceFor(slot));
                 if (source == null) throw new InvalidOperationException("找不到官方敌人预设");
                 if (slot.Role == TidegateEnemyRole.Hound && !TidegateEnemyActors.IsPatrolWolf(source)) slot.Role = TidegateEnemyRole.Regular;
+                if (!TidegateEnemyActors.Staffed(slot.Role, source)) slot.Role = TidegateEnemyRole.Regular;
                 clone = UnityEngine.Object.Instantiate(source);
                 clone.name = "BossRush_Tidegate_" + slot.Id;
                 clone.dropBoxOnDead = true;
@@ -306,7 +328,7 @@ namespace BossRush
                 created.transform.SetParent(world.Root.transform, true);
                 // 水厂与灯塔岬的守卫比镇上的拾荒者难打一档：按天空岛精英档换枪补弹（池子进图读条时已预热，可失败的装饰）。
                 if (!TidegateEnemyActors.Equip(slot.Role, created, tide, valid) && slot.Kind == "guard") SkyIslandEnemyArmory.Arm(created, SkyIslandEnemyTier.Elite);
-                TidegateEnemyIdentity.Dress(created, slot.Group, slot.Kind, slot.Role);
+                TidegateEnemyIdentity.Dress(created, slot.Group, slot.Kind, slot.Role, LookFor(slot));
                 // 选敌全交给官方感知。不改 forceTracePlayerDistance：官方 AI 在这个距离内无视视线每帧锁定玩家，等于透视。
                 slot.Ai = ai;
                 slot.Home = position;
@@ -485,12 +507,28 @@ namespace BossRush
             if (slot.MapPoint != null) UnityEngine.Object.Destroy(slot.MapPoint);
             slot.MapPoint = null;
             if (character == null) return;
+            // 水面翻一下人才没影，不是凭空消失（布景 owner 接上才有）。
+            if (Swept != null) try { Swept(character.transform.position); } catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " 卷走的水花没放出来：" + e.Message); }
             character.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(character.gameObject);
 #if BOSSRUSH_DEV
             DevNoteSweep(slot);
 #endif
             Debug.Log(TidegateRaidScene.LogTag + " SWEPT_AWAY id=" + slot.Id);
+        }
+
+        /// <summary>有人被潮水卷走，在哪。布景 owner 用它放一朵水花。</summary>
+        internal Action<Vector3> Swept;
+
+        /// <summary>离这一点多近以内、还活着的敌人（蹚水的涟漪用）。</summary>
+        internal void CollectNearby(Vector3 at, float radius, List<CharacterMainControl> into)
+        {
+            foreach (Slot slot in slots)
+            {
+                CharacterMainControl one = slot.Character;
+                if (one == null || !one.gameObject.activeInHierarchy || one.Health == null || one.Health.IsDead) continue;
+                if ((one.transform.position - at).sqrMagnitude < radius * radius) into.Add(one);
+            }
         }
 
         /// <summary>灯塔点亮：这么多秒里全图活着的敌人都显示在官方地图上（地图点挂在敌人身上，跟着走）。</summary>

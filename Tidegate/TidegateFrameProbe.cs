@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace BossRush
 {
-    internal enum TidegateTickPart { Hud, TideWater, Loot, EnemyOwner, DevicesMapSound, Hazards, GroundExitHud, AiUpdate, BehaviourTrees }
+    internal enum TidegateTickPart { Hud, TideWater, Loot, EnemyOwner, DevicesMapSound, Scenery, Hazards, GroundExitHud, AiUpdate, BehaviourTrees }
 
     internal static class TidegateFrameProbe
     {
@@ -39,7 +39,7 @@ namespace BossRush
 
         internal sealed class Window : IDisposable
         {
-            private static readonly string[] Names = { "hud", "tide_water_light", "loot", "enemy_owner", "devices_map_sound", "hazards", "ground_exit_hud", "ai_update", "behaviour_trees" };
+            private static readonly string[] Names = { "hud", "tide_water_light", "loot", "enemy_owner", "devices_map_sound", "scenery", "hazards", "ground_exit_hud", "ai_update", "behaviour_trees" };
             private readonly long[,] recent = new long[2, Names.Length];
             private readonly int[] frame = { -1, -1 };
             private readonly int[] sessionFrame = { -1, -1 };

@@ -43,15 +43,22 @@ namespace BossRush
     internal sealed class TidegateCraneDanger : IDisposable
     {
         private const string HookOwner = "Visual/VIS_props/PROP_dockCrane_-44_37";
-        private const float CargoHeight = 0.73f, HookBottom = 4.62f;
+        // 货捆和地上的警戒框在场景包里（作者工程 TidegateMovingParts.Crane），尺寸与下面的致死范围同一份。
+        private const string LoadPath = "Visual/VIS_Moving/CraneLoad", ZonePath = "Visual/VIS_props/CraneZone/Hazard";
+        /// <summary>吊钩滑轮盒顶离货底多高：钢丝绳从吊臂头接到这里。</summary>
+        private const float CargoHeight = 0.73f, HookTop = 1.54f, HookBottom = 4.62f;
+        private const float DustRange = 16f;
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         /// <summary>货落地那一下，落在哪（岚使「沉锚」在这底下会被砸趴）。谁订谁退。</summary>
         internal static event Action<Vector3> CargoLanded;
         private readonly Action<string, bool> announce;
         private readonly TidegateTide tide;
         private GameObject root, load;
-        private Transform cable;
+        private LineRenderer cable;
+        private Renderer zone;
+        private MaterialPropertyBlock glow;
         private BoxCollider landedBox;
-        private Material edge, steel, trim;
+        private float shownGlow = -1f;
         private AudioClip bell;
         private AudioSource audio;
         private Vector3 center;
@@ -72,38 +79,24 @@ namespace BossRush
                 float ground;
                 if (!world.TryGroundAt(center, out ground) || Math.Abs(ground - origin.y) > 0.45f) return;
                 center.y = ground + 0.025f;
-                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-                if (shader == null || !shader.isSupported) shader = Shader.Find("Sprites/Default");
-                if (shader == null || !shader.isSupported) return;
-                edge = Mat(shader, new Color(1f, 0.72f, 0.10f));
-                steel = Mat(shader, new Color(0.18f, 0.26f, 0.29f));
-                trim = Mat(shader, new Color(0.93f, 0.62f, 0.12f));
+                Transform cargo = world.Root.transform.Find(LoadPath), marks = world.Root.transform.Find(ZonePath);
+                if (cargo == null || marks == null) throw new InvalidOperationException("场景包里没有吊货或警戒框");
+                zone = marks.GetComponent<Renderer>();
+                glow = new MaterialPropertyBlock();
+                // 警戒框的内缘即致死边界；线外安全。
+                float w = TidegateCraneCycle.HalfX * 2f, d = TidegateCraneCycle.HalfZ * 2f;
                 root = new GameObject("TidegateCraneLoad");
                 root.transform.SetParent(world.Root.transform, false); root.transform.position = center;
-                // 地面黄线的内缘即致死边界；线外安全。货物和线条共用一份尺寸。
-                float w = TidegateCraneCycle.HalfX * 2f, d = TidegateCraneCycle.HalfZ * 2f;
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    Box(root.transform, "SideLine", new Vector3(sign * (w / 2 + 0.05f), 0.035f, 0f), new Vector3(0.1f, 0.024f, d + 0.2f), edge);
-                    Box(root.transform, "EndLine", new Vector3(0f, 0.035f, sign * (d / 2 + 0.05f)), new Vector3(w, 0.024f, 0.1f), edge);
-                }
-                load = new GameObject("BundledSteel");
-                load.transform.SetParent(root.transform, false);
-                // 三根暗色工字钢叠成的货捆，亮色双箍和吊索随货件一起降到警戒线内。
-                for (int i = 0; i < 3; i++)
-                {
-                    float x = (i - 1) * w / 3f;
-                    Box(load.transform, "BeamWeb", new Vector3(x, 0.33f, 0f), new Vector3(0.18f, 0.55f, d), steel);
-                    Box(load.transform, "BeamFoot", new Vector3(x, 0.06f, 0f), new Vector3(w / 3f - 0.025f, 0.12f, d), steel);
-                    Box(load.transform, "BeamFlange", new Vector3(x, 0.62f, 0f), new Vector3(w / 3f - 0.025f, 0.12f, d), steel);
-                }
-                for (int s = -1; s <= 1; s += 2)
-                    Box(load.transform, "LiftingBand", new Vector3(0f, 0.36f, s * 0.46f), new Vector3(w, CargoHeight, 0.105f), trim);
-                cable = Box(root.transform, "HoistLine", Vector3.zero, Vector3.one, steel);
-                landedBox = load.AddComponent<BoxCollider>();
+                load = cargo.gameObject;
+                load.SetActive(true);
+                Renderer chain = cargo.Find("Chains") != null ? cargo.Find("Chains").GetComponent<Renderer>() : null;
+                if (chain != null) cable = Cable(chain.sharedMaterial);
+                var box = new GameObject("LandedCargo");
+                box.transform.SetParent(load.transform, false);
+                landedBox = box.AddComponent<BoxCollider>();
                 landedBox.center = Vector3.up * (CargoHeight * 0.5f); landedBox.size = new Vector3(w, CargoHeight, d);
                 int walls = Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask.value;
-                for (int i = 0; i < 32; i++) if ((walls & (1 << i)) != 0) { load.layer = i; break; }
+                for (int i = 0; i < 32; i++) if ((walls & (1 << i)) != 0) { box.layer = i; break; }
                 Pose();
                 audio = root.AddComponent<AudioSource>(); audio.playOnAwake = false; audio.spatialBlend = 1f;
                 audio.minDistance = 3f; audio.maxDistance = 22f; audio.volume = 0.6f;
@@ -140,20 +133,68 @@ namespace BossRush
             if (previous > cycle.Elapsed) warned = false;
             Pose();
             if (impact && CargoLanded != null) CargoLanded(center);
+            if (impact) Thud(playerPosition);
             return impact && TidegateCraneCycle.UnderLoad(local.x, local.y, local.z);
         }
 
         private void Pose()
         {
             float bottom = cycle.Height;
-            load.transform.localPosition = Vector3.up * bottom;
-            float top = bottom + CargoHeight;
-            cable.localPosition = Vector3.up * ((top + HookBottom) * 0.5f);
-            cable.localScale = new Vector3(0.045f, HookBottom - top, 0.045f);
+            // 吊着的时候慢慢晃，预警一响就收住；往下砸那一下是直的。
+            float loose = cycle.Warns || cycle.Down ? 0f : Mathf.Clamp01(bottom - 0.6f);
+            Vector3 sway = new Vector3(Mathf.Sin(Time.time * 0.9f), 0f, Mathf.Cos(Time.time * 0.7f)) * (0.035f * loose);
+            load.transform.SetPositionAndRotation(center + Vector3.up * bottom + sway, Quaternion.Euler(0f, 4f * loose * Mathf.Sin(Time.time * 0.45f), 0f));
+            if (cable != null)
+            {
+                cable.SetPosition(0, center + Vector3.up * HookBottom);
+                cable.SetPosition(1, load.transform.position + Vector3.up * HookTop);
+            }
             landedBox.enabled = cycle.Down;
-            Color c = new Color(1f, 0.72f, 0.10f);
-            if (cycle.Warns) c = Color.Lerp(new Color(1f, 0.17f, 0.035f), new Color(1f, 0.92f, 0.55f), 0.5f + 0.5f * Mathf.Cos(cycle.Elapsed * 5f));
-            Tint(edge, c);
+            // 地上的黄黑框在铃响以后一明一暗，越到落货越急。
+            float lit = 0f;
+            if (cycle.Warns)
+            {
+                float gone = cycle.Elapsed - TidegateCraneCycle.Idle;
+                lit = 0.35f + 0.65f * (0.5f - 0.5f * Mathf.Cos(gone * (4.2f + gone * 0.9f)));
+            }
+            if (Mathf.Abs(lit - shownGlow) < 0.004f) return;
+            shownGlow = lit;
+            zone.GetPropertyBlock(glow);
+            glow.SetColor(EmissionId, new Color(1.5f, 0.42f, 0.10f) * lit);
+            zone.SetPropertyBlock(glow);
+        }
+
+        /// <summary>货砸在栈桥板上：四周腾起一圈灰，脚下一震。</summary>
+        private void Thud(Vector3 player)
+        {
+            float away = (player - center).magnitude;
+            if (away > DustRange) return;
+            Color dust = tide != null ? tide.Daylight : Color.grey;
+            dust = new Color(dust.r * 0.66f, dust.g * 0.60f, dust.b * 0.52f, 0.42f);
+            BossRushFxBurst ring = BossRushFxKit.Dust(dust, 12);
+            ring.ShapeRadius = 0.75f;
+            BossRushFxKit.PlayBurst(center + Vector3.up * 0.08f, ring);
+            BossRushFxBurst grit = BossRushFxKit.Dust(new Color(dust.r, dust.g, dust.b, 0.8f), 14);
+            grit.Shape = BossRushParticleShape.Shard;
+            grit.FlatOnGround = false; grit.Radial = false; grit.Upward = true;
+            grit.SpeedMin = 1.4f; grit.SpeedMax = 3f; grit.SizeMin = 0.03f; grit.SizeMax = 0.07f;
+            grit.LifeMin = 0.45f; grit.LifeMax = 0.8f; grit.Gravity = 1.2f; grit.Drag = 0.6f; grit.GrowTo = 0.8f; grit.ShapeRadius = 0.7f;
+            BossRushFxKit.PlayBurst(center + Vector3.up * 0.06f, grit);
+            CameraShaker.Shake(Vector3.down * (0.20f * (1f - 0.75f * away / DustRange)), CameraShaker.CameraShakeTypes.explosion);
+        }
+
+        private LineRenderer Cable(Material material)
+        {
+            var go = new GameObject("HoistLine");
+            go.transform.SetParent(root.transform, false);
+            LineRenderer line = go.AddComponent<LineRenderer>();
+            line.sharedMaterial = material;
+            line.useWorldSpace = true;
+            line.generateLightingData = true;
+            line.positionCount = 2;
+            line.widthMultiplier = 0.045f;
+            line.textureMode = LineTextureMode.Tile;
+            return line;
         }
         private void Ring() { if (audio != null && bell != null) audio.PlayOneShot(bell); }
         private static AudioClip MakeBell()
@@ -169,29 +210,14 @@ namespace BossRush
             var clip = AudioClip.Create("TidegateHoistBell", samples.Length, 1, rate, false);
             clip.SetData(samples, 0); return clip;
         }
-        private static Material Mat(Shader shader, Color color) { var m = new Material(shader); Tint(m, color); return m; }
-        private static void Tint(Material m, Color color)
-        {
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", color);
-        }
-        private static Transform Box(Transform parent, string name, Vector3 pos, Vector3 size, Material material)
-        {
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube); go.name = name;
-            go.transform.SetParent(parent, false); go.transform.localPosition = pos; go.transform.localScale = size;
-            Collider c = go.GetComponent<Collider>(); c.enabled = false; UnityEngine.Object.Destroy(c);
-            go.GetComponent<Renderer>().sharedMaterial = material;
-            return go.transform;
-        }
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
             if (root != null) { root.SetActive(false); UnityEngine.Object.Destroy(root); }
+            if (landedBox != null) UnityEngine.Object.Destroy(landedBox.gameObject);
+            if (load != null) load.SetActive(false);
             if (bell != null) UnityEngine.Object.Destroy(bell);
-            if (trim != null) UnityEngine.Object.Destroy(trim);
-            if (steel != null) UnityEngine.Object.Destroy(steel);
-            if (edge != null) UnityEngine.Object.Destroy(edge);
         }
     }
 }

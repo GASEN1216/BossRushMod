@@ -7,6 +7,7 @@
 证据（ArtSource/Tidegate）不进公开仓库：缺证据时退出码 2，--source-only 记 PARTIAL。
 """
 import copy
+import json
 import sys
 from pathlib import Path
 
@@ -18,8 +19,10 @@ import map_readability_audit as audit  # noqa: E402
 def source_errors():
     errors = []
     world = (ROOT / 'Tidegate/TidegateWorld.cs').read_text(encoding='utf-8')
-    if 'RaidHalfCover.Register(Root.transform.Find("Collision"), wallLayer, TryGroundAt)' not in world:
+    if 'RaidHalfCover.Register(Root.transform.Find("Collision"), wallLayer, TryGroundAt, IsHalfCover)' not in world:
         errors.append('TidegateWorld.ApplyLayers 没有登记半掩体（RaidHalfCover.Register）')
+    if 'if (collider.name.IndexOf("_Fit_", StringComparison.Ordinal) >= 0) return collider.name.StartsWith("COL_Prop_Fit_Low_", StringComparison.Ordinal);' not in world:
+        errors.append('TidegateWorld.IsHalfCover 没按名字收合形碰撞：半人高的礁石、船板后面就开不了枪，罐体的下半截又会被子弹穿过去')
     sync = (ROOT / 'tools/sync_tidegate_to_unity.py').read_text(encoding='utf-8')
     if "'Data/grid_zone.bytes'" not in sync:
         errors.append('sync_tidegate_to_unity.py 没把 grid_zone 同步给作者工程（边界按地块选实物要用）')
@@ -41,8 +44,30 @@ def self_check(boxes, report):
     return [tag for tag in ('R2 probe', 'R1 tire', 'R4') if not any(e.startswith(tag) for e in errs)]
 
 
+def low_cover_errors():
+    """合形碰撞里带 Low 的（tools/build_tidegate_solids.py）：离包里最低的地面不会矮过半人高，也不会长过登记上限。"""
+    path = ROOT / 'ArtSource/Tidegate/fit_colliders.json'
+    if not path.is_file():
+        return []
+    solids = json.loads(path.read_text(encoding='utf-8'))['solids']
+    errors, low = [], 0
+    for s in solids:
+        if not s['name'].startswith('COL_Prop_Fit_Low_'):
+            continue
+        low += 1
+        if 'box' in s:
+            (_, size, _) = s['box']
+        else:
+            size = [max(p[i] for p in s['points']) - min(p[i] for p in s['points']) for i in range(3)]
+        if max(size[0], size[2]) > 8 or size[1] < .8:
+            errors.append('%s 尺寸 %s 不像半掩体' % (s['name'], [round(v, 2) for v in size]))
+    if solids and not low:
+        errors.append('fit_colliders.json 里一件半掩体（Low）都没有')
+    return errors
+
+
 def main():
-    errors = source_errors()
+    errors = source_errors() + low_cover_errors()
     violations, present = audit.run('tidegate')
     if not present:
         for e in errors:

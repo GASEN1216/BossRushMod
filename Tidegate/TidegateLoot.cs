@@ -1157,7 +1157,7 @@ namespace BossRush
         {
             RetireOffer(offer, true);
             if (cargoHinted) Say(offers.Count > 0
-                ? L10n.T("这处没取到货；另一批还在。", "This shipment is gone; the other one is still waiting.")
+                ? L10n.T("这处没取到货；另一批还在。", "Couldn't get this one. The other shipment is still waiting.")
                 : L10n.T("货单上的货已经不在了。", "The shipment is already gone."), false);
         }
 

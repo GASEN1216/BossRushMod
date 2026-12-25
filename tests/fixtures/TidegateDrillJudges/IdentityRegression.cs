@@ -60,17 +60,17 @@ namespace BossRush
         {
             FixedWeaponTransactions();
             var cases = new[] {
-                new object[]{"town","scav",TidegateEnemyRole.Regular,"突击队员",42,33,30,9,0xA4AE64},
-                new object[]{"town","scav",TidegateEnemyRole.Captain,"突击队长",43,2,1,5,0x8E4659},
-                new object[]{"docks","scav",TidegateEnemyRole.Regular,"码头游荡者",104,32,25,9,0x4385A2},
-                new object[]{"reeds","scav",TidegateEnemyRole.Regular,"芦苇伏兵",1143,32,21,12,0x8BB556},
-                new object[]{"dig","digger",TidegateEnemyRole.Regular,"淘沙帮伙计",138,33,26,13,0xC78369},
-                new object[]{"dig","digger",TidegateEnemyRole.Gunner,"淘沙帮投掷手",59,33,29,5,0xD76235},
-                new object[]{"ww","guard",TidegateEnemyRole.Regular,"水厂警卫",1146,2,15,13,0xB9DDD4},
-                new object[]{"ww","guard",TidegateEnemyRole.Marksman,"水厂狙击手",104,2,23,12,0xA797BB},
-                new object[]{"cape","guard",TidegateEnemyRole.Regular,"灯塔守卫",1145,1142,27,11,0x30465F},
-                new object[]{"cape","scav",TidegateEnemyRole.Regular,"岬角巡哨",1144,32,24,10,0x5BBFB1},
-                new object[]{"dig","boss",TidegateEnemyRole.Regular,"沙老大·铅锤",44,34,30,13,0x8E4134},
+                new object[]{"town","scav",TidegateEnemyRole.Regular,"突击队员",42,33,20,9,0xA4AE64},
+                new object[]{"town","scav",TidegateEnemyRole.Captain,"突击队长",43,2,2,2,0x8E4659},
+                new object[]{"docks","scav",TidegateEnemyRole.Regular,"码头游荡者",104,32,28,3,0x4385A2},
+                new object[]{"reeds","scav",TidegateEnemyRole.Regular,"芦苇伏兵",1143,32,23,7,0x8BB556},
+                new object[]{"dig","digger",TidegateEnemyRole.Regular,"淘沙帮伙计",138,33,28,1,0xC78369},
+                new object[]{"dig","digger",TidegateEnemyRole.Gunner,"淘沙帮投掷手",59,33,20,1,0xD76235},
+                new object[]{"ww","guard",TidegateEnemyRole.Regular,"水厂警卫",1146,2,2,9,0xB9DDD4},
+                new object[]{"ww","guard",TidegateEnemyRole.Marksman,"水厂狙击手",104,2,23,2,0xA797BB},
+                new object[]{"cape","guard",TidegateEnemyRole.Regular,"灯塔守卫",1145,1142,27,1,0x30465F},
+                new object[]{"cape","scav",TidegateEnemyRole.Regular,"岬角巡哨",1144,32,20,7,0x5BBFB1},
+                new object[]{"dig","boss",TidegateEnemyRole.Regular,"沙老大·铅锤",44,34,2,2,0x8E4134},
             };
             var names = new HashSet<string>();
             L10n.English = false; TidegateEnemyIdentity.InjectLabels();
@@ -124,16 +124,59 @@ namespace BossRush
             TidegateEnemyIdentity.Dress(failed, "town", "scav", TidegateEnemyRole.Regular);
             Check(failed.CharacterItem.Mounts["Helmat"].Content == kept && !kept.Destroyed && ItemAssetsCollection.Last.Destroyed,
                 "rejected slot lost old gear or leaked new gear");
+            SameJobDifferentDucks();
+            NativeBodies();
             FaceFailures();
-            Console.WriteLine("Tidegate identities: 11 actual face/feather combinations + native wolf, geometry preservation, live readback and face/slot rollback PASS");
+            Console.WriteLine("Tidegate identities: 11 actual face/feather combinations, 7 shared jobs with a different duck each, native wolf / drone / brute, geometry preservation, live readback and face/slot rollback PASS");
         }
+        // 站在一起的不能是同一个人：镇街、渔港、淘沙帮（连同海堤增援）三身三脸，水厂、灯塔、芦苇两张脸，轮完一圈回到第 0 身，每张脸都能通过 F3 读回。
+        private static void SameJobDifferentDucks()
+        {
+            foreach (string job in new[] { "town/scav/3", "docks/scav/3", "dig/digger/3", "vault/digger/3", "ww/guard/2", "cape/guard/2", "reeds/scav/2" })
+            {
+                string group = job.Split('/')[0], kind = job.Split('/')[1];
+                int faces = int.Parse(job.Split('/')[2]);
+                var seen = new HashSet<string>();
+                string first = null;
+                for (int index = 0; index <= faces; index++)
+                {
+                    var actor = CharacterMainControl.Create("variant");
+                    actor.characterModel.CustomFace = CustomFaceInstance.CreateBaseline();
+                    TidegateEnemyIdentity.Dress(actor, group, kind, TidegateEnemyRole.Regular, index);
+                    var face = actor.characterModel.CustomFace.ConvertToSaveData();
+                    Item mask = actor.CharacterItem.Mounts["FaceMask"].Content;
+                    string duck = actor.CharacterItem.Mounts["Helmat"].Content.TypeID + "/" + (mask == null ? 0 : mask.TypeID) + "/" + face.eyeID + "/" + face.mouthID + "/" + Rgb(face.headSetting.mainColor);
+                    if (index == 0) first = duck;
+                    Check(index < faces ? seen.Add(duck) : duck == first, group + " variant " + index + " repeats " + duck);
+                    string description;
+                    Check(TidegateEnemyIdentity.DescribeAppearance(actor, group, kind, TidegateEnemyRole.Regular, out description), group + " variant " + index + " readback " + description);
+                }
+            }
+        }
+
+        // 巡检无人机什么都不穿；扛砂工只扣一顶草帽、没有捏脸组件，读回按官方原装身体算对得上。
+        private static void NativeBodies()
+        {
+            foreach (var role in new[] { TidegateEnemyRole.Drone, TidegateEnemyRole.Hauler })
+            {
+                var actor = CharacterMainControl.Create("native");
+                actor.characterModel.CustomFace = null;
+                string group = role == TidegateEnemyRole.Drone ? "ww" : "dig", kind = role == TidegateEnemyRole.Drone ? "guard" : "digger";
+                TidegateEnemyIdentity.Dress(actor, group, kind, role);
+                Item hat = actor.CharacterItem.Mounts["Helmat"].Content;
+                Check(role == TidegateEnemyRole.Drone ? hat == null : hat != null && hat.TypeID == 1636, role + " wears the wrong hat");
+                string description;
+                Check(TidegateEnemyIdentity.DescribeAppearance(actor, group, kind, role, out description) && description.Contains("profile=native_"), role + " native body rejected " + description);
+            }
+        }
+
         private static void FaceFailures()
         {
             var actor = CharacterMainControl.Create("face_failure");
             actor.characterModel.CustomFace = CustomFaceInstance.CreateBaseline();
             actor.characterModel.transform.localScale = Vector3.one;
             var baseline = actor.characterModel.CustomFace.ConvertToSaveData();
-            Duckov.Utilities.GameplayDataSettings.CustomFaceData.Mouths.Missing = 30;
+            Duckov.Utilities.GameplayDataSettings.CustomFaceData.Mouths.Missing = 20;
             Check(!TidegateEnemyAppearance.Apply(actor,"BossRush_TidegateEnemy_Trooper") && actor.characterModel.Loads == 0,
                 "silent official missing-ID fallback was accepted or modified model");
             Duckov.Utilities.GameplayDataSettings.CustomFaceData.Mouths.Missing = -1;
@@ -300,7 +343,7 @@ namespace ItemStatsSystem
             {250,"Shot_MP155_Lv_2"}, {631,"Ammo"}, {98,"Shovel"}, {2,"ArmorLV3"},{26,"GasMask_01"},{27,"Goggle"},{32,"ArmorLV1"},{33,"ArmorLV2"},{34,"ArmorLV4"},
             {42,"HelmatLV2"},{43,"HelmatLV3"},{44,"HelmatLV4"},{59,"Pot"},{104,"Hat"},{138,"HeadLantern"},
             {679,"HeadsetLV1"},{741,"Glass"},{744,"SunGlass"},{1142,"ArmorLV3_3"},{1143,"HelmatLV1_2"},
-            {1144,"HelmatLV2_2"},{1145,"HelmatLV3_2"},{1146,"HelmatLV3_UN"}
+            {1144,"HelmatLV2_2"},{1145,"HelmatLV3_2"},{1146,"HelmatLV3_UN"},{1313,"HelmatLV2_Snow"},{1635,"Helmat_Island_Headscarf"},{1636,"Helmat_Island_Straw"}
         };
         internal static Item GetPrefab(int id) { return id == Missing ? null : new Item { TypeID=id, DisplayNameRaw="Item_"+Names[id] }; }
         internal static Item InstantiateSync(int id) { Last = GetPrefab(id); if (Last != null && id == 250) Last.Gun = new ItemSetting_Gun { buff = new object() }; return Last; }

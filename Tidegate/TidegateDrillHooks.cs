@@ -496,7 +496,7 @@ namespace BossRush
     {
         internal int DevExitPointCount
         {
-            get { int count = 0; foreach (GameObject point in points) if (point != null) count++; return count; }
+            get { int count = 0; foreach (ExitPin pin in exitPins) if (pin.Poi != null) count++; return count; }
         }
 
         internal bool DevOfficialInstance { get { return settings != null && MiniMapSettings.Instance == settings; } }

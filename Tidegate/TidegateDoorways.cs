@@ -60,6 +60,7 @@ namespace BossRush
             new Door("tide", 'w', 34f, 2f),
             new Door("cabin", 'n', 38f, 2f),
             new Door("vault", 'w', -5f, 2.4f),
+            new Door("lighthouse", 'w', 57f, 2f), // 灯塔底屋不在布局的楼表里，尺寸在 ArtSource/Tidegate/fit_colliders.json 的 plan.light
         };
 
         /// <summary>镜头的水平朝向（Unity 坐标）。</summary>

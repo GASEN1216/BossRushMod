@@ -12,7 +12,7 @@ namespace BossRush
     /// </summary>
     internal sealed class TidegateWorld : IDisposable
     {
-        private static readonly string[] WorldShaders = { "BossRush/Tidegate/Environment", "BossRush/Tidegate/Terrain", "BossRush/Tidegate/Water", "BossRush/Tidegate/Beam" };
+        private static readonly string[] WorldShaders = { "BossRush/Tidegate/Environment", "BossRush/Tidegate/Terrain", "BossRush/Tidegate/Water", "BossRush/Tidegate/Beam", "BossRush/Tidegate/Spill" };
         /// <summary>可玩区：逻辑网格 180 × 140 m、以原点为中心（布局 `grid` 的 W / H / OX / OZ）。边界墙与越界兜底都按它。</summary>
         internal static readonly Rect PlayArea = Rect.MinMaxRect(-90f, -70f, 90f, 70f);
         /// <summary>出了可玩区这么远才算掉出地图、拉回落脚点（边界墙挡着，正常走不到）。</summary>
@@ -34,7 +34,7 @@ namespace BossRush
         private Texture2D heightTexture;
         private Vector4 heightRect;
         private bool heightReadable;
-        private float[] lagoonMask;
+        private float[] lagoonMask, bed;
         private int maskWidth, maskHeight;
         private readonly List<Collider> groundColliders = new List<Collider>();
 
@@ -134,8 +134,15 @@ namespace BossRush
             if (groundColliders.Count == 0 || walls == 0) throw new InvalidOperationException("潮闸镇地面或墙体碰撞体缺失");
             AddBoundary(wallLayer);
             Physics.SyncTransforms();
-            int halfCover = RaidHalfCover.Register(Root.transform.Find("Collision"), wallLayer, TryGroundAt);
+            int halfCover = RaidHalfCover.Register(Root.transform.Find("Collision"), wallLayer, TryGroundAt, IsHalfCover);
             Debug.Log(TidegateRaidScene.LogTag + " LAYERS_READY ground=" + groundColliders.Count + " walls=" + walls + " halfCover=" + halfCover + " shaders=" + checkedShaders.Count);
+        }
+
+        // 照模型拟合的碰撞是一块块小凸体：半人高、顶上又没压着东西的，出包时名字里带 Low（tools/build_tidegate_solids.py）。
+        private static bool IsHalfCover(Collider collider)
+        {
+            if (collider.name.IndexOf("_Fit_", StringComparison.Ordinal) >= 0) return collider.name.StartsWith("COL_Prop_Fit_Low_", StringComparison.Ordinal);
+            return !(collider is MeshCollider);
         }
 
         private bool LocallyActive(Transform node)
@@ -230,7 +237,8 @@ namespace BossRush
                 maskWidth = heightTexture.width; maskHeight = heightTexture.height;
                 Color[] pixels = heightTexture.GetPixels();
                 lagoonMask = new float[pixels.Length];
-                for (int i = 0; i < pixels.Length; i++) lagoonMask[i] = pixels[i].g;
+                bed = new float[pixels.Length];
+                for (int i = 0; i < pixels.Length; i++) { lagoonMask[i] = pixels[i].g; bed[i] = pixels[i].r; }
             }
             if (!heightReadable) Debug.LogWarning(TidegateRaidScene.LogTag + " 水面高度图不可读，泻湖判定按外海处理");
         }
@@ -242,6 +250,14 @@ namespace BossRush
             float u = (position.x - heightRect.x) / heightRect.z, v = (position.z - heightRect.y) / heightRect.w;
             if (u < 0f || v < 0f || u > 1f || v > 1f) return false;
             return TidegateWaterRegions.Sample(lagoonMask, maskWidth, maskHeight, u, v) > 0.5f;
+        }
+
+        /// <summary>这一点的地形高（水底、泥滩、街面；不含栈桥和建筑）。读不到高度图或出了图按深海算。</summary>
+        internal float BedAt(Vector3 position)
+        {
+            if (!heightReadable) return BoundaryBottom;
+            float u = (position.x - heightRect.x) / heightRect.z, v = (position.z - heightRect.y) / heightRect.w;
+            return u < 0f || v < 0f || u > 1f || v > 1f ? BoundaryBottom : TidegateWaterRegions.Sample(bed, maskWidth, maskHeight, u, v);
         }
 
         /// <summary>按真实遮罩生成互不重叠的海 / 湖水域；读不到遮罩时保留整片外海兜底。</summary>
@@ -280,7 +296,7 @@ namespace BossRush
             IndoorRoofs.Dispose();
             groundColliders.Clear();
             heightTexture = null;
-            lagoonMask = null;
+            lagoonMask = bed = null;
             heightReadable = false;
         }
     }

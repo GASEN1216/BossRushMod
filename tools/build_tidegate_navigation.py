@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 """潮闸镇导航网格：从 three.js 导出的逻辑网格烘「低潮时可走」的共形三角网，给 A* NavMeshGraph 当 sourceMesh。
 
-输入 ArtSource/Tidegate/export/（tidegate_layout.json、grid_height.f32、grid_flag.u8），输出
-ArtSource/Tidegate/navigation.json。只写这一个文件。
+输入 ArtSource/Tidegate/export/（tidegate_layout.json、grid_height.f32、grid_flag.u8）和两份碰撞数据
+（collision_boxes.json、fit_colliders.json），输出 ArtSource/Tidegate/navigation.json。只写这一个文件。
 
 规则（与 three.js 原型 game.js 的 stepOK / walkable 同一口径）：
 - 可走格：非 WALL、非 PROP；地面高度不低于「低潮水位 − 最大涉水深」（-1.5 − 0.5 = -2.0）。泻湖也按放干到低潮算。
 - 断崖：相邻两个可走格高差超过 0.65 m（原型的上台阶上限）就当墙，两侧各让出离墙距离，不连通。
 - 离墙：可走区整体内缩 0.4 m（角色半径），墙、实心物件、深水边、地图边、断崖一视同仁。
+- 踏步与石阶（fit_colliders.json 的 ramps）：格子高度改成斜面，顺着踏步方向放宽到一格 1.0 m，两侧挡墙按边线让 0.25 m。
+- 人过不去的陡坎、栏杆外沿、窄缝（fit_colliders.json 的 noStand，按 0.1 m 走格算出来的）从可走区里挖掉。
 - 高度带：会被潮水淹到的格（< 0.125 m）按固定带宽切块、再按水体（外海 / 泻湖 = LAG 格）分开，
   带边界成为三角形的边，所以每个三角形三个顶点 y 的最小值就是它的「被淹高度」：
   水位 − minY > 0.5 时该三角形应设为不可走。不会被淹的格合成一块。
@@ -30,6 +32,7 @@ Unity 侧按 lagoonStart 拆成两个子网格（0 外海、1 泻湖），见 Ar
   --check  另做图连通性检查（按三角形共边邻接 BFS，标记点投影到最近三角形）：低潮时从出生点到每个撤离点、
            搜刮点、阀门、刷怪点、灯塔都要连得上，不通就失败；高潮（外海 0.45、泻湖 0.62）时被淹或被隔开的标记只报告；
            另报每个三角形「最低顶点 − 其内最低可走格」的精度。结果写进输出的 check 字段。
+           每栋楼和灯塔底屋的屋里都要有一块连着出生点的寻路面，少一间就失败（敌人会跟不进去）。
 成功打印 TIDEGATE_NAV_OK {...}。
 """
 from __future__ import annotations
@@ -56,6 +59,7 @@ DEFAULT_OUT = REPO / 'ArtSource' / 'Tidegate' / 'navigation.json'
 
 MAX_VERTICES = 4095          # 游戏 A* 未开大 tile，单块顶点上限
 TARGET_VERTICES = 3500       # 留余量
+SIDE = 0.25                  # 踏步两侧挡墙的半个让位宽度
 # 高度带边界：避开原型里的成片定值（泻湖底 -1.4±0.12、滩涂 -0.9±0.1、沉船 -1.22、暗渠 -1.12、
 # 金库 -0.95、栈道 -0.55、运河 -1.8、潮沟 -1.85/-1.72），免得一片平地被噪声切成碎块。
 BAND_EDGES = [-1.9, -1.6, -1.25, -1.05, -0.7, -0.45, -0.2, 0.0, 0.125]
@@ -102,10 +106,71 @@ class Grid:
             hit &= (self.f & self.F['DECK']) == 0
             self.obb_cells = int((hit & ((self.f & (self.F['WALL'] | self.F['PROP'])) == 0)).sum())
             self.f = self.f | (hit.astype(np.uint8) * np.uint8(self.F['PROP']))
+        self.no_stand = Polygon()
+        self.ramp = np.zeros((self.H, self.W), dtype=np.uint8)  # 1 顺着 x 上下，2 顺着 z 上下，3 平台
+        self.fit_cells = self.mark_fitted(src.parent / 'fit_colliders.json')
         # 物理地面（地形网格）只用来统计顶点高度与它差多少，不参与烘焙
         t = json.loads((src / 'manifest.json').read_text(encoding='utf-8'))['terrain']
         self.terrain = np.fromfile(src / t['heightFile'], dtype='<f4').reshape(int(t['height']), int(t['width']))
         self.tx0, self.tz0 = float(t['x0']), float(t['z0'])
+
+    def mark_fitted(self, path: Path) -> int:
+        """照模型拟合的碰撞（tools/build_tidegate_solids.py：礁石、消波块、沉船、罐体、码头、院墙）：身子高度上挡人的格子也标成实心物件。
+
+        同一件东西拆成好几块凸包，先按来源合成一片再量大小：连起来还不到半米宽的桩子不挖洞，理由同上。
+        只看离脚下 PLAYER_STEP 到 1.4 米这一段；甲板格子脚下是甲板，桥桩和横梁在底下，不算。
+        """
+        if not path.is_file():
+            return 0
+        self.sources[path.name] = sha256(path)
+        groups = defaultdict(list)
+        data = json.loads(path.read_text(encoding='utf-8'))
+        # 一米格子看不出来的：栏杆外沿、沙包墙、甲板上的机座。拟合脚本拿走格结果比出来，直接从可走区里挖掉
+        self.no_stand = shapely.union_all([Polygon([(x, -z) for x, z in q]) for q in data.get('noStand', ())])
+        for s in data['solids']:
+            if '_Fit_Stoop' in s['name']:
+                continue   # 潮位站石阶：斜面在下面单独铺，两侧挡墙在 classify 里当边线
+            if '_Snug_' in s['name']:
+                continue   # 换下旧方盒的贴身外壳：那只方盒照旧从可走区里精确挖掉（collision_boxes.json），再按一米格子标一遍，家具旁边会白白少掉一条
+            if 'box' in s:
+                (cx, cy, cz), (sx, sy, sz), yaw = s['box']
+                c, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+                corners = [(cx + a * sx / 2 * c + b * sz / 2 * sn, cz - a * sx / 2 * sn + b * sz / 2 * c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                foot, low, high = Polygon(corners), cy - sy / 2, cy + sy / 2
+            else:
+                pts = np.array(s['points'])
+                foot, low, high = shapely.convex_hull(shapely.multipoints(pts[:, [0, 2]])), pts[:, 1].min(), pts[:, 1].max()
+            groups[re.sub(r'(_\d{1,3})$', '', s['name'].replace('_Fit_Low_', '_Fit_'))].append((shapely.transform(foot, lambda q: q * (1, -1)), low, high))  # Unity z → three.js z
+        blocked = (self.f & (self.F['WALL'] | self.F['PROP'])) != 0
+        deck = (self.f & self.F['DECK']) != 0
+        hit = np.zeros((self.H, self.W), dtype=bool)
+        for pieces in groups.values():
+            for part in polygons(shapely.union_all([f.buffer(0.02) for f, _, _ in pieces])):
+                ring = np.array(part.minimum_rotated_rectangle.exterior.coords)
+                if max(np.hypot(*(ring[1] - ring[0])), np.hypot(*(ring[2] - ring[1]))) <= 0.54:
+                    continue
+                for foot, low, high in pieces:
+                    if not foot.intersects(part):
+                        continue
+                    x0, z0, x1, z1 = foot.buffer(0.25).bounds
+                    for j in range(max(0, int(z0 - self.OZ - 0.5)), min(self.H, int(z1 - self.OZ + 1.5))):
+                        for i in range(max(0, int(x0 - self.OX - 0.5)), min(self.W, int(x1 - self.OX + 1.5))):
+                            h = self.h[j, i]
+                            if not deck[j, i] and low < h + 1.4 and high > h + PLAYER_STEP and foot.distance(Point(self.OX + i + 0.5, self.OZ + j + 0.5)) <= 0.25:
+                                hit[j, i] = True
+        self.f = self.f | (hit.astype(np.uint8) * np.uint8(self.F['PROP']))
+        # 石阶和码头踏步：一米一格看着像断崖，按斜面重写高度、标成可走，格心在斜面里才算
+        for x0, x1, z0, z1, axis, low, lowY, high, highY in data.get('ramps', ()):
+            for j in range(self.H):
+                for i in range(self.W):
+                    x, z = self.OX + i + 0.5, -(self.OZ + j + 0.5)
+                    if x0 < x < x1 and z0 < z < z1:
+                        t = min(1.0, max(0.0, ((x if axis == 'x' else z) - low) / (high - low)))
+                        self.h[j, i], self.ramp[j, i] = lowY + (highY - lowY) * t, 3 if lowY == highY else 1 if axis == 'x' else 2
+        self.f = np.where(self.ramp > 0, (self.f & ~np.uint8(self.F['PROP'])) | np.uint8(self.F['DECK']), self.f).astype(np.uint8)
+        hit &= self.ramp == 0
+        self.fit_mask = hit & ~blocked
+        return int(self.fit_mask.sum())
 
     def terrain_at(self, x, z):
         fx, fz = x - self.tx0, z - self.tz0
@@ -158,13 +223,17 @@ def classify(grid: Grid, args):
     label[walk & ~inter] = 0
     label[inter] = 1 + lag[inter].astype(np.int32) * nb + band[inter]
     # 断崖：相邻可走格高差超过台阶上限
-    cliffs = []
+    cliffs, sides = [], []
     for dj, di in ((0, 1), (1, 0)):
         a = walk[:grid.H - dj, :grid.W - di] & walk[dj:, di:]
         dh = np.abs(grid.h[:grid.H - dj, :grid.W - di] - grid.h[dj:, di:])
-        for j, i in zip(*np.nonzero(a & (dh > args.cliff))):
-            x, z = grid.OX + i + di, grid.OZ + j + dj  # 两格之间那条格边
-            cliffs.append(((x, z), (x + dj, z + di)))
+        one, two, side = grid.ramp[:grid.H - dj, :grid.W - di], grid.ramp[dj:, di:], 2 if di else 1
+        beside = ((one == side) != (two == side))   # 踏步两侧是挡墙，只能从两头上下
+        for flags, lines in ((~beside & (dh > np.where((one > 0) | (two > 0), 1.0, args.cliff)), cliffs), (beside, sides)):
+            for j, i in zip(*np.nonzero(a & flags)):
+                x, z = grid.OX + i + di, grid.OZ + j + dj  # 两格之间那条格边
+                lines.append(((x, z), (x + dj, z + di)))
+    grid.sides = shapely.union_all([LineString(q) for q in sides]) if sides else Polygon()
     return walk, label, cliffs, nb
 
 
@@ -240,7 +309,7 @@ class Heights:
             if w <= 0 or not (0 <= ii < g.W and 0 <= jj < g.H) or not self.walk[jj, ii]:
                 continue
             hv = g.h[jj, ii]
-            if abs(hv - ha) > self.cliff:
+            if abs(hv - ha) > (1.0 if g.ramp[jj, ii] or g.ramp[a[1], a[0]] else self.cliff):
                 continue
             acc += w * hv
             wsum += w
@@ -254,6 +323,7 @@ def build_coverage(grid: Grid, walk, label, cliffs, args):
     if cliffs:
         cl = shapely.union_all([LineString(s) for s in cliffs])
         inset = inset.difference(cl.buffer(args.clearance, quad_segs=2))
+    inset = inset.difference(grid.no_stand).difference(grid.sides.buffer(SIDE, quad_segs=1, cap_style='flat'))
     pieces, piece_labels = [], []
     for lab in sorted(set(np.unique(label)) - {-1}):
         part = mask_polygon(grid, label == lab).intersection(inset)
@@ -282,6 +352,7 @@ def build_coverage(grid: Grid, walk, label, cliffs, args):
     hard = region.buffer(-args.min_clearance, join_style='mitre', mitre_limit=2.0)
     if cliffs:
         hard = hard.difference(cl.buffer(args.min_clearance, quad_segs=2))
+    hard = hard.difference(grid.no_stand.buffer(-0.05)).difference(grid.sides.buffer(SIDE - .05, quad_segs=1, cap_style='flat'))
     out = []
     for f, lab in zip(simple, cov_labels):
         for p in polygons(f.intersection(hard) if not hard.covers(f) else f):
@@ -468,7 +539,13 @@ def check(grid: Grid, mesh: MeshBuilder, water, min_y, args):
                 'p95': round(float(np.percentile(err, 95)), 3), 'max': round(float(err.max()), 3),
                 'over035': int((err > 0.35).sum()), 'over050': int((err > 0.5).sum()),
                 'waterBodyMismatch': sum(1 for t, s in lag_seen.items() if any(b != water[t] for b in s))}
+    # 每间屋里都要有寻路面：点位在屋外的那几栋，门口被碰撞堵死了也看不出来
+    centers = [t.centroid for t in tris]
+    rooms = [(b['id'], box(b['footprint'][0], b['footprint'][1], b['footprint'][2], b['footprint'][3])) for b in grid.layout['buildings']]
+    rooms.append(('lighthouse', Point(grid.layout['lighthouse']['x'], grid.layout['lighthouse']['z']).buffer(2.6)))
+    shut = [name for name, area in rooms if not any(area.contains(centers[t]) for t in low_seen)]
     result = {
+        'roomsWithoutMesh': shut,
         'floodHeightAccuracy': accuracy,
         'markers': len(marks),
         'lowTideUnreachable': low_bad,
@@ -591,6 +668,7 @@ def main() -> int:
                                'max': round(float(max(dev)), 3)}
     stats.update(info)
     stats['obbBlockedCells'] = grid.obb_cells
+    stats['fitBlockedCells'] = grid.fit_cells
     doc = {
         'version': 1,
         'generator': 'tools/build_tidegate_navigation.py',
@@ -622,6 +700,8 @@ def main() -> int:
             # 网格只留出生点所在的连通块，连不上的区域整块被裁掉，所以「走不到」在这里表现为离网格太远
             failures.append('标记点离导航网格太远（所在区域连不到出生点、已被裁掉，或被墙围死）：'
                             + ', '.join('%s(%.2f m)' % m for m in result['markersFarFromMesh']))
+        if result['roomsWithoutMesh']:
+            failures.append('屋里没有寻路面，敌人跟不进去：' + ', '.join(result['roomsWithoutMesh']))
         if result['nonManifoldEdges']:
             failures.append('有 %d 条边被三个以上三角形共用' % result['nonManifoldEdges'])
         if result['componentCount'] != 1:

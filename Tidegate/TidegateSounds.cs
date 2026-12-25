@@ -21,19 +21,21 @@ namespace BossRush
     }
 
     /// <summary>
-    /// COMPAT：潮闸镇的声音（CR-2026-11-05-021）。文件由 `tools/gen_tidegate_sfx.py` 程序化生成，放 `Assets/Sounds/Tidegate`，
+    /// COMPAT：潮闸镇的声音（CR-2026-11-05-021）。文件由 `tools/gen_map_sfx.py` 从真实录音剪出来（来源逐条写在脚本里），放 `Assets/Sounds/Tidegate`，
     /// 随正式编译的 `Assets\Sounds` 整树部署。正式构建不引用 FMOD：与 `SkyIslandAmbience` 一样经 `BossRushOfficialAudio`
     /// 调官方 `AudioManager.PostCustomSFX` / `AudioObject.StopAll`（官方把事件挂在发声体上做 3D 定位）。
     /// - 海浪：沿岸几处发声体循环，进 38 m 起播、出 44 m 停（滞回，口径同天空岛），只在近处响；
     /// - 浮标钟：栈桥渡口一只，近处每 14–20 秒一声；
-    /// - 提示音：警报与大闸跟着玩家放（全图都得知道），汽笛、阀门、灯塔在事发处放，45 m 外不放。
+    /// - 提示音：警报与大闸跟着玩家放（全图都得知道），汽笛、阀门、灯塔在事发处放，45 m 外不放；官方的自定义音效 19 m 外就没声，
+    ///   所以发声点顺着真方向挪到主角跟前（<see cref="EnemyStrikeMark.Carry"/>），响着的时候一直跟着重挪，45 m 内才真的听得见。灯塔合闸那一下是官方音效，雾号是录音。
     /// 循环声不随发声体销毁而停（官方 AudioObject 没有 OnDestroy），销毁前一律先 StopAll。文件缺失或绑定失败只记一次警告，玩法照常。
     /// </summary>
     internal sealed partial class TidegateSounds : IDisposable
     {
-        private const float NearRadius = 38f, FarRadius = 44f, AudibleRange = 45f;
+        /// <summary>挪近了放的那一声跟多久：比最长的（灯塔雾号 6.7 秒）长就行。</summary>
+        private const float NearRadius = 38f, FarRadius = 44f, AudibleRange = 45f, SpotSeconds = 7f;
         private static readonly string[] CueFiles = { "tide_siren.wav", "boat_horn.wav", "valve_turn.wav", "gate_lift.wav", "lighthouse_ignite.wav" };
-        private const string WavesFile = "sea_waves.wav", BellFile = "buoy_bell.wav";
+        private const string WavesFile = "sea_waves.wav", BellFile = "buoy_bell.wav", LampSwitch = "SFX/Map/storm_switch";
         /// <summary>海浪发声体放在这几处地标（`POI_<中文名>`）：码头、滩涂、栈桥、灯塔岬，都在外海边上。</summary>
         private static readonly string[] ShorePois = { "POI_码头", "POI_滩涂", "POI_栈桥", "POI_灯塔岬" };
 
@@ -51,7 +53,8 @@ namespace BossRush
         private readonly string directory;
         private readonly GameObject follow, spot;
         private readonly System.Random random = new System.Random(20261105);
-        private float nextDistanceCheck;
+        private Vector3 spotAt;
+        private float nextDistanceCheck, spotUntil;
         private bool disposed, warned;
 
         internal TidegateSounds(TidegateWorld world)
@@ -90,6 +93,7 @@ namespace BossRush
         {
             if (disposed) return;
             if (follow != null) follow.transform.position = player + Vector3.up;
+            if (Time.time < spotUntil && spot != null) spot.transform.position = EnemyStrikeMark.Carry(spotAt, player) + Vector3.up;
             bool check = Time.time >= nextDistanceCheck;
             if (check) nextDistanceCheck = Time.time + 0.25f;
             foreach (Emitter emitter in ambient)
@@ -125,7 +129,10 @@ namespace BossRush
             }
             CharacterMainControl main = CharacterMainControl.Main;
             if (main == null || spot == null || (main.transform.position - at.Value).sqrMagnitude > AudibleRange * AudibleRange) return;
-            spot.transform.position = at.Value + Vector3.up;
+            spot.transform.position = EnemyStrikeMark.Carry(at.Value, main.transform.position) + Vector3.up;
+            spotAt = at.Value;
+            spotUntil = Time.time + SpotSeconds;
+            if (cue == TidegateCue.Lighthouse) EnemyStrikeMark.Cue(LampSwitch, spot.transform.position);
             Post(CueFiles[index], spot, false, ref unused);
         }
 
@@ -151,7 +158,7 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                if (!warned) { warned = true; Debug.LogWarning(TidegateRaidScene.LogTag + " 音效不可用（玩法照常）：" + e.Message); }
+                if (!warned) { warned = true; Debug.LogWarning(TidegateRaidScene.LogTag + " 音效不可用（玩法照常）" + file + "：" + e.Message); }
                 return false;
             }
         }

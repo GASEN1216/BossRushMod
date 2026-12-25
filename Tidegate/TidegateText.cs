@@ -8,7 +8,7 @@ namespace BossRush
         // 场景包里 POI 标记的名字（`POI_<中文名>`）与英文对照。名字来自 three.js 原型 `v2/js/layout.js` 的 POIS。
         private static readonly string[][] Places =
         {
-            new[] { "公路检查站", "Highway Checkpoint" }, new[] { "第三水厂", "Waterworks No. 3" }, new[] { "老镇", "Old Town" },
+            new[] { "公路检查站", "Highway Checkpoint" }, new[] { "第三水厂", "No. 3 Waterworks" }, new[] { "老镇", "Old Town" },
             new[] { "广场", "Town Square" }, new[] { "镇区泵站", "Town Pump Station" }, new[] { "码头", "Docks" },
             new[] { "栈桥", "Ferry Pier" }, new[] { "滩涂", "Mudflats" }, new[] { "沉船", "Shipwreck" },
             new[] { "挖沙船", "Sand Dredger" }, new[] { "泻湖", "Lagoon" }, new[] { "储蓄所", "Savings Bank" },
@@ -39,6 +39,7 @@ namespace BossRush
         /// <summary>地图标签的本地化键（官方 SimplePointOfInterest 把 displayName 当键查表，传成品字会显示带星号的键）。</summary>
         internal const string MapEnemyKey = "BossRush_TidegateMap_Enemy";
         internal const string MapBossKey = "BossRush_TidegateMap_Boss";
+        internal const string MapWheelKey = "BossRush_TidegateMap_Wheel";
 
         internal static void InjectMapLabels()
         {
@@ -47,6 +48,8 @@ namespace BossRush
             LocalizationHelper.InjectLocalization(MapEnemyKey, L10n.T("敌人", "Enemy"));
             LocalizationHelper.InjectLocalization(MapBossKey, L10n.T("沙老大·铅锤", "Leadline, the Dredge Boss"));
             LocalizationHelper.InjectLocalization(TidegateLeadUsage.PinKey, L10n.T("响铊：埋货", "Sounding lead: buried cache"));
+            for (int i = 0; i < 3; i++) LocalizationHelper.InjectLocalization(ValveMapKey(i), L10n.T("阀门 · ", "Valve · ") + TidegateDevices.ValveName(i));
+            LocalizationHelper.InjectLocalization(MapWheelKey, L10n.T("阀门手轮 · 挖沙船船舱", "Valve handwheel · dredger's cabin"));
             foreach (string id in new[] { "road", "ferry", "drain", "lh" })
             {
                 LocalizationHelper.InjectLocalization(ExitMapKey(id), ExitName(id) + " · " + ExitRule(id));
@@ -56,6 +59,7 @@ namespace BossRush
             }
         }
 
+        internal static string ValveMapKey(int index) { return "BossRush_TidegateMap_Valve_" + index; }
         internal static string ExitMapKey(string id) { return "BossRush_TidegateMap_Exit_" + id; }
         internal static string ExitStateKey(string id, TidegateExitState state) { return ExitMapKey(id) + "_" + state.ToString(); }
 
@@ -65,7 +69,7 @@ namespace BossRush
             {
                 case TidegateExitState.Open: return L10n.T("可撤离", "Open now");
                 case TidegateExitState.LightLoad: return L10n.T("可抓缆 · 轻装", "Catch the line · light load");
-                case TidegateExitState.LowWater: return L10n.T("水低，船够不着", "Too shallow for the ferry");
+                case TidegateExitState.LowWater: return L10n.T("水低，船够不着", "Water too low");
                 case TidegateExitState.Submerged: return L10n.T("出口被淹", "Outlet submerged");
                 case TidegateExitState.Unlit: return L10n.T("去灯塔叫船", "Signal from the lighthouse");
                 case TidegateExitState.Inbound: return L10n.T("船正在赶来", "Boat inbound");

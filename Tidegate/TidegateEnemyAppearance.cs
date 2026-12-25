@@ -11,38 +11,84 @@ namespace BossRush
         {
             internal string Id;
             internal int Hair, Eye, Brow, Mouth;
-            internal int Feather, Accent, Beak, Iris;
-            internal float Body = 1f, Head = 0.1f, Forehead = .08f, Round = .8f;
-            internal float EyeScale = 1.35f, EyeDistance = 28f, EyeHeight = .04f, BrowTwist = -12f;
-            internal float MouthScale = 1.4f, MouthHeight = -.06f, MouthTwist, MouthYaw;
+            internal int Feather, Accent, Beak, Iris = 0x1E1A18;
+            internal float Body = 1f, Head = .05f, Forehead = .08f, Round = .8f;
+            internal float EyeScale = 1.15f, EyeDistance = 30f, BrowTwist = -8f;
+            internal float MouthScale = 1f;
             internal float WingScale = 1.1f, TailScale = 1.1f;
         }
 
         // ID 已核对 resources.assets / CustomFaceData 76353；每种嘴/眼均有官方可染色 renderer。
-        // 头盔仍按岗位穿戴，辨识依靠露出的脸、夸张喙形、体羽/翼尾及身材，而非只靠帽下的头发。
-        private static readonly Look Trooper = new Look { Id="brass_steeltooth", Hair=13, Eye=9, Brow=3, Mouth=30,
-            Feather=0xA4AE64, Accent=0x293E32, Beak=0xDDC16C, Iris=0x231E17, Head=.08f, Forehead=.02f, Round=.55f, MouthScale=1f };
-        private static readonly Look Captain = new Look { Id="burgundy_eagle", Hair=9, Eye=5, Brow=4, Mouth=1,
-            Feather=0x8E4659, Accent=0xE5CB9A, Beak=0xD7943F, Iris=0xF2D77C, Body=1.08f, Head=.22f, Forehead=.20f, Round=.55f, EyeScale=1.15f, EyeDistance=23f, BrowTwist=-24f, MouthScale=1.75f };
-        private static readonly Look Dockhand = new Look { Id="blue_pelican", Hair=14, Eye=9, Brow=1, Mouth=25,
-            Feather=0x4385A2, Accent=0xDCE2CF, Beak=0xDEA25C, Iris=0xF2CA76, Body=1.04f, Head=.26f, Forehead=.02f, Round=.7f, EyeScale=1.5f, EyeDistance=38f, MouthScale=1.15f };
-        private static readonly Look Ambusher = new Look { Id="reed_spoonbill", Hair=18, Eye=12, Brow=5, Mouth=21,
-            Feather=0x8BB556, Accent=0x594E73, Beak=0x51445A, Iris=0xF5B649, Body=.96f, Head=-.08f, Forehead=.24f, Round=.45f, EyeScale=1.75f, EyeDistance=40f, MouthScale=.95f, MouthYaw=-9f };
-        private static readonly Look Digger = new Look { Id="sand_shoebill", Hair=15, Eye=13, Brow=2, Mouth=26,
-            Feather=0xC78369, Accent=0xF0D3A2, Beak=0x637487, Iris=0x6ED2C4, Body=1.06f, Head=.28f, Forehead=.03f, Round=.6f, EyeScale=1.35f, EyeDistance=32f, MouthScale=1.05f };
-        private static readonly Look Grenadier = new Look { Id="ember_toucan", Hair=13, Eye=5, Brow=6, Mouth=29,
-            Feather=0xD76235, Accent=0x402D49, Beak=0xEDC755, Iris=0x73D8D0, Body=.98f, Head=.02f, Forehead=.18f, Round=.5f, EyeScale=1.55f, EyeDistance=36f, MouthScale=1.05f, MouthTwist=-12f, MouthYaw=9f };
-        private static readonly Look Guard = new Look { Id="mint_valve", Hair=8, Eye=13, Brow=7, Mouth=15,
-            Feather=0xB9DDD4, Accent=0x3D697E, Beak=0x6D9673, Iris=0x297DAD, Head=.16f, Forehead=.22f, Round=.42f, EyeScale=1.65f, EyeDistance=32f, MouthScale=1.8f, MouthTwist=8f };
-        private static readonly Look CapeGuard = new Look { Id="midnight_starbeak", Hair=14, Eye=11, Brow=3, Mouth=27,
-            Feather=0x30465F, Accent=0xDCE9DE, Beak=0xD9E4D1, Iris=0xF1C858, Body=1.07f, Head=.1f, Forehead=.18f, Round=.65f, EyeScale=1.6f, EyeDistance=27f, MouthScale=1.05f };
-        private static readonly Look Marksman = new Look { Id="lilac_nutcrow", Hair=16, Eye=12, Brow=8, Mouth=23,
-            Feather=0xA797BB, Accent=0x443653, Beak=0x433A54, Iris=0xD3E788, Body=.97f, Head=-.04f, Forehead=.3f, Round=.38f, EyeScale=1.8f, EyeDistance=30f, MouthScale=1.35f, MouthYaw=7f };
-        private static readonly Look CapeScout = new Look { Id="turquoise_flamingo", Hair=17, Eye=10, Brow=9, Mouth=24,
-            Feather=0x5BBFB1, Accent=0xE0D997, Beak=0xE79791, Iris=0x385D69, Body=.95f, Head=.06f, Forehead=.12f, Round=.6f, EyeScale=1.45f, EyeDistance=37f, MouthScale=1.05f, MouthTwist=11f };
-        private static readonly Look Boss = new Look { Id="rust_king", Hair=18, Eye=13, Brow=4, Mouth=30,
-            Feather=0x8E4134, Accent=0xD9C8A7, Beak=0xDAC76F, Iris=0xE9A54D, Body=TidegateSandBoss.ModelScale, Head=.35f, Forehead=.16f, Round=.95f,
-            EyeScale=2.05f, EyeDistance=35f, MouthScale=1.2f, WingScale=1.35f, TailScale=1.4f };
+        // 头盔仍按岗位穿戴，辨识依靠体羽 / 翼尾、眉眼、喙形和身材，而非只靠帽下的头发。
+        // 2026-12-24 起只用自然的几款部件：黑圆点眼、半睁眼、带眼白的圆眼，短眉、浓眉、平板重眉，扁嘴和长鸭喙。
+        // 旧脸里的爱心眼、花朵眼、竹管嘴、畸形巨喙凑近看都是怪脸（离线按官方网格拼图核过；守卫 MapEnemyVarietyGuard）。
+        private static readonly Look Trooper = new Look { Id = "brass_ducktrooper", Hair = 0, Eye = 9, Brow = 3, Mouth = 20,
+            Feather = 0xA4AE64, Accent = 0x293E32, Beak = 0xDDC16C, Head = .08f, Forehead = .02f, Round = .6f };
+        private static readonly Look Captain = new Look { Id = "burgundy_captain", Hair = 0, Eye = 2, Brow = 2, Mouth = 2,
+            Feather = 0x8E4659, Accent = 0xE5CB9A, Beak = 0xD7943F, Body = 1.08f, Head = .2f, Forehead = .16f, Round = .6f, EyeScale = 1.5f, BrowTwist = -18f };
+        private static readonly Look Dockhand = new Look { Id = "blue_pelican", Hair = 0, Eye = 3, Brow = 1, Mouth = 28,
+            Feather = 0x4385A2, Accent = 0xDCE2CF, Beak = 0xDEA25C, Body = 1.04f, Head = .2f, Forehead = .02f, Round = .75f, EyeScale = 1.45f };
+        private static readonly Look Ambusher = new Look { Id = "reed_spoonbill", Hair = 0, Eye = 7, Brow = 3, Mouth = 23,
+            Feather = 0x8BB556, Accent = 0x594E73, Beak = 0x51445A, Body = .96f, Head = -.06f, Forehead = .2f, Round = .55f };
+        private static readonly Look Digger = new Look { Id = "sand_digger", Hair = 0, Eye = 1, Brow = 9, Mouth = 28,
+            Feather = 0xC78369, Accent = 0xF0D3A2, Beak = 0x637487, Body = 1.06f, Head = .2f, Forehead = .03f, Round = .65f };
+        private static readonly Look Grenadier = new Look { Id = "ember_toucan", Hair = 0, Eye = 1, Brow = 5, Mouth = 20,
+            Feather = 0xD76235, Accent = 0x402D49, Beak = 0xEDC755, Body = .98f, Head = .02f, Forehead = .14f, Round = .6f, EyeScale = 1f };
+        private static readonly Look Guard = new Look { Id = "mint_guard", Hair = 0, Eye = 9, Brow = 1, Mouth = 2,
+            Feather = 0xB9DDD4, Accent = 0x3D697E, Beak = 0xE0A050, Head = .12f, Forehead = .16f, Round = .5f };
+        private static readonly Look CapeGuard = new Look { Id = "midnight_keeper", Hair = 0, Eye = 1, Brow = 2, Mouth = 27,
+            Feather = 0x30465F, Accent = 0xDCE9DE, Beak = 0xD9C9A1, Body = 1.07f, Head = .1f, Forehead = .14f, Round = .65f };
+        private static readonly Look Marksman = new Look { Id = "lilac_crow", Hair = 1, Eye = 2, Brow = 8, Mouth = 23,
+            Feather = 0xA797BB, Accent = 0x443653, Beak = 0x433A54, Body = .97f, Head = -.02f, Forehead = .22f, Round = .5f, EyeScale = 1.5f };
+        private static readonly Look CapeScout = new Look { Id = "turquoise_scout", Hair = 0, Eye = 7, Brow = 5, Mouth = 20,
+            Feather = 0x5BBFB1, Accent = 0xE0D997, Beak = 0xE79791, Body = .95f, Head = .06f, Forehead = .1f, Round = .65f };
+        private static readonly Look Boss = new Look { Id = "rust_king", Hair = 3, Eye = 2, Brow = 2, Mouth = 2,
+            Feather = 0x8E4134, Accent = 0xD9C8A7, Beak = 0xDAC76F, Body = TidegateSandBoss.ModelScale, WingScale = 1.35f, TailScale = 1.4f, Head = .3f, Forehead = .14f, Round = .9f, EyeScale = 1.7f, BrowTwist = -16f, MouthScale = 1.1f };
+
+        // 同岗的另外两张脸（2026-12-24）：镇街八个、渔港六个，不能是同一个人。
+        private static readonly Look TrooperTawny = new Look { Id = "tawny_ducktrooper", Hair = 0, Eye = 1, Brow = 9, Mouth = 27,
+            Feather = 0xC08A4E, Accent = 0x4A3527, Beak = 0xE0B25A, Body = 1.03f, Head = .12f, Forehead = .1f, Round = .55f };
+        private static readonly Look TrooperSlate = new Look { Id = "slate_drake", Hair = 0, Eye = 7, Brow = 5, Mouth = 2,
+            Feather = 0x7F8A93, Accent = 0xB3472F, Beak = 0xD9A84C, Body = .97f, Head = 0f, Forehead = .14f, Round = .7f };
+        private static readonly Look DockhandCoral = new Look { Id = "coral_gull", Hair = 0, Eye = 1, Brow = 8, Mouth = 2,
+            Feather = 0xD9836A, Accent = 0x3C5566, Beak = 0xE8C56A, Body = 1.02f, Head = .14f, Forehead = .06f, Round = .7f };
+        private static readonly Look DockhandBone = new Look { Id = "bone_heron", Hair = 0, Eye = 9, Brow = 5, Mouth = 23,
+            Feather = 0xD8CDB4, Accent = 0x5F7F86, Beak = 0xC98A45, Body = .98f, Head = .02f, Forehead = .16f, Round = .6f };
+        // 两两成对的岗位和一起上岸的三个伙计也各有各的脸（2026-12-25 逐席对账时补：原来海堤增援是三胞胎）。
+        private static readonly Look GuardSlate = new Look { Id = "slate_guard", Hair = 0, Eye = 7, Brow = 5, Mouth = 20,
+            Feather = 0x7C98A6, Accent = 0xE2D3A8, Beak = 0xD9A24E, Body = 1.02f, Head = .06f, Forehead = .1f, Round = .65f };
+        private static readonly Look CapeGuardRust = new Look { Id = "rust_keeper", Hair = 0, Eye = 9, Brow = 1, Mouth = 2,
+            Feather = 0x767E86, Accent = 0xB5523B, Beak = 0xE0B25A, Body = 1.05f, Head = .16f, Forehead = .08f, Round = .55f };
+        private static readonly Look AmbusherMud = new Look { Id = "mud_bittern", Hair = 0, Eye = 1, Brow = 8, Mouth = 27,
+            Feather = 0x7F7A4A, Accent = 0xCDBB84, Beak = 0xB9803F, Body = .98f, Head = .04f, Forehead = .12f, Round = .7f };
+        private static readonly Look DiggerDune = new Look { Id = "dune_digger", Hair = 0, Eye = 9, Brow = 3, Mouth = 2,
+            Feather = 0xC2A878, Accent = 0x55707C, Beak = 0xD08A3E, Body = 1.04f, Head = .12f, Forehead = .1f, Round = .6f };
+        private static readonly Look DiggerSilt = new Look { Id = "silt_digger", Hair = 0, Eye = 7, Brow = 1, Mouth = 27,
+            Feather = 0x7A6558, Accent = 0xD9B36C, Beak = 0xCB8F46, Body = 1.02f, Head = .06f, Forehead = .14f, Round = .7f };
+        private static readonly Look[] Troopers = { Trooper, TrooperTawny, TrooperSlate }, Dockhands = { Dockhand, DockhandCoral, DockhandBone };
+        private static readonly Look[] Diggers = { Digger, DiggerDune, DiggerSilt };
+        private static readonly Look[] Guards = { Guard, GuardSlate }, CapeGuards = { CapeGuard, CapeGuardRust }, Ambushers = { Ambusher, AmbusherMud };
+
+        /// <summary>同一岗位有几张脸；只有一张的返回 null。</summary>
+        private static Look[] Variants(string key)
+        {
+            switch (key)
+            {
+                case "BossRush_TidegateEnemy_Trooper": return Troopers;
+                case "BossRush_TidegateEnemy_Dockhand": return Dockhands;
+                case "BossRush_TidegateEnemy_Digger": return Diggers;
+                case "BossRush_TidegateEnemy_Guard": return Guards;
+                case "BossRush_TidegateEnemy_CapeGuard": return CapeGuards;
+                case "BossRush_TidegateEnemy_Ambusher": return Ambushers;
+                default: return null;
+            }
+        }
+
+        private static Look For(string key, int index)
+        {
+            Look[] several = Variants(key);
+            return several != null ? several[(index & 0x7fffffff) % several.Length] : For(key);
+        }
 
         private static Look For(string key)
         {
@@ -63,7 +109,7 @@ namespace BossRush
             }
         }
 
-        internal static bool Apply(CharacterMainControl character, string identityKey)
+        internal static bool Apply(CharacterMainControl character, string identityKey, int index = 0)
         {
             if (character == null || character.characterModel == null || character.characterModel.CustomFace == null)
             {
@@ -77,7 +123,7 @@ namespace BossRush
             try
             {
                 before = model.CustomFace.ConvertToSaveData();
-                Look look = For(identityKey);
+                Look look = For(identityKey, index);
                 // 从角色实例完整值复制起步；radius/heightOffset 和脚/翼挂点不可清零。
                 CustomFaceSettingData face = Design(before, look);
                 CheckParts(face);
@@ -85,7 +131,7 @@ namespace BossRush
                 model.SetFaceFromData(face);
                 model.transform.localScale = Vector3.one * look.Body;
                 string details;
-                if (!Matches(character, identityKey, out details)) throw new InvalidOperationException("Face readback mismatch: " + details);
+                if (!ReadMatch(character, look, out details)) throw new InvalidOperationException("Face readback mismatch: " + details);
                 return true;
             }
             catch (Exception e)
@@ -108,11 +154,11 @@ namespace BossRush
             face.headSetting.foreheadHeight = look.Forehead; face.headSetting.foreheadRound = look.Round;
             face.hairID = look.Hair; face.hairInfo.color = ColorOf(look.Accent);
             face.eyeID = look.Eye; face.eyeInfo.color = ColorOf(look.Iris); face.eyeInfo.scale = look.EyeScale;
-            face.eyeInfo.distanceAngle = look.EyeDistance; face.eyeInfo.height = look.EyeHeight; face.eyeInfo.twist = 0f;
-            face.eyebrowID = look.Brow; face.eyebrowInfo.color = ColorOf(look.Accent); face.eyebrowInfo.scale = 1.45f;
-            face.eyebrowInfo.distanceAngle = look.EyeDistance; face.eyebrowInfo.height = .1f; face.eyebrowInfo.twist = look.BrowTwist;
+            face.eyeInfo.distanceAngle = look.EyeDistance; face.eyeInfo.height = 0f; face.eyeInfo.twist = 0f;
+            face.eyebrowID = look.Brow; face.eyebrowInfo.color = ColorOf(look.Accent); face.eyebrowInfo.scale = EnemyOutfitKit.BrowScale(look.Brow);
+            face.eyebrowInfo.distanceAngle = look.EyeDistance; face.eyebrowInfo.height = .085f; face.eyebrowInfo.twist = look.BrowTwist;
             face.mouthID = look.Mouth; face.mouthInfo.color = ColorOf(look.Beak); face.mouthInfo.scale = look.MouthScale;
-            face.mouthInfo.height = look.MouthHeight; face.mouthInfo.twist = look.MouthTwist; face.mouthInfo.leftRightAngle = look.MouthYaw;
+            face.mouthInfo.height = -.02f; face.mouthInfo.twist = 0f; face.mouthInfo.leftRightAngle = 0f;
             face.wingInfo.color = ColorOf(look.Accent); face.wingInfo.scale = look.WingScale;
             face.tailInfo.color = ColorOf(look.Accent); face.tailInfo.scale = look.TailScale;
             return face;
@@ -134,14 +180,20 @@ namespace BossRush
 
         internal static bool Matches(CharacterMainControl character, string identityKey, out string details)
         {
-            try { return ReadMatch(character, identityKey, out details); }
+            try
+            {
+                // 同岗有几张脸时，和其中任意一张逐项对得上就算数；都对不上时报第一张的差别。
+                Look[] several = Variants(identityKey);
+                if (several == null) return ReadMatch(character, For(identityKey), out details);
+                foreach (Look look in several) if (ReadMatch(character, look, out details)) return true;
+                return ReadMatch(character, several[0], out details);
+            }
             catch (Exception e) { details = "custom_face_read_failed:" + e.Message; return false; }
         }
-        private static bool ReadMatch(CharacterMainControl character, string identityKey, out string details)
+        private static bool ReadMatch(CharacterMainControl character, Look look, out string details)
         {
             details = "custom_face_missing";
             if (character == null || character.characterModel == null || character.characterModel.CustomFace == null) return false;
-            Look look = For(identityKey);
             CustomFaceSettingData actual = character.characterModel.CustomFace.ConvertToSaveData();
             CustomFaceSettingData expected = Design(actual, look);
             Vector3 scale = character.characterModel.transform.localScale;
