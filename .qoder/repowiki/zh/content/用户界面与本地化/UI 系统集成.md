@@ -593,6 +593,12 @@ BossRushUI.ApplyPanelStroke(surface, 18, BossRushUISkinPart.Panel, BossRushUICol
 
 **2026-11-21 模态租约每帧补占输入（COMPAT，L2，未实机）**：`BossRushUIKit.EnforceModalInputPause`（每帧 LateUpdate）在压 timeScale、开光标之后，把还没归还的租约 token 重新 `InputManager.DisableInput` 到当前 InputManager（官方 `blockInputSources` 是 HashSet，重复调用幂等），并记下实际挡住的 InputManager，归还时只在它身上 `ActiveInput`。原因：官方 `InputManager.UpdateCursor` 每帧按「输入是否被挡」重写 `Cursor.visible`，打开时还没有当前 InputManager 或关卡换了 InputManager 时 token 就丢了，光标和租约每帧来回拉扯，玩家看到收藏册开着却没有鼠标指针，要开一下地图才出来。执行回归 `SharedModalInput` 覆盖晚到的 InputManager、token 丢失后补占、已归还租约不补占，去掉补占调用时实跑转红。
 
+**2026-12-25 第一人称下的交互光标（COMPAT）**
+
+日报直接用官方 `DailyReportView`。遗种巢、确认弹窗等共享模态面板和本 Mod 的 NPC 对话由 `Common/UI/BossRushUIFoundation.cs` 的 `SyncPointerView` 协调。相机锁住或隐藏鼠标且没有官方页面时，临时打开 `ModalPointerView`，让读取 `Duckov.UI.View.ActiveView` 的相机自行停转、撤下透明光标并停止把鼠标拉回中央。首开时在显示指针前检查隐藏状态，覆盖游戏窗口获焦时的 `Confined`，后续在 LateUpdate 补查面板打开后发生的捕获。对话保持原时速。
+
+临时 View 不订阅按键，Esc 由原面板处理。子弹窗与父面板共用它，日报、背包等页面接管后优先保留新页面。最后一个面板与对话都结束时只关闭自己的 View，卸载由 `BossRushUIKit.ResetStaticCaches` 兜底。复查入口为 `SharedModalInput` 执行回归。隔离游戏已分别验证 CS 风格第一人称 0.24.86 和 FirstPersonCamera 1.3.1。
+
 ## 附录五：全项目统一水墨主题（2026-11-25，COMPAT，L2，未实机）
 
 > 2026-12-03 起面板观感换成天空岛纸底，见附录六；本节的接管点、动效与构件仍有效，配色与「墨笔边 / 金边」的描述只适用于战斗中的 HUD。
