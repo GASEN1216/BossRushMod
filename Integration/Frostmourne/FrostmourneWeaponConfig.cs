@@ -127,7 +127,7 @@ namespace BossRush
                 }
 
                 // 6. 注入本地化
-                InjectLocalization(item);
+                InjectLocalization();
                 SyncItemValueFromRawValue(item);
 
                 // 7. 修复运动模糊
@@ -806,7 +806,7 @@ namespace BossRush
 
         private static FrostmourneConfig _cachedConfig;
 
-        private static void InjectLocalization(Item item)
+        internal static void InjectLocalization()
         {
             try
             {
@@ -814,7 +814,7 @@ namespace BossRush
                 string displayName = L10n.T(_cachedConfig.DisplayNameCN, _cachedConfig.DisplayNameEN);
                 string description = L10n.T(_cachedConfig.DescriptionCN, _cachedConfig.DescriptionEN);
 
-                string itemKey = "Item_" + item.TypeID;
+                string itemKey = "Item_" + FrostmourneIds.WeaponTypeId;
                 LocalizationHelper.InjectLocalization(itemKey, displayName);
                 LocalizationHelper.InjectLocalization(itemKey + "_Desc", description);
                 LocalizationHelper.InjectLocalization("frostmourne", displayName);

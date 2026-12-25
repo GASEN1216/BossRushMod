@@ -35,6 +35,7 @@ namespace BossRush
                 BeforeStore = StampBeforeStore,
                 NotifySlotChanged = NotifySlotChangedDownstream,
                 BeforeCollectSaveData = BeforeCollectSaveData,
+                AfterPendingWriteFlushed = DailyReportSaveCoordinator.NotifyPendingWriteFlushed,
             });
 
         /// <summary>Dev 构建的验收注入：置位后 Store 一律拒绝，用于复现「存档不可写」分支。</summary>

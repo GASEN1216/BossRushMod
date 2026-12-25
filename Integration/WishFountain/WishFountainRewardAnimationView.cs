@@ -11,6 +11,8 @@
 //     WishFountainRewardAnimationView_Reveal.cs；收场走共享淡出。
 //   - Esc：滚动中按一下直接跳到终点进入揭晓；揭晓阶段再按 Esc 或点击才收下关闭。
 //     奖励只在 Complete() 里发一次（finished 标志 + OnDestroy 保底），淡出期间不会重复发奖。
+//   - 2026-12-25 演出期间占住输入（共享模态租约 + 取消键）：遮罩只盖画面不拦操作时，按右键会放出手上武器的技能，
+//     左键会挥刀，Esc 会打开官方暂停菜单。收下、被外部销毁、创建失败三条出口都要归还。
 // ============================================================================
 
 using System;
@@ -64,6 +66,8 @@ namespace BossRush
         private float safetyElapsed;
         private float rollFromX;
         private float rollToX;
+        private BossRushUIKit.ModalInputLease modalLease;
+        private PetNestCancelKey cancelKey;
 
         public static void PlayRuntime(
             int rewardTypeId,
@@ -118,6 +122,13 @@ namespace BossRush
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[WishFountainAnimation] [WARNING] 创建抽奖动画遮罩失败: " + e.Message);
+                // 建到一半的遮罩直接撤掉：奖励在下面发，留着它十几秒后安全超时会再发一次，输入也一直被占着。
+                if (activeInstance != null)
+                {
+                    activeInstance.finished = true;
+                    UnityEngine.Object.Destroy(activeInstance.gameObject);
+                    activeInstance = null;
+                }
                 if (onFinished != null)
                 {
                     onFinished(rewardTypeId, rewardDisplayName);
@@ -136,6 +147,10 @@ namespace BossRush
             {
                 reelContentRect.anchoredPosition = new Vector2(rollFromX, 0f);
             }
+
+            // 演出全程不受 timeScale 影响；遮罩开着时角色不能移动、出手、放技能。
+            modalLease = BossRushUIKit.ClaimModalInput(gameObject, "WishFountainReward");
+            cancelKey = PetNestCancelKey.Attach(gameObject, OnCancelKey, null);
 
             // 入场（UD-15）：整层淡入（根画布只淡入不缩放），轮带台面从下方升入。
             BossRushUI.PlayOpenAnimation(gameObject);
@@ -777,6 +792,21 @@ namespace BossRush
             DestroyRevealSprites();
         }
 
+        /// <summary>归还输入占用（幂等）。</summary>
+        private void ReleaseInput()
+        {
+            if (cancelKey != null)
+            {
+                cancelKey.Detach();
+                cancelKey = null;
+            }
+            if (modalLease != null)
+            {
+                modalLease.Release();
+                modalLease = null;
+            }
+        }
+
         private void Complete()
         {
             if (finished)
@@ -796,6 +826,7 @@ namespace BossRush
             finally
             {
                 activeInstance = null;
+                ReleaseInput();
                 ClearItemCaches();
                 // 收场淡出（UD-15）。奖励已在上面同步发放且 finished=true，
                 // 淡出后 Destroy 触发的 OnDestroy 不会再走保底回调，不会重复发奖。
@@ -805,6 +836,8 @@ namespace BossRush
 
         private void OnDestroy()
         {
+            ReleaseInput();
+
             // 安全保底：如果动画被意外中断（协程异常、对象被外部 Destroy），
             // 确保 finishedCallback 仍然被调用，防止奖励发放路径丢失
             if (!finished && finishedCallback != null)

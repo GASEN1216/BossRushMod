@@ -780,11 +780,7 @@ namespace BossRush
         /// </summary>
         internal bool IsPhantomWitchPreset(EnemyPresetInfo preset)
         {
-            return ModBossPresetLookup.Matches(
-                preset,
-                PhantomWitchConfig.BossNameKey,
-                PhantomWitchConfig.BossNameCN,
-                PhantomWitchConfig.BossNameEN);
+            return ModBossPresetLookup.Matches(preset, PhantomWitchConfig.BossNameKey);
         }
 
         /// <summary>

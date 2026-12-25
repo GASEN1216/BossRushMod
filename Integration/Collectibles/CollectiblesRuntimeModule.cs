@@ -1,8 +1,8 @@
 // ============================================================================
 // CollectiblesRuntimeModule.cs - 收集品子系统的唯一 owner（AGENTS.md §4.15）
 // ============================================================================
-// 持有：收藏册存档、开箱掉落、系列加成、杰夫引导 590217、收藏册界面与登记容器、基地售货机上架、6–8 档格子边框。
-// 订阅只有一处（CollectibleLootRuntime 的 OnStartLoot），OnDestroy 统一退订与清理（§4.6）。
+// 持有：收藏册存档、开箱掉落、系列加成、杰夫引导 590217、收藏册界面与登记容器、基地售货机上架、6–8 档格子边框、描述首行登记状态。
+// 订阅两处（CollectibleLootRuntime 的 OnStartLoot、CollectibleDescriptionStatus 的 ItemHoveringUI.onSetupItem / onSetupMeta），OnDestroy 统一退订与清理（§4.6）。
 // 每帧成本：存档协调器 Tick + 登记容器 Tick + 主角引用比较 + 基地里找一次杰夫，系统空闲时都是 O(1) 早返（§4.12）。
 // ============================================================================
 
@@ -26,6 +26,7 @@ namespace BossRush
         private CollectionBookData data;
         private int openedSlot = -1;
         private CollectibleLootRuntime loot;
+        private CollectibleDescriptionStatus descriptionStatus;
         private readonly CollectionSeriesBonus bonus = new CollectionSeriesBonus();
         private CollectionJeffIntro jeffIntro;
         private CollectionRegisterContainer container;
@@ -41,6 +42,7 @@ namespace BossRush
             Current = this;
             persistence = new CollectionBookPersistence(OnSlotChanged, () => !registering);
             loot = new CollectibleLootRuntime(host);
+            descriptionStatus = new CollectibleDescriptionStatus();
             container = new CollectionRegisterContainer(RegisterItems, IsRegistered, OnRegisterClosed, OnRegisterOpenFailed);
             OfficialQuestProjection projection = host != null && host.OfficialQuestRuntime != null ? host.OfficialQuestRuntime.Projection : null;
             jeffIntro = new CollectionJeffIntro(this, projection);
@@ -371,6 +373,8 @@ namespace BossRush
             bonus.Remove();
             if (jeffIntro != null) jeffIntro.Dispose();
             jeffIntro = null;
+            if (descriptionStatus != null) descriptionStatus.Dispose();
+            descriptionStatus = null;
             if (loot != null) loot.Dispose();
             loot = null;
             if (persistence != null) persistence.Dispose();

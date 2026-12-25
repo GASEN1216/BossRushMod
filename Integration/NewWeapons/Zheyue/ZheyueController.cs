@@ -92,7 +92,7 @@ namespace BossRush
         internal void OnSceneChanged()
         {
             Scatter(true);
-            aim = null;
+            aimPressed = null;
             nextResolve = 0f;
         }
 
@@ -502,14 +502,14 @@ namespace BossRush
         // 右键怎么读
         // ====================================================================
 
-        private object aim;
+        /// <summary>绑在官方瞄准键动作上的委托；没取到时是 null，退回读鼠标右键。切图要放下，不然上一张图的输入对象被它一直拿着。</summary>
         private Func<bool> aimPressed;
         private float nextResolve;
 
         /// <summary>这一帧按下了官方的瞄准键（跟着玩家的改键走）。编译清单没有输入系统的引用，按名字取一次。</summary>
         private bool Pressed()
         {
-            if (aim == null && Time.unscaledTime >= nextResolve)
+            if (aimPressed == null && Time.unscaledTime >= nextResolve)
             {
                 nextResolve = Time.unscaledTime + 1f;
                 try
@@ -518,21 +518,19 @@ namespace BossRush
                     FieldInfo field = typeof(CharacterInputControl).GetField("inputActions", BindingFlags.NonPublic | BindingFlags.Instance);
                     object actions = control != null && field != null ? field.GetValue(control) : null;
                     FieldInfo ads = actions != null ? actions.GetType().GetField("ADS", BindingFlags.Public | BindingFlags.Instance) : null;
-                    aim = ads != null ? ads.GetValue(actions) : null;
-                    MethodInfo pressed = aim != null ? aim.GetType().GetMethod("WasPressedThisFrame", BindingFlags.Public | BindingFlags.Instance) : null;
+                    object aim = ads != null ? ads.GetValue(actions) : null;
                     // 只在这里绑成委托一次：拿着折月时每帧都要问，直接调不走反射、不装箱返回值。
-                    aimPressed = pressed != null ? (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), aim, pressed) : null;
-                    if (aimPressed == null) aim = null;
+                    aimPressed = BossRush.Common.Utils.ReflectionCache.BindBool(aim, "WasPressedThisFrame");
                 }
                 catch (Exception e)
                 {
-                    aim = null;
+                    aimPressed = null;
                     ModBehaviour.DevLog(ZheyueConfig.LogPrefix + "[WARNING] 取瞄准键: " + e.Message);
                 }
             }
-            if (aim == null) return Input.GetMouseButtonDown(1);
+            if (aimPressed == null) return Input.GetMouseButtonDown(1);
             try { return aimPressed(); }
-            catch { aim = null; return false; }
+            catch { aimPressed = null; return false; }
         }
 
         /// <summary>拿着折月时右键不进官方瞄准。</summary>

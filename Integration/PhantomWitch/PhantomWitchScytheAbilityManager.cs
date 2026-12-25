@@ -15,7 +15,6 @@ using Duckov.Utilities;
 using ItemStatsSystem;
 using ItemStatsSystem.Items;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace BossRush
 {
@@ -261,18 +260,8 @@ namespace BossRush
             {
             }
 
-            try
-            {
-                EventSystem eventSystem = EventSystem.current;
-                if (eventSystem != null && eventSystem.IsPointerOverGameObject())
-                {
-                    return false;
-                }
-            }
-            catch
-            {
-            }
-
+            // 不看指针有没有压在界面上：官方战斗输入没有这道判断，光标扫过局内 HUD 时技能会放不出来，反倒进了官方瞄准。
+            // 真开着的界面由上面的 InputActived 和 ActiveView 挡住。
             return true;
         }
 
@@ -302,6 +291,14 @@ namespace BossRush
             }
             catch
             {
+            }
+
+            // 技能跟的是官方瞄准动作（IsAdsPressed）：玩家把瞄准改到别的键时，按住那个键也要把官方瞄准压回去，
+            // 不然技能和官方瞄准一起触发。
+            if (!adsPressed)
+            {
+                try { bool held; if (TryReadInputHeld(out held)) adsPressed = held; }
+                catch { }
             }
 
             if (!adsPressed && !IsActionRunning)

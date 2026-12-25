@@ -494,6 +494,14 @@ namespace BossRush
             }
             FieldAdventureSupport.Notify("撑爆了！双份食材和现金从它的大嘴里喷了出来。", "BURP! Double ingredients and cash spill from its enormous mouth.");
         }
+        /// <summary>岚君来了：没喂过也没惊动的合上嘴钻进土里，不掉东西。喂过的、已经打起来的留着。</summary>
+        internal void Leave()
+        {
+            if (disposed || fighting || pendingDeath || settled || busy || Rules.Meals > 0) return;
+            settled = true; farewell = GreedyMimicVisual.LeaveSeconds; RemoveReceiver();
+            if (interactionRoot != null) interactionRoot.SetActive(false);
+            visual.Leave();
+        }
         private void RemoveReceiver()
         {
             if (subscribed && health != null) { health.OnHurtEvent -= OnHurt; health.OnDeadEvent -= OnDead; }

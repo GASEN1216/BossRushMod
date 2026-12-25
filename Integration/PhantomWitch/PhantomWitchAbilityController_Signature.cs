@@ -161,13 +161,31 @@ namespace BossRush
             RaycastHit hit;
             float reach = BossSignatureRules.ScytheReach;
             if (Physics.Raycast(origin + Vector3.up, dir, out hit, reach, Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore))
-                reach = Mathf.Max(2f, hit.distance - 0.5f);
+                reach = Mathf.Max(0f, hit.distance - 0.5f);
             return origin + dir * reach;
+        }
+
+        private static bool ScytheReturnClear(Vector3 end, Vector3 bend, Vector3 home)
+        {
+            // 只在定返程时查一次，用实际飞行的曲线验证到手里的整段。
+            const int samples = 12;
+            const float start = BossSignatureRules.ScytheOut + BossSignatureRules.ScytheHover;
+            Vector3 before = end + Vector3.up;
+            for (int i = 1; i <= samples; i++)
+            {
+                float x, z, k = i / (float)samples;
+                BossSignatureRules.ScytheAt(start + BossSignatureRules.ScytheBack * k,
+                    home.x, home.z, end.x, end.z, bend.x, bend.z, home.x, home.z, out x, out z);
+                Vector3 next = new Vector3(x, Mathf.Lerp(end.y, home.y, k) + 1f, z);
+                if (BossSignatureStrike.Blocked(before, next, false)) return false;
+                before = next;
+            }
+            return true;
         }
 
         private IEnumerator FlyScythe(ScytheReturnFx fx, CharacterMainControl target, Vector3 origin, Vector3 end)
         {
-            Vector3 before = origin, bend = end;
+            Vector3 before = origin, bend = end, home = origin;
             bool hitOut = false, hitBack = false;
             int stage = 0;
             for (float t = 0f; stage < 3;)
@@ -177,20 +195,30 @@ namespace BossRush
                 TouchAttackLoopProgress();
                 float dt = Time.deltaTime, x, z;
                 t += dt;
-                Vector3 home = bossCharacter.transform.position;
-                int now = BossSignatureRules.ScytheAt(t, origin.x, origin.z, end.x, end.z, bend.x, bend.z, home.x, home.z, out x, out z);
-                if (now == 1 && stage == 0)
+                bool turn = stage == 0 && t >= BossSignatureRules.ScytheOut;
+                if (turn)
                 {
-                    // 悬在尽头那一刻记下你站的地方：回来时从那里过
+                    // 降帧也要停在尽头，让预警从真正的折返点画起。
+                    t = BossSignatureRules.ScytheOut;
+                    home = bossCharacter.transform.position;
                     bend = target.transform.position;
                     Vector3 lean = bend - end;
                     lean.y = 0f;
                     if (lean.magnitude > BossSignatureRules.ScytheReach) bend = end + lean.normalized * BossSignatureRules.ScytheReach;
-                    if (fx != null) fx.ShowReturn(bend, home);
+                    if (!ScytheReturnClear(end, bend, home))
+                    {
+                        home = origin;
+                        bend = (end + home) * 0.5f;
+                    }
                 }
+                int now = BossSignatureRules.ScytheAt(t, origin.x, origin.z, end.x, end.z, bend.x, bend.z, home.x, home.z, out x, out z);
                 stage = now;
                 Vector3 at = new Vector3(x, Mathf.Lerp(origin.y, target.transform.position.y, 0.5f), z);
-                if (fx != null) fx.Move(at, dt);
+                if (fx != null)
+                {
+                    fx.Move(at, dt);
+                    if (turn) fx.ShowReturn(bend, home);
+                }
                 if (now != 1 && !(now == 0 ? hitOut : hitBack) && ScytheTouches(target, before, at))
                 {
                     if (BossSignatureStrike.Heavy(bossCharacter, BossSignatureRules.HeavyDamage, ResolveSkillDamageScale(), before))
@@ -211,7 +239,13 @@ namespace BossRush
         {
             Vector3 p = target.transform.position;
             float r = BossSignatureRules.ScytheHitRadius;
-            return Mathf.Abs(p.y - now.y) < 2f && BossSignatureRules.SegmentDistanceSqr(before.x, before.z, now.x, now.z, p.x, p.z) <= r * r;
+            if (!(Mathf.Abs(p.y - now.y) < 2f && BossSignatureRules.SegmentDistanceSqr(before.x, before.z, now.x, now.z, p.x, p.z) <= r * r)) return false;
+            Vector3 segment = now - before, offset = p - before;
+            segment.y = offset.y = 0f;
+            float length = segment.sqrMagnitude;
+            float along = length > 1e-6f ? Mathf.Clamp01(Vector3.Dot(offset, segment) / length) : 0f;
+            Vector3 near = Vector3.Lerp(before, now, along);
+            return !BossSignatureStrike.Blocked(near + Vector3.up, p + Vector3.up, false);
         }
 
         // ---------------- 必杀：谢幕 ----------------

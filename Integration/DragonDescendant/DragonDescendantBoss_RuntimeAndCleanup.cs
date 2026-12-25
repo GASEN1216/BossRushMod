@@ -95,7 +95,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 通过名称查找物品（带缓存）
+        /// 按预制体名查找物品（带缓存）。只认预制体名，不认显示名：显示名会改、会随语言变
         /// [性能优化] 使用ItemAssetsCollection替代Resources.FindObjectsOfTypeAll
         /// </summary>
         internal Item FindItemByName(string itemName)
@@ -119,7 +119,7 @@ namespace BossRush
                     if (entry == null || entry.prefab == null) continue;
                     var item = entry.prefab;
 
-                    if (item.name == itemName || item.DisplayName == itemName)
+                    if (item.name == itemName)
                     {
                         cachedItemsByName[itemName] = item;
                         return item;
@@ -132,8 +132,7 @@ namespace BossRush
                     if (entry == null || entry.prefab == null) continue;
                     var item = entry.prefab;
 
-                    if (item.name.Contains(itemName) ||
-                        (item.DisplayName != null && item.DisplayName.Contains(itemName)))
+                    if (item.name.Contains(itemName))
                     {
                         cachedItemsByName[itemName] = item;
                         return item;
@@ -337,11 +336,7 @@ namespace BossRush
         /// </summary>
         internal bool IsDragonDescendantPreset(EnemyPresetInfo preset)
         {
-            return ModBossPresetLookup.Matches(
-                preset,
-                DragonDescendantConfig.BOSS_NAME_KEY,
-                DragonDescendantConfig.BOSS_NAME_CN,
-                DragonDescendantConfig.BOSS_NAME_EN);
+            return ModBossPresetLookup.Matches(preset, DragonDescendantConfig.BOSS_NAME_KEY);
         }
 
         // ========== Boss龙套装效果 ==========

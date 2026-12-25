@@ -36,6 +36,7 @@ namespace BossRush
                 BeforeStore = StampBeforeStore,
                 NotifySlotChanged = NotifySlotChangedDownstream,
                 BeforeCollectSaveData = null,
+                AfterPendingWriteFlushed = CodexSaveCoordinator.NotifyPendingWriteFlushed,
             });
 
         #region 只读查询

@@ -42,11 +42,11 @@ namespace BossRush
         private Transform transientFxRoot;
         private DuckovItemAgent activeAgent;
 
-        // ---- 输入（官方 ADS 动作，反射读取：编译清单没有 InputSystem 引用） ----
+        // ---- 输入（官方 ADS 动作，按名字取：编译清单没有 InputSystem 引用；每帧要问的三个状态绑成委托直接调） ----
         private object adsAction;
-        private MethodInfo readButtonMethod;
-        private MethodInfo wasPressedMethod;
-        private MethodInfo wasReleasedMethod;
+        private Func<bool> readButton;
+        private Func<bool> wasPressed;
+        private Func<bool> wasReleased;
         private bool adsResolved;
         private float nextAdsResolveTime;
         private bool lastAdsHeld;
@@ -67,8 +67,6 @@ namespace BossRush
         private static bool hitStopFailureReported;
         private static bool tutorialShown;
         private float nextHintTime;
-
-        private static readonly object[] NoArgs = new object[0];
 
         // ====================================================================
         // 生命周期
@@ -144,7 +142,7 @@ namespace BossRush
         {
             ResetState();
             adsResolved = false;
-            adsAction = null;
+            SetAdsAction(null);
             nextAdsResolveTime = 0f;
         }
 
@@ -273,6 +271,16 @@ namespace BossRush
             }
 
             if (heavyRunning) return;
+
+            if (!held && !pressed && !released && pressTime >= 0f)
+            {
+                // 没按着，也没收到「这一帧松开」：切出窗口时输入系统直接清掉按键状态，不报松开。
+                // 这次蓄势作废，不然左键一直被 BlocksLightAttack 挡着，要再按放一次瞄准键才恢复。
+                charging = false;
+                pressTime = -1f;
+                chargeProgress = 0f;
+                return;
+            }
 
             if (pressed && pressTime < 0f)
             {
@@ -936,6 +944,10 @@ namespace BossRush
         private void AddKnockback(CharacterMainControl victim, Vector3 velocity)
         {
             if (victim == null) return;
+            // 巢穴主一律不吃击退和回旋的卷近（owner 2026-12-25 定，CR-2026-12-25-KB01）：它自己的移动每帧都写官方那一份强制速度，
+            // 推不推得动原先看引擎每帧的先后。认不出来时同样放弃，不把它当普通敌人推。
+            try { if (BestiaryWeaponTraits.IsLairLord(victim)) return; }
+            catch { return; }
             // Boss（血量很厚的目标）只吃三成击退，避免把 Boss 推着走
             try
             {
@@ -971,6 +983,15 @@ namespace BossRush
         // 输入
         // ====================================================================
 
+        /// <summary>换掉右键动作，三个状态委托跟着重绑（取不到动作时全是 null）：委托拿着动作对象，不能还指着旧的。</summary>
+        private void SetAdsAction(object action)
+        {
+            adsAction = action;
+            readButton = BossRush.Common.Utils.ReflectionCache.BindBool(action, "IsPressed");
+            wasPressed = BossRush.Common.Utils.ReflectionCache.BindBool(action, "WasPressedThisFrame");
+            wasReleased = BossRush.Common.Utils.ReflectionCache.BindBool(action, "WasReleasedThisFrame");
+        }
+
         private void ResolveAds()
         {
             if (adsResolved || Time.unscaledTime < nextAdsResolveTime) return;
@@ -985,13 +1006,8 @@ namespace BossRush
                 object actions = actionsField != null ? actionsField.GetValue(control) : null;
                 if (actions == null) return;
                 FieldInfo adsField = actions.GetType().GetField("ADS", BindingFlags.Public | BindingFlags.Instance);
-                adsAction = adsField != null ? adsField.GetValue(actions) : null;
-                if (adsAction == null) return;
-                Type actionType = adsAction.GetType();
-                readButtonMethod = actionType.GetMethod("ReadValueAsButton", BindingFlags.Public | BindingFlags.Instance);
-                wasPressedMethod = actionType.GetMethod("WasPressedThisFrame", BindingFlags.Public | BindingFlags.Instance);
-                wasReleasedMethod = actionType.GetMethod("WasReleasedThisFrame", BindingFlags.Public | BindingFlags.Instance);
-                adsResolved = readButtonMethod != null;
+                SetAdsAction(adsField != null ? adsField.GetValue(actions) : null);
+                adsResolved = readButton != null;
             }
             catch (Exception e)
             {
@@ -1009,9 +1025,9 @@ namespace BossRush
             {
                 try
                 {
-                    held = (bool)readButtonMethod.Invoke(adsAction, NoArgs);
-                    pressed = wasPressedMethod != null ? (bool)wasPressedMethod.Invoke(adsAction, NoArgs) : (held && !lastAdsHeld);
-                    released = wasReleasedMethod != null ? (bool)wasReleasedMethod.Invoke(adsAction, NoArgs) : (!held && lastAdsHeld);
+                    held = readButton();
+                    pressed = wasPressed != null ? wasPressed() : (held && !lastAdsHeld);
+                    released = wasReleased != null ? wasReleased() : (!held && lastAdsHeld);
                 }
                 catch
                 {

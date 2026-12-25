@@ -56,6 +56,8 @@ namespace BossRush
             _engine.RequestFlush(out error);
         }
 
+        internal static void NotifyPendingWriteFlushed() { _engine.NotifyPendingWriteFlushed(); }
+
         /// <summary>切档 / 删档：清空 deferred 状态。</summary>
         internal static void NotifySlotChanged()
         {

@@ -39,6 +39,7 @@ namespace BossRush
                     { Cleanup(); return; }
                     encounter.SyncHudVisibility();
                     if (BossRushUI.IsGamePaused()) return;
+                    if (StormLord.Active != null) encounter.Leave();
                     encounter.Tick(Mathf.Clamp(deltaTime, 0f, 0.1f), player);
                     if (encounter.Finished) Cleanup();
                     return;
@@ -55,6 +56,8 @@ namespace BossRush
                     spawned = SpawnRoll() >= GreedyMimicRules.SpawnChance;
                     readyTime = UnityEngine.Random.Range(30f, 150f);
                 }
+                // 打岚君的时候不冒，打完这一趟也不冒了。
+                if (StormLord.Active != null) spawned = true;
                 if (spawned) return;
                 readyTime -= 1f;
                 if (readyTime > 0f) return;

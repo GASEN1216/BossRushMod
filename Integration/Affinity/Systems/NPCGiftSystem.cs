@@ -23,7 +23,6 @@ namespace BossRush
         private static FieldInfo _typeIdField;
         private static bool _typeIdFieldCached = false;
         private static bool _typeIdErrorLogged = false;
-        private static bool _itemTypeErrorLogged = false;
         
         // ============================================================================
         // 公共方法
@@ -353,7 +352,7 @@ namespace BossRush
             }
 
             // 使用基础计算
-            return GetBaseGiftValue(item, config);
+            return GetBaseGiftValue(config);
         }
 
         /// <summary>
@@ -610,75 +609,13 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 获取物品基础好感度增益
+        /// 没有命中喜好规则的礼物给多少：三档里的「默认」那一档。礼物是哪一类不参与计算，要按类别给不同好感就按标签或 TypeID 分，别看显示名。
         /// </summary>
-        private static int GetBaseGiftValue(Item item, INPCAffinityConfig config)
+        private static int GetBaseGiftValue(INPCAffinityConfig config)
         {
-            if (item == null) return AffinityConfig.DEFAULT_GIFT_VALUE;
-            
-            string itemType = GetItemType(item);
-            
-            if (config?.GiftValues != null && config.GiftValues.TryGetValue(itemType, out int value))
-            {
-                return value;
-            }
-            
-            if (config?.GiftValues != null && config.GiftValues.TryGetValue("Default", out int defaultValue))
-            {
-                return defaultValue;
-            }
-            
-            return AffinityConfig.DEFAULT_GIFT_VALUE;
-        }
-        
-        /// <summary>
-        /// 获取物品类型字符串
-        /// </summary>
-        private static string GetItemType(Item item)
-        {
-            if (item == null) return "Default";
-            
-            try
-            {
-                if (item.GetComponent<ItemSetting_Gun>() != null ||
-                    item.GetComponent<ItemSetting_MeleeWeapon>() != null)
-                {
-                    return "Weapon";
-                }
-                
-                string displayName = item.DisplayName ?? "";
-                if (displayName.Contains("甲") || displayName.Contains("Armor") ||
-                    displayName.Contains("头盔") || displayName.Contains("Helmet"))
-                {
-                    return "Armor";
-                }
-                
-                if (item.GetComponent<UsageUtilities>() != null)
-                {
-                    return "Consumable";
-                }
-                
-                if (displayName.Contains("图腾") || displayName.Contains("Totem"))
-                {
-                    return "Totem";
-                }
-                
-                if (displayName.Contains("宝石") || displayName.Contains("Gem") ||
-                    displayName.Contains("钻石") || displayName.Contains("Diamond"))
-                {
-                    return "Gem";
-                }
-            }
-            catch (Exception e)
-            {
-                if (!_itemTypeErrorLogged)
-                {
-                    _itemTypeErrorLogged = true;
-                    NPCExceptionHandler.LogAndIgnore(e, "NPCGiftSystem.GetItemType");
-                }
-            }
-            
-            return "Default";
+            int value;
+            return config != null && config.GiftValues != null && config.GiftValues.TryGetValue("Default", out value)
+                ? value : AffinityConfig.DEFAULT_GIFT_VALUE;
         }
     }
 }

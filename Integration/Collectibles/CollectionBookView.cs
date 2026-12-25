@@ -603,8 +603,8 @@ namespace BossRush
             string tier = "<color=#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(RarityColor(def.Quality), BossRushUIColors.TextPrimary, 0.4f)) + ">"
                 + def.Quality + L10n.T(" 档", "-tier") + "</color>";
             string status = registered
-                ? "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">" + L10n.T("已登记", "Logged") + "</color>"
-                : L10n.T("未登记", "Not logged");
+                ? "<color=#" + ColorUtility.ToHtmlStringRGB(BossRushUIColors.SuccessText) + ">" + CollectiblesLocalization.StatusLabel(true) + "</color>"
+                : CollectiblesLocalization.StatusLabel(false);
             detailMeta.text = tier + "  ·  " + L10n.T("价值 ", "Value ") + def.Value.ToString("N0") + "  ·  " + status;
             detailText.text = CollectiblesLocalization.Description(def);
         }

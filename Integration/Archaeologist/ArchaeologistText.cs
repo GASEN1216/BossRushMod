@@ -159,11 +159,11 @@ namespace BossRush
             new[] { L("我刚发现一件事，得趁墨没干记下来：风眼里的那些家伙，出招前身上亮起金光的那一块，才是能打断势头的软肋。", "Found something worth writing before the ink dries: when those storm-touched beasts wind up, the spot glowing gold is where you can break their momentum."),
                     L("至于大得跟云似的大家伙……它们倒下前，你最后落手在哪一处，往往决定了它留下来哪一截骨血。", "As for the ones as big as clouds... whichever part takes your last blow often decides what relic they leave behind.") },
             // 14 岚潮后：三处旧物
-            new[] { L("潮闸镇、编组站、天空岛，三处地方刚托人捎来消息：风眼散干净后，水底的铁锚、废掉的车头、焦黑的旧帆，全都自个儿动起来了。", "Word just came in from Tidegate, Last Shift Yard, and Sky Island: once a wind-eye clears, an old anchor, a dead locomotive, and a scorched sail start moving on their own."),
+            new[] { L("潮闸镇、编组站、天空岛，三处地方刚托人捎来消息：风眼散干净后，水底的铁锚、废掉的车头、焦黑的旧帆，全都自个儿动起来了。", "Word just came in from Tidegate, Last Shift Yard, and the Sky Islands: once a wind-eye clears, an old anchor, a dead locomotive, and a scorched sail start moving on their own."),
                     L("它们不是野兽，是借风喘气的旧物。路过那几处时，多听听闸伯、余响和浮舟怎么说。", "They aren't beasts—they're old relics breathing on the gale. Listen to Old Zha, Yu Xiang, and Fuzhou when you pass through.") },
             // 15 三岚使全倒：三风指北
             new[] { L("等等——你把潮信、铁信、云信全拿回来了？我刚拿尺子把三处余风偏转的方向画在图上……", "Hold on—you brought back Tide, Iron, and Cloud? I just plotted all three compass drifts on my map..."),
-                    L("三条线全汇在北边的望月川！三风俱散，大坝水面上这会儿定立起一道风柱。去看看那片山谷吧。", "All three lines meet at Moonwatch Vale up north! With all three winds scattered, a column must be standing on the dam's water right now. Go see what's in that valley.") },
+                    L("三条线全汇在北边的望月川！三风俱散，大坝水面上这会儿定立起一道风柱。去看看那片山谷吧。", "All three lines meet at Moonwatch Vale up north! With all three winds scattered, a column of wind must be standing on the dam's water right now. Go see what's in that valley.") },
             // 16 岚君倒下：第二本笔记的句号
             new[] { L("望月川的云真的散了……我刚把第二本笔记合上，最后一页写的还是那句老话：天上有真月亮。", "The clouds over Moonwatch really parted... I just closed my second notebook. The last line says what I always hoped: the real moon is still up there."),
                     L("你要是带回了一截带雷的龙脊，拿去地堡给叮当瞧瞧。往后若还想再听那声龙啸，把三样信物和岚晶凑齐，上工作台打一只召岚铃就行。", "If you kept a thunder-humming length of dragon spine, show it to Dingdang. And if you ever want to hear that dragon roar again, three keepsakes and Storm Crystals craft a Storm Bell at the workbench.") }
@@ -276,6 +276,7 @@ namespace BossRush
             return new[] { L("回基地", "Back to base"), L("再看看", "Keep looking"),
                 soundOn ? L("让厅里静一静", "Quiet the hall") : L("听听厅里的声音", "Listen to the hall") };
         }
+        internal static string HollowMissed { get { return L10n.T("没去成。……洞口塌了，得重新挖。", "We never got there. ...The way down caved in. I'll have to dig again."); } }
         internal static string HollowReturned { get { return L10n.T("到了。……这是谁的床底下？", "Here we are. ...Whose bed is this?"); } }
 
         private static readonly string[][] Unknown =
@@ -344,7 +345,7 @@ namespace BossRush
         private static readonly string[][] StormMet =
         {
             L("沉锚！锚上那道新印子，是你留的吧？", "Sunken Anchor! That fresh dent in the anchor is yours, isn't it?"),
-            L("脱轨。它见了你，往后挪了半个轮子。", "Derailed. It saw you and rolled back half a wheel."),
+            L("脱轨。它见了你，往后挪了半个轮子。", "Derailed. It saw you and rolled back half a turn."),
             L("长帆把翅膀收了收，给你让路呢。", "Longsail tucked its wings in a little. It's making room for you."),
             L("岚君在底下转圈。你一来，它就转得慢些。", "The Stormlord is circling down there. It slows down when you're here.")
         };

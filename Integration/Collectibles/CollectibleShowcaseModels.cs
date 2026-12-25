@@ -340,6 +340,11 @@ namespace BossRush
         /// <summary>在 Unity 主线程创建网格与贴图，由调用方管理资源寿命。</summary>
         internal static void Upload(DecodedModel model, string name, out Mesh mesh, out Texture2D texture, bool readable = false, bool tangents = false)
         {
+            // 贴图是按指针喂的，原生层不认数组边界：先核对贴图块整个落在缓冲里，再建任何 Unity 对象。
+            // Decode 出来的模型一定对得上；对不上说明模型被别处改过，抛托管异常，不让它越界读。
+            byte[] source = model.TextureSource;
+            if (source == null || model.TextureOffset < 0 || model.TextureLength <= 0 || model.TextureOffset > source.Length - model.TextureLength)
+                throw new InvalidDataException("模型贴图块不在文件缓冲里：" + name);
             mesh = new Mesh();
             mesh.name = "BossRush_Collectible_" + name;
             if (model.Vertices.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -358,7 +363,7 @@ namespace BossRush
             texture.anisoLevel = 2;
             // 钉住文件缓冲，从贴图块的位置直接喂给贴图；LoadRawTextureData 当场拷进贴图，钉住只需盖住这一次调用。
             System.Runtime.InteropServices.GCHandle pinned = System.Runtime.InteropServices.GCHandle.Alloc(
-                model.TextureSource, System.Runtime.InteropServices.GCHandleType.Pinned);
+                source, System.Runtime.InteropServices.GCHandleType.Pinned);
             try { texture.LoadRawTextureData(IntPtr.Add(pinned.AddrOfPinnedObject(), model.TextureOffset), model.TextureLength); }
             finally { pinned.Free(); }
             texture.Apply(false, true);

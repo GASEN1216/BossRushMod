@@ -37,7 +37,7 @@ namespace BossRush
                     ? L10n.T("借云头滑行的焦黑旧帆，从高处俯压航路。它甩落在地的航标一旦点亮，火光会灼伤它的双眼，把它晃落地面。",
                         "A scorched old sail riding the high clouds. Light the beacons it drops—the flare blinds it and brings it crashing down.")
                     : L10n.T("岚潮之后，在天空岛清干净一处风眼，高处风声里会夹杂帆布骤然抖开的动静。",
-                        "After the Storm Surge, clear a wind-eye on Sky Island and listen for canvas snapping overhead.");
+                        "After the Storm Surge, clear a wind-eye on the Sky Islands and listen for canvas snapping overhead.");
             }
 
             // ---- 岚君 ----

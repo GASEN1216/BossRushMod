@@ -325,6 +325,18 @@ namespace BossRush
             NotifyClosedAfterSuccessfulWish();
         }
 
+        /// <summary>
+        /// 心愿发到一半按 Esc 关面板：淡出完根节点停用，挂在面板上的发送协程跟着断，没人替它走 finally，
+        /// IsSending 会一直是 true，许愿台这次开游戏就再也点不开。在这里把「发送中」收掉；已经出去的请求不掐，照旧发完。
+        /// </summary>
+        private void OnDisable()
+        {
+            if (Instance == this)   // Awake 判重销毁的那个副本不算，它没发过东西
+            {
+                WishFountainService.IsSending = false;
+            }
+        }
+
         private void DestroyFeelResources()
         {
             // OnDestroy 里 Instance 已先置空；还有别的存活实例（Awake 判重销毁的那个副本）时不能把共用贴图拆掉

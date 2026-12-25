@@ -58,6 +58,8 @@ namespace BossRush
             // 末班编组站：地图名、仓库区剪票处与站内机关的交互名，以及两件物品的 DisplayNameRaw（AGENTS.md 4.4）
             LastShiftRaidScene.InjectLocalization();
             LastShiftItems.InjectLocalization();
+            // 快速出发：M 图上的传送路牌名
+            ModMapTravelSignpost.InjectPinNames();
             // 收集品 100 件与收藏册的 DisplayNameRaw、杰夫引导 590217 与登记容器标题（AGENTS.md 4.4）
             CollectiblesLocalization.Inject(); CollectionJeffIntro.InjectLocalizations(); CollectionRegisterContainer.InjectLocalization();
             // 鸭科夫百兽志：家族 nameKey（官方血条与击杀记录按它显示名字），名字写在 Assets/Data/Bestiary.json
@@ -92,6 +94,14 @@ namespace BossRush
             StormEnvoyHost.InjectLocalization();
             StormArmsConfig.InjectLocalization();
             StormStoryText.InjectLocalization();
+            // 这七件是资源包里的物品，装载时各自注入过一次；切语言只重跑本方法，不挂在这里名字和说明就停在旧语言。
+            InjectBossRushTicketLocalization_Integration(BossRushTicketTypeId);
+            InjectBirthdayCakeLocalization();
+            InjectWikiBookLocalization();
+            AchievementMedalConfig.InjectLocalization();
+            FlightTotemConfig.InjectLocalization();
+            FenHuangHalberdWeaponConfig.InjectLocalization();
+            FrostmourneWeaponConfig.InjectLocalization();
             // 叮当 / 羽织 / 阿稳的委托标题、说明、给予者名字与九张蓝图：切语言时整份重注入。
             NpcQuestRuntimeModule.InjectLocalization();
             NurseBellConfig.InjectLocalization();
