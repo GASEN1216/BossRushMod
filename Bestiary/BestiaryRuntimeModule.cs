@@ -277,6 +277,7 @@ namespace BossRush
         {
             // 切图时先关掉上一趟（OnUpdate 受游戏场景门控，加载画面里不跑）。子场景加载时关卡还在，不关。
             if (raid != null && raid.Level == null) CloseRaid();
+            critters.CloseIfLevelGone();
         }
 
         public override void OnDestroy()

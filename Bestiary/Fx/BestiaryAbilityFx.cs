@@ -21,7 +21,7 @@
 // 资源：贴地精灵、贴地线、冲击、落雷、瞬时灯、退场复用 ArenaTrialsFx；材质与一次性爆发取 BossRushFxKit 共享工厂，
 //   库里不 new 材质、不持有任何静态可变状态（只有只读颜色）。
 // 点光源只在火焰、照明弹、落雷三种风格上出，都是 0.35–0.5 秒的瞬时灯（抛物照明弹的随身灯最多亮 2.5 秒）；预警、地面区域、护盾都不带灯。
-// 声音只用水墨套件里已有的几声（经 ArenaTrialsFx.SoundAt），没有合适的就不出声。
+// 声音用水墨套件里已有的几声（ArenaTrialsFx.SoundAt）；抛物落地放官方现成的音效（EnemyStrikeMark.Cue，2026-12-25），落雷放岚君那两段真录音（EnemyStrikeMark.Sound）；没有合适的就不出声。
 // 持续对象的共同约定：
 //   - 每个对象是一棵独立的根（不挂在角色身上，角色倒下 0.5 秒后会被官方销毁），根上挂本类型的 MonoBehaviour：
 //     调用方拿到的引用在场景卸载 / 销毁后用 Unity 的 == null 判断就安全；
@@ -52,8 +52,10 @@ namespace BossRush
 
         /// <summary>宣纸白（墨风格的亮色、风痕）。</summary>
         internal static readonly Color Paper = new Color(0.90f, 0.85f, 0.76f, 1f);
-        /// <summary>极光的第二色（淡紫，压低饱和）。</summary>
-        internal static readonly Color AuroraLilac = new Color(0.66f, 0.58f, 0.82f, 1f);
+        /// <summary>电：金白细弧，不用蓝白（计划 6.13）。</summary>
+        internal static readonly Color GoldArc = new Color(1f, 0.90f, 0.66f, 1f);
+        /// <summary>极光的第二色（苔绿）：月白的帘子，下沿透一点绿。</summary>
+        internal static readonly Color AuroraMoss = new Color(0.58f, 0.70f, 0.46f, 1f);
         /// <summary>落叶（风）。</summary>
         internal static readonly Color Autumn = new Color(0.62f, 0.47f, 0.30f, 1f);
         /// <summary>火星 / 光点出生时的暖白亮芯。</summary>
@@ -84,7 +86,7 @@ namespace BossRush
                 case BestiaryFxStyle.Mud:
                     glow = new Color(0.70f, 0.56f, 0.38f, 1f); shade = new Color(0.24f, 0.18f, 0.12f, 1f); haze = new Color(0.30f, 0.23f, 0.16f, 0.45f); return;
                 case BestiaryFxStyle.Spark:
-                    glow = new Color(0.80f, 0.86f, 0.96f, 1f); shade = new Color(0.16f, 0.18f, 0.22f, 1f); haze = new Color(0.48f, 0.52f, 0.58f, 0.16f); return;
+                    glow = GoldArc; shade = new Color(0.19f, 0.17f, 0.14f, 1f); haze = new Color(0.55f, 0.51f, 0.44f, 0.16f); return;
                 case BestiaryFxStyle.Water:
                     glow = new Color(0.72f, 0.82f, 0.86f, 1f); shade = new Color(0.20f, 0.25f, 0.27f, 1f); haze = new Color(0.80f, 0.86f, 0.88f, 0.26f); return;
                 case BestiaryFxStyle.Glass:
@@ -92,9 +94,9 @@ namespace BossRush
                 case BestiaryFxStyle.Gold:
                     glow = new Color(0.92f, 0.76f, 0.44f, 1f); shade = new Color(0.30f, 0.22f, 0.10f, 1f); haze = new Color(0.50f, 0.40f, 0.22f, 0.16f); return;
                 case BestiaryFxStyle.Aurora:
-                    glow = new Color(0.56f, 0.80f, 0.70f, 1f); shade = new Color(0.12f, 0.16f, 0.18f, 1f); haze = new Color(0.30f, 0.40f, 0.42f, 0.16f); return;
+                    glow = BestiaryFxShared.MoonWhite; shade = new Color(0.14f, 0.17f, 0.15f, 1f); haze = new Color(0.46f, 0.52f, 0.46f, 0.18f); return;
                 case BestiaryFxStyle.Lightning:
-                    glow = ArenaTrialsFx.Silver; shade = new Color(0.10f, 0.10f, 0.12f, 1f); haze = new Color(0.12f, 0.12f, 0.14f, 0.42f); return;
+                    glow = GoldArc; shade = new Color(0.12f, 0.11f, 0.10f, 1f); haze = new Color(0.14f, 0.13f, 0.12f, 0.42f); return;
                 case BestiaryFxStyle.Slam:
                     glow = new Color(0.88f, 0.70f, 0.46f, 1f); shade = new Color(0.20f, 0.16f, 0.12f, 1f); haze = new Color(0.46f, 0.38f, 0.29f, 0.5f); return;
                 case BestiaryFxStyle.Wind:

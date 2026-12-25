@@ -193,7 +193,7 @@ namespace BossRush
             f = Family(d, "wh_tally_duck", "Warehouse", BestiarySlot.Common, BestiaryWhen.Any, "scav", 5, "理货鸭", "Tally Duck",
                 1f, 1f, 1.15f, 1f, 1f, 0.95f,
                 "EnemyPreset_Scav_Melee");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Scavenger; f.Ability = "crowbar_gash"; f.Gait = "infantry"; Affix(f, "armor_gnaw");
+            Piece(f, "Helmat", 1136); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Scavenger; f.Ability = "crowbar_gash"; f.Gait = "infantry"; Affix(f, "armor_gnaw");
             f = Family(d, "wh_packing_spider", "Warehouse", BestiarySlot.Common, BestiaryWhen.Any, "lab", 3, "打包机器蛛", "Packing Spider",
                 0.9f, 0.85f, 1f, 1f, 1f, 0.85f,
                 "EnemyPreset_Spider_Rifle");
@@ -303,7 +303,7 @@ namespace BossRush
             f = Family(d, "ta_snowball_duck", "TestArea37", BestiarySlot.Weather, BestiaryWhen.Any, "scav", 4, "雪球鸭", "Snowball Duck",
                 0.9f, 0.85f, 1.1f, 1.1f, 1.1f, 0.9f,
                 "EnemyPreset_Scav_Ice", "EnemyPreset_Scav_Snow");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 27); f.Weather = BestiaryWeather.Wet; f.Ability = "snowball"; f.Gait = "orbit";
+            Piece(f, "Helmat", 1312); Piece(f, "FaceMask", 27); f.Weather = BestiaryWeather.Wet; f.Ability = "snowball"; f.Gait = "orbit";
             f = Family(d, "ta_aurora_duck", "TestArea37", BestiarySlot.Rare, BestiaryWhen.Night, "scav", 1, "极光鸭", "Aurora Duck",
                 1.8f, 0.6f, 1.45f, 1.3f, 1f, 0.85f,
                 "EnemyPreset_Scav_low");
@@ -355,7 +355,7 @@ namespace BossRush
             f = Family(d, "ls_signalman", "LastShift", BestiarySlot.Common, BestiaryWhen.Any, "scav", 4, "信号员", "Signalman",
                 1.3f, 1.15f, 1.05f, 1.25f, 1.05f, 0.95f,
                 "EnemyPreset_Scav");
-            Piece(f, "Helmat", 104); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Skittish; f.Ability = "flag_signal"; f.Gait = "orbit";
+            Piece(f, "Helmat", 1136); Piece(f, "FaceMask", 0); f.Traits = BestiaryTrait.Skittish; f.Ability = "flag_signal"; f.Gait = "orbit";
             f = Family(d, "ls_boxcar_bear", "LastShift", BestiarySlot.Common, BestiaryWhen.Any, "wolf", 2, "车皮熊", "Boxcar Bear",
                 1.2f, 1f, 1f, 0.9f, 1f, 1f,
                 "EnemyPreset_Animal_Bear");
@@ -647,47 +647,47 @@ namespace BossRush
         {
             switch (id)
             {
-                case "gz_scav_duckling": return new BestiaryFaceLook(14, 9, 1, 15, 0xC8AE78, 0x686046, 0xEAB168, 0.22f, 1.10f, 1.45f);
-                case "gz_slingshot_brat": return new BestiaryFaceLook(18, 5, 6, 23, 0x9BB47C, 0x3E4851, 0xB56A3D, -0.09f, 0.84f, 1.18f);
-                case "gz_lantern_duck": return new BestiaryFaceLook(13, 11, 3, 25, 0x666171, 0xE8B35E, 0xC58A56, 0.01f, 1.03f, 1.30f);
-                case "gz_puddle_duck": return new BestiaryFaceLook(15, 12, 5, 21, 0x827D51, 0x494E41, 0xBAA873, -0.12f, 1.12f, 1.27f);
-                case "gz_golden_duck": return new BestiaryFaceLook(9, 10, 1, 24, 0xF2C954, 0xFBF2A0, 0xBD7534, 0.12f, 1.04f, 1.50f);
-                case "gz_duckling_foreman": return new BestiaryFaceLook(16, 13, 4, 26, 0x936D4F, 0xE2C59B, 0x755344, 0.18f, 1.13f, 1.20f);
-                case "wh_tally_duck": return new BestiaryFaceLook(14, 9, 3, 23, 0xB2AD9A, 0x696158, 0x976F4D, -0.06f, 0.91f, 1.20f);
-                case "wh_porter": return new BestiaryFaceLook(8, 13, 2, 25, 0xA67755, 0x51565B, 0xD6A665, 0.19f, 1.20f, 1.15f);
-                case "wh_night_guard": return new BestiaryFaceLook(13, 5, 4, 1, 0x516477, 0xA6BAC1, 0xB68551, 0.06f, 1.45f, 1.21f);
-                case "wh_leaky_sparky": return new BestiaryFaceLook(17, 11, 7, 29, 0x93A6A0, 0xD3B940, 0x615360, -0.04f, 0.99f, 1.46f);
-                case "wh_box_ambusher": return new BestiaryFaceLook(15, 12, 5, 26, 0xBE9D70, 0x71604A, 0x856E50, -0.13f, 1.05f, 1.53f);
-                case "wh_tally_chief": return new BestiaryFaceLook(16, 13, 8, 30, 0x875344, 0xD8C6A3, 0xB78A64, 0.13f, 1.04f, 1.28f);
-                case "fm_beekeeper": return new BestiaryFaceLook(14, 9, 3, 25, 0xE3B552, 0x494339, 0xA37242, 0.09f, 1.04f, 1.20f);
-                case "fm_grain_thief": return new BestiaryFaceLook(18, 12, 5, 23, 0xAE9362, 0x564E46, 0xD4A351, -0.14f, 0.90f, 1.55f);
-                case "fm_night_farmer": return new BestiaryFaceLook(15, 5, 4, 26, 0x686E55, 0xA09878, 0xB28460, 0.13f, 1.05f, 1.28f);
-                case "fm_paddy_duck": return new BestiaryFaceLook(17, 9, 6, 21, 0x77936D, 0xE3CD88, 0xA79466, -0.11f, 1.10f, 1.39f);
-                case "fm_golden_hen": return new BestiaryFaceLook(9, 10, 2, 15, 0xF3D68F, 0xBD603F, 0xDC9749, 0.19f, 1.19f, 1.46f);
-                case "fm_rancher": return new BestiaryFaceLook(16, 13, 4, 1, 0x985F46, 0xC4AE85, 0x8A623D, 0.16f, 1.55f, 1.25f);
-                case "jl_specimen_duck": return new BestiaryFaceLook(8, 11, 7, 24, 0xC6E3CC, 0x88AFA6, 0xBFB0AC, -0.16f, 0.95f, 1.65f);
-                case "jl_containment_captain": return new BestiaryFaceLook(13, 5, 8, 26, 0x778891, 0xDDCBAF, 0x695F69, 0.09f, 1.09f, 1.21f);
-                case "ta_snow_sentry": return new BestiaryFaceLook(8, 13, 8, 23, 0xC6D5D8, 0x617681, 0x667380, -0.05f, 1.06f, 1.15f);
-                case "ta_frostbitten_scav": return new BestiaryFaceLook(18, 9, 5, 26, 0xA2B2BE, 0x716378, 0x7F7180, -0.12f, 0.94f, 1.35f);
-                case "ta_snowball_duck": return new BestiaryFaceLook(14, 10, 1, 15, 0xE1EAE7, 0x82A8B6, 0xDEB17B, 0.24f, 1.10f, 1.53f);
-                case "ta_aurora_duck": return new BestiaryFaceLook(17, 11, 9, 24, 0xA5DCD6, 0x9B81B2, 0x586C87, 0.02f, 1.12f, 1.56f);
-                case "ta_sniper_lead": return new BestiaryFaceLook(16, 12, 4, 1, 0x81909C, 0xC9D0BC, 0x64626C, -0.09f, 1.50f, 1.14f);
-                case "sz_rod_duck": return new BestiaryFaceLook(13, 5, 6, 29, 0x788199, 0xD3AF60, 0x846243, 0.04f, 1.03f, 1.27f);
-                case "sz_eye_duck": return new BestiaryFaceLook(18, 11, 7, 21, 0x647B92, 0xB5D4C8, 0x665779, 0.12f, 1.07f, 1.69f);
-                case "sz_thunderbird_duck": return new BestiaryFaceLook(9, 5, 6, 1, 0x525C85, 0xEBC25A, 0xAEA0C7, 0.18f, 1.65f, 1.39f);
-                case "ls_switchman": return new BestiaryFaceLook(15, 13, 2, 30, 0x986E50, 0xB8A686, 0x70564A, 0.08f, 0.98f, 1.20f);
-                case "ls_signalman": return new BestiaryFaceLook(17, 10, 6, 24, 0xBA825A, 0xF1CB83, 0x815344, -0.06f, 1.05f, 1.42f);
-                case "ls_platform_haunt": return new BestiaryFaceLook(8, 11, 7, 23, 0x687985, 0xB5CCCF, 0x5B6873, -0.14f, 1.15f, 1.58f);
-                case "ls_rain_drifter": return new BestiaryFaceLook(14, 9, 5, 25, 0x848A78, 0x545B55, 0xC0A887, 0.06f, 1.05f, 1.27f);
-                case "ls_escort_runner": return new BestiaryFaceLook(16, 12, 3, 29, 0xB57953, 0x655A4A, 0xD2A35C, -0.07f, 1.06f, 1.31f);
-                case "ls_track_captain": return new BestiaryFaceLook(13, 5, 9, 26, 0x955847, 0xCBC1A2, 0x775E52, 0.15f, 1.12f, 1.18f);
-                case "tg_shell_picker": return new BestiaryFaceLook(14, 10, 1, 21, 0xCBBBA4, 0x6A9893, 0xC49A87, 0.07f, 1.09f, 1.41f);
-                case "tg_corpse_hooker": return new BestiaryFaceLook(15, 12, 8, 1, 0x586D69, 0x9FAE92, 0x92756B, -0.10f, 1.62f, 1.36f);
-                case "tg_lamp_fisher": return new BestiaryFaceLook(13, 9, 2, 25, 0x758276, 0xD8B774, 0xC39860, 0.09f, 1.13f, 1.22f);
-                case "tg_pearl_diver": return new BestiaryFaceLook(17, 11, 9, 21, 0xD6D5C5, 0x84B8BC, 0xA393AF, -0.04f, 1.12f, 1.52f);
-                case "tg_sluice_boss": return new BestiaryFaceLook(16, 13, 4, 30, 0x747E69, 0xC7A779, 0x83694E, 0.18f, 1.16f, 1.25f);
-                case "si_fog_wanderer": return new BestiaryFaceLook(8, 12, 7, 24, 0xABBCC6, 0x857EAD, 0x74748D, -0.12f, 0.98f, 1.42f);
-                case "si_dove_courier": return new BestiaryFaceLook(9, 10, 1, 23, 0xF2EFE1, 0xA5B8C4, 0xCB9D91, 0.04f, 0.87f, 1.52f);
+                case "gz_scav_duckling": return new BestiaryFaceLook(0, 1, 3, 2, 0xDDAE4E, 0x6E5A36, 0xE5812F, 0.18f, 1.00f, 1.30f);
+                case "gz_slingshot_brat": return new BestiaryFaceLook(0, 1, 8, 20, 0xA9AD74, 0x4B5038, 0xD9803A, 0.10f, 0.82f, 1.25f);
+                case "gz_lantern_duck": return new BestiaryFaceLook(0, 7, 3, 2, 0x7C6E4E, 0x3F3727, 0xE08A3C, 0.00f, 0.95f, 1.10f);
+                case "gz_puddle_duck": return new BestiaryFaceLook(0, 1, 5, 28, 0x8A7A4A, 0x4A4A30, 0xD98B3F, -0.04f, 0.95f, 1.15f);
+                case "gz_golden_duck": return new BestiaryFaceLook(3, 3, 4, 22, 0xF2C23E, 0xC98A1E, 0xE0782A, 0.12f, 0.72f, 1.45f);
+                case "gz_duckling_foreman": return new BestiaryFaceLook(0, 1, 2, 28, 0xD9A94F, 0x5A4630, 0xE07F2E, 0.08f, 1.05f, 1.15f);
+                case "wh_tally_duck": return new BestiaryFaceLook(0, 1, 3, 23, 0xC9B896, 0x6B4A33, 0xD98838, -0.04f, 0.80f, 1.10f);
+                case "wh_porter": return new BestiaryFaceLook(0, 7, 2, 28, 0xC79F66, 0x4F4436, 0xDE8433, 0.06f, 1.10f, 1.10f);
+                case "wh_night_guard": return new BestiaryFaceLook(0, 2, 8, 2, 0x565A66, 0x2E3038, 0xE08A3C, 0.02f, 0.95f, 1.50f);
+                case "wh_leaky_sparky": return new BestiaryFaceLook(0, 1, 9, 1, 0xD0A03E, 0x5B4326, 0xD97F35, -0.02f, 1.20f, 1.20f);
+                case "wh_box_ambusher": return new BestiaryFaceLook(0, 3, 3, 2, 0xD3A65E, 0x7A5636, 0xE0812F, -0.06f, 0.85f, 1.45f);
+                case "wh_tally_chief": return new BestiaryFaceLook(0, 1, 2, 27, 0xD2A761, 0x6A4A30, 0xDF8232, 0.06f, 1.15f, 1.12f);
+                case "fm_beekeeper": return new BestiaryFaceLook(0, 9, 3, 2, 0xE2D2AA, 0x8A5A34, 0xA8693A, 0.04f, 0.90f, 1.10f);
+                case "fm_grain_thief": return new BestiaryFaceLook(0, 2, 8, 23, 0xA4523A, 0x4E3126, 0xE3953F, -0.06f, 0.80f, 1.55f);
+                case "fm_night_farmer": return new BestiaryFaceLook(0, 1, 5, 2, 0x7D7A4E, 0x43402A, 0xDD8A3E, 0.05f, 0.98f, 1.15f);
+                case "fm_paddy_duck": return new BestiaryFaceLook(0, 1, 3, 22, 0xDCC592, 0x6B4B33, 0xE08A3C, -0.02f, 0.70f, 1.20f);
+                case "fm_golden_hen": return new BestiaryFaceLook(0, 1, 3, 20, 0xF0DDB0, 0xB5472E, 0xE39A2E, 0.10f, 0.92f, 1.20f);
+                case "fm_rancher": return new BestiaryFaceLook(0, 2, 3, 2, 0xA96B42, 0x5B3A28, 0xE0903A, 0.08f, 1.02f, 1.55f);
+                case "jl_specimen_duck": return new BestiaryFaceLook(0, 7, 5, 2, 0xB4CDB0, 0x5E7A68, 0xC9A86A, -0.05f, 0.90f, 1.15f);
+                case "jl_containment_captain": return new BestiaryFaceLook(0, 7, 8, 2, 0x7D8076, 0x3F4440, 0xD0924E, 0.06f, 1.00f, 1.12f);
+                case "ta_snow_sentry": return new BestiaryFaceLook(0, 9, 8, 2, 0xD8DAD2, 0x7F8A86, 0xE0933F, 0.00f, 0.95f, 1.12f);
+                case "ta_frostbitten_scav": return new BestiaryFaceLook(0, 2, 5, 2, 0x9FB0BA, 0x5B5650, 0xD98A4A, -0.04f, 0.90f, 1.55f);
+                case "ta_snowball_duck": return new BestiaryFaceLook(0, 3, 5, 22, 0xF0EEE4, 0x8A5A3C, 0xEE9A3E, 0.12f, 0.72f, 1.45f);
+                case "ta_aurora_duck": return new BestiaryFaceLook(3, 7, 4, 20, 0xBFE3DA, 0xE0B25A, 0xF0A848, 0.04f, 0.80f, 1.20f);
+                case "ta_sniper_lead": return new BestiaryFaceLook(0, 1, 2, 2, 0xA9A89A, 0x5F6158, 0xD98A45, -0.03f, 1.00f, 1.08f);
+                case "sz_rod_duck": return new BestiaryFaceLook(0, 3, 4, 2, 0xA9713F, 0x4B4238, 0xE79A3A, 0.02f, 0.95f, 1.40f);
+                case "sz_eye_duck": return new BestiaryFaceLook(0, 1, 8, 2, 0x6F6258, 0x8E3B36, 0xE0873A, 0.04f, 1.00f, 1.20f);
+                case "sz_thunderbird_duck": return new BestiaryFaceLook(3, 7, 8, 22, 0xE4CF9A, 0xD9A02E, 0xEE8E2F, 0.08f, 0.72f, 1.20f);
+                case "ls_switchman": return new BestiaryFaceLook(0, 7, 2, 27, 0x96704F, 0x4A3527, 0xE08A3C, 0.04f, 1.12f, 1.12f);
+                case "ls_signalman": return new BestiaryFaceLook(0, 9, 3, 22, 0x8C4F3B, 0x3A2520, 0xEE9234, -0.02f, 0.74f, 1.20f);
+                case "ls_platform_haunt": return new BestiaryFaceLook(0, 2, 5, 23, 0x5D5A5E, 0x3A3538, 0xB58B66, -0.06f, 0.86f, 1.55f);
+                case "ls_rain_drifter": return new BestiaryFaceLook(0, 2, 1, 2, 0xB99A6C, 0x5E4B34, 0xD78B3E, 0.03f, 1.00f, 1.55f);
+                case "ls_escort_runner": return new BestiaryFaceLook(7, 9, 5, 2, 0xB0623F, 0x4F3A2E, 0xE6923A, -0.03f, 0.95f, 1.18f);
+                case "ls_track_captain": return new BestiaryFaceLook(0, 9, 2, 28, 0x8E3F33, 0x3B2A26, 0xE8923A, 0.08f, 1.05f, 1.12f);
+                case "tg_shell_picker": return new BestiaryFaceLook(0, 1, 4, 2, 0xD9CBAE, 0x5E7A6C, 0xE39346, 0.04f, 0.95f, 1.18f);
+                case "tg_corpse_hooker": return new BestiaryFaceLook(0, 2, 3, 23, 0x4E5450, 0x2E3230, 0xC58A4A, -0.05f, 0.86f, 1.50f);
+                case "tg_lamp_fisher": return new BestiaryFaceLook(0, 2, 9, 2, 0x8A8A62, 0xE6DDC6, 0xDE8F43, 0.04f, 1.00f, 1.50f);
+                case "tg_pearl_diver": return new BestiaryFaceLook(0, 7, 4, 2, 0xE9E2CC, 0x7A5B3A, 0xEE9440, 0.00f, 0.95f, 1.20f);
+                case "tg_sluice_boss": return new BestiaryFaceLook(0, 1, 2, 22, 0xB98B58, 0x5A4028, 0xE58B35, 0.08f, 0.80f, 1.12f);
+                case "si_fog_wanderer": return new BestiaryFaceLook(0, 7, 5, 23, 0xCFC8B8, 0x8B8474, 0xD79A55, -0.05f, 0.80f, 1.15f);
+                case "si_dove_courier": return new BestiaryFaceLook(3, 9, 4, 2, 0xF4EFE0, 0xC98F5A, 0xF0A03C, 0.02f, 0.86f, 1.20f);
                 // 丧尸与雷光幽灵只换羽色（照画师说明的立绘），五官沿用官方丧尸 / 幽灵原样。
                 case "jl_escaped_subject": return Feathers(0xA9AC8E);
                 case "jl_spitter": return Feathers(0xB5AE6A);
@@ -716,6 +716,16 @@ namespace BossRush
                 case "fm_herd_wolf": return new BestiaryFurLook(0xD6CCB4, 0xB89C62, 0x7A6A55, 0x3A3229);
                 case "tg_tide_hound": return new BestiaryFurLook(0x8E867A, 0x6A6358, 0x4E4840, 0x26231F);
                 case "sz_storm_hound": return new BestiaryFurLook(0x8C8C8E, 0x5C5D61, 0x3A3B3F, 0x1F2023);
+                // 拟态：箱子里只该看见一团近黑的影子和一双眼睛，各群系略带自己的冷暖。
+                case "gz_mimic": return new BestiaryFurLook(0x4A3F36, 0x38302A, 0x2B2420, 0x171310);
+                case "wh_mimic": return new BestiaryFurLook(0x47413A, 0x37322C, 0x2A2622, 0x161412);
+                case "ls_mimic": return new BestiaryFurLook(0x4B3A38, 0x392C2B, 0x2C2121, 0x181212);
+                case "fm_mimic": return new BestiaryFurLook(0x4A4333, 0x393327, 0x2B261C, 0x17140F);
+                case "tg_mimic": return new BestiaryFurLook(0x38443F, 0x2A3431, 0x1F2826, 0x111716);
+                case "jl_mimic": return new BestiaryFurLook(0x3F4847, 0x303838, 0x242A2A, 0x141818);
+                case "ta_mimic": return new BestiaryFurLook(0x474C55, 0x363A42, 0x2A2D33, 0x171A1E);
+                case "sz_mimic": return new BestiaryFurLook(0x443F50, 0x34303D, 0x27242E, 0x15131A);
+                case "si_mimic": return new BestiaryFurLook(0x54535F, 0x42414B, 0x33323A, 0x1D1C22);
                 default: return null;
             }
         }

@@ -167,6 +167,12 @@ namespace BossRush
             }
         }
 
+        /// <summary>整趟都会反复借模板的地图先占一份租约（离图时 Release 一次）：场上最后一件撤掉时不清模板，下一批不用重新读盘。</summary>
+        internal static void Hold()
+        {
+            references++;
+        }
+
         internal static void Release()
         {
             if (references > 0) references--;

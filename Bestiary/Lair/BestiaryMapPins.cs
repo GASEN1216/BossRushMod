@@ -114,6 +114,15 @@ namespace BossRush
             return pin != null && pin.Root != null;
         }
 
+        /// <summary>借用官方地图窗口时，只放行本次出击仍在管理的图钉。</summary>
+        internal bool OwnsPoint(MonoBehaviour point)
+        {
+            if (disposed || !point) return false;
+            for (int i = 0; i < pins.Count; i++)
+                if (pins[i].Poi == point) return true;
+            return false;
+        }
+
         /// <summary>挂在这个角色身上的图钉编号（没有为 0；只读，不会新建）。</summary>
         internal int IdOn(CharacterMainControl character)
         {
@@ -231,12 +240,14 @@ namespace BossRush
                     Style = style,
                     Follows = target != null,
                 };
+                // Setup 会同步通知已打开的地图，回调查询归属时必须已经能找到这枚图钉。
+                pins.Add(pin);
                 if (!Apply(pin))
                 {
+                    pins.Remove(pin);
                     UnityEngine.Object.Destroy(root);
                     return 0;
                 }
-                pins.Add(pin);
                 return pin.Id;
             }
             catch (Exception e)

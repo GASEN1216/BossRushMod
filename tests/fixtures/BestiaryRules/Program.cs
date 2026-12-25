@@ -152,6 +152,7 @@ internal static partial class Program
         string error;
         Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out catalog, out error), "毛皮换色表解析 " + error);
         var furs = new HashSet<string> { "ta_white_bear", "gz_grass_pup", "fm_herd_wolf", "tg_tide_hound", "sz_storm_hound" };
+        foreach (string biome in new[] { "gz", "wh", "ls", "fm", "tg", "jl", "ta", "sz", "si" }) furs.Add(biome + "_mimic");   // 2026-12-24 箱子里的近黑影子
         var tints = new HashSet<string> { "wh_packing_spider", "jl_sweeper_spider", "sz_storm_spider" };
         var mains = new HashSet<int>();
         foreach (var entry in families)

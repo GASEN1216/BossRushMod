@@ -108,10 +108,13 @@ namespace BossRush
             catch (Exception) { } // 不能提前编译的运行时仍可在真正出招时正常执行。
         }
 
+        /// <summary>第 0 步是方法预编译，后面 31 项一帧一项。</summary>
+        private const int PreparedLayers = 32;
+
         // 活动出击每帧准备一项。位置、半径、播放与随机光效均留到实际触发时。
         internal static void PrepareNextLayer()
         {
-            if (preparedImpactLayers >= 19) return;
+            if (preparedImpactLayers >= PreparedLayers) return;
             try
             {
                 int layer = preparedImpactLayers++ - 1;
@@ -122,7 +125,7 @@ namespace BossRush
                 }
                 switch (layer)
                 {
-                    case 0: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Ring, BossRushFxBlend.Additive, BossRushFxKit.GainBright); break;
+                    case 0: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.BrushRing, BossRushFxBlend.Additive, BossRushFxKit.GainBright); break;
                     case 1: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot); break;
                     case 2: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Wisp, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
                     case 3: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Star, BossRushFxBlend.Additive, BossRushFxKit.GainHot); break;
@@ -152,7 +155,21 @@ namespace BossRush
                     case 17:
                         if (BossRushOfficialAudio.HasPostCustomSfx) firePath = BossRushInkSkin.ResolveSfxFile(BossRushInkSkin.SfxEmberFlare);
                         break;
-
+                    // 各种材质落地时才用到的图：不提前做好，第一次出招那一帧要现画、现读，卡一下看得出来。
+                    case 18: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.GroundFogRing, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
+                    case 19: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.BrushDryStroke, BossRushFxBlend.Additive, BossRushFxKit.GainSoft); break;
+                    case 20: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.ArcSpark, BossRushFxBlend.Additive, BossRushFxKit.GainHot); break;
+                    case 21: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.MistPuff, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
+                    case 22: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.InkSplatter, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
+                    case 23: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Snowflake, BossRushFxBlend.Additive, BossRushFxKit.GainBright); break;
+                    case 24: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Leaf, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
+                    case 25: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Bubble, BossRushFxBlend.Additive, BossRushFxKit.GainSoft); break;
+                    case 26: BossRushFxKit.GetShapeMaterial(BossRushParticleShape.Ripple, BossRushFxBlend.Additive, BossRushFxKit.GainSoft); break;
+                    // 每一个预警都要的刻度符环、底晕和墨底，加上震地、落雷留下的焦土印。
+                    case 27: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.RuneRingTicks, BossRushFxBlend.Additive, BossRushFxKit.GainBright); break;
+                    case 28: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.GroundFogRing, BossRushFxBlend.Additive, BossRushFxKit.GainSoft); break;
+                    case 29: BossRushFxKit.GetSpriteMaterial(BossRushFxKit.GetSoftCircleSprite(), BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
+                    case 30: BestiaryFxAtlas.MaterialOf(BestiaryFxTex.InkBlot, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft); break;
                 }
             }
             catch (Exception e)

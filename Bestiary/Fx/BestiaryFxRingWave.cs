@@ -1,7 +1,7 @@
 // ============================================================================
 // BestiaryFxRingWave.cs - 百兽志特效库：号令环（演完自毁）
 // ============================================================================
-// 2026-12-01 F 包搬库时原样拆出，行为不变。库的总约定（质感口径、位置约定、资源、灯、声音、退场、预算）见同目录 BestiaryAbilityFx.cs 文件头。
+// 2026-12-01 F 包搬库时原样拆出；2026-12-24 圈线从一条等宽细线换成一笔干笔（起笔重、收笔干，起笔方位每次不同），半径与时长不变。库的总约定（质感口径、位置约定、资源、灯、声音、退场、预算）见同目录 BestiaryAbilityFx.cs 文件头。
 // ============================================================================
 
 using System;
@@ -10,7 +10,7 @@ using UnityEngine;
 namespace BossRush
 {
     /// <summary>
-    /// 号令环：一圈贴地细线从中心按 EaseOut 推开到 radius（0.9–1.8 秒，半径越大越久），线越推越细、后半程淡尽；
+    /// 号令环：贴地一笔写成的圈从中心按 EaseOut 推开到 radius（0.9–1.8 秒，半径越大越久），线越推越细、后半程淡尽；
     /// 外面裹一层很淡的宽光带。演完自毁。墨风格是半透明墨线，其余是风格色加色线。
     /// 地面按中心高度画平（不打射线），起伏大的地形上环会有一段埋进地里。
     /// </summary>
@@ -75,9 +75,10 @@ namespace BossRush
 
         private void Build(Vector3 at, float radius, BestiaryFxStyle style)
         {
+            float turn = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             for (int i = 0; i < Segments; i++)
             {
-                float a = i * Mathf.PI * 2f / Segments;
+                float a = turn + i * Mathf.PI * 2f / Segments;
                 cosTable[i] = Mathf.Cos(a);
                 sinTable[i] = Mathf.Sin(a);
             }
@@ -95,7 +96,7 @@ namespace BossRush
             else
             {
                 Color glow = BestiaryAbilityFx.Glow(style);
-                edgeWidth = 0.16f;
+                edgeWidth = 0.2f;
                 haloWidth = 0.9f;
                 edge = ArenaTrialsFx.GroundLine(transform, "Edge", BossRushFxBlend.Additive, BossRushFxKit.GainBright, edgeWidth, 2);
                 halo = ArenaTrialsFx.GroundLine(transform, "Halo", BossRushFxBlend.Additive, BossRushFxKit.GainSoft, haloWidth, 1);
@@ -104,9 +105,20 @@ namespace BossRush
                 edgeAlpha = style == BestiaryFxStyle.Gold || style == BestiaryFxStyle.Flare ? 0.62f : 0.5f;
                 haloAlpha = 0.1f;
             }
+            Brush(style == BestiaryFxStyle.Ink ? BossRushFxBlend.Alpha : BossRushFxBlend.Additive, style == BestiaryFxStyle.Ink ? BossRushFxKit.GainSoft : BossRushFxKit.GainBright);
             if (edge != null) { edge.loop = true; edge.positionCount = Segments; }
             if (halo != null) { halo.loop = true; halo.positionCount = Segments; }
             Place(at, radius);
+        }
+
+        /// <summary>圈线换成干笔：贴图顺着圈走一整圈。笔画只占图面竖向约四分之一，线宽照这个放大。</summary>
+        private void Brush(BossRushFxBlend blend, float gain)
+        {
+            Material brush = BestiaryFxAtlas.MaterialOf(BestiaryFxTex.BrushDryStroke, blend, gain);
+            if (edge == null || brush == null) return;
+            edge.sharedMaterial = brush;
+            edge.numCapVertices = 0;
+            edgeWidth *= 4.1f;
         }
 
         private void Place(Vector3 at, float radius)

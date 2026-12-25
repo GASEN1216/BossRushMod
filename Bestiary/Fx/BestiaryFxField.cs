@@ -1,7 +1,7 @@
 // ============================================================================
 // BestiaryFxField.cs - 百兽志特效库：地面区域（火、毒、电、冰、泥、水、胶带等持续区域）
 // ============================================================================
-// 2026-12-01 F 包搬库时原样拆出，行为不变。库的总约定（质感口径、位置约定、资源、灯、声音、退场、预算）见同目录 BestiaryAbilityFx.cs 文件头。
+// 2026-12-01 F 包搬库时原样拆出；2026-12-24 雾、火舌、电弧、脉冲环换成手绘图，颗数不变。库的总约定（质感口径、位置约定、资源、灯、声音、退场、预算）见同目录 BestiaryAbilityFx.cs 文件头。
 // ============================================================================
 
 using System;
@@ -45,6 +45,7 @@ namespace BossRush
         private float appliedStrength = -1f;
         private float pulse;
         private bool pingLit;
+        private float pingSprite;
         private float age;
         private float seed;
         private bool retired;
@@ -92,8 +93,9 @@ namespace BossRush
             ArenaTrialsFx.SetRadius(edge, radius, edgeSprite);
             ArenaTrialsFx.Spin(edge, UnityEngine.Random.Range(0f, 360f));
             BestiaryAbilityFx.Lift(edge, 0.01f);
-            ping = ArenaTrialsFx.FlatShape(t, "Ping", BossRushParticleShape.Ring, BossRushFxBlend.Additive, BossRushFxKit.GainBright);
-            ArenaTrialsFx.SetRadius(ping, radius * 0.74f, BestiaryAbilityFx.RingRadius);
+            ping = BestiaryFxAtlas.Flat(t, "Ping", BestiaryFxTex.BrushRing, BossRushFxBlend.Additive, BossRushFxKit.GainBright, out pingSprite);
+            ArenaTrialsFx.SetRadius(ping, radius * 0.74f, pingSprite);
+            ArenaTrialsFx.Spin(ping, UnityEngine.Random.Range(0f, 360f));
             BestiaryAbilityFx.Lift(ping, 0.015f);
             BuildEmitters();
             ApplyStrength();
@@ -169,6 +171,7 @@ namespace BossRush
                         new Color(1f, 0.90f, 0.66f, 0.85f), new Color(1f, 0.52f, 0.20f, 0.7f));
                     s.FadeIn = 0.08f; s.Area = r * 0.85f; s.Height = 0.12f; s.Rate = 2.4f * r; s.SizeMin = 0.5f; s.SizeMax = 1f;
                     s.Life = 0.75f; s.Rise = 1.6f; s.Drift = 0.15f; s.GrowTo = 0.3f; s.Stretch = 0.25f;
+                    s.Tex = BestiaryFxTex.MistWisp;
                     Add("Flames", s);
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot,
                         BestiaryAbilityFx.HotCore, BestiaryAbilityFx.A(ArenaTrialsFx.Ember, 0.85f));
@@ -182,6 +185,7 @@ namespace BossRush
                         BestiaryAbilityFx.A(g, 0.1f), BestiaryAbilityFx.A(g, 0.18f));
                     s.FadeIn = 0.3f; s.Area = r * 0.8f; s.Height = 0.14f; s.Rate = 0.8f * r; s.SizeMin = 1f; s.SizeMax = 1.8f; s.Life = 3.2f;
                     s.Rise = 0.04f; s.Drift = 0.15f; s.Flat = true; s.Spin = 20f; s.GrowTo = 1.25f;
+                    BestiaryAbilityFx.Misty(ref s);
                     Add("Mist", s);
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.Snowflake, BossRushFxBlend.Additive, BossRushFxKit.GainBright,
                         new Color(1f, 1f, 1f, 0.9f), BestiaryAbilityFx.A(g, 0.7f));
@@ -200,6 +204,7 @@ namespace BossRush
                         BestiaryAbilityFx.A(ArenaTrialsFx.Miasma, 0.12f), BestiaryAbilityFx.A(ArenaTrialsFx.Miasma, 0.22f));
                     s.FadeIn = 0.3f; s.Area = r * 0.7f; s.Height = 0.4f; s.Rate = 0.5f * r; s.SizeMin = 0.9f; s.SizeMax = 1.5f; s.Life = 2.8f;
                     s.Rise = 0.3f; s.Drift = 0.2f; s.Spin = 20f; s.GrowTo = 1.4f;
+                    BestiaryAbilityFx.Misty(ref s);
                     Add("Miasma", s);
                     break;
                 case BestiaryFxStyle.Tape:
@@ -238,6 +243,7 @@ namespace BossRush
                         new Color(1f, 1f, 1f, 1f), BestiaryAbilityFx.A(g, 0.85f));
                     s.Area = r * 0.9f; s.Thickness = 0.35f; s.Height = 0.3f; s.Rate = 2.2f * r; s.SizeMin = 0.3f; s.SizeMax = 0.55f; s.Life = 0.14f;
                     s.Flat = true; s.GrowTo = 0.8f;
+                    s.Tex = BestiaryFxTex.ArcLong; s.SizeMin = 0.55f; s.SizeMax = 1.05f;
                     Add("Arcs", s);
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot,
                         new Color(1f, 1f, 1f, 1f), BestiaryAbilityFx.A(g, 0.8f));
@@ -269,17 +275,17 @@ namespace BossRush
                     Add("Motes", s);
                     break;
                 case BestiaryFxStyle.Aurora:
-                    // 青、紫两色光点慢慢升起，地上一层极淡的流光
+                    // 月白、苔绿两色光点慢慢升起，地上一层极淡的流光
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainBright,
                         new Color(0.9f, 1f, 0.96f, 0.85f), BestiaryAbilityFx.A(g, 0.6f));
                     s.Area = r * 0.85f; s.Height = 0.15f; s.Rate = 0.6f * r; s.SizeMin = 0.05f; s.SizeMax = 0.09f; s.Life = 2.2f;
                     s.Rise = 0.5f; s.Drift = 0.1f; s.GrowTo = 0.4f;
                     Add("Jade", s);
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainBright,
-                        new Color(0.94f, 0.9f, 1f, 0.85f), BestiaryAbilityFx.A(BestiaryAbilityFx.AuroraLilac, 0.55f));
+                        new Color(0.95f, 1f, 0.9f, 0.85f), BestiaryAbilityFx.A(BestiaryAbilityFx.AuroraMoss, 0.6f));
                     s.Area = r * 0.85f; s.Height = 0.15f; s.Rate = 0.3f * r; s.SizeMin = 0.05f; s.SizeMax = 0.09f; s.Life = 2.4f;
                     s.Rise = 0.45f; s.Drift = 0.1f; s.GrowTo = 0.4f;
-                    Add("Lilac", s);
+                    Add("Moss", s);
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.Wisp, BossRushFxBlend.Additive, BossRushFxKit.GainSoft,
                         BestiaryAbilityFx.A(g, 0.04f), BestiaryAbilityFx.A(g, 0.08f));
                     s.FadeIn = 0.35f; s.Area = r * 0.7f; s.Height = 0.12f; s.Rate = 0.3f * r; s.SizeMin = 1.2f; s.SizeMax = 1.8f; s.Life = 3f;
@@ -292,6 +298,7 @@ namespace BossRush
                         BestiaryAbilityFx.A(g, 0.08f), BestiaryAbilityFx.A(g, 0.22f));
                     s.FadeIn = 0.25f; s.Area = r * 0.95f; s.Thickness = 0.1f; s.Height = 0.2f; s.Rate = 2.4f * r; s.SizeMin = 0.4f; s.SizeMax = 0.8f;
                     s.Life = 1.4f; s.Flat = true; s.Orbit = 2.6f; s.Pull = -r / 1.4f * 0.7f; s.Spin = 40f; s.GrowTo = 0.6f;
+                    s.Tex = BestiaryFxTex.MistWisp;
                     Add("Streaks", s);
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.Leaf, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft,
                         BestiaryAbilityFx.A(BestiaryAbilityFx.Autumn, 0.85f), BestiaryAbilityFx.A(BestiaryAbilityFx.Autumn, 0.85f));
@@ -305,6 +312,7 @@ namespace BossRush
                         new Color(0.40f, 0.12f, 0.08f, 0.2f), new Color(0.36f, 0.10f, 0.07f, 0.32f));
                     s.FadeIn = 0.2f; s.Area = 0.3f; s.Height = 0.4f; s.Rate = 3f; s.SizeMin = 0.6f; s.SizeMax = 1.1f; s.Life = 2.4f;
                     s.Rise = 0.7f; s.Drift = 0.25f; s.Spin = 20f; s.GrowTo = 2.2f;
+                    BestiaryAbilityFx.Misty(ref s);
                     Add("Smoke", s);
                     s = BestiaryAbilityFx.Spec(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainHot,
                         new Color(1f, 0.95f, 0.88f, 1f), BestiaryAbilityFx.A(g, 0.9f));
@@ -333,6 +341,7 @@ namespace BossRush
                         BestiaryAbilityFx.A(ArenaTrialsFx.InkDark, 0.15f), BestiaryAbilityFx.A(ArenaTrialsFx.InkDark, 0.32f));
                     s.FadeIn = 0.3f; s.Area = r * 0.8f; s.Height = 0.12f; s.Rate = 0.7f * r; s.SizeMin = 0.9f; s.SizeMax = 1.5f; s.Life = 2.6f;
                     s.Rise = 0.04f; s.Drift = 0.2f; s.Flat = true; s.Spin = 25f; s.GrowTo = 1.35f;
+                    BestiaryAbilityFx.Misty(ref s);
                     Add("Ink", s);
                     break;
                 default:
@@ -343,6 +352,7 @@ namespace BossRush
                             BestiaryAbilityFx.A(dust, 0.1f), BestiaryAbilityFx.A(dust, 0.24f));
                         s.FadeIn = 0.3f; s.Area = r * 0.8f; s.Height = 0.12f; s.Rate = 0.55f * r; s.SizeMin = 0.8f; s.SizeMax = 1.4f; s.Life = 2.6f;
                         s.Rise = 0.05f; s.Drift = 0.25f; s.Flat = true; s.Spin = 25f; s.GrowTo = 1.4f;
+                        BestiaryAbilityFx.Misty(ref s);
                         Add("Dust", s);
                         break;
                     }
@@ -463,13 +473,13 @@ namespace BossRush
                 ArenaTrialsFx.Tint(wash, washColor, washAlpha * vis * boost);
                 ArenaTrialsFx.Tint(glow, glowColor, glowAlpha * vis * k * boost);
                 Color ec = style == BestiaryFxStyle.Aurora
-                    ? Color.Lerp(edgeColor, BestiaryAbilityFx.AuroraLilac, 0.5f + 0.5f * Mathf.Sin(age * 0.7f + seed))
+                    ? Color.Lerp(edgeColor, BestiaryAbilityFx.AuroraMoss, 0.5f + 0.5f * Mathf.Sin(age * 0.7f + seed))
                     : edgeColor;
                 ArenaTrialsFx.Tint(edge, ec, edgeAlpha * vis * k * breathe);
                 if (edgeSpin != 0f) ArenaTrialsFx.Spin(edge, edgeSpin * dt);
                 if (pulse > 0f)
                 {
-                    ArenaTrialsFx.SetRadius(ping, radius * (0.74f + 0.26f * BossRushUI.EaseOut(1f - pulse)), BestiaryAbilityFx.RingRadius);
+                    ArenaTrialsFx.SetRadius(ping, radius * (0.74f + 0.26f * BossRushUI.EaseOut(1f - pulse)), pingSprite);
                     ArenaTrialsFx.Tint(ping, pingColor, 0.42f * pulse * appear);
                     pingLit = true;
                 }

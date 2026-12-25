@@ -48,7 +48,8 @@ namespace BossRush
 
         // ---------------- 捏脸 ----------------
 
-        private static void ApplyFace(CharacterModel model, BestiaryFaceLook look)
+        /// <summary>只改这一只的捏脸，读回不一致就还原并抛错（望月川的具名头目也用这一条）。</summary>
+        internal static void ApplyFace(CharacterModel model, BestiaryFaceLook look)
         {
             CustomFaceInstance instance = model.CustomFace;
             if (instance == null) throw new InvalidOperationException("CustomFace missing");
@@ -63,7 +64,11 @@ namespace BossRush
             if (look.Accent >= 0) face.hairInfo.color = Rgb(look.Accent);
             if (look.Eye >= 0) face.eyeID = look.Eye;
             if (!BestiaryFaceLook.Keep(look.EyeScale)) face.eyeInfo.scale = look.EyeScale;
-            if (look.Brow >= 0) face.eyebrowID = look.Brow;
+            if (look.Brow >= 0)
+            {
+                face.eyebrowID = look.Brow;
+                face.eyebrowInfo.scale = EnemyOutfitKit.BrowScale(look.Brow);
+            }
             if (look.Accent >= 0) face.eyebrowInfo.color = Rgb(look.Accent);
             if (look.Bill >= 0) face.mouthID = look.Bill;
             if (look.Beak >= 0) face.mouthInfo.color = Rgb(look.Beak);

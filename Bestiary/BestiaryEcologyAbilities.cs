@@ -449,7 +449,7 @@ namespace BossRush
             c.End = now + flight;
             c.From = from;
             c.To = new Vector3(lx, tp.y, lz);
-            c.Lob = BestiaryFxLob.Create(c.From, a.Style, throwsStone ? body : null);
+            c.Lob = BestiaryFxLob.Create(c.From, a.Style, throwsStone ? body : null, a.Id);
             if (throwsStone && c.Lob == null) { CancelCast(c); return false; }
             c.Telegraph = BestiaryFxTelegraph.Create(c.To, a.Radius, a.Style);
             if (body != null) body.Strike(now);   // 大型怪抛物：出手那一下整个身子甩出去

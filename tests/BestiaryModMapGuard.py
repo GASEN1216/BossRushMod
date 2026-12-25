@@ -55,7 +55,7 @@ SLOT_SITES = [
 CHARACTER_SITES = [
     ("Moonwatch/MoonwatchRoster.cs", "keep = p.Issued = true; BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor);"),
     ("Tidegate/TidegateEnemies.cs", "retained = true; SpawnedCount++; BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);"),
-    ("LastShiftYard/LastShiftEnemies.cs", "retained = true; if (g.Squad != null) garrisonSpawned++; else if (TrainEscort(g)) trainSpawned++; else spawned++; "
+    ("LastShiftYard/LastShiftEnemies.cs", "retained = true; if (g.Squad != null) { if (!AtCheckpoint(g)) garrisonSpawned++; } else if (TrainEscort(g)) trainSpawned++; else spawned++; "
                                           "BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);"),
     ("SkyIsland/SkyIslandEncounters.cs", "encounter.SpawnFailures = 0; retained = true; BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);"),
     ("SkyIsland/SkyIslandPatrols.cs", "cell.Failures = 0; retained = true; BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);"),

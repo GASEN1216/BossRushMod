@@ -51,7 +51,7 @@ internal static partial class Program
         }
         // 第二步（2026-12-02）：新挂的来自群系装备、收集品、官方物品，极光鸭、雷鸟鸭、暴风猎犬挂特效库的招牌特效；
         // 同日 Tripo 第五批 33 件：官方没有 3D 模型的物品（灯、电线、对讲机等）换成新做的，七个群系的拟态外壳，对照立绘补做 9 件。
-        Check(owners == 63 && pieces == 91 && tripo.Count == 63, "63 个家族挂 91 件，Tripo 模型第四批 30 个 + 第五批 33 个 " + owners + "/" + pieces + "/" + tripo.Count);
+        Check(owners == 63 && pieces == 92 && tripo.Count == 63, "63 个家族挂 92 件，Tripo 模型第四批 30 个 + 第五批 33 个 " + owners + "/" + pieces + "/" + tripo.Count);
         foreach (string biome in new[] { "gz", "wh", "ls", "fm", "tg", "jl", "ta", "sz", "si" })
         {
             BestiaryFamily mimic = catalog.Family(biome + "_mimic");
@@ -76,14 +76,25 @@ internal static partial class Program
             && catalog.Family("tg_pearl_diver").Outfit.Exists(o => o.Slot == "FaceMask" && o.TypeId == 0),
             "泥塘鸭摘官方帽戴荷叶帽、采珠鸭摘官方面罩戴潮闸头盔（装饰件不留在槽里被藏着掉落）");
         Check(catalog.Family("fm_beekeeper").Outfit.TrueForAll(o => o.TypeId == 0), "养蜂鸭摘掉牛仔帽和防毒面具，换纱网帽");
-        // 2026-12-02 官方装备位一批：背包走官方槽 Backpack；鸭舌帽 1136 是陈列品（Special / ShowCase），不给普通家族。
+        // 2026-12-02 官方装备位一批：背包走官方槽 Backpack。2026-12-24 鸭舌帽 1136（陈列品，Special / ShowCase）给理货鸭和信号鸭戴：
+        // EnemyOutfitKit.DisplayOnly 给它挂尸体箱销毁标签（守卫 BestiaryEquipmentShowcaseGuard 钉），只借来戴、不成为掉落来路。
         Check(catalog.Family("gz_scav_duckling").Outfit.Exists(o => o.Slot == "Backpack" && o.TypeId == 37)
             && catalog.Family("si_fog_wanderer").Outfit.Exists(o => o.Slot == "Backpack" && o.TypeId == 38)
             && catalog.Family("si_dove_courier").Outfit.Exists(o => o.Slot == "Backpack" && o.TypeId == 36), "三家背上官方背包");
         Check(catalog.Family("gz_slingshot_brat").Outfit.Exists(o => o.Slot == "Helmat" && o.TypeId == 1635)
             && catalog.Family("fm_paddy_duck").Outfit.Exists(o => o.Slot == "Helmat" && o.TypeId == 1636)
             && catalog.Family("ls_switchman").Outfit.Exists(o => o.Slot == "Helmat" && o.TypeId == 1312)
-            && !catalog.Families.Exists(f => f.Outfit.Exists(o => o.TypeId == 1136)), "头巾、草帽、毛帽换掉牛仔帽，鸭舌帽不进普通家族");
+            && catalog.Families.FindAll(f => f.Outfit.Exists(o => o.TypeId == 1136)).ConvertAll(f => f.Id + ":" + f.Outfit.Find(o => o.TypeId == 1136).Slot)
+                .TrueForAll(k => k == "wh_tally_duck:Helmat" || k == "ls_signalman:Helmat")
+            && catalog.Families.FindAll(f => f.Outfit.Exists(o => o.TypeId == 1136)).Count == 2, "头巾、草帽、毛帽换掉牛仔帽，鸭舌帽只给理货鸭和信号鸭");
+        Check(!catalog.Families.Exists(f => f.Outfit.Exists(o => o.TypeId == 1251 || o.TypeId == 1367 || o.TypeId == 1368)), "别的陈列件不进家族装备表");
+        // 2026-12-24 招牌件按头身实测重新套合身：套躯干的衣服顶替官方护甲外观，拟态的箱子把整只狼罩住。
+        foreach (string id in new[] { "wh_box_ambusher", "fm_rancher", "ta_frostbitten_scav", "ta_snowball_duck", "ls_rain_drifter", "ta_frozen_corpse", "tg_drowned" })
+            Check(catalog.Family(id).Props.Exists(p => p.IsClothing), "套在躯干外的衣服顶替官方护甲外观 " + id);
+        foreach (string biome in new[] { "gz", "wh", "ls", "fm", "tg", "jl", "ta", "sz", "si" })
+            Check(catalog.Family(biome + "_mimic").Props.TrueForAll(p => p.IsClothing && p.Size * p.FitZ >= 1.2f), "拟态的箱子罩得住整只狼 " + biome);
+        Check(!catalog.Families.Exists(f => f.Props.Exists(p => p.IsClothing && f.Props.Exists(q => q.Source == BestiaryPropSource.Gear && q.At == BestiaryPropSocket.Chest))),
+            "同一家族不同时穿衣服件和群系护甲");
         BestiaryCatalogData legacy;
         Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error)
             && BestiaryCatalog.Describe(legacy) == BestiaryCatalog.Describe(catalog), "旧版表按家族恢复招牌件");
@@ -106,6 +117,10 @@ internal static partial class Program
             "[{\"src\": \"fx\", \"model\": \"rain_cloud\", \"at\": \"head\", \"size\": 1}]",
             "[{\"src\": \"fx\", \"model\": \"thunder_cloud\", \"at\": \"head\", \"rot\": [0, 90, 0], \"size\": 1}]",
             "[{\"src\": \"fx\", \"model\": \"thunder_cloud\", \"at\": \"head\", \"size\": 0.1}]",
+            "[{\"model\": \"x\", \"at\": \"chest\", \"size\": 0.5, \"fit\": [1, 1]}]",
+            "[{\"model\": \"x\", \"at\": \"chest\", \"size\": 0.5, \"fit\": [1, 0.1, 1]}]",
+            "[{\"model\": \"x\", \"at\": \"chest\", \"size\": 0.5, \"fit\": [1, 1, 3.5]}]",
+            "[{\"src\": \"gear\", \"model\": \"500284\", \"at\": \"chest\", \"size\": 1, \"fit\": [1, 1, 1.2]}]",
         };
         foreach (string text in bad)
         {

@@ -8,6 +8,9 @@
 //               挂头插槽、背插槽的 tripo 件是换帽 / 换背包（报纸帽、安全帽、大帆布包），同 gear 一样停用同插槽官方模型。
 //   body        Assets/Bestiary/Bodies/<model>/part_00.brcm（百兽志小动物身体，如云雀），同上借模板。
 //   collectible Assets/Collectibles/Models/<model>.brcm（收集品陈列模型），同上借模板（BestiaryBodyAssets.AcquireFile）。
+//   moonwatch   Assets/Moonwatch/Models/<model>.brcm（望月川道具模型），同上；只给地图守备用，不进家族数据表。
+//   wear        官方帽、甲、眼镜、耳机只借外形（望月川的具名头目）：复制官方 ItemGraphic 的网格挂在插槽原点，槽里原来那件的模型停用，
+//               护甲数值与掉落不变；同样只给地图守备用。离线核过：官方穿戴件都是「空根 + 第 0 个子物体带网格」，只有三级盔 43 多一层空壳。
 //   item        官方物品：BestiaryPropLook.OfficialModel 白名单写死用展示模型还是手持模型、网格是模型根下第几个子物体（离线读出）。
 //   gear        百兽志群系装备的头 / 甲模型（bestiary_gear 包，EquipmentFactory 已载入的 Bestiary<键>_Helmet / _Armor_Model），
 //               离线读包核过：18 件都是「空根 + 第 0 个子物体带网格」（佩戴校准写在这个子物体上）。
@@ -19,6 +22,7 @@
 //   body / collectible / item 的原点和尺寸各不相同，按网格包围盒摆成「底面中心在原点、最长边 = size」（Normalize）；
 //   tripo 离线已摆好，size 直接当缩放；gear 照官方 ChangeEquipmentModel 放在插槽原点不转，size 只当缩放倍数，
 //   挂好后把该装备槽物品绑定的官方代理停用（HideOfficial），官方件仍在装备槽里，护甲数值与尸体箱照旧。
+//   定好大小后再乘一次逐轴拉伸 fit（要套住身体的件，见 BestiaryCatalogProps 文件头）。
 // 容器挂 CharacterSubVisuals、SetCharacter，渲染器进官方受击闪白与迷雾隐藏（同 DangerousPrototypeVisuals）。
 // 只挂模型、不进装备槽：不改掉落、数值和 AI。插槽用官方 CharacterModel 的属性取（不按名字查找）；底模没有那个插槽就跳过这一件。
 // 失败（模型缺、读不出、没载入、插槽缺、官方模型层级变了）：这一件不挂，记一次警告，角色照常（招牌件是外观，不拦刷怪）。
@@ -59,6 +63,69 @@ namespace BossRush
             return attached;
         }
 
+        /// <summary>地图守备的写死清单用：一件的来源、模型、插槽、最长边、局部位置与旋转。</summary>
+        internal static BestiaryPropLook Worn(BestiaryPropSource source, string model, BestiaryPropSocket at, float size, Vector3 position, Vector3 rotation)
+        {
+            return new BestiaryPropLook
+            {
+                Source = source, Model = model, At = at, Size = size,
+                PosX = position.x, PosY = position.y, PosZ = position.z, RotX = rotation.x, RotY = rotation.y, RotZ = rotation.z,
+            };
+        }
+
+        /// <summary>
+        /// 不属于百兽志家族的角色按清单挂件（末班编组站、潮闸镇的守备）：来源、插槽、租约与失败口径同上，返回挂上了几件。
+        /// <paramref name="tag"/> 只进日志键：同一件只警告一次。整趟都要用模型的地图先调 <see cref="BestiaryBodyAssets.Hold"/>，免得反复读盘。
+        /// </summary>
+        internal static int AttachAll(CharacterMainControl character, string tag, BestiaryPropLook[] looks)
+        {
+            if (character == null || looks == null) return 0;
+            int attached = 0;
+            foreach (BestiaryPropLook look in looks)
+            {
+                try
+                {
+                    AttachOne(character, look);
+                    // 背上驮着东西的不再露出官方背包（只关模型，物品仍在槽里、照常掉落）。
+                    if (look.At == BestiaryPropSocket.Back && look.Source != BestiaryPropSource.Tripo) HideOfficial(character, look.At);
+                    attached++;
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.CriticalLog("enemy-prop-" + tag + "-" + look.Model,
+                        BestiaryData.LogPrefix + "随身件未挂上 " + tag + " " + BestiaryPropLook.SourceName(look.Source) + ":" + look.Model + "：" + e.Message);
+                }
+            }
+            if (attached > 0 && character.characterModel != null) character.characterModel.SyncHiddenToMainCharacter();
+            return attached;
+        }
+
+        /// <summary>提前把这几件的模型读进来（进图读条时调，配合 <see cref="BestiaryBodyAssets.Hold"/>）；读不出的留到真挂时再记警告。</summary>
+        internal static void Preload(BestiaryPropLook[] looks)
+        {
+            if (looks == null) return;
+            foreach (BestiaryPropLook look in looks)
+            {
+                try
+                {
+                    string file = FileOf(look);
+                    if (file != null) BestiaryBodyAssets.AcquireFile(file);
+                    else if (look.Source == BestiaryPropSource.Tripo) BestiaryBodyAssets.Acquire(ModelPrefix + look.Model, BestiaryBodyKind.Bounce);
+                    else continue;
+                    BestiaryBodyAssets.Release();
+                }
+                catch (Exception e) { ModBehaviour.DevLog(BestiaryData.LogPrefix + "随身件预读失败 " + look.Model + "：" + e.Message); }
+            }
+        }
+
+        /// <summary>整个模型就是一个 .brcm 文件的来源（收集品陈列模型、望月川道具模型）的相对路径；别的来源返回 null。</summary>
+        private static string FileOf(BestiaryPropLook look)
+        {
+            if (look.Source == BestiaryPropSource.Collectible) return CollectibleShowcaseModels.ModelFolder + look.Model + ".brcm";
+            if (look.Source == BestiaryPropSource.Moonwatch) return MoonwatchModels.Folder + look.Model + ".brcm";
+            return null;
+        }
+
         internal static Transform Socket(CharacterModel model, BestiaryPropSocket at)
         {
             if (model == null) return null;
@@ -81,13 +148,17 @@ namespace BossRush
                     AttachLeased(character, socket, look, BestiaryBodyAssets.Acquire(look.Model, BestiaryBodyKind.Bounce), true);
                     return;
                 case BestiaryPropSource.Collectible:
-                    AttachLeased(character, socket, look, BestiaryBodyAssets.AcquireFile(CollectibleShowcaseModels.ModelFolder + look.Model + ".brcm"), true);
+                case BestiaryPropSource.Moonwatch:
+                    AttachLeased(character, socket, look, BestiaryBodyAssets.AcquireFile(FileOf(look)), true);
                     return;
                 case BestiaryPropSource.Item:
                     AttachOfficial(character, socket, look);
                     return;
                 case BestiaryPropSource.Gear:
                     AttachGear(character, socket, look);
+                    return;
+                case BestiaryPropSource.Wear:
+                    AttachWear(character, socket, look);
                     return;
                 case BestiaryPropSource.Fx:
                     AttachFx(character, socket, look);
@@ -189,6 +260,33 @@ namespace BossRush
             HideOfficial(character, look.At);
         }
 
+        /// <summary>官方穿戴件只借外形：照官方 ChangeEquipmentModel 挂在插槽原点（pos 只用来微调眼镜这类对不上脸的件）。</summary>
+        private static void AttachWear(CharacterMainControl character, Transform socket, BestiaryPropLook look)
+        {
+            const int nestedHelmet = 43;
+            int typeId = look.TypeId;
+            Item prefab = ItemAssetsCollection.GetPrefab(typeId);
+            if (prefab == null || prefab.DisplayNameRaw != EnemyOutfitKit.OfficialKey(typeId) || prefab.ItemGraphic == null)
+                throw new InvalidOperationException("official wear unavailable " + typeId);
+            Transform source = prefab.ItemGraphic.transform;
+            bool nested = typeId == nestedHelmet;
+            if (nested) source = source.GetChild(0);
+            GameObject holder = BuildCopy(socket, look, source, nested ? new[] { 0, 1 } : new[] { GearMeshChild });
+            try
+            {
+                if (nested) holder.transform.GetChild(0).localPosition = source.localPosition;
+                holder.transform.localScale = Vector3.one * look.Size;
+                Pose(holder.transform, look);
+                Bind(holder, character);
+            }
+            catch
+            {
+                UnityEngine.Object.Destroy(holder);
+                throw;
+            }
+            HideOfficial(character, look.At);
+        }
+
         /// <summary>招牌特效：特效库建不出来（材质不可用）就抛错，这一件不挂。</summary>
         private static void AttachFx(CharacterMainControl character, Transform socket, BestiaryPropLook look)
         {
@@ -242,6 +340,7 @@ namespace BossRush
         {
             t.localPosition = new Vector3(look.PosX, look.PosY, look.PosZ);
             t.localRotation = Quaternion.Euler(look.RotX, look.RotY, look.RotZ);
+            t.localScale = Vector3.Scale(t.localScale, new Vector3(look.FitX, look.FitY, look.FitZ));
         }
 
         /// <summary>按部件登记已建好的网格；SetCharacter 把它们接进官方受击闪白，并按当前显隐设图层。</summary>
@@ -259,12 +358,15 @@ namespace BossRush
             visuals.SetCharacter(character);
         }
 
-        /// <summary>这一件顶替同插槽的官方帽 / 甲 / 背包外观：群系装备；挂头、背插槽的 Tripo 件（腰间、胸前的小件挂胸插槽，不顶替护甲）。</summary>
+        /// <summary>
+        /// 这一件顶替同插槽的官方帽 / 甲 / 背包外观：群系装备；挂头、背插槽的 Tripo 件；套在躯干外的衣服（IsClothing）。
+        /// 腰间、胸前的小件也挂胸插槽，不顶替护甲。
+        /// </summary>
         internal static bool ReplacesOfficial(BestiaryPropLook look)
         {
             if (look == null) return false;
             if (look.Source == BestiaryPropSource.Gear) return true;
-            return look.Source == BestiaryPropSource.Tripo && (look.At == BestiaryPropSocket.Head || look.At == BestiaryPropSocket.Back);
+            return look.IsClothing || look.Source == BestiaryPropSource.Tripo && (look.At == BestiaryPropSocket.Head || look.At == BestiaryPropSocket.Back);
         }
 
         // 帽子和耳机可能共用同一个 Transform。只操作官方绑定在目标物品实例上的装备代理。
@@ -282,7 +384,8 @@ namespace BossRush
                 && agent.transform.parent == Socket(character.characterModel, at) ? agent : null;
         }
 
-        private static void HideOfficial(CharacterMainControl character, BestiaryPropSocket at)
+        /// <summary>停用这个插槽上官方装备的模型；物品仍在槽里，数值与掉落不变。槽空着就什么也不做。</summary>
+        internal static void HideOfficial(CharacterMainControl character, BestiaryPropSocket at)
         {
             ItemAgent agent = OfficialAgent(character, at);
             if (agent != null) agent.gameObject.SetActive(false);

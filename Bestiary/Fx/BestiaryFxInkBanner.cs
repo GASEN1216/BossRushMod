@@ -76,7 +76,7 @@ namespace BossRush
                 BestiaryFxInkBanner fx = root.gameObject.AddComponent<BestiaryFxInkBanner>();
                 fx.canvas = root;
                 fx.panel = rect;
-                BossRushInkSkin.PlayInkReveal(rect);
+                BossRushInkSkin.PlayInkReveal(rect, onScene: true);
                 fx.inkGroup = rect.GetComponent<CanvasGroup>();
                 current = fx;
                 ShownCount++;

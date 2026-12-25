@@ -759,13 +759,17 @@ namespace BossRush
                 float dx, dz;
                 BestiaryRules.FollowerOffset(Seed, attempts, k, out dx, out dz);
                 Vector3 resolved;
-                if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(leaderAt.x + dx, leaderAt.y, leaderAt.z + dz), leaderAt, 1.5f, 0f, out resolved)
-                    || !FieldAdventureRoute.IsWalkable(leaderAt, resolved))
+                if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(leaderAt.x + dx, leaderAt.y, leaderAt.z + dz), leaderAt, 1.5f, 0f, out resolved))
                 {
                     unreachable++;
                     continue;
                 }
                 if ((resolved - playerAt).sqrMagnitude < min) continue;
+                if (!FieldAdventureRoute.IsWalkable(leaderAt, resolved))
+                {
+                    unreachable++;
+                    continue;
+                }
                 position = resolved;
                 return true;
             }
@@ -963,7 +967,7 @@ namespace BossRush
                 clone.dropBoxOnDead = false;
                 BestiaryActors.Tune(clone, family, storm);
                 if (boss) lairs.TuneBoss(clone);
-                StormSurgeVariants.TuneClone(clone, family, storm, Biome.Tier);
+                float stormStrength = StormSurgeVariants.TuneClone(clone, family, storm, Biome.Tier);
                 TuneMechanics(clone, family, brood);
                 // 3. 官方创建：传点的子场景，角色归到那个子场景下。
                 created = await clone.CreateCharacterAsync(position, facing, scene, null, false);
@@ -978,7 +982,7 @@ namespace BossRush
                 // 5–6. 定阵营与 §4.5 安全网、换装、体型、身份标记（BestiaryActors.Adopt）。
                 BestiaryMember member = BestiaryActors.Adopt(created, family);
                 if (member == null) return;
-                StormSurgeVariants.OnCreated(created, member, family, source, clone, storm, Seed, spawned);
+                StormSurgeVariants.OnCreated(created, member, family, source, clone, storm, Seed, spawned, stormStrength);
                 // 巢穴主：停官方 AI、装自制身体；缺资源硬失败，这只不刷（finally 里销毁）。
                 if (boss && !lairs.OnBossCreated(member, created.transform.position)) return;
                 if (!boss && !OnEventCreated(member, family, brood)) return;

@@ -7,7 +7,7 @@ internal static partial class Program
     private static void SetTests()
     {
         SetTypeIdSetsMatchLegacy();
-        SetDragonMatchesLegacy();
+        SetDragonPairs();
         SetBestiaryPairs();
         SetStatTable();
     }
@@ -27,39 +27,28 @@ internal static partial class Program
             }
         Eq(2, matches, "穷举里恰好两组成套（探针没失明）");
         Check(!GearSetRegistry.IsWorn("unknown", 500053, 500054), "不认识的套装 id 不成套");
-        Check(!GearSetRegistry.IsWorn(GearSetRegistry.Dragon, 500053, 500054), "龙套不按 TypeID 认");
     }
 
-    /// <summary>龙套、龙王套：名字片段的穷举（null、空、单片段、两片段同串、只在 DisplayName 里、英文名），头甲各自与旧 if / else-if 相同。</summary>
-    private static void SetDragonMatchesLegacy()
+    /// <summary>
+    /// 龙裔（赤龙首 + 焰鳞甲）、龙皇（龙皇之冕 + 龙皇鳞铠）：和相邻编号、别的套装穷举头甲组合，只有自己那一对成套；
+    /// 两套混穿、头甲穿反都不成套。编号写死在这里，不取生产常量。判据的入参只有编号，所以显示名和语言碰不到结果。
+    /// </summary>
+    private static void SetDragonPairs()
     {
-        string[] names =
-        {
-            null, "", "龙头", "龙甲", "龙王之冕", "龙王鳞铠", "龙王之冕·龙头", "龙头龙王之冕", "龙甲与龙王鳞铠", "赤龙头盔", "龙王", "龙", "Dragon Helm",
-            "BossRush_DragonHelm", "龍頭", "龙王鳞", "冕",
-        };
-        int helmHits = 0, kingHelmHits = 0, armorHits = 0, kingArmorHits = 0;
-        foreach (string raw in names)
-            foreach (string display in names)
+        const int helm = 500003, armor = 500004, crown = 500011, mail = 500012;
+        int[] ids = { 0, -1, 500002, helm, armor, 500005, 500010, crown, mail, 500013, 500053, 500054, 500055, 500056, BestiaryItemIds.First };
+        int dragon = 0, king = 0;
+        foreach (int h in ids)
+            foreach (int a in ids)
             {
-                int legacyHelm = LegacySets.Helm(raw, display), legacyArmor = LegacySets.Armor(raw, display);
-                Eq(legacyHelm, GearSetRegistry.DragonHelmKind(raw, display), "龙头判式 [" + raw + "|" + display + "]");
-                Eq(legacyArmor, GearSetRegistry.DragonArmorKind(raw, display), "龙甲判式 [" + raw + "|" + display + "]");
-                if (legacyHelm == 1) helmHits++;
-                if (legacyHelm == 2) kingHelmHits++;
-                if (legacyArmor == 1) armorHits++;
-                if (legacyArmor == 2) kingArmorHits++;
+                bool wornDragon = GearSetRegistry.IsWorn(GearSetRegistry.Dragon, h, a), wornKing = GearSetRegistry.IsWorn(GearSetRegistry.DragonKing, h, a);
+                Eq(h == helm && a == armor, wornDragon, "龙裔套 " + h + "/" + a);
+                Eq(h == crown && a == mail, wornKing, "龙皇套 " + h + "/" + a);
+                if (wornDragon) dragon++;
+                if (wornKing) king++;
             }
-        Check(helmHits > 0 && kingHelmHits > 0 && armorHits > 0 && kingArmorHits > 0, "四种结果都穷举到了");
-        // 成套式：新代码沿用旧的 hasFull*Set 两行，这里把头甲种类的 9 种组合与旧式比一遍。
-        for (int helm = 0; helm < 3; helm++)
-            for (int armor = 0; armor < 3; armor++)
-            {
-                bool active, king;
-                LegacySets.Dragon(helm, armor, out active, out king);
-                Eq(helm == armor && helm != 0, active, "龙套成套 " + helm + "/" + armor);
-                Eq(helm == 2 && armor == 2, king, "龙王套 " + helm + "/" + armor);
-            }
+        Eq(1, dragon, "龙裔套恰好一对成套（探针没失明）");
+        Eq(1, king, "龙皇套恰好一对成套（探针没失明）");
     }
 
     /// <summary>百兽志 18 套：头甲同群系、同为本体或同为岚染才成套；混穿、跨群系、拿武器当甲都不成套。</summary>

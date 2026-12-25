@@ -1,10 +1,9 @@
 // ============================================================================
-// GearSetRegistry.cs - 两件套（头 + 甲）注册表：冰霜、雷霆、龙套、龙王套与百兽志 18 套（纯规则，夹具整份编译）
+// GearSetRegistry.cs - 两件套（头 + 甲）注册表：冰霜、雷霆、月岚、龙裔、龙皇与百兽志 18 套（纯规则，夹具整份编译）
 // ============================================================================
-// 计划 6.4「统一注册表」：套装检测改成数据驱动。冰霜、雷霆按 TypeID 认（原 SetBonusManager 的四个常量，编号取
-// FrostThunderSetConfig）；龙套、龙王套保留按名字认（原 DragonSetBonus 的四个名字片段：DisplayNameRaw 或 DisplayName 含片段即中，
-// 同一件先认龙头 / 龙甲、认不上再认龙王，else-if 次序不变）。百兽志 18 套按 TypeID 认：本体头 + 本体甲、岚染头 + 岚染甲；
-// 本体和岚染混穿不成套（各是各的模型与效果档）。迁入前后行为逐字一致，夹具 BestiaryItems 的 GearSetRegistry 段对照旧判式。
+// 计划 6.4「统一注册表」：套装检测改成数据驱动，全部按 TypeID 认，编号取各套自己的 Config 常量。不按名字认：显示名会改、会随语言变
+// （龙皇套原来按「龙王之冕 / 龙王鳞铠」认，2026-12-09 改名后穿齐也不激活，英文界面一直不激活；2026-12-24 改）。
+// 百兽志 18 套：本体头 + 本体甲、岚染头 + 岚染甲；本体和岚染混穿不成套（各是各的模型与效果档）。
 // 百兽志套装的条件效果判据（不奔跑、站定、受击后、涉水、暴风天、下落、近战击退）也在这里，运行时在 BestiaryGearSetEffects（PC3）。
 // ============================================================================
 
@@ -22,45 +21,25 @@ namespace BossRush
         internal const string Dragon = "dragon";
         internal const string DragonKing = "dragon_king";
 
-        /// <summary>龙套名字片段（原 DragonSetBonus 的 DRAGON_*_NAME，逐字迁入）。</summary>
-        internal const string DragonHelmToken = "龙头";
-        internal const string DragonArmorToken = "龙甲";
-        internal const string DragonKingHelmToken = "龙王之冕";
-        internal const string DragonKingArmorToken = "龙王鳞铠";
+        /// <summary>每套的 id、头、甲，三个数组同下标（百兽志另由 BestiarySetOf 按段算）。</summary>
+        private static readonly string[] TypeIdSetIds = { Frost, Thunder, Moonsquall, Dragon, DragonKing };
+        private static readonly int[] TypeIdSetHelmets =
+        {
+            FrostThunderSetConfig.FROST_HELMET_ID, FrostThunderSetConfig.THUNDER_HELMET_ID, BossRushItemIds.MoonsquallHelm,
+            DragonDescendantConfig.DRAGON_HELM_TYPE_ID, DragonKingConfig.DRAGON_KING_HELM_TYPE_ID,
+        };
+        private static readonly int[] TypeIdSetArmors =
+        {
+            FrostThunderSetConfig.FROST_ARMOR_ID, FrostThunderSetConfig.THUNDER_ARMOR_ID, BossRushItemIds.MoonsquallArmor,
+            DragonDescendantConfig.DRAGON_ARMOR_TYPE_ID, DragonKingConfig.DRAGON_KING_ARMOR_TYPE_ID,
+        };
 
-        /// <summary>按 TypeID 认的套装：id、头、甲（冰霜、雷霆、月岚；百兽志另由 BestiarySetOf 按段算）。</summary>
-        private static readonly string[] TypeIdSetIds = { Frost, Thunder, Moonsquall };
-        private static readonly int[] TypeIdSetHelmets = { FrostThunderSetConfig.FROST_HELMET_ID, FrostThunderSetConfig.THUNDER_HELMET_ID, BossRushItemIds.MoonsquallHelm };
-        private static readonly int[] TypeIdSetArmors = { FrostThunderSetConfig.FROST_ARMOR_ID, FrostThunderSetConfig.THUNDER_ARMOR_ID, BossRushItemIds.MoonsquallArmor };
-
-        /// <summary>按 TypeID 认的套装是否穿齐（原式：helmetId == 头 && armorId == 甲）。不认识的套装 id 返回 false。</summary>
+        /// <summary>这一套是否穿齐：头和甲的 TypeID 都对上。不认识的套装 id 返回 false。</summary>
         internal static bool IsWorn(string setId, int helmetId, int armorId)
         {
             for (int i = 0; i < TypeIdSetIds.Length; i++)
                 if (TypeIdSetIds[i] == setId) return helmetId == TypeIdSetHelmets[i] && armorId == TypeIdSetArmors[i];
             return false;
-        }
-
-        /// <summary>原式：(!IsNullOrEmpty(raw) && raw.Contains(片段)) || (!IsNullOrEmpty(name) && name.Contains(片段))。</summary>
-        internal static bool NameMatches(string token, string nameRaw, string name)
-        {
-            return (!string.IsNullOrEmpty(nameRaw) && nameRaw.Contains(token)) || (!string.IsNullOrEmpty(name) && name.Contains(token));
-        }
-
-        /// <summary>龙套的头：0 不是、1 龙头、2 龙王之冕（先认龙头，else-if 次序同原式）。</summary>
-        internal static int DragonHelmKind(string nameRaw, string name)
-        {
-            if (NameMatches(DragonHelmToken, nameRaw, name)) return 1;
-            if (NameMatches(DragonKingHelmToken, nameRaw, name)) return 2;
-            return 0;
-        }
-
-        /// <summary>龙套的甲：0 不是、1 龙甲、2 龙王鳞铠。</summary>
-        internal static int DragonArmorKind(string nameRaw, string name)
-        {
-            if (NameMatches(DragonArmorToken, nameRaw, name)) return 1;
-            if (NameMatches(DragonKingArmorToken, nameRaw, name)) return 2;
-            return 0;
         }
 
         /// <summary>

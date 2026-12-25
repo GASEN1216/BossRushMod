@@ -530,7 +530,7 @@ namespace BossRush
                 {
                     d.From = pos + Vector3.up * 1.3f;
                     d.End = now + BestiaryAbilityRules.LobFlight(Vector3.Distance(pos, to), a.Velocity);
-                    d.Lob = BestiaryFxLob.Create(d.From, a.Style);
+                    d.Lob = BestiaryFxLob.Create(d.From, a.Style, null, a.Id);
                 }
                 else d.End = now + Mathf.Max(0.05f, a.Warn) + k * BestiaryAbilityRules.StaggerSeconds;
                 d.Telegraph = BestiaryFxTelegraph.Create(to, a.Kind == BestiaryAbilityKind.Command ? a.Area : a.Radius, a.Style);

@@ -150,6 +150,18 @@ namespace BossRush
         public const int THUNDER_ARMOR_ID = 500056;
     }
 
+    internal static class DragonDescendantConfig
+    {
+        public const int DRAGON_HELM_TYPE_ID = 500003;
+        public const int DRAGON_ARMOR_TYPE_ID = 500004;
+    }
+
+    internal static class DragonKingConfig
+    {
+        public const int DRAGON_KING_HELM_TYPE_ID = 500011;
+        public const int DRAGON_KING_ARMOR_TYPE_ID = 500012;
+    }
+
     /// <summary>
     /// 生产 NpcBlueprints.Entries() 的替身：31 条的配方号与蓝图号与生产相同（NpcQuestCatalog 的键与 500452 起的连续号），
     /// 只用来核注册表的条数、顺序与不重名；这里永远不可进表，不影响下面百兽志 / 祝融的进表与撤回断言。

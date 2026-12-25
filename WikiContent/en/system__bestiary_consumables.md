@@ -6,7 +6,7 @@ Bestiary materials make 14 consumables at the advanced workbench, one job each, 
 
 - **Seed Bait** (Ground Zero): Grass Down ×3 + Lamp Wick ×1, makes 2. Scatter it and critters within 30 m gather round.
 - **Sealing Tape** (Warehouse): Tape Roll ×3 + Copper Wire ×1, makes 2. Use it on a crate: a mimic is exposed and held for 5 s.
-- **Spike Trap** (Last Shift Yard): Rail Spike ×3 + Signal Lamp Wick ×1, makes 2. Set it down; whatever steps on it is held for 3 s.
+- **Spike Trap** (Last Shift Yard): Rail Spike ×3 + Signal Lamp Wick ×1, makes 2. Set it down; whatever steps on it is held for 3 s; no effect on bosses.
 - **Beeswax Candle** (Farm Town): Beeswax ×3 + Peat Block ×1, makes 2. Burns 60 s; night creatures and ghosts won't come within 12 m.
 - **Tide Moss Salve** (Tidegate): Tide Moss ×3 + Fishing Lamp Oil ×1, makes 2. Clears mud and clinging, and blocks them for 60 s.
 - **Neutralizer** (J-Lab): Gel ×3 + Circuit Scrap ×1, makes 2. Clears acid and poison gas, and blocks them for 60 s.
