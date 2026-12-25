@@ -56,7 +56,7 @@ At 70% health the lines holding it snap. The music drops for a beat and comes ba
 
 - **Flyover:** passes over you in three beats: head, wings, tail. The tail hurts most, so don't step back too soon.
 - **Hurl:** throws something huge that stays on the field as cover. Back glows.
-- **Hanging Rain:** the rain stops in midair, turns toward you and fires at once. Get behind something it threw. It fires two volleys at first and more later, each from a new angle, so switch sides. Brow glows.
+- **Hanging Rain:** the rain stops in midair, turns toward you and fires at once. Get behind something it threw. It fires three volleys at first and more later, each from a new angle, so switch sides. Brow glows.
 - **Twin Claws:** one slams and holds, half a beat, then the other, and both rake back. Claws glow.
 - **Pearl Chase:** a pearl bounces after you with the dragon right behind. It lands ahead of you, so a straight sprint runs into it. Turn back or roll as it comes down.
 - **Body Whip:** it shoots up and brings its whole body down; wind then bursts out of the trench. Back glows.
