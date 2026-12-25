@@ -56,6 +56,7 @@ FILES = {
     "module": "ModeH/ModeHRuntimeModule.cs",
     "scene": "ModeH/ModeHRuntimeModule_SceneFlow.cs",
     "ui_flow": "ModeH/ModeHRuntimeModule_UiFlow.cs",
+    "recovery": "ModeH/ModeHRuntimeModule_Recovery.cs",
     "group": "ModeH/ModeHRuntimeModule_GroupFlow.cs",
     "hall": "ModeH/ModeHGroupHallOfFame.cs",
     "rows": "ModeH/ModeHUIPageRows.cs",
@@ -474,7 +475,7 @@ def check(sources):
          "record.chips >= 0 && record.cashedAmount >= 0", "[存档] 筹码与已换金额不得为负")
     need(encode, "EncodeChips(sb, record);", "[存档] 筹码随账本落盘")
     encode_chips = body(chips, "private static void EncodeChips(StringBuilder sb, ModeHCashBetRecord record)")
-    for key in ("chipRunId", "chips", "cashedRunId", "cashedAmount"):
+    for key in ("chipRunId", "chips", "cashedRunId", "cashedAmount", "pendingChipRunId", "pendingChipAmount", "pendingChipTotal"):
         need(encode_chips, '\\"%s\\":' % key, "[存档] 筹码随账本落盘")
         need(body(chips, "private static bool DecodeChips(BossRushJsonValue root, ModeHCashBetRecord record)"), '"%s"' % key,
              "[存档] 筹码读档恢复")
@@ -499,8 +500,25 @@ def check(sources):
             "[筹码] 本场总结里筹码不计进「押注输赢」的钱数")
     need(season_net, "|| record.kind == ModeHCashBetService.KindChips", "[筹码] 名人堂净赚不把筹码当钱加")
     need(season_net, "ModeHCashBetService.SeasonCashOutAmount(ledger.chips)", "[筹码] 名人堂净赚按这一季筹码能换到的钱算")
-    if chips.count("Commit(") != 2:
-        errors.append("[筹码] 筹码文件里只有押筹码与换钱两处记账")
+    if chips.count("Commit(") != 4:
+        errors.append("[筹码] 记账限于押筹码、当季兑付、登记欠款、补发欠款")
+    ordered(cash_out, ["string.Equals(previous.pendingChipRunId, runId, StringComparison.Ordinal)",
+                       "amount > long.MaxValue - previous.pendingChipTotal", "pending.pendingChipRunId = runId;",
+                       "pending.pendingChipTotal += amount;", "Commit(previous, pending, 0L, out reason)"],
+            "[筹码] 同一季只登记一次，累计不得溢出，登记时不动钱包")
+    ordered(body(chips, "internal bool TryPayPendingChips(out long paid)"),
+            ["candidate.pendingChipTotal = 0;", "Commit(previous, candidate, previous.pendingChipTotal, out reason)"],
+            "[筹码] 欠款清零与对应入账同批提交")
+    ordered(due, ["ModeHCashBetService.TryPayPendingChips(out paid)", "record.status == ModeHCashBetService.StatusReserved"],
+            "[筹码] 新季下注不妨碍旧债补付")
+    ordered(body(src["scene"], "private void BeginSeasonSetup("),
+            ["ReconcileCashBetOnRestore();", "if (!CanReplaceChipSeason(ModeHProfilePersistence.LoadCurrent()))",
+             'AbortSetup("chip_settlement_pending", false);', "ModeHRuntimeGates.SetRunOwnerActive(true);"],
+            "[筹码] 未保存的最终战报不得被新季覆盖")
+    need(body(src["ui_flow"], "private void ConfirmAbandonSeasonFromRecovery()"), "Body = DescribeAbandonedBets(),",
+         "[恢复] 普通放弃确认应预览本次结算")
+    need(body(src["recovery"], "private void PresentRecoveryFailure("), "Warning = DescribeAbandonedBets(),",
+         "[恢复] 版本变化无法续赛也应使用同一份押注预览")
 
     # ---- 10. 名人堂比筹码 ----
     hall = src["hall"]
@@ -536,6 +554,17 @@ def main():
     sources = dict((k, read(v)) for k, v in FILES.items())
     errors = check(sources)
     probes = [
+        ("chips", "                    || string.Equals(previous.pendingChipRunId, runId, StringComparison.Ordinal)\n", ""),
+        ("chips", "amount > long.MaxValue - previous.pendingChipTotal", "false"),
+        ("chips", "pending.pendingChipRunId = runId;", ""),
+        ("chips", "pending.pendingChipTotal += amount;", "pending.pendingChipTotal = amount;"),
+        ("chips", "Commit(previous, pending, 0L, out reason)", "Commit(previous, pending, amount, out reason)"),
+        ("chips", "candidate.pendingChipTotal = 0;", ""),
+        ("chips", "Commit(previous, candidate, previous.pendingChipTotal, out reason)", "Commit(previous, candidate, 0L, out reason)"),
+        ("bet", "ModeHCashBetService.TryPayPendingChips(out paid)", "false"),
+        ("scene", "if (!CanReplaceChipSeason(ModeHProfilePersistence.LoadCurrent()))", "if (false)"),
+        ("ui_flow", "Body = DescribeAbandonedBets(),", ""),
+        ("recovery", "Warning = DescribeAbandonedBets(),", ""),
         ("service", "if (!paid && EconomyManager.Money == before)", "if (!paid)"),
         ("service", "moved = paid || EconomyManager.Money != before;", "moved = paid;"),
         ("service", "else if (delta > 0) moved = EconomyManager.Add(delta) || EconomyManager.Money != before;",

@@ -44,6 +44,12 @@ internal static class Program
         using(var maps=JsonDocument.Parse(File.ReadAllText(args.Length>0?args[0]:Environment.GetEnvironmentVariable("BOSSRUSH_MODEH_MAPS"))))
             foreach(var map in maps.RootElement.EnumerateArray())
                 NewMapEntry(map.GetProperty("scene").GetString(),map.GetProperty("id").GetString());
+        var blocked=Reset(); var target=Target();
+        blocked.PendingChipWrite=true;
+        blocked.OnSceneLoaded(new SceneRuntimeContext(target));Ready(target);Ticks(blocked,4);
+        Check(blocked.Failure=="chip_settlement_pending"&&blocked.FreshStarted==0
+            &&ModeHArenaIsolationLease.Acquired==0&&ModeHSpectatorLease.Acquired==0,
+            "unpublished prior winnings stop new season before leases or certification");
         LegacyOrdering();CustomTeleportOwnership();Cancellation();ReadinessGates();Resume().GetAwaiter().GetResult();
         Console.WriteLine("PASS: "+checks+" assertions; production scene callbacks, wait, resume and Legacy coroutine; no Unity smoke");
     }

@@ -983,8 +983,7 @@ namespace BossRush
             BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options
             {
                 Title = L10n.T("放弃本赛季？", "Abandon this season?"),
-                Body = L10n.T("没打完的赛季，手上的筹码作废，不换钱。旧版本押下的钱和物品照原规则结清或退回，托管的物品还回仓库。之后可以重新开一季。",
-                    "Chips from an unfinished season are void and pay nothing. Money or items staked on an older version are settled or returned by the old rules, and held storage items go back to storage. You can then start a new season."),
+                Body = DescribeAbandonedBets(),
                 Warning = L10n.T("这一季没打完的场次、战绩与名声都不再继续。",
                     "The remaining matches, results and fame of this season will not carry on."),
                 ConfirmLabel = L10n.T("放弃赛季", "Abandon season"),

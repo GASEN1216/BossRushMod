@@ -104,6 +104,10 @@ namespace BossRush
         public long chips;
         public string cashedRunId = string.Empty;
         public long cashedAmount;
+        /// <summary>已完赛但未入账的最近一季、本季应付额和累计欠款。换季下注保留这三项。</summary>
+        public string pendingChipRunId = string.Empty;
+        public long pendingChipAmount;
+        public long pendingChipTotal;
         /// <summary>按赔率档（下标 = 赔率 1–5）的押注次数与胜场，用来校准赔付。</summary>
         public long[] tierBets = new long[ModeHConfig.MaxOdds + 1];
         public long[] tierWins = new long[ModeHConfig.MaxOdds + 1];
@@ -804,6 +808,7 @@ namespace BossRush
             internal void Tick()
             {
                 if (!TryRecoverFaultedStore()) return;
+                RetryCashSnapshot();
                 _coordinator.Tick();
                 ModeHCashBetRecord record = _store.Current;
                 if (_staging || record.status != StatusReserved || record.kind != KindItems
@@ -967,6 +972,7 @@ namespace BossRush
                         failureReasonId = "cash_bet_money_unchanged";
                         return false;
                     }
+                    if (delta != 0 && !_cashBeforePending.HasValue) _cashBeforePending = before;
                     _cashSnapshotRequired |= delta != 0;
                 }
                 finally
@@ -1015,6 +1021,8 @@ namespace BossRush
             {
                 _slot = -1;
                 _cashSnapshotRequired = false;
+                _cashBeforePending = null;
+                _nextCashRetry = 0f;
                 _itemSnapshotRequired = false;
                 _nextItemRetry = 0f;
                 _nextStoreRecovery = 0f;
@@ -1029,8 +1037,7 @@ namespace BossRush
                 if (_itemSnapshotRequired && !ModeHItemBetStake.CollectPlayerSnapshot(_slot)) return false;
                 if (!_cashSnapshotRequired) return true;
                 if (SavesSystem.IsSaving || SavesSystem.CurrentSlot != _slot || EconomyManager.Instance == null) return false;
-                SavesSystem.Save<EconomyManager.SaveData>("EconomyData", (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData());
-                return true;
+                return CollectCashAndLedger();
             }
 
             public string LogPrefix { get { return "[ModeH] "; } }

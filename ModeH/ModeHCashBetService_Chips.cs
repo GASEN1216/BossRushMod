@@ -20,6 +20,8 @@
 using System;
 using System.Globalization;
 using System.Text;
+using Duckov.Economy;
+using Saves;
 
 namespace BossRush
 {
@@ -126,8 +128,86 @@ namespace BossRush
             }
         }
 
+        /// <summary>换季后只看已经凭最终战报登记的应付款，不再依赖被替换的赛季对象。</summary>
+        internal static bool TryPayPendingChips(out long paid)
+        {
+            paid = 0;
+            return EnsureJournal().TryPayPendingChips(out paid);
+        }
+
+        /// <summary>新赛季覆盖战报前，必须把上一季的兑付或应付款连同余额落实到盘。</summary>
+        internal static bool TryFlushChipSettlement()
+        {
+            return EnsureJournal().TryFlushChipSettlement();
+        }
+
         private sealed partial class CashBetJournal
         {
+            // 只有现金与账本都已交给 ES3 缓存，其他协调器才能安全地把整档写出。
+            // 未发布的几笔变动合并时保留第一笔之前的余额，不能退到中间状态。
+            private long? _cashBeforePending;
+            private float _nextCashRetry;
+
+            // 普通协调器只在基地补盘。比赛地图发生单键失败，先补这一份资产快照。
+            private void RetryCashSnapshot()
+            {
+                if (!_cashSnapshotRequired || _staging || UnityEngine.Time.realtimeSinceStartup < _nextCashRetry) return;
+                _nextCashRetry = UnityEngine.Time.realtimeSinceStartup + 1f;
+                string error;
+                _coordinator.RequestFlush(out error, true);
+            }
+
+            private bool CollectCashAndLedger()
+            {
+                EconomyManager.SaveData snapshot = (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData();
+                SavesSystem.Save<EconomyManager.SaveData>("EconomyData", snapshot);
+                if (_store.HasPendingWrite && !_store.FlushPending())
+                {
+                    // 写前异常与写后回读异常都走这里。只补同一份缓存，不重复动钱或写整档。
+                    if (!_store.FlushPending())
+                    {
+                        // 连续回读异常也可能已经写入。只有账本仍是旧值时才退回钱包缓存。
+                        if (_cashBeforePending.HasValue && SavesSystem.CurrentSlot == _slot
+                            && !string.Equals(SavesSystem.Load<string>(StorageKey), Encode(_store.Current), StringComparison.Ordinal))
+                        {
+                            snapshot.money = _cashBeforePending.Value;
+                            SavesSystem.Save<EconomyManager.SaveData>("EconomyData", snapshot);
+                        }
+                        return false;
+                    }
+                    // store 的故障闩只能通过重建清除。强制保留 deferred，等待 Tick 接回同槽账本。
+                    _cashBeforePending = null;
+                    return false;
+                }
+                _cashBeforePending = null;
+                return true;
+            }
+
+            internal bool TryFlushChipSettlement()
+            {
+                string error;
+                return !_staging && TryRecoverFaultedStore(true) && !_store.HasWriteBarrier
+                    && _coordinator.RequestFlush(out error, true);
+            }
+
+            internal bool TryPayPendingChips(out long paid)
+            {
+                paid = 0;
+                ModeHCashBetRecord previous = _store.Current;
+                string reason;
+                if (previous.pendingChipTotal <= 0 || !CanMoveMoney(out reason)) return false;
+                // 保留新季押注与筹码，只划走旧季欠款。上一季展示本季数，钱包收到多季总数。
+                ModeHCashBetRecord candidate = previous.Clone();
+                candidate.cashedRunId = previous.pendingChipRunId;
+                candidate.cashedAmount = previous.pendingChipAmount;
+                candidate.pendingChipRunId = string.Empty;
+                candidate.pendingChipAmount = 0;
+                candidate.pendingChipTotal = 0;
+                if (!Commit(previous, candidate, previous.pendingChipTotal, out reason)) return false;
+                paid = previous.pendingChipTotal;
+                return true;
+            }
+
             internal bool TryReserveChips(string runId, int matchIndex, int odds, long amount, out string failureReasonId,
                 int betSide = BetSideNone, int quotedWinPermille = 0)
             {
@@ -137,6 +217,12 @@ namespace BossRush
                 if (previous.status == StatusReserved)
                 {
                     failureReasonId = "cash_bet_previous_unsettled";
+                    return false;
+                }
+                // 为这一季最多可赢的金额预留空间，极端累计金额不得溢出或截断。
+                if (previous.pendingChipTotal > long.MaxValue - ModeHConfig.SeasonCashOutCap)
+                {
+                    failureReasonId = "cash_bet_overflow";
                     return false;
                 }
                 // 换季从开局那一份起算：上一季剩下的筹码不带过来
@@ -190,6 +276,7 @@ namespace BossRush
                 // 每季至多一次；没押过筹码的一季没有可换的；还挂着一笔时等它结清
                 if (string.IsNullOrEmpty(runId) || previous.status == StatusReserved
                     || string.Equals(previous.cashedRunId, runId, StringComparison.Ordinal)
+                    || string.Equals(previous.pendingChipRunId, runId, StringComparison.Ordinal)
                     || !string.Equals(previous.chipRunId, runId, StringComparison.Ordinal)) return false;
                 string reason;
                 if (!CanMoveMoney(out reason)) return false;
@@ -197,7 +284,20 @@ namespace BossRush
                 ModeHCashBetRecord candidate = previous.Clone();
                 candidate.cashedRunId = runId;
                 candidate.cashedAmount = amount;
-                if (!Commit(previous, candidate, amount, out reason)) return false;
+                if (previous.pendingChipTotal > 0 || !Commit(previous, candidate, amount, out reason))
+                {
+                    // 钱包满或拒付时把这一季的应付款单独保存，换季后的第一笔押注不会覆盖它。
+                    // 每次只借用本季第六场战报记一次；旧债若仍未入账，累计后一起补兑。
+                    if (amount > long.MaxValue - previous.pendingChipTotal || (amount == 0 && previous.pendingChipTotal == 0))
+                        return false;
+                    ModeHCashBetRecord pending = previous.Clone();
+                    pending.pendingChipRunId = runId;
+                    pending.pendingChipAmount = amount;
+                    pending.pendingChipTotal += amount;
+                    if (!Commit(previous, pending, 0L, out reason))
+                        ModBehaviour.DevLog("[ModeH] 暂未能登记筹码欠款，保留最终战报: " + reason);
+                    return false;
+                }
                 paid = amount;
                 ModBehaviour.DevLog("[ModeH] 筹码换钱: 筹码 " + previous.chips + " 换到 " + amount);
                 return true;
@@ -206,9 +306,16 @@ namespace BossRush
             /// <summary>筹码字段读档：都是可选字段，声明了就必须合法。</summary>
             private static bool DecodeChips(BossRushJsonValue root, ModeHCashBetRecord record)
             {
-                string text;
-                if (root.TryGetString("chipRunId", out text)) record.chipRunId = text ?? string.Empty;
-                if (root.TryGetString("cashedRunId", out text)) record.cashedRunId = text ?? string.Empty;
+                if (root.GetProperty("chipRunId") != null && !root.TryGetString("chipRunId", out record.chipRunId)) return false;
+                if (root.GetProperty("cashedRunId") != null && !root.TryGetString("cashedRunId", out record.cashedRunId)) return false;
+                if (root.GetProperty("pendingChipRunId") != null && !root.TryGetString("pendingChipRunId", out record.pendingChipRunId)) return false;
+                if (!ReadOptionalLong(root, "pendingChipAmount", out record.pendingChipAmount)
+                    || !ReadOptionalLong(root, "pendingChipTotal", out record.pendingChipTotal)
+                    || record.pendingChipAmount < 0 || record.pendingChipAmount > ModeHConfig.SeasonCashOutCap
+                    || record.pendingChipTotal < record.pendingChipAmount
+                    || (record.pendingChipTotal == 0) != string.IsNullOrEmpty(record.pendingChipRunId)
+                    || (record.pendingChipTotal > 0 && string.Equals(record.cashedRunId, record.pendingChipRunId, StringComparison.Ordinal)))
+                    return false;
                 return ReadOptionalLong(root, "chips", out record.chips)
                     && ReadOptionalLong(root, "cashedAmount", out record.cashedAmount)
                     && record.chips >= 0 && record.cashedAmount >= 0;
@@ -223,6 +330,10 @@ namespace BossRush
                 sb.Append("\",\"cashedRunId\":\"");
                 SimpleJsonHelper.EscapeString(sb, record.cashedRunId ?? string.Empty);
                 sb.Append("\",\"cashedAmount\":\"").Append(record.cashedAmount.ToString(CultureInfo.InvariantCulture));
+                sb.Append("\",\"pendingChipRunId\":\"");
+                SimpleJsonHelper.EscapeString(sb, record.pendingChipRunId ?? string.Empty);
+                sb.Append("\",\"pendingChipAmount\":\"").Append(record.pendingChipAmount.ToString(CultureInfo.InvariantCulture));
+                sb.Append("\",\"pendingChipTotal\":\"").Append(record.pendingChipTotal.ToString(CultureInfo.InvariantCulture));
             }
         }
     }

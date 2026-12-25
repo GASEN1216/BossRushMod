@@ -313,6 +313,8 @@ namespace BossRush
             ModeHCashBetRecord ledger = ModeHCashBetService.Current;
             if (ledger == null || string.IsNullOrEmpty(runId)
                 || !string.Equals(ledger.chipRunId, runId, StringComparison.Ordinal)) return null;
+            if (ledger.pendingChipRunId == runId)
+                return L10n.T("本季奖金待入账：", "Season winnings pending: ") + FormatMoney(ledger.pendingChipAmount);
             long paid;
             return ModeHCashBetService.TryGetSeasonCashOut(runId, out paid)
                 ? DescribeSeasonCashOut(ledger.chips, paid)
@@ -461,6 +463,11 @@ namespace BossRush
             if (!ModeHCashBetService.TryReserveChips(_runState.RunId, _runState.MatchIndex, odds, amount, out failure,
                     LockedGroupBetSide(), LockedGroupWinPermille()))
             {
+                if (failure == "cash_bet_overflow")
+                {
+                    NoteCashBetSkipped(L10n.T("往季奖金待入账，请先腾出钱包余额。这一场没押。", "Unpaid winnings need room in your wallet. No bet this match."), failure);
+                    return;
+                }
                 NoteCashBetSkipped(failure == "cash_bet_limit_changed"
                     ? L10n.T("这一场最多能押 " + FormatMoney(ModeHCashBetService.MaximumChipStake(
                             ModeHCashBetService.ChipsFor(_runState.RunId), odds, LockedGroupWinPermille())) + " 筹码，这一场没押。",
@@ -494,13 +501,18 @@ namespace BossRush
             try
             {
                 ModeHCashBetRecord record = ModeHCashBetService.Current;
+                long paid;
+                if (record != null && record.pendingChipTotal > 0 && ModeHCashBetService.TryPayPendingChips(out paid))
+                {
+                    if (_owner != null) _owner.ShowMessage(L10n.T("鸭王杯补发了 " + FormatMoney(paid) + "。", "Duck King Cup paid " + FormatMoney(paid) + " in outstanding winnings."));
+                    record = ModeHCashBetService.Current;
+                }
                 if (record == null || string.IsNullOrEmpty(record.chipRunId) || record.status == ModeHCashBetService.StatusReserved
                     || string.Equals(record.chipRunId, record.cashedRunId, StringComparison.Ordinal)) return;
                 ModeHSeasonDto season = _season ?? ModeHProfilePersistence.LoadCurrent();
                 if (season == null || season.runState == null
                     || !string.Equals(season.runState.runId, record.chipRunId, StringComparison.Ordinal)
                     || !HasFinalMatchReport(season)) return;
-                long paid;
                 if (!ModeHCashBetService.TryCashOutSeason(record.chipRunId, out paid) || paid <= 0 || _owner == null) return;
                 _owner.ShowMessage(L10n.T("鸭王杯筹码换到 " + FormatMoney(paid) + "。", "Duck King Cup chips cashed out for " + FormatMoney(paid) + "."));
             }
@@ -508,6 +520,21 @@ namespace BossRush
             {
                 LogFailure("chip_cash_out", e);
             }
+        }
+
+        /// <summary>最终战报即将被新季覆盖。仅当本季已结清或另有持久应付款才放行。</summary>
+        private static bool CanReplaceChipSeason(ModeHSeasonDto season)
+        {
+            if (season == null || season.runState == null || !HasFinalMatchReport(season)) return true;
+            ModeHCashBetRecord record = ModeHCashBetService.Current;
+            if (record == null) return false;
+            string runId = season.runState.runId;
+            if (!string.Equals(record.chipRunId, runId, StringComparison.Ordinal) || string.IsNullOrEmpty(runId)) return true;
+            if (record.status == ModeHCashBetService.StatusReserved) return false;
+            if (ModeHCashBetService.SeasonCashOutAmount(record.chips) > 0
+                && !string.Equals(record.cashedRunId, runId, StringComparison.Ordinal)
+                && !string.Equals(record.pendingChipRunId, runId, StringComparison.Ordinal)) return false;
+            return ModeHCashBetService.TryFlushChipSettlement();
         }
 
         /// <summary>六场都打完了（第六场有战报）。</summary>
@@ -548,6 +575,33 @@ namespace BossRush
             _owner.ShowMessage(items
                 ? L10n.T("押上的物品不算了，东西都还在背包里。", "Your item bet was called off; the items stay in your backpack.")
                 : L10n.T("押注 " + FormatMoney(refunded) + " 已原样退回。", "Your bet of " + FormatMoney(refunded) + " was returned."));
+        }
+
+        /// <summary>正式版续赛失败与恢复页共用说明，只预览账本，不在确认前结算。</summary>
+        private string DescribeAbandonedBets()
+        {
+            ModeHCashBetRecord record = ModeHCashBetService.Current;
+            ModeHSeasonDto season = _season ?? ModeHProfilePersistence.LoadCurrent();
+            string text = string.Empty;
+            if (record != null && record.status == ModeHCashBetService.StatusReserved
+                && record.kind != ModeHCashBetService.KindChips)
+            {
+                if (FindCashBetReport(season, record) != null
+                    || (record.kind == ModeHCashBetService.KindItems && record.itemSettlement != 0))
+                    text = L10n.T("旧押注按已记录的胜负结算。", "Your previous bet will be settled according to the recorded result. ");
+                else if (record.combatStarted != 0)
+                    text = record.kind == ModeHCashBetService.KindItems
+                        ? L10n.T("已经开战但没有战报，押注按输结算，押上的物品会被收走。",
+                            "The fight started without a recorded result. Your bet counts as a loss and the staked items will be taken. ")
+                        : L10n.T("已经开战但没有战报，押注按输结算，押金不退。",
+                            "The fight started without a recorded result. Your bet counts as a loss and the stake will not be refunded. ");
+                else
+                    text = L10n.T("比赛尚未开战，旧押注原样退回。", "The fight hasn't started. Your previous stake will be returned. ");
+            }
+            text += L10n.T("未完赛的筹码作废，不换钱。", "Chips from an unfinished season are void and pay nothing.");
+            if (HasUnsettledStakeJournal())
+                text += L10n.T("另行托管的物品会退回仓库。", " Items held in separate escrow go back to storage.");
+            return text;
         }
 
         /// <summary>放弃前先履行已有胜负；已开战的未决押注按输结清，没开战的才退款；剩余义务必须保留原赛季作为依据。</summary>

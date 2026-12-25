@@ -297,8 +297,9 @@ namespace BossRush
                     BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options
                     {
                         Title = L10n.T("这一季接不上了", "This season can't continue"),
-                        Body = L10n.T("游戏或模组更新过，或本季用到的内容已不可用，上一季没法接着打。放弃时，已有赛果的押注按输赢结清，其余押注原样退回，之后可以重新开一季。",
-                            "The game or mod was updated, or content this season relies on is gone, so it can't continue. Abandoning settles bets with recorded results as won or lost and refunds other bets, then lets you start a new season."),
+                        Body = L10n.T("游戏或模组已更新，或本季内容已不可用。放弃后可以重新开一季。",
+                            "The game or mod changed, or this season's content is unavailable. Abandon it to start a new season."),
+                        Warning = DescribeAbandonedBets(),
                         ConfirmLabel = L10n.T("放弃这一季", "Abandon season"),
                         Danger = true,
                         OnConfirm = AbandonSeasonFromRecovery,
