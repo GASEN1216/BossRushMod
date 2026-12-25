@@ -2,6 +2,9 @@
 
   python -X utf8 tools/beast_hall_pack.py            网格、贴图、布局全出
   python -X utf8 tools/beast_hall_pack.py --layout   重写布局、碰撞、展品和可动件
+  python -X utf8 tools/beast_hall_pack.py --paint <目录> Ground_02 …   只重出这几块的底色，写进那个目录
+
+全出或 --layout 之后，再跑 docs/design/beast-hall/tools/settle.py fix 和 round_floats.py：火堆石头、大蛤、软泥会变回悬着的，泡沫浮球会变回 7 边。
 
 读 ArtSource/BeastHall/export/{pack,bake,scene}，写 Assets/Bestiary/Hollow/*.brcm 和 Assets/Data/BeastHollow.json。
 运行时由 Integration/BeastHollow/BeastHollowScenery.cs 读。坐标从原型的 (x, y, z) 换成 (x, y, -z)。
@@ -24,6 +27,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collectible_showcase_pack as csp  # noqa: E402
 import beast_hall_exhibits as models  # noqa: E402
+import beast_hall_looks as looks  # noqa: E402
 import beast_hall_fx as effects  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -100,6 +104,42 @@ def fill(a):
     return a[j, i]
 
 
+# 退潮滩跨着四块地面：第几列（x 往大）、第几行（z 往大）。
+SANDY = {'Ground_02': (0, 0), 'Ground_12': (1, 0), 'Ground_03': (0, 1), 'Ground_13': (1, 1)}
+
+
+def calm_sand(name, color, dark=1.0, bright=0.8):
+    """沙地上一块块灰黑斑拉平（2026-12-25：实机俯看像奶牛花纹）。沙纹、贝壳、碎石、水洼、别的地面不碰。
+
+    四块地面拼成一张小图一起算，分开算接缝上会露一条直线。
+    周围 2.7 米里偏亮那部分当作沙子本来的颜色。只动粗的一层（半米以上的色块）：比它暗的拉回去几成是 dark，比它亮的是 bright。
+    石渣地比沙子红，按绿比红分得开；水面偏蓝，也不碰。
+    """
+    size, step, rim, n = 507, 455, 26, 964        # 一张贴图盖 31.2 米，格子是 28 米，四周各多画 1.6 米
+    small = np.zeros((n, n, 3), np.float32)
+    for other, (col, row) in SANDY.items():
+        whole = color if other == name else fill(np.asarray(Image.open(SRC / 'bake' / (other + '_color.png')).convert('RGB')))
+        part = np.asarray(Image.fromarray(whole).resize((size, size), Image.BOX), np.float32)
+        y0, y1, x0, x1 = 0 if row else rim, size - rim if row else size, rim if col else 0, size if col else size - rim
+        small[(1 - row) * step + y0:(1 - row) * step + y1, col * step + x0:col * step + x1] = part[y0:y1, x0:x1]
+    edge = step + size; small[edge:] = small[edge - 1]; small[:, edge:] = small[:, edge - 1:edge]
+    grey = np.float32([.299, .587, .114])
+    rough = small.reshape(n // 4, 4, n // 4, 4, 3).mean((1, 3))
+    grow = lambda a, to: np.asarray(Image.fromarray(a.astype(np.float32)).resize((to, to), Image.BICUBIC))
+    level = lambda a, q: grow(ndimage.gaussian_filter(ndimage.percentile_filter(a, q, size=13), 2), n)
+    here, tone = level(rough @ grey, 75), np.dstack([level(rough[..., c], 70) for c in range(3)])
+    hue = np.dstack([ndimage.gaussian_filter(small[..., c], 1.5) for c in range(3)])
+    is_sand = (np.clip((here - 138) / 16, 0, 1) * np.clip((tone[..., 0] - tone[..., 2] - 38) / 12, 0, 1)
+               * np.clip((hue[..., 0] - hue[..., 2] - 6) / 10, 0, 1) * np.clip((hue[..., 1] / np.maximum(hue[..., 0], 1) - 0.815) / 0.03, 0, 1))
+    weight = np.maximum(ndimage.gaussian_filter(is_sand, 2.2), 1e-3)
+    low = np.dstack([ndimage.gaussian_filter(small[..., c] * is_sand, 2.2) for c in range(3)]) / weight[..., None]
+    pull = np.where(low @ grey < here, dark, bright)[..., None] * is_sand[..., None]
+    gain = np.clip(tone / np.maximum(low, 1), 0.6, 3.5) ** pull
+    col, row = SANDY[name]; top, left = (1 - row) * step, col * step
+    gain = np.dstack([grow(gain[top:top + size, left:left + size, c], len(color)) for c in range(3)])
+    return np.clip(color * gain + .5, 0, 255).astype(np.uint8)
+
+
 def halve(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
 
 
@@ -133,14 +173,18 @@ def texture(name):
     made, bake = [], SRC / 'bake'
     read = lambda key, mode='RGB': np.asarray(Image.open(bake / ('%s_%s.png' % (name, key))).convert(mode))
     color = fill(read('color'))
+    if name in SANDY: color = calm_sand(name, color)
     c = color / 255.0
     c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-    detail = (bake / (name + '_sun.png')).exists() and name not in ('Deep', 'Back', 'Eyes')
+    detail = name not in ('Deep', 'Back', 'Eyes')
+    # 烘焙中途断过会少图。少一张不报错的话，这块地面会比隔壁亮一截，拼出一条直缝。
+    lost = [key for key in ('sun', 'sky', 'nrm', 'msk') if detail and not (bake / ('%s_%s.png' % (name, key))).exists()]
+    if lost: raise SystemExit('%s 缺烘焙图 %s，重烘：node docs/design/beast-hall/v3/tools/bake.cjs bake %s' % (name, lost, name))
     if detail:
         sun = read('sun', 'L').astype(np.float32) / 255 * 2 - 1
         rough = np.asarray(Image.fromarray(halve(sun)).resize(sun.shape, Image.BILINEAR))
         c = c * np.clip((SKYLIGHT + np.maximum(sun, 0)) / (SKYLIGHT + np.maximum(rough, 0)), 0.5, 1.7)[..., None]
-    if (bake / (name + '_sky.png')).exists(): c = c * (1 - SHADE + SHADE * read('sky', 'L')[..., None] / 255.0)
+    if detail: c = c * (1 - SHADE + SHADE * read('sky', 'L')[..., None] / 255.0)
     color = np.clip(np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055) * 255 + 0.5, 0, 255).astype(np.uint8)
     shade = None
     if name.startswith(('Ground_', 'Cliff_')):
@@ -198,18 +242,27 @@ def clear(layout):
         p = np.array(c['points'], float).reshape(-1, 3, 3); M = np.array(c['matrix']).reshape(4, 4).T
         uv = np.array(c['uv'], float).reshape(-1, 3, 2)
         w = p @ M[:3, :3].T + M[:3, 3]
+        aurora = bool(c.get('shader')) and c['zone'] == 'TestArea37'
+        if aurora:                                                  # 原型里是一张平板，朝向只有一种，局内就是一块灰雾：打上褶，朝向跟着变，才有一道道竖光
+            u = uv[..., 0]
+            w[..., 2] += 0.42 * np.sin(u * 13.0) + 0.2 * np.sin(u * 29.0 + 1.3)
+            w[..., 1] += 0.22 * np.sin(u * 8.0 + 0.6) * (0.4 + 0.6 * uv[..., 1])
         smooth = {}                                                 # 共用的角取平均法线，边缘才淡得匀
         n = np.cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0])
         for t in range(len(w)):
             for q in range(3): smooth.setdefault(tuple(np.round(w[t, q], 2)), []).append(n[t])
         e = np.array([[abs(np.sum(smooth[tuple(np.round(w[t, q], 2))], 0) @ TO_CAMERA) / max(1e-9, np.linalg.norm(np.sum(smooth[tuple(np.round(w[t, q], 2))], 0))) for q in range(3)] for t in range(len(w))])
+        if aurora: e = e * (np.clip(uv[..., 0] / 0.22, 0, 1) * np.clip((1 - uv[..., 0]) / 0.22, 0, 1)) ** 0.8      # 两侧收没，不留竖边
         fire = bool(c.get('glow')) and not c.get('shader')
         x, y = np.meshgrid((np.arange(32) + 0.5) / 32, (np.arange(32) + 0.5) / 32)
         step = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
         color = np.array(c['color'], float)
         if fire: level, color = (0.35 + 0.65 * x ** 1.5) * (1 - 0.75 * y), np.minimum(color, 1.0)
         elif c.get('shader') and c['zone'] == 'LastShift': level, color = 0.4 * x ** 1.3 * y ** 1.7, np.array([0.96, 0.72, 0.41])      # 车头灯：近处亮，越远越淡
-        elif c.get('shader'): level = np.sqrt(c['alpha']) * x ** 2.2 * step(0, 0.22, y) * (1 - step(0.45, 1.0, y)); level = level * (1.6 if k in (0, 10) else 1.0)
+        elif aurora:                                                # 下沿亮绿，往上转紫淡掉
+            level = 0.9 * x ** 1.6 * step(0, 0.16, y) * (1 - step(0.3, 1.0, y))
+            color = np.array([0.16, 0.95, 0.6]) * (1 - y[..., None]) + np.array([0.5, 0.3, 1.0]) * y[..., None]
+        elif c.get('shader'): level = np.sqrt(c['alpha']) * x ** 2.2 * step(0, 0.22, y) * (1 - step(0.45, 1.0, y)); level = level * (1.6 if k == 0 else 1.0)
         else: level = c['alpha'] * (0.25 + 0.5 * (1 - x) ** 2)        # 玻璃边上亮，中间透
         cx, cy = k % cells, k // cells
         art[cy * 32:cy * 32 + 32, cx * 32:cx * 32 + 32] = level[..., None] * color
@@ -232,43 +285,37 @@ def parted(name, pieces, levels, size):
     return np.cumsum([0] + [len(p) for p, _, _ in pieces]).tolist()
 
 
+def thin(p, n, cell=0.025):
+    """并点减面：同一个小格里的点并成一个，塌掉的和重复的面不要。黑影只看轮廓，2.5 厘米在屏幕上不到两像素。"""
+    q = np.round(p.reshape(-1, 3) / cell).astype(np.int64); q -= q.min(0)
+    _, at = np.unique((q[:, 0] << 42) | (q[:, 1] << 21) | q[:, 2], return_inverse=True); at = at.reshape(-1); count = np.bincount(at)
+    centre = np.stack([np.bincount(at, p.reshape(-1, 3)[:, k]) for k in range(3)], 1) / count[:, None]
+    t = at.reshape(-1, 3); keep = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2]); t, n = t[keep], n[keep]
+    turned = np.take_along_axis(t, (t.argmin(1)[:, None] + np.arange(3)) % 3, 1)
+    _, first = np.unique(turned, axis=0, return_index=True)
+    return centre[t[first]], n[first]
+
+
+def shadow_display(job):
+    """还没认识的那一只：和认识了的用同一份采集，轮廓才对得上。"""
+    ident, resting = job
+    p, normals = models.build(ident)[:2]; forms = []
+    for matrix in resting:
+        m = np.asarray(matrix).reshape(4, 4).T
+        points = p.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]; normal = normals.reshape(-1, 3) @ np.linalg.inv(m[:3, :3])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+        points, normal = thin(points.reshape(-1, 3, 3), normal.reshape(-1, 3, 3))
+        # 官方俯视厅里的视向固定。沿法线角度采样边光曲线，轮廓可读且不泄露已知配色。
+        edge = 1 - np.clip(normal @ TO_CAMERA, 0, 1)
+        forms.append((points, normal, np.dstack([edge, np.full(edge.shape, .5)])))
+    parted('Shadow_' + ident, forms, blank(), 4)
+    return sum(len(f[0]) for f in forms)
+
+
 def pack_exhibits(resting):
-    """只在厅内使用的定格轮廓，每种独立读取。认识后的长虫沿用定稿的四节摆放。"""
-    data = ROOT / 'docs/design/beast-hall/v3/data'
-    catalog = json.loads((data / 'beasts.json').read_text(encoding='utf-8'))
-    if set(resting) != {b['id'] for b in catalog}: raise ValueError('百兽定格布局与图鉴不符')
-    with (data / 'beasts.bin').open('rb') as stream:
-        for row in catalog:
-            name, count = row['id'], row['n']
-            stream.seek(row['at'])
-            positions = np.frombuffer(stream.read(count * 6), '<u2').reshape(-1, 3) / 65535 * row['size'] + row['lo']
-            normals = np.frombuffer(stream.read(count * 3), 'i1').reshape(-1, 3) / 127
-            forms = []
-            for matrix in resting[name]:
-                transform = np.asarray(matrix).reshape(4, 4).T
-                points = positions @ transform[:3, :3].T + transform[:3, 3]
-                normal = normals @ np.linalg.inv(transform[:3, :3])
-                normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
-                # 官方俯视厅里的视向固定。沿法线角度采样边光曲线，轮廓可读且不泄露已知配色。
-                edge = 1 - np.clip(normal @ TO_CAMERA, 0, 1)
-                uv = np.column_stack([edge, np.full(len(edge), .5)])
-                forms.append((points.reshape(-1, 3, 3), normal.reshape(-1, 3, 3), uv.reshape(-1, 3, 2)))
-            parted('Shadow_' + name, forms, blank(), 4)
-            if name == 'wh_lair_stackworm':
-                colors = np.frombuffer(stream.read(count * 4), 'u1').reshape(-1, 3, 4)[:, :, :3]
-                pack_stackworm(forms, colors)
-
-
-def pack_stackworm(forms, colors):
-    # 每个面取自身的顶点色，共用不串色的色格。展品仍使用厅内同一套光照。
-    palette, indices = np.unique(np.round(colors.mean(1) / 4).astype(np.uint8), axis=0, return_inverse=True)
-    width = 1 << math.ceil(math.log2(math.ceil(math.sqrt(len(palette)))))
-    atlas = np.zeros((width * width, 3), np.uint8)
-    atlas[:len(palette)] = np.minimum(255, palette.astype(int) * 4)
-    tile = np.repeat(np.repeat(atlas.reshape(width, width, 3), 8, axis=0), 8, axis=1)
-    uv = np.repeat(np.column_stack(((indices % width + 0.5) / width, 1 - (indices // width + 0.5) / width)), 3, axis=0)
-    parts = [(points, normals, uv.reshape(-1, 3, 2)) for points, normals, _ in forms]
-    parted('Stackworm', parts, csp.build_texture(Image.fromarray(tile), len(tile)), len(tile))
+    catalog = json.loads((ROOT / 'Assets/Data/Bestiary.json').read_text(encoding='utf-8'))
+    if set(resting) != {f['id'] for f in catalog['families']}: raise ValueError('百兽定格布局与图鉴不符')
+    with ProcessPoolExecutor(4) as pool: print('黑影三角形', sum(pool.map(shadow_display, resting.items(), chunksize=4)))
 
 
 def known_display(job):
@@ -301,6 +348,9 @@ def known_displays(layout):
     jobs = [(k, layout['exhibits'][k], layout['resting'][k]) for k in layout['resting']]
     with ProcessPoolExecutor(4) as pool: rows = list(pool.map(known_display, jobs, chunksize=4))
     print('展品三角形', sum(r[2] for r in rows), '最多', max((r[2], r[0]) for r in rows))
+    record = looks.read(looks.CAPTURED)
+    if set(record) != set(layout['resting']): raise SystemExit('采集清单和布局不符：%s' % sorted(set(record) ^ set(layout['resting'])))
+    looks.write(looks.RECORD, record)                                   # 厅里照的是哪一版样子，tests/BeastHollowGuard.py 拿它和图鉴比
     return {k: row for k, row, _ in rows}
 
 
@@ -461,16 +511,16 @@ def layout_files(textures, doc, layout):
     cut = parted('Light', parts, csp.build_texture(img, 256), 256)
     out['lights'] = [{'from': cut[i], 'to': cut[i + 1], 'at': flip(r['at']), 'fire': r['fire']} for i, r in enumerate(rows)]
     c = np.load(SRC / 'scene/collision.npz')
-    for name in ('ground', 'wall'):
-        v = c[name + '_v'].astype(float)
-        write_brcm(OUT / ('Solid_%s.brcm' % name), mesh_bytes(v, np.tile([0.0, 1.0, 0.0], (len(v), 1)), np.zeros((len(v), 2)), c[name + '_t']), blank(), 4)
+    box = c['wall_box'].reshape(-1, 3)                          # 三个点一个盒子，游戏里按点的顺序读，不看三角形
+    out['walls'] = len(box) // 3                                 # 游戏里拿它核对 Solid_boxes 是不是同一版，对不上就不开厅
+    for name, v, t in (('ground', c['ground_v'], c['ground_t']), ('wall', c['sheet_v'], c['wall_t']), ('boxes', box, np.arange(len(box)).reshape(-1, 3))):
+        write_brcm(OUT / ('Solid_%s.brcm' % name), mesh_bytes(v.astype(float), np.tile([0.0, 1.0, 0.0], (len(v), 1)), np.zeros((len(v), 2)), t), blank(), 4)
     out['spawn'] = [flip([layout[k]['x'], 0, layout[k]['z']]) for k in ('spawn', 'guide')]
     height = LinearNDInterpolator(c['ground_v'][:, [0, 2]], c['ground_v'][:, 1])
     # 站在石台、桥面、骨头上的百兽，脚下的地面碰撞比它低，最后一个数是要垫的高度。
     out['beasts'] = [[b['id']] + flip([b['x'], b['y'], b['z']]) + [round(math.degrees(b['yaw']), 1), round(max(0.0, float(b['y'] - height(b['x'], b['z']))), 2)] for b in layout['beasts']]
     pack_exhibits(layout['resting'])
     out['silhouettes'] = True
-    out['stackworm'] = 'Stackworm'
     out['displays'] = known_displays(layout)
     stone = next(u for u in doc['units'] if u['zone'] == 'SkyIsland' and u['name'].endswith('stone_platform'))['mats'][0]
     out['mirror'] = flip([stone[12], float(height(stone[12], stone[14])), stone[14]])
@@ -498,7 +548,21 @@ def layout_files(textures, doc, layout):
     return out
 
 
+def repaint(names, folder):
+    """只重出这几块的底色，网格原样。写进 folder，看过再拷回去。"""
+    for name in names:
+        old = (OUT / (name + '.brcm')).read_bytes()
+        _, size, levels, fmt = next(row for row in texture(name) if row[0] == name)
+        data = b''.join(levels)
+        fresh = old[:len(old) - len(tail_of(name))] + struct.pack('<iiiii', size, size, len(levels), fmt, len(data)) + data
+        (folder / (name + '.brcm')).write_bytes(fresh)
+        print(name, '和现有的一样' if fresh == old else '底色变了', len(old) == len(fresh))
+
+
 def main():
+    if '--paint' in sys.argv:
+        at = sys.argv.index('--paint')
+        return repaint(sys.argv[at + 2:], Path(sys.argv[at + 1]))
     OUT.mkdir(parents=True, exist_ok=True)
     only = '--layout' in sys.argv
     names = sorted({p.name.split('.')[0] for p in (SRC / 'pack').glob('*.npz')})

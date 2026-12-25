@@ -115,7 +115,7 @@ namespace BossRush
         internal HollowAmbience(BeastHollowScenery scenery, bool complete)
         {
             this.complete = complete;
-            directory = Path.Combine(ModBehaviour.GetModPath(), "Assets", "Sounds");
+            directory = BeastHollowScenery.FileAt("Assets", "Sounds");
             listener = new GameObject("BeastHollowAmbience");
             listener.transform.SetParent(scenery.Root.transform, false);
         }

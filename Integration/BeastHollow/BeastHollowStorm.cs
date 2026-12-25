@@ -1,8 +1,9 @@
 // ============================================================================
-// BeastHollowStorm.cs - 百兽厅里岚潮来的三位：沉锚、脱轨、长帆各站一处
+// BeastHollowStorm.cs - 百兽厅里岚潮来的四位：沉锚、脱轨、长帆各站一处，岚君在尾端云海里盘旋
 // ============================================================================
 // 模型直接用它们打架时那一套（Assets/Bestiary/Bodies），这里只摆姿势：不建角色、不带受击体、不出招。
-// 没打倒过的和别的百兽一样只是一团黑影，但眼睛亮着；打倒过的有颜色、会动。
+// 没打倒过的和别的百兽一样只是一团黑影，但眼睛亮着；打倒过的有颜色、会动。岚君不论认不认识都在底下游。
+// 岚君借 StormLordBody.Parts 的蒙皮和 StormLordSpine 的脊线，整条在一个缩小的架子里算；人不在天空岛附近就整个停掉。
 // 少一件模型只少那一位，厅照常逛。
 // ============================================================================
 
@@ -10,6 +11,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using BossRush.Utils;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -17,7 +19,7 @@ namespace BossRush
 {
     internal sealed class BeastHollowStorm : IDisposable
     {
-        internal const int Count = 3;
+        internal const int Lord = 3;
         private const float Size = 0.62f, NameWithin = 11f, NameOut = 13f;
         private static readonly Color EyeColor = new Color(0.78f, 0.88f, 1f);
         /// <summary>从物体朝镜头的方向（厅内坐标），眼里的光往前挪一点，不会被眼眶吃掉。</summary>
@@ -39,33 +41,45 @@ namespace BossRush
         private readonly Material shadow;
         private readonly List<Guest> guests = new List<Guest>();
         private readonly int beaten;
+        private readonly HollowDragon dragon;
         private ParticleSystem eyes;
         private readonly ParticleSystem.Particle[] glints = new ParticleSystem.Particle[8];
         private int leases;
         private bool closed;
         private float nextName;
 
-        internal int Known { get; private set; }
+        /// <summary>岚君的龙身（尾端的实机检查用）。</summary>
+        internal HollowDragon Dragon { get { return dragon; } }
 
-        internal BeastHollowStorm(BeastHollowScenery scenery, Material shadow)
+        /// <summary>dragon 由会话先建好、和布景一起读模型，也由会话收走。</summary>
+        internal BeastHollowStorm(BeastHollowScenery scenery, Material shadow, HollowDragon dragon)
         {
             this.scenery = scenery;
             this.shadow = shadow;
+            this.dragon = dragon;
             beaten = StormEnvoyHost.Beaten();
-            for (int i = 0; i < Count; i++) if (Has(i)) Known++;
         }
 
-        private bool Has(int who) { return (beaten & 1 << who) != 0; }
+        internal bool Knows(int who) { return (beaten & 1 << who) != 0; }
+
+        /// <summary>第几位真的摆出来了。少一件模型就少一位，地图上也不写它。</summary>
+        internal bool Placed(int who)
+        {
+            if (who == Lord) return dragon.Placed;
+            foreach (Guest guest in guests) if ((int)guest.Kind == who) return true;
+            return false;
+        }
 
         /// <summary>第几位叫什么；没打倒过的只有问号。</summary>
         internal string Name(int who)
         {
-            if (!Has(who)) return L10n.T("？？？", "???");
+            if (!Knows(who)) return L10n.T("？？？", "???");
+            if (who == Lord) return StormLordHost.DisplayName;
             StormEnvoyDen den = StormEnvoyHost.DenOf((StormEnvoyKind)who);
             return L10n.T(den.NameCN, den.NameEN);
         }
 
-        /// <summary>这处群系里站着第几位；没有就是 -1。</summary>
+        /// <summary>这处群系里站着第几位；没有就是 -1。天空岛除了长帆还有底下的岚君。</summary>
         internal static int In(string biome)
         {
             StormEnvoyDen den = StormEnvoyHost.DenIn(biome);
@@ -82,7 +96,7 @@ namespace BossRush
                 float[] v = BeastHollowScenery.Numbers(row);
                 int kind = Array.IndexOf(StormEnvoyRules.Ids, row.Items[0].AsString(null));
                 if (kind < 0) continue;
-                var guest = new Guest { Kind = (StormEnvoyKind)kind, Known = Has(kind), At = BeastHollowScenery.Point(v, 1), Phase = 1.7f * kind };
+                var guest = new Guest { Kind = (StormEnvoyKind)kind, Known = Knows(kind), At = BeastHollowScenery.Point(v, 1), Phase = 1.7f * kind };
                 guest.Rig = StormEnvoyRig.Of(guest.Kind);
                 // 脱轨在野外拖着三节车厢，厅里只停得下车头和煤水车。
                 int count = guest.Kind == StormEnvoyKind.Derail ? 2 : guest.Rig.Files.Length;
@@ -109,6 +123,17 @@ namespace BossRush
             Material halo = BossRushFxKit.GetShapeMaterial(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, 1f);
             eyes = BossRushFxKit.CreateEmitter("StormEyes", scenery.Root.transform, Vector3.zero, halo, glints.Length, false);
             if (eyes != null) eyes.Play();
+            while (!dragon.Settled) yield return null;
+            dragon.Assemble(Knows(Lord) ? null : Plain());
+        }
+
+        /// <summary>会扭会弯的那条不描边：描边的明暗是按定格姿势算好的。</summary>
+        private Material Plain()
+        {
+            Material plain = scenery.Own(new Material(shadow) { name = "BossRush_HollowShadowPlain" });
+            plain.SetTexture("_EmissionMap", null);
+            plain.SetColor("_EmissionColor", Color.black);
+            return plain;
         }
 
         /// <summary>黑影的边缘光认网格坐标：越侧对镜头越亮。每一部件照自己站定的朝向算一份。</summary>
@@ -259,6 +284,9 @@ namespace BossRush
                 if (now >= nextName && away < (guest.Named ? NameOut : NameWithin) != guest.Named) Tag(guest, !guest.Named);
             }
             if (now >= nextName) nextName = now + 0.2f;
+            dragon.Tick(local, now, dt, Name(Lord));
+            if (dragon.Awake)
+                for (int i = 0; i < 3; i++) Glint(ref lit, dragon.Eye(i), i == 2 ? 0.95f : 0.6f, now, i);
             if (eyes != null) eyes.SetParticles(glints, lit);
         }
 
@@ -327,12 +355,12 @@ namespace BossRush
             return go.transform;
         }
 
-        /// <summary>你身边是第几位。没有就是 -1。</summary>
+        /// <summary>你身边是第几位；岚君要站到浮岛上、它正好在底下才算。没有就是 -1。</summary>
         internal int Beside(Vector3 player, float within)
         {
             Vector3 local = scenery.Local(player);
             foreach (Guest guest in guests) if (Flat(local - guest.At) < within) return (int)guest.Kind;
-            return -1;
+            return dragon.Awake && local.z > 56f && Flat(local - dragon.At) < 15f ? Lord : -1;
         }
 
         public void Dispose()

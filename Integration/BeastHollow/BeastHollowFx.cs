@@ -511,12 +511,20 @@ namespace BossRush
 
         // ---------------- 地名 ----------------
 
-        /// <summary>站进一处半秒以后才报名字，只是路过边上不算。</summary>
-        internal void Announce(Vector3 player, float now)
+        /// <summary>地名正挂着，或者站进了还没报过的一处。</summary>
+        internal bool Naming(Vector3 player)
+        {
+            if (BestiaryFxInkBanner.Current != null) return true;
+            int here = HollowMood.Room(scenery.Local(player));
+            return here >= 0 && !announced[here];
+        }
+
+        /// <summary>站进一处半秒以后才报名字，只是路过边上不算；有人在说话就等他说完。</summary>
+        internal void Announce(Vector3 player, float now, HollowVoice voice)
         {
             int here = HollowMood.Room(scenery.Local(player));
             if (here != room) { room = here; since = now; }
-            if (here < 0 || announced[here] || now - since < 0.5f || BestiaryFxInkBanner.Current != null) return;
+            if (here < 0 || announced[here] || now - since < 0.5f || BestiaryFxInkBanner.Current != null || !voice.Quiet(now)) return;
             announced[here] = true;
             string id = scenery.Layout.GetArray("bays")[here].AsString(null);
             BestiaryBiome biome = null;
@@ -531,6 +539,7 @@ namespace BossRush
             }
             string name = BeastHollowMap.Short(biome);
             BestiaryFxInkBanner.Show(L10n.T(name + "　认得 " + known + " / " + total, name + "   " + known + " / " + total + " known"), 0.87f);
+            voice.Speak(now, BestiaryFxInkBanner.TotalSeconds);
         }
 
         public void Dispose()

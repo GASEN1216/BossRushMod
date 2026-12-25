@@ -31,6 +31,9 @@ namespace BossRush
         internal bool Visible;
         internal Transform Anchor;
         internal Transform Display;
+        internal Renderer Skin;
+        internal float Reach;
+        internal bool Hidden;
         internal Vector3 Pivot;
         internal string Motion;
         internal float Phase, Hover, Attention;
@@ -50,6 +53,7 @@ namespace BossRush
         private readonly BeastHollowScenery scenery;
         private readonly string directory;
         private readonly List<DisplayRead> pending = new List<DisplayRead>(ReadAhead);
+        private readonly Plane[] edges = new Plane[6];
         private readonly Material shadow;
         private readonly Texture2D black;
         private readonly int scene;
@@ -64,7 +68,7 @@ namespace BossRush
         internal BeastHollowExhibits(BeastHollowScenery scenery, int scene)
         {
             this.scenery = scenery;
-            directory = Path.Combine(ModBehaviour.GetModPath(), BeastHollowScenery.ChunkDir);
+            directory = BeastHollowScenery.FileAt(BeastHollowScenery.ChunkDir);
             this.scene = scene;
             black = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             // Texture2D 是 sRGB 贴图。定稿的暗部是线性光值，先转 sRGB，凹凸才读得出来。
@@ -122,6 +126,7 @@ namespace BossRush
                 nextSweep = now + 0.2f;
                 Sweep(player, now);
             }
+            Cull();
             Vector3 localPlayer = scenery.Local(player);
             foreach (HollowSpot spot in active)
             {
@@ -197,6 +202,23 @@ namespace BossRush
                 // 黑影定住以后就不再醒。
                 if (spot.Known ? close : spot.FrozenIn != 0) spot.AwakeUntil = now + 2f;
                 Rest(spot, now > spot.AwakeUntil);
+            }
+        }
+
+        /// <summary>画面外的展品不画，影子也省了。不然影子那一遍每帧都要把画外的原模型白画一趟。</summary>
+        private void Cull()
+        {
+            GameCamera gameCamera = GameCamera.Instance;
+            Camera camera = gameCamera != null ? gameCamera.renderCamera : null;
+            if (camera == null) return;
+            GeometryUtility.CalculateFrustumPlanes(camera, edges);
+            foreach (HollowSpot spot in Spots)
+            {
+                if (spot.Skin == null) continue;
+                bool hidden = false;
+                // 前四面是画面的左右下上，远近两面不看。
+                for (int i = 0; i < 4 && !hidden; i++) hidden = edges[i].GetDistanceToPoint(spot.World) < -spot.Reach;
+                if (hidden != spot.Hidden) spot.Skin.forceRenderingOff = spot.Hidden = hidden;
             }
         }
 
@@ -357,7 +379,6 @@ namespace BossRush
             string name = null;
             if (animated) name = "Known_" + id;
             else if (!spot.Known && scenery.Layout.GetBool("silhouettes", false)) name = "Shadow_" + id;
-            else if (id == BestiaryLairRules.StackwormId) name = scenery.Layout.GetString("stackworm", null);
             if (string.IsNullOrEmpty(name)) return null;
             return new DisplayRead
             {
@@ -388,6 +409,11 @@ namespace BossRush
                 if (job.Glow != null) surface.SetColor("_EmissionColor", Color.white * 1.6f);
             }
 
+            // 离脚点多远就碰不到画面了：到最远那只角，再加影子拖出去的，再留五米：甩一下鼠标，镜头一帧能挪四米。
+            spot.Skin = piece.GetComponent<Renderer>();
+            Bounds whole = spot.Skin.bounds;
+            spot.Reach = Vector3.Distance(whole.center, spot.World) + whole.extents.magnitude * 1.4f + 5f;
+
             // 黑影顶点是厅内坐标，已知展品会浮动、转身。两者的名牌和实体都固定在原角色的脚点。
             // 沿用实机 Character 根胶囊的层、半径与高度，不挂 AI、装备、伤害接收器或动画控制器。
             float scale = Scale(spot.Family);
@@ -395,6 +421,8 @@ namespace BossRush
             spot.Anchor = stand.transform;
             spot.Anchor.SetParent(scenery.Root.transform, false);
             spot.Anchor.localPosition = spot.Local;
+            // 整只飘在头顶上的（雷云团、斥候无人机）脚底下是空的，不立实体：看着是空地就走得过去。
+            if (whole.min.y - spot.World.y > 1.3f) return;
             CapsuleCollider body = stand.AddComponent<CapsuleCollider>();
             body.radius = 0.3f * scale;
             body.height = scale;

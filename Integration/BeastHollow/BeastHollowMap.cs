@@ -139,7 +139,8 @@ namespace BossRush
                 string label = Short(zone.Biome) + "\n" + zone.Known + " / " + zone.Total;
                 // 岚潮来的另写一行：没打倒过的是问号。
                 int guest = storm != null ? BeastHollowStorm.In(zone.Biome.Id) : -1;
-                if (guest >= 0) label += "\n" + storm.Name(guest);
+                if (guest >= 0 && storm.Placed(guest)) label += "\n" + storm.Name(guest);
+                if (guest == (int)StormEnvoyKind.Longsail && storm.Placed(BeastHollowStorm.Lord)) label += "\n" + storm.Name(BeastHollowStorm.Lord);
                 LocalizationHelper.InjectLocalization(KeyPrefix + zone.Biome.Id, label);
             }
         }

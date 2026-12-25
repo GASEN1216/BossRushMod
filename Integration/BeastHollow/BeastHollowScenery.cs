@@ -28,6 +28,8 @@ namespace BossRush
         internal const string ChunkDir = "Assets/Bestiary/Hollow", LayoutFile = "BeastHollow.json";
         internal static readonly Vector3 Origin = new Vector3(2048f, 0f, 2048f);
         private const float Yaw = -48f;
+        private const string WallFile = "Solid_boxes", SheetFile = "Solid_wall";
+        private const int WallsPerFrame = 240;
 
         internal readonly GameObject Root;
         internal readonly Dictionary<string, HollowStand> Stands = new Dictionary<string, HollowStand>(StringComparer.Ordinal);
@@ -45,6 +47,7 @@ namespace BossRush
         private readonly MaterialPropertyBlock groveLight = new MaterialPropertyBlock();
         private bool groveLit;
         private float nextGrove;
+        private Feed feed;
         private readonly int groundLayer;
         internal readonly int WallLayer;
         private readonly Shader shader;
@@ -76,8 +79,34 @@ namespace BossRush
                 Stands[row.Items[0].AsString(null)] = new HollowStand { At = Point(v, 1), Facing = new Vector3(Mathf.Sin(yaw), 0f, -Mathf.Cos(yaw)) };
                 if (v[5] > 0.1f) Pad(Point(v, 1));
             }
+            // 挡墙有一万多个盒子，趁一帧一块读布景的工夫跟着搭，不另外占时间。
+            IEnumerator walls = Walls(Layout.GetInt("walls", 0)), pieces = Pieces();
+            bool building = true;
+            while (pieces.MoveNext())
+            {
+                building = building && walls.MoveNext();
+                yield return null;
+            }
+            while (building && walls.MoveNext()) yield return null;
+            Solid(SheetFile, WallLayer);
+            Solid("Solid_ground", groundLayer);
+            yield return null;
+            if (MoonwatchRaidScene.Enabled)
+            {
+                HangPaperMoon();
+                yield return null;
+            }
+            var arrival = new ArenaLightLook();
+            HollowMood.Sample(PlayerSpawn, arrival);
+            Lighting.Apply(Root, arrival);
+            Lamps();
+            Physics.SyncTransforms();
+        }
+
+        private IEnumerator Pieces()
+        {
             List<BossRushJsonValue> chunks = Layout.GetArray("chunks");
-            using (var feed = new Feed(Path.Combine(ModBehaviour.GetModPath(), ChunkDir), chunks))
+            using (feed = new Feed(FileAt(ChunkDir), chunks))
             {
                 foreach (BossRushJsonValue chunk in chunks)
                 {
@@ -123,20 +152,6 @@ namespace BossRush
                     if (grove.Count % 8 == 0) yield return null;
                 }
             }
-            Solid("Solid_ground", groundLayer);
-            yield return null;
-            Solid("Solid_wall", WallLayer);
-            yield return null;
-            if (MoonwatchRaidScene.Enabled)
-            {
-                HangPaperMoon();
-                yield return null;
-            }
-            var arrival = new ArenaLightLook();
-            HollowMood.Sample(PlayerSpawn, arrival);
-            Lighting.Apply(Root, arrival);
-            Lamps();
-            Physics.SyncTransforms();
         }
 
         internal Vector3 World(Vector3 local) { return Root.transform.TransformPoint(local); }
@@ -164,6 +179,8 @@ namespace BossRush
 
         public void Dispose()
         {
+            // 布景读到一半就收场时，读文件的后台线程靠这一句退出。
+            if (feed != null) feed.Dispose();
             Lighting.Dispose();
             if (Root != null)
             {
@@ -183,11 +200,14 @@ namespace BossRush
             return v;
         }
 
+        /// <summary>厅里要的文件只从这一个口子找，别处不拼 Mod 根目录：拆分版把厅的资源放在别的包里，只改这一行（BeastHollowGuard 守着）。</summary>
+        internal static string FileAt(params string[] parts) { return Path.Combine(ModBehaviour.GetModPath(), Path.Combine(parts)); }
+
         internal static Vector3 Point(float[] v, int at = 0) { return new Vector3(v[at], v[at + 1], v[at + 2]); }
 
         internal void Read(string name, bool readable, out Mesh mesh, out Texture2D texture, string folder = ChunkDir, bool tangents = false)
         {
-            string path = Path.Combine(ModBehaviour.GetModPath(), folder, name + ".brcm");
+            string path = FileAt(folder, name + ".brcm");
             Upload(name, CollectibleShowcaseModels.Decode(File.ReadAllBytes(path)), out mesh, out texture, readable, tangents);
         }
 
@@ -321,7 +341,7 @@ namespace BossRush
         internal void Dress(Material material, string name)
         {
             for (int k = 1; k < Feed.Extras.Length; k++)
-                Dress(material, k, name + Feed.Extras[k], CollectibleShowcaseModels.Decode(File.ReadAllBytes(Path.Combine(ModBehaviour.GetModPath(), ChunkDir, name + Feed.Extras[k] + ".brcm"))));
+                Dress(material, k, name + Feed.Extras[k], CollectibleShowcaseModels.Decode(File.ReadAllBytes(FileAt(ChunkDir, name + Feed.Extras[k] + ".brcm"))));
         }
 
         internal GameObject Piece(string name, Transform parent, Mesh mesh, Material material)
@@ -413,6 +433,43 @@ namespace BossRush
             var go = new GameObject(name) { layer = layer };
             go.transform.SetParent(Root.transform, false);
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        /// <summary>
+        /// 挡墙是一个个实心盒子，网格里每三个点说一个：正面一角的底、另一角的顶、第一角往实物里退到底的那点。
+        /// 不能整圈用一张网格：官方移动组件贴着其中一段时查不到它的其余部分，每秒十几帧时一步就迈到厅外去了。
+        /// 盒子只到膝上：官方迷雾每帧朝四周打几百条离地一米的射线，盒子再高，每条都要逐个跳过沿途几十个，一帧多花一毫秒。
+        /// 上半截挡子弹、投掷物的是 Solid_wall 那一张整网格，立在盒子正面往里 6 厘米，人贴不到它。
+        /// </summary>
+        private IEnumerator Walls(int boxes)
+        {
+            Mesh mesh;
+            Texture2D texture;
+            Read(WallFile, true, out mesh, out texture);
+            Vector3[] v = mesh.vertices;
+            // 布局和挡墙不是同一版（拆分版的核心和内容包分开更新，真会一新一旧）：当场停下、不开厅，不能让人走进墙是坏的厅里。
+            if (boxes <= 0 || v.Length != boxes * 3) throw new InvalidDataException(string.Format("{0} 里有 {1} 个点，{2} 写的是 {3} 个盒子，两份不是同一版", WallFile, v.Length, LayoutFile, boxes));
+            for (int i = 0; i < v.Length; i += 3)
+                if (!(v[i + 1].y > v[i].y) || Mathf.Abs(v[i + 2].y - v[i].y) > 0.01f) throw new InvalidDataException(WallFile + " 不是三个点一个盒子的写法");
+            var all = new GameObject(WallFile).transform;
+            all.SetParent(Root.transform, false);
+            for (int i = 0; i < v.Length; i += 3)
+            {
+                Vector3 face = v[i + 1] - v[i];
+                float high = face.y;
+                face.y = 0f;
+                Vector3 deep = v[i + 2] - v[i];
+                deep.y = 0f;
+                // 朝向按两边里长的那条定，短边上的取整误差不会把盒子带歪。
+                Vector3 square = Vector3.Cross(face, Vector3.up);
+                Vector3 inward = deep.sqrMagnitude > face.sqrMagnitude ? deep : square * Mathf.Sign(Vector3.Dot(square, deep));
+                var go = new GameObject("Wall") { layer = WallLayer };
+                go.transform.SetParent(all, false);
+                go.transform.localPosition = v[i] + (face + deep + Vector3.up * high) * 0.5f;
+                go.transform.localRotation = Quaternion.LookRotation(inward);
+                go.AddComponent<BoxCollider>().size = new Vector3(face.magnitude, high, deep.magnitude);
+                if (i % (3 * WallsPerFrame) == 3 * (WallsPerFrame - 1)) yield return null;
+            }
         }
 
         // 营地入口左上，避开巨鸭头骨和低矮灯串。绳子向上隐入俯视镜头切掉的洞顶。

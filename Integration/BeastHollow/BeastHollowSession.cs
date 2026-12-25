@@ -34,6 +34,7 @@ namespace BossRush
         private BeastHollowExhibits exhibits;
         private BeastHollowLife life;
         private BeastHollowStorm storm;
+        private HollowDragon dragon;
         private BeastHollowFx fx;
         private BeastHollowGuide escort;
         private BeastHollowSecrets secrets;
@@ -47,7 +48,13 @@ namespace BossRush
         private float homeFov, homeLensFov;
         private Color homeBackground;
         private CameraClearFlags homeClear;
-        private Action<bool> closing;
+        private HollowVisit visit;
+        private readonly HollowVoice voice = new HollowVoice();
+        // 每帧挨着跑的几段，次序同 Prepare 里的表。
+        private const int SceneSteps = 4, Escort = 4, Oddities = 5, Names = 6, Sound = 7;
+        private HollowSteps steps;
+        private Vector3 tickAt;
+        private float tickNow, tickDt;
         private bool moved, closed, subscribed, been;
 
         /// <summary>人已经站在厅里，可以走动、可以和考古学家说回去。</summary>
@@ -57,8 +64,8 @@ namespace BossRush
         internal BeastHollowScenery Scenery { get { return scenery; } }
         internal BeastHollowStorm Storm { get { return storm; } }
 
-        /// <summary>带着考古学家进厅。onClosed(进去过没有) 在收场后叫一次。</summary>
-        internal static BeastHollowSession Enter(CharacterMainControl guide, bool been, Action<bool> onClosed)
+        /// <summary>带着考古学家进厅。visit 说站进厅里、回来、没去成时各做什么。</summary>
+        internal static BeastHollowSession Enter(CharacterMainControl guide, bool been, HollowVisit visit)
         {
             CharacterMainControl main = CharacterMainControl.Main;
             if (Current != null || guide == null || main == null || main.Health == null || main.Health.IsDead || SceneLoader.IsSceneLoading) return null;
@@ -68,7 +75,7 @@ namespace BossRush
             session.playerHealth = main.Health;
             session.guide = guide;
             session.entryScene = main.gameObject.scene;
-            session.closing = onClosed;
+            session.visit = visit;
             session.been = been;
             session.Subscribe();
             session.StartCoroutine(session.Guarded(session.Arrive()));
@@ -97,7 +104,7 @@ namespace BossRush
                 catch (Exception e)
                 {
                     Debug.LogError(BestiaryData.LogPrefix + "百兽厅没搭成：" + e);
-                    Close("build_failed");
+                    Close(HollowVisit.BuildFailed);
                     yield break;
                 }
                 yield return current;
@@ -114,35 +121,62 @@ namespace BossRush
             guideHome = guide.transform.position;
             var layers = GameplayDataSettings.Layers;
             scenery = new BeastHollowScenery(FirstLayer(layers.groundLayerMask.value), FirstLayer(layers.wallLayerMask.value));
+            dragon = new HollowDragon(scenery);
+            dragon.LoadAsync().Forget();
             for (IEnumerator step = scenery.Build(); step.MoveNext();) yield return step.Current;
             exhibits = new BeastHollowExhibits(scenery, entryScene.buildIndex);
             life = new BeastHollowLife(scenery, exhibits.KnownCount, exhibits.Spots.Count);
             fx = new BeastHollowFx(scenery, exhibits, player, guide);
             yield return null;
-            storm = new BeastHollowStorm(scenery, exhibits.Shadow);
+            storm = new BeastHollowStorm(scenery, exhibits.Shadow, dragon);
             for (IEnumerator step = storm.Build(); step.MoveNext();) yield return step.Current;
             yield return null;
+            Prepare();
             IsolateRecoveryHistory();
             moved = true;
             BeginCameraVisit();
             player.SetPosition(scenery.World(scenery.PlayerSpawn) + Vector3.up * 0.1f);
             if (recoveryManager != null) recoveryManager.BackupCurrentPos();
             guide.SetPosition(scenery.World(scenery.GuideSpawn) + Vector3.up * 0.1f);
-            escort = new BeastHollowGuide(guide, player, scenery, exhibits, storm);
+            escort = new BeastHollowGuide(guide, player, scenery, exhibits, storm, voice,
+                at => !steps.Halted(Names) && fx.Naming(at));
             secrets = new BeastHollowSecrets(player, scenery);
             Ambience = new HollowAmbience(scenery, exhibits.Spots.Count > 0 && exhibits.KnownCount == exhibits.Spots.Count);
             // 地图接不上不拦人：厅照常逛，按 M 还是基地那张。
             try { map = new BeastHollowMap(scenery, exhibits, storm); }
             catch (Exception e) { Debug.LogWarning(BestiaryData.LogPrefix + "百兽厅地图没接上：" + e.Message); }
+            // 人已经站在厅里。记到访要当场写盘，趁画面还黑着写。
+            Safe("visit", delegate { if (visit != null) visit.Arrive(); });
             for (int i = 0; i < 20; i++) yield return null;
             for (IEnumerator step = warp.Out(); step.MoveNext();) yield return step.Current;
             InputManager.ActiveInput(gameObject);
             Ready = true;
+            // 长句蹦得快些，一句连停带淡 6 秒里说完；机器慢会拖长，下一句和地名横幅都等它真的收掉。
+            const float each = 6f;
             string[] hello = ArchaeologistText.HollowArrival(been);
             for (int i = 0; i < hello.Length && !closed && guide != null; i++)
             {
-                DialogueBubblesManager.Show(hello[i], guide.transform, -1f, false, false, -1f, 3.2f).Forget();
-                yield return new WaitForSeconds(3.6f);
+                // 正和他聊着就等聊完再说，横幅和点评也跟着等；聊完是要回去的，就不说了。
+                // 选了「回去」，对话框关掉后隔三帧才动身，所以要连着四帧没有对话才往下走；聊过的再多停半秒。
+                bool talked = false;
+                int calm = 0;
+                for (float still = 0f; calm < 4 || talked && still < 0.5f; still += Time.deltaTime)
+                {
+                    bool busy = DialogueManager.IsDialogueActive;
+                    if (busy)
+                    {
+                        voice.Speak(Time.time, 1f);
+                        talked = true;
+                        still = 0f;
+                    }
+                    calm = busy ? 0 : calm + 1;
+                    yield return null;
+                }
+                if (closed || Leaving || guide == null) yield break;
+                voice.Speak(Time.time, (hello.Length - i) * each);
+                BeastHollowGuide.Say(voice, hello[i], guide.transform, Mathf.Max(10f, hello[i].Length / 1.7f), 3.2f).Forget();
+                yield return new WaitForSeconds(each);
+                while (voice.Talking) yield return null;
             }
         }
 
@@ -152,9 +186,29 @@ namespace BossRush
             for (IEnumerator step = warp.In(); step.MoveNext();) yield return step.Current;
             Ready = false;
             SendHome();
+            // 趁画面黑着收厅：拧开时基地就是平常的光，一万多个挡墙盒子也不会拖到人能动的那一帧才拆。
+            TearDown();
             for (int i = 0; i < 20; i++) yield return null;
             for (IEnumerator step = warp.Out(); step.MoveNext();) yield return step.Current;
             Close("left");
+        }
+
+        private void Prepare()
+        {
+            steps = new HollowSteps(
+                new[] { "展品", "布景", "岚使", "特效", "同行", "怪事", "地名", "环境声" },
+                new Action[]
+                {
+                    () => exhibits.Tick(tickAt, tickNow, tickDt),
+                    () => life.Tick(tickAt, tickNow, tickDt),
+                    () => storm.Tick(tickAt, tickNow, tickDt),
+                    () => fx.Tick(tickAt, tickNow, tickDt),
+                    () => escort.Tick(tickNow),
+                    () => secrets.Tick(tickNow),
+                    () => fx.Announce(tickAt, tickNow, voice),
+                    () => Ambience.Tick(scenery.Local(tickAt), tickNow)
+                },
+                (name, e) => Debug.LogWarning(BestiaryData.LogPrefix + "百兽厅的「" + name + "」停了：" + e));
         }
 
         private void Update()
@@ -162,17 +216,17 @@ namespace BossRush
             if (closed) return;
             if (player == null || guide == null || player != CharacterMainControl.Main) { Close("owner_lost"); return; }
             if (!moved) return;
-            float now = Time.time, dt = Time.deltaTime;
-            exhibits.Tick(player.transform.position, now, dt);
-            life.Tick(player.transform.position, now, dt);
-            storm.Tick(player.transform.position, now, dt);
-            fx.Tick(player.transform.position, now, dt);
+            tickAt = player.transform.position;
+            tickNow = Time.time;
+            tickDt = Time.deltaTime;
+            for (int i = 0; i < SceneSteps; i++) steps.Run(i);
             if (!Ready) return;
-            if (!Leaving && !BeastHollowScenery.Inside(scenery.Local(player.transform.position))) { Close("out_of_bounds"); return; }
-            escort.Tick(now);
-            secrets.Tick(now);
-            if (!Leaving) fx.Announce(player.transform.position, now);
-            if (Ambience.Enabled) Ambience.Tick(scenery.Local(player.transform.position), now);
+            if (!Leaving && !BeastHollowScenery.Inside(scenery.Local(tickAt))) { Close("out_of_bounds"); return; }
+            // 出厅要靠跟他说话：他走不动了就直接送人回去。
+            if (!steps.Run(Escort)) { Close("guide_failed"); return; }
+            steps.Run(Oddities);
+            if (!Leaving) steps.Run(Names);
+            if (Ambience.Enabled) steps.Run(Sound);
         }
 
         private void SendHome()
@@ -291,7 +345,6 @@ namespace BossRush
             if (closed) return;
             closed = true;
             Ready = false;
-            bool visited = scenery != null;
             StopAllCoroutines();
             if (subscribed)
             {
@@ -303,21 +356,26 @@ namespace BossRush
             Safe("home", SendHome);
             Safe("recovery", RestoreRecoveryHistory);
             Safe("input", delegate { InputManager.ActiveInput(gameObject); });
+            TearDown();
+            Safe("warp", delegate { if (warp != null) warp.Dispose(); });
+            if (Current == this) Current = null;
+            Debug.Log(BestiaryData.LogPrefix + "HOLLOW_CLOSED " + reason);
+            Safe("callback", delegate { if (visit != null) visit.End(reason); });
+            Destroy(gameObject);
+        }
+
+        /// <summary>厅里的东西全部收掉。每样都能收两回：正常回程先在黑幕里收，收场时再过一遍。</summary>
+        private void TearDown()
+        {
             Safe("guide", delegate { if (escort != null) escort.Dispose(); });
             Safe("secrets", delegate { if (secrets != null) secrets.Dispose(); });
             Safe("map", delegate { if (map != null) map.Dispose(); });
             Safe("ambience", delegate { if (Ambience != null) Ambience.Set(false); });
             Safe("fx", delegate { if (fx != null) fx.Dispose(); });
             Safe("storm", delegate { if (storm != null) storm.Dispose(); });
+            Safe("dragon", delegate { if (dragon != null) dragon.Dispose(); });
             Safe("exhibits", delegate { if (exhibits != null) exhibits.Dispose(); });
             Safe("scenery", delegate { if (scenery != null) scenery.Dispose(); });
-            Safe("warp", delegate { if (warp != null) warp.Dispose(); });
-            if (Current == this) Current = null;
-            Debug.Log(BestiaryData.LogPrefix + "HOLLOW_CLOSED " + reason);
-            Action<bool> callback = closing;
-            closing = null;
-            Safe("callback", delegate { if (callback != null) callback(visited); });
-            Destroy(gameObject);
         }
 
         private static void Safe(string step, Action action)
