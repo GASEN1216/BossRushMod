@@ -617,7 +617,7 @@ namespace BossRush
         { wavesArenaRuntime.ApplyInfiniteHellScaling(character, preset); }
 
         /// <summary>
-        /// 判断预设是否为“大兴兴”Boss（通过显示名或内部名称粗略匹配）
+        /// 判断预设是否为“大兴兴”Boss（认官方名称键 Cname_XING）
         /// </summary>
         private bool IsDaXingXingPreset(EnemyPresetInfo preset)
         { return wavesArenaRuntime.IsDaXingXingPreset(preset); }

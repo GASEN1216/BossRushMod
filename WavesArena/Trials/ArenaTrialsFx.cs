@@ -234,8 +234,8 @@ namespace BossRush
             switch (layer)
             {
                 case 0:
-                    // 细环纹的外沿约为粒子尺寸的 0.45，展开后落在真实判定半径上。
-                    return BossRushFxKit.Shockwave(new Color(color.r, color.g, color.b, 0.85f), radius * 0.85f, 2.4f, 0.45f, true);
+                    // 笔刷画的一圈，从真实判定圈的边上接着往外走（2026-12-24 换掉程序细环）。
+                    return BestiaryAbilityFx.Wave(new Color(color.r, color.g, color.b, 0.9f), radius * BestiaryAbilityFx.WaveFrom, BestiaryAbilityFx.WaveGrow, 0.45f, true);
                 case 1:
                     BossRushFxBurst spark = BossRushFxKit.Sparks(color, sparks);
                     spark.Upward = true;
@@ -361,11 +361,17 @@ namespace BossRush
         /// <summary>一道落雷：从天上折下来的冷银电光（两条：主干 + 一条分叉），亮两下后熄灭自毁。</summary>
         internal static void LightningBolt(Vector3 target)
         {
+            LightningBolt(target, Silver);
+        }
+
+        /// <summary>同上，电光换个颜色（百兽志的雷是金白的）；亮芯按这个颜色往白里提。</summary>
+        internal static void LightningBolt(Vector3 target, Color color)
+        {
             Material material = BossRushFxKit.GetShapeMaterial(BossRushParticleShape.TrailStrip, BossRushFxBlend.Additive, BossRushFxKit.GainHot);
             if (material == null) return;
             GameObject go = new GameObject("BossRush_TrialBolt");
             go.transform.position = target;
-            go.AddComponent<ArenaTrialsBoltFade>().Build(material, target);
+            go.AddComponent<ArenaTrialsBoltFade>().Build(material, target, color);
         }
 
         /// <summary>
@@ -556,30 +562,39 @@ namespace BossRush
         }
     }
 
-    /// <summary>落雷的折线电光：0.06 秒亮、暗一下、再亮、0.3 秒内熄灭后自毁。</summary>
+    /// <summary>
+    /// 一道落雷：先定几个大弯，再一层层折小（中点位移），折角有大有小；主干越往下越粗，外面裹一层淡光，半路岔出三根细枝。
+    /// 0.06 秒亮、暗一下、再亮、0.3 秒内熄灭后自毁。点位出生时算好，之后只改颜色。
+    /// </summary>
     internal sealed class ArenaTrialsBoltFade : MonoBehaviour
     {
-        private LineRenderer trunk;
-        private LineRenderer branch;
+        private const int Twigs = 3;
+        private LineRenderer trunk, halo;
+        private readonly LineRenderer[] twigs = new LineRenderer[Twigs];
         private float age;
+        private Color tint, hot;
 
-        internal void Build(Material material, Vector3 target)
+        internal void Build(Material material, Vector3 target, Color color)
         {
-            trunk = CreateLine("Trunk", material, 0.22f);
-            branch = CreateLine("Branch", material, 0.1f);
+            tint = color;
+            hot = Color.Lerp(color, Color.white, 0.7f);
             Vector3 top = target + new Vector3(UnityEngine.Random.Range(-2.5f, 2.5f), 16f, UnityEngine.Random.Range(-2.5f, 2.5f));
-            Vector3[] points = Zigzag(top, target + Vector3.up * 0.1f, 14, 0.75f);
-            trunk.positionCount = points.Length;
-            trunk.SetPositions(points);
-            int fork = UnityEngine.Random.Range(4, 8);
-            Vector3 forkEnd = points[fork] + new Vector3(UnityEngine.Random.Range(-4f, 4f), -UnityEngine.Random.Range(3f, 5f), UnityEngine.Random.Range(-4f, 4f));
-            Vector3[] side = Zigzag(points[fork], forkEnd, 6, 0.5f);
-            branch.positionCount = side.Length;
-            branch.SetPositions(side);
+            Vector3[] points = Jagged(top, target + Vector3.up * 0.1f, 5, 1.7f);
+            halo = CreateLine("Halo", material, 0.5f, 0.9f, points);
+            trunk = CreateLine("Trunk", material, 0.09f, 0.15f, points);
+            for (int i = 0; i < Twigs; i++)
+            {
+                // 岔枝一根比一根低，都往外往下走，越走越细。
+                int at = 7 + i * 7 + UnityEngine.Random.Range(-2, 3);
+                Vector3 side = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f) * Vector3.forward;
+                float reach = UnityEngine.Random.Range(1.6f, 3.4f);
+                Vector3 end = points[at] + side * reach + Vector3.down * (reach * UnityEngine.Random.Range(0.7f, 1.3f));
+                twigs[i] = CreateLine("Twig" + i, material, 0.07f, 0.015f, Jagged(points[at], end, 3, 0.45f));
+            }
             Apply(1f);
         }
 
-        private LineRenderer CreateLine(string name, Material material, float width)
+        private LineRenderer CreateLine(string name, Material material, float from, float to, Vector3[] points)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -591,33 +606,40 @@ namespace BossRush
             line.numCapVertices = 2;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
-            line.widthCurve = new AnimationCurve(new Keyframe(0f, width * 0.6f), new Keyframe(0.8f, width), new Keyframe(1f, width * 1.4f));
+            line.widthCurve = AnimationCurve.Linear(0f, from, 1f, to);
+            line.positionCount = points.Length;
+            line.SetPositions(points);
             return line;
         }
 
-        private static Vector3[] Zigzag(Vector3 from, Vector3 to, int count, float jitter)
+        /// <summary>中点位移：两点之间取中点推开一截，再对两半各来一遍，每一层推得更小。</summary>
+        private static Vector3[] Jagged(Vector3 from, Vector3 to, int levels, float sway)
         {
-            Vector3[] points = new Vector3[count];
-            for (int i = 0; i < count; i++)
+            int last = 1 << levels;
+            var points = new Vector3[last + 1];
+            points[0] = from;
+            points[last] = to;
+            Vector3 along = (to - from).normalized;
+            for (int step = last; step > 1; step >>= 1, sway *= 0.52f)
             {
-                float t = i / (float)(count - 1);
-                Vector3 p = Vector3.Lerp(from, to, t);
-                if (i > 0 && i < count - 1)
+                int half = step >> 1;
+                for (int i = half; i < last; i += step)
                 {
-                    float j = jitter * Mathf.Sin(t * Mathf.PI);
-                    p += new Vector3(UnityEngine.Random.Range(-j, j), 0f, UnityEngine.Random.Range(-j, j));
+                    Vector3 push = UnityEngine.Random.insideUnitSphere * sway;
+                    points[i] = (points[i - half] + points[i + half]) * 0.5f + push - along * (Vector3.Dot(push, along) * 0.75f);
                 }
-                points[i] = p;
             }
             return points;
         }
 
         private void Apply(float level)
         {
-            Color core = new Color(0.92f, 0.95f, 1f, Mathf.Clamp01(level));
-            Color tail = new Color(ArenaTrialsFx.Silver.r, ArenaTrialsFx.Silver.g, ArenaTrialsFx.Silver.b, Mathf.Clamp01(level * 0.8f));
+            Color core = new Color(hot.r, hot.g, hot.b, Mathf.Clamp01(level));
+            Color tail = new Color(tint.r, tint.g, tint.b, Mathf.Clamp01(level * 0.8f));
             if (trunk != null) { trunk.startColor = tail; trunk.endColor = core; }
-            if (branch != null) { branch.startColor = tail; branch.endColor = new Color(core.r, core.g, core.b, core.a * 0.7f); }
+            if (halo != null) halo.startColor = halo.endColor = new Color(tint.r, tint.g, tint.b, Mathf.Clamp01(level * 0.1f));
+            for (int i = 0; i < Twigs; i++)
+                if (twigs[i] != null) { twigs[i].startColor = tail; twigs[i].endColor = new Color(tint.r, tint.g, tint.b, tail.a * 0.25f); }
         }
 
         private void Update()

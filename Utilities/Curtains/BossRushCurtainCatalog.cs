@@ -106,6 +106,12 @@ namespace BossRush
 
         internal static string SetAssetName(BossRushCurtainTheme theme) { return "curtain_set_" + Key(theme); }
 
+        /// <summary>
+        /// 地图重做以后，它的小景单独成包（`<键>_curtain`），跟着那张图走，不用连别的主题一起重打。
+        /// 这个包不在时用公共幕布包里的那一份；远景画始终在公共包。
+        /// </summary>
+        internal static string OwnSetBundle(BossRushCurtainTheme theme) { return "Assets/arenas/" + Key(theme) + "_curtain"; }
+
         internal static string BackdropAssetName(BossRushCurtainTheme theme, BossRushCurtainVariant variant)
         {
             return "curtain_backdrop_" + Key(theme) + (variant == BossRushCurtainVariant.Go ? "_go" : "_back");
@@ -130,9 +136,9 @@ namespace BossRush
                     return;
                 case BossRushCurtainTheme.Moonwatch:
                     Pick(variant, out title, out small,
-                        "上车！", "All Aboard!", "河谷起雾，车窗外远远挂着那只假月亮。", "Mist in the valley. Far past the bus window hangs the prop moon.",
-                        "答到", "Present!", "铜铃响了一声，人头对上了。", "One chime of the brass bell. Headcount matches.",
-                        "少了一个", "One Short", "尾水还响着，芦苇把脚印盖住了。", "The tailwater roars on; reeds close over your tracks.");
+                        "上车！", "All Aboard!", "车窗外，挂着那只假月亮", "The prop moon hangs past the window",
+                        "答到", "Present!", "铜铃一响，人头对上了", "One chime. The headcount matches",
+                        "少了一个", "One Short", "芦苇把脚印盖住了", "Reeds close over your tracks");
                     return;
                 case BossRushCurtainTheme.LastShift:
                     Pick(variant, out title, out small,

@@ -65,6 +65,8 @@ namespace BossRush
             public float KeyIntensity, FillIntensity, Bloom, BloomThreshold, Vignette, Contrast, Saturation;
             /// <summary>小景自研着色器的昼夜系数（0 白天 … 1 夜里，窗户与灯箱随它亮）。</summary>
             public float Night;
+            /// <summary>小景淋湿几分（潮闸镇着色器的雨量，木板变深、映出天光）；别的小景着色器没有这个量。</summary>
+            public float Wet;
         }
 
         /// <summary>
@@ -74,7 +76,11 @@ namespace BossRush
         private static Look LookOf(BossRushCurtainTheme theme, BossRushCurtainVariant variant)
         {
             Look look = LookOf(variant);
-            if (variant == BossRushCurtainVariant.Fallen) return look;
+            if (variant == BossRushCurtainVariant.Fallen)
+            {
+                if (theme == BossRushCurtainTheme.Tidegate) look.Wet = 0.8f;
+                return look;
+            }
             bool go = variant == BossRushCurtainVariant.Go;
             switch (theme)
             {
@@ -86,6 +92,7 @@ namespace BossRush
                         look.FillColor = new Color(0.90f, 0.94f, 0.98f); look.FillIntensity = 0.55f;
                         look.Ambient = new Color(0.58f, 0.60f, 0.62f); look.DioramaAmbient = new Color(0.54f, 0.56f, 0.58f);
                         look.Contrast = 5f; look.Saturation = 0f; look.Bloom = 0.55f;
+                        look.Wet = 0.25f;
                     }
                     else
                     {
@@ -94,6 +101,7 @@ namespace BossRush
                         look.FillColor = new Color(0.88f, 0.80f, 0.78f); look.FillIntensity = 0.45f;
                         look.Ambient = new Color(0.46f, 0.42f, 0.42f); look.DioramaAmbient = new Color(0.43f, 0.39f, 0.40f);
                         look.Night = 0.35f;
+                        look.Wet = 1f;
                     }
                     return look;
                 case BossRushCurtainTheme.Moonwatch:
@@ -184,7 +192,7 @@ namespace BossRush
                         KeyAngles = new Vector2(20f, -141f), KeyColor = new Color(0.66f, 0.71f, 0.86f), KeyIntensity = 0.8f,
                         FillAngles = new Vector2(30f, 38f), FillColor = new Color(0.55f, 0.60f, 0.76f), FillIntensity = 0.34f,
                         Ambient = new Color(0.28f, 0.30f, 0.36f), DioramaAmbient = new Color(0.26f, 0.28f, 0.35f),
-                        BackdropTint = new Color(0.52f, 0.55f, 0.64f), ColorFilter = new Color(0.92f, 0.95f, 1f),
+                        BackdropTint = new Color(0.57f, 0.54f, 0.64f), ColorFilter = new Color(0.92f, 0.95f, 1f),
                         Bloom = 0.35f, BloomThreshold = 1f, Vignette = 0.36f, Contrast = 6f, Saturation = -38f
                     };
                 default:
@@ -225,6 +233,7 @@ namespace BossRush
                 {
                     ClearChildren(model.RightHandSocket);
                     ClearChildren(model.LefthandSocket);
+                    ClearStatusEffects(model.ArmorSocket);
                 }
                 // 组件之间有依赖，删到没有为止（同百兽厅石台上的那只）。
                 for (int round = 0; round < 6; round++)
@@ -274,6 +283,21 @@ namespace BossRush
         {
             if (socket == null) return;
             for (int i = socket.childCount - 1; i >= 0; i--) DestroyImmediate(socket.GetChild(i).gameObject);
+        }
+
+        /// <summary>
+        /// 官方把燃烧、中毒、空间风暴这些状态的特效（火苗、碎片、点光）挂在胸甲挂点下（Buff.Setup）。不摘的话，离场那一刻
+        /// 身上带着什么，幕布上就一直演什么：空间状态的紫光会把旁边的栏杆一起照紫。护甲本身带 ItemAgent，留着。
+        /// </summary>
+        private static void ClearStatusEffects(Transform socket)
+        {
+            if (socket == null) return;
+            for (int i = socket.childCount - 1; i >= 0; i--)
+            {
+                Transform child = socket.GetChild(i);
+                if (child.name.EndsWith("(Clone)", StringComparison.Ordinal) && child.GetComponent<ItemStatsSystem.ItemAgent>() == null)
+                    DestroyImmediate(child.gameObject);
+            }
         }
 
         internal static BossRushCurtainStage Build(Scene scene, BossRushCurtainTheme theme, BossRushCurtainVariant variant,
@@ -380,6 +404,9 @@ namespace BossRush
                 HoldGlobal("_TidegateLagoon", new Vector4(-1f, 0f, 0f, 0f), false);
                 HoldGlobal("_TidegateWetTide", new Vector4(-0.6f, 0f, 0f, 0f), false);
                 HoldGlobal("_TidegateWetLagoon", new Vector4(-1f, 0f, 0f, 0f), false);
+                // 木板湿几分按这一幕来，不跟着离场那一刻的天气；夜里撤离时灯塔的扫光也不许照进来。
+                HoldGlobal("_TidegateRain", new Vector4(look.Wet, 0f, 0f, 0f), false);
+                HoldGlobal("_TidegateBeamPosition", Vector4.zero, true);
             }
             if (held.Count == 0) return;
             RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;

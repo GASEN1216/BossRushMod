@@ -880,6 +880,8 @@ namespace BossRush
         // ============================================================================
         private const string TICKET_NAME_CN = "BossRush 船票";
         private const string TICKET_NAME_EN = "BossRush Ticket";
+        /// <summary>船票资源包里写死的键。显示名改过写法，这个键不能跟着改：对不上就显示成 *Boss Rush船票*。</summary>
+        private const string TICKET_PREFAB_KEY = "Boss Rush船票";
         private const string TICKET_DESC_CN = "皱巴巴的单程票，上面有阿稳的签章。\n<color=#BBBBBB>带船票去路牌选图出发。空装入场为白手起家。</color>";
         private const string TICKET_DESC_EN = "A crumpled one-way ticket stamped by Awen.\n<color=#BBBBBB>Take it to the sign and choose a map. Enter empty-handed for From Scratch.</color>";
 
@@ -931,6 +933,8 @@ namespace BossRush
                 "BossRush_Ticket",
                 L10n.T(TICKET_NAME_CN, TICKET_NAME_EN),
                 L10n.T(TICKET_DESC_CN, TICKET_DESC_EN));
+            LocalizationHelper.InjectLocalization(TICKET_PREFAB_KEY, L10n.T(TICKET_NAME_CN, TICKET_NAME_EN));
+            LocalizationHelper.InjectLocalization(TICKET_PREFAB_KEY + "_Desc", L10n.T(TICKET_DESC_CN, TICKET_DESC_EN));
         }
 
         public static void InjectCakeLocalization(int typeId)

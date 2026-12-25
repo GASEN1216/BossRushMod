@@ -268,6 +268,34 @@ namespace BossRush.Common.Utils
         }
 
         /// <summary>
+        /// 把对象上「无参、返回 bool」的公开实例方法绑成委托。每帧都要问的状态（按键这一帧按下、按住、这一帧松开）
+        /// 用它直接调：MethodInfo.Invoke 每次都把返回值装箱。没有这个方法、签名不符或绑不上时返回 null，
+        /// 调用方照旧走自己的备用检测。委托一直拿着 target：target 换了或作废时，调用方要把委托一起放下。
+        /// </summary>
+        /// <param name="target">方法所在的对象</param>
+        /// <param name="methodName">方法名</param>
+        /// <returns>绑好的委托，绑不上返回 null</returns>
+        public static Func<bool> BindBool(object target, string methodName)
+        {
+            if (target == null || string.IsNullOrEmpty(methodName)) return null;
+
+            try
+            {
+                MethodInfo method = GetMethod(target.GetType(), methodName, BindingFlags.Public | BindingFlags.Instance);
+                if (method == null || method.ReturnType != typeof(bool) || method.GetParameters().Length != 0)
+                {
+                    return null;
+                }
+
+                return (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), target, method);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// 调用方法
         /// </summary>
         /// <param name="obj">对象</param>

@@ -58,7 +58,7 @@ namespace BossRush
             },
             new ModMapTravelDestination
             {
-                Id = MoonwatchRaidScene.SceneId, NameCN = "望月川", NameEN = "Moonwatch Valley", Fee = 3000L,
+                Id = MoonwatchRaidScene.SceneId, NameCN = "望月川", NameEN = "Moonwatch Vale", Fee = 3000L,
                 Preview = "moonwatch-preview.png", WorldRoot = MoonwatchRaidScene.WorldRootName,
                 Anchors = new[] { "Markers/Exits/bus", "Markers/Interact/power", "Markers/Exits/ferry" }
             },

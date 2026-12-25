@@ -4,13 +4,15 @@
 1. 四张图都在目录里，场景 ID 用各图常量，入场费为正。
 2. 开放记录只写 Mod 自己的分槽存档（BossRush_ModMapTravel_v1），不碰官方 BeaconManager 存档键（AGENTS.md §10）。
 3. 出发地图只在普通出击选图里挂（BossRush / 尸潮借用选图不挂），自有条目的 Refresh 由自己接管。
-4. 照官方 LoadTask：确认后才再核 CanDepart、按官方 Cost.Pay 扣费，付成功才出发；还在基地就出发失败的退钱。
+4. 照官方 LoadTask：确认后才再核 CanDepart、按官方 Cost.Pay 扣费，付成功才出发；基地失败退钱，望月川装配失败回基地后也要退。
 5. 潮闸镇、望月川的出发由各自模块登记（带光照准备）并在 OnDestroy 撤掉；天空岛走码头同一个出发前收尾。
-6. 图里路牌：位置吸到导航面并与锚点连通，读条时长写进官方私有字段并读回核对。
+6. 图里路牌：位置吸到导航面并与锚点连通，读条时长写进官方私有字段并读回核对；M 图上的名字跟着语言走。
 """
 import re
 import sys
 from pathlib import Path
+
+from cs_source_util import clean_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,6 +62,12 @@ def main():
     if "HarmonyPriority(Priority.HigherThanNormal)" not in selection:
         errors.append("挂条目要排在险境角标之前")
 
+    depart = module.split("internal bool CanDepart(", 1)[-1].split("private static bool Fail(", 1)[0]
+    for raid in ("LastShiftSession.CanEnter(owner, false, out reason)", "TidegateSession.CanEnter(owner, out reason)",
+                 "MoonwatchSession.CanEnter(owner, out reason)", "SkyIslandSession.CanEnter(owner, out reason)"):
+        if raid not in depart:
+            errors.append("付款前没问这张图能不能进（缺资源包照样收入场费）: " + raid)
+
     confirm = selection.split("private static IEnumerator Confirm(", 1)[-1].split("private static bool Alive(", 1)[0]
     order = ["ViewConfirmClicked(view)", "module.CanDepart(dest, out reason) && cost.Enough", "paid = cost.Pay();",
              "if (!paid)", "yield break;", "module.Depart(dest, dest.Fee);"]
@@ -71,11 +79,31 @@ def main():
             break
         pos = nxt
 
-    report = module.split("private void Report(", 1)[-1].split("private bool StillInBase()", 1)[0]
-    if "error && refundAmount > 0 && StillInBase()" not in report or "BossRushMoneyTransfer.TryAdd(amount" not in report:
+    def section(text, start, end):
+        return " ".join(clean_source(text).partition(start)[2].partition(end)[0].split())
+
+    report = section(module, "private void Report(", "private void TryRefund()")
+    refund = section(module, "private void TryRefund()", "private bool StillInBase()")
+    tick = section(module, "private void TickRefund()", "private void TryPlaceSignpost()")
+    if "if (error && refundAmount > 0 && StillInBase()) TryRefund();" not in report:
         errors.append("还在基地就出发失败要退入场费")
-    if "refundAmount = 0;" not in report:
-        errors.append("退款只能退一次")
+    if 'refundSlot != SavesSystem.CurrentSlot' not in refund or not re.search(
+            r'refundAmount = 0; if \(!BossRushMoneyTransfer\.TryAdd\(amount, "ModMapTravel"\)\)', refund):
+        errors.append("退款只能退给原存档，且必须在到账通知前清掉金额，防止重入")
+    if not re.search(r'if \(moonwatchReceipt != null\) \{ if \(!SceneLoader.IsSceneLoading && LevelManager.AfterInit'
+                     r'.*?LevelManager.Instance.IsBaseLevel.*?owner.GetComponent<MoonwatchSession>\(\) == null\) TryRefund\(\); return; \}'
+                     r' if \(!StillInBase\(\)', tick):
+        errors.append("望月川在装配完成前不能因切图清掉退款，失败须等会话结束回到基地再退")
+    session = read("Moonwatch/MoonwatchSession.cs")
+    can_enter = section(session, "internal static bool CanEnter(", "internal static void Enter(")
+    assets = section(read("Moonwatch/MoonwatchRaidScene.cs"), "internal static bool HasWorldAssets()", "internal static bool IsBundleDeployed()")
+    if "if (!MoonwatchRaidScene.HasWorldAssets())" not in can_enter or any(
+            "File.Exists(Path.Combine(folder, " + field + "))" not in assets
+            for field in ("MoonwatchSurface.BundleFile", "MoonwatchGreens.DataFile", "MoonwatchOverheadFade.BundleFile")):
+        errors.append("望月川须在付款前检查装配必需的地表、植被和遮挡资源")
+    build = section(session, "private IEnumerator Build(", "public bool HasInitialized()")
+    if "MoonwatchRuntimeModule.Visits.Arrived(); ModMapTravelRuntimeModule.Current?.ConfirmMoonwatchEntry(report);" not in build:
+        errors.append("望月川须在装配完成并登记抵达后确认入场费")
 
     for name, text, scene in (("潮闸镇", tidegate, "TidegateRaidScene.SceneId"), ("望月川", moonwatch, "MoonwatchRaidScene.SceneId")):
         if "ModMapTravelRuntimeModule.RegisterDeparture(" + scene not in text:
@@ -123,9 +151,14 @@ def main():
     # 卡片按自身比例裁正中一条，不把整张预览图压扁（owner 2026-12-18 看实机截图：月亮球、017 车头被压成椭圆）；裁出的图随条目销毁。
     fit = selection.split("private static void FitCardImage(", 1)[-1].split("internal static void OnLockedClick(", 1)[0]
     if "BossRushMapSelectionHelper.UpdateEntryThumbnailWithImage(entry, dest.Preview);\n                        FitCardImage(entry, dest.Preview);" not in selection.replace("\r\n", "\n") \
-            or "if (w / h < aspect) h = w / aspect; else w = h * aspect;" not in fit or "Sprite.Create(full.texture," not in fit \
-            or "if (CardSprite != null) Destroy(CardSprite);" not in selection:
+            or "if (w / h < aspect) h = w / aspect; else w = h * aspect;" not in fit or "if (CardSprite != null) Destroy(CardSprite);" not in selection:
         errors.append("快速出发卡片要按卡片比例裁预览图正中一条（不压扁），裁出的 Sprite 随条目销毁")
+    # 官方卡片自带圆角，按贴图坐标 0 到 1 算：裁出来的一条要单独拷成一张贴图，只取大图里的一块四个角就是直的（owner 2026-12-25）。
+    if "Graphics.CopyTexture(full.texture, 0, 0, cx, cy, cw, ch, strip, 0, 0, 0, 0);" not in fit \
+            or "tag.CardSprite = Sprite.Create(strip, new Rect(0f, 0f, cw, ch)," not in fit or "Sprite.Create(full.texture" in fit \
+            or "int cw = (int)w & ~3, ch = (int)h & ~3;" not in fit or fit.count("& ~3") != 4 \
+            or "if (CardTexture != null) Destroy(CardTexture);" not in selection:
+        errors.append("快速出发卡片的那一条要单独拷成一张贴图（按 4 对齐，随条目销毁），官方卡片自带的圆角才对得上")
     order = [catalog.find("Id = " + k) for k in ("TidegateRaidScene", "LastShiftRaidScene", "SkyIslandSceneReferenceBridge", "MoonwatchRaidScene")]
     if min(order) < 0 or order != sorted(order):
         errors.append("快速出发列表顺序应为潮闸镇、末班编组站、天空岛、望月川")
@@ -133,6 +166,12 @@ def main():
     if "sign.beacon = BuildBeacon(" not in signpost or "if (beacon != null) beacon.SetActive(!unlocked);" not in signpost \
             or "poi.Setup(PinIcon(), key);" not in signpost or "ExitIcon()" in signpost:
         errors.append("没钉的路牌要有光柱光环，M 图标记要用专属路牌图标")
+    # 切语言时 M 图上的路牌名要跟着变：名字统一在本地化总入口写（切语言会重跑），建标记时只取键。
+    names, _, pin = signpost.partition("internal static void InjectPinNames()")[2].partition("private GameObject CreatePin(bool marked)")
+    if any(names.count("LocalizationHelper.InjectLocalization(PinKey(d.Id, " + state + "), ") != 1 for state in ("true", "false")) or "foreach (ModMapTravelDestination d in ModMapTravelCatalog.All)" not in names \
+            or "string key = PinKey(dest.Id, marked);" not in pin or "InjectLocalization(" in pin.split("internal static float MarkTime", 1)[0] \
+            or "ModMapTravelSignpost.InjectPinNames();" not in read("Integration/BossRushIntegrationRuntimeModule_ContentRegistration.cs"):
+        errors.append("M 图上的路牌名要挂在本地化总入口，建标记时不许把当时语言的字写死")
     if "SpawnPositionHelper.TryResolveReachableFrom(candidate, reachFrom," not in signpost \
             or "TryFindSpot(anchor.position, playerAt," not in signpost:
         errors.append("路牌位置要吸到导航面，并且从玩家出生处走得到")

@@ -203,6 +203,7 @@ namespace BossRush
         {
             fill.gameObject.layer = fillLayer;
             MeshRenderer renderer = fill.GetComponent<MeshRenderer>();
+            renderer.enabled = true; // 模板取自仓库里一盏关着的灯，网格渲染器跟着是关的；不打开这几盏补光就一直没亮过
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
@@ -211,6 +212,21 @@ namespace BossRush
             fill.Hardness = IndoorFillHardness;
             fill.FallOff = IndoorFillFalloff;
             fill.LightColor = IndoorFillColor;
+        }
+
+        /// <summary>
+        /// 按同一个官方模板单独给一盏灯，由调用方摆位置、写半径与颜色并负责销毁；停用状态交出。官方灯通道不可用时返回空。
+        /// </summary>
+        internal SodaPointLight Lamp(Transform parent, string name)
+        {
+            if (disposed || !officialFill || fillTemplate == null) return null;
+            SodaPointLight lamp = UnityEngine.Object.Instantiate(fillTemplate, parent, false);
+            lamp.gameObject.name = name;
+            lamp.transform.localRotation = Quaternion.identity;
+            ConfigureSodaFill(lamp);
+            // 模板取自仓库里一盏关着的灯，网格渲染器也是关的。
+            lamp.GetComponent<MeshRenderer>().enabled = true;
+            return lamp;
         }
 
         internal void HideRoom()

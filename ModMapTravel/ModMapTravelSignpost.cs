@@ -338,15 +338,24 @@ namespace BossRush
             return root;
         }
 
+        private static string PinKey(string id, bool marked) { return "BossRush_ModMapTravel_Pin_" + id + (marked ? "_Marked" : "_Unmarked"); }
+
+        /// <summary>M 图上的路牌名，四张图、钉没钉各一个。官方地图按键取字，所以挂在本地化总入口：切语言时那里会整份重写。</summary>
+        internal static void InjectPinNames()
+        {
+            foreach (ModMapTravelDestination d in ModMapTravelCatalog.All)
+            {
+                LocalizationHelper.InjectLocalization(PinKey(d.Id, true), L10n.T("传送路牌（已钉）", "Travel Signpost (marked)"));
+                LocalizationHelper.InjectLocalization(PinKey(d.Id, false), L10n.T("传送路牌（未钉）", "Travel Signpost (unmarked)"));
+            }
+        }
+
         /// <summary>M 图标记：没钉的亮金色、放大；钉过的换淡色「已钉」，以后来这张图还认得路牌在哪。</summary>
         private GameObject CreatePin(bool marked)
         {
             try
             {
-                string key = "BossRush_ModMapTravel_Pin_" + dest.Id + (marked ? "_Marked" : "_Unmarked");
-                LocalizationHelper.InjectLocalization(key, marked
-                    ? L10n.T("传送路牌（已钉）", "Travel Signpost (marked)")
-                    : L10n.T("传送路牌（未钉）", "Travel Signpost (unmarked)"));
+                string key = PinKey(dest.Id, marked);
                 var go = new GameObject(key);
                 go.transform.SetParent(transform, false);
                 SimplePointOfInterest poi = go.AddComponent<SimplePointOfInterest>();

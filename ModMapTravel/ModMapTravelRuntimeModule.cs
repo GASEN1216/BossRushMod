@@ -14,7 +14,7 @@ namespace BossRush
     {
         private const float ScanInterval = 1f;
         private const int MaxPlaceAttempts = 20;
-        /// <summary>付了钱、还没离开基地的那段时间里，出发失败就退钱；超过这个时长不再认。</summary>
+        /// <summary>未提供入场确认的路线只覆盖从基地出发的阶段。</summary>
         private const float RefundWindowSeconds = 180f;
 
         private static ModMapTravelRuntimeModule current;
@@ -31,6 +31,9 @@ namespace BossRush
         private long refundAmount;
         private int refundScene;
         private float refundUntil;
+        private int refundSlot, departureNumber;
+        // 每次出发都有独立的回调。免费班车或上一趟的回调不能确认本次扣款。
+        private Action<string, bool> moonwatchReceipt;
 
         public override string ModuleName { get { return "ModMapTravel"; } }
 
@@ -50,7 +53,7 @@ namespace BossRush
             if (persistence != null) persistence.Dispose();
             persistence = null;
             data = null;
-            refundAmount = 0;
+            ClearRefund();
             if (current == this) current = null;
             ResetStaticCaches();
         }
@@ -96,6 +99,7 @@ namespace BossRush
 
         private void OnSlotChanged()
         {
+            ClearRefund();
             data = null;
             openedSlot = -1;
         }
@@ -139,8 +143,8 @@ namespace BossRush
             if (id == LastShiftRaidScene.SceneId) return LastShiftSession.CanEnter(owner, false, out reason);
             if (id == TidegateRaidScene.SceneId) return departures[IndexOf(id)] != null ? TidegateSession.CanEnter(owner, out reason) : Fail(out reason);
             if (id == MoonwatchRaidScene.SceneId) return departures[IndexOf(id)] != null ? MoonwatchSession.CanEnter(owner, out reason) : Fail(out reason);
-            if (id == SkyIslandSceneReferenceBridge.SceneId)
-                return SkyIslandPreludeFlow.CanUseRoute(out reason) && SkyIslandSession.CanEnter(owner, out reason);
+            // 航线那一问 CanEnter 里就有，排在查文件之后：漏装资源包时要说「少了天空岛的资源」，别把人支去找杰夫
+            if (id == SkyIslandSceneReferenceBridge.SceneId) return SkyIslandSession.CanEnter(owner, out reason);
             return Fail(out reason);
         }
 
@@ -150,14 +154,20 @@ namespace BossRush
             return false;
         }
 
-        /// <summary>钱已按官方 Cost 付过：交给那张图自己的出发入口；还在基地就出发失败的，把这笔钱退回去。</summary>
+        /// <summary>按官方 Cost 付款后交给目标地图。望月川保留退款资格到整张图装配成功。</summary>
         internal void Depart(ModMapTravelDestination dest, long paid)
         {
             if (dest == null || owner == null) return;
             refundAmount = paid;
             refundScene = SceneManager.GetActiveScene().handle;
             refundUntil = Time.unscaledTime + RefundWindowSeconds;
-            Action<string, bool> report = (message, error) => Report(dest, message, error);
+            refundSlot = openedSlot;
+            int currentDeparture = ++departureNumber;
+            Action<string, bool> report = (message, error) =>
+            {
+                if (currentDeparture == departureNumber) Report(message, error);
+            };
+            moonwatchReceipt = dest.Id == MoonwatchRaidScene.SceneId && paid > 0 ? report : null;
             try
             {
                 string id = dest.Id, reason;
@@ -193,17 +203,38 @@ namespace BossRush
             if (owner != null && !string.IsNullOrEmpty(message)) owner.ShowMessage(message);
         }
 
-        private void Report(ModMapTravelDestination dest, string message, bool error)
+        internal void ConfirmMoonwatchEntry(Action<string, bool> receipt)
         {
-            if (error && refundAmount > 0 && StillInBase())
-            {
-                long amount = refundAmount;
-                refundAmount = 0;
-                bool refunded = BossRushMoneyTransfer.TryAdd(amount, "ModMapTravel");
-                Debug.LogWarning("[ModMapTravel] 出发失败，退入场费 " + amount + " ok=" + refunded + "：" + message);
-                if (refunded) message = (string.IsNullOrEmpty(message) ? "" : message + "\n") + Text.Refunded(amount);
-            }
+            if (receipt != null && ReferenceEquals(receipt, moonwatchReceipt)) ClearRefund();
+        }
+
+        private void ClearRefund()
+        {
+            refundAmount = 0;
+            moonwatchReceipt = null;
+        }
+
+        private void Report(string message, bool error)
+        {
+            if (error && refundAmount > 0 && StillInBase()) TryRefund();
             Notify(message);
+        }
+
+        private void TryRefund()
+        {
+            long amount = refundAmount;
+            if (amount <= 0 || refundSlot != SavesSystem.CurrentSlot) return;
+            if (Duckov.Economy.EconomyManager.Money > long.MaxValue - amount) return;
+            // Add 的同步通知可能重入。只有确认没到账且仍在同一档时，才保留重试资格。
+            refundAmount = 0;
+            if (!BossRushMoneyTransfer.TryAdd(amount, "ModMapTravel"))
+            {
+                if (refundSlot == SavesSystem.CurrentSlot) refundAmount = amount;
+                return;
+            }
+            ClearRefund();
+            Debug.LogWarning("[ModMapTravel] 出发失败，已退入场费 " + amount);
+            Notify(Text.Refunded(amount));
         }
 
         private bool StillInBase()
@@ -213,9 +244,16 @@ namespace BossRush
 
         private void TickRefund()
         {
-            // 场景开始切换就算走成了；超时也不再认退款。
-            if (SceneLoader.IsSceneLoading || SceneManager.GetActiveScene().handle != refundScene || Time.unscaledTime > refundUntil)
-                refundAmount = 0;
+            if (refundSlot != SavesSystem.CurrentSlot) { ClearRefund(); return; }
+            if (moonwatchReceipt != null)
+            {
+                // 换图时经济系统会重建。装配未确认且会话已清理，等同一存档回到可操作的基地再退。
+                if (!SceneLoader.IsSceneLoading && LevelManager.AfterInit && LevelManager.Instance != null
+                    && LevelManager.Instance.IsBaseLevel && owner != null && owner.GetComponent<MoonwatchSession>() == null)
+                    TryRefund();
+                return;
+            }
+            if (!StillInBase() || Time.unscaledTime > refundUntil) ClearRefund();
         }
 
         // ---------------- 图里的路牌 ----------------

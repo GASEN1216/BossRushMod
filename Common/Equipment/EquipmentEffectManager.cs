@@ -404,14 +404,6 @@ namespace BossRush.Common.Equipment
         }
 
         /// <summary>
-        /// 通过名称检查物品是否匹配
-        /// </summary>
-        protected bool CheckItemByName(Item item, string nameContains)
-        {
-            return item != null && item.name != null && item.name.Contains(nameContains);
-        }
-
-        /// <summary>
         /// 通过 Bool 标记检查物品是否匹配
         /// </summary>
         protected bool CheckItemByBoolFlag(Item item, string flagName)

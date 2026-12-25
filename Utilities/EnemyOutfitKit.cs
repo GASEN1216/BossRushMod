@@ -30,8 +30,21 @@ namespace BossRush
 {
     internal static class EnemyOutfitKit
     {
-        /// <summary>给角色的某个装备槽换上一件官方装备；typeId 为 0 时清空。失败抛 InvalidOperationException，旧件保持原样。</summary>
-        internal static void Equip(CharacterMainControl character, string slotName, int typeId)
+        /// <summary>
+        /// 捏脸用的眉毛放大倍数（潮闸镇、末班编组站、望月川头目、百兽志共用）。官方眉毛部件只有眼睛宽的六成，拾荒者脸的眉缩放是 1，
+        /// 在俯视镜头下几乎看不见（2026-12-24 离线拼脸核过）；1 号浓眉、2 号平板重眉本来就宽，少放一些。
+        /// </summary>
+        internal static float BrowScale(int brow)
+        {
+            return brow == 1 ? 2f : brow == 2 ? 1.15f : 2.2f;
+        }
+
+        /// <summary>
+        /// 给角色的某个装备槽换上一件官方装备；typeId 为 0 时清空。失败抛 InvalidOperationException，旧件保持原样。
+        /// <paramref name="noDrop"/>：只借来穿，挂官方 DestroyOnLootBox，不进尸体箱（同固定武器的口径）；
+        /// 陈列、联动件（<see cref="DisplayOnly"/>）不管传什么都按这一条。
+        /// </summary>
+        internal static void Equip(CharacterMainControl character, string slotName, int typeId, bool noDrop = false)
         {
             Slot slot = SkyIslandBossForge.FindSlot(character.CharacterItem, slotName);
             if (slot == null) throw new InvalidOperationException("缺少装备槽 " + slotName);
@@ -50,6 +63,12 @@ namespace BossRush
                 piece = ItemAssetsCollection.InstantiateSync(typeId);
                 if (piece == null || !slot.CanPlug(piece)) throw new InvalidOperationException("岗位装备不适配 " + slotName);
                 if (piece.UseDurability) piece.Durability = piece.MaxDurability * .65f;
+                if (noDrop || DisplayOnly(typeId))
+                {
+                    Tag destroy = GameplayDataSettings.Tags.DestroyOnLootBox;
+                    if (destroy == null) throw new InvalidOperationException("缺少尸体箱销毁标签");
+                    piece.Tags.Add(destroy);
+                }
                 Item previous;
                 if (!slot.Plug(piece, out previous)) throw new InvalidOperationException("岗位装备未插入 " + slotName);
                 piece = null;
@@ -167,9 +186,18 @@ namespace BossRush
             throw new InvalidOperationException("没有收到备弹 " + ammoTypeId);
         }
 
+        /// <summary>
+        /// 鸭舌帽 1136、圆框眼镜 1251、黑色三级甲 1367、黑猫头盔 1368 是特殊品质的陈列 / 联动件：敌人可以借来穿，
+        /// 但不许成为一条稳定的掉落来路，所以 Equip 一律给它们挂尸体箱销毁标签（2026-12-24）。
+        /// </summary>
+        internal static bool DisplayOnly(int typeId)
+        {
+            return typeId == 1136 || typeId == 1251 || typeId == 1367 || typeId == 1368;
+        }
+
         // ID / 原始名称对照本机官方 resources.assets 的 ItemAssetsCollection 核过（潮闸镇 2026-11 首次核对，末班编组站沿用）。
         // 只收普通 1–4 级件：穿在身上的就是尸体可搜到的装备，外形差异不靠额外奖励。
-        private static string OfficialKey(int typeId)
+        internal static string OfficialKey(int typeId)
         {
             switch (typeId)
             {
@@ -182,6 +210,7 @@ namespace BossRush
                 case 36: return "Item_BackpackLV1";
                 case 37: return "Item_BackpackLV2";
                 case 38: return "Item_BackpackLV3";
+                case 41: return "Item_HelmatLV1";
                 case 42: return "Item_HelmatLV2";
                 case 43: return "Item_HelmatLV3";
                 case 44: return "Item_HelmatLV4";
@@ -191,12 +220,21 @@ namespace BossRush
                 case 679: return "Item_HeadsetLV1";
                 case 741: return "Item_Glass";
                 case 744: return "Item_SunGlass";
+                case 1079: return "Item_Armor_ElecLandProtect";
+                case 1136: return "Item_Helmat_PeakedCap";
+                case 1139: return "Item_ArmorLV3_2";
                 case 1142: return "Item_ArmorLV3_3";
                 case 1143: return "Item_HelmatLV1_2";
                 case 1144: return "Item_HelmatLV2_2";
                 case 1145: return "Item_HelmatLV3_2";
                 case 1146: return "Item_HelmatLV3_UN";
+                case 1251: return "Item_FackMask_Football_Glass";
+                case 1307: return "Item_ArmorLV1_Snow";
                 case 1312: return "Item_HelmatLV1_Snow";
+                case 1313: return "Item_HelmatLV2_Snow";
+                case 1314: return "Item_HelmatLV3_Snow";
+                case 1367: return "Item_ArmorLV3";
+                case 1368: return "Item_HelmatLV2_Black";
                 case 1635: return "Item_Helmat_Island_Headscarf";
                 case 1636: return "Item_Helmat_Island_Straw";
                 default: throw new InvalidOperationException("未登记的岗位装备 " + typeId);

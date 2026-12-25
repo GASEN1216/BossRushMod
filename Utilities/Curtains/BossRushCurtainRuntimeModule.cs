@@ -36,7 +36,7 @@ namespace BossRush
         private string pendingCurtainName;
         private GameObject pendingDuck;
         private int stagedSceneHandle;
-        private AssetBundle bundle;
+        private AssetBundle bundle, setBundle;
         private bool warned;
         // 离场一方先清了模式再切图时留下的主题：下一次切图读走即清，至迟随下一次加载完成作废。
         private BossRushCurtainTheme heldLeavingTheme;
@@ -219,7 +219,7 @@ namespace BossRush
                 if (bundle == null) bundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(BossRushCurtainCatalog.BundleRelativePath))
                     ?? ResourceBundleLoader.LoadFromFile(BundlePath());
                 if (bundle == null) throw new InvalidOperationException("幕布包无法读取");
-                GameObject set = bundle.LoadAsset<GameObject>(BossRushCurtainCatalog.SetAssetName(pendingTheme));
+                GameObject set = LoadSet(pendingTheme);
                 Texture2D backdrop = bundle.LoadAsset<Texture2D>(BossRushCurtainCatalog.BackdropAssetName(pendingTheme, pendingVariant));
                 if (set == null) throw new InvalidOperationException("幕布包里没有 " + BossRushCurtainCatalog.SetAssetName(pendingTheme));
                 BossRushCurtainStage.Build(scene, pendingTheme, pendingVariant, set, backdrop, pendingDuck);
@@ -236,6 +236,19 @@ namespace BossRush
                 pendingCurtainName = null;
                 ReleasePending();
             }
+        }
+
+        /// <summary>小景先找那张图自己的包；包不在、或里头没有这一件，就用公共幕布包里的。</summary>
+        private GameObject LoadSet(BossRushCurtainTheme theme)
+        {
+            string name = BossRushCurtainCatalog.SetAssetName(theme), path = Path.Combine(ModBehaviour.GetModPath(), BossRushCurtainCatalog.OwnSetBundle(theme));
+            if (File.Exists(path))
+            {
+                if (setBundle == null) setBundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(path)) ?? ResourceBundleLoader.LoadFromFile(path);
+                GameObject set = setBundle == null ? null : setBundle.LoadAsset<GameObject>(name);
+                if (set != null) return set;
+            }
+            return bundle.LoadAsset<GameObject>(name);
         }
 
         private void OnSceneUnloaded(Scene scene)
@@ -262,10 +275,16 @@ namespace BossRush
 
         private void ReleaseBundle()
         {
-            if (bundle == null) return;
-            try { bundle.Unload(true); }
+            Unload(ref bundle);
+            Unload(ref setBundle);
+        }
+
+        private static void Unload(ref AssetBundle loaded)
+        {
+            if (loaded == null) return;
+            try { loaded.Unload(true); }
             catch (Exception e) { Debug.LogWarning("[Curtains] 幕布包卸载失败: " + e.Message); }
-            bundle = null;
+            loaded = null;
         }
 
         private void WarnOnce(string message)

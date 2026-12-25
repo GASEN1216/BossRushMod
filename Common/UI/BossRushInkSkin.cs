@@ -747,8 +747,9 @@ namespace BossRush
         /// <summary>
         /// 面板打开：背后一滴墨洇开（0.6 秒，停在淡淡的墨池），面板从 0.97 缓缓放到 1 并淡入，
         /// 标题金笔随后写出。面板需要有 CanvasGroup（没有就加）。
+        /// onScene = 直接压在战斗画面上：那一滴用深墨，浅云气在暗地上发灰。
         /// </summary>
-        internal static void PlayInkReveal(RectTransform panel)
+        internal static void PlayInkReveal(RectTransform panel, bool onScene = false)
         {
             if (panel == null) return;
             BossRushInkMotion motion = BossRushInkMotion.For(panel.gameObject);
@@ -771,13 +772,15 @@ namespace BossRush
                 bloom.SetSiblingIndex(panel.GetSiblingIndex());
                 Image blot = bloomObject.AddComponent<Image>();
                 blot.sprite = GetBlotSprite();
-                blot.color = new Color(BloomTint.r, BloomTint.g, BloomTint.b, 0f);
+                Color tint = onScene ? BossRushInkColors.InkWash : BloomTint;
+                float pool = onScene ? 0.34f : 0.16f;
+                blot.color = new Color(tint.r, tint.g, tint.b, 0f);
                 blot.raycastTarget = false;
                 motion.Add(0f, 0.6f, true, t =>
                 {
                     if (bloom == null) return;
                     bloom.localScale = Vector3.one * Mathf.Lerp(0.3f, 1f, t);
-                    blot.color = new Color(blot.color.r, blot.color.g, blot.color.b, Mathf.Lerp(0f, 0.16f, Mathf.Min(1f, t * 1.6f)));
+                    blot.color = new Color(blot.color.r, blot.color.g, blot.color.b, Mathf.Lerp(0f, pool, Mathf.Min(1f, t * 1.6f)));
                 });
             }
             motion.Add(0.06f, 0.45f, false, t => { if (group != null) group.alpha = t; });

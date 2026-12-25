@@ -43,7 +43,7 @@ namespace BossRush
     {
         private readonly ModRaidProfile profile;
         private AssetBundle bundle;
-        private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed;
+        private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed, evacuationSettled;
         private TimeOfDayConfig timeOfDay;
         private ModRaidRecovery recovery;
         private float retryAt;
@@ -226,14 +226,20 @@ namespace BossRush
                 // 撤离照抄官方 `SceneLoaderProxy.Task`：NotifyEvacuated -> ClosureView(1s) -> 幕布换成 EvacuateScreenScene -> LoadScene。
                 // 官方 LoadScene 内部还会再 notify 一次（notifyEvacuation: true），这是原版既有行为，如实照搬。
                 SceneReference curtain = null;
+                // 官方加载器出错会自动重试。通知和结算页一趟只走一次：重来的话玩家要多点一次「继续」，官方后台也多记一次撤离。
+                bool settle = evacuated && !evacuationSettled;
                 if (evacuated)
                 {
                     try
                     {
-                        if (LevelManager.Instance != null)
-                            LevelManager.Instance.NotifyEvacuated(
-                                new EvacuationInfo(MultiSceneCore.ActiveSubSceneID, Vector3.zero));
-                        await ClosureView.ShowAndReturnTask(1f);
+                        if (settle)
+                        {
+                            evacuationSettled = true;
+                            if (LevelManager.Instance != null)
+                                LevelManager.Instance.NotifyEvacuated(
+                                    new EvacuationInfo(MultiSceneCore.ActiveSubSceneID, Vector3.zero));
+                            await ClosureView.ShowAndReturnTask(1f);
+                        }
                         curtain = GameplayDataSettings.SceneManagement.EvacuateScreenScene;
                     }
                     catch (Exception e)
@@ -245,7 +251,7 @@ namespace BossRush
                 }
                 ModRaidSceneBridge.BeginLoadVisuals(this, GameplayDataSettings.SceneManagement.BaseScene, returnFailed);
                 await SceneLoader.Instance.LoadScene(GameplayDataSettings.SceneManagement.BaseScene,
-                    curtain, clickToConinue: false, notifyEvacuation: evacuated, saveToFile: true);
+                    curtain, clickToConinue: false, notifyEvacuation: settle, saveToFile: true);
                 returnFailed = false;
                 baseReturned = true;
             }
