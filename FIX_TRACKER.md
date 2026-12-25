@@ -2,6 +2,46 @@
 
 更早的完整记录见 `archive/`。
 
+## 2026-12-25 鸭王杯押注改成局内筹码，一季最多换 2 万；押背包物品下线（COMPAT / SCHEMA+，未提交、未部署）
+
+- **起因：** 玩家反馈鸭王杯收益太高，机械雪人那一边尤其好赚。owner 12-25 用选项题定了三件：「弄个局内赌注，初始给 xxx 钱，然后结算时最多给 2w 钱给玩家，你自己设计吧，另外那个抵押物品的可以去掉了」；上限 2 万；战力表「别重拟合了，纯代码即可」。
+- **根因：** 押的是自己的钱，单场上限跟着余额涨，钱越多一季赚得越多；战力表里个别 Boss 被低估，专押它们长期是赚的。
+- **改法：** 每季开局发 10,000 筹码（`ModeHConfig.SeasonStartingChips`），押注输赢只动筹码，不动钱、不收入场费。单场上限 = 赢了拿回的不超过手上的筹码。第六场有战报后，筹码超过开局数的部分 1:1 换成钱，封顶 20,000（`SeasonCashOutCap`），每季一次；没打完不换。押注行改成「不押 / 筹码 33% / 66% / 自选」，自选滑条挂在同一行，「更多」展开行和押物品选择页删掉。
+- **账目：** 新文件 `ModeH/ModeHCashBetService_Chips.cs`（同一静态类的 partial，已登记编译清单）。筹码记在原押注账本里：`kind = 2`，可选字段 `chipRunId` / `chips` / `cashedRunId` / `cashedAmount`，不升 `schemaVersion`。押筹码、筹码输赢、筹码退回的钱数恒为 0，仍走 `Commit` 落盘；换钱照「先账本后动钱、同批落盘」。换钱入口 `CashOutSeasonChipsIfDue` 有三处调用：第六场结完、赛季收尾离场前、读档 / 换档 / 进图对账之后。
+- **保留的旧代码：** `ModeHItemBetStake.cs`、账本的 `TryReserve` / `TryReserveItems` / `TrySettleItems`。旧档里挂着的押钱、押物品照原规则结清或退回；两个执行回归也靠它们守三种押法共用的结清、退回和 `Commit`。玩家入口不再调用，守卫钉住。
+- **数怎么定的：** 拿已有的 493 场标定数据只读模拟。开局 10,000、封顶 20,000 时，普通押法一季平均换到约 1,600～2,900，到顶的不到 12%；专挑被低估那一边押的平均约 9,800。
+- **没改（owner 定）：** 战力表 `ModeHGroupPowerTable`。同一批数据里，机械雪人多的一边实赢 65%、报价 57%；`Cname_StormBoss5` 81% 对 63%，`Cname_IslandBoss` 76% 对 63%。押它们仍然更容易赢筹码，一季能换的钱封死在 20,000。
+- **兼容：** 旧版本（含联机版当前同步到的 2.8.3）读到 `kind = 2` 的账本会拒读并停在写屏障上，那个档在旧版本里押不了注，升级后恢复；不会把筹码当押金赔出真钱。名人堂「净赚」改成这一季筹码能换到的钱（加上更新前已结清的押钱净额），旧记录不动；同日追加里筹码赛季改记最后的筹码，见本节末尾。
+- **玩家看得到的文字：** 中英百科鸭王杯页押注一节重写、新手路线一句、v2.9.0 中英日志「调整」各加一条；对应六个 `wiki-site` 生成页在草稿目录里跑同步后只拷回这六页。放弃赛季确认框改成「没打完的赛季，手上的筹码作废，不换钱」。
+- **守卫：** `ModeHCashBetGuard` 加第 9 节（玩家入口不得再押钱 / 押物品、筹码三步钱数为 0、单场上限、换钱条件与封顶、三处接线、存档字段），内存变异探针 83 → 118 个，全部转红；`ModeHPrematchDeclutterGuard`、`ModeHPrematchPresentationGuard`、`ModeHSessionSummaryGuard` 跟着结构改。
+- **执行回归：** `ModeHItemBetLedger` 加第 11 节（抽取的筹码账本对内存钱包）；`SaveFailureRecovery` 加 `ChipSeason`（真账本、真 `Commit`：押注不动钱、没打完不换、到账被拒可重试、至多一次、封顶、别的赛季不换）。反向验证八项：故意改坏生产代码，对应回归转红，再按字节还原（sha 核对）；其中「每季一次」在 `SaveFailureRecovery` 里是等价变异（流程层另有一道预检），改由 `ModeHItemBetLedger` 守。`ModeHPlayerFlow`、`ModeHRecoverySecondReview`、`ModeHThirdReviewFixes` 的替身跟着去掉押物品页。
+- **验证（L1/L2，12-25 下午）：** 正式版仅编译（不部署）三次，最后一次在全部改动之后，退出码 0、零警告。鸭王杯相关守卫 61 条全绿。执行回归 `--filter ModeH` 14 项、`SaveFailureRecovery`、`GameplayLogFixes`、`AuditModeLifecycle` 全过，编了这批文件的夹具都在里面。全量守卫（15:15–15:27，3 并发）870 条，869 过，1 红：`LargeFileBudgetGuard` 报 `Utilities/EnemyRecoveryMonitor.cs` 1218 行超 1200，那是别的会话 15:13 改的文件，不在这批改动里。第一次全量在内存吃紧时卡死（读输出的线程报 MemoryError，主进程不退、没有子进程），停掉重跑的。
+- **没做到的（L3）：** 隔离副本没开成。D 盘只剩 3.8 GB（建副本要 7 GB，工具自己拒绝），另有两个会话的副本在。押注行排版只做了静态核对：行高 144，滑条读数到 109，说明小字从 118 起，不重叠。
+- **请 owner 实测：** ① 码头进鸭王杯，第 1 场赛前页页脚：押注行是「不押 / 两个筹码数 / 自选」（押冷门时两档会合成一颗），下面一行「筹码 10,000 · 打完 6 场换 0（最多 20,000）」。不合格：还有「更多」「押物品」「入场费」，或按钮上的数跟着你的余额走。② 点「自选」：同一行下面出滑条和「投入 / 上限 / 获胜返还 / 净收益」读数。不合格：读数和最下面那行小字叠在一起、滑条拖不动。③ 押一场、赢一场：账户余额不变，结算页多一行「手上筹码：…」。不合格：余额变了。④ 打完第 6 场：提示「鸭王杯筹码换到 …」，余额只多这个数，不超过 20,000；本场总结有「筹码 …，换到 …」。不合格：没到账、到账两次、超过 20,000。⑤ 打到一半在码头恢复页放弃赛季：余额不变。
+
+### 追加：名人堂改按筹码排（owner 2026-12-25 15:38 前后拍板，16:02 实施；COMPAT / SCHEMA+，未提交、未部署）
+
+- 起因：owner 问「紧张刺激的好玩的部分你保留了吗」。如实答了「保留一半」：对打、拍铃、倍率没动；筹码白给输了不疼、2 万对老玩家是小钱、筹码到 30,000 后再赢也不多换。给了两个改法，owner 答「只改名人堂」，15:58 又说「继续做吧，做完剩下的」。开季掏钱买筹码不做，单场上限不放开，2 万上限不动。
+- 做了什么：
+  - 名人堂按这一季最后的筹码排名，不封顶。封顶的只是换钱；换钱不清筹码，所以换钱前后入堂成绩一样。
+  - 排名：筹码赛季在前，先比筹码、再比押中场数、再比先后；以前押真钱打出的旧赛季排在后面，照旧先比押中场数、再比净赚。满员淘汰走同一个比较，最高纪录挤不掉。「先比筹码」是我按原话「按这一季最后的筹码排」定的。
+  - 名人堂页：筹码赛季写「筹码 87,000」/ "Chips 87,000"，旧赛季仍写「净赚 ±x」。
+  - 赛前页押注那一行末尾加「· 最高 87,000」/ " · Best 87,000"，取名人堂里筹码赛季的最大值；还没有筹码赛季就不写。只加了一个数，没加说明句。
+- 怎么存的：名人堂信封整份算摘要，加字段会让旧档校验失败，所以不加字段。记分仍是三段 `group:押中:场数:成绩`，在群战记录原先恒为空串的 `anomalyId` 上写 `ModeHGroupHallOfFame.ChipTag`（`chips`）。旧记录一条不动。旧版本读新记录时三段照常解出，只是把筹码显示成「净赚」。
+- 哪一季算筹码赛季：`ModeHRuntimeModule_BetFlow.cs` 的 `ComputeGroupSeasonScore`。这一季的净赚里只有筹码换的钱（没押过真钱）就是筹码赛季，记 `ChipsFor(runId)`；一场没押的记开局那 10,000。旧档里这一季押过真钱的，仍记净赚（真钱净赚 + 筹码能换的钱）、不带记号。`ComputeGroupSeasonNet` 没改。
+- 改的文件：`ModeH/ModeHGroupHallOfFame.cs`（`ChipTag`、`IsChipRecord`、`CompareRank`、`TryGetBestChips`，116 → 148 行）、`ModeH/ModeHRuntimeModule_BetFlow.cs`（`ComputeGroupSeasonScore`、`DescribeBestChips`，623 → 649 行）、`ModeH/ModeHRuntimeModule_GroupFlow.cs`（入堂记录与名人堂页，1189 → 1192 行，上限 1200）；`ModeH/ModeHGroupRoster.cs`、`ModeH/ModeHCashBetService_Chips.cs` 只改注释。
+- 守卫：`tests/ModeHCashBetGuard.py` 加第 10 节（入堂成绩不封顶、记号、三段记分、排序次序、最高纪录只看筹码赛季、名人堂页与赛前页的写法），内存变异探针 118 → 132 个；原「净赚不得取绝对值」的断言和探针跟着变量改名一起更新。
+- 回归：`tests/fixtures/ModeHGroupRoster/Program.cs` 加筹码赛季的排名、淘汰、最高纪录用例；`tests/fixtures/SaveFailureRecovery` 抽取 `ComputeGroupSeasonNet` / `ComputeGroupSeasonScore`，新用例 `HallOfFameScore`：一场没押、赢过换钱上限、换钱前后、输、旧档混押真钱。
+- 文字：`WikiContent/zh|en/mode/mode__mode_h.md`（押注、打完换钱、名人堂三处）、`WikiContent/zh|en/changelog__v2_9_0.md`（鸭王杯那一行后面加一句），四份 `wiki-site/docs` 生成页在临时目录生成后只拷回这四份；知识库「Mode H：百战留痕（黑市鸭王杯）」顶部那一节加一条；`docs/contracts.md` 押注账本那一段后面加一条名人堂记号的约定。
+- 验证（证据到 L2）：
+  - 正式版只编译（16:08–16:09，产物单独放 `Build\hof-73a3875d\`，没盖公共 DLL）：通过，零警告零错误。
+  - 守卫：`--filter ModeH` 61 / 61 过。全量（16:19–16:29，871 个，三路并发）867 过、4 红，都不在这次改的文件里：`EmptyCatchGuard`（`Utilities/SpawnPositionHelper.cs`）、`LargeFileBudgetGuard`（`Utilities/EnemyRecoveryMonitor.cs` 1218 行）、`ModBehaviourInstanceClassificationGuard`（ModeF 13 对基线 6；ModeH 仍是 1）、`SkyIslandSurfaceGuard`（`Build\sky_surface\geo\index.json` 不在）。
+  - 回归：`--filter ModeH` 14 / 14 过；`ModeHGroupRoster`、`SaveFailureRecovery` 在全量守卫之后又各跑一遍，过。
+  - 反向验证（在工作区外的副本里改坏生产代码，工作区一行没动）：`ComputeGroupSeasonScore` 改成封顶、恒算筹码赛季、不写记号，`SaveFailureRecovery` 三处都转红；`CompareRank` 去掉「筹码赛季在前」、去掉比筹码那一行，`TryGetBestChips` 把旧赛季也算进来，`ModeHGroupRoster` 三处都转红。第一轮「去掉筹码赛季在前」没红，是用例数据分不出来，加了一条「押中 0 场、只剩 100 筹码也排在所有旧赛季前面」之后转红。
+  - 百科：四份生成页与临时目录同步结果逐行比过，只差这次写的几句；`npx vitepress build docs` 通过（70 秒），中英两份鸭王杯页的产物里有新写的名人堂那句。
+- 没做的：隔离副本实机（筹码押注和名人堂都没在真游戏里跑过）。D 盘只剩 5 GB 开不了第三份副本，两份副本在总控的队伍里排着；排到 2 号位队尾（约 17:00 起），副本里装的还是不带名人堂改动的 v3。owner 16:51 说「不用等了我觉得 ok」，实机不做了，位置已退。五段实机脚本写好并在本地预编译通过，放在 `docs/guides/isolated-sampling/modeh-calibration/walkthrough/`，没跑过。赛前页那一行加了「· 最高 x」之后的排版只做了静态核对：说明文字 14 号、占整行宽，中文最长约 35 个字宽，英文约 70 个字符，没在游戏里看过会不会截断。
+- 请 owner 实测时看（接上面清单 ①–⑤）：⑥ 打完一季进名人堂，本季那一行写「筹码 x」，x 等于结算页上最后的筹码，超过 30,000 也照实写；⑦ 再开一季，赛前页押注那一行末尾有「· 最高 x」，x 是名人堂里最高的那个筹码数；⑧ 旧档里以前的赛季还在，排在筹码赛季后面，仍写「净赚」。不合格：筹码被写成 20,000 封顶、旧记录不见了、那一行文字被截断或换行。
+
 ## 2026-12-24 沙鹰刺客模组（原名孤鹰回旋）：爆头 114、枪声减半、放开重铸（COMPAT，未部署）
 
 - **起因：** 捐赠者要一枪头过 100、当狙用，owner 定换弹 1.8 秒并放开重铸，其余平衡交给 AI。推翻身体 40 / 爆头 152 / 换弹 1.2 秒，也推翻 12-23 的「不能重铸」。中间试过「身体 −3、倍率 +2.4 且隐藏锁死」，捐赠者看完说别锁，没留。他随后给了成稿：穿甲 +1、爆头倍率 +240%、枪声 −50%、腰射散布 −50%、0 重量、弹匣锁一发、新说明，并嫌开镜 0.65 秒慢；owner 点头照改，名字也用他的。
@@ -913,71 +953,6 @@ MSBuild 单独输出本次 DLL 路径，保留完整日志、文件存在性和�
 - 2026-12-01 百兽志测试台：成套测与全部连测（owner：「有需要人工的地方你就自动跳转场景并自动弄出效果，我只需看和打完成/不完成就行了是吗？然后也有全部可以提供我单独测试的按钮对吧？」——「两样都加」；SAFE：新增三份整份 `#if BOSSRUSH_DEV`，全自动与 `BestiaryNews` 的改动只在 Dev 区或 `_benchSegment` 为空时不生效，正式构建无变化；L2 + 隔离 Dev / 正式真编译；未实机）：首页加「成套测」八组 80 个按钮（物品、11 种消耗品与巢穴信物、旗帜、10 把群系武器与打击感、9 套两件套、9 种习性、图钉、基础、竞技场、赤月夜 / 斥候 / 农场事件、小动物 / 冠菌蚓 / 钓鱼、岚潮 / 风痕 / 天空岛群飞 / 潮闸镇守备 / 三只地图 Boss、拟态 / 封箱胶带 / 骑乘 / 偷东西 / 吸附 / 各图拟态、页签统计、三张 Mod 图、两组特效，另有全部成套项一轮），每个经新入口 `F3GameplayValidationRunner.TryStartBestiaryBench` 借百兽志全自动只跑选中的步骤（`F3GameplayValidationAutotestBestiaryBench.cs`：`BenchSelect` 展开段 / 步骤并补进图步骤，第一步不进图的段按 `BenchStageEntry` 借；`RunAutotestStage` 逐步问 `AutotestStepSelected`，会话逐段问 `AutotestStageSelected`；shot / burst 经 `AutotestShotOrEyes` 截图时藏测试台、截完停下等人判，结论记 eyes 断言，等人的时间不算步骤预算、会话预算逐帧顺延；还原段另有 `BenchRestoreTail` 兜底收回岚潮阶段、风暴与地图 Boss 的内存覆盖（统计与岚潮存档由全自动按开跑前的快照整份换回，`RestoreBestiaryAutotestSave`）；测试台写入门（`BestiaryTestSave`，全自动在跑时一律拒写）经 `BenchSessionOwnedBy` 只放行这张测试台自己借的那一轮，回基地走与「去这张图」同一个 `ReturnToBase`（先送回失物）；`Actions.cs` 改动不增行仍 1199 行）。左下「等你看」提示单独成文件 `BestiaryTestBenchEyes.cs`（Toast 层，盖在图鉴 / 日报之上，面板随之上让），测试台加「停止」、跳过只跳一项、展开项（`BenchCase.Expand`）与成套项取消（`BenchCase.Cancel`）。日报头条与 NPC 见闻按钮只改内存：`BestiaryNews` 加 Dev 区 `DevFlippedToday` / `DevForceLine` / `DevLines`（关测试台还原）。全部连测：开无敌，逐张图「去这张图」后每家逐项测、清场，第一张到了的图另测全图共用、小动物、拟态与世界事件、四种天气，最后全部成套项与日报见闻。守卫：`BestiaryTestGuideGuard` 新增 6d（连同下面三条守卫的新检查，反向 22 处破坏全部转红并按字节还原）；`BestiaryAutotestTableGuard` 钉 `TryStartBestiaryBench` 只许成套项调（含内置反向）；`F3AutotestOrchestratorGuard` 登记新运行器文件；`PersistentHudVisibilityGuard` 模态清单登记提示；常量映射写成 switch 免得被 `StaticCacheLifecycleGuard` 当缓存。规则（`DebugAndTools/AGENTS.md`）、repowiki 百兽志同步。验证：全量守卫 808 PASS + 16 条工作树基线红（缺 local-only 资源，与上一提交同一批）；隔离 Dev / 正式真编译 0 错误；回归 BestiaryRules、F3ValidationExecution、F3AutotestJudges、BestiaryItems、ContentThirdReviewFixes PASS。实机待 owner（Dev 构建、专用测试档、在基地）：F3「NPC/剧情」→ 打开百兽志测试台 → 首页「成套测」→「物品、消耗品与旗帜」→「成套 · 绝缘贴」：自己进零号区、用掉绝缘贴，左下出现「看：…」提示时测试台面板不挡截图，按「通过」后回基地，按钮显示 √ 与「通过 N 步…」，`bestiary-bench-<时间>/results.tsv` 有 `auto.BEST_AUTO_PC1_INSULATE`；不合格：提示不出现、等提示时报步骤超时、回基地后百兽志统计 / 背包里的绝缘贴没还原。再试一次中途按「停止」：回基地还原、按钮 × 写「停止了」。「看日报头条」：基地里日报打开、头条是岚潮稿；「看 NPC 的岚潮见闻」后找叮当说话，问候带那句；关测试台后两者恢复原样。「全部连测」：开始后自己去第一张图并逐项测，要看的停下等判。
 - 2026-12-01 百兽志全自动 03「跑远了收回」干等 90 秒（owner 实机截图：「为什么全自动验收卡在这里？」→「改吧」；SAFE：改动只在 Dev 构建里——`BestiaryRaid` 新增的两个只读访问器在 `#if BOSSRUSH_DEV` 区，全自动整份 Dev，正式构建无变化；L2 + 隔离 Dev / 正式真编译；未实机）。根因：`far` 的落点只从开局位置与 220 m 内已加载的官方角色里挑，零号区刚进图时官方角色很少，落到拾荒者旁边、离巢穴主锈泥团不够 80 m；只在开头传一次，之后新刷的都在 35–60 m 环上往主角走、6/6 占满，没有谁离得够远；落点不够远只记一条非致命失败，照样干等 90 秒才判超时。修法：落点候选加上本趟玩家所在子场景的刷点（`BestiaryRaid.DevFarthestLanding`，先只取和主角 A* 连通的，都不连通才不看连通；`DevClearance` 按活着的百兽志怪算最近距离）；`far:<米>` 落点不够远或传送失败改判致命、当场结束这一步（P1 账本收回、P11 失物收回、PC2 岚染远近同样受益）；`guide_verdict` 加辅助 `far`（不带选择器，每 10 秒：离得不够本群系收回距离 + 10 m、且换得到更远的落点就再甩开一次），`BEST_AUTO_GZ_RECALL` 改成 `guide_verdict:90:far`。`F3GameplayValidationAutotestBestiary.cs` 1188 行（预算 1200）。守卫：`BestiaryAutotestTableGuard` 允许 far 不带选择器，并要求等引导 03 的步骤带 far 辅助；新增两条内置反向（去掉 far 辅助、去掉 far 的分派）转红，69 条反向全部转红。repowiki 百兽志辅助动作补 `far`。验证：全量守卫 825/825；隔离 Dev / 正式真编译 0 错误 0 警告；回归 F3AutotestJudges、F3ValidationExecution、BestiaryRules、BestiaryItems PASS。实机待 owner（Dev 构建、专用测试档）：F3 百兽志区「百兽志全自动验收」跑到「03 跑远了收回」时，主角被传到离家族怪很远的地方，十几秒内右上角读数「收回」加一、这一步 PASS 并接着跑 04；不合格：这一步仍停满 90 秒、或报 `no_spot_far_enough`（报告 `far:` 那行的 clearance_m 会写落点离最近一只多远）。
 - 2026-12-01 F3 百兽志区加测试工具（owner：「F3 里的测试的地方要记得一键给我这些装备 / 一键刷这些敌怪啥的方便测试」；SAFE：整份 `#if BOSSRUSH_DEV`，正式构建里不存在；L2 + 隔离 Dev / 正式真编译；未实机）：`DebugAndTools/BestiaryDebugControls.cs` 两个验收按钮下面加 `BuildTestKit` 四个按钮——给装备（54 件各一）、给物资（材料 ×20、消耗品 ×5、蓝图 ×1、小动物物品 ×5）、刷下一种家族、本图家族各刷一只。发东西经动态注册表 + 官方 `ItemUtilities.SendToPlayer`（会进存档，只用测试档）；刷怪只走 `BestiaryRaid.DevSpawnFamily`（照挡上限，挡住就停并报原因）。`BestiaryTestGuideGuard` 第 6 节加挂点检查、新 6b（四个按钮、注册与发放入口、整段号段、刷怪不绕开 DevSpawnFamily、不碰验收入口），反向 6 处全红并按字节还原；`DebugAndTools/AGENTS.md` 百兽志例外补测试工具一句与「别的系统也配一键工具」。验证：changed-only 守卫 517 PASS + 10 条工作树基线红；隔离 Dev / 正式真编译 0 错误；回归 F3ValidationExecution、F3AutotestJudges、BestiaryItems、BestiaryRules、DynamicItemInitialization PASS。实机待 owner：Dev 构建测试档里点「给装备」，背包 / 仓库多出 54 件且图标、模型对；进出击图点「本图家族各刷一只」，通知里每种都「刷出」或写明挡住原因。
-
-## 2026-11-29 复审追加修复（CR-2026-11-29-001～014；COMPAT；L3 待验）
-
-- 本轮关闭余下的登记写入、欠奖轮转、祝融冷首发／墙面／换弹／声音及运行时清理边界。蓝图登记保留原件直到提交成功，沿用 `BossRushSaveCoordinatorEngine` 与小明任务资产采集；抽出潮闸镇的同槽缓存回滚实现供两处复用。原版其它蓝图仍走官方流程。
-- 日报保留手签权益，逐次尝试有上限，失败不阻塞后续队列；尸体箱、潮闸镇、出征令和好感修正见 [复审台账](CODE_REVIEW_FINDINGS.md)。本批代码保留存档 schema、TypeID 和玩法数值。
-- 最新工作区正式／Dev 隔离真编译与标识检查通过。全量 804 条守卫含更新后复跑，13 项定向回归通过。全量回归合计 171 / 174，另三项受 Unity 许可证或本地回环权限阻塞。Wiki 构建和 80 项导航通过。此批构建在隔离环境执行。
-- 游戏内验收使用 `GameplayCoverage.json` 的 `M_EQ_ZHURONG_01/03/05/06`、`M_DAILY_03` 和扫箱用例。工作台登记后读档应只保留配方；首发应立即有火流，换弹后第一发股数正确，侧墙溅火随实际撞点。次序、故障和资源释放由本批隔离验证覆盖，声音、帧时与 GC 需实机采样。
-
-## 2026-11-29 v2.7.1 上线后全量复审 14 项全修 + 同日复核意见闭环（CR-2026-11-29-001～014；COMPAT，不改存档 schema / TypeID / 配置键；L1/L2；首版部分做法已被上一节追加修复替换；L3 待 owner；未提交）
-
-- 状态：本节记的是约 20:10 的首版。002 蓝图登记、003 冷首发、005 远端火效与收墙、007 小明货架同步、009 补寄轮转、012 缺失属性补挂的做法已被上一节「复审追加修复」换掉，以那一节与现码为准；下面的 L3 清单已按现码改过，仍然有效。
-- 依据：owner 贴来外部审查「当前版本不建议发版」（`0f9447fea` → `6e171748` 加未提交，14 项、3 项发版阻塞），核实后 13 项成立、012 当时判不成立；owner「全部修掉」。修复期间 `CODE_REVIEW_FINDINGS.md` 多出另一位复核者写的「同日复核最新修订」，逐条对照现码都成立，一并修完（012 改判成立）。逐项改法见审查台账同日一节第三列。
-- 尸体箱（001）：按源 `CharacterItem` 精确配对，过期先清，竞技场模块切场景 / 销毁清空；配对代码拆到 `Interactables/BossRushCorpseLootboxPairing.cs`，登记编译清单。
-- 祝融（002–007）：蓝图登记与小明任务共用交付事务（`BeginFormulaUnlock` / `EndFormulaUnlock` + 终结器回滚）；贴图分帧、从不当帧补完；丧尸散射经 `projectileSpreadOwner` 同步重算；远端火效用瞄准历史；`VoicesShots` 先起火吼再静音；小明商店开店前同步、忙碌先藏。
-- 潮闸镇（008）：`CarriesEach` 一次遍历、提前退出。日报（009）：亲手签到不受 7 份上限，每次开报纸最多试寄 12 件。好感（010、011、013）：衰减静默浮字、戒指不计周额度与 `gift_week_full`、F3 合成聊天日改为前 6 天。出征令（012）：缺失元素系数掩码。Wiki（014）：速查改每股 10 点、小明任务。
-- 裁减：`BossRushParticleShape.Flame` 与遗种巢镜像同值项、好感列表 `BuildRowStatus` 死分支。
-- 守卫（均反向验证）：`BossCorpseLootboxPairingGuard`、`LootboxTrackingRegistryGuard`（类声明可带 partial）、`ZhurongWiringGuard` 002 / 004 / 006 / 007 段、`ZhurongFlameStreamGuard`（瞄准历史）、`ArenaTrialsGuard`（缺失掩码）。夹具：`TidegateStoryTransactions` 新增嵌套树用例，`TidegateWater` / `ArenaHostRemainder` 替身补齐，`ZombieModeHostOwners` 抽取 owner 字段，`ContentThirdReviewFixes` 的 MailboxCap / LimitedRedelivery 重写。
-- 文档：中英 Wiki 日报与好感各四份、`infobox.mts` 速查；repowiki 日报知识页、好感框架核心、阿稳、祝融、标准 BossRush 模式；`GameplayCoverage.json` 的 `M_DAILY_03`、`M_EQ_ZHURONG_01/03/05/06`。
-- 首版验证（针对首版代码）：全量守卫 804 / 0，文档收尾后 changed-only 481 / 0；执行回归 F3ValidationExecution、F3AutotestJudges、BirthdayCakeGift、DeathBroadcastIsolation、DeathWraithPersistence、JeffQuestFlow、丧尸 10 项、潮闸镇 12 项、DragonBreathZombieRuntime、ArenaHostRemainder、HostMapArenaOwners、LegacyArenaEntry、WavesArenaPresetWeight、AwenLootSweepRuntime、ContentThirdReviewFixes、DailyReportHostUI、NpcAuditFixes 全过；Windows Dev 与正式真编译退出 0，最后一次为正式，`Build/BossRush.dll` SHA-256 `fa72d6f24b2e6e03c1c641c6a0a844d2df18a7c3e2d844dda603c24e6f3961c8`，部署目标按字节一致，`BOSSRUSH_DEV_BUILD` 未设；Wiki `vitepress build` 通过。蓝图事务没有可执行回归，止于 L1/L2。未启动游戏、未访问存档，帧时间与 GC 未采样。
-- 台账：两本台账将超上限，先逐字归档——审查台账 10-29、10-23 三节、10-22 共五节 → `archive/CODE_REVIEW_FINDINGS_2026-10.md`；修复流水 11-19 四节 → `archive/FIX_TRACKER_2026-11.md`，与 HEAD 原文逐行比对无差异。
-- L3 人工清单（专用测试档；步骤 → 不合格条件）：
-  1. BossRush 竞技场让本波 Boss 倒在原版箱、别的尸体箱或开局难度奖励箱 1–2 米内，用阿稳扫箱，再用垃圾桶「清空所有箱子」→ 旁边的箱子被扫或被清空，或这只 Boss 自己的尸体箱没被认到。
-  2. 交「龙鳞里的火」后到工作台录入蓝图，成功后立刻存档退出再读档 → 配方在而蓝图又回到背包，或蓝图没了配方却不在。写盘失败、回读失败与归还原件由 `TidegateStoryTransactions` 的蓝图用例覆盖（L2），普通游玩触发不到。
-  3. 重启游戏，第一次拿起祝融立刻开火；另一次拿到手 2 秒后再开火，两次同站位对比帧时间（正式构建拿不到分项计数器）→ 冷首发明显卡一下、第一发没有火流，或轻量出膛火流换成完整火流时跳一下；Dev 日志出现「火焰粒子层创建失败」。
-  4. 丧尸局领散射卡后，小能量弹与大型能量弹来回换、全程不切枪，每次换完立刻开第一枪数股数（股数以 `M_EQ_ZHURONG_06` 为准）→ 出现 7 股或 3 股。
-  5. 平地与贴墙各横扫喷 3 秒，再斜对墙边喷（一侧被挡、一侧空着）→ 落地余火或撞墙溅火落在火还没飞到的地方、早于火头出现，或被挡那侧没收短、空着那侧也被截断。
-  6. 拿起祝融的第一发 → 没有火吼，或火吼与官方逐发枪声叠在一起。
-  7. 交任务后不离开基地直接打开小明的商店；在工作台录入后再开一次 → 第一次货架上没有 20,000 的蓝图，或录入后蓝图还在。
-  8. 离开超过 12 个游戏日（局内连续代签）后回基地，连开两次报纸；另找一天亲手签到 → 第一次寄出超过 12 件、第二次没接着寄、有件数丢失或重复，或亲手签到那天没有小礼。
-  9. NPC 在场时跨过衰减日 → 弹出扣分浮字，或商店 / 配偶跟随不刷新。
-  10. 这周已送满两件礼后对 Lv.10 的 NPC 送钻戒求婚；周额度用完时再送普通礼 → 戒指送不出、周计数显示 3/2，或拒绝台词说「明天再来」而明天并不换周。
-  11. Dev 构建在游戏第 6、19、20 天各跑一次 F3 `AFFINITY_DECAY_GENTLE` → 任何一天转红。
-  12. 出征令困难 / 噩梦局里换上、脱下带元素抗性的护甲 → 七个元素系数里有一项不再被战规乘到（「破绽」下受伤没有变大）。
-
-## 2026-11-29 重铸幅度拉满改为 1 倍价值、保底 80 倍必中（玩家价格建议，owner 选乙档；COMPAT；L2 + 隔离正式真编译；L3 待 owner）
-
-- 依据：玩家建议「重铸幅度+词条倾向加起来, 差不多等同于原价或原价2倍就好」「一个最低级102的包包重铸拉满都会变天文数字」，并认为 ±50% 上下限已经平衡、唯一离谱的是价钱；owner 看完甲 / 乙 / 丙三档对比后「按乙档改」。
-- 原因：倾向拉满本来就是 0.5 倍价值；贵的是幅度拉满，即把概率补到 100% 所需的钱。旧对数分段（1 / 10 / 100 倍）下要 10～61 倍价值，本身概率低的低档物品倍数反而最高：手续费 102（价值约 1 万）的 2 档包拉满约 40 万。
-- 改动：
-  - `ReforgeSystem.cs`：删 `MoneyBonus` 与 `MONEY_BONUS_TIER*`；新增 `FULL_MAGNITUDE_VALUE_MULTIPLIER = 1`、`GetFullMagnitudeCost`（价值 × 1，不低于手续费，无效价值回退 1 万）、`MagnitudeFill`（投入 ÷ 拉满，夹到 0～1）。`FinalProbability = p_item + (1 − p_item) × MagnitudeFill`，拉满时恰为 100%；`GetProbabilityDescription` 同口径。
-  - 界面：`ResetUIState` / `UpdateUIStateKeepSlider` 的幅度滑块上限改读 `GetFullMagnitudeCost`；删逆算 `CalculateMoneyForBonus` 与 `ReforgeUIManager.cs` 末尾的孤立注释，顺手把两处「物品价值的1/10」手续费注释改成 1/100。倾向费用不变（0.5 倍价值），两个滑块都拉满一次最多 1.5 倍价值。丧尸模式临时叮当用净化点付同一个数，一起变便宜，和价值的比例不变。
-  - 保底：`PITY_GUARANTEE_VALUE_MULTIPLIER` 200 → 80，幅度拉满每次推进 1.25、连洗 80 次必中；`PITY_MAX_STEP` 25 留作防御（界面投不到）。进度单位不变，旧档进度照读，不改存档。
-- 数值（同一套生产公式按 6 档、价值 4 万精确期望，6 条全满、出一条锁一条，不含冷淬液；与 11-27 表的只付手续费行差几十次，是品质档位假设不同）：
-
-  | 场景 | 11-27 定稿 | 乙档（本次） |
-  | --- | --- | --- |
-  | 幅度、倾向全拉满 | 10 次 / 589 万 | 32 次 / 191 万 |
-  | 每次投 1 倍价值、倾向拉满 | 60 次 / 362 万 | 同上一行（1 倍就是拉满） |
-  | 幅度拉满、倾向居中 | — | 33 次 / 132 万 |
-  | 幅度投一半、倾向拉满 | — | 52 次 / 207 万 |
-  | 只付手续费、倾向居中 | 708 次 / 28 万 | 524 次 / 21 万 |
-  | 价值 50 万（8 档）全拉满 | 13 次 / 6744 万 | 32 次 / 2389 万 |
-  | 手续费 102 的包（2 档）全拉满 | 5 次 / 192 万 | 32 次 / 49 万 |
-
-  - 每次全拉满：包 40.2 万 → 1.5 万，价值 2 万的武器 44 万 → 3 万，4 万 57.6 万 → 6 万，50 万 525 万 → 75 万。单条属性平均约 20 次顶格。甲档（60 次必中）4 万武器约 27 次 / 160 万，丙档（100 次）约 37 次 / 220 万。
-  - 取舍：倾向费用不推保底，只想刷满时倾向居中更省；只付手续费硬洗仍最省钱，但要 500 次上下。
-- 守卫：`EntryAndReforgeCompatibilityGuard` 保底倍数改钉 80；价格分段断言换成拉满倍数 1、旧分段与 `MoneyBonus(` 不得残留、`FinalProbability` 补齐公式、`MagnitudeFill` 夹紧、拉满价不低于手续费、两处滑块上限读拉满价、界面无 `CalculateMoneyForBonus`。反向：拉满倍数改 10、保底改回 200、去掉 `(1 − p_item)`、去掉夹紧、去掉手续费下限、保留滑块那支改回 `maxMoney`，守卫六处均转红，第一、二、四、五处夹具也转红（第三、六处只跑守卫）；均按字节还原。
-- 回归：`EntryAndReforgeCompatibility` 新抽 `GetBaseCost(float)`、`GetFullMagnitudeCost`、`MagnitudeFill` 与核心的 int 常量，新增拉满价用例（价值即拉满价、手续费下限、无效值回退、手续费填 1%、一半填一半、超额封顶、无投入为 0）；保底步长用例改为 0.0125 / 1.25 / 12.5，`ReforgeOnce` 默认投 80（仍每次 +1），超额与按比例用例改投 2000 / 1000；`Mathf` 替身补 `RoundToInt`、`Clamp01`、int `Max`。
-- Wiki：中英重铸页（WikiContent 与 wiki-site 四份手改）改投入金额段、实用建议、保底与使用建议；顺手把回火液「库存 3、每次开店重置」改成每个游戏日补到 10 瓶（与叮当页、代码一致）。更新日志没动：owner 11-29 确认 v2.7.1 已上传工坊，这条留给下一版更新日志；2.7.1 日志与总览里的 200 倍保底是当时线上的事实，不改。repowiki：重铸系统两篇与叮当一篇同步。
-- 验证：全量守卫 802 条全过；执行回归 `EntryAndReforgeCompatibility` PASS；Wiki 站点 vitepress 构建通过（共用工作区，没跑整站同步）；干净签出（HEAD `4ea3dff6` + 本次 8 个代码 / 测试文件）正式真编译 0 错误 0 警告，`GAME_PATH` 指 Managed 拷贝，产物含 `GetFullMagnitudeCost` / `MagnitudeFill`、不含 `MoneyBonus`，游戏目录 DLL 哈希前后一致。未部署：共用工作区里另一会话的祝融改动尚未提交。
-- 实机清单：
-  - [L3-REFORGE-PRICE-04] 叮当重铸台放手续费约 100 的包（价值约 1 万）：幅度滑块最右端约 1 万（以前约 40 万），拉满时幅度显示 100%；倾向拉到头后总计约 1.5 万。不合格：拉满仍是几十万，或拉满不到 100%。
-  - [L3-REFORGE-PRICE-05] 价值约 4 万的武器两个滑块都拉满连续重铸：每次扣约 6 万，单条没固定的属性平均约 20 次出金色 Max，最慢第 80 次必出。不合格：每次扣款明显高于 1.5 倍价值，或 80 次还不出。
-  - [L3-REFORGE-PRICE-06] 拉满重铸一次后不关界面接着洗：滑块停在拉满、上限不变。不合格：滑块跳回最低或上限变了。
-  - 11-27 一节的 [L3-REFORGE-PRICE-01]（幅度 50% 约 2 万、拉满约 91 万）与 [L3-REFORGE-PRICE-02]（每次投 10 倍价值）已被本节取代，不再适用。
 
 ## 2026-10-21 丧尸模式专项审查与修复（COMPAT，L1/L2，未部署）
 

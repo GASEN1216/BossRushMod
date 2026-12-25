@@ -1,5 +1,17 @@
 # Mode H：百战留痕（黑市鸭王杯）
 
+2026-12-25 押注改成局内筹码、押背包物品下线（COMPAT / SCHEMA+，L1/L2）：
+- 起因：玩家反馈鸭王杯收益太高、机械雪人那一边尤其好赚。押自己的钱时单场上限跟着余额涨，钱越多一季赚得越多。owner 定：「弄个局内赌注，初始给 xxx 钱，然后结算时最多给 2w 钱给玩家」「那个抵押物品的可以去掉了」「别重拟合了，纯代码即可」。
+- 口径（`ModeHConfig.SeasonStartingChips` = 10,000、`SeasonCashOutCap` = 20,000）：每季开局发一份筹码，押注输赢只动筹码，不动玩家的钱，不收入场费。单场上限 = `min(筹码, floor(筹码 × 预测胜率‰ / 920))`，即赢了拿回的不超过手上的筹码。第六场有战报后，筹码超过开局数的部分 1:1 换成钱，封顶 20,000，每季一次；没打完（放弃赛季）不换。
+- 账目：`ModeH/ModeHCashBetService_Chips.cs`（同一个静态类的 partial，拆开只为行数预算）。筹码记在原押注账本里：`kind = KindChips(2)`，`chipRunId` / `chips` / `cashedRunId` / `cashedAmount` 为 v3 内的可选字段。`TryReserveChips` 把筹码挪进 `amount`，`TrySettle` 赢了 `chips += 赔付`，`TryRefund` 退回 `chips`，三步钱数恒为 0 仍走 `Commit` 强制落盘；`TryCashOutSeason` 照 `Commit`「先账本后动钱、同批落盘」发钱。筹码不进 `runNet`。
+- 接线（`ModeHRuntimeModule_BetFlow.cs`）：押注行 `AppendCashBetRow` 是「不押 / 筹码 33% / 66% / 自选」，自选的滑条挂在同一行（原「更多」展开行删掉）；锁盘 `ReserveStandingCashBet` → `StandingChipsFor` → `TryReserveChips`；换钱入口 `CashOutSeasonChipsIfDue`（要求账本筹码属于存档里的这一季、`HasFinalMatchReport`、没有挂着的押注），三处调用：`SettleCashBetForMatch` 结完当场、`FinishSeason` 离场前、`ReconcileCashBetOnRestore` 的 finally（读档 / 换档 / 进图补换）。结算页 `AppendChipReportLine`、本场总结 `DescribeSummaryChips` 写手上筹码与换到多少；名人堂净赚 `ComputeGroupSeasonNet` = 这一季筹码能换到的钱（加上更新前已结清的押钱净额）。
+- 下线：押物品选择页（`ModeHPage.ItemBet`、`BuildItemBetPickerPage`、`CreateItemBetGrid`）、「更多」展开行、押物品入场费文案。`ModeHItemBetStake.cs` 与账本的 `TryReserve` / `TryReserveItems` / `TrySettleItems` 保留：旧档里挂着的押钱 / 押物品还要照原规则结清或退回，`SaveFailureRecovery`、`ModeHItemBetLedger` 也用它们守三种押法共用的结清、退回与 `Commit`。
+- 没改：战力表 `ModeHGroupPowerTable`（owner：不重拟合）。已有 493 场标定数据里，机械雪人多的一边实赢 65%、报价 57%；`Cname_StormBoss5` 81% 对 63%，`Cname_IslandBoss` 76% 对 63%。这几只仍然被低估，押它们照样更容易赢筹码，但一季能换到的钱封死在 20,000。
+- 模拟（同一批标定数据，只读）：开局 10,000、封顶 20,000 时，普通押法一季平均换到约 1,600～2,900，到顶的不到 12%；专挑被低估那一边押的约 9,800。
+- 兼容：旧版本（含联机版同步到的 2.8.3）读到 `kind = 2` 的账本会拒读并停在写屏障上，那个档在旧版本里押不了注，升级后恢复；不会把筹码当押金赔出真钱。
+- 守卫：`ModeHCashBetGuard` 第 9 节（玩家入口不得再押钱 / 押物品、筹码三步钱数为 0、单场上限、换钱条件与封顶、接线、存档字段，全部带内存变异探针）、`ModeHPrematchDeclutterGuard`、`ModeHPrematchPresentationGuard`、`ModeHSessionSummaryGuard` 同步。执行回归：`ModeHItemBetLedger` 第 11 节（抽取的筹码账本对内存钱包）、`SaveFailureRecovery` 的 `ChipSeason`（真账本、真 `Commit`：押注不动钱、没打完不换、到账被拒可重试、至多一次、封顶）。
+- 名人堂比筹码（同日追加，owner：「只改名人堂」）：筹码赛季入堂记这一季最后的筹码，不封顶（封顶的只是换钱，换钱不清筹码）。记录仍用原 DTO 和三段记分 `group:押中:场数:成绩`，在原先恒为空串的 `anomalyId` 上写 `ModeHGroupHallOfFame.ChipTag`（`chips`）作记号；名人堂信封整份算摘要，不能加字段。`CompareRank`：筹码赛季排在前，先比筹码、再比押中场数、再比先后；不带记号的是押真钱的旧赛季，排在后，照旧先比押中场数再比净赚。满员淘汰走同一个比较，最高纪录挤不掉。入堂成绩由 `ModeHRuntimeModule_BetFlow.cs` 的 `ComputeGroupSeasonScore` 定：净赚里只有筹码换的钱时算筹码赛季；旧档里这一季押过真钱的仍记净赚、不带记号。名人堂页筹码赛季写「筹码 x」，旧赛季仍写「净赚 ±x」；赛前页押注行末尾写「· 最高 x」（`DescribeBestChips`，取名人堂里筹码赛季的最大值，没有就不写）。旧版本读新记录时三段照常解出，只是把筹码显示成「净赚」。守卫 `ModeHCashBetGuard` 第 10 节（带内存变异探针）；回归 `ModeHGroupRoster`（排名、淘汰、最高纪录）、`SaveFailureRecovery` 的 `HallOfFameScore`（不押、赢过上限、换钱前后、输、旧档混押）。
+
 2026-12-12 押注复核（COMPAT）。中断重打时，战报与名人堂沿用账本冻结的预测胜率。旧账本没有冻结分母时沿用其原赔率档。自选上限在入场费向上取整时精确到元，例如余额 10,502、预计返还倍率 x1.02 时，最多能押 10,000。能否接收返还按扣掉押金和入场费后的余额计算。勾选零估值物品仍收最低入场费 500，选择「不押」免费。对应检查见 `ModeHCashBetGuard` 与 `ModeHItemBetLedger`。
 
 2026-12-09 押注钱来得太快：龙王系数、预测胜率报价、入场费、实测战力表、百兽志与小明进池（COMPAT / SCHEMA+，L1/L2 + 隔离进程 L3）：
@@ -527,7 +539,7 @@ Intermission / TransferWindow / HallOfFame / Suspended`，**没有任何一条�
 
 ## 押钱 / 押背包物品：押你的选手赢（2026-09-24，COMPAT / SCHEMA+）
 
-**现行玩家侧押注只有这一种。** 起因：`PlayerStorage` 只在基地场景存在，鸭王杯在出击地图上打，下一节的真实仓库押品链在比赛里恒为 `slot_storage_unavailable`，赔率页的押品选择器因此整块不画（`RealStakeSelectorEnabled` 为假）。owner 拍板改押钱：看比赛输赢、按赔率抽水，长期让玩家的钱慢慢往下掉。
+**2026-12-25 起玩家入口改押局内筹码（见文首），押钱 / 押背包物品没有入口了；本节是旧档对账和三种押法共用的账本口径。** 当时的起因：`PlayerStorage` 只在基地场景存在，鸭王杯在出击地图上打，下一节的真实仓库押品链在比赛里恒为 `slot_storage_unavailable`，赔率页的押品选择器因此整块不画（`RealStakeSelectorEnabled` 为假）。owner 拍板改押钱：看比赛输赢、按赔率抽水，长期让玩家的钱慢慢往下掉。
 
 - 档位 `ModeHConfig.CashBetAmounts = {0, 1000, 5000, 20000}`（2026-12-09 起换成按余额 33% / 66% 的 `CashBetWalletPercents`，见顶部一节）加「自选金额」和「押物品」，默认不押、读档回到不押；在每场双方对照页与赔率页选择（`AppendCashBetRow`）。快捷档仍受当前钱包 / 返还倍率的锁盘上限约束，选人页与结算页不提前选择下一场押注。
 - 赔付：赢了拿回 `押金 × (1000 − 80) ÷ 假定胜率‰`，向下取整到 10；假定胜率表 `CashBetAssumedWinPermilleByOdds`（x1…x5 = 850/700/550/420/300）。每档满 20 场后取 `max(表, 实际胜率)`，只会让赔付变少。

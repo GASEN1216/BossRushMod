@@ -50,8 +50,8 @@ The Codex has **been logging since the day you installed the Mod**; buying the b
 - **Blood Hunt** ★★★★★ — Naked + Ticket + Transponder. The hardest challenge
 - **Standalone Raid Maps** — Jeff's quest for **Sky Islands · Qinglan**, the bunker sewer raft to **Tidegate**, Yu Xiang punching your ticket in Hidden Warehouse for **Last Shift Yard**, or the commuter bus in the base garage (behind door 13) to **Moonwatch Vale** once Farm Town is unlocked; no BossRush ticket needed
 
-::: warning
-The Duck Cup lets you bet money or backpack items (never warehouse items); losses go to the house, which always wins long-term. Betting is off by default; new players should skip it.
+::: tip
+The Duck Cup bets the 10,000 chips each season hands you, never your own money; after all six matches the chips you won turn into at most 20,000.
 :::
 
 ## Economy

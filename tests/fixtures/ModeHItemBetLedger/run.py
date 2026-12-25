@@ -1,4 +1,4 @@
-"""Execute the production cash / item bet ledger arithmetic against an in-memory wallet and store."""
+"""Execute the production cash / item / chip bet ledger arithmetic against an in-memory wallet and store."""
 from pathlib import Path
 import re
 import subprocess
@@ -33,6 +33,7 @@ def const_line(source, pattern):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     service = clean_source((ROOT / 'ModeH/ModeHCashBetService.cs').read_text(encoding='utf-8-sig'))
+    chips = clean_source((ROOT / 'ModeH/ModeHCashBetService_Chips.cs').read_text(encoding='utf-8-sig'))
     config = clean_source((ROOT / 'ModeH/ModeHConfig.cs').read_text(encoding='utf-8-sig'))
 
     # 生产常量逐行照抄（数值改了夹具跟着变，不另写一份）
@@ -47,6 +48,8 @@ def main():
         const_line(config, r'public const int ItemBetMaxPrizeItems = \d+;'),
         const_line(config, r'public const int CashBetEntryFeePermille = \d+;'),
         const_line(config, r'public const long CashBetEntryFeeMin = \d+L;'),
+        const_line(config, r'public const long SeasonStartingChips = \d+L;'),
+        const_line(config, r'public const long SeasonCashOutCap = \d+L;'),
     ]
     code = ('using System; using System.Collections.Generic; using System.Globalization; using System.Text;\n'
             'namespace BossRush {\n'
@@ -57,6 +60,7 @@ def main():
     for line in (r'internal const int StatusNone = \d+;', r'internal const int StatusReserved = \d+;',
                  r'internal const int StatusSettled = \d+;', r'internal const int StatusRefunded = \d+;',
                  r'internal const int KindCash = \d+;', r'internal const int KindItems = \d+;',
+                 r'internal const int KindChips = \d+;',
                  r'internal const int BetSideNone = \d+;', r'internal const int BetSideBlue = \d+;',
                  r'internal const int BetSideRed = \d+;'):
         code += const_line(service, line) + '\n'
@@ -71,6 +75,12 @@ def main():
     code += member(service, 'internal static bool TryComputeReservedPayout(ModeHCashBetRecord record, out long payout)') + '\n'
     code += member(service, 'internal static long SaturatingAdd(long left, long right)') + '\n'
     code += member(service, 'internal static int ResolveAssumedWinPermille(int tier)') + '\n'
+    # 局内筹码（2026-12-25）：算术与账本两步都从筹码文件逐字照抄
+    for signature in ('internal static long ChipsOf(ModeHCashBetRecord record, string runId)',
+                      'internal static long MaximumChipStake(long chips, int odds, int quotedWinPermille)',
+                      'internal static long ChipShare(long chips, int percent, int odds, int quotedWinPermille)',
+                      'internal static long SeasonCashOutAmount(long chips)'):
+        code += member(chips, signature) + '\n'
     # 生产里是 private 嵌套类；夹具里放成 internal 以便直接驱动（成员逐字照抄）
     code += 'internal sealed partial class CashBetJournal {\n'
     for signature in (
@@ -89,6 +99,12 @@ def main():
             'private static string Encode(ModeHCashBetRecord record)',
             'private static string JoinTier(long[] values)'):
         code += member(service, signature) + '\n'
+    for signature in (
+            'internal bool TryReserveChips(string runId, int matchIndex, int odds, long amount, out string failureReasonId,',
+            'internal bool TryCashOutSeason(string runId, out long paid)',
+            'private static bool DecodeChips(BossRushJsonValue root, ModeHCashBetRecord record)',
+            'private static void EncodeChips(StringBuilder sb, ModeHCashBetRecord record)'):
+        code += member(chips, signature) + '\n'
     code += '}\n}\n}\n'
     extracted = OUT / 'Production.cs'
     extracted.write_text(code, encoding='utf-8')

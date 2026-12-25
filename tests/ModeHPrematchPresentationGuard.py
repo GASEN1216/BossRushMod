@@ -119,8 +119,10 @@ def check(sources):
     for token in ("stat.Text", "stat.Value / stat.Maximum", "data.Equipment[i]"):
         need(measurements, token, "属性用数字+同尺度条，所有装备有图标")
     need(body("draw", "private static void CreateFighterColumn("), "CreateScrollHost(", "双方多人清单各自可滚动")
-    need(body("draw", "private static void CreateItemBetGrid("), "CreateScrollHost(", "所有押品可滚动选取，不硬截断")
-    need(body("bet", "private ModeHPageContent BuildItemBetPickerPage()"), "candidate.Equipped", "穿戴押品必须标识")
+    # 押物品选择页 2026-12-25 随押物品下线（owner：「那个抵押物品的可以去掉了」）：绘制与建页都不得留着
+    for key in ("draw", "bet", "ui", "content"):
+        if "ItemBetGrid" in src[key] or "ItemBetPicker" in src[key] or "ModeHPage.ItemBet" in src[key]:
+            errors.append("押物品选择页已下线，不得留绘制 / 建页入口: " + FILES[key])
     need(body("content", "private static void BuildChampionCard("), "if (data.IsSelected) AddSelectedBadge(card, data.SelectedBadge);",
          "已锁定首发有可见角标")
 
@@ -145,6 +147,7 @@ def check(sources):
 
 
 PROBES = [
+    ("content", "                case ModeHPage.HallOfFame:\n", "                case ModeHPage.ItemBet:\n                case ModeHPage.HallOfFame:\n"),
     ("flow", "if (TryDeferPreparedFighterPage(lifecycle)) return;", ""),
     ("details", "_preparedPageGeneration++;", "_preparedPageGeneration += 0;"),
     ("details", "generation == _preparedPageGeneration", "true"),

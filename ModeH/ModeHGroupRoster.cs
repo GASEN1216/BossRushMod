@@ -5,10 +5,10 @@
 //   - 每场两边一起抽：蓝队（左）按本场的战力目标抽，红队（右）按蓝队战力配平，两边合计战力相差不超过 500；
 //   - 战力与人数随场次爬升：第 1 场较低，第 6 场到顶；
 //   - 官方 Boss 可以重复出场（可能一边 20 个都是同一只），三只自定义 Boss 每边至多一只；
-//   - 玩家选押哪边赢；一季固定 6 场，打完按押中场数与净赚进名人堂排名。
+//   - 玩家选押哪边赢；一季固定 6 场，打完按这一季最后的筹码、押中场数进名人堂排名。
 //   - 龙王局（2026-12-09 owner）：每次抽两队有 1% 是龙王局，龙王独自一边，另一边按龙王战力配一整群；平时抽不到龙王。
 //   - 强弱不一（2026-12-09 owner）：红队按蓝队战力 × 0.83～1.2 抽，赔率按预测胜率给（ModeHGroupOdds）：
-//     越冷门赔得越多，越稳越拿不到钱；押注另收入场费（ModeHConfig.CashBetEntryFee*）。
+//     越冷门赔得越多，越稳越拿不到多少；2026-12-25 起押的是局内筹码（ModeHCashBetService_Chips.cs），不收入场费。
 // Boss 池 = BossRush 的全部 Boss（宿主 EnemyPresets，不经玩家的 Boss 池筛选）+ 小明 + 三只自定义 Boss + 百兽志的普通家族（ModeHGroupBeasts）。
 // 战力是隔离副本批量对战拟合的实测值（ModeHGroupPowerTable），表里没有的按生命 × 伤害公式估。
 // 纯数据与抽取逻辑，不碰场景对象；生成与战斗在 ModeHGroupBattle / ModeHRuntimeModule_GroupFlow。
@@ -477,7 +477,7 @@ namespace BossRush
             return best;
         }
 
-        /// <summary>「x1.84」：押中拿回押金的几倍（入场费另收）。</summary>
+        /// <summary>「x1.84」：押中拿回押出去的几倍。</summary>
         internal static string FormatPayout(int winPermille)
         {
             return "x" + ((1000m - ModeHConfig.CashBetHouseCutPermille) / Math.Max(1, winPermille))

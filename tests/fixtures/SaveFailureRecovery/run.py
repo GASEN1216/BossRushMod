@@ -37,15 +37,16 @@ files = [
     'Integration/DailyReport/DailyReportBounty.cs',
     'Integration/DailyReport/DailyReportPersistence.cs',
     'Integration/DailyReport/DailyReportSaveCoordinator.cs',
-    'ModeH/ModeHSeedStream.cs', 'ModeH/ModeHCashBetService.cs',
-    'ModeH/ModeHItemBetStake.cs',
+    'ModeH/ModeHSeedStream.cs', 'ModeH/ModeHCashBetService.cs', 'ModeH/ModeHCashBetService_Chips.cs',
+    'ModeH/ModeHItemBetStake.cs', 'ModeH/ModeHGroupHallOfFame.cs',
 ]
 config = clean_source((ROOT / 'ModeH/ModeHConfig.cs').read_text(encoding='utf-8-sig'))
 names = ['MinOdds', 'MaxOdds', 'CashBetHouseCutPermille',
          'CashBetAssumedWinPermilleByOdds', 'CashBetWalletPercents',
          'CashBetCalibrationMinSamples', 'MinGameQuality', 'MaxGameQuality',
          'ItemBetMaxPrizeItems', 'ItemBetValuePermille', 'ItemBetPrizeBandLowPermille',
-         'CashBetEntryFeePermille', 'CashBetEntryFeeMin']
+         'CashBetEntryFeePermille', 'CashBetEntryFeeMin',
+         'SeasonStartingChips', 'SeasonCashOutCap', 'SeasonMatchCount']
 constants = []
 for name in names:
     match = re.search(r'public (?:const|static readonly) [^\n;]+\b' + name + r'\s*=\s*[^;]+;', config)
@@ -64,6 +65,10 @@ for signature in ('internal static string FormatMoney(long amount)',
 extracted += '}\n'
 host = clean_source((ROOT / 'ModeH/ModeHRuntimeModule.cs').read_text(encoding='utf-8-sig'))
 extracted += 'partial class ModeHRuntimeModule {\n' + member(bet, 'private void ReconcileCashBetOnRestore()') + '\n'
+extracted += member(bet, 'private void CashOutSeasonChipsIfDue()') + '\n'
+extracted += member(bet, 'private static bool HasFinalMatchReport(ModeHSeasonDto season)') + '\n'
+extracted += member(bet, 'private long ComputeGroupSeasonNet()') + '\n'
+extracted += member(bet, 'private long ComputeGroupSeasonScore(out string tag)') + '\n'
 extracted += member(bet, 'private bool TryResolveCashBetBeforeAbandon()') + '\n'
 extracted += member(bet, 'private void ForfeitStartedCashBet(') + '\n'
 extracted += member(bet, 'private static ModeHMatchReportDto FindCashBetReport(') + '\n'

@@ -22,9 +22,7 @@ namespace BossRush
         /// <summary>转会窗口</summary>
         Transfer = 5,
         /// <summary>名人堂</summary>
-        HallOfFame = 6,
-        /// <summary>押背包物品的选择页（2026-09-24，从押注行进入，「完成」回原页）</summary>
-        ItemBet = 7
+        HallOfFame = 6
     }
 
     /// <summary>
@@ -851,7 +849,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// ESC / 手柄取消（2026-09-24）：本页有标了 IsCancel 的动作（整备页、押物品选择页的「完成」）就等于点它。
+        /// ESC / 手柄取消（2026-09-24）：本页有标了 IsCancel 的动作（整备页的「完成」）就等于点它。
         /// 没有返回语义的页（选人、看盘、赔率、结算、转会、名人堂）不接：那些页没有可退回的地方，
         /// 吞掉 ESC 会让玩家在这里打不开官方暂停菜单；暂停菜单由官方 TimeScaleManager 压时间，盖在本页上无害。
         /// 共享确认框或恢复壳盖在上面时让给它们。

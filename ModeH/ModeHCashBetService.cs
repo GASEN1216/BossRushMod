@@ -31,6 +31,9 @@
 //   件数 = 押上的件数（最多 ItemBetMaxPrizeItems），凑不满的价值折成钱；输了收走押上的物品，找不到的按估值从余额扣。
 //   结算先固定计划，再同批保存实物与剩余义务，全部交付后才结清现金与统计；满包保留欠账，每秒最多重试一次。
 //   schemaVersion=3 接受旧 v1/v2，奖品图标清单缺省为空；旧记录没有物品身份时不认领同型号替代品。
+//
+// 2026-12-25 owner：玩家入口改成局内筹码（ModeHCashBetService_Chips.cs），押钱与押物品不再能新押；
+//   这里的 TryReserve / TryReserveItems 只剩旧档对账与回归夹具在用，结清、退回与 Commit 是三种押法共用的。
 // ============================================================================
 
 using System;
@@ -92,6 +95,15 @@ namespace BossRush
         public int netMatchMask;
         /// <summary>本场入场费（ModeHConfig.CashBetEntryFee*）：锁盘时扣，输赢都不退，技术退回时连押金一起退。v3 可选字段，旧档缺省为 0。</summary>
         public long fee;
+        /// <summary>
+        /// 局内筹码（2026-12-25，kind = KindChips，见 ModeHCashBetService_Chips.cs）：chipRunId = 这些筹码属于哪一季，
+        /// chips = 手上没押出去的筹码（押出去的挂在 amount 里）；cashedRunId / cashedAmount = 哪一季已经换过钱、换了多少（每季至多一次）。
+        /// v3 内的可选字段，旧档缺省为空 / 0。
+        /// </summary>
+        public string chipRunId = string.Empty;
+        public long chips;
+        public string cashedRunId = string.Empty;
+        public long cashedAmount;
         /// <summary>按赔率档（下标 = 赔率 1–5）的押注次数与胜场，用来校准赔付。</summary>
         public long[] tierBets = new long[ModeHConfig.MaxOdds + 1];
         public long[] tierWins = new long[ModeHConfig.MaxOdds + 1];
@@ -203,8 +215,8 @@ namespace BossRush
         }
     }
 
-    /// <summary>鸭王杯押钱的唯一入口。全部入口 no-throw。</summary>
-    internal static class ModeHCashBetService
+    /// <summary>鸭王杯押注账本的唯一入口。全部入口 no-throw。</summary>
+    internal static partial class ModeHCashBetService
     {
         internal const int StatusNone = 0;
         internal const int StatusReserved = 1;
@@ -212,6 +224,7 @@ namespace BossRush
         internal const int StatusRefunded = 3;
         internal const int KindCash = 0;
         internal const int KindItems = 1;
+        internal const int KindChips = 2;
         internal const int BetSideNone = 0;
         internal const int BetSideBlue = 1;
         internal const int BetSideRed = 2;
@@ -532,7 +545,7 @@ namespace BossRush
         }
 
         /// <summary>账本、现金与必要的主角物品快照同批落盘（照 AchievementRewardJournal）。</summary>
-        private sealed class CashBetJournal : IBossRushSaveBatchSource
+        private sealed partial class CashBetJournal : IBossRushSaveBatchSource
         {
             private const string StorageKey = "BossRush_ModeHCashBet_v1";
             private BossRushSlotJsonStore<ModeHCashBetRecord> _store;
@@ -821,8 +834,10 @@ namespace BossRush
                     if (!won && lossCharge > 0) charged = Math.Min(lossCharge, Math.Max(0L, EconomyManager.Money));
                     if (charged > 0) delta = -charged;
                 }
+                if (previous.kind == KindChips) delta = 0L; // 筹码输赢不动钱，打完六场才换（TryCashOutSeason）
                 ModeHCashBetRecord candidate = previous.Clone();
                 candidate.status = StatusSettled;
+                if (previous.kind == KindChips) candidate.chips = SaturatingAdd(previous.chips, gross);
                 candidate.payout = gross;
                 candidate.settlementResult = won ? 1 : 2;
                 candidate.charged = charged;
@@ -842,6 +857,7 @@ namespace BossRush
             /// <summary>名人堂「净赚」按季累计：换季从零起算，同一季同一场只计一次（与结清同批写进账本）。</summary>
             private static void AccumulateRunNet(ModeHCashBetRecord candidate, ModeHCashBetRecord previous, long gross)
             {
+                if (previous.kind == KindChips) return; // 筹码不是钱，不进按季净赚
                 string runId = previous.runId ?? string.Empty;
                 if (!string.Equals(candidate.netRunId, runId, StringComparison.Ordinal))
                 {
@@ -886,6 +902,8 @@ namespace BossRush
                 candidate.payout = previous.amount;
                 // 押物品退回：东西本来就没离开背包，只退入场费；押钱连押金带入场费一起退
                 long delta = SaturatingAdd(previous.kind == KindItems ? 0L : previous.amount, previous.fee);
+                // 筹码退回手上的筹码，不动钱
+                if (previous.kind == KindChips) { candidate.chips = SaturatingAdd(previous.chips, previous.amount); delta = 0L; }
                 if (!Commit(previous, candidate, delta, out reason)) return false;
                 refunded = delta;
                 ModBehaviour.DevLog("[ModeH] 押钱原样退回 (" + context + "): " + previous.amount);
@@ -1076,7 +1094,7 @@ namespace BossRush
                 if (record.status < StatusNone || record.status > StatusRefunded || record.amount < 0
                     || record.payout < 0 || record.charged < 0 || record.prizeCash < 0
                     || record.settlementResult < 0 || record.settlementResult > 2
-                    || record.kind < KindCash || record.kind > KindItems
+                    || record.kind < KindCash || record.kind > KindChips || !DecodeChips(root, record)
                     || record.itemSettlement < 0 || record.itemSettlement > 2 || record.missingValue < 0 || record.fee < 0) return null;
                 if ((record.payoutNumerator != 0 || record.payoutDenominator != 0)
                     && (record.payoutNumerator <= 0 || record.payoutNumerator > 1000
@@ -1154,6 +1172,7 @@ namespace BossRush
                 sb.Append("\",\"fee\":\"").Append(record.fee.ToString(CultureInfo.InvariantCulture));
                 sb.Append("\",\"pendingItems\":\"");
                 SimpleJsonHelper.EscapeString(sb, record.pendingItems ?? string.Empty);
+                EncodeChips(sb, record);
                 sb.Append("\",\"tierBets\":\"").Append(JoinTier(record.tierBets));
                 sb.Append("\",\"tierWins\":\"").Append(JoinTier(record.tierWins));
                 return sb.Append("\"}").ToString();

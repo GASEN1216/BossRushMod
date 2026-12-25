@@ -67,7 +67,6 @@ namespace BossRush
         private void DestroyUi()
         {
             CancelPreparedFighterPage();
-            _showItemBetPicker = false;
             _pageFailureText = null;
             try
             {
@@ -207,14 +206,6 @@ namespace BossRush
 
             // 自动流程的中间相位不建页（名单、看盘、整备、赔率一闪而过），链条结束后统一路由一次
             if (_deferPageRoutes && IsPageLifecycle(lifecycle)) return;
-
-            // 押物品选择页盖在挂押注行的那几页上；离开这些相位（开打、转会、名人堂）就收起，不留到下一次
-            if (!IsItemBetPickerHost(lifecycle)) _showItemBetPicker = false;
-            if (_showItemBetPicker)
-            {
-                OpenLifecyclePage(ModeHPage.ItemBet, lifecycle, BuildItemBetPickerPage);
-                return;
-            }
 
             if (GroupModeEnabled && RouteGroupPage(lifecycle)) return; // 群战：选人 / 对照押注 / 观战 HUD / 名人堂
             if (TryDeferPreparedFighterPage(lifecycle)) return;
@@ -706,11 +697,12 @@ namespace BossRush
             List<string> refunded = new List<string>();
             foreach (ModeHCashBetRecord record in ModeHSessionSummary.AllBets())
             {
-                if (record != null && record.status == ModeHCashBetService.StatusRefunded)
-                    refunded.Add(DescribeRecordStake(record));
+                if (IsReturnedStake(record)) refunded.Add(DescribeRecordStake(record));
             }
 
             if (anyMoney) page.Lines.Add(L10n.T("押注输赢：", "Bet result: ") + FormatSignedMoney(net));
+            string chipLine = DescribeSummaryChips(runId);
+            if (chipLine != null) page.Lines.Add(chipLine);
             if (gained.Count > 0) page.Lines.Add(L10n.T("得到：", "Gained: ") + string.Join(L10n.T("、", ", "), gained.ToArray()));
             if (lost.Count > 0) page.Lines.Add(L10n.T("失去：", "Lost: ") + string.Join(L10n.T("、", ", "), lost.ToArray()));
             if (refunded.Count > 0) page.Lines.Add(L10n.T("原样退回：", "Returned: ") + string.Join(L10n.T("、", ", "), refunded.ToArray()));
@@ -746,7 +738,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 一场的押注结果后缀（「 · 押 5,000，拿回 8,360」），并把钱数计进合计、物品计进得到 / 失去（奖品图标挂进物品格）。
+        /// 一场的押注结果后缀（「 · 押 筹码 3,300，拿回 5,060」）；旧档押的钱计进合计、物品计进得到 / 失去（奖品图标挂进物品格）。
         /// 没押、还没结清（实物补发中写一句）、原样退回（单列）时不计。
         /// </summary>
         private string DescribeSummaryBet(ModeHPageContent page, ModeHCashBetRecord record, ref long net, ref bool anyMoney,
@@ -777,6 +769,10 @@ namespace BossRush
                 return L10n.T(" · 押 ", " · bet ") + stake + L10n.T("，输掉", ", lost");
             }
             if (record.status != ModeHCashBetService.StatusSettled) return string.Empty;
+            // 筹码不是钱：不进「押注输赢」合计，换到的钱在总结里单列一行
+            if (record.kind == ModeHCashBetService.KindChips)
+                return L10n.T(" · 押 ", " · bet ") + stake + (ModeHCashBetService.IsWinningRecord(record)
+                    ? L10n.T("，拿回 ", ", paid ") + FormatMoney(record.payout) : L10n.T("，输掉", ", lost"));
             anyMoney = true;
             if (ModeHCashBetService.IsWinningRecord(record))
             {
@@ -815,13 +811,13 @@ namespace BossRush
                 page.Body = L10n.T("已放弃本赛季", "Season abandoned");
                 List<string> refunded = new List<string>();
                 foreach (ModeHCashBetRecord record in ModeHSessionSummary.AllBets())
-                    if (record != null && record.status == ModeHCashBetService.StatusRefunded)
-                        refunded.Add(DescribeRecordStake(record));
+                    if (IsReturnedStake(record)) refunded.Add(DescribeRecordStake(record));
                 if (refunded.Count > 0)
                     page.Lines.Add(L10n.T("原样退回：", "Returned: ") + string.Join(L10n.T("、", ", "), refunded.ToArray()));
                 List<string> forfeited = new List<string>();
                 foreach (ModeHCashBetRecord record in ModeHSessionSummary.AllBets())
-                    if (record != null && record.status == ModeHCashBetService.StatusSettled && !ModeHCashBetService.IsWinningRecord(record))
+                    if (record != null && record.status == ModeHCashBetService.StatusSettled && record.kind != ModeHCashBetService.KindChips
+                        && !ModeHCashBetService.IsWinningRecord(record))
                         forfeited.Add(DescribeRecordStake(record));
                 if (forfeited.Count > 0)
                     page.Lines.Add(L10n.T("已开战按输结清：", "Lost (match had started): ") + string.Join(L10n.T("、", ", "), forfeited.ToArray()));
@@ -987,8 +983,8 @@ namespace BossRush
             BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options
             {
                 Title = L10n.T("放弃本赛季？", "Abandon this season?"),
-                Body = L10n.T("已有赛果的押注按输赢结清，已开打没打完的押注按输结清，还没开打的原样退回；旧档托管的物品还回仓库。之后结束这一季，可以重新开一季。",
-                    "Bets with a recorded result are settled as won or lost, bets on a match already under way count as lost, and bets on unstarted matches are refunded; storage items held from an old save are returned. This season then ends and you can start a new one."),
+                Body = L10n.T("没打完的赛季，手上的筹码作废，不换钱。旧版本押下的钱和物品照原规则结清或退回，托管的物品还回仓库。之后可以重新开一季。",
+                    "Chips from an unfinished season are void and pay nothing. Money or items staked on an older version are settled or returned by the old rules, and held storage items go back to storage. You can then start a new season."),
                 Warning = L10n.T("这一季没打完的场次、战绩与名声都不再继续。",
                     "The remaining matches, results and fame of this season will not carry on."),
                 ConfirmLabel = L10n.T("放弃赛季", "Abandon season"),

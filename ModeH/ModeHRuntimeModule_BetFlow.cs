@@ -1,16 +1,16 @@
 // ============================================================================
-// ModeHRuntimeModule_BetFlow.cs - 鸭王杯押注的流程接线（2026-09-24 owner 拍板）
+// ModeHRuntimeModule_BetFlow.cs - 鸭王杯押注的流程接线（2026-09-24 owner 拍板；2026-12-25 改成局内筹码）
 // ============================================================================
-// 账本与赔付口径在 ModeHCashBetService.cs，押背包/穿戴物品的物品侧在 ModeHItemBetStake.cs；
+// 账本与赔付口径在 ModeHCashBetService.cs，筹码在 ModeHCashBetService_Chips.cs；
 // 这里只把它们接进鸭王杯的页面与状态机：
-//   - 赛前双方对照页与赔率页下方一排「押注」：不押 / 押余额 33%、66%（按钮上写钱数） / 自选金额 / 押物品；
-//     押钱选的是「接下来每场押多少」，默认不押，读档回到不押；押物品可选背包、容器和穿戴物品，只管下一场；
-//   - 自选金额按当前钱包与返还倍率设上限；锁盘复验后扣押金与入场费，资金或押品不可用时记录原因，比赛照打；
-//   - 本场分出胜负时按赔率结算：押物品赢了东西留着、另发奖品（品质跟押上的东西走、总价值跟估值和赔率走），
-//     输了收走押上的东西；
+//   - 每季开局发一份筹码（ModeHConfig.SeasonStartingChips），押注输赢只动筹码，不动玩家的钱；
+//     打完六场，筹码超过开局数的部分换成钱，最多 ModeHConfig.SeasonCashOutCap（每季至多一次，账本保证）；
+//   - 赛前双方对照页下方一排「押注」：不押 / 押筹码的 33%、66%（按钮上写筹码数） / 自选（滑条）；
+//     选的是「接下来每场押多少」，默认不押，读档回到不押；锁盘复验后押上，押不成时记录原因，比赛照打；
+//   - 本场分出胜负时按锁盘时的倍率结算筹码；
 //   - **押注跟着这一场走**：技术中止、挂起、退游戏重进都不退，重打这一场时沿用、按重打的结果结算
-//     （旧版一中断就整额退回，打输了强退重进等于重掷）。只有这一季不再打了才原样退回：恢复页放弃赛季、
-//     开新赛季时发现上一季挂着的押注、F3 验收清理。已确定输赢的实物结算继续履约，不按中止退款。
+//     （一中断就退回的话，打输了强退重进等于重掷）。这一季不再打了（放弃赛季、换季、F3 清理）才退回。
+//   - 押钱与押背包物品 2026-12-25 起不能新押；旧档里挂着的那一笔照旧规则结清或退回（物品侧在 ModeHItemBetStake.cs）。
 // 同一个 partial 类，拆开只为单文件行数预算。
 // ============================================================================
 
@@ -26,54 +26,37 @@ namespace BossRush
         /// <summary>这一场为什么没押成（钱不够、东西不在、上一笔没结清），结算页写出来。纯运行时。</summary>
         private string _cashBetSkipNote;
         private int _cashBetSkipMatchIndex = -1;
-        /// <summary>押物品选择页开着（盖在赛前对照 / 赔率页上，「完成」回原页）。</summary>
-        private bool _showItemBetPicker;
-        /// <summary>押注行的「更多」展开着（自选金额与押物品收在里面，2026-12-09 owner 选方案 A）。纯界面状态。</summary>
-        private bool _betMoreOpen;
 
         #region 页面：押注行
 
         /// <summary>
-        /// 页脚「押注」一排（钱包不在时不挂，§4.14）：押余额百分比的快捷档 + 自选金额 + 押物品。资金不可用时锁盘再说明。
+        /// 页脚「押注」一排（钱包不在时不挂，§4.14）：押筹码百分比的快捷档 + 自选（选中后同一排下面出滑条）。
         /// 这一场已经押上（中断后重打）时说明写「沿用」，下面选的只管之后几场。
         /// </summary>
         private void AppendCashBetRow(ModeHPageContent page)
         {
-            if (page == null || !ModeHCashBetService.IsAvailable) return;
+            if (page == null || _runState == null || !ModeHCashBetService.IsAvailable) return;
             int[] percents = ModeHConfig.CashBetWalletPercents;
-            bool itemsMode = ModeHItemBetStake.HasSelection;
             ModeHCashBetRecord carried = CarriedBetForCurrentMatch();
+            long chips = ModeHCashBetService.ChipsFor(_runState.RunId);
             ModeHOptionRow row = new ModeHOptionRow();
             row.Label = L10n.T("押注", "Bet");
-            // 2026-09-29 owner：押注行下不再放输赢说明 / 免责式文字，只留做决定要用的数（已押多少、估值、余额）
-            if (carried != null)
-            {
-                row.Caption = L10n.T("本场已押 ", "Already bet this match: ") + DescribeRecordStake(carried)
-                    + L10n.T(" · 下面选的从下一场起", " · the choice below starts next match");
-            }
-            else if (itemsMode)
-            {
-                row.Caption = L10n.T("押上 " + ModeHItemBetStake.SelectedCount + " 件物品 · 估值 ", ModeHItemBetStake.SelectedCount + " item(s) · worth ")
-                    + FormatMoney(ModeHItemBetStake.SelectedValue) + DescribeItemEntryFee();
-            }
-            else
-            {
-                row.Caption = L10n.T("余额 ", "Balance ") + FormatMoney(Duckov.Economy.EconomyManager.Money)
-                    + L10n.T(" · 入场费：押金的 " + EntryFeePercent() + "%，至少 ", " · Entry fee: " + EntryFeePercent() + "% of the stake, min ")
-                    + FormatMoney(ModeHConfig.CashBetEntryFeeMin);
-            }
-            // 快捷档按钮直接写这一场押多少钱（余额 × 百分比，按本场上限封顶），不写百分比
+            // 2026-09-29 owner：押注行下不再放输赢说明 / 免责式文字，只留做决定要用的数（已押多少、手上筹码、能换多少钱）
+            row.Caption = carried != null
+                ? L10n.T("本场已押 ", "Already bet this match: ") + DescribeRecordStake(carried)
+                    + L10n.T(" · 下面选的从下一场起", " · the choice below starts next match")
+                : DescribeChipBalance(chips);
+            // 快捷档按钮直接写这一场押多少筹码（筹码 × 百分比，按本场上限封顶），不写百分比
             int shareOdds = ResolveStandingCashOdds();
             int shareQuote = ResolveStandingWinPermille();
-            long wallet = ModeHCashBetService.MaximumStandingAmount;
-            // 押不出钱的档不挂（余额太少）；两档封顶后是同一个数只挂一颗。选着的档被省掉时，亮「不押」或同数那一颗（§4.14 先判断再挂）
+            // 押不出的档不挂（筹码太少）；两档封顶后是同一个数只挂一颗。选着的档被省掉时，亮「不押」或同数那一颗（§4.14 先判断再挂）
             ModeHActionData noBet = null, lastShare = null;
             long lastAmount = 0L;
             for (int i = 0; i < percents.Length; i++)
             {
                 int tier = i;
-                bool picked = !itemsMode && ModeHCashBetService.StandingTier == tier;
-                long share = ModeHCashBetService.WalletShare(wallet, percents[i], shareOdds, shareQuote);
+                bool picked = ModeHCashBetService.StandingTier == tier;
+                long share = ModeHCashBetService.ChipShare(chips, percents[i], shareOdds, shareQuote);
                 if (percents[i] > 0 && share <= 0)
                 {
                     if (picked && noBet != null) noBet.IsSelected = true;
@@ -99,62 +82,56 @@ namespace BossRush
                 if (percents[i] <= 0) noBet = option;
                 else { lastShare = option; lastAmount = share; }
             }
-            // 自选金额与押物品收进「更多」：收起时若正选着其中一样，「更多」亮着；展开的那一行排在押注行上面，点「收起」不跳位置
-            bool customMode = !itemsMode && ModeHCashBetService.IsCustomStandingBet;
+            bool customMode = ModeHCashBetService.IsCustomStandingBet;
             row.Options.Add(new ModeHActionData
             {
-                Label = _betMoreOpen ? L10n.T("收起", "Less") : L10n.T("更多", "More"),
-                IsSelected = !_betMoreOpen && (itemsMode || customMode),
-                OnClick = ToggleBetMore,
+                Label = L10n.T("自选", "Custom"),
+                IsSelected = customMode,
+                OnClick = SelectCustomStandingBet,
             });
             page.OptionRows.Add(row);
-            if (customMode)
-            {
-                // 收起时也按当前报价把自选金额夹回上限（换边、余额变了，开打按钮上的数要对）
-                ModeHCashBetService.SelectCustomStandingAmount(ModeHCashBetService.StandingAmount, shareOdds, shareQuote);
-            }
-            if (!_betMoreOpen) return;
+            if (!customMode) return;
 
-            ModeHOptionRow more = new ModeHOptionRow();
-            more.Options.Add(new ModeHActionData
+            // 换边、筹码变了：按当前报价把自选的数夹回上限（开打按钮和滑条读数要对）
+            ModeHCashBetService.SelectCustomStandingChips(_runState.RunId, ModeHCashBetService.StandingAmount, shareOdds, shareQuote);
+            long maximum = ModeHCashBetService.MaximumChipStake(chips, shareOdds, shareQuote);
+            row.SliderMaximum = ModeHCashBetService.CustomSliderSteps;
+            row.SliderValue = ModeHCashBetService.ProgressForAmount(maximum, ModeHCashBetService.StandingAmount);
+            row.OnSliderChanged = delegate(int value)
             {
-                Label = L10n.T("自选金额", "Custom amount"),
-                IsSelected = customMode,
-                OnClick = delegate
-                {
-                    if (_commandsClosed || _runState == null) return;
-                    int odds = ResolveStandingCashOdds();
-                    int quoted = ResolveStandingWinPermille();
-                    // 从快捷档切过来时，滑条停在那一档按余额算出的金额上
-                    ModeHCashBetService.SelectCustomStandingAmount(ModeHCashBetService.StandingAmountFor(odds, quoted), odds, quoted);
-                    ModeHItemBetStake.ClearSelection();
-                    RouteUiForLifecycle(_runState.Lifecycle);
-                },
-            });
-            if (customMode)
+                if (_commandsClosed || _runState == null) return;
+                int currentOdds = ResolveStandingCashOdds();
+                int currentQuoted = ResolveStandingWinPermille();
+                long limit = ModeHCashBetService.MaximumChipStake(ModeHCashBetService.ChipsFor(_runState.RunId), currentOdds, currentQuoted);
+                ModeHCashBetService.SelectCustomStandingChips(_runState.RunId,
+                    ModeHCashBetService.AmountAtProgress(limit, value), currentOdds, currentQuoted);
+            };
+            row.SliderCaption = DescribeCustomStandingBet;
+        }
+
+        /// <summary>「筹码 12,400 · 打完 6 场换 2,400（最多 20,000） · 最高 31,800」：只写做决定要用的数，不写规则句子（2026-09-29 owner）。</summary>
+        private static string DescribeChipBalance(long chips)
+        {
+            string head = L10n.T("筹码 ", "Chips ") + FormatMoney(chips);
+            string matches = ModeHConfig.SeasonMatchCount.ToString(CultureInfo.InvariantCulture);
+            long cash = ModeHCashBetService.SeasonCashOutAmount(chips);
+            return head + L10n.T(" · 打完 " + matches + " 场换 " + FormatMoney(cash),
+                    " · Worth " + FormatMoney(cash) + " after " + matches + " matches")
+                + (cash >= ModeHConfig.SeasonCashOutCap ? L10n.T("（已到上限）", " (cap reached)")
+                    : L10n.T("（最多 ", " (max ") + FormatMoney(ModeHConfig.SeasonCashOutCap) + L10n.T("）", ")"))
+                + DescribeBestChips();
+        }
+
+        /// <summary>名人堂里自己打出过的最高筹码（2026-12-25 owner：赛前页写上最高纪录）；还没有筹码赛季、名人堂读不到时不写。</summary>
+        private static string DescribeBestChips()
+        {
+            long best;
+            try
             {
-                long maximum = ModeHCashBetService.GetMaximumStandingAmount(wallet, shareOdds, shareQuote);
-                more.SliderMaximum = ModeHCashBetService.CustomSliderSteps;
-                more.SliderValue = ModeHCashBetService.ProgressForAmount(maximum, ModeHCashBetService.StandingAmount);
-                more.OnSliderChanged = delegate(int value)
-                {
-                    if (_commandsClosed || _runState == null) return;
-                    int currentOdds = ResolveStandingCashOdds();
-                    int currentQuoted = ResolveStandingWinPermille();
-                    long limit = ModeHCashBetService.GetMaximumStandingAmount(ModeHCashBetService.MaximumStandingAmount, currentOdds, currentQuoted);
-                    ModeHCashBetService.SelectCustomStandingAmount(ModeHCashBetService.AmountAtProgress(limit, value), currentOdds, currentQuoted);
-                };
-                more.SliderCaption = DescribeCustomStandingBet;
+                if (!ModeHGroupHallOfFame.TryGetBestChips(ModeHHallOfFamePersistence.GetRecords(), out best)) return string.Empty;
             }
-            more.Options.Add(new ModeHActionData
-            {
-                Label = itemsMode
-                    ? L10n.T("押物品 · " + ModeHItemBetStake.SelectedCount + " 件", "Items · " + ModeHItemBetStake.SelectedCount)
-                    : L10n.T("押物品", "Bet items"),
-                IsSelected = itemsMode,
-                OnClick = OpenItemBetPicker,
-            });
-            page.OptionRows.Add(more);
+            catch (Exception) { return string.Empty; }
+            return L10n.T(" · 最高 ", " · Best ") + FormatMoney(best);
         }
 
         /// <summary>
@@ -176,38 +153,29 @@ namespace BossRush
             };
         }
 
-        private void ToggleBetMore()
+        private void SelectCustomStandingBet()
         {
             if (_commandsClosed || _runState == null) return;
-            _betMoreOpen = !_betMoreOpen;
+            int odds = ResolveStandingCashOdds();
+            int quoted = ResolveStandingWinPermille();
+            // 从快捷档切过来时，滑条停在那一档算出的数上
+            ModeHCashBetService.SelectCustomStandingChips(_runState.RunId,
+                ModeHCashBetService.StandingChipsFor(_runState.RunId, odds, quoted), odds, quoted);
             RouteUiForLifecycle(_runState.Lifecycle);
         }
 
         private string DescribeCustomStandingBet()
         {
+            if (_runState == null) return string.Empty;
             long amount = ModeHCashBetService.StandingAmount;
             int odds = ResolveStandingCashOdds();
             int quoted = ResolveStandingWinPermille();
-            long maximum = ModeHCashBetService.GetMaximumStandingAmount(ModeHCashBetService.MaximumStandingAmount, odds, quoted);
+            long maximum = ModeHCashBetService.MaximumChipStake(ModeHCashBetService.ChipsFor(_runState.RunId), odds, quoted);
             long payout = ModeHCashBetService.ComputePayout(amount, odds, quoted);
-            long fee = ModeHCashBetService.EntryFee(amount);
             return L10n.T("投入 ", "Stake ") + FormatMoney(amount)
                 + L10n.T(" / 上限 ", " / Max ") + FormatMoney(maximum)
-                + L10n.T(" · 入场费 ", " · Entry fee ") + FormatMoney(fee)
                 + L10n.T(" · 获胜返还 ", " · Return on win ") + FormatMoney(payout)
-                + L10n.T(" · 净收益 ", " · Net ") + FormatSignedMoney(payout - amount - fee);
-        }
-
-        /// <summary>押物品另收的现金入场费（按估值算，开打时从余额扣）。</summary>
-        private static string DescribeItemEntryFee()
-        {
-            long value = ModeHItemBetStake.SelectedValue;
-            return L10n.T(" · 入场费 ", " · Entry fee ") + FormatMoney(ModeHCashBetService.EntryFee(value, items: true));
-        }
-
-        private static string EntryFeePercent()
-        {
-            return (ModeHConfig.CashBetEntryFeePermille / 10m).ToString("0.#", CultureInfo.InvariantCulture);
+                + L10n.T(" · 净收益 ", " · Net ") + FormatSignedMoney(payout - amount);
         }
 
         private int ResolveStandingCashOdds()
@@ -232,26 +200,20 @@ namespace BossRush
         {
             if (_commandsClosed || _runState == null) return;
             ModeHCashBetService.StandingTier = tier;
-            ModeHItemBetStake.ClearSelection();
             RouteUiForLifecycle(_runState.Lifecycle);
         }
 
-        /// <summary>「 · 押 5,000」「 · 押 3 件物品」「 · 已押 5,000」（不押时为空），接在「下一场」「开打」按钮上。</summary>
+        /// <summary>「 · 押筹码 3,300」「 · 已押 筹码 3,300」（不押时为空），接在「下一场」「开打」按钮上。</summary>
         private string DescribeStandingBetSuffix()
         {
-            if (!ModeHCashBetService.IsAvailable) return string.Empty;
+            if (_runState == null || !ModeHCashBetService.IsAvailable) return string.Empty;
             ModeHCashBetRecord carried = CarriedBetForCurrentMatch();
             if (carried != null) return L10n.T(" · 已押 ", " · Bet placed: ") + DescribeRecordStake(carried);
-            if (ModeHItemBetStake.HasSelection)
-            {
-                return L10n.T(" · 押 " + ModeHItemBetStake.SelectedCount + " 件物品", " · Bet " + ModeHItemBetStake.SelectedCount + " item(s)")
-                    + DescribeItemEntryFee();
-            }
-            // 自选滑条只更新本行，按钮不保留拖动前的旧金额；精确金额显示在滑条读数。
-            if (ModeHCashBetService.IsCustomStandingBet) return L10n.T(" · 自选金额", " · Custom stake");
-            long amount = ModeHCashBetService.StandingAmountFor(ResolveStandingCashOdds(), ResolveStandingWinPermille());
+            // 自选滑条只更新本行，按钮不保留拖动前的旧数；精确的数显示在滑条读数。
+            if (ModeHCashBetService.IsCustomStandingBet) return L10n.T(" · 自选筹码", " · Custom stake");
+            long amount = ModeHCashBetService.StandingChipsFor(_runState.RunId, ResolveStandingCashOdds(), ResolveStandingWinPermille());
             if (amount <= 0) return string.Empty;
-            return L10n.T(" · 押 ", " · Bet ") + FormatMoney(amount);
+            return L10n.T(" · 押筹码 " + FormatMoney(amount), " · Bet " + FormatMoney(amount) + " chips");
         }
 
         internal static string FormatMoney(long amount)
@@ -277,9 +239,11 @@ namespace BossRush
                 : FormatPayoutMultiplier(record != null ? record.odds : ModeHConfig.MinOdds);
         }
 
-        /// <summary>「5,000」或「3 件物品（估值 12,345）」。</summary>
+        /// <summary>「筹码 3,300」；旧档里押的钱写「5,000」，押的物品写「3 件物品（估值 12,345）」。</summary>
         private static string DescribeRecordStake(ModeHCashBetRecord record)
         {
+            if (record.kind == ModeHCashBetService.KindChips)
+                return L10n.T("筹码 " + FormatMoney(record.amount), FormatMoney(record.amount) + " chips");
             if (record.kind != ModeHCashBetService.KindItems) return FormatMoney(record.amount);
             int count = ModeHItemBetEntry.Decode(record.items).Count;
             return L10n.T(count + " 件物品（估值 " + FormatMoney(record.amount) + "）",
@@ -335,116 +299,40 @@ namespace BossRush
                 : L10n.T("输了，押金归庄家", "lost, the house keeps it")));
         }
 
-        #endregion
-
-        #region 页面：押物品选择页
-
-        /// <summary>从押注行点「押物品」：盖一页选背包里的东西，「完成」回原页。</summary>
-        private void OpenItemBetPicker()
+        /// <summary>结算页的筹码一行：手上还有多少；六场打完写换到多少钱。这一季没押过筹码时不写。</summary>
+        private void AppendChipReportLine(ModeHPageContent page)
         {
-            if (_commandsClosed || _runState == null) return;
-            _showItemBetPicker = true;
-            RouteUiForLifecycle(_runState.Lifecycle);
+            if (page == null || _runState == null) return;
+            string line = DescribeSummaryChips(_runState.RunId);
+            if (line != null) page.Lines.Add(line);
         }
 
-        /// <summary>押物品选择页能盖在哪些相位上（就是挂押注行的那几页）。</summary>
-        private static bool IsItemBetPickerHost(ModeHLifecycle lifecycle)
+        /// <summary>本场总结的筹码一行：换到多少钱；六场没打完写手上还有多少。这一季没押过筹码时为 null。</summary>
+        private static string DescribeSummaryChips(string runId)
         {
-            // 群战第 1 场的赛前页停在 Drafting，押注行也在这一页
-            if (lifecycle == ModeHLifecycle.Drafting) return GroupModeEnabled;
-            switch (lifecycle)
-            {
-                case ModeHLifecycle.RosterLocked:
-                case ModeHLifecycle.MatchBrief:
-                case ModeHLifecycle.LoadoutEditing:
-                case ModeHLifecycle.OddsPreview:
-                case ModeHLifecycle.MatchSettling:
-                case ModeHLifecycle.Intermission:
-                    return true;
-                default:
-                    return false;
-            }
+            ModeHCashBetRecord ledger = ModeHCashBetService.Current;
+            if (ledger == null || string.IsNullOrEmpty(runId)
+                || !string.Equals(ledger.chipRunId, runId, StringComparison.Ordinal)) return null;
+            long paid;
+            return ModeHCashBetService.TryGetSeasonCashOut(runId, out paid)
+                ? DescribeSeasonCashOut(ledger.chips, paid)
+                : L10n.T("手上筹码：", "Chips in hand: ") + FormatMoney(ledger.chips);
         }
 
-        /// <summary>
-        /// 押物品选择页（UI 制作共识：卡片栅格，一张卡一件东西，整张可点；选中是金边 + 「√ 已押上」）。
-        /// 背包、穿戴与装着物品的容器均可押，按估值从高到低。
-        /// </summary>
-        private ModeHPageContent BuildItemBetPickerPage()
+        /// <summary>总结里「原样退回」只列真退回了东西的押注（钱、物品）；筹码退回筹码，赛季不打了也就作废，不列。</summary>
+        private static bool IsReturnedStake(ModeHCashBetRecord record)
         {
-            ModeHPageContent page = new ModeHPageContent();
-            page.Title = L10n.T("选择押注物品", "Choose your stake");
-            List<ModeHItemBetCandidate> candidates = ModeHItemBetStake.ListCandidates();
-            int selectedCount = ModeHItemBetStake.SelectedCount;
-            if (candidates.Count == 0)
-            {
-                page.Body = L10n.T("身上暂时没有物品。", "You are not carrying any items.");
-            }
-            else if (selectedCount > 0)
-            {
-                // 2026-09-29 owner：只留已选件数与估值，不再附输赢说明
-                page.Body = L10n.T("已选 " + selectedCount + " 件 · 估值 " + FormatMoney(ModeHItemBetStake.SelectedValue),
-                    selectedCount + " item(s) picked · worth " + FormatMoney(ModeHItemBetStake.SelectedValue)) + DescribeItemEntryFee();
-            }
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                ModeHItemBetCandidate candidate = candidates[i];
-                int key = candidate.Key;
-                page.Cards.Add(new ModeHCardData
-                {
-                    Title = candidate.Name,
-                    Count = candidate.Count,
-                    Subtitle = (candidate.Equipped ? L10n.T("穿戴 · ", "Equipped · ") : string.Empty)
-                        + L10n.T("估值 ", "Worth ") + FormatMoney(candidate.Value)
-                        + (candidate.Contents > 0
-                            ? L10n.T("（连里面的 " + candidate.Contents + " 件）", " (with " + candidate.Contents + " inside)")
-                            : string.Empty),
-                    Body = string.Empty,
-                    GameQuality = candidate.Quality,
-                    Icon = candidate.Icon,
-                    IsSelected = candidate.Selected,
-                    SelectedBadge = L10n.T("√ 已押上", "√ Bet"),
-                    ActionLabel = candidate.Selected ? L10n.T("取下", "Take back") : L10n.T("押上", "Bet this"),
-                    OnClick = delegate { ToggleItemBet(key); },
-                });
-            }
-            if (selectedCount > 0)
-            {
-                page.Actions.Add(new ModeHActionData
-                {
-                    Label = L10n.T("全部取下", "Take all back"),
-                    OnClick = delegate
-                    {
-                        if (_commandsClosed || _runState == null) return;
-                        ModeHItemBetStake.ClearSelection();
-                        RouteUiForLifecycle(_runState.Lifecycle);
-                    },
-                });
-            }
-            page.Actions.Add(new ModeHActionData
-            {
-                Label = L10n.T("完成", "Done"),
-                IsPrimary = true,
-                IsCancel = true,
-                OnClick = CloseItemBetPicker,
-            });
-            return page;
+            return record != null && record.status == ModeHCashBetService.StatusRefunded
+                && record.kind != ModeHCashBetService.KindChips;
         }
 
-        private void ToggleItemBet(int key)
+        /// <summary>「筹码 13,760，换到 3,760」；没超过开局数时写没换到。</summary>
+        private static string DescribeSeasonCashOut(long chips, long paid)
         {
-            if (_commandsClosed || _runState == null) return;
-            string failure;
-            if (ModeHItemBetStake.Toggle(key, out failure)) ModeHCashBetService.StandingTier = 0;
-            else NotePageFailure(failure);
-            RouteUiForLifecycle(_runState.Lifecycle);
-        }
-
-        private void CloseItemBetPicker()
-        {
-            _showItemBetPicker = false;
-            if (_commandsClosed || _runState == null) return;
-            RouteUiForLifecycle(_runState.Lifecycle);
+            return L10n.T("筹码 ", "Chips ") + FormatMoney(chips) + (paid > 0
+                ? L10n.T("，换到 ", ", cashed out for ") + FormatMoney(paid)
+                : L10n.T("，没超过 " + FormatMoney(ModeHConfig.SeasonStartingChips) + "，这一季没换到钱",
+                    ", not above " + FormatMoney(ModeHConfig.SeasonStartingChips) + ": no cash this season"));
         }
 
         #endregion
@@ -480,8 +368,8 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 本季押注净赚：以账本里按季累计的 runNet 为准（跨会话、退游戏重进都在）；
-        /// 修复前已结、账本里没累计到的场次，再用这一趟记下的已结押注补上（同一场只计一次）。
+        /// 本季押注净赚 = 这一季筹码换到的钱；旧档里这一季押过钱的，再加上账本按季累计的 runNet（跨会话、退游戏重进都在），
+        /// 修复前已结、账本里没累计到的场次用这一趟记下的已结押注补上（同一场只计一次）。
         /// </summary>
         private long ComputeGroupSeasonNet()
         {
@@ -509,6 +397,7 @@ namespace BossRush
             {
                 ModeHCashBetRecord record = all[i];
                 if (record == null || record.status != ModeHCashBetService.StatusSettled
+                    || record.kind == ModeHCashBetService.KindChips // 筹码不是钱：这一季换到的钱在下面单算
                     || !string.Equals(record.runId, _runState.RunId, StringComparison.Ordinal)) continue;
                 byMatch[record.matchIndex] = record;
             }
@@ -518,7 +407,24 @@ namespace BossRush
                 if (bit != 0 && (counted & bit) != 0) continue; // 账本累计里已经有这一场
                 net = ModeHCashBetService.SaturatingAdd(net, record.payout - record.amount - record.fee);
             }
+            // 筹码这一季能换到的钱（名人堂在换钱之前就要定稿，按手上的筹码算，与 TryCashOutSeason 同一个公式）
+            ModeHCashBetRecord ledger = ModeHCashBetService.Current;
+            if (ledger != null && string.Equals(ledger.chipRunId, _runState.RunId, StringComparison.Ordinal))
+                net = ModeHCashBetService.SaturatingAdd(net, ModeHCashBetService.SeasonCashOutAmount(ledger.chips));
             return net;
+        }
+
+        /// <summary>
+        /// 名人堂这一季记什么（2026-12-25 owner：比这一季最后的筹码，不封顶，到顶之后多赢的也算）。
+        /// tag = ChipTag 时返回的是筹码。旧档里这一季押过真钱的（净赚里有筹码换钱以外的钱）仍记净赚、不带记号，排在筹码赛季后面。
+        /// </summary>
+        private long ComputeGroupSeasonScore(out string tag)
+        {
+            long chips = _runState != null ? ModeHCashBetService.ChipsFor(_runState.RunId) : ModeHConfig.SeasonStartingChips;
+            long net = ComputeGroupSeasonNet();
+            bool chipSeason = net == ModeHCashBetService.SeasonCashOutAmount(chips);
+            tag = chipSeason ? ModeHGroupHallOfFame.ChipTag : string.Empty;
+            return chipSeason ? chips : net;
         }
 
         #endregion
@@ -526,8 +432,8 @@ namespace BossRush
         #region 锁盘、结算与退回
 
         /// <summary>
-        /// 锁盘成功后下注。先看这一场是不是已经押上（中断后重打）：是就沿用，不重扣也不重押。
-        /// 否则押物品（勾过的话）或押钱。钱不够、东西不在、上一笔没结清时这一场不押：记一句原因给结算页，比赛照打。
+        /// 锁盘成功后下注。先看这一场是不是已经押上（中断后重打）：是就沿用，不重押。
+        /// 否则押筹码。上一笔没结清、存档正忙、超过本场上限时这一场不押：记一句原因给结算页，比赛照打。
         /// 赔率已在赛前展示，押成后直接进入生成。
         /// </summary>
         private void ReserveStandingCashBet()
@@ -535,7 +441,6 @@ namespace BossRush
             if (_season == null || _runState == null || _season.currentLoadoutLock == null) return;
             _cashBetSkipNote = null;
             _cashBetSkipMatchIndex = -1;
-            _showItemBetPicker = false;
             // 先对账：上一场若因战报落盘失败挂起过，押注还没结，按已有战报补结（至多一次）；别的赛季挂着的原样退回
             ReconcileCashBetOnRestore();
             // 账本只留最新一条：新押注覆盖之前，把上一场的结果抄进本场总结（奖品可能是结算页之后才补发完）
@@ -543,65 +448,26 @@ namespace BossRush
             ModeHCashBetRecord carried = CarriedBetForCurrentMatch();
             if (carried != null)
             {
-                // 押注跟着这一场走：沿用中断前那一笔（读档后按账本从背包里认领押上的东西）
+                // 押注跟着这一场走：沿用中断前那一笔（旧档押的物品，读档后按账本从背包里认领）
                 if (carried.kind == ModeHCashBetService.KindItems)
                     ModeHItemBetStake.RebindFromLedger(ModeHItemBetEntry.Decode(carried.items));
                 return;
             }
             if (!ModeHCashBetService.IsAvailable) return;
             int odds = _season.currentLoadoutLock.lockedOdds;
-            if (ModeHItemBetStake.HasSelection)
-            {
-                ReserveItemBet(odds);
-                return;
-            }
-            long amount = ModeHCashBetService.StandingAmountFor(odds, LockedGroupWinPermille());
+            long amount = ModeHCashBetService.StandingChipsFor(_runState.RunId, odds, LockedGroupWinPermille());
             if (amount <= 0) return;
             string failure;
-            if (!ModeHCashBetService.TryReserve(_runState.RunId, _runState.MatchIndex, odds, amount, out failure,
+            if (!ModeHCashBetService.TryReserveChips(_runState.RunId, _runState.MatchIndex, odds, amount, out failure,
                     LockedGroupBetSide(), LockedGroupWinPermille()))
             {
-                if (failure == "cash_bet_limit_changed")
-                {
-                    long limit = ModeHCashBetService.GetMaximumStandingAmount(ModeHCashBetService.MaximumStandingAmount, odds,
-                        LockedGroupWinPermille());
-                    NoteCashBetSkipped(L10n.T("本场最多可押 " + FormatMoney(limit) + "，这一场没押。",
-                        "The current maximum stake is " + FormatMoney(limit) + "; no bet this match."), failure);
-                    return;
-                }
-                long need = amount + ModeHCashBetService.EntryFee(amount);
-                NoteCashBetSkipped(failure == "cash_bet_not_enough_money"
-                    ? L10n.T("押 " + FormatMoney(amount) + " 连入场费要 " + FormatMoney(need) + "，钱不够，这一场没押。",
-                        "A " + FormatMoney(amount) + " bet plus entry fee needs " + FormatMoney(need) + "; not enough money, no bet this match.")
+                NoteCashBetSkipped(failure == "cash_bet_limit_changed"
+                    ? L10n.T("这一场最多能押 " + FormatMoney(ModeHCashBetService.MaximumChipStake(
+                            ModeHCashBetService.ChipsFor(_runState.RunId), odds, LockedGroupWinPermille())) + " 筹码，这一场没押。",
+                        "The most you can stake this match is " + FormatMoney(ModeHCashBetService.MaximumChipStake(
+                            ModeHCashBetService.ChipsFor(_runState.RunId), odds, LockedGroupWinPermille())) + " chips; no bet this match.")
                     : L10n.T("这一场没押成（存档正忙或上一笔还没结清）。", "No bet this match (save busy or a previous bet is still open)."), failure);
-                return;
             }
-        }
-
-        /// <summary>押背包物品：记下押上的是哪几件、估值多少（物品原地不动），账本记成后才清掉勾选。</summary>
-        private void ReserveItemBet(int odds)
-        {
-            long value;
-            List<ModeHItemBetEntry> entries;
-            string failureText;
-            if (!ModeHItemBetStake.TryLock(out value, out entries, out failureText))
-            {
-                NoteCashBetSkipped(failureText, "item_bet_lock_failed");
-                return;
-            }
-            string failure;
-            if (!ModeHCashBetService.TryReserveItems(_runState.RunId, _runState.MatchIndex, odds, value, entries, out failure,
-                    LockedGroupBetSide(), LockedGroupWinPermille()))
-            {
-                ModeHItemBetStake.ReleaseLocked();
-                string fee = FormatMoney(ModeHCashBetService.EntryFee(value, items: true));
-                NoteCashBetSkipped(failure == "cash_bet_not_enough_money"
-                    ? L10n.T("押物品要交入场费 " + fee + "，钱不够，这一场没押。",
-                        "Betting items needs a " + fee + " entry fee; not enough money, no bet this match.")
-                    : L10n.T("这一场没押成（存档正忙或上一笔还没结清）。", "No bet this match (save busy or a previous bet is still open)."), failure);
-                return;
-            }
-            ModeHItemBetStake.ClearSelection();
         }
 
         private void NoteCashBetSkipped(string note, string failureId)
@@ -616,6 +482,41 @@ namespace BossRush
         {
             if (_runState == null) return;
             SettleReservedBet(CarriedBetForCurrentMatch(), won);
+            CashOutSeasonChipsIfDue(); // 第六场结完当场换钱；没换成的由读档 / 离场前的对账再试
+        }
+
+        /// <summary>
+        /// 打完六场把筹码换成钱（每季至多一次，账本保证）。没打完、这一季没押过筹码、还有一笔没结清时什么都不做。
+        /// 账本先过一道便宜的判断，确实有一季筹码没换过才去读赛季记录（读档、进图都会走到这里）。
+        /// </summary>
+        private void CashOutSeasonChipsIfDue()
+        {
+            try
+            {
+                ModeHCashBetRecord record = ModeHCashBetService.Current;
+                if (record == null || string.IsNullOrEmpty(record.chipRunId) || record.status == ModeHCashBetService.StatusReserved
+                    || string.Equals(record.chipRunId, record.cashedRunId, StringComparison.Ordinal)) return;
+                ModeHSeasonDto season = _season ?? ModeHProfilePersistence.LoadCurrent();
+                if (season == null || season.runState == null
+                    || !string.Equals(season.runState.runId, record.chipRunId, StringComparison.Ordinal)
+                    || !HasFinalMatchReport(season)) return;
+                long paid;
+                if (!ModeHCashBetService.TryCashOutSeason(record.chipRunId, out paid) || paid <= 0 || _owner == null) return;
+                _owner.ShowMessage(L10n.T("鸭王杯筹码换到 " + FormatMoney(paid) + "。", "Duck King Cup chips cashed out for " + FormatMoney(paid) + "."));
+            }
+            catch (Exception e)
+            {
+                LogFailure("chip_cash_out", e);
+            }
+        }
+
+        /// <summary>六场都打完了（第六场有战报）。</summary>
+        private static bool HasFinalMatchReport(ModeHSeasonDto season)
+        {
+            List<ModeHMatchReportDto> reports = season.matchReports;
+            for (int i = 0; reports != null && i < reports.Count; i++)
+                if (reports[i] != null && reports[i].matchIndex >= ModeHConfig.SeasonMatchCount) return true;
+            return false;
         }
 
         /// <summary>实物结算交给账本保存计划、资产与剩余交付义务，重试沿用同一个结果。</summary>
@@ -698,7 +599,7 @@ namespace BossRush
 
         /// <summary>
         /// 读档恢复赛季时对账：挂着的押注如果本场已有战报，就按战报结算；属于别的赛季或没有活动赛季，就原样退回。
-        /// 同一赛季同一场还没打完的留着：重打这一场时沿用（押注跟着这一场走）。
+        /// 同一赛季同一场还没打完的留着：重打这一场时沿用（押注跟着这一场走）。结清之后，六场打完没换钱的筹码在这里补换。
         /// </summary>
         private void ReconcileCashBetOnRestore()
         {
@@ -736,6 +637,10 @@ namespace BossRush
             catch (Exception e)
             {
                 LogFailure("cash_bet_reconcile", e);
+            }
+            finally
+            {
+                CashOutSeasonChipsIfDue(); // 押注都结清之后，六场打完还没换钱的筹码在这里补换（至多一次）
             }
         }
 

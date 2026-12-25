@@ -103,7 +103,7 @@ namespace BossRush
     internal partial class ModeHRuntimeModule
     {
         private bool _waitingForBetReveal;
-        private bool _showReconDetails, _showItemBetPicker;
+        private bool _showReconDetails;
         private string _pageFailureText;
         public ModeHSeasonDto _season;
         public ModeHRunState _runState;
@@ -127,6 +127,7 @@ namespace BossRush
         private bool TryResolveCashBetBeforeAbandon()
         { if (!CashResolutionSucceeds) return false; RefundCashBet("abandon_season"); return true; }
         private void AppendCashBetReportLine(ModeHPageContent page, ModeHMatchReportDto report) { }
+        private void AppendChipReportLine(ModeHPageContent page) { }
         // 本场总结（2026-09-29）：放弃赛季成功后弹一张只能关闭的总结；展示本身是 UI 宿主边界，这里只记次数
         public int SummaryShows;
         private void ShowSessionSummaryAfterAbandon() { SummaryShows++; }

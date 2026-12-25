@@ -959,6 +959,7 @@ echo(ModeH\ModeHRuntimeModule_SpawnRoutine.cs
 echo(ModeH\ModeHRuntimeModule_MatchPages.cs
 echo(ModeH\ModeHRuntimeModule_BetFlow.cs
 echo(ModeH\ModeHCashBetService.cs
+echo(ModeH\ModeHCashBetService_Chips.cs
 echo(ModeH\ModeHItemBetStake.cs
 echo(ModeH\ModeHRuntimeModule_CombatFlow.cs
 echo(ModeH\ModeHRuntimeModule_SettlementFlow.cs

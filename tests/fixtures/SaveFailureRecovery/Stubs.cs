@@ -298,6 +298,8 @@ namespace BossRush
         public static void DevLog(string text) { }
         public static void LogError(string text) { }
         public static void CriticalLog(string a, string b) { }
+        public static string LastMessage;
+        public void ShowMessage(string text) { LastMessage = text; }
     }
     static class DailyReportRewards
     {
@@ -331,18 +333,25 @@ namespace BossRush
         public static ModeHSeasonDto LoadCurrent() { return Saved; }
     }
     static class ModeHWarehouseStakeJournal { public static void TryRecomputeDeferredSlotConsistency() { } }
-    static class ModeHSessionSummary { public static int Notes; public static void NoteBet(ModeHCashBetRecord record) { Notes++; } }
+    static class ModeHSessionSummary
+    {
+        public static int Notes; public static void NoteBet(ModeHCashBetRecord record) { Notes++; }
+        public static List<ModeHCashBetRecord> AllBets() { return new List<ModeHCashBetRecord>(); } // 换一趟会话：这一趟没记下押注，只有账本
+    }
+    class ModeHHallOfFameRecordDto { public string hallOfFameId, archetypeId, quirkId, anomalyId, createdUtc; public int maxOddsWin; }
     class RuntimeModule { public virtual void OnStart() { } }
     partial class ModeHRuntimeModule : RuntimeModule
     {
         private ModeHRunState _runState;
         private ModeHSeasonDto _season;
+        private ModBehaviour _owner = new ModBehaviour();
         public bool LevelReady;
         public ModeHRuntimeModule(long seed) { _runState = new ModeHRunState { RunSeed = seed }; }
         public void Settle(bool won) { SettleReservedBet(ModeHCashBetService.Current, won); }
         public void Configure(ModeHSeasonDto season)
         { _season = season; _runState = season == null ? null : new ModeHRunState { RunId = season.runState.runId, RunSeed = 42 }; }
         public void Reconcile() { ReconcileCashBetOnRestore(); }
+        public long SeasonScore(out string tag) { return ComputeGroupSeasonScore(out tag); }
         public void DropRunOwner() { _runState = null; _season = null; }
         public bool ResolveBeforeAbandon() { return TryResolveCashBetBeforeAbandon(); }
         public void OnReady() { HandleLevelReady(); }

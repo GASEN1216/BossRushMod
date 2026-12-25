@@ -29,6 +29,13 @@ ModeHCashBetGuard — 鸭王杯「押钱 / 押背包物品」的结构与数值�
    每押一场收押金（押物品按估值）的 CashBetEntryFeePermille‰、最少 CashBetEntryFeeMin，与押金同批扣、写进账本 fee；
    赢输都不退，只有技术退回连押金一起退；自选上限给入场费留出余额；名人堂净赚与本场总结都扣掉它。
    群战锁盘时冻结押的那一队的预测胜率（_groupLockedWinPermille），押注用它作赔付分母，页面倍率也按它显示。
+9. 局内筹码（2026-12-25 owner：「弄个局内赌注，初始给 xxx 钱，然后结算时最多给 2w 钱给玩家」，押物品同时下线）：
+   玩家入口只押筹码——流程文件里不再出现从钱包押钱 / 押物品的调用，也没有押物品选择页；押筹码、筹码输赢、筹码退回的钱数恒为 0；
+   单场上限 = 赢了拿回的不超过手上的筹码；打完六场才换钱，只换超过开局数的部分，不超过 SeasonCashOutCap（≤ 2 万），每季至多一次；
+   筹码不进「押注输赢」与按季净赚的钱数。第 1–8 条里押钱 / 押物品的断言守的是旧档对账与三种押法共用的结清、退回、Commit。
+10. 名人堂比筹码（2026-12-25 owner「只改名人堂」：按这一季最后的筹码排，不封顶，赛前页写最高纪录）：
+   筹码赛季入堂记最后的筹码并带记号（anomalyId = ChipTag），封顶的只是换钱；旧档里押过真钱的那一季仍记净赚、不带记号。
+   记分仍是三段（旧版本读得出、旧记录不用改）；排名筹码赛季在前，先比筹码、再比押中场数，旧赛季之间照旧。
 每条断言都有内存变异探针，探针不转红本守卫自判失败。
 """
 import os
@@ -39,6 +46,9 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = {
     "config": "ModeH/ModeHConfig.cs",
     "service": "ModeH/ModeHCashBetService.cs",
+    "chips": "ModeH/ModeHCashBetService_Chips.cs",
+    "season": "ModeH/ModeHRuntimeModule_SeasonFlow.cs",
+    "ui": "ModeH/ModeHUI.cs",
     "bet": "ModeH/ModeHRuntimeModule_BetFlow.cs",
     "match": "ModeH/ModeHRuntimeModule_MatchFlow.cs",
     "match_pages": "ModeH/ModeHRuntimeModule_MatchPages.cs",
@@ -47,6 +57,7 @@ FILES = {
     "scene": "ModeH/ModeHRuntimeModule_SceneFlow.cs",
     "ui_flow": "ModeH/ModeHRuntimeModule_UiFlow.cs",
     "group": "ModeH/ModeHRuntimeModule_GroupFlow.cs",
+    "hall": "ModeH/ModeHGroupHallOfFame.cs",
     "rows": "ModeH/ModeHUIPageRows.cs",
     "slider": "Common/UI/BossRushUISlider.cs",
 }
@@ -153,7 +164,7 @@ def check(sources):
     need(share, "Math.Min(share, GetMaximumStandingAmount(wallet, odds, quotedWinPermille))",
          "[快捷档] 按余额算出的金额要按本场上限封顶，否则押低胜率一边时锁盘必然失败")
     need(body(src["bet"], "private void ReserveStandingCashBet()"),
-         "ModeHCashBetService.StandingAmountFor(odds, LockedGroupWinPermille())",
+         "ModeHCashBetService.StandingChipsFor(_runState.RunId, odds, LockedGroupWinPermille())",
          "[快捷档] 锁盘按锁定的赔率与预测胜率算这一场押多少")
     custom = body(service, "internal static void SelectCustomStandingAmount(")
     need(custom, "Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds, quotedWinPermille), amount));",
@@ -167,9 +178,9 @@ def check(sources):
     need(maximum, "(long)Math.Min(StakeAffordable(wallet), limit)", "[入场费] 自选上限要给入场费留出余额")
     need(body(service, "internal static long AmountAtProgress("),
          "decimal.Floor((decimal)maximum * step / CustomSliderSteps)", "[自选金额] 进度到金额的乘除必须保留大额精度")
-    need(src["bet"], "more.SliderMaximum = ModeHCashBetService.CustomSliderSteps;", "[自选金额] UI 不得把大额 long 直接传给 float 滑条")
+    need(src["bet"], "row.SliderMaximum = ModeHCashBetService.CustomSliderSteps;", "[自选金额] UI 不得把大额 long 直接传给 float 滑条")
     need(src["bet"], "ModeHCashBetService.AmountAtProgress(limit, value)", "[自选金额] 拖动金额必须通过归一化进度换算")
-    need(src["bet"], "more.OnSliderChanged = delegate(int value)", "[自选金额] 页面必须接线实际金额选择")
+    need(src["bet"], "row.OnSliderChanged = delegate(int value)", "[自选金额] 页面必须接线实际金额选择")
     need(src["rows"], 'BossRushUISlider.Create("ModeH_OptionSlider"', "[自选金额] 必须复用共享整数滑条")
     need(src["slider"], "slider.wholeNumbers = true;", "[自选金额] 滑条必须为整数步进")
     # ---- 2. 校准只能让赔付变少 ----
@@ -224,6 +235,7 @@ def check(sources):
     need(body(src["ui_flow"], "private string DescribeSummaryBet("), "if (ModeHCashBetService.IsWinningRecord(record))",
          "[结果] 本场总结不得只按返还金额判现金输赢")
     forbid(src["ui_flow"] + src["group"], "Math.Abs(net)", "[净赚] long 最小值不得用绝对值导致页面抛错")
+    forbid(src["group"], "Math.Abs(score)", "[净赚] long 最小值不得用绝对值导致页面抛错")
     refund = body(service, "internal bool TryRefund(string context, out long refunded)")
     need(refund, "previous.status != StatusReserved", "[一次] 只退回挂着的那一笔")
     # 签名尾部 2026-10-01 加了可选的 betSide，按前缀定位
@@ -250,7 +262,6 @@ def check(sources):
     need(reserve_items, "return Commit(previous, candidate, -fee, out failureReasonId);", "[物品] 押物品记账时只扣入场费，不扣估值")
     need(reserve_items, "long fee = EntryFee(value, items: true);", "[入场费] 押物品按估值收入场费")
     need(reserve_items, "if (EconomyManager.Money < fee)", "[入场费] 交不起入场费就不押物品")
-    need(body(src["bet"], "private static string DescribeItemEntryFee("), "ModeHCashBetService.EntryFee(value, items: true)", "[入场费] 零估值物品也显示最低入场费")
     need(reserve_items, "candidate.fee = fee;", "[入场费] 押物品的入场费写进账本")
     need(settle, "delta = won ? Math.Max(0L, Math.Min(winCash, gross - previous.amount)) : 0L;",
          "[物品] 押物品赢了折成的钱不超过赔付减估值（东西本来就留着，奖品另发）")
@@ -267,9 +278,8 @@ def check(sources):
     forbid(abort, "RefundCashBet(", "[沿用] 挂起 / 关停 / 切图中止不退押注，回来重打照算")
     lock_bet = body(bet, "private void ReserveStandingCashBet()")
     ordered(lock_bet, ["ModeHCashBetRecord carried = CarriedBetForCurrentMatch();", "if (carried != null)",
-                       "ModeHItemBetStake.RebindFromLedger(", "ReserveItemBet(odds);",
-                       "ModeHCashBetService.TryReserve("],
-            "[沿用] 重锁时先沿用挂着的那一笔（不重扣），再押物品，最后押钱")
+                       "ModeHItemBetStake.RebindFromLedger(", "ModeHCashBetService.TryReserveChips("],
+            "[沿用] 重锁时先沿用挂着的那一笔（不重押；旧档押的物品按账本认领），没有才押筹码")
     ordered(body(src["ui_flow"], "private void AbandonSeasonFromRecovery()"),
             ["if (!TryResolveCashBetBeforeAbandon())", "ModeHStakeJournalDto journal =", "RequestSeasonWrite("],
             "[退回] 放弃赛季必须先结清押注，再归还仓库押品和归档赛季")
@@ -301,7 +311,7 @@ def check(sources):
     group = src["group"]
     if service.count("candidate.betSide = NormalizeBetSide(betSide);") != 2:
         errors.append("[换边] 押钱与押物品两种新押注都要把押哪一队写进账本")
-    for call in ("ModeHCashBetService.TryReserve(", "ModeHCashBetService.TryReserveItems("):
+    for call in ("ModeHCashBetService.TryReserveChips(",):
         at = bet.find(call)
         if at < 0 or "LockedGroupBetSide(), LockedGroupWinPermille())" not in bet[at:bet.find(";", at)]:
             errors.append("[换边] %s 必须带上锁盘那一刻押的队与它的预测胜率（LockedGroupBetSide(), LockedGroupWinPermille()）" % call)
@@ -407,6 +417,118 @@ def check(sources):
     forbid(body(src["ui_flow"], "private void DecorateSettlementPage(ModeHPageContent page)"), "AppendCashBetRow(page);",
            "[页面] 结算页不得提前押尚未显示双方属性的下一场；押注只在赛前页")
     forbid(bet, "ModeHBetRevealView", "[页面] 赔率已在赛前展示，不再播放开盘动画")
+
+    # ---- 9. 局内筹码 ----
+    chips = src["chips"]
+    player_path = bet + src["match_pages"] + src["ui_flow"] + group + src["match"]
+    for call in ("ModeHCashBetService.TryReserve(", "ModeHCashBetService.TryReserveItems(", "ModeHItemBetStake.TryLock(",
+                 "ModeHItemBetStake.Toggle(", "ItemBetPicker", "EconomyManager.Money"):
+        forbid(player_path, call, "[筹码] 玩家入口只押筹码：流程里不得再从钱包押钱 / 押物品")
+    forbid(src["ui"], "ItemBet", "[筹码] 押物品选择页已下线，不得留页面入口")
+    start = re.search(r"const long SeasonStartingChips\s*=\s*(\d+)L;", config)
+    cap = re.search(r"const long SeasonCashOutCap\s*=\s*(\d+)L;", config)
+    if start is None or cap is None or int(start.group(1)) <= 0 or not 0 < int(cap.group(1)) <= 20000:
+        errors.append("[筹码] 开局筹码必须为正，一季最多换的钱必须在 (0, 20000]（owner 定 2 万封顶）")
+    reserve_chips = body(chips, "internal bool TryReserveChips(string runId, int matchIndex, int odds, long amount, out string failureReasonId,")
+    need(reserve_chips, "previous.status == StatusReserved", "[筹码] 上一笔没结清不得再押")
+    need(reserve_chips, "long chips = ChipsOf(previous, runId);", "[筹码] 换季从开局那一份起算，不带上一季的筹码")
+    need(reserve_chips, "amount > MaximumChipStake(chips, odds, quotedWinPermille)", "[筹码] 锁盘按手上的筹码与本场报价复核上限")
+    need(reserve_chips, "candidate.chips = chips - amount;", "[筹码] 押出去的从手上的筹码里扣")
+    need(reserve_chips, "candidate.kind = KindChips;", "[筹码] 押筹码单列一种押法（旧版本读到会拒读，不会当成押金赔真钱）")
+    need(reserve_chips, "candidate.payoutDenominator = denominator;", "[筹码] 冻结本场胜率分母")
+    need(reserve_chips, "candidate.betSide = NormalizeBetSide(betSide);", "[筹码] 押哪一队写进账本")
+    need(reserve_chips, "candidate.combatStarted = 0;", "[筹码] 新押注清掉上一笔的开战标记")
+    need(reserve_chips, "candidate.settlementResult = 0;", "[筹码] 新押注不得继承上一场胜负")
+    need(reserve_chips, "candidate.fee = 0;", "[筹码] 押筹码不收入场费")
+    need(reserve_chips, "return Commit(previous, candidate, 0L, out failureReasonId);", "[筹码] 押筹码不动玩家的钱")
+    need(body(chips, "internal static long ChipsOf(ModeHCashBetRecord record, string runId)"),
+         "? Math.Max(0L, record.chips) : ModeHConfig.SeasonStartingChips;", "[筹码] 这一季没押过就是开局那一份")
+    need(body(chips, "internal static long MaximumChipStake(long chips, int odds, int quotedWinPermille)"),
+         "(long)Math.Min(chips, decimal.Floor((decimal)chips * denominator / numerator))",
+         "[筹码] 单场上限：不超过手上的筹码，赢了拿回的也不超过手上的筹码")
+    need(body(chips, "internal static long ChipShare(long chips, int percent, int odds, int quotedWinPermille)"),
+         "return Math.Min(share, MaximumChipStake(chips, odds, quotedWinPermille));", "[筹码] 快捷档按本场上限封顶")
+    need(body(chips, "internal static void SelectCustomStandingChips("),
+         "Math.Max(0L, Math.Min(MaximumChipStake(ChipsFor(runId), odds, quotedWinPermille), amount));", "[筹码] 自选按手上的筹码与本场报价限幅")
+    need(body(chips, "internal static long SeasonCashOutAmount(long chips)"),
+         "Math.Max(0L, Math.Min(ModeHConfig.SeasonCashOutCap, chips - ModeHConfig.SeasonStartingChips))",
+         "[筹码] 只换超过开局数的部分，不超过上限")
+    ordered(settle, ["if (previous.kind == KindChips) delta = 0L;", "candidate.status = StatusSettled;",
+                     "if (previous.kind == KindChips) candidate.chips = SaturatingAdd(previous.chips, gross);",
+                     "Commit(previous, candidate, delta, out reason)"],
+            "[筹码] 筹码输赢只动筹码，钱数为 0")
+    need(body(service, "private static void AccumulateRunNet(ModeHCashBetRecord candidate, ModeHCashBetRecord previous, long gross)"),
+         "if (previous.kind == KindChips) return;", "[筹码] 筹码不进按季净赚的钱数")
+    ordered(refund, ["long delta = SaturatingAdd(",
+                     "if (previous.kind == KindChips) { candidate.chips = SaturatingAdd(previous.chips, previous.amount); delta = 0L; }",
+                     "Commit(previous, candidate, delta, out reason)"],
+            "[筹码] 筹码退回筹码，不退成钱")
+    cash_out = body(chips, "internal bool TryCashOutSeason(string runId, out long paid)")
+    ordered(cash_out, ["previous.status == StatusReserved", "string.Equals(previous.cashedRunId, runId, StringComparison.Ordinal)",
+                       "!string.Equals(previous.chipRunId, runId, StringComparison.Ordinal)) return false;",
+                       "long amount = SeasonCashOutAmount(previous.chips);", "candidate.cashedRunId = runId;",
+                       "Commit(previous, candidate, amount, out reason)"],
+            "[筹码] 换钱每季至多一次：挂着一笔、换过、不是这一季的筹码都不换；先记账再发钱")
+    need(decode, "record.kind > KindChips || !DecodeChips(root, record)", "[存档] 筹码字段声明了就必须合法")
+    need(body(chips, "private static bool DecodeChips(BossRushJsonValue root, ModeHCashBetRecord record)"),
+         "record.chips >= 0 && record.cashedAmount >= 0", "[存档] 筹码与已换金额不得为负")
+    need(encode, "EncodeChips(sb, record);", "[存档] 筹码随账本落盘")
+    encode_chips = body(chips, "private static void EncodeChips(StringBuilder sb, ModeHCashBetRecord record)")
+    for key in ("chipRunId", "chips", "cashedRunId", "cashedAmount"):
+        need(encode_chips, '\\"%s\\":' % key, "[存档] 筹码随账本落盘")
+        need(body(chips, "private static bool DecodeChips(BossRushJsonValue root, ModeHCashBetRecord record)"), '"%s"' % key,
+             "[存档] 筹码读档恢复")
+    ordered(body(bet, "private void SettleCashBetForMatch(bool won)"),
+            ["SettleReservedBet(CarriedBetForCurrentMatch(), won);", "CashOutSeasonChipsIfDue();"],
+            "[筹码] 第六场结完当场换钱")
+    due = body(bet, "private void CashOutSeasonChipsIfDue()")
+    ordered(due, ["record.status == ModeHCashBetService.StatusReserved",
+                  "string.Equals(season.runState.runId, record.chipRunId, StringComparison.Ordinal)",
+                  "!HasFinalMatchReport(season)) return;", "ModeHCashBetService.TryCashOutSeason(record.chipRunId, out paid)"],
+            "[筹码] 没打完六场、还有一笔没结清、不是这一季的筹码都不换")
+    need(body(bet, "private static bool HasFinalMatchReport(ModeHSeasonDto season)"),
+         "reports[i].matchIndex >= ModeHConfig.SeasonMatchCount", "[筹码] 打完六场 = 第六场有战报")
+    ordered(reconcile, ["if (sameRun) return;", "finally", "CashOutSeasonChipsIfDue();"],
+            "[筹码] 读档 / 换档 / 进图对账之后补换没换成的筹码")
+    ordered(body(src["season"], "private void FinishSeason(string reasonId)"),
+            ['TryPersistSeason("season_ended");', "CashOutSeasonChipsIfDue();", "RequestExit(ModeHExitReason.SeasonComplete, reasonId);"],
+            "[筹码] 赛季收尾离场前再试一次换钱，本场总结才写得出换到多少")
+    ordered(summary, ["if (record.status != ModeHCashBetService.StatusSettled) return string.Empty;",
+                      "if (record.kind == ModeHCashBetService.KindChips)",
+                      "anyMoney = true;\n            if (ModeHCashBetService.IsWinningRecord(record))"],
+            "[筹码] 本场总结里筹码不计进「押注输赢」的钱数")
+    need(season_net, "|| record.kind == ModeHCashBetService.KindChips", "[筹码] 名人堂净赚不把筹码当钱加")
+    need(season_net, "ModeHCashBetService.SeasonCashOutAmount(ledger.chips)", "[筹码] 名人堂净赚按这一季筹码能换到的钱算")
+    if chips.count("Commit(") != 2:
+        errors.append("[筹码] 筹码文件里只有押筹码与换钱两处记账")
+
+    # ---- 10. 名人堂比筹码 ----
+    hall = src["hall"]
+    hof_score = body(src["bet"], "private long ComputeGroupSeasonScore(out string tag)")
+    need(hof_score, "ModeHCashBetService.ChipsFor(_runState.RunId)", "[名人堂] 筹码赛季记这一季最后的筹码")
+    need(hof_score, "bool chipSeason = net == ModeHCashBetService.SeasonCashOutAmount(chips);",
+         "[名人堂] 净赚里只有筹码换的钱才算筹码赛季；旧档里押过真钱的那一季仍记净赚")
+    need(hof_score, "tag = chipSeason ? ModeHGroupHallOfFame.ChipTag : string.Empty;", "[名人堂] 筹码赛季带记号，和押真钱的旧赛季分开")
+    need(hof_score, "return chipSeason ? chips : net;", "[名人堂] 筹码赛季的成绩不封顶（封顶的只是换钱）")
+    hof_record = body(src["group"], "private ModeHHallOfFameRecordDto BuildGroupHallOfFameRecord()")
+    ordered(hof_record, ["ComputeGroupSeasonScore(out seasonTag)", "record.anomalyId = seasonTag;"], "[名人堂] 入堂记录写成绩和筹码记号")
+    forbid(hof_record, "ComputeGroupSeasonNet()", "[名人堂] 入堂成绩不得直接用封顶后的净赚")
+    need(body(hall, "internal static bool IsChipRecord(ModeHHallOfFameRecordDto record)"),
+         "IsGroupRecord(record) && string.Equals(record.anomalyId, ChipTag, StringComparison.Ordinal)",
+         "[名人堂] 筹码赛季按记号认，旧记录不带记号")
+    need(body(hall, "internal static bool TryDecodeScore("), "return parts.Length == 3", "[名人堂] 记分仍是三段，旧版本读得出、旧记录不用改")
+    ordered(body(hall, "internal static int CompareRank("),
+            ["if (chips != IsChipRecord(b)) return chips ? -1 : 1;", "if (chips && an != bn) return bn.CompareTo(an);",
+             "if (aw != bw) return bw.CompareTo(aw);", "if (an != bn) return bn.CompareTo(an);"],
+            "[名人堂] 筹码赛季在前、先比筹码再比押中场数；旧赛季照旧先比押中场数再比净赚")
+    need(body(hall, "internal static bool TryGetBestChips("), "if (!IsChipRecord(records[i]) || !TryDecodeScore(",
+         "[名人堂] 最高纪录只看筹码赛季，不把旧赛季的净赚当筹码")
+    hof_page = body(src["group"], "private ModeHPageContent BuildGroupHallOfFamePageContent()")
+    ordered(hof_page, ["card.Subtitle = ModeHGroupHallOfFame.IsChipRecord(record)", 'L10n.T("筹码 ", "Chips ") + FormatMoney(score)',
+                       'L10n.T("净赚 ", "Net ") + FormatSignedMoney(score)'], "[名人堂] 筹码赛季写筹码，旧赛季仍写净赚")
+    need(body(src["bet"], "private static string DescribeChipBalance(long chips)"), "+ DescribeBestChips();", "[名人堂] 赛前页押注行写上最高纪录")
+    need(body(src["bet"], "private static string DescribeBestChips()"),
+         "ModeHGroupHallOfFame.TryGetBestChips(ModeHHallOfFamePersistence.GetRecords(), out best)", "[名人堂] 最高纪录取自名人堂里的筹码赛季")
     return errors
 
 
@@ -426,7 +548,7 @@ def main():
         ("service", "Math.Max(0L, Math.Min(GetMaximumStandingAmount(MaximumStandingAmount, odds, quotedWinPermille), amount));", "amount;"),
         ("service", "(long)Math.Min(StakeAffordable(wallet), limit)", "(long)Math.Min(wallet, limit)"),
         ("service", "return Math.Min(share, GetMaximumStandingAmount(wallet, odds, quotedWinPermille));", "return share;"),
-        ("bet", "ModeHCashBetService.StandingAmountFor(odds, LockedGroupWinPermille());", "ModeHCashBetService.StandingAmount;"),
+        ("bet", "ModeHCashBetService.StandingChipsFor(_runState.RunId, odds, LockedGroupWinPermille());", "ModeHCashBetService.StandingAmount;"),
         ("service", "Math.Max(ModeHConfig.CashBetEntryFeeMin, fee)", "fee"),
         ("service", "            if (!items && stake <= 0) return 0L;\n", ""),
         ("service", "return Commit(previous, candidate, -(amount + fee), out failureReasonId);",
@@ -444,7 +566,6 @@ def main():
         ("group", "_groupLockedWinPermille = carried == null ? ModeHGroupOdds.WinPermille(mine, theirs)", "_groupLockedWinPermille = carried == null ? 500"),
         ("group", "carried.payoutDenominator > 0 ? carried.payoutDenominator", "carried.payoutDenominator > 0 ? 500"),
         ("service", "long fee = EntryFee(value, items: true);", "long fee = EntryFee(value);"),
-        ("bet", "return L10n.T(\" · 入场费 \", \" · Entry fee \") + FormatMoney(ModeHCashBetService.EntryFee(value, items: true));", "return string.Empty;"),
         ("ui_flow", "record.payout - record.amount - record.fee", "record.payout - record.amount"),
         ("ui_flow", "-record.amount - record.fee", "-record.amount"),
         ("service", "decimal.Floor((decimal)wallet * denominator / numerator)", "decimal.Floor((decimal)wallet)"),
@@ -453,8 +574,8 @@ def main():
         ("service", "TryComputeReservedPayout(previous, out gross)", "TryComputePayout(previous.amount, previous.odds, out gross)"),
         ("service", "candidate.settlementResult = won ? 1 : 2;", "candidate.settlementResult = 0;"),
         ("ui_flow", "            if (ModeHCashBetService.IsWinningRecord(record))\n", "            if (record.payout > 0)\n"),
-        ("group", "card.Subtitle = L10n.T(\"净赚 \", \"Net \") + FormatSignedMoney(net);",
-         "card.Subtitle = L10n.T(\"净赚 \", \"Net \") + FormatMoney(Math.Abs(net));"),
+        ("group", ": L10n.T(\"净赚 \", \"Net \") + FormatSignedMoney(score);",
+         ": L10n.T(\"净赚 \", \"Net \") + FormatMoney(Math.Abs(score));"),
         ("slider", "slider.wholeNumbers = true;", "slider.wholeNumbers = false;"),
         ("service", "Math.Max(table, observed)", "Math.Min(table, observed)"),
         ("config", "CashBetHouseCutPermille = 80;", "CashBetHouseCutPermille = 0;"),
@@ -508,14 +629,70 @@ def main():
          "ModeHGroupOdds.FormatPayout(ResolveGroupWinPermille(_groupBetOnRed))"),
         ("bet", "odds, amount, out failure,\n                    LockedGroupBetSide(), LockedGroupWinPermille()))",
          "odds, amount, out failure,\n                    LockedGroupBetSide()))"),
-        ("bet", "odds, value, entries, out failure,\n                    LockedGroupBetSide(), LockedGroupWinPermille()))",
-         "odds, value, entries, out failure,\n                    LockedGroupBetSide()))"),
         ("service", "                candidate.betSide = NormalizeBetSide(betSide);\n                candidate.status = StatusReserved;\n                candidate.payout = 0;\n                candidate.settlementResult = 0;\n                candidate.kind = KindCash;",
          "                candidate.status = StatusReserved;\n                candidate.payout = 0;\n                candidate.settlementResult = 0;\n                candidate.kind = KindCash;"),
         ("service", 'if (root.TryGetInt("betSide", out value)) record.betSide = NormalizeBetSide(value);', ""),
         ("service", "                AccumulateRunNet(candidate, previous, gross);\n", ""),
         ("bet", "                        net = current.runNet;\n", ""),
         ("bet", "                if (bit != 0 && (counted & bit) != 0) continue;", ""),
+        # ---- 9. 局内筹码 ----
+        ("bet", "if (!ModeHCashBetService.TryReserveChips(_runState.RunId,", "if (!ModeHCashBetService.TryReserve(_runState.RunId,"),
+        ("bet", "            long chips = ModeHCashBetService.ChipsFor(_runState.RunId);\n            ModeHOptionRow row",
+         "            long chips = Duckov.Economy.EconomyManager.Money;\n            ModeHOptionRow row"),
+        ("ui", "        HallOfFame = 6\n", "        HallOfFame = 6,\n        ItemBet = 7\n"),
+        ("config", "SeasonCashOutCap = 20000L;", "SeasonCashOutCap = 200000L;"),
+        ("config", "SeasonStartingChips = 10000L;", "SeasonStartingChips = 0L;"),
+        ("chips", "return Commit(previous, candidate, 0L, out failureReasonId);", "return Commit(previous, candidate, -amount, out failureReasonId);"),
+        ("chips", "long chips = ChipsOf(previous, runId);", "long chips = previous.chips;"),
+        ("chips", "amount > MaximumChipStake(chips, odds, quotedWinPermille)", "amount > chips"),
+        ("chips", "candidate.chips = chips - amount;", "candidate.chips = chips;"),
+        ("chips", "candidate.kind = KindChips;", "candidate.kind = KindCash;"),
+        ("chips", "                candidate.combatStarted = 0;\n", ""),
+        ("chips", "                candidate.betSide = NormalizeBetSide(betSide);\n", ""),
+        ("chips", "candidate.fee = 0;", "candidate.fee = EntryFee(amount);"),
+        ("chips", "? Math.Max(0L, record.chips) : ModeHConfig.SeasonStartingChips;", "? Math.Max(0L, record.chips) : EconomyManager.Money;"),
+        ("chips", "(long)Math.Min(chips, decimal.Floor((decimal)chips * denominator / numerator))", "chips"),
+        ("chips", "return Math.Min(share, MaximumChipStake(chips, odds, quotedWinPermille));", "return share;"),
+        ("chips", "Math.Max(0L, Math.Min(MaximumChipStake(ChipsFor(runId), odds, quotedWinPermille), amount));", "amount;"),
+        ("chips", "Math.Max(0L, Math.Min(ModeHConfig.SeasonCashOutCap, chips - ModeHConfig.SeasonStartingChips))",
+         "Math.Max(0L, chips - ModeHConfig.SeasonStartingChips)"),
+        ("chips", "Math.Max(0L, Math.Min(ModeHConfig.SeasonCashOutCap, chips - ModeHConfig.SeasonStartingChips))",
+         "Math.Max(0L, Math.Min(ModeHConfig.SeasonCashOutCap, chips))"),
+        ("chips", "                    || string.Equals(previous.cashedRunId, runId, StringComparison.Ordinal)\n", ""),
+        ("chips", "if (string.IsNullOrEmpty(runId) || previous.status == StatusReserved\n", "if (string.IsNullOrEmpty(runId)\n"),
+        ("chips", "                candidate.cashedRunId = runId;\n", ""),
+        ("chips", "record.chips >= 0 && record.cashedAmount >= 0", "true"),
+        ("service", "if (previous.kind == KindChips) delta = 0L;", ""),
+        ("service", "                if (previous.kind == KindChips) candidate.chips = SaturatingAdd(previous.chips, gross);\n", ""),
+        ("service", "                if (previous.kind == KindChips) return; // 筹码不是钱", "                // 筹码不是钱"),
+        ("service", "candidate.chips = SaturatingAdd(previous.chips, previous.amount); delta = 0L; }", "candidate.chips = SaturatingAdd(previous.chips, previous.amount); }"),
+        ("service", "record.kind > KindChips || !DecodeChips(root, record)", "record.kind > KindChips"),
+        ("service", "                EncodeChips(sb, record);\n", ""),
+        ("bet", "            CashOutSeasonChipsIfDue(); // 第六场结完当场换钱", "            // 第六场结完当场换钱"),
+        ("bet", "                    || !HasFinalMatchReport(season)) return;", "                    ) return;"),
+        ("bet", "reports[i].matchIndex >= ModeHConfig.SeasonMatchCount", "reports[i].matchIndex >= ModeHConfig.FirstMatchIndex"),
+        ("bet", "                CashOutSeasonChipsIfDue(); // 押注都结清之后", "                // 押注都结清之后"),
+        ("season", "                CashOutSeasonChipsIfDue(); //", "                //"),
+        ("ui_flow", "            if (record.kind == ModeHCashBetService.KindChips)\n                return L10n.T(\" · 押 \"",
+         "            if (false)\n                return L10n.T(\" · 押 \""),
+        ("bet", "                    || record.kind == ModeHCashBetService.KindChips // 筹码不是钱", "                    // 筹码不是钱"),
+        ("bet", "net = ModeHCashBetService.SaturatingAdd(net, ModeHCashBetService.SeasonCashOutAmount(ledger.chips));",
+         "net = ModeHCashBetService.SaturatingAdd(net, ledger.chips);"),
+        ("bet", "return chipSeason ? chips : net;", "return chipSeason ? ModeHCashBetService.SeasonCashOutAmount(chips) : net;"),
+        ("bet", "bool chipSeason = net == ModeHCashBetService.SeasonCashOutAmount(chips);", "bool chipSeason = true;"),
+        ("bet", "tag = chipSeason ? ModeHGroupHallOfFame.ChipTag : string.Empty;", "tag = string.Empty;"),
+        ("bet", "ModeHCashBetService.ChipsFor(_runState.RunId) : ModeHConfig.SeasonStartingChips;", "ModeHConfig.SeasonStartingChips : ModeHConfig.SeasonStartingChips;"),
+        ("group", "ComputeGroupSeasonScore(out seasonTag)", "ComputeGroupSeasonNet()"),
+        ("group", "record.anomalyId = seasonTag;", "record.anomalyId = string.Empty;"),
+        ("hall", "            if (chips != IsChipRecord(b)) return chips ? -1 : 1;\n", ""),
+        ("hall", "            if (chips && an != bn) return bn.CompareTo(an);\n", ""),
+        ("hall", "IsGroupRecord(record) && string.Equals(record.anomalyId, ChipTag, StringComparison.Ordinal)", "IsGroupRecord(record)"),
+        ("hall", "return parts.Length == 3", "return parts.Length >= 3"),
+        ("hall", "if (!IsChipRecord(records[i]) || !TryDecodeScore(", "if (!TryDecodeScore("),
+        ("group", "card.Subtitle = ModeHGroupHallOfFame.IsChipRecord(record)", "card.Subtitle = false"),
+        ("bet", "\n                + DescribeBestChips();", ";"),
+        ("bet", "if (!ModeHGroupHallOfFame.TryGetBestChips(ModeHHallOfFamePersistence.GetRecords(), out best)) return string.Empty;",
+         "best = 0L;"),
     ]
     for key, before, after in probes:
         if sources[key].count(before) != 1:
@@ -530,7 +707,7 @@ def main():
         for e in errors:
             print("  - " + e)
         return 1
-    print("ModeHCashBetGuard: PASS（数值、校准方向、资金顺序、至多一次、押物品、押注沿用、接线；%d 个内存变异探针）" % len(probes))
+    print("ModeHCashBetGuard: PASS（数值、校准方向、资金顺序、至多一次、旧档押钱 / 押物品、押注沿用、接线、局内筹码、名人堂比筹码；%d 个内存变异探针）" % len(probes))
     return 0
 
 

@@ -398,6 +398,20 @@ v1 新字段缺省为未准备结算、无待交付项、缺失估值 0，下一
   只有退回（`TryRefund`）连押金一起退；按季净赚扣它。旧档缺省 0，旧版本读到会忽略；声明了但为负或格式非法触发写屏障。
   自选上限改为再与「押金 + 入场费 ≤ 钱包」取小。群战锁盘把押的那一队的预测胜率（`ModeHGroupOdds`）作为
   `payoutDenominator` 冻结，不再按赔率档与分档校准；单挑版口径不变。
+- 追加押法 `kind = 2`（局内筹码）与可选 `chipRunId` / `chips` / `cashedRunId` / `cashedAmount`（2026-12-25，SCHEMA+，
+  不升 `schemaVersion`；long 写成字符串）。owner 定：每季发一份筹码、结算时最多给 2 万、押背包物品下线。
+  玩家入口只押筹码；`TryReserve` / `TryReserveItems` 没有玩家入口，只剩旧档里挂着的押注对账与回归夹具在用，旧押注照原规则结清或退回。
+  `chipRunId` 记筹码属于哪一季，换季从 `ModeHConfig.SeasonStartingChips` 重新起算；押筹码、筹码输赢、筹码退回的钱数恒为 0，
+  不收入场费，不进 `runNet`。单场上限 `min(筹码, floor(筹码 × 预测胜率‰ / (1000 − 抽水‰)))`。
+  第六场有战报后按 `clamp(chips − SeasonStartingChips, 0, SeasonCashOutCap)` 换钱（先账本后动钱、同批落盘），
+  `cashedRunId` 保证每季至多一次；没打完的赛季不换。旧档缺省为空 / 0；筹码或已换金额为负、格式非法触发写屏障。
+  **旧版本（含联机版当前同步到的 2.8.3）读到 `kind = 2` 会拒读并停在写屏障上**：那个档在旧版本里押不了注，升级后恢复；
+  不会把筹码当押金赔出真钱。执行回归 `ModeHItemBetLedger` 第 11 节、`SaveFailureRecovery` 的 `ChipSeason`。
+- 名人堂群战记录的筹码赛季记号（2026-12-25，SCHEMA+，`BossRush_ModeH_HallOfFame_v1` 不加字段、不升版本）：
+  记分仍是 `quirkId = "group:押中:场数:成绩"` 三段；筹码赛季在原先恒为空串的 `anomalyId` 上写 `chips`，成绩那一段存这一季最后的筹码（不封顶）。
+  不带记号的群战记录是押真钱的旧赛季，成绩那一段是净赚，原样保留、不改写。排名筹码赛季在前（筹码 → 押中场数 → 先后），旧赛季在后照旧规则。
+  旧版本读到带记号的记录时三段照常解出，只是把筹码显示成「净赚」并按旧规则排。名人堂信封整份算摘要，这里不得加字段。
+  结构守卫 `ModeHCashBetGuard` 第 10 节；执行回归 `ModeHGroupRoster`、`SaveFailureRecovery` 的 `HallOfFameScore`。
 
 结构守卫 `ModeHCashBetGuard` / `ModeHIsolationGuard`，故障恢复执行回归 `SaveFailureRecovery`。
 
