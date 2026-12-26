@@ -36,11 +36,11 @@ A storm dragon that flies over Moonwatch Vale, the last thing the Storm Surge ha
 
 Most attacks give a sound first. Learn them and you can keep your eyes off the ground.
 
-- **A blade drawn, its edge scraping upward:** something is about to charge down a lane. Step sideways. When the phantoms come, the sound is on the side of the real dragon.
+- **Stone grinding along a cliff, climbing in pitch:** something is about to charge down a lane. Step sideways. When the phantoms come, the sound is on the side of the real dragon.
 - **Two thuds, each one closer, and creaking wood:** something heavy is coming down. Get off that line.
 - **One big drum and water pulling back:** a wave is about to spread. Find the gap.
-- **Ice cracking faster and faster:** the rain is about to fire. Get against cover.
-- **Crackling electricity:** lightning is coming down on your path. Keep moving.
+- **Dull cracks overhead, closer and faster each time:** the rain is about to fire. Get against cover.
+- **A throb pushing up from underground, faster and faster:** lightning is coming down on your path. Keep moving.
 - **The music cuts out and one great bell is left:** an ultimate.
 
 At 70% health the lines holding it snap. The music drops for a beat and comes back as a different piece.
