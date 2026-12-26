@@ -12,7 +12,8 @@ namespace BossRush
         public string sceneID;             // 加载用场景ID（如 Level_DemoChallenge_Main）
         public string displayNameCN;       // 显示名称（中文）
         public string displayNameEN;       // 显示名称（英文）
-        public Vector3[] spawnPoints;      // Boss 刷新点
+        public Vector3[] spawnPoints;      // 地图共享点位，供其他模式、NPC 和旧版地图使用
+        public Vector3[] arenaSpawnPoints; // 标准、无间竞技场专用点位，未配置时使用共享点位
         public Vector3? customSpawnPos;    // 玩家自定义传送位置（null 表示使用默认）
         public Vector3? defaultSignPos;    // 默认路牌位置（null 表示使用玩家位置偏移）
         public int beaconIndex;            // 信标索引（用于地图选择UI）

@@ -7,19 +7,40 @@ namespace BossRush
 {
     internal sealed partial class WavesArenaRuntimeModule
     {
-        private static Vector3 GetSafeBossSpawnPosition(Vector3 rawPosition)
-        {
-            return SpawnPositionHelper.SnapToGround(rawPosition);
-        }
+        internal ArenaBossPlacement Placement { get; private set; }
 
-        private static Vector3 FindNearestSafeSpawnPoint(Vector3[] spawnPoints, Vector3 playerPos)
+        // 创建失败沿用波次重试。暂时没有安全落点则保留原席位，避免把导航扫描或玩家站在
+        // 导航区外算成一次击杀。切图、退局和开新波都由原有代次检查撤销等待。
+        private async UniTask<CharacterMainControl> SpawnAtSafePointAsync(EnemyPresetInfo preset, Vector3[] points,
+            Func<bool> isCurrent, bool announce, Vector3? firstPoint = null)
         {
-            return SpawnPositionHelper.FindNearestSafeSpawnPoint(spawnPoints, playerPos, SpawnPositionHelper.DefaultSafeDistance);
-        }
+            ArenaBossPlacement placement = Placement;
+            Vector3 position = firstPoint.GetValueOrDefault();
+            if (!firstPoint.HasValue)
+            {
+                int misses = 0;
+                while (isCurrent() && !placement.TryFindBoss(points, out position))
+                {
+                    ResetWaveIntegrityCheck();
+                    if (++misses == 6)
+                        owner.ShowMessage(L10n.T("附近没有安全的首领落点，请移到开阔地带。", "No safe boss spawn nearby. Move to open ground."));
+                    await UniTask.Delay(500);
+                }
+            }
+            if (!isCurrent()) return null;
+            if (announce) owner.ShowEnemyBannerForArena(preset.displayName, position, CharacterMainControl.Main.transform.position);
 
-        private static List<Vector3> FindMultipleSafeSpawnPoints(int count, Vector3[] spawnPoints, Vector3 playerPos)
-        {
-            return SpawnPositionHelper.FindMultipleSafeSpawnPoints(count, spawnPoints, playerPos, SpawnPositionHelper.DefaultSafeDistance);
+            placement.Pending.Add(position);
+            try
+            {
+                var boss = await SpawnEnemyAtPositionAsync(preset, position, isCurrent);
+                if (boss != null && isCurrent()) enemyRecoveryMonitor.AttachPlacement(boss, placement);
+                return boss;
+            }
+            finally
+            {
+                placement.Pending.Remove(position);
+            }
         }
 
         /// <summary>
@@ -93,18 +114,13 @@ namespace BossRush
 
                 // 使用当前地图的刷新点（根据场景动态选择）
                 Vector3[] spawnPoints = GetCurrentSpawnPoints();
-                if (spawnPoints == null || spawnPoints.Length == 0)
-                {
-                    ModBehaviour.DevLog("[BossRush] [ERROR] 当前地图刷新点为空，无法生成敌人");
-                    return;
-                }
-
                 // 压轴 / 噩梦：水墨标题幕（一次性演出，不影响生成）
                 PlayExpeditionTitleCard(preset);
                 // 出征令战规开波（天象换天、厄运换签、天灾计时从这里起）
                 BeginExpeditionWave();
 
                 Func<bool> isSpawnCurrent = WavesArenaRuntimeModule.CaptureValidity(owner, true, true);
+                Placement = new ArenaBossPlacement(this);
                 if (BossesPerWave <= 1)
                 {
                     // 单Boss模式：每波只生成一个Boss，同样维护波次计数，便于自检逻辑使用
@@ -112,12 +128,8 @@ namespace BossRush
                     BossesInCurrentWaveRemaining = 1;
                     CurrentWaveBosses.Clear();
 
-                    Vector3 spawnPos = FindNearestSafeSpawnPoint(spawnPoints, playerMain.transform.position);
-
-                    // 显示敌人生成横幅（在生成前显示）
-                    owner.ShowEnemyBannerForArena(preset.displayName, spawnPos, playerMain.transform.position);
-
-                    // 使用带验证的异步生成方法
+                    Vector3 point;
+                    Vector3? spawnPos = Placement.TryFindBoss(spawnPoints, out point) ? (Vector3?)point : null;
                     SpawnBossWithVerificationAsync(preset, spawnPos, spawnPoints, isSpawnCurrent).Forget();
                 }
                 else
@@ -128,7 +140,7 @@ namespace BossRush
                     CurrentWaveBosses.Clear();
 
                     // 收集本波需要生成的所有Boss预设信息（位置由生成方法内部分配，确保不重复）
-                    var bossSpawnInfos = new List<(EnemyPresetInfo preset, Vector3 position)>();
+                    var bossSpawnInfos = new List<EnemyPresetInfo>();
 
                     for (int i = 0; i < BossesPerWave; i++)
                     {
@@ -142,18 +154,9 @@ namespace BossRush
                             }
                         }
 
-                        // 位置占位，实际位置由 SpawnMultipleBossesWithVerificationAsync 内部分配
-                        bossSpawnInfos.Add((wavePreset, Vector3.zero));
+                        bossSpawnInfos.Add(wavePreset);
                     }
 
-                    // 显示第一个Boss的横幅（使用第一个刷怪点作为参考）
-                    if (bossSpawnInfos.Count > 0)
-                    {
-                        Vector3 bannerPos = GetSafeBossSpawnPosition(spawnPoints[0]);
-                        owner.ShowEnemyBannerForArena(bossSpawnInfos[0].preset.displayName, bannerPos, playerMain.transform.position);
-                    }
-
-                    // 使用带验证和重试的批量生成方法
                     SpawnMultipleBossesWithVerificationAsync(bossSpawnInfos, spawnPoints, isSpawnCurrent).Forget();
                 }
             }
@@ -166,7 +169,7 @@ namespace BossRush
         /// <summary>
         /// 单Boss模式：带验证的异步生成（包含重试机制）
         /// </summary>
-        private async UniTaskVoid SpawnBossWithVerificationAsync(EnemyPresetInfo preset, Vector3 position, Vector3[] spawnPoints, Func<bool> isSpawnCurrent)
+        private async UniTaskVoid SpawnBossWithVerificationAsync(EnemyPresetInfo preset, Vector3? position, Vector3[] spawnPoints, Func<bool> isSpawnCurrent)
         {
             const int maxRetries = 3;
             int attempt = 0;
@@ -177,16 +180,8 @@ namespace BossRush
                 if (!isSpawnCurrent()) return;
                 attempt++;
 
-                if (attempt > 1)
-                {
-                    ModBehaviour.DevLog("[BossRush] 单Boss生成重试 #" + attempt + ": " + preset.displayName);
-                    // 重试时使用安全距离外最近的刷怪点
-                    CharacterMainControl retryPlayer = CharacterMainControl.Main;
-                    Vector3 retryPlayerPos = retryPlayer != null ? retryPlayer.transform.position : Vector3.zero;
-                    position = FindNearestSafeSpawnPoint(spawnPoints, retryPlayerPos);
-                }
-
-                spawnedBoss = await SpawnEnemyAtPositionAsync(preset, position, isSpawnCurrent);
+                spawnedBoss = await SpawnAtSafePointAsync(preset, spawnPoints, isSpawnCurrent, attempt == 1,
+                    attempt == 1 ? position : null);
                 if (!isSpawnCurrent()) return;
                 if (spawnedBoss != null)
                 {
@@ -216,7 +211,7 @@ namespace BossRush
         /// 确保每个Boss使用不同的刷怪点，避免位置冲突
         /// </summary>
         private async UniTaskVoid SpawnMultipleBossesWithVerificationAsync(
-            List<(EnemyPresetInfo preset, Vector3 position)> bossSpawnInfos,
+            List<EnemyPresetInfo> bossSpawnInfos,
             Vector3[] spawnPoints, Func<bool> isSpawnCurrent)
         {
             const int maxRetries = 3;
@@ -224,18 +219,9 @@ namespace BossRush
 
             ModBehaviour.DevLog("[BossRush] 开始批量生成 " + expectedCount + " 个Boss");
 
-            // 重新分配刷怪点，确保每个Boss使用不同的安全位置
-            CharacterMainControl multiPlayer = CharacterMainControl.Main;
-            Vector3 multiPlayerPos = multiPlayer != null ? multiPlayer.transform.position : Vector3.zero;
-            var assignedPositions = FindMultipleSafeSpawnPoints(expectedCount, spawnPoints, multiPlayerPos);
-            for (int i = 0; i < bossSpawnInfos.Count && i < assignedPositions.Count; i++)
-            {
-                bossSpawnInfos[i] = (bossSpawnInfos[i].preset, assignedPositions[i]);
-            }
-
-            // 第一轮：串行生成所有Boss（避免并行时的潜在冲突）
-            var results = new List<CharacterMainControl>();
-            var failedInfos = new List<(EnemyPresetInfo preset, int originalIndex)>();
+            // 逐只落地前再选点，前一只刚叫出的亲卫和仍在创建的双生也占位。
+            int resolvedCount = 0;
+            var failedInfos = new List<EnemyPresetInfo>();
 
             for (int i = 0; i < bossSpawnInfos.Count; i++)
             {
@@ -245,7 +231,7 @@ namespace BossRush
 
                 try
                 {
-                    spawnResult = await SpawnEnemyAtPositionAsync(info.preset, info.position, isSpawnCurrent);
+                    spawnResult = await SpawnAtSafePointAsync(info, spawnPoints, isSpawnCurrent, i == 0);
                 }
                 catch (Exception e)
                 {
@@ -253,27 +239,13 @@ namespace BossRush
                 }
 
                 if (!isSpawnCurrent()) return;
-                results.Add(spawnResult);
-
-                if (spawnResult == null)
-                {
-                    failedInfos.Add((info.preset, i));
-                }
+                if (spawnResult == null) failedInfos.Add(info);
+                else resolvedCount++;
 
                 // 每个Boss生成后短暂等待，确保游戏状态稳定
                 if (i < bossSpawnInfos.Count - 1)
                 {
                     await UniTask.Delay(50);
-                }
-            }
-
-            // 统计成功生成的数量
-            int resolvedCount = 0;
-            for (int i = 0; i < results.Count; i++)
-            {
-                if (results[i] != null)
-                {
-                    resolvedCount++;
                 }
             }
 
@@ -290,25 +262,15 @@ namespace BossRush
                 await UniTask.Delay(300);
                 if (!isSpawnCurrent()) return;
 
-                var stillFailed = new List<(EnemyPresetInfo preset, int originalIndex)>();
-
-                // 为所有失败的Boss一次性分配不同的安全重试位置
-                CharacterMainControl retryPlayerRef = CharacterMainControl.Main;
-                Vector3 retryPlayerPos = retryPlayerRef != null ? retryPlayerRef.transform.position : Vector3.zero;
-                var retryPositions = FindMultipleSafeSpawnPoints(failedInfos.Count, spawnPoints, retryPlayerPos);
-
+                var stillFailed = new List<EnemyPresetInfo>();
                 for (int ri = 0; ri < failedInfos.Count; ri++)
                 {
                     if (!isSpawnCurrent()) return;
                     var failedInfo = failedInfos[ri];
-                    Vector3 newPos = ri < retryPositions.Count
-                        ? retryPositions[ri]
-                        : FindNearestSafeSpawnPoint(spawnPoints, retryPlayerPos);
-
                     CharacterMainControl retryResult = null;
                     try
                     {
-                        retryResult = await SpawnEnemyAtPositionAsync(failedInfo.preset, newPos, isSpawnCurrent);
+                        retryResult = await SpawnAtSafePointAsync(failedInfo, spawnPoints, isSpawnCurrent, false);
                     }
                     catch (Exception e)
                     {
@@ -319,7 +281,7 @@ namespace BossRush
                     if (retryResult != null)
                     {
                         resolvedCount++;
-                        ModBehaviour.DevLog("[BossRush] 重试成功: " + failedInfo.preset.displayName);
+                        ModBehaviour.DevLog("[BossRush] 重试成功: " + failedInfo.displayName);
                     }
                     else
                     {
@@ -383,12 +345,11 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 获取当前地图的刷新点数组（使用 BossRushMapConfig 配置系统）
+        /// 标准与无间使用竞技场点位，Mode D 借用波次模块时继续使用共享点位。
         /// </summary>
-        private Vector3[] GetCurrentSpawnPoints()
+        internal Vector3[] GetCurrentSpawnPoints()
         {
-            // 使用配置系统获取当前场景的刷新点
-            return owner.GetCurrentSceneSpawnPoints();
+            return owner.IsModeDActive ? owner.GetCurrentSceneSpawnPoints() : owner.GetCurrentArenaSpawnPoints();
         }
     }
 }

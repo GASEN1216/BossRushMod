@@ -8,6 +8,14 @@ using RecoveryTransformSnapshot = BossRush.EnemyRecoveryTransformSafety.Recovery
 
 namespace BossRush
 {
+    // 由有专用落点规则的模式逐只登记；其他模式仍用各自的恢复选点。
+    internal interface IRecoveryPlacement
+    {
+        bool IsEmbedded(CharacterMainControl enemy);
+        bool IsIsolated(CharacterMainControl enemy, ref float nextRouteCheck);
+        bool TryFindRecovery(CharacterMainControl enemy, Vector3 current, out Vector3 position);
+    }
+
     internal sealed partial class EnemyRecoveryMonitor
     {
         internal delegate void AppendRecoveryCandidates(List<Vector3> candidates, ref bool prevalidated);
@@ -114,6 +122,9 @@ namespace BossRush
 
         internal sealed class EnemyRecoveryState
         {
+            internal IRecoveryPlacement placement;
+            internal int embeddedSamples;
+            internal float nextRouteCheck;
             public Vector3 lastSamplePosition;
             public float lastMovedTime;
             public float lastRecoveryTime;
@@ -245,6 +256,18 @@ namespace BossRush
             {
                 ModBehaviour.DevLog("[EnemyRecovery] [ERROR] RegisterEnemyRecoveryAnchor failed: " + e.Message);
             }
+        }
+
+        internal void AttachPlacement(CharacterMainControl enemy, IRecoveryPlacement placement)
+        {
+            if (enemy == null || placement == null) return;
+            EnemyRecoveryState state;
+            if (!enemyRecoveryStates.TryGetValue(enemy, out state))
+            {
+                RegisterEnemyRecoveryAnchor(enemy, enemy.transform.position);
+                if (!enemyRecoveryStates.TryGetValue(enemy, out state)) return;
+            }
+            state.placement = placement;
         }
 
         internal void UnregisterEnemyRecovery(CharacterMainControl enemy)
@@ -440,19 +463,22 @@ namespace BossRush
 
                 if (now - state.lastRecoveryTime >= EnemyRecoveryCooldown)
                 {
+                    // 两次连续嵌入才搬动，避开冲刺或短暂挤压。只在原来的一秒巡检里取样。
+                    if (state.placement != null)
+                        state.embeddedSamples = state.placement.IsEmbedded(enemy) ? state.embeddedSamples + 1 : 0;
+                    bool embedded = state.embeddedSamples >= 2;
                     bool fallingOut = ShouldRecoverFallingEnemy(state, currentPos, player);
-                    bool stuckUnderground = !fallingOut &&
-                                            now - state.lastMovedTime >= EnemyStationaryRecoveryDelay &&
-                                            ShouldRecoverStationaryEnemy(state, currentPos, player);
+                    bool stuck = !fallingOut && now - state.lastMovedTime >= EnemyStationaryRecoveryDelay &&
+                        (ShouldRecoverStationaryEnemy(state, currentPos, player) ||
+                         (state.placement != null && state.embeddedSamples == 0 &&
+                          state.placement.IsIsolated(enemy, ref state.nextRouteCheck)));
                     bool distantZombie = !fallingOut &&
-                                          !stuckUnderground &&
+                                          !stuck &&
                                           ShouldRecoverDistantZombie(state, currentPos, player, zombieMarker, now);
 
-                    if (fallingOut || stuckUnderground || distantZombie)
+                    if (fallingOut || stuck || distantZombie || embedded)
                     {
-                        string reason = fallingOut
-                            ? "falling"
-                            : (stuckUnderground ? "stuck" : ZombieModeDistantRecoveryReason);
+                        string reason = fallingOut ? "falling" : embedded ? "wall" : stuck ? "stuck" : ZombieModeDistantRecoveryReason;
                         Vector3 recoveredPos;
                         if (TryRecoverEnemyToNearestSpawnPoint(enemy, state, player, reason, zombieMarker, out recoveredPos))
                         {
@@ -618,8 +644,13 @@ namespace BossRush
                 bool recoveredNearPlayer = IsZombieModeActive &&
                                            player != null &&
                                            TryGetZombieModeReliableSpawnPosition(out targetPos);
-                // 丧尸的下坠、卡住和远距离恢复都复用严格可达性选择，不能回退到仅落地的候选。
-                if (!recoveredNearPlayer && (IsZombieModeActive || !TryGetNearestAlternateSpawnPoint(currentPos, state, player, out targetPos)))
+                // 竞技场和丧尸分别使用自己的严格可达性选择，不能回退到仅落地的候选。
+                if (state.placement != null)
+                {
+                    // 严格选点失败留待下次巡检，不能再走只校正高度的通用回退。
+                    if (!state.placement.TryFindRecovery(enemy, currentPos, out targetPos)) return false;
+                }
+                else if (!recoveredNearPlayer && (IsZombieModeActive || !TryGetNearestAlternateSpawnPoint(currentPos, state, player, out targetPos)))
                 {
                     ModBehaviour.DevLog("[EnemyRecovery] [WARNING] No valid recovery spawn found for " + enemy.name + " reason=" + reason);
                     return false;
@@ -695,6 +726,7 @@ namespace BossRush
                     CaptureRecoveryTransformSnapshot(enemy, state);
                 }
 
+                state.embeddedSamples = 0;
                 state.excludedAnchorPosition = targetPos;
                 state.hasExcludedAnchorPosition = true;
 
@@ -1089,8 +1121,10 @@ namespace BossRush
 
             try
             {
+                if (boss.Health == null || boss.Health.IsDead) return;
                 Vector3 currentPos = boss.transform.position;
-
+                EnemyRecoveryState state;
+                enemyRecoveryStates.TryGetValue(boss, out state);
                 bool needsRecovery = false;
                 string reason = null;
 
@@ -1103,31 +1137,24 @@ namespace BossRush
                         reason = "spawn_below_ground";
                     }
                 }
-                else
+                else if (state != null && state.hasExcludedAnchorPosition &&
+                         state.excludedAnchorPosition.y - currentPos.y >= 6f)
                 {
-                    EnemyRecoveryState recoveryState;
-                    if (enemyRecoveryStates.TryGetValue(boss, out recoveryState) &&
-                        recoveryState.hasExcludedAnchorPosition &&
-                        recoveryState.excludedAnchorPosition.y - currentPos.y >= 6f)
-                    {
-                        needsRecovery = true;
-                        reason = "spawn_void";
-                    }
+                    needsRecovery = true;
+                    reason = "spawn_void";
                 }
 
-                if (!needsRecovery)
+                if (!needsRecovery && state != null && state.placement != null && state.placement.IsEmbedded(boss))
                 {
-                    return;
+                    needsRecovery = true;
+                    reason = "spawn_wall";
                 }
+                if (!needsRecovery) return;
 
                 CharacterMainControl main = CharacterMainControl.Main;
-                if (main == null)
-                {
-                    return;
-                }
+                if (main == null) return;
 
-                EnemyRecoveryState state;
-                if (!enemyRecoveryStates.TryGetValue(boss, out state))
+                if (state == null)
                 {
                     state = new EnemyRecoveryState
                     {

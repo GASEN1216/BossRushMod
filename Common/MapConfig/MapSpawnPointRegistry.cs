@@ -220,7 +220,10 @@ namespace BossRush
                 modeHSpectatorPos,
                 modeHPlayerSpawnPos,
                 modeHExitPos
-            );
+            )
+            {
+                arenaSpawnPoints = ExtractVector3Array(jsonRoot, "arenaSpawnPoints")
+            };
         }
 
         #endregion

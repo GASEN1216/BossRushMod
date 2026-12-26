@@ -802,6 +802,7 @@ echo(WavesArena\WavesArenaRuntimeModule_Tick.cs
 echo(WavesArena\WavesArenaRuntimeModule_RewardPool.cs
 echo(WavesArena\WavesArenaRuntimeModule_EnemyPresets.cs
 echo(WavesArena\WavesArenaRuntimeModule_InfiniteHellCompletion.cs
+echo(WavesArena\ArenaBossPlacement.cs
 echo(WavesArena\WavesArenaRuntimeModule_BossSpawning.cs
 echo(WavesArena\WavesArenaRuntimeModule_LegacySpawn.cs
 echo(WavesArena\WavesArenaRuntimeModule_CharacterRegistry.cs
@@ -837,6 +838,7 @@ echo(WavesArena\Trials\ArenaTrialsHazards.cs
 echo(WavesArena\Trials\ArenaTrialsHazardRuns.cs
 echo(WavesArena\Trials\ArenaTrialsHazardFields.cs
 echo(WavesArena\Trials\ArenaTrialsAffixes.cs
+echo(WavesArena\Trials\ArenaTrialsAffixPlacement.cs
 echo(WavesArena\Trials\ArenaTrialsAffixFx.cs
 echo(WavesArena\Trials\ArenaTrialsFireRing.cs
 echo(WavesArena\Trials\ArenaTrialsFireRingFx.cs

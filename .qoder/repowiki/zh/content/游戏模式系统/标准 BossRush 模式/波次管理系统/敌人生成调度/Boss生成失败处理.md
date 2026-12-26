@@ -137,7 +137,7 @@ Proceed --> End
 
 ### 生成失败常见原因与处理方式
 - 空间不足：当目标位置无法放置角色（如被障碍物占据或地面不可达），生成结果为空。处理：重试时重新选择安全距离外的最近刷怪点；多Boss批量生成时分轮重试并重新分配不同安全位置。
-- 路径阻塞：AI路径或NavMesh采样导致生成点无效。处理：使用 SnapToGround 与 FindNearestSafeSpawnPoint 确保Y轴对齐与安全距离；延迟校验并在必要时恢复至最近刷怪点。
+- 路径阻塞：AI路径或NavMesh采样导致生成点无效。处理：主波通过 ArenaBossPlacement 检查导航连通、地面和胶囊净空。暂无安全点时保留席位并重查，不计入角色创建失败次数。
 - 资源加载失败：CharacterRandomPreset.CreateCharacterAsync 或特殊Boss专用生成方法抛异常。处理：捕获异常并记录堆栈；在核心层设置 currentPreset=null 以触发下一次随机重试；超过最大尝试次数后返回失败。
 
 章节来源
@@ -208,7 +208,7 @@ T1 --> |否| Fail["调用 OnBossSpawnFailed 或推进波次"]
   - “批量生成完成: 本波 X 个目标Boss已全部处理”：确认批量生成结果。
   - “OnBossSpawnFailed: Boss 生成失败”：定位失败点。
 - 辅助检查：
-  - 刷怪点有效性：通过 FindNearestSafeSpawnPoint 与 SnapToGround 的输出判断位置是否合理。
+  - 刷怪点有效性：检查 TryFindBoss 的导航连通性、角色间距及胶囊是否受阻。
   - 地形加载延迟：利用 DelayedBossPositionValidation 的延迟校验结果判断是否因低配设备导致卡顿。
   - 特殊Boss分支：关注专用生成方法的异常日志，识别资源或配置问题。
 
@@ -257,7 +257,7 @@ EC --> OB["OnBossSpawnFailed (WavesArena.cs)"]
 
 ## 故障排查指南
 - 常见问题定位：
-  - 刷怪点无效：检查 FindNearestSafeSpawnPoint 返回值与 SnapToGround 结果。
+  - 刷怪点无效：检查 TryFindBoss 返回值及玩家是否位于导航区附近。
   - 资源加载失败：查看 SpawnEnemyAtPositionAsync 与专用生成方法的异常日志。
   - 路径阻塞：结合 ValidateAndFixBossPosition 的恢复逻辑，确认是否需调整地形或NavMesh。
 - 调试步骤：

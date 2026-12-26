@@ -116,6 +116,9 @@ namespace BossRush
         public Vector3[] GetCurrentSceneSpawnPoints()
         { return mapRuntime.GetCurrentSceneSpawnPoints(); }
 
+        internal Vector3[] GetCurrentArenaSpawnPoints()
+        { return mapRuntime.GetCurrentArenaSpawnPoints(); }
+
         /// <summary>
         /// 获取当前场景的默认传送位置（用于玩家传送、路牌位置等）
         /// 优先使用 customSpawnPos，其次使用 defaultSignPos，最后使用 DEMO 竞技场默认位置

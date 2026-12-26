@@ -75,8 +75,8 @@ namespace BossRush
             return false;
         }
 
-        // 仅在血猎的一次同步选点里复用玩家落点。每个候选照常验证连通性，下一次补位或重试重新采样。
-        private struct CombatPointSearch
+        // 血猎和竞技场只在一次同步选点里复用玩家落点。每个候选照常验证连通性，下一次补位或重试重新采样。
+        internal struct CombatPointSearch
         {
             private Vector3 anchor;
             private AstarPath astar;

@@ -239,6 +239,8 @@ Breaking:
 - `displayNameCN`
 - `displayNameEN`
 
+标准 BossRush 与无间炼狱可用 `arenaSpawnPoints`（SCHEMA+）。它与 `spawnPoints` 都使用世界坐标的 [x, y, z] 数组。首领、压波词缀的远端备选、复位及焚城围圈优先取竞技场表。缺字段或没有有效点时取共享表。显式设置的非空动态数组优先，进图时写回的原共享数组不视为覆盖。其他模式和 NPC 继续从原入口取点。
+
 Mode H 的地图点位是已实现的可选 `SCHEMA+` 扩展：`modeHSpawnPoints`、`modeHStagingPos`、`modeHSpectatorPos`、`modeHPlayerSpawnPos`、`modeHExitPos`。旧 JSON 缺字段时只能使用已通过同一构建版本实机 smoke 的硬编码 fallback；没有有效擂台、隔离生成点、看台、玩家或出口点位就拒绝进入。Mode H entry intent 必须在切图前冻结精确 `sceneName + sceneID + sceneGeneration`，非目标或旧 generation 的 scene callback 不得消费。
 
 Breaking:

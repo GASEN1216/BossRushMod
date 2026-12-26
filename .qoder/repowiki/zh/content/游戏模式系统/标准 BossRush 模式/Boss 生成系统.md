@@ -94,22 +94,22 @@ A --> H["NPCSpawnConfig<br/>公共NPC刷点复用"]
 - [Config.cs:36-120](file://Config/Config.cs#L36-L120)
 
 ## 架构总览
-Boss 生成从“地图配置”获取刷新点，由“波次调度”决定每波目标与数量，调用“通用敌人生成核心”完成实例化与后处理；Boss 死亡时通过“掉落系统”拦截并随机化战利品；所有行为受“配置系统”控制。
+标准模式与无间炼狱优先读取地图的 `arenaSpawnPoints`，旧地图沿用 `spawnPoints`。波次调度决定目标与数量，由竞技场选点器寻找安全位置，再由 [LegacySpawn](file://WavesArena/WavesArenaRuntimeModule_LegacySpawn.cs) 创建角色。
 
 ```mermaid
 sequenceDiagram
 participant M as "ModBehaviour"
 participant W as "WavesArenaBossSpawning"
 participant R as "MapSpawnPointRegistry"
-participant C as "EnemySpawnCore"
+participant C as "LegacySpawn"
 participant L as "LootAndRewardsRandomBossLoot"
 M->>R : 根据场景名获取地图配置
 R-->>M : BossRushMapConfig(spawnPoints, signPos, customPos)
 M->>W : StartFirstWave()
 W->>W : 洗牌/清理/订阅事件
 W->>W : SpawnNextEnemy()
-W->>W : FindNearestSafeSpawnPoint / FindMultipleSafeSpawnPoints
-W->>C : SpawnEnemyCore(预设, 位置, isBoss, 回调)
+W->>W : ArenaBossPlacement.TryFindBoss
+W->>C : SpawnEnemyAtPositionAsync(预设, 位置, 代次检查)
 C-->>W : 成功/失败结果
 Note over W,C : 特殊Boss走专用生成路径
 W-->>M : 更新波次计数/横幅
@@ -161,7 +161,7 @@ T --> |兜底| W["DEMO竞技场默认坐标"]
 - 单波生成
   - 普通模式顺序推进；无间炼狱按权重随机选择。
 - 位置选择
-  - 单 Boss：选取距玩家最近且不在安全距离内的点；多 Boss：分配多个不重复的安全点，按距离排序。
+  - 首领与玩家至少相隔 15 米。通过落点和出口检查后优先择近，同波后续首领尽量分开进场。
 - 批量生成与重试
   - 串行生成避免冲突，失败则分批重试，最终修正波次计数，必要时跳过本波。
 
@@ -173,8 +173,8 @@ C --> |否| D["按索引取预设"]
 C --> |是| E["PickRandomEnemyForInfiniteHell()"]
 D --> F{"bossesPerWave <= 1?"}
 E --> F
-F --> |是| G["FindNearestSafeSpawnPoint()"]
-F --> |否| H["FindMultipleSafeSpawnPoints()"]
+F --> |是| G["TryFindBoss()"]
+F --> |否| H["逐只调用 TryFindBoss()"]
 G --> I["SpawnBossWithVerificationAsync()"]
 H --> J["SpawnMultipleBossesWithVerificationAsync()"]
 I --> K["更新波次计数/横幅"]
@@ -192,6 +192,8 @@ J --> K
 - [WavesArena.cs](file://WavesArena/WavesArena.cs)
 
 ### 通用敌人生成核心（预设发现与动态注册）
+
+下面介绍使用 EnemySpawnCore 的其他模式。标准模式和无间炼狱的波次首领由上节所列的竞技场模块创建。
 - 预设缓存
   - EnsureCharacterPresetsCacheReady() 扫描 Resources 中的 CharacterRandomPreset，建立 nameKey 到预设的映射。
 - 预设选择与重试
@@ -238,93 +240,16 @@ EnemySpawnCore --> EnemySpawnCoreResult : "返回"
 - [EnemySpawnCore.cs:280-421](file://Utilities/EnemySpawnCore.cs#L280-L421)
 
 ### 生成位置计算与传送点选择
-- 安全高度修正
-  - 使用 Raycast/NavMesh 采样，确保 Y 轴贴合地面，避免卡在地下或空中。
-- 安全距离过滤
-  - 排除距玩家过近的点（默认 15 米），优先选最近安全点；不足时补充最远可用点。
-- 多 Boss 多点分配
-  - 为每波多个 Boss 分配互不重复的安全点，保证间距与可寻路性。
-- 传送点优先级
-  - 自定义传送位置 > 默认路牌位置 > DEMO 竞技场默认坐标。
 
-```mermaid
-flowchart TD
-S["rawPosition"] --> G["SnapToGround(rawPosition)"]
-G --> D{"dist(player)<15m?"}
-D --> |是| N["选下一个最近安全点"]
-D --> |否| R["使用该点"]
-N --> G
-R --> O["输出安全位置"]
-```
-
-图表来源
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-- [ModBehaviour.cs:186-229](file://ModBehaviour.cs#L186-L229)
-
-章节来源
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-- [ModBehaviour.cs:186-229](file://ModBehaviour.cs#L186-L229)
+[竞技场选点](file://WavesArena/ArenaBossPlacement.cs)复用[导航搜索](file://Utilities/SpawnPositionHelper.cs)的玩家锚点，先验证与玩家连通，再以吸附后的坐标检查水平间距、实际地面、坡度与直立胶囊。多个配置点可能吸附到同一处，因此按实际落点去重。玩家传送仍由地图配置提供。
 
 ### 生成失败处理机制
-- 单 Boss 重试
-  - 最多 3 次重试，每次更换安全位置，短暂等待后继续。
-- 多 Boss 批量重试
-  - 首轮串行生成，统计失败列表；后续轮次集中重新分配不同安全点重试。
-- 波次计数修正
-  - 最终校验存活 Boss 数，修正剩余计数；若全部失败则跳过本波，推进下一波。
-- 位置恢复
-  - 延迟校验位置，若发现低于地面或悬空，尝试恢复到最近刷怪点。
 
-```mermaid
-flowchart TD
-A["生成请求"] --> B{"首次成功?"}
-B --> |是| C["进入正常流程"]
-B --> |否| D["重试(最多3次)"]
-D --> E{"仍失败?"}
-E --> |是| F["修正波次计数/可能跳过本波"]
-E --> |否| C
-C --> G["延迟位置校验"]
-G --> |异常| H["恢复到最近刷怪点"]
-G --> |正常| I["结束"]
-```
-
-图表来源
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-
-章节来源
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
+没有安全点时，主波每半秒重查，跨场景或波次后取消。角色创建失败时，单只最多尝试 3 次，多只最多重试 3 轮，批量失败后按仍在场的首领修正计数。最后一个本体死亡后还有双生或分身时，继续等待这些身体结案。
 
 ### 多 Boss 同时生成的协调机制
-- 预分配多点
-  - 为每波多个 Boss 预先计算多个安全点，避免并行生成时的位置冲突。
-- 串行生成+短间隔
-  - 第一轮串行生成，每个 Boss 之间短暂等待，确保游戏状态稳定。
-- 失败集中重试
-  - 收集失败项，一次性重新分配不同位置重试，减少资源竞争。
 
-```mermaid
-sequenceDiagram
-participant W as "WavesArenaBossSpawning"
-participant C as "EnemySpawnCore"
-W->>W : FindMultipleSafeSpawnPoints(count)
-loop 每波N个Boss
-W->>C : SpawnEnemyAtPositionAsync(preset, position)
-C-->>W : 成功/失败
-W->>W : 短暂等待(防并发冲突)
-end
-W->>W : 统计失败并集中重试
-```
-
-图表来源
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-- [EnemySpawnCore.cs:485-592](file://Utilities/EnemySpawnCore.cs#L485-L592)
-
-章节来源
-- [WavesArena.cs](file://WavesArena/WavesArena.cs)
-- [EnemySpawnCore.cs:485-592](file://Utilities/EnemySpawnCore.cs#L485-L592)
+[波次调度](file://WavesArena/WavesArenaRuntimeModule_BossSpawning.cs)逐只重选位置，[词缀身体](file://WavesArena/Trials/ArenaTrialsAffixPlacement.cs)共享本波的异步占位，完成或失败后释放占位。已生成角色按当前位置避让。[恢复监控](file://Utilities/EnemyRecoveryMonitor.cs)覆盖落地后嵌墙、持续嵌墙、久站在不连通的地面、落入地下或虚空。选择不到安全的恢复点时，保留原角色并等待下次巡检。
 
 ### Boss 属性继承与修改、难度相关调节
 - 属性继承
@@ -437,7 +362,7 @@ M --> C["Config"]
 - 后处理分帧
   - 将装备装配、Boss 倍率应用、掉落追踪注册等拆分为多步骤，按帧预算执行，避免卡顿。
 - 位置采样优化
-  - 使用 SnapToGround 与最近安全点算法，减少无效生成尝试。
+  - 只在一次同步选点中复用玩家导航锚点，异步等待结束后重新查询。
 - 批量生成节流
   - 多 Boss 串行生成并插入短暂等待，降低瞬时压力。
 - 掉落系统缓存
@@ -453,7 +378,7 @@ M --> C["Config"]
 - 无法生成 Boss
   - 检查当前场景是否有有效地图配置与刷新点；确认 Boss 池非空。
 - 生成位置异常
-  - 查看延迟位置校验日志，确认是否被判定为“低于地面/悬空”，并自动恢复。
+  - 核对原位置和候选点的导航连通性、实体净空与玩家距离，查看恢复原因和前后坐标。
 - 掉落异常
   - 确认 enableRandomBossLoot 与 useLegacyBossLootProbabilities 配置；检查 LootBoxLoader 的 qualities/tags/randomPool 是否正确注入。
 - 多 Boss 冲突

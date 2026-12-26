@@ -1,4 +1,4 @@
-"""Link the complete recovery monitor and both production enumeration adapters."""
+"""Link the recovery monitor, both enumeration adapters and arena placement."""
 from pathlib import Path
 import hashlib
 import json
@@ -11,7 +11,8 @@ OUT = ROOT / "Build/runtime-regressions/EnemyRecoveryRuntime"
 OUT.mkdir(parents=True, exist_ok=True)
 production = [ROOT / p for p in (
     "Utilities/EnemyRecoveryMonitor.cs", "Utilities/EnemyRecoveryMonitor_ModeEF.cs",
-    "Utilities/EnemyRecoveryTransformSafety.cs", "ZombieMode/ZombieModeRuntimeModule_Recovery.cs", "WavesArena/WavesArenaRuntimeModule_Recovery.cs")]
+    "Utilities/EnemyRecoveryTransformSafety.cs", "ZombieMode/ZombieModeRuntimeModule_Recovery.cs",
+    "WavesArena/WavesArenaRuntimeModule_Recovery.cs", "WavesArena/ArenaBossPlacement.cs", "Utilities/SpawnPositionHelper.cs")]
 sources = production + [HERE / "Stubs.cs", HERE / "Program.cs"]
 includes = "".join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in sources)
 project = OUT / "Regression.csproj"

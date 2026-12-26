@@ -88,6 +88,18 @@ namespace BossRush
             return mapConfig != null ? mapConfig.spawnPoints : null;
         }
 
+        internal Vector3[] GetCurrentArenaSpawnPoints()
+        {
+            Vector3[] points = GetCurrentSceneSpawnPoints();
+            BossRushMapConfig mapConfig = GetCurrentMapConfig();
+            // 进图时会原样写回共享数组。其它非空数组是显式动态覆盖，应优先保留。
+            if (mapConfig == null || !object.ReferenceEquals(points, mapConfig.spawnPoints))
+                return points;
+
+            Vector3[] arena = mapConfig.arenaSpawnPoints;
+            return arena != null && arena.Length > 0 ? arena : points;
+        }
+
         internal static Vector3 GetCurrentSceneDefaultPosition()
         {
             BossRushMapConfig mapConfig = GetCurrentMapConfig();
