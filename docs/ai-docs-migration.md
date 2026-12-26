@@ -602,3 +602,13 @@ owner（12-25 夜）：「请你把我们这两天所有会话做的优化和修
 - 更新的旧文档（只加不删，换行照原样）：`docs/architecture/BOSS模板约定.md`（指向大型 Boss 规范；顺手改正两处早已失效的路径：天空岛头目在 `SkyIsland/`，专属武器的动态注册在 `Integration/BossRushDynamicItemRegistry.cs`）、`docs/architecture/自研着色器与官方渲染管线约定.md`（新增 §8，几张图重做画面时补记的坑）、`docs/guides/new-map/README.md`、`10_场景自审清单.md`（补七条）、`07_宣传片制作.md`、`docs/guides/Boss宣传片制作与B站投稿流程.md`、`docs/guides/创意工坊上传流程.md`（主 Mod 简介单独写的步骤）、`docs/guides/Windows隔离游戏进程与无窗口采样.md`、`docs/guides/duckov-audio-kit/README.md`。
 - 没动：其余各子系统 `AGENTS.md`、台账、守卫、代码。规范和规则冲突时以规则和代码为准。
 - 注意：质量基准和总记录都在 `docs/` 下，是本地文档，靠私有仓库同步才到别的机器；公开仓库里 `AGENTS.md` 和 `modules.json` 的指向在没同步的机器上是空的，只影响开工提示里那一行。
+
+## 2026-12-26 待做清单 `docs/backlog/`（SAFE）
+
+owner（12-26 上午）：「你把这些都写进待做清单，并写到docs里，详细一点哈，分文件夹和文件写，以便我以后来继续优化」。「这些」指当天在对话里列给他的 41 项没做完的事（12-24 到 12-25 八个会话加发版收口的遗留）。
+
+- 新增顶层目录 `docs/backlog/`：首页 `README.md`（怎么用、状态写法、限制、建议先后、总表）、`_模板.md`、`make_index.py`（读各项表头生成总表，`--check` 查缺项和重号），十二个文件夹按方向分，一项一份。
+- 每个地图和系统的文件夹另有 `已定不改与有意保留.md`（owner 定了先不改的，带出处，别再开、别再问）和 `重出包与换包备忘.md`。
+- 为什么另起顶层目录：`design/roadmap/` 放的是没实现的新玩法选题，`reports/` 是历史快照不追着改；待做项要随做随改状态，两处都不合适。`docs/AGENTS.md`「放哪里」表加了一行，`docs/README.md` 目录表和正文各加一处入口。
+- 没动：根 `AGENTS.md`（预算已满）、各子系统规则、台账、守卫、代码。待做清单只是记录，不是规则；它和规则、代码冲突时以规则和代码为准。
+- 注意：`docs/backlog/` 是本地文档，靠私有仓库同步才到别的机器。

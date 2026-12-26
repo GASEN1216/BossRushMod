@@ -16,6 +16,7 @@
 | [contracts.md](contracts.md) | 外部契约与 breaking 边界、TypeID 台账（§1，被守卫解析）、官方 API 静默失败类陷阱（§7.1） | 改存档 / 配置 / TypeID / Harmony 之前 |
 | [design/](design) | 设计稿与提案，文首有「已实现 / 部分实现 / 未实现」状态行；[zombie-mode/](design/zombie-mode)、[roadmap/](design/roadmap)（未实现的拓展） | 想知道为什么这样设计，或要开新系统 |
 | [reports/](reports) | 审查、测试、实机验收、交付评估的结论报告（历史快照） | 追溯某次改动的来龙去脉 |
+| [backlog/](backlog/README.md) | 待做清单：知道该做、还没做的事，一项一份，按方向分文件夹，首页有总表 | 接着优化、排下一版做什么之前；想知道某个毛病是不是已经记过 |
 | [changelog/](changelog) | 版本与玩法变化总览 | 写更新说明、对外介绍 |
 | [prompts/](prompts) | 可复用的长任务提示词 | 起一轮无人值守任务 |
 | [ai-docs-migration.md](ai-docs-migration.md) | AI 协作文档的变更与冲突记录 | 改 AGENTS / 本目录规则时 |
@@ -108,6 +109,10 @@ Boss、武器与 NPC：[焚天龙皇](design/龙王boss设计文档.md) · [焚�
 路线图：[未来拓展](design/roadmap/README.md)（未实现选题与试炼四合一实施规格）
 
 进行中的架构计划：[模块解耦、复用体系与上下文治理计划](design/2026-09-22_BossRushMod模块解耦与上下文治理计划.md) / [GitHub 架构对照与深审记录](design/2026-09-22_BossRushMod_GitHub架构对照与深审记录.md)（进 git，新窗口从计划 §0 开始，代码迁移尚未实施）
+
+## backlog/ — 待做清单
+
+[首页与总表](backlog/README.md)：怎么用、状态怎么写、十二个文件夹各放什么、先看的几条限制。每项一份文件，写到拿起来就能做；每个文件夹另有「已定不改与有意保留」，翻到里面的毛病别再开、别再问。改了某项的状态以后跑 `python -X utf8 docs/backlog/make_index.py` 刷新总表。第一批写于 2026-12-26，来自 12-24 到 12-25 八个会话的全部遗留。
 
 ## reports/ — 结论报告
 

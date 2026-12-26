@@ -22,6 +22,7 @@
 | 外部契约、breaking 边界、TypeID 台账、官方 API 陷阱 | `docs/contracts.md`（守卫解析它的 §1，路径不动） | 同上 |
 | 设计稿与提案 | `docs/design/`；末日丧尸在 `design/zombie-mode/`，未实现的拓展在 `design/roadmap/` | 文首写状态行：已实现 / 部分实现 / 未实现 / 已放弃 + 核对日期 |
 | 审查、测试、实机验收、交付评估的结论报告 | `docs/reports/reviews/`、`reports/testing/`、`reports/sky-island/`，文件名带日期 | 历史快照，文首注明；不追着代码改，但会误导的「现行做法」要标已过时 |
+| 知道该做、还没做的事（遗留、没验的、下一版的） | `docs/backlog/`，按方向分文件夹，一项一份，照 `_模板.md` 写；首页 `README.md` 有总表 | 做完改表头的状态并写日期和提交号，文件不删；owner 定了不改的写进所在文件夹的 `已定不改与有意保留.md`；改完状态跑 `python -X utf8 docs/backlog/make_index.py` |
 | 版本记录 | `docs/changelog/` | |
 | 可复用的长任务提示词 | `docs/prompts/` | 现状数字写「以当前代码 / 命令输出为准」 |
 | AI 协作文档的变更与冲突记录 | `docs/ai-docs-migration.md` | |
