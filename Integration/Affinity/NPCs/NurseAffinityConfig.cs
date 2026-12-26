@@ -494,7 +494,7 @@ namespace BossRush
                 string bucket = "nurse:cat:" + category + ":" + dialogues.Length + ":" + (dialogues[0] ?? string.Empty);
                 return DialogueLinePicker.Pick(bucket, dialogues);
             }
-            return L10n.T("……", "...");
+            return null;
         }
         
         /// <summary>

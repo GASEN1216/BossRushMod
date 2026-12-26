@@ -52,7 +52,7 @@ namespace BossRush
                         "Polished the lens a little crooked: direct shots tickle, bounces bite! Land 3 ricochet hits.");
                 case DangerousPrototypeKind.QuackRail:
                     return L10n.T("这一发能串一长溜，就是肩膀会麻。别对着自己人试，穿透命中 6 次交差。",
-                        "Punches clean through a whole line—watch your shoulder. Six hits and we're square.");
+                        "Punches clean through a whole line—watch your shoulder. Six hits and Dingdang calls it square.");
                 case DangerousPrototypeKind.Thunderbill:
                     return L10n.T("电花自己会跳着咬人，越扎堆越过瘾。攒够 12 跳就回来。",
                         "Sparks love jumping across a crowd—the tighter the pack, the better. Come back after 12 jumps.");

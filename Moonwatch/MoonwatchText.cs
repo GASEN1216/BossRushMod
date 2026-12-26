@@ -108,7 +108,7 @@ namespace BossRush
                     "Delivered batteries to the staff village below the dam two days ago. Siren test went off right as I passed the broken bridge — startled a whole cloud of birds out of the shoal reeds." };
                 case "NW-03": return new[] { "东山隧道口那班守备查得紧，我隔着河看见主厂房里头的行车还在动，八成那位爱拉闸的卫队长在里头坐镇。",
                     "Guards at East Hill Tunnel were checking hard. Across the river I saw the overhead crane moving inside the powerhouse — their breaker-happy captain must've been in." };
-                case "NW-04": return new[] { "叮当听见车库里多了只铜铃！敲起来清清亮亮的，比铁砧边那把旧扳手还脆，下次路过叮当顺手帮她擦亮一点！",
+                case "NW-04": return new[] { "叮当听见车库里多了只铜铃！敲起来清清亮亮的，比铁砧边那把旧扳手还脆，下次路过叮当顺手帮它擦亮一点！",
                     "Dingdang heard a new brass bell over in the garage! Rings bright and clear — crisper than the old wrench by the anvil. Next time Dingdang passes by, Dingdang will polish it up a bit!" };
                 case "NW-05": return new[] { "听说坝顶大钩子能从水里捞上老铁箱？泡过库水的零件擦干了一样响当当！",
                     "Heard the big crane hook on the dam crest can haul up sunken iron crates? Reservoir-soaked parts still clink nice and crisp once you wipe 'em dry!" };

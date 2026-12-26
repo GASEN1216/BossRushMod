@@ -784,7 +784,7 @@ namespace BossRush
                 case "sky_qinghe":
                     return new string[][]
                     {
-                        new string[] { "等一下——我先把草帽摘了，手上的泥也还没洗干净呢。", "Wait--let me take off my straw hat first. My hands still have soil on them." },
+                        new string[] { "等一下——我先把草帽摘了，手上的泥也还没洗干净呢。", "Wait—let me take off my straw hat first. My hands still have soil on them." },
                         new string[] { "（她擦干净手指接过戒指，指尖轻轻一颤。）真给我戴上呀？", "(She wipes her fingers clean and takes the ring, hands trembling slightly.) Really putting this on me?" },
                         new string[] { "田头空着的那一垄，往后就不只种青穗和蔬菜了。", "That empty row at the edge of the field won't just hold greens anymore." },
                         new string[] { "风再大我也赶不跑的。走，咱回家烧饭去。", "Not even the worst wind could blow me away now. Come on, let's go cook dinner." }
@@ -792,7 +792,7 @@ namespace BossRush
                 case "sky_weibai":
                     return new string[][]
                     {
-                        new string[] { "（苇白赶紧放下锉刀，拿袖口揩了揩指尖的铜粉。）等、等等，我手脏着呢。", "(Weibai drops his file and wipes brass dust off his fingers on his sleeve.) W-wait, my hands are filthy." },
+                        new string[] { "（苇白赶紧放下锉刀，拿袖口揩了揩指尖的铜粉。）等、等等，我手脏着呢。", "(Weibai drops her file and wipes brass dust off her fingers on her sleeve.) W-wait, my hands are filthy." },
                         new string[] { "这串戒圈比我磨过的所有风铃都要亮……也沉多了。", "This band gleams brighter than any chime I've ever filed... and feels heavier too." },
                         new string[] { "我把咱俩的名字早刻在铜片上了，现在可算名正言顺了。", "I carved both our names on that brass sheet ages ago. Guess it's official now." },
                         new string[] { "以后东边的铃不用等了，门边那盏灯我一直给你点着。", "No need to wait for the east chimes anymore. The lamp by the door stays lit for you." }
@@ -808,7 +808,7 @@ namespace BossRush
                 case "sky_miantai":
                     return new string[][]
                     {
-                        new string[] { "手伸出来……这次不是包扎，是换我给你戴上吗？", "Hold out your hand... Not a bandage this time--you want me to wear this?" },
+                        new string[] { "手伸出来……这次不是包扎，是换我给你戴上吗？", "Hold out your hand... Not a bandage this time—you want me to wear this?" },
                         new string[] { "（眠苔把药臼挪到一边，指腹轻轻摩挲着戒环。）倒比我想得还要合手。", "(Miantai pushes the mortar aside and traces the band gently.) Fits better than I thought." },
                         new string[] { "师父说过，等我连人带伤一起惦记，才算出师。", "My teacher said I'd only finish training when I cared about a person, not just their wounds." },
                         new string[] { "往后药我照分，饭你也得照吃。就这么说定了。", "I'll keep sorting the remedies, and you'd better keep eating properly. Deal." }

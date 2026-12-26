@@ -209,8 +209,8 @@ namespace BossRush
                 {
                     case GoblinAffinityConfig.NPC_ID:
                         return L10n.T(
-                            "嘿嘿，折月还顺手吧？那截龙脊敲了我整整一下午，可不能弄钝了。",
-                            "Hehe, Moonfold still handle right? That spine took me a whole afternoon to hammer—don't dull the edge.");
+                            "嘿嘿，折月还顺手吧？那截龙脊敲了叮当整整一下午，可不能弄钝了。",
+                            "Hehe, Moonfold still handle right? That spine took Dingdang a whole afternoon to hammer—don't dull the edge.");
                     case "sky_bellkeeper":
                         return L10n.T(
                             "（他盯着剑身停了很久，在铜牌上慢吞吞写：「那风声，我听过。」）",

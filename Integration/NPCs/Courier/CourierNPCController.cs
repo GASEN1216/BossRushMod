@@ -691,8 +691,8 @@ namespace BossRush
                 if (LastShiftStory.Journal)
                 {
                     pool.Add(L10n.T(
-                        "末班编组站的钢印都归位了？听说夜里站台那盏灯终于不闪了。",
-                        "Heard the station stamp's back where it belongs—even the platform lamp stopped flickering."));
+                        "末班编组站那张旧票根总算交回去了？听说夜里站台那盏灯终于不闪了。",
+                        "Heard that old ticket stub made it back to the west yard—even the platform lamp stopped flickering."));
                 }
                 if (MoonwatchEntry.Unlocked)
                 {

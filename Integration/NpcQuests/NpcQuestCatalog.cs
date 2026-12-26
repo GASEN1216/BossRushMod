@@ -706,7 +706,7 @@ namespace BossRush
                 "Check the staff gauge outside the Hoist House on the Moonwatch Dam crest and bring me back an honest reading.",
                 "上游那帮管水闸的后生，提闸从来不往镇上打个招呼！我这边的潮尺这几天老乱蹦，你替我去望月坝启闭机房外看一眼水尺，回来报个准数。",
                 "That lot running the upstream gates never give the town a peep before lifting! My tide gauges down here have been jumping all week. Go up to the Hoist House on the Moonwatch Dam crest, read the staff gauge, and bring me back an honest number.",
-                "差一拃就淹到红线了？……哼，难怪老子这边的潮尺压不住。上游那座老家伙，怕是真撑不住下回洪峰了。",
+                "差一拃就淹到红线了？……哼，难怪我这边的潮尺压不住。上游那座老家伙，怕是真撑不住下回洪峰了。",
                 "One hand shy of the red mark? ...Hmph. No wonder I couldn't settle my tide staffs. That old concrete wall upstream won't hold easy against the next flood peak.");
             gauge.NameZh = "看水尺";
             gauge.NameEn = "Read the Gauge";

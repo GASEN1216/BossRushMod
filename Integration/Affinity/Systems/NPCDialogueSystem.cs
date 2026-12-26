@@ -112,7 +112,11 @@ namespace BossRush
 
             if (dialogueConfig != null)
             {
-                return dialogueConfig.GetDialogue(category, level);
+                string regular = dialogueConfig.GetDialogue(category, level);
+                if (!string.IsNullOrEmpty(regular))
+                {
+                    return regular;
+                }
             }
 
             return GetDefaultDialogue(category);

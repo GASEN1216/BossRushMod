@@ -68,7 +68,7 @@ namespace BossRush
                 L10n.T("你回头那会儿，叮当正好在看你。……看锤子，叮当在看锤子。", "When you turned around, Dingdang was looking at you. ...At the hammer. Dingdang was looking at the hammer."),
                 L10n.T("以前叮当讨厌别人盯着脸看，只有你看过来时不难受。", "Dingdang used to hate people staring at the face. You're the only one who doesn't make it hurt."),
                 L10n.T("羽织姐姐今天托人送了罐润手膏，说叮当整天摸炭灰，爪子都裂了。", "Big sis Yu Zhi sent over hand salve today—says Dingdang's hands crack from all the coal dust."),
-                L10n.T("你回来得正好！叮当刚给羽织打了把小镊子，你帮忙看歪没歪嘛。", "Just in time! Dingdang just forged tiny tweezers for Yu Zhi—tell me if they're straight."),
+                L10n.T("你回来得正好！叮当刚给羽织打了把小镊子，你帮忙看歪没歪嘛。", "Just in time! Dingdang just forged tiny tweezers for Yu Zhi—tell Dingdang if they're straight."),
                 L10n.T("来吧，今天的第一句好话，叮当想先听你说。", "Come on, Dingdang wants the first nice thing of today to come from you.")
             });
         }

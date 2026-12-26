@@ -1453,13 +1453,13 @@
           "marriage_divorce": [
             {
               "cn": "（苇白摘下铜片放在桌上。）风铃我还继续修。往后……各自照好前路吧。",
-              "en": "(Weibai sets the brass plate down.) I'll keep fixing the chimes. Take care on your own road."
+              "en": "(Weibai sets the brass sheet down.) I'll keep fixing the chimes. Take care on your own road."
             }
           ],
           "marriage_bubble_date": [
             {
               "cn": "（铜片背面多了一行新刻的小字：{date}。）",
-              "en": "(A freshly etched date sits on the back of his brass plate: {date}.)"
+              "en": "(A freshly etched date sits on the back of her brass sheet: {date}.)"
             }
           ],
           "marriage_cheat_first": [
@@ -1508,7 +1508,7 @@
         "weddingLines": [
           {
             "cn": "（苇白赶紧放下锉刀，拿袖口揩了揩指尖的铜粉。）等、等等，我手脏着呢。",
-            "en": "(Weibai drops his file and wipes brass dust off his fingers on his sleeve.) W-wait, my hands are filthy."
+            "en": "(Weibai drops her file and wipes brass dust off her fingers on her sleeve.) W-wait, my hands are filthy."
           },
           {
             "cn": "这串戒圈比我磨过的所有风铃都要亮……也沉多了。",
@@ -1516,7 +1516,7 @@
           },
           {
             "cn": "我把咱俩的名字早刻在铜片上了，现在可算名正言顺了。",
-            "en": "I carved both our names on that brass plate ages ago. Guess it's official now."
+            "en": "I carved both our names on that brass sheet ages ago. Guess it's official now."
           },
           {
             "cn": "以后东边的铃不用等了，门边那盏灯我一直给你点着。",
