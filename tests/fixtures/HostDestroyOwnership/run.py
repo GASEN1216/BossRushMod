@@ -41,6 +41,8 @@ def main():
                          + '\n'.join(methods) + '\n}}', encoding='utf-8')
     paths = [generated, HERE / 'Program.cs', HERE / 'Stubs.cs']
     for relative in ('Common/Lifecycle/BossRushRuntimeModuleHost.cs',
+                     'Common/Packs/BossRushPacks.cs',
+                     'Common/Packs/BossRushPackAttributes.cs',
                      'Common/Lifecycle/BossRushRuntimeModuleBase.cs',
                      'Common/Lifecycle/IBossRushRuntimeModule.cs'):
         path = ROOT / relative

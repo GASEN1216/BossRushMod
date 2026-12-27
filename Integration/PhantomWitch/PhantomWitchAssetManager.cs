@@ -286,6 +286,7 @@ namespace BossRush
                 cachedCurseBuffGO.SetActive(true);
 
                 cachedCurseBuff = buff;
+                CoopBuffRegistry.Register(buff);
                 ModBehaviour.DevLog("[PhantomWitch] 诅咒Buff运行时构建成功（Effect链已连接）");
                 return cachedCurseBuff;
             }
@@ -844,6 +845,8 @@ namespace BossRush
 
         private static void FinalizeCacheCleanup()
         {
+            // 先从官方 Buff 总表撤下再销毁：联机模组遍历那张表时不判空
+            CoopBuffRegistry.Unregister(cachedCurseBuff);
             if (cachedCurseBuffGO != null)
             {
                 UnityEngine.Object.Destroy(cachedCurseBuffGO);

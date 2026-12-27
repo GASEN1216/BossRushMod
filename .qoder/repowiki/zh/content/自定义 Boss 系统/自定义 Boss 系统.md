@@ -1,8 +1,12 @@
 # 自定义 Boss 系统
 
+2026-12-27（COMPAT）龙裔与龙皇共用原有受伤登记表。`BossKillPace.Shape` 在官方扣血与时长计算前复制命中的元素列表并清零正火焰系数，保留其他元素比例。纯火保留零项，防止官方补成物理伤害。零伤害不触发复活或转阶段，后续旧治疗回调也没有正火焰分量可退。
+
 ## 2026-10-22 蚀日花冠独立挑战（COMPAT / WIRE+）
 
 [蚀日花冠与残日盾片](蚀日花冠与残日盾片.md) 记录兼容 Boss 池、杰夫官方任务引导及 37 号实验区自然刷新、四瓣部位破坏、三阶段扇区攻击、独立程序化外形与专属图腾奖励。引导任务死亡自动放弃，可回基地重接；专门 runtime owner 保证模式互斥与每趟出击名额；核心可直接攻击，拆瓣形成安全缺口。实现与验收边界见专题，尚无实机画面与碰撞证据。
+
+[岚君与三只岚使](岚君与三只岚使.md) 记录岚潮后三只岚使与岚君的来路、掉落和专属装备。
 
 ## 2026-10-21 自定义外观与原版迷雾接线（COMPAT / WIRE+）
 
@@ -414,3 +418,12 @@ owner 转新档玩家反馈「血厚伤害不高，像在打木桩」，拍板 [
 
 同一次实测还查出天空岛前奏守卫（仓库区那只）在官方地图上从不扑击、不脱离：`SkyIslandBossForge.SnapToGround` 只认 `context.Root` 底下的地面，而官方仓库区的地不在前奏的 objectiveRoot 底下，落点全部判失败。`SkyIslandBossContext` 新增 `AnyGround` 开关，前奏流程置 true，任何实地都可落脚；岛上头目不变。守卫 `tests/SkyIslandPreludeGuard.py`，夹具 `tests/fixtures/SkyIslandEncounters` 断言前奏上下文带 `AnyGround`。
 
+## 2026-12-23 按强度定最快时长（COMPAT / WIRE+）
+
+自定义 Boss（老的、岚潮的、以后新加的）都有一个伤害再高也打不进的最快秒数，官方首领没有。
+
+- 算法在 [BossKillPaceRules](file://Integration/BossSignature/BossKillPaceRules.cs)：默认 0.08 × 生命^0.7 × 强度系数，夹在 4–150 秒；岚君单独写死 180 秒、岚使 89 秒。掉血跑在进度前面就减伤，超前一成五到顶。
+- 进度表 [BossKillPace](file://Integration/BossSignature/BossKillPace.cs) 挂在 Boss 身上。身份是 Boss 且名字是本 Mod 的（`BossRush_` 开头或已登记的老 Boss 键）自动认，别的 Mod 的 Boss 不碰；竞技场和终章的冠军之影写死 22 秒；岚化首领、巢穴主、丧尸 Boss、望月川合龙班、岚使和岚君在生成处 `Enroll`。
+- 入口 [BossKillPacePatch](file://Patches/Combat/BossKillPacePatch.cs)：`Health.Hurt` 的 transpiler，插在暴击与护甲之后、元素循环之前，跳出来的数字就是真掉的血。
+- 新 Boss 要注意：断招、碎部位用 `BossKillPace.Raw` 攒伤害；招式里直接扣血的走 `BossKillPace.Extra`；脚本处决写 `DamageTypes.realDamage`，别标 `isFromBuffOrEffect`（龙焰灼烧也是真实伤害，靠这一位区分，照减）。
+- `BossKillPaceGuard` 钉接线，`BestiaryRules` 的 `BossKillPaceTests` 逐只跑击杀秒数，`IntegrationThirdReviewFixes` 核官方 IL。

@@ -107,6 +107,8 @@ namespace BossRush
                 Melee = melee, Boss = boss, Bounty = bounty, Wave = wave };
         }
         internal bool DeliverForTest(string id, CoopCampaignFact value) { return DeliverCoopCampaignFact(id, value); }
+        internal void ExecuteCommandForTest(CoopGameplayCommand command) { ExecuteCoopCampaignCommand(command); }
+        internal bool RemoteAdmissionForTest { get { return coopRemoteFinalAdmission || !ReferenceEquals(coopFinalRequester, null); } }
         internal void ResetProjectionForTest() { ResetCoopCampaignProjection(); }
         internal void FactsTickForTest() { coopFacts.Tick(1f); }
         internal bool FactsPendingForTest { get { return coopFacts.HasPendingDeliveries; } }

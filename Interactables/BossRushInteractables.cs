@@ -865,6 +865,20 @@ namespace BossRush
             UpdateMainInteractName();
         }
 
+        /// <summary>
+        /// 联机：本机没走过 StartInArena（队友发起、或跟着房主开局）时把路牌切到战斗态，与 StartInArena 的路牌收尾一致。
+        /// 选项还没注入时返回 false，由调用方稍后再试。
+        /// </summary>
+        internal bool EnterArenaCombat(bool infiniteHell, long cashPool)
+        {
+            if (!optionsInjected) return false;
+            RemoveDifficultyOptions();
+            SetCheerMode();
+            AddAmmoRefillOption();
+            if (infiniteHell) UpdateInfiniteHellCashDisplay(cashPool);
+            return true;
+        }
+
         public void SetNextWaveMode()
         {
             _state = SignState.NextWave;

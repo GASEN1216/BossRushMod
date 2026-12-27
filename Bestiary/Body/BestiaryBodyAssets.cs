@@ -107,7 +107,7 @@ namespace BossRush
             string modPath = ModBehaviour.GetModPath();
             if (string.IsNullOrEmpty(modPath)) throw new InvalidOperationException("bestiary_body_mod_path_missing");
             int count = 0;
-            if (file != null) count = File.Exists(Path.Combine(modPath, file)) ? 1 : 0;
+            if (file != null) count = File.Exists(BossRushPacks.AssetPath(file)) ? 1 : 0;
             else while (count <= MaxParts && File.Exists(PartPath(modPath, familyId, count))) count++;
             if (count == 0) throw new InvalidDataException("bestiary_body_files_missing_" + familyId);
             if (!PartCountFits(kind, count)) throw new InvalidDataException("bestiary_body_part_count_" + familyId + "_" + count);
@@ -123,7 +123,7 @@ namespace BossRush
                 {
                     Mesh mesh;
                     Texture2D texture;
-                    string path = file != null ? Path.Combine(modPath, file) : PartPath(modPath, familyId, i);
+                    string path = file != null ? BossRushPacks.AssetPath(file) : PartPath(modPath, familyId, i);
                     bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "Bestiary_" + familyId + "_" + i, out mesh, out texture, readable);
                     if (mesh != null) created.Add(mesh);
                     if (!ok || mesh == null || texture == null)
@@ -165,6 +165,12 @@ namespace BossRush
                 if (root != null) UnityEngine.Object.Destroy(root);
                 throw;
             }
+        }
+
+        /// <summary>整趟都会反复借模板的地图先占一份租约（离图时 Release 一次）：场上最后一件撤掉时不清模板，下一批不用重新读盘。</summary>
+        internal static void Hold()
+        {
+            references++;
         }
 
         internal static void Release()

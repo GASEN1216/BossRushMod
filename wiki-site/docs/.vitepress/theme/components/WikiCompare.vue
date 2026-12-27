@@ -2,18 +2,16 @@
 /**
  * WikiCompare — 类目主页的「速查对比」表。
  *
- * 泰拉瑞亚 Wiki 的分类页核心不是散文，是一张带图标、可排序的属性总表：
- * 读者要比两把武器，扫一行就够。本站的速查框（WikiInfobox）已经把每个条目的
- * 硬数据结构化在 infobox.mts 里，这里只是把同一类目下所有条目的速查框
- * **横向拼成一张表**——数据仍然只有那一份，本组件零维护。
+ * 读者要比两把武器，扫一行就够。速查框（WikiInfobox）已经把每个条目的硬数据
+ * 结构化在 infobox.mts 里，这里只是把同一类目下所有条目的速查框**横向拼成一张表**——
+ * 数据仍然只有那一份，本组件零维护。只有 structure.mts 里写了 compare 的类目出这张表。
  *
- * 分组：按速查框眉标的第一段分（「近战武器 · 火焰」→「近战武器」）。
- *   装备类会自然拆成近战 / 套装 / 图腾 / 枪械四张表，各自的列才可比；
- *   模式、Boss、NPC 眉标首段相同，各自就是一张表。
- * 列：组内至少两个条目都有的标签，按首次出现的顺序排。只出现在一个条目上的
- *   属性留在它自己的条目页——否则图腾那组会拖出十几列、每列只有一格有值。
+ * 分组：与宫格、页尾导航同一份（composables/useNavbox.ts），近战 / 枪械 / 套装 / 图腾
+ *   各一张，各自的列才可比。
+ * 列：六成以上的条目都有的标签才成列，按首次出现的顺序排。少数条目才有的属性
+ *   留在它自己的条目页——否则一张表拖出十几列，大半是「—」。
  *   组里只有一个条目时不出表：一行没什么可比的。
- * 别名：「获取」与「来源」、「基础伤害」与「伤害」在数据里是两种写法、一个意思，
+ * 别名：「获取」与「来源」、「触发」与「效果」在数据里是两种写法、一个意思，
  *   合并成一列。这是表现层的合并，不动 infobox.mts。
  * 排序：点表头。值开头有数字按数字排，星级按 ★ 的个数，都没有按字符串；
  *   缺值的行永远沉底。
@@ -24,12 +22,15 @@
 import { computed, ref } from 'vue'
 import WikiIcon from './WikiIcon.vue'
 import { useWiki } from '../composables/useWiki'
+import { useUiText } from '../composables/useUiText'
+import { groupEntries } from '../composables/useNavbox'
+import { columnKind } from '../composables/tableColumns'
 import { INFOBOX } from '../../data/infobox.mts'
-import { eyebrowGroupKey } from '../composables/useNavbox'
 import type { WikiCategory, WikiEntry } from '../../data/structure.mts'
 
 const props = defineProps<{ category: WikiCategory }>()
 
+const ui = useUiText()
 const { locale, t, href, entryLabel } = useWiki()
 
 interface Cell {
@@ -42,15 +43,22 @@ interface Row {
 }
 interface Group {
   key: string
+  label: string
   columns: string[]
+  /** 列 → 版式类（见 tableColumns.ts） */
+  kinds: Record<string, string>
   rows: Row[]
 }
 
 const ALIAS: Record<string, string> = {
   获取: '来源',
   Availability: 'Source',
+  触发: '效果',
+  Trigger: 'Effect',
   基础伤害: '伤害',
   'Base damage': 'Damage',
+  基础生命: '生命值',
+  'Base health': 'Health',
 }
 
 /** 速查框里给人查的、但拿来「比」没有意义的行：内部 TypeID 留在条目页，不进对比表。 */
@@ -58,43 +66,44 @@ const HIDDEN = new Set(['物品 ID', 'Internal ID'])
 
 const NAME_COL = '__name'
 
-const groups = computed<Group[]>(() => {
-  const en = locale.value === 'en'
-  const byKey = new Map<string, Group>()
+/** 一列至少要有这么多比例的条目填得上，才值得占一列。 */
+const COLUMN_FILL = 0.6
 
-  for (const entry of props.category.entries) {
+/** 把一组条目的速查框拼成一张表；凑不出可比的内容就返回 null。 */
+function buildTable(key: string, label: string, entries: WikiEntry[]): Group | null {
+  const en = locale.value === 'en'
+  const group: Group = { key, label, columns: [], kinds: {}, rows: [] }
+
+  for (const entry of entries) {
     const box = INFOBOX[entry.path.replace(/\/$/, '')]
     if (!box) continue
-
-    // 分组规则与页尾导航盒共用一份（composables/useNavbox.ts），两处不会漂
-    const key = eyebrowGroupKey(en ? box.eyebrowEn : box.eyebrowZh)
-    let group = byKey.get(key)
-    if (!group) {
-      group = { key, columns: [], rows: [] }
-      byKey.set(key, group)
-    }
-
     const cells: Record<string, Cell> = {}
     for (const row of box.rows) {
       const raw = en ? row.en : row.zh
       if (HIDDEN.has(raw)) continue
-      const label = ALIAS[raw] ?? raw
-      if (!(label in cells)) cells[label] = { text: en ? row.ve || row.vz : row.vz, tier: row.tier }
-      if (!group.columns.includes(label)) group.columns.push(label)
+      const col = ALIAS[raw] ?? raw
+      if (!(col in cells)) cells[col] = { text: en ? row.ve || row.vz : row.vz, tier: row.tier }
+      if (!group.columns.includes(col)) group.columns.push(col)
     }
     group.rows.push({ entry, cells })
   }
 
-  const out: Group[] = []
-  for (const group of byKey.values()) {
-    if (group.rows.length < 2) continue
-    group.columns = group.columns.filter(
-      (col) => group.rows.filter((row) => col in row.cells).length >= 2
-    )
-    if (group.columns.length) out.push(group)
+  if (group.rows.length < 2) return null
+  const need = Math.max(2, Math.ceil(group.rows.length * COLUMN_FILL))
+  group.columns = group.columns.filter(
+    (col) => group.rows.filter((row) => col in row.cells).length >= need
+  )
+  for (const col of group.columns) {
+    group.kinds[col] = columnKind(group.rows.map((row) => row.cells[col]?.text ?? ''))
   }
-  return out
-})
+  return group.columns.length ? group : null
+}
+
+const groups = computed<Group[]>(() =>
+  groupEntries(props.category, locale.value, ui.value.otherEntries)
+    .map((set) => buildTable(set.id, set.label, set.entries))
+    .filter((table): table is Group => table !== null)
+)
 
 // ── 排序 ────────────────────────────────────────────────
 const sortState = ref<Record<string, { col: string; dir: 1 | -1 }>>({})
@@ -155,14 +164,14 @@ function sortedRows(group: Group): Row[] {
 
 <template>
   <section v-if="groups.length" class="wiki-compare brs-compare" :aria-label="t('速查对比', 'Comparison table')">
-    <h2 class="brs-compare__title">
+    <h2 id="compare" class="brs-compare__title">
       {{ t('速查对比', 'Compare at a glance') }}
       <span class="brs-compare__hint">{{ t('点击表头排序', 'Click a header to sort') }}</span>
     </h2>
 
     <div v-for="group in groups" :key="group.key" class="brs-compare__group">
       <h3 v-if="groups.length > 1" class="brs-compare__subtitle">
-        {{ group.key }}
+        {{ group.label }}
         <span class="brs-compare__count">{{ group.rows.length }}</span>
       </h3>
 
@@ -205,7 +214,11 @@ function sortedRows(group: Group): Row[] {
                   <span>{{ entryLabel(row.entry) }}</span>
                 </a>
               </th>
-              <td v-for="col in group.columns" :key="col" :class="{ 'is-empty': !row.cells[col] }">
+              <td
+                v-for="col in group.columns"
+                :key="col"
+                :class="[group.kinds[col], { 'is-empty': !row.cells[col] }]"
+              >
                 <template v-if="row.cells[col]">
                   <span v-if="row.cells[col].tier" class="wiki-rarity" :data-tier="row.cells[col].tier">
                     {{ row.cells[col].text }}

@@ -89,10 +89,15 @@ namespace BossRush
                 switch (style)
                 {
                     case BestiaryFxStyle.Lightning:
-                        ArenaTrialsFx.LightningBolt(at);
-                        ArenaTrialsFx.Impact(at, glow, r, 12, HazeColor(style));
-                        Play(ground, InkRing(r, 0.5f, 0.8f));
+                        // 不画圈：雷柱落地，电弧贴着地爬开，留一块焦土。火星、烟、亮芯和灯照旧。
+                        ArenaTrialsFx.LightningBolt(at, glow);
+                        for (int i = 1; i < ArenaTrialsFx.ImpactLayerCount; i++)
+                            Play(ground + Vector3.up * (i == 1 ? 0.2f : i == 3 ? 0.4f : 0f), ArenaTrialsFx.ImpactLayer(i, glow, r, 12, HazeColor(style)));
+                        ArenaTrialsFx.Flash(ground + Vector3.up * 1.2f, glow, 3.2f, r * 2.6f, 0.45f);
+                        Play(ground, Skirt(style, r));
+                        Play(ground, Stain(style, r));
                         ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxWarDrum, at);
+                        EnemyStrikeMark.Sound(UnityEngine.Random.value < 0.5f ? BoltSoundA : BoltSoundB, at, 3.5f);
                         return;
                     case BestiaryFxStyle.Flare:
                         ArenaTrialsFx.Impact(at, glow, r, 12, HazeColor(style));
@@ -100,11 +105,9 @@ namespace BossRush
                         return;
                 }
 
-                if (Heavy(style)) Play(ground, InkRing(r, 0.45f, 0.75f));
-                BossRushFxBurst wave = Wave(A(glow, WaveAlpha(style)), r * 0.85f, 2.4f,
-                    style == BestiaryFxStyle.Slam ? 0.7f : 0.5f, true);
-                if (style == BestiaryFxStyle.Water) wave.Shape = BossRushParticleShape.Ripple;
-                Play(ground, wave);
+                if (Heavy(style)) Play(ground, InkRing(r * FlatFix, 0.45f, 0.75f));
+                Play(ground, Stain(style, r));
+                Play(ground, Skirt(style, r));
 
                 BossRushFxBurst bits = Bits(style, Mathf.Clamp(Mathf.RoundToInt(5f + 3f * r), 8, 18));
                 bits.Upward = true;
@@ -163,6 +166,30 @@ namespace BossRush
             }
         }
 
+        private const string BoltSoundA = "Moonwatch/sfx_mw_lord_bolt_1.wav";
+        private const string BoltSoundB = "Moonwatch/sfx_mw_lord_bolt_2.wav";
+
+        /// <summary>
+        /// 这一下留在地上的印子：泥、酸、墨泼成一摊，震地和落雷砸出一块焦土色，水只湿一小会儿。两秒左右渗干净；
+        /// 风、金、光这些本来不留痕的 Count = 0（不画）。
+        /// </summary>
+        private static BossRushFxBurst Stain(BestiaryFxStyle style, float radius)
+        {
+            switch (style)
+            {
+                case BestiaryFxStyle.Mud: return BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, Shade(style), 0.62f, radius * 0.95f, 2.6f, 0.05f);
+                case BestiaryFxStyle.Acid: return BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, Shade(style), 0.6f, radius * 0.9f, 2.4f, 0.05f);
+                case BestiaryFxStyle.Ink: return BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, ArenaTrialsFx.InkDark, 0.6f, radius * 0.9f, 2.2f, 0.05f);
+                case BestiaryFxStyle.Water: return BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, Shade(style), 0.4f, radius * 0.9f, 1.6f, 0.05f);
+                case BestiaryFxStyle.Tape: return BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, Shade(style), 0.5f, radius * 0.7f, 2f, 0.05f);
+                case BestiaryFxStyle.Slam:
+                case BestiaryFxStyle.Dust:
+                case BestiaryFxStyle.Fire:
+                case BestiaryFxStyle.Lightning: return BestiaryFxShared.Decal(BestiaryFxTex.InkBlot, Shade(style), 0.5f, radius * 0.95f, 2.4f, 0.05f);
+                default: return new BossRushFxBurst();
+            }
+        }
+
         internal static BossRushFxBurst FireEmbers(float spread)
         {
             BossRushFxBurst embers = Rising(ArenaTrialsFx.Ember, 14, spread);
@@ -182,14 +209,8 @@ namespace BossRush
                 Color glow = Glow(style);
                 if (style == BestiaryFxStyle.Water)
                 {
-                    BossRushFxBurst near = Wave(A(glow, 0.5f), 0.8f, 3f, 0.9f, true);
-                    near.Shape = BossRushParticleShape.Ripple;
-                    near.Gain = BossRushFxKit.GainSoft;
-                    Play(ground, near);
-                    BossRushFxBurst far = Wave(A(glow, 0.35f), 0.5f, 4.2f, 1.3f, true);
-                    far.Shape = BossRushParticleShape.Ripple;
-                    far.Gain = BossRushFxKit.GainSoft;
-                    Play(ground, far);
+                    Play(ground, Ripples(A(glow, 0.5f), 0.8f, 3f, 0.9f));
+                    Play(ground, Ripples(A(glow, 0.35f), 0.5f, 4.2f, 1.3f));
                     BossRushFxBurst drops = Bits(style, 14);
                     drops.Upward = true;
                     drops.SpeedMin = 2.5f;
@@ -533,17 +554,36 @@ namespace BossRush
             }
         }
 
-        /// <summary>抛物落地的小溅射（BestiaryFxLob.Land 用）：一小圈贴地环、碎屑上溅、一点尘。</summary>
+        /// <summary>
+        /// 抛物落地：按丢的是什么溅开——水和酸立起一圈水冠，泥与蛋液溅一摊，煤和石头崩起碎渣，玻璃碎一地；各留一块印子、各响一声官方现成的落地声（没有专门一条的都按雪球砸地那声闷响）。
+        /// 落点那圈冲击环归招式结算（Impact）或地面区域画，这里不再画第二圈。
+        /// </summary>
         internal static void Splash(Vector3 at, BestiaryFxStyle style)
         {
             try
             {
                 Vector3 ground = at + Vector3.up * ArenaTrialsFx.GroundLift;
-                Play(ground, Wave(A(Glow(style), Dark(style) ? 0.35f : 0.55f), 0.5f, 2.6f, 0.4f, true));
-                BossRushFxBurst bits = Bits(style, 8);
+                BestiaryFxTex crown = BestiaryFxTex.None;
+                Color liquid = Color.Lerp(Shade(style), Glow(style), 0.55f);
+                string cue = "SFX/Combat/Explosive/explode_snow";
+                switch (style)
+                {
+                    case BestiaryFxStyle.Water: crown = BestiaryFxTex.WaterSplash; liquid = Glow(style); cue = "Char/swim_begin"; break;
+                    case BestiaryFxStyle.Acid: crown = BestiaryFxTex.WaterSplash; cue = "Char/swim_begin"; break;
+                    case BestiaryFxStyle.Mud:
+                    case BestiaryFxStyle.Ink: crown = BestiaryFxTex.MudSplash; break;
+                    case BestiaryFxStyle.Gold: crown = BestiaryFxTex.MudSplash; liquid = Glow(style); break;
+                    case BestiaryFxStyle.Glass: cue = "SFX/Combat/Bullet/fractured"; break;
+                    case BestiaryFxStyle.Wind: cue = "Char/Footstep/dash"; break;
+                    case BestiaryFxStyle.Slam: cue = "SFX/Combat/Explosive/StoneFall"; break;
+                    case BestiaryFxStyle.Fire: cue = "SFX/Actions/campfire_ignite"; break;
+                }
+                if (crown != BestiaryFxTex.None) Play(ground + Vector3.up, Crown(crown, A(liquid, 0.9f), 1.5f));   // 抬一米：斜俯视下水冠的底正好落在落点上
+                Play(ground, style == BestiaryFxStyle.Gold ? BestiaryFxShared.Decal(BestiaryFxTex.InkSplatter, liquid, 0.55f, 0.8f, 2.2f, 0.05f) : Stain(style, 0.85f));
+                BossRushFxBurst bits = Bits(style, 7);
                 bits.Upward = true;
                 bits.SpeedMin = 1.8f;
-                bits.SpeedMax = 3.2f;
+                bits.SpeedMax = 3.4f;
                 bits.ShapeRadius = 0.15f;
                 Play(at + Vector3.up * 0.15f, bits);
                 BossRushFxBurst haze = Haze(style, 3);
@@ -552,11 +592,30 @@ namespace BossRush
                 haze.SizeMin = 0.35f;
                 haze.SizeMax = 0.6f;
                 Play(ground, haze);
+                EnemyStrikeMark.Cue(cue, at);
             }
             catch (Exception e)
             {
                 Warn("溅射", e);
             }
+        }
+
+        /// <summary>立起来的一圈水冠（侧面画的一张，朝镜头）：从小撑开、往上窜一点就落没。</summary>
+        private static BossRushFxBurst Crown(BestiaryFxTex tex, Color color, float size)
+        {
+            BossRushFxBurst b = new BossRushFxBurst();
+            b.Blend = BossRushFxBlend.Alpha;
+            b.Gain = BossRushFxKit.GainSoft;
+            b.Count = 1;
+            b.SizeMin = b.SizeMax = size;
+            b.LifeMin = b.LifeMax = 0.5f;
+            b.GrowTo = 1.5f;
+            b.ShapeRadius = 0.001f;
+            b.Core = color;
+            b.Main = color;
+            b.End = A(color, 0f);
+            BestiaryFxAtlas.Use(ref b, tex);
+            return b;
         }
 
         /// <summary>静默散去的一小团烟（抛物 / 护盾被收回时遮住本体消失的那一下）。</summary>
@@ -709,7 +768,7 @@ namespace BossRush
                 float r = Mathf.Max(0.5f, radius);
                 Vector3 ground = at + Vector3.up * ArenaTrialsFx.GroundLift;
                 // 细环贴图的环在约 0.45 倍粒子尺寸处：0.85R 起、长到 2.4 倍，停在判定边界上（同 ArenaTrialsFx.Impact）
-                Play(ground, Wave(A(StormGilt, 0.6f), r * 0.85f, 2.4f, 0.6f, true));
+                Play(ground, Wave(A(StormGilt, 0.6f), r * 0.85f * FlatFix, 2.4f, 0.6f, true));
                 BossRushFxBurst shell = StormArcs(10, 0.9f, 0.5f);
                 shell.ShellOnly = true;
                 shell.SpeedMin = 0.2f;

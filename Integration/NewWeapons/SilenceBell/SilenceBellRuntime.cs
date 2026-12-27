@@ -136,14 +136,16 @@ namespace BossRush
         internal static void ModifyFinalDamage(Health health, ref DamageInfo info)
         {
             if (!isSubscribed || owner == null || health == null || health.IsDead
-                || info.isFromBuffOrEffect || info.fromCharacter == null
+                || info.isFromBuffOrEffect
+                // 联机客机：房主转来的那一下不带攻击者，空来源也当敌人打的吸收
+                || (info.fromCharacter == null && !BossRushCoop.IsClient)
                 || !(info.finalDamage > 0f) || !SilenceBellRules.IsFinite(info.finalDamage)) return;
             if (!ReferenceEquals(health, owner.Health)) return;
             try
             {
                 if (!ReferenceEquals(owner, CharacterMainControl.Main) || !IsUsableOwner(owner))
                 { RefreshContext(); return; }
-                if (BossRushUI.IsGamePaused() || !IsEnemy(info.fromCharacter)) return;
+                if (BossRushUI.IsGamePaused() || (info.fromCharacter != null && !IsEnemy(info.fromCharacter))) return;
                 bool broke;
                 float absorbed = rules.Absorb(info.finalDamage, Time.time, out broke);
                 if (!(absorbed > 0f)) return;

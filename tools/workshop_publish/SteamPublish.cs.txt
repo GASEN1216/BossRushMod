@@ -1,0 +1,154 @@
+// 走已登录的 Steam 客户端上传创意工坊条目（C# 5，由 publish.py 编译和调用，不进 Mod 编译清单）。
+// 用游戏自带的 Steamworks.NET 与 steam_api64.dll；不碰账号密码。新条目一律先设成仅自己可见。
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+using Steamworks;
+
+static class SteamPublish
+{
+    const uint AppId = 3167020;
+    const int TimeoutSeconds = 3600;
+    static bool legal;
+
+    static int Main(string[] a)
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        if (a.Length == 0) { Console.Error.WriteLine("用 publish.py 调用"); return 2; }
+        if (a[0] == "check") { Console.WriteLine("steam_running=" + SteamAPI.IsSteamRunning()); return 0; }
+        if (!SteamAPI.Init()) { Console.Error.WriteLine("连不上 Steam：先打开 Steam 并登录"); return 3; }
+        try
+        {
+            int code;
+            if (a[0] == "create") code = Create(a[1], a[2], a[3]);
+            else if (a[0] == "upload") code = Upload(a);
+            else if (a[0] == "text") code = Text(a);
+            else if (a[0] == "deps") code = Deps(ulong.Parse(a[1]), a[2]);
+            else if (a[0] == "visibility") code = Visibility(ulong.Parse(a[1]), a[2]);
+            else if (a[0] == "show") code = Show(a[1], a[2]);
+            else { Console.Error.WriteLine("未知命令 " + a[0]); code = 2; }
+            if (legal) Console.WriteLine("LEGAL 需要本人在 Steam 网页上接受创意工坊协议，条目才会对别人可见");
+            return code;
+        }
+        finally { SteamAPI.Shutdown(); }
+    }
+
+    static bool Wait<T>(SteamAPICall_t call, string what, UGCUpdateHandle_t? progress, out T result)
+    {
+        T got = default(T); bool done = false, failed = false;
+        using (CallResult<T> cr = CallResult<T>.Create(delegate(T r, bool io) { got = r; failed = io; done = true; }))
+        {
+            cr.Set(call);
+            DateTime end = DateTime.UtcNow.AddSeconds(TimeoutSeconds), next = DateTime.UtcNow.AddSeconds(10);
+            while (!done && DateTime.UtcNow < end)
+            {
+                SteamAPI.RunCallbacks(); Thread.Sleep(50);
+                if (progress.HasValue && DateTime.UtcNow > next)
+                {
+                    ulong p, t; EItemUpdateStatus s = SteamUGC.GetItemUpdateProgress(progress.Value, out p, out t);
+                    Console.WriteLine("  " + s.ToString().Replace("k_EItemUpdateStatus", "") + " " + p / 1048576 + "/" + t / 1048576 + " MB");
+                    next = DateTime.UtcNow.AddSeconds(10);
+                }
+            }
+        }
+        result = got;
+        if (!done) Console.Error.WriteLine(what + " 超时"); else if (failed) Console.Error.WriteLine(what + " 网络失败");
+        return done && !failed;
+    }
+
+    static bool Submit(UGCUpdateHandle_t h, string what, string note)
+    {
+        SubmitItemUpdateResult_t r;
+        if (!Wait(SteamUGC.SubmitItemUpdate(h, note), what, h, out r)) return false;
+        legal |= r.m_bUserNeedsToAcceptWorkshopLegalAgreement;
+        Console.WriteLine(what + " " + r.m_eResult);
+        return r.m_eResult == EResult.k_EResultOK;
+    }
+
+    static UGCUpdateHandle_t Start(ulong id) { return SteamUGC.StartItemUpdate(new AppId_t(AppId), new PublishedFileId_t(id)); }
+
+    // 建空条目。ID 一拿到就追加进记录文件，后面哪步失败都不会重复建。
+    static int Create(string key, string titleZh, string journal)
+    {
+        CreateItemResult_t r;
+        if (!Wait(SteamUGC.CreateItem(new AppId_t(AppId), EWorkshopFileType.k_EWorkshopFileTypeCommunity), "建条目 " + key, null, out r)) return 1;
+        if (r.m_eResult != EResult.k_EResultOK) { Console.Error.WriteLine("建条目 " + key + " 失败 " + r.m_eResult); return 1; }
+        legal |= r.m_bUserNeedsToAcceptWorkshopLegalAgreement;
+        ulong id = r.m_nPublishedFileId.m_PublishedFileId;
+        File.AppendAllText(journal, key + "\t" + id + "\n", new UTF8Encoding(false));
+        Console.WriteLine("ID " + key + " " + id);
+        UGCUpdateHandle_t h = Start(id);
+        bool ok = SteamUGC.SetItemVisibility(h, ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPrivate) && SteamUGC.SetItemTitle(h, titleZh);
+        return ok && Submit(h, "隐藏 " + key, "") ? 0 : 1;
+    }
+
+    // upload id 标题中 标题英 简介中 简介英 预览图 内容目录 标签 更新说明
+    static int Upload(string[] a)
+    {
+        ulong id = ulong.Parse(a[1]);
+        UGCUpdateHandle_t h = Start(id);
+        bool ok = SteamUGC.SetItemUpdateLanguage(h, "schinese") && SteamUGC.SetItemTitle(h, a[2])
+            && SteamUGC.SetItemDescription(h, File.ReadAllText(a[4], Encoding.UTF8))
+            && SteamUGC.SetItemPreview(h, a[6]) && SteamUGC.SetItemContent(h, a[7])
+            && SteamUGC.SetItemTags(h, new List<string>(a[8].Split(new[] { ", " }, StringSplitOptions.RemoveEmptyEntries)), false);
+        if (!ok) { Console.Error.WriteLine("参数没被 Steam 接受，未提交 " + id); return 1; }
+        return Submit(h, "上传 " + id, a[9]) && Words(id, "english", a[3], a[5]) ? 0 : 1;
+    }
+
+    // text id 标题中 标题英 简介中 简介英：只换名字和简介，不动内容
+    static int Text(string[] a)
+    {
+        ulong id = ulong.Parse(a[1]);
+        return Words(id, "schinese", a[2], a[4]) && Words(id, "english", a[3], a[5]) ? 0 : 1;
+    }
+
+    static bool Words(ulong id, string language, string title, string file)
+    {
+        UGCUpdateHandle_t h = Start(id);
+        return SteamUGC.SetItemUpdateLanguage(h, language) && SteamUGC.SetItemTitle(h, title)
+            && SteamUGC.SetItemDescription(h, File.ReadAllText(file, Encoding.UTF8)) && Submit(h, language + " " + id, "");
+    }
+
+    static int Deps(ulong parent, string children)
+    {
+        int bad = 0;
+        foreach (string c in children.Split(','))
+        {
+            AddUGCDependencyResult_t r;
+            bool ok = Wait(SteamUGC.AddDependency(new PublishedFileId_t(parent), new PublishedFileId_t(ulong.Parse(c))), "必需物品", null, out r) && r.m_eResult == EResult.k_EResultOK;
+            Console.WriteLine("必需物品 " + parent + " -> " + c + " " + (ok ? "OK" : r.m_eResult.ToString())); if (!ok) bad++;
+        }
+        return bad;
+    }
+
+    static int Visibility(ulong id, string to)
+    {
+        UGCUpdateHandle_t h = Start(id);
+        ERemoteStoragePublishedFileVisibility v = to == "public" ? ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPublic : ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPrivate;
+        return SteamUGC.SetItemVisibility(h, v) && Submit(h, to + " " + id, "") ? 0 : 1;
+    }
+
+    // 从 Steam 读回线上状态，只读
+    static int Show(string ids, string language)
+    {
+        string[] parts = ids.Split(','); PublishedFileId_t[] list = new PublishedFileId_t[parts.Length];
+        for (int i = 0; i < parts.Length; i++) list[i] = new PublishedFileId_t(ulong.Parse(parts[i]));
+        UGCQueryHandle_t q = SteamUGC.CreateQueryUGCDetailsRequest(list, (uint)list.Length);
+        SteamUGC.SetReturnChildren(q, true); SteamUGC.SetReturnLongDescription(q, true); SteamUGC.SetLanguage(q, language); SteamUGC.SetAllowCachedResponse(q, 0);
+        SteamUGCQueryCompleted_t done;
+        if (!Wait(SteamUGC.SendQueryUGCRequest(q), "查询", null, out done) || done.m_eResult != EResult.k_EResultOK) return 1;
+        for (uint i = 0; i < done.m_unNumResultsReturned; i++)
+        {
+            SteamUGCDetails_t d; SteamUGC.GetQueryUGCResult(q, i, out d);
+            PublishedFileId_t[] kids = new PublishedFileId_t[Math.Max(1, (int)d.m_unNumChildren)];
+            if (d.m_unNumChildren > 0) SteamUGC.GetQueryUGCChildren(q, i, kids, (uint)kids.Length);
+            List<string> k = new List<string>(); for (int j = 0; j < d.m_unNumChildren; j++) k.Add(kids[j].m_PublishedFileId.ToString());
+            Console.WriteLine("ITEM " + d.m_nPublishedFileId.m_PublishedFileId + "\t" + d.m_eResult + "\t" + d.m_eVisibility.ToString().Replace("k_ERemoteStoragePublishedFileVisibility", "")
+                + "\t" + d.m_rgchTitle + "\tdesc=" + Encoding.UTF8.GetByteCount(d.m_rgchDescription ?? "") + "\ttags=" + d.m_rgchTags + "\tdeps=" + string.Join(",", k.ToArray()) + "\tbytes=" + d.m_nFileSize + "\tpreview=" + d.m_nPreviewFileSize + "\tbanned=" + d.m_bBanned + "\towner=" + (d.m_ulSteamIDOwner == SteamUser.GetSteamID().m_SteamID ? "self" : "other") + "\tupdated=" + new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(d.m_rtimeUpdated).ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+        }
+        SteamUGC.ReleaseQueryUGCRequest(q);
+        return 0;
+    }
+}

@@ -66,6 +66,13 @@ def main():
     manifest=json.loads((ROOT/'tools/resource_release_manifest.json').read_text(encoding='utf8'))
     if manifest.get('targetBundlePolicy',{}).get('rejectUnlisted') is not True: errors.append('release target must reject unlisted bundles')
     if 'Assets/ui/production_icons' not in manifest['bundles']: errors.append('compressed icon bundle not released')
+    # Deploy-BestiaryBodies.ps1 先把这些没有扩展名的包复制进目标目录，随后 Deploy-ResourceBundles.ps1 按清单扫目标：
+    # 没登记的无扩展名文件一律当未登记的 AssetBundle 拒收，正式构建就以非零退出。所以它复制的每个无扩展名文件都要在清单里。
+    bodies=(ROOT/'tools/Deploy-BestiaryBodies.ps1').read_text(encoding='utf-8-sig')
+    loose=[(folder,name) for folder,names in re.findall(r"(?m)^\s*(\w+)\s*=\s*@\(([^)]*)\)",bodies) for name in re.findall(r"'([^']+)'",names) if '.' not in name]
+    if not loose: errors.append('Deploy-BestiaryBodies.ps1: no extensionless bundle parsed (the release-manifest check would be vacuous)')
+    for folder,name in loose:
+        if 'Assets/Bestiary/Bodies/'+folder+'/'+name not in manifest['bundles']: errors.append('bundle deployed by Deploy-BestiaryBodies.ps1 but not in the release manifest: '+folder+'/'+name)
     for path in ['DebugAndTools/F3GameplayValidationRunner.cs','DebugAndTools/F3GameplayValidationSkyIsland.cs']:
         if 'yield return SampleResourcePerformance("RESOURCE_' not in source(path): errors.append('F3 sampling not wired: '+path)
     print('ResourceProductionGuard: '+('FAIL\n'+'\n'.join(errors) if errors else 'PASS'))

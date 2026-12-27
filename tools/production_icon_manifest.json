@@ -91,6 +91,22 @@
       "maxSize": 1024
     },
     {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_stormenvoy_anchor.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_stormenvoy_derail.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_stormenvoy_longsail.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_stormlord.png",
+      "maxSize": 1024
+    },
+    {
       "path": "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_crewbrace.png",
       "maxSize": 1024
     },
@@ -1367,7 +1383,23 @@
       "maxSize": 1024
     },
     {
+      "path": "Assets/preview/lastshift-preview.png",
+      "maxSize": 1024
+    },
+    {
       "path": "Assets/preview/maze-preview.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/preview/moonwatch-preview.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/preview/skyisland-preview.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/preview/tidegate-preview.png",
       "maxSize": 1024
     },
     {
@@ -2385,6 +2417,58 @@
     {
       "path": "Assets/Items/zhurong_blueprint.png",
       "maxSize": 256
+    },
+    {
+      "path": "Assets/Items/deagle_spin_module.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/zheyue.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/dragon_spine.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_anchor_chain_cannon.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_spike_repeater.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_sailblade.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_envoy_token_tide.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_envoy_token_iron.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_envoy_token_cloud.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_moonwatcher.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_moonsquall_helm.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_moonsquall_armor.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_bell.png",
+      "maxSize": 512
     },
     {
       "path": "Assets/Items/bestiary_item_grass_down.png",

@@ -73,22 +73,25 @@ public static class Team { public static bool IsEnemy(Teams a,Teams b) { return 
 public struct DamageInfo
 {
     public CharacterMainControl fromCharacter;public float damageValue,crit;public int fromWeaponItemID;public DamageTypes damageType;public Vector3 damagePoint,damageNormal;
+    public Duckov.Buffs.Buff buff;public float buffChance;
     public DamageInfo(CharacterMainControl actor) { this=default(DamageInfo);fromCharacter=actor; }
     public void AddElementFactor(ElementTypes type,float value) { }
 }
 public sealed class Health
 {
     public bool IsDead;internal CharacterMainControl Character;internal int Hits;internal float Damage;
-    public void Hurt(DamageInfo damage) { Hits++;Damage+=damage.damageValue; }
+    // 原生联机模组：房主直调队友代理的 Health.Hurt 整个被吞；只有受击体那条路会转给他本人。
+    public bool Hurt(DamageInfo damage) { return !BossRush.CoopCombat.IsTeammate(Character) && Receive(damage); }
+    internal bool Receive(DamageInfo damage) { Hits++;Damage+=damage.damageValue;if(damage.buff!=null && damage.buffChance>=1f)Character.Buffs++;return true; }
     public CharacterMainControl TryGetCharacter() { return Character; }
 }
-public sealed class DamageReceiver { public Health health;public Teams Team { get { return health.Character.Team; } } public Transform transform { get { return health.Character.transform; } }public int GetInstanceID() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }public void Hurt(DamageInfo damage) { health.Hurt(damage); } }
+public sealed class DamageReceiver { public Health health;public Teams Team { get { return health.Character.Team; } } public Transform transform { get { return health.Character.transform; } }public int GetInstanceID() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }public bool Hurt(DamageInfo damage) { return BossRush.CoopCombat.IsTeammate(health.Character)?health.Receive(damage):health.Hurt(damage); } }
 public sealed class CharacterMainControl:Component
 {
     public DamageReceiver mainDamageReceiver { get { return gameObject.Receiver; } }
     public static CharacterMainControl Main; public readonly Health Health;public bool IsMainCharacter;public Teams Team=Teams.player;internal int Buffs;
     public CharacterMainControl() { gameObject=new GameObject { Character=this };Health=new Health { Character=this };gameObject.Receiver=new DamageReceiver { health=Health };gameObject.Colliders.Add(new Collider { gameObject=gameObject }); }
-    public void AddBuff(Duckov.Buffs.Buff buff,CharacterMainControl source,int sourceId) { Buffs++; }
+    public void AddBuff(Duckov.Buffs.Buff buff,CharacterMainControl source,int sourceId) { if(!BossRush.CoopCombat.IsTeammate(this))Buffs++; }
     internal int Pushes;internal Vector3 LastPush;public void SetForceMoveVelocity(Vector3 velocity) { Pushes++;LastPush=velocity; }
     internal void Parent(Transform parent) { transform.parent=parent;parent.Children.Add(transform); }
 }
@@ -144,6 +147,8 @@ namespace BossRush
         private readonly Dictionary<CharacterMainControl,float> collisionTimes=new Dictionary<CharacterMainControl,float>();
         internal static CharacterMainControl ArenaTarget;private CharacterMainControl ResolveArenaOpponent(bool allowMain) { return ArenaTarget; }
         private bool IsPlayerOutOfLeashRange() { return false; }private void PlayCollisionSound() { }
+        // 2.9.0 的招牌冲刺标记：联机时招牌打法停用，恒为假。
+        private bool signatureDashing=false;
         internal DragonDescendantAbilityController() { gameObject=bossCharacter.gameObject;bossHealth=bossCharacter.Health; }
         internal CharacterMainControl TargetForTest() { RefreshPlayerReference();return playerCharacter; }
         internal CharacterMainControl BossForTest { get { return bossCharacter; } }
@@ -172,6 +177,8 @@ namespace BossRush
         internal readonly List<CharacterMainControl> ContactHits=new List<CharacterMainControl>();private void ApplyCollisionDamage(CharacterMainControl target) { ContactHits.Add(target); }
         private readonly string coopContactId=Guid.NewGuid().ToString("N");private long coopContactSequence;
         private void OnPlayerDeath() { }private void PlayHurtSound() { }
+        // 2.9.0 起光矛经 ApplyLanceDamage 结算；联机时没有招牌打法（FightingPlayer 为假），就是原伤害直进 ApplyDamageToPlayer。
+        private void ApplyLanceDamage(CharacterMainControl target) { ApplyDamageToPlayer(DragonKingConfig.EtherealLanceDamage,target); }
         internal void Knock(CharacterMainControl target) { ApplyKnockback(target); }
         public void ApplySunBeamDamage() { ApplyDamageToPlayer(DragonKingConfig.SunDanceDamagePerTick,CombatContactTarget); }
         private static readonly Color BoltHitColor=new Color(),LanceHitColor=new Color();
@@ -219,7 +226,7 @@ namespace BossRush {
     private readonly SandController _controller=new SandController();private readonly UnityEngine.MonoBehaviour _marker=new UnityEngine.MonoBehaviour();private object _fxRoot;
     internal bool Hit(CharacterMainControl player,Vector3 push) { return Strike(player,4,push,1); }
  }
- internal sealed class SandController { internal void HurtPlayer(CharacterMainControl p,float damage,Vector3 to) { p.Health.Hurt(new DamageInfo { damageValue=damage }); } }
+ internal sealed class SandController { internal void HurtPlayer(CharacterMainControl p,float damage,Vector3 to) { p.mainDamageReceiver.Hurt(new DamageInfo { damageValue=damage }); } }
  internal static class AstralStaffFx { internal static void WithRoot(object root,Action action) { action(); }internal static void PlayContact(Vector3 at,Vector3 dir,int tier) { } }
  internal static class SandstormChampionAssetManager { internal static void ShakeNear(Vector3 at,float force,float range) { } }
 }

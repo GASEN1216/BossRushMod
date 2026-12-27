@@ -39,6 +39,7 @@ namespace BossRush
         internal string SenderId;internal object Payload; internal bool IsFromHost;
         internal T Read<T>() { return BossRushCoopJson.FromJson<T>(BossRushCoopJson.ToJson(Payload)); }
     }
+    internal static class BossRushCoopMapPaymentCompatibility { internal static bool HoldsMapVote() { return false; } }
     internal static partial class BossRushCoop
     {
         internal static bool IsHost,SessionReady=true;

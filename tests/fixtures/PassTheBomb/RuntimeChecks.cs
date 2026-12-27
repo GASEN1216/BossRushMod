@@ -30,7 +30,7 @@ internal static class RuntimeChecks
     private static void Fresh(bool equipped = true)
     {
         PassTheBombRuntime.Unsubscribe();
-        Check(Health.HurtSubscribers == 0 && Health.DeathSubscribers == 0
+        Check(Health.HurtSubscribers == 0 && Health.DeathSubscribers == 0 && CoopCombat.Subscribers == 0
             && CharacterMainControl.HoldSubscribers == 0 && CharacterMainControl.SlotSubscribers == 0
             && SceneLoader.Subscribers == 0 && SceneLoader.FinishSubscribers == 0
             && LevelManager.BeginSubscribers == 0 && LevelManager.EndSubscribers == 0, "all subscriptions released");
@@ -139,6 +139,31 @@ internal static class RuntimeChecks
             && enemyB.Health.Hits[0].fromWeaponItemID == 0, "blast is attributed to an equipment effect, never a direct weapon hit");
         Check(!PassTheBombRuntime.HasPendingBomb && EmptyMagazineMineFx.Explosions == 1, "effect callbacks cannot arm another bomb while detonating");
         Check(driver == null && fx == null && canvas == null && Count<Canvas>() == 0, "completion destroys full Unity object graph");
+    }
+
+    /// <summary>联机客机：打中敌人与挨打都只从回执来；原生转来的那一声 OnHurt 不带攻击者。</summary>
+    private static void ClientReceiptRelay()
+    {
+        Fresh();
+        Check(CoopCombat.Subscribers == 2, "equipped totem listens to both receipts once");
+        var hit = new DamageInfo(player) { damageValue = 1f, finalDamage = 1f };
+        CoopCombat.RaiseHit(enemyA.Health, hit);
+        Check(PassTheBombRuntime.CarrierId == enemyA.Health.GetInstanceID(), "host receipt arms the enemy hit by the client");
+        Time.time = 11f;
+        player.Health.DirectHit(null, 1f);
+        Check(PassTheBombRuntime.CarrierId == enemyA.Health.GetInstanceID(), "forwarded damage without an attacker does not relay");
+        CoopCombat.RaiseStruck(player.Health, new DamageInfo(enemyB) { damageValue = 1f, finalDamage = 1f });
+        Check(PassTheBombRuntime.CarrierId == enemyA.Health.GetInstanceID(), "another enemy's strike does not relay");
+        CoopCombat.RaiseStruck(player.Health, new DamageInfo(enemyA) { damageValue = 1f, finalDamage = 1f });
+        Check(PassTheBombRuntime.CarrierId == player.Health.GetInstanceID(), "the carrier's strike hands the bomb to the client");
+        CoopCombat.RaiseHit(enemyB.Health, hit);
+        Check(PassTheBombRuntime.CarrierId == enemyB.Health.GetInstanceID(), "the client passes the bomb on through a receipt");
+        UnityEngine.Object.Destroy(enemyB.gameObject);
+        Tick(15f);
+        Check(!PassTheBombRuntime.HasPendingBomb && EmptyMagazineMineFx.Explosions == 1 && ModBehaviour.Logs.Count == 0,
+            "a carrier replica removed by the native mod still leaves a timed blast");
+        NewWeaponEquipState.Equipped = false; player.EquipmentChanged();
+        Check(CoopCombat.Subscribers == 0, "unequip releases both receipt listeners");
     }
 
     private static void PauseAndVisibility()
@@ -300,6 +325,7 @@ internal static class RuntimeChecks
     internal static void Run()
     {
         RealDamageRelay();
+        ClientReceiptRelay();
         PauseAndVisibility();
         CarrierDeathLeavesGroundBomb();
         CancellationAndLifetime();

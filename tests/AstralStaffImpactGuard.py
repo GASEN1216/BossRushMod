@@ -72,7 +72,9 @@ def main():
                    "else if (health == null || health.CurrentHealth >= healthBefore) return false;",
                    "if (playContact) AstralStaffFx.PlayContact(point, flat, tier);")
     ordered(hurt, "伤害回执与实际掉血先于接触反馈", "bool accepted = receiver.Hurt(info);",
-            "if (!accepted) return false;", "if (receiver.useSimpleHealth)",
+            "if (!accepted) return false;",
+            # 联机客机看不到掉血（血归房主），收下就算砸中；单机与房主仍必须真掉血
+            "if (!BossRushCoop.IsClient)", "if (receiver.useSimpleHealth)",
             "else if (health == null || health.CurrentHealth >= healthBefore) return false;",
             "if (playContact) AstralStaffFx.PlayContact(point, flat, tier);", "return true;")
 

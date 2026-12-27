@@ -39,6 +39,7 @@ namespace BossRush
                 StopCoroutine(currentAttackCoroutine);
                 currentAttackCoroutine = null;
             }
+            EndSignature();
 
             LogSkillState("PhaseTransition", "before PauseAI", null);
             PauseAI();
@@ -63,6 +64,14 @@ namespace BossRush
                     pendingTransitionTargetPhase == PhantomWitchPhase.Phase3
                         ? L10n.T(PhantomWitchConfig.Phase3MessageCN, PhantomWitchConfig.Phase3MessageEN)
                         : L10n.T(PhantomWitchConfig.Phase2MessageCN, PhantomWitchConfig.Phase2MessageEN));
+            }
+            if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+            {
+                BossSignatureTell.Say(
+                    bossCharacter,
+                    pendingTransitionTargetPhase == PhantomWitchPhase.Phase3
+                        ? L10n.T("影子还没散呢！", "The shadow isn't gone yet!")
+                        : L10n.T("风凉了……轮到我了。", "Cold wind... my turn."));
             }
 
             yield return new WaitForSeconds(1.6f);
@@ -115,21 +124,22 @@ namespace BossRush
                 : bossCharacter.transform.position + bossCharacter.transform.forward * 2f;
             groundPoint = SampleNavMeshOrFallback(groundPoint, bossCharacter.transform.position);
 
-            float scaledRadius = PhantomWitchConfig.BossCurseRealmRadius * radiusScale;
+            float scaledRadius = PhantomWitchConfig.BossCurseRealmRadius * radiusScale * Reach(target);
+            float warning = PhantomWitchConfig.CurseRealmWarningDuration * Haste(target);
             float warningStartedAt = Time.time;
             PlaySkillWindupCue();
             GameObject warningCircle = CreateCurseRealmWarningCircle(
                 groundPoint,
                 scaledRadius,
-                PhantomWitchConfig.CurseRealmWarningDuration);
+                warning);
             if (warningCircle != null)
             {
                 TrackEffect(warningCircle);
             }
             realmWarningCount++;
-            EmitTelemetry("realm_warning_spawn", "origin=" + groundPoint + ",warningMs=" + (PhantomWitchConfig.CurseRealmWarningDuration * 1000f).ToString("0"));
+            EmitTelemetry("realm_warning_spawn", "origin=" + groundPoint + ",warningMs=" + (warning * 1000f).ToString("0"));
 
-            yield return new WaitForSeconds(PhantomWitchConfig.CurseRealmWarningDuration);
+            yield return new WaitForSeconds(warning);
 
             if (!CanContinueAttacking())
             {

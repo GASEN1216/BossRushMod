@@ -23,7 +23,7 @@ namespace UnityEngine
     public static class Time { public static float realtimeSinceStartup; }
     public static class Debug { public static void LogWarning(object message) { } }
 }
-namespace HarmonyLib { public class HarmonyPatch : Attribute { public HarmonyPatch(Type type, string method) { } } public class HarmonyPrefix : Attribute { } }
+namespace HarmonyLib { public class HarmonyPatch : Attribute { public HarmonyPatch(Type type, string method) { } } public class HarmonyPrefix : Attribute { } public class HarmonyPostfix : Attribute { } }
 namespace Saves
 {
     public static class SavesSystem
@@ -32,7 +32,13 @@ namespace Saves
         public static Dictionary<string, object> Global = new Dictionary<string, object>();
         public static HashSet<string> BadReads = new HashSet<string>();
         public static T LoadGlobal<T>(string key, T fallback = default(T)) { if (BadReads.Contains(key)) throw new Exception("read failed"); object value; return Global.TryGetValue(key, out value) ? (T)value : fallback; }
-        public static void SaveGlobal<T>(string key, T value) { Writes++; Global[key] = value; }
+        public static int FailWrite;
+        public static void SaveGlobal<T>(string key, T value)
+        {
+            Writes++;
+            if (Writes == FailWrite) throw new Exception("injected write failure: " + key);
+            Global[key] = value;
+        }
     }
 }
 namespace ItemStatsSystem
@@ -82,13 +88,14 @@ public class CharacterMainControl : UnityEngine.Object { public static Character
 public static class ItemUtilities
 {
     public static bool FailBefore, FailAfter;
+    public static string FailedPayload;
     public static int Buffered;
     public static void SendToPlayerStorage(Item item, bool buffer) { Buffered++; item.DestroyTree(); }
     // 2026-09-23：玩家自己塞进扫箱的物品先试背包（TryReturnResultItemsToPlayer 的留箱分支）；替身与 SendToPlayer 同一套失败开关。
     public static bool SendToPlayerCharacter(Item item, bool dontMerge) { if (FailBefore) return false; item.InInventory = CharacterMainControl.Main.Inventory; item.InInventory.Content.Add(item); return true; }
     public static void SendToPlayer(Item item, bool dontMerge, bool storage)
     {
-        if (FailBefore) throw new Exception("delivery refused");
+        if (FailBefore || item.Payload == FailedPayload) throw new Exception("delivery refused");
         item.InInventory = CharacterMainControl.Main.Inventory;
         item.InInventory.Content.Add(item);
         if (FailAfter) throw new Exception("notification failed after delivery");
@@ -96,6 +103,16 @@ public static class ItemUtilities
 }
 namespace BossRush
 {
+    // 该夹具只驱动寄存。另一种商店的补丁分流由 NPCShopPayment 链接实际实现。
+    internal static class NPCShopSystem
+    {
+        internal sealed class RequisitionPurchase
+        {
+            internal Cysharp.Threading.Tasks.UniTask<bool> Finish(Cysharp.Threading.Tasks.UniTask<bool> purchase) { throw new Exception(); }
+        }
+        internal static bool OwnsRequisitionShop(Duckov.Economy.StockShop shop) { return false; }
+        internal static RequisitionPurchase BeginRequisitionPurchase(Duckov.Economy.StockShop shop, int id, int amount) { throw new Exception(); }
+    }
     public class ModBehaviour
     {
         public static ModBehaviour Instance = new ModBehaviour();
@@ -184,7 +201,8 @@ class Program
     static void Check(bool ok, string name) { checks++; if (!ok) throw new Exception(name); }
     static void Seed(bool points = false)
     {
-        Saves.SavesSystem.BadReads.Clear(); Saves.SavesSystem.Global.Clear(); Saves.SavesSystem.Writes = 0;
+        Saves.SavesSystem.BadReads.Clear(); Saves.SavesSystem.Global.Clear(); Saves.SavesSystem.Writes = Saves.SavesSystem.FailWrite = 0;
+        ItemUtilities.FailedPayload = null;
         Saves.SavesSystem.Global["BossRush_Deposit_Items"] = new List<ItemTreeData> { new ItemTreeData { RootTypeID = 1, Payload = "gun+attachment" }, new ItemTreeData { RootTypeID = 1, Payload = "container+contents" } };
         Saves.SavesSystem.Global["BossRush_Deposit_Times"] = new List<long> { DateTime.UtcNow.Ticks, DateTime.UtcNow.Ticks };
         Saves.SavesSystem.Global["BossRush_Deposit_Values"] = new List<int> { 1000, 1000 };
@@ -192,8 +210,80 @@ class Program
         Duckov.Economy.EconomyManager.Money = ModBehaviour.Purification = 1000; ItemUtilities.FailBefore = ItemUtilities.FailAfter = false; StorageDepositService.Setup(points);
         PlayerStorageBuffer.Instance = new PlayerStorageBuffer(); PlayerStorageBuffer.Buffer.Clear(); PlayerStorageBuffer.Saves = 0; Duckov.UI.NotificationText.Pushed.Clear();
     }
+    static void CheckWithdrawal()
+    {
+        foreach (int fail in new[] { 1, 7, 8, 10, 14 })
+        {
+            Seed();
+            Saves.SavesSystem.FailWrite = fail;
+            var task = StorageDepositService.RetrieveSingleAsync(1, 1).task;
+            var clone = new Item(1, "gun+attachment");
+            ItemTreeData.Pending[0].SetResult(clone);
+            Check(!task.GetAwaiter().GetResult() && clone == null && !DepositDataManager.CanWrite
+                && CharacterMainControl.Main.Inventory.Content.Count == 0 && Duckov.Economy.EconomyManager.Money == 1000
+                && DepositDataManager.GetItemCount() == 2, "withdrawal write failure must leave no free copy: " + fail);
+            DepositDataManager.ForceReload();
+            Check(DepositDataManager.CanWrite && DepositDataManager.GetAllItems()[0].itemData.Payload == "gun+attachment",
+                "reopening restores the original full item after failed write: " + fail);
+            StorageDepositService.Setup();
+            var retry = StorageDepositService.RetrieveSingleAsync(1, 1).task;
+            ItemTreeData.Pending[1].SetResult(new Item(1, "gun+attachment"));
+            Check(retry.GetAwaiter().GetResult() && CharacterMainControl.Main.Inventory.Content.Count == 1
+                && Duckov.Economy.EconomyManager.Money == 990, "only the retry charged and delivered");
+            Saves.SavesSystem.BadReads.Add("BossRush_Deposit_Items");
+            DepositDataManager.ForceReload();
+            Check(DepositDataManager.GetItemCount() == 1 && DepositDataManager.GetAllItems()[0].itemData.Payload == "container+contents",
+                "backup recovery cannot revive a delivered item");
+        }
+
+        Seed(true);
+        Saves.SavesSystem.FailWrite = 8;
+        var failedBulk = StorageDepositService.BulkForTest();
+        ItemTreeData.Pending[0].SetResult(new Item(1,"container+contents"));
+        ItemTreeData.Pending[1].SetResult(new Item(1,"gun+attachment"));
+        failedBulk.GetAwaiter().GetResult();
+        Check(CharacterMainControl.Main.Inventory.Content.Count == 0 && DepositDataManager.GetItemCount() == 2
+            && ModBehaviour.Purification == 1000, "failed bulk commit delivers nothing and refunds requisitions");
+        DepositDataManager.ForceReload();
+
+        foreach (int fail in new[] { 0, 22 })
+        {
+            Seed();
+            ItemUtilities.FailedPayload = "gun+attachment";
+            Saves.SavesSystem.FailWrite = fail;
+            var partial = StorageDepositService.BulkForTest();
+            ItemTreeData.Pending[0].SetResult(new Item(1, "container+contents"));
+            ItemTreeData.Pending[1].SetResult(new Item(1, "gun+attachment"));
+            partial.GetAwaiter().GetResult();
+            Check(DepositDataManager.CanWrite == (fail == 0), "failed compensation blocks writes");
+            DepositDataManager.ForceReload();
+            Check(CharacterMainControl.Main.Inventory.Content.Count == 1 && Duckov.Economy.EconomyManager.Money == 990
+                && DepositDataManager.GetItemCount() == 1 && DepositDataManager.GetAllItems()[0].itemData.Payload == "gun+attachment",
+                "partial delivery restores only the unpaid tree, even on a compensation retry");
+        }
+
+        int first = 0;
+        foreach (int count in new[] { 2, 20 })
+        {
+            Seed();
+            for (int i = 2; i < count; ++i)
+                Check(DepositDataManager.TryAddItem(new Item(1, "extra" + i)), "seed extra tree");
+            Saves.SavesSystem.Writes = 0;
+            var task = StorageDepositService.BulkForTest();
+            for (int i = 0; i < count; i++) ItemTreeData.Pending[i].SetResult(new Item(1, "tree" + i));
+            task.GetAwaiter().GetResult();
+            int writes = Saves.SavesSystem.Writes;
+            Console.WriteLine("withdrawal batch count=" + count + " writes=" + writes);
+            if (first == 0) first = writes;
+            Check(writes > 0 && writes == first && writes <= 21 && DepositDataManager.GetItemCount() == 0
+                && CharacterMainControl.Main.Inventory.Content.Count == count && Duckov.Economy.EconomyManager.Money == 1000 - count * 10,
+                "global writes for successful batch must be bounded independently of count");
+        }
+    }
+
     static void Main()
     {
+        CheckWithdrawal();
         Seed(); Saves.SavesSystem.BadReads.Add("BossRush_Deposit_Items"); Saves.SavesSystem.BadReads.Add("BossRush_Deposit_Backup_Items"); DepositDataManager.ForceReload();
         DepositDataManager.AddItem(new Item(2, "new")); DepositDataManager.ClearAll(); DepositDataManager.Save(); Check(!DepositDataManager.CanWrite && Saves.SavesSystem.Writes == 0, "failed reads block all global writes");
         Seed(); Saves.SavesSystem.Global.Remove("BossRush_Deposit_Times"); DepositDataManager.ForceReload(); Check(!DepositDataManager.CanWrite, "partial old lists are not truncated into a writable snapshot");

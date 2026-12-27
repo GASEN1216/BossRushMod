@@ -151,6 +151,8 @@ namespace BossRush
         internal static bool IsLegacyModeEntryAllowed() { return true; }
         internal static string ResolveLegacyBlockedMessageKey() { return "blocked"; }
     }
+    // 合集版挑战模式包恒生效；拆分版门控（BossRushEntryPackGate）的执行回归在 ModeDEntryOwnership 的 InventoryEntry 工程。
+    internal static class BossRushEntryPackGate { internal static bool ChallengeOff(string context) { return false; } }
     internal static class L10n
     {
         internal static string T(string value) { return value; }
@@ -191,6 +193,9 @@ namespace BossRush
         private object _deferredBootstrapActions;
         private static bool IsCustomTeleportOfficialReady() { return false; }
         public override string ModuleName { get { return "Integration"; } }
+        // 切图放手界面美术缓存的订阅在 SceneLifecycle 分部里，和入场流程无关；这里只接住 OnAwake / OnDestroy 的调用。
+        private void SubscribeUiArtRelease() { }
+        private void UnsubscribeUiArtRelease() { }
         private void StopRuntimeStateMonitor() { }
         private void CleanupDeferredIntegrationBootstrap() { }
         private void CleanupRuntimeEvents() { }
@@ -325,6 +330,7 @@ namespace BossRush {
  private bool RetryCoopModeDEntry() { return false; }
  private bool TryCommitCoopModeDStarter() { return false; }
  private void RefreshCoopModeDParticipants() { }
+ internal static bool HasLivingCoopParticipant(ModBehaviour expectedOwner) { return BossRushCoop.AnyPlayerAlive; }
  private void InitializeCoopModeD() { } private void TickCoopModeD(float delta) { }
  }
  internal static partial class BossRushCoop { internal static bool HasBoundScene=true; internal static string SceneToken="native-1"; }

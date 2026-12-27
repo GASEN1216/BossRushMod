@@ -1,15 +1,11 @@
 using System;
 namespace BossRush
 {
-    static class ModeHItemBetStake { internal static bool HasSelection; internal static int Releases; internal static void ReleaseLocked(){Releases++;} }
+    static class ModeHItemBetStake { internal static bool CanSnapshotPlayer() { return true; } internal static int Releases; internal static void ReleaseLocked(){Releases++;} }
     partial class ModeHRuntimeModule
     {
-        private bool _groupLockedBetOnRed,_groupBetOnRed,_showItemBetPicker;
+        private bool _groupLockedBetOnRed,_groupBetOnRed;
         private float _coopPrepareTimer;
-        private int ResolveGroupOdds(bool red) { return 2; }
-        private int LockedGroupBetSide() { return _groupLockedBetOnRed ? 2 : 1; }
-        private ModeHCashBetRecord CarriedGroupBet() { return ModeHCashBetService.ReservedFor(_runState.RunId,GroupMatchIndex); }
-        private void ReserveItemBet(int odds) { throw new Exception("No item selection in this cash boundary case"); }
         private void ForfeitStartedCashBet(ModeHCashBetRecord value,string reason) { value.status=2; }
         private void RefundCashBet(string reason) { ModeHCashBetService.Current=null; }
         internal void CachedProjection(string run)
@@ -29,7 +25,7 @@ namespace BossRush
         {
             BossRushCoop.IsConnected=true;BossRushCoop.IsClient=true;BossRushCoop.IsHost=false;
             BossRushCoop.RunId="cached-h-room";BossRushCoop.HasBoundScene=true;BossRushCoop.SceneToken="core-31";
-            ModeHCashBetService.Current=null;ModeHCashBetService.StandingAmount=25;ModeHCashBetService.Reserves=0;
+            ModeHCashBetService.Current=new ModeHCashBetRecord();ModeHCashBetService.SelectCustomStandingChips("cached-h-season",25,2,500);ModeHCashBetService.Reserves=0;
             var cached=new ModeHRuntimeModule();cached.CachedProjection("cached-h-season");
             BossRushCoop.HasBoundScene=false;cached.Tick();
             check(!cached.HasPreparedCached&&ModeHCashBetService.Reserves==0,"H actual Tick cannot prepare or reserve from cached requested roster while Core is unbound");
@@ -39,12 +35,12 @@ namespace BossRush
             BossRushCoop.HasBoundScene=true;BossRushCoop.SceneToken="core-32";cached.Tick();cached.PrepareCached();
             check(!cached.HasPreparedCached&&ModeHCashBetService.Reserves==0,"H stale projection cannot prepare after token changed even if generation has not advanced");
             cached.CachedProjection("cached-h-season");cached.Tick();
-            check(cached.HasPreparedCached&&ModeHCashBetService.Reserves==1&&ModeHCashBetService.Current.amount==25,"H current snapshot retains real production ledger preparation and full requested cash reservation");
+            check(cached.HasPreparedCached&&ModeHCashBetService.Reserves==1&&ModeHCashBetService.Current.amount==25,"H current snapshot retains real production ledger preparation and full requested chip reservation");
             cached.ConfirmCachedFunding();int confirmedRequests=cached.WorldRequests;for(int i=0;i<100;i++)cached.PrepareCached();
             check(cached.WorldRequests==confirmedRequests&&ModeHCashBetService.Reserves==1,"H host-funded snapshot stops stable periodic reports without another charge");
             BossRushCoop.HasBoundScene=false;cached.Tick();cached.PrepareCached();
             check(cached.HasPreparedCached&&ModeHCashBetService.Reserves==1&&ModeHCashBetService.Current.status==ModeHCashBetService.StatusReserved,"H scene gap retains paid ledger and original reservation without recharging or resolving it");
-            ModeHCashBetService.StandingAmount=0;
+            ModeHCashBetService.StandingTier=0;
         }
     }
 }

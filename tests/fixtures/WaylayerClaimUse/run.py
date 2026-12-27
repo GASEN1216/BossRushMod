@@ -13,7 +13,7 @@ def main():
  while depth:depth+=(raw[pos]=='{')-(raw[pos]=='}');pos+=1
  journal=ROOT/'SkyIsland/CoopWaylayerJournal.cs';lock_key=re.search(r'internal const string ClaimLockKey = [^;]+;',journal.read_text(encoding='utf-8-sig')).group(0)
  gate=fresh/'ClaimsGate.cs';gate.write_text('using ItemStatsSystem;namespace BossRush{internal static class CoopWaylayerJournal{'+lock_key+'}internal static partial class CoopWaylayerClaims{'+raw[start:pos]+'}}',encoding='utf-8')
- target=fresh/'WaylayerClaimUse.exe';files=[production,ROOT/'Config/ConfigItemIds.cs',ROOT/'Integration/SkyIsland/SkyIslandFieldcraftUsage.cs',HERE/'Stubs.cs',HERE/'Native.cs',HERE/'Program.cs',gate]
+ target=fresh/'WaylayerClaimUse.exe';files=[production,ROOT/'Common/Packs/BossRushPackAttributes.cs',ROOT/'Config/ConfigItemIds.cs',ROOT/'Integration/SkyIsland/SkyIslandFieldcraftUsage.cs',HERE/'Stubs.cs',HERE/'Native.cs',HERE/'Program.cs',gate]
  args=['/nologo','/nostdlib+','/target:exe','/langversion:7.3','/out:"'+str(target)+'"',*['/r:"'+str(x)+'"' for x in [harmony,*[framework/n for n in ('mscorlib.dll','System.dll','System.Core.dll')]]],*['"'+str(x)+'"' for x in files]]
  rsp=fresh/'compile.rsp';rsp.write_text('\n'.join(args),encoding='utf-8-sig')
  sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest();inputs={str(x):sha(x) for x in [*files,claims,journal,ROOT/'Integration/SkyIsland/SkyIslandItems.cs',HERE/'run.py',compiler,harmony,managed/'ItemStatsSystem.dll',managed/'TeamSoda.Duckov.Core.dll']}

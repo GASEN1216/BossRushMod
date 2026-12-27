@@ -89,7 +89,7 @@ end
 ## 缓存与卸载
 - `loadedBundles`（两个工厂各一份）：按传入名去重，计数 > 0 才记。
 - `EquipmentFactory.ownedBundles` / `ItemFactory.loadedAssetBundles`：工厂持有的包，`ResetStaticCaches` / `Shutdown` 时卸载（都是 `Unload(false)`，保留已发布的资源）。
-- `DragonKingAssetManager`：`assetBundleRefCount` 只是计数，`ClearCache()`（Boss 销毁时）只减一、不卸包，包留给下一只龙皇复用；换场景由 `ForceCleanup()` 卸包、清对象池与动态材质。手持武器预载走 `PrepareForHeldWeapon`。
+- `DragonKingAssetManager`：`assetBundleRefCount` 只是计数，`ClearCache()`（Boss 销毁时）只减一、不卸包，包留给下一只龙皇复用；换场景由 `ForceCleanup()` 卸包、清对象池与动态材质。手持武器预载走 `PrepareForHeldWeapon`；龙皇套装穿齐后也走它，传 `warmPools: false` 只载包和预制体，龙皇之后出场时由 `LoadAssetBundleSync` 补齐对象池。
 - `EntityModelFactory`：`_prefabCache` 预缓存 `.prefab`，`Shutdown` 时 `Unload(true)` 全部已加载的实体包。
 
 ## NPC 与实体模型的 Bundle 加载

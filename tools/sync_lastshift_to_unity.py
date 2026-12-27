@@ -88,12 +88,7 @@ def plan():
         (SRC / 'navigation.json', 'Data/navigation.json'),
         (SRC / 'minimap' / 'lastshift_minimap.png', 'Minimap/lastshift_minimap.png'),
         (SRC / 'minimap' / 'lastshift_minimap.json', 'Minimap/lastshift_minimap.json'),
-        # 仓库区剪票处（tools/build_lastshift_entry.py）：单独打 lastshift_entry 小包，不随出击场景包重打
-        (SRC / 'entry' / 'LastShiftEntry.fbx', 'Entry/LastShiftEntry.fbx'),
-        (SRC / 'entry' / 'materials.json', 'Entry/materials.json'),
     ]
-    for f in sorted((SRC / 'entry' / 'textures').glob('*.png')):
-        items.append((f, 'Entry/Textures/' + f.name))
     return items
 
 

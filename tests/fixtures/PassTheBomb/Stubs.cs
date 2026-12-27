@@ -309,6 +309,15 @@ namespace BossRush
         internal static readonly List<string> Logs = new List<string>();
         internal static void DevLog(string value) { Logs.Add(value); }
     }
+    /// <summary>联机客机的命中 / 挨打回执：形状同生产 CoopCombat，单机与房主不会响。</summary>
+    internal static class CoopCombat
+    {
+        internal static event Action<Health, DamageInfo> Hit;
+        internal static event Action<Health, DamageInfo> Struck;
+        internal static int Subscribers { get { return CharacterMainControl.Count(Hit) + CharacterMainControl.Count(Struck); } }
+        internal static void RaiseHit(Health health, DamageInfo info) { if (Hit != null) Hit(health, info); }
+        internal static void RaiseStruck(Health health, DamageInfo info) { if (Struck != null) Struck(health, info); }
+    }
     internal static class BossRushUI
     {
         internal static bool Paused, Hidden;

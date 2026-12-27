@@ -39,7 +39,7 @@ def main():
     extracted += "}\ninternal sealed partial class TidegateDevices {\n"
     devices = ROOT / "Tidegate/TidegateDevices.cs"
     device_source = devices.read_text(encoding="utf-8-sig")
-    for signature in ("internal bool WheelReserved", "internal int OpenValves", "private void TurnValve(int index, bool wheelReserved = false)", "private bool DevBypassHandwheel()", "private static string ValveName(int index)"):
+    for signature in ("internal bool WheelReserved", "internal int OpenValves", "private void TurnValve(int index, bool wheelReserved = false)", "private bool DevBypassHandwheel()", "internal static string ValveName(int index)"):
         extracted += member(device_source, signature) + "\n"
     extracted += "}\n"
     quest = ROOT / "Integration/NewWeapons/Zhurong/ZhurongMingQuest.cs"
@@ -61,7 +61,8 @@ def main():
         "Common/Lifecycle/BossRushSaveFileThrottle.cs", "Common/Lifecycle/BossRushSaveCacheCheckpoint.cs",
         "Common/Data/BossRushJsonValue.cs",
         "Utilities/SimpleJsonHelper.cs", "Config/ConfigItemIds.cs",
-        "Integration/NewWeapons/Zhurong/ZhurongAcquisitionPersistence.cs")]
+        "Integration/NewWeapons/Zhurong/ZhurongAcquisitionPersistence.cs",
+        "Common/Packs/BossRushPacks.cs", "Common/Packs/BossRushPackOwnership.cs", "Common/Packs/BossRushPackAttributes.cs")]
     linked = paths + [generated, HERE / "Program.cs", HERE / "Stubs.cs", HERE / "ValveCases.cs", HERE / "ZhurongBlueprintCases.cs"]
     project = OUT / "TidegateStoryTransactions.csproj"
     project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'

@@ -406,15 +406,22 @@ namespace BossRush
             CodexMilestones.Evaluate(data, fightSeconds);
         }
 
+        /// <summary>
+        /// 联机：收到房主分来的一只。返回 true 表示这张收据处理完了；只有图鉴还没准备好时返回 false，让房主过会儿重发。
+        /// 写不了的档、满了的图鉴与单机一个口径：不记，也不让房主一直重发。
+        /// </summary>
         internal static bool ApplyCoopKill(string key, float seconds, string mode, string scene, long ticks = 0)
         {
-            if (!IsActive() || string.IsNullOrEmpty(key) || CodexPersistence.Current == null
-                || CodexPersistence.HasWriteBarrier || CodexPersistence.IsStoreFaulted) return false;
-            CodexEntry previous = CodexPersistence.Current.Find(key);
-            int kills = previous == null ? 0 : previous.Kills;
-            RecordKill(key, seconds, mode, scene, ticks);
-            CodexEntry current = CodexPersistence.Current.Find(key);
-            return current != null && (kills == int.MaxValue || current.Kills > kills);
+            if (string.IsNullOrEmpty(key)) return true;
+            if (!IsActive() || CodexPersistence.Current == null) return false;
+            if (CodexPersistence.HasWriteBarrier || CodexPersistence.IsStoreFaulted) return true;
+            try { RecordKill(key, seconds, mode, scene, ticks); }
+            catch (Exception e)
+            {
+                // 可能已经记上了才出错（里程碑结算）：重发会多记一只，所以也算处理完
+                ModBehaviour.DevLog("[Codex] 队友这头记击杀出错: " + e.Message);
+            }
+            return true;
         }
 
         /// <summary>是否在基地场景。no-throw。</summary>

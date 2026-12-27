@@ -530,7 +530,13 @@ namespace BossRush
             else if (axis == ModeGCounterAxis.Ammo)
             {
                 int ammo = _preparedAmmoBanWaveEpoch == world.Wave ? _preparedAmmoBanTypeId : ModeGAdaptiveCombat.SelectAmmoBan(_state.runSeed, world.Wave, _telemetry);
-                _telemetry.ArmAmmoBan(ammo); if (ammo > 0) { _ammoBanCount++; _axisAttemptAmmo++; _ammoBanNemesisWaveCount++; }
+                _telemetry.ArmAmmoBan(ammo);
+                if (ammo > 0)
+                {
+                    // 上一波结算时公布过的已由 PublishAmmoBan 计数，与房主同口径
+                    if (_preparedAmmoBanWaveEpoch != world.Wave) _ammoBanCount++;
+                    _axisAttemptAmmo++; _ammoBanNemesisWaveCount++;
+                }
             }
             else if (axis == ModeGCounterAxis.Attribute && _adaptive.ApplyAttributeLock(CharacterMainControl.Main, _telemetry))
             { _attributeLockCount++; _axisAttemptAttribute++; }
@@ -544,6 +550,9 @@ namespace BossRush
             if (!BossRushCoop.HasBoundScene || string.IsNullOrEmpty(coopWorldToken) || coopWorldToken != BossRushCoop.SceneToken) return;
             CharacterMainControl player = CharacterMainControl.Main;
             if (!_state.IsActive) return;
+            // 兜底准入完成前就倒下的情况：必须赶在换波和结算之前，否则会跟着队友走胜利结算
+            if (coopAdmissionReady && player != null && player.Health != null && player.Health.IsDead)
+            { ModeGDeathRouting.HandlePlayerDeath(this, player.Health, default(DamageInfo)); return; }
             if (coopWorld.Wave != coopGuestWave) BeginCoopGuestWave(coopWorld);
             if (coopWorld.Wave != coopGuestWave || !_state.IsActive) return;
             foreach (ModeGCoopActor actor in coopWorld.Actors)

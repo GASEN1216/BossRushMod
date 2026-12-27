@@ -4,7 +4,8 @@ Guard: Phantom Witch basic scythe sweep VFX must follow the enlarged boss model 
 Reason:
 - the boss body is scaled up to `PhantomWitchConfig.BossModelScale`
 - the normal scythe sweep effect should visually scale with the larger model
-- this request is visual-only; the damage radius/offset should stay unchanged
+- the damage radius never follows the model scale; since 2026-12-22 both the drawn arc and the damage
+  radius share the same `Reach(target)` factor (1.16 against the player, 1 otherwise)
 """
 
 from pathlib import Path
@@ -77,7 +78,7 @@ def main() -> int:
     required_needles = [
         "float sweepVisualScale = ResolveBossSweepVisualScale();",
         "sweepForward * (PhantomWitchConfig.ScytheSweepForwardOffset * sweepVisualScale);",
-        "PhantomWitchConfig.ScytheSweepRadius * sweepVisualScale,",
+        "PhantomWitchConfig.ScytheSweepRadius * Reach(target) * sweepVisualScale,",
     ]
 
     for needle in required_needles:
@@ -85,7 +86,7 @@ def main() -> int:
             return fail("PhantomWitchScytheSweepScaleGuard: missing scaled sweep VFX usage -> " + needle)
 
     untouched_damage_needles = [
-        "PhantomWitchConfig.ScytheSweepRadius,",
+        "PhantomWitchConfig.ScytheSweepRadius * Reach(target),",
         "PhantomWitchConfig.ScytheSweepForwardOffset,",
     ]
 

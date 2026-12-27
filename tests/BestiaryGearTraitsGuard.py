@@ -11,7 +11,7 @@
 3. 关着时每帧 O(1)（§4.12）：BestiaryWeaponTraits.Frame 在没有待处理 / 减速 / 推动 / 击杀记录 / 标记时一句返回，
    手里不是百兽志武器时 PollHeld 一句返回；BestiaryGearSetEffects.Frame 第一句「没穿齐就返回」。
 4. 归属与清理：BestiaryRuntimeModule.OnUpdate 每帧调 BestiaryWeaponTraits.Frame、OnDestroy 调 ResetStaticCaches；
-   套装模块 SetBonusRuntimeModule 的 OnUpdate 只调 bestiarySetEffects.Frame，停用 / 进图 / 角色无效三处都 Clear。
+   套装模块 SetBonusRuntimeModule 的 OnUpdate 只调 bestiarySetEffects.Frame 与月岚套 moonsquall.Frame，停用 / 进图 / 角色无效三处都 Clear。
 5. 热路径（受击前缀里的 Apply）：不 new 引用类型（只许定长队列的 new Pending 结构体）、try 里不写日志、不调 Hurt。
 6. 官方强制移动 SetForceMoveVelocity 在 Integration/Bestiary/ 里只许 BestiaryWeaponTraits.cs 用（拉近与击退共用一处）；
    玩家这边的电（岚染触电、连锁）不借百兽志招式（不引用 BestiaryAbility / BestiaryAbilityKind：PC1 的避雷桩按招式认雷）。
@@ -169,8 +169,8 @@ def check(src, integration, manifest):
     if on_destroy is None or "BestiaryWeaponTraits.ResetStaticCaches();" not in on_destroy:
         err("BestiaryRuntimeModule.OnDestroy 要调 BestiaryWeaponTraits.ResetStaticCaches()（模组卸载时摘掉减速、收住推动）")
     set_update = method_body(code[SET_BONUS], "OnUpdate")
-    if set_update is None or re.sub(r"\s+", "", set_update) != "{bestiarySetEffects.Frame(Time.time);}":
-        err("SetBonusRuntimeModule.OnUpdate 只许一行 bestiarySetEffects.Frame(Time.time)")
+    if set_update is None or re.sub(r"\s+", "", set_update) != "{bestiarySetEffects.Frame(Time.time);moonsquall.Frame(deltaTime);}":
+        err("SetBonusRuntimeModule.OnUpdate 只许 bestiarySetEffects.Frame(Time.time) 与 moonsquall.Frame(deltaTime) 两行（没穿齐都是第一句返回）")
     if code[SET_BONUS].count("bestiarySetEffects.Clear();") < 3:
         err("套装模块要在停用、进图重建、角色无效三处 bestiarySetEffects.Clear()")
 

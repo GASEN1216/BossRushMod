@@ -42,10 +42,10 @@ namespace BossRush
     {
         internal const string BundleRelativePath = "Assets/arenas/lastshift_entry";
         internal const string PrefabPath = "Assets/LastShiftYard/Entry/LastShiftEntry.prefab";
-        private const string EntryShader = "BossRush/LastShift/Environment";
+        private const string EntryShader = "BossRush/LastShift/Stand";
         private static readonly Color Lamp = new Color(1f, 0.76f, 0.42f);
 
-        internal static bool IsBundleDeployed() { return File.Exists(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath)); }
+        internal static bool IsBundleDeployed() { return File.Exists(BossRushPacks.AssetPath(BundleRelativePath)); }
 
         internal static GameObject Create(Scene scene, ModBehaviour owner, LastShiftYuXiang yuXiang)
         {
@@ -57,7 +57,7 @@ namespace BossRush
                 root.transform.position = LastShiftEntryPoint.Position;
                 root.transform.rotation = Quaternion.Euler(0f, LastShiftEntryPoint.Yaw, 0f);
                 var lease = root.AddComponent<LastShiftEntryBundleLease>();
-                GameObject prefab = lease.Load(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath));
+                GameObject prefab = lease.Load(BossRushPacks.AssetPath(BundleRelativePath));
                 GameObject model = UnityEngine.Object.Instantiate(prefab, root.transform, false);
                 model.name = "Entry_Model";
                 CheckShaders(model);
@@ -102,7 +102,7 @@ namespace BossRush
             if (lease != null) lease.Release();
         }
 
-        /// <summary>口径同 `LastShiftWorld.ApplyLayers`：只认本图环境着色器，且当前显卡能用。</summary>
+        /// <summary>口径同 `LastShiftWorld.ApplyLayers`：只认剪票处那一支着色器，且当前显卡能用。</summary>
         private static void CheckShaders(GameObject model)
         {
             Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);

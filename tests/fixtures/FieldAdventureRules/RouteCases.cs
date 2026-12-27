@@ -23,6 +23,18 @@ internal static partial class Program
         Physics.Blocked = true;
         Check(!FieldAdventureRoute.IsWalkable(from, to), "同一三角面中间的实体墙仍挡住玩家");
         Physics.Blocked = false;
+        path.vectorPath.Clear();
+        path.vectorPath.Add(new Vector3(45, 0, 0));
+        Physics.DoorAcross = true;
+        Check(!FieldAdventureRoute.IsWalkable(from, to), "关着的门默认算挡路");
+        path.vectorPath.Clear();
+        path.vectorPath.Add(new Vector3(45, 0, 0));
+        Check(FieldAdventureRoute.IsWalkable(from, to, true), "throughDoors 时关着的门放行");
+        path.vectorPath.Clear();
+        path.vectorPath.Add(new Vector3(45, 0, 0));
+        Physics.Blocked = true;
+        Check(!FieldAdventureRoute.IsWalkable(from, to, true), "throughDoors 也不放过墙");
+        Physics.Blocked = Physics.DoorAcross = false;
 
         path.path.Add(new TriangleMeshNode { Project = point => point });
         path.vectorPath.Clear();
@@ -58,15 +70,17 @@ namespace UnityEngine
     }
 
     public enum QueryTriggerInteraction { Ignore }
+    public static class LayerMask { public static int GetMask(string name) { return name == "Door" ? 4 : 0; } }
     public static class Physics
     {
-        public static bool Blocked;
+        /// <summary>Blocked：路上有墙（任何层都撞）；DoorAcross：路上只有一扇关着的门（只有扫门层才撞）。</summary>
+        public static bool Blocked, DoorAcross;
         public static float LastDistance;
         public static bool CapsuleCast(Vector3 a, Vector3 b, float radius, Vector3 direction,
             float distance, int mask, QueryTriggerInteraction mode)
         {
             LastDistance = distance;
-            return Blocked;
+            return Blocked || (DoorAcross && (mask & LayerMask.GetMask("Door")) != 0);
         }
     }
 }
@@ -114,7 +128,7 @@ namespace Duckov.Utilities
 {
     internal static class GameplayDataSettings
     {
-        internal static class Layers { internal const int wallLayerMask = 1, groundLayerMask = 2; }
+        internal static class Layers { internal const int wallLayerMask = 1 | 4, groundLayerMask = 2; }
     }
 }
 namespace ECM2

@@ -52,6 +52,7 @@ namespace BossRush
                     + " → " + report.virtualStakeBalanceAfter);
             }
             AppendCashBetReportLine(page, report);
+            AppendChipReportLine(page);
             if (report.injuryEvents != null && report.injuryEvents.Count > 0)
             {
                 page.Lines.Add(L10n.T("倒地伤病：", "Down injuries: ") + report.injuryEvents.Count);

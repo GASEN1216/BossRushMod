@@ -333,6 +333,7 @@ namespace BossRush
         }
         private void OnSpouseDisconnected(string player)
         {
+            holds.Remove(player);
             var removed = new List<string>();
             foreach (SpouseState state in spouses.Values) if (state.PlayerId == player) removed.Add(state.WorldId);
             foreach (string id in removed) RemoveSpouse(id);

@@ -21,11 +21,19 @@ using BossRush.Utils;
 namespace BossRush
 {
     [HarmonyLib.HarmonyPatch(typeof(StockShop), "Sell")]
+    [BossRushAlwaysOn("快递员寄存商店；快递员是竞技场补给 NPC")]
     internal static class StorageDepositSellPatch
     {
         [HarmonyLib.HarmonyPrefix]
         private static bool Prefix(StockShop __instance, Item target, ref UniTask __result)
         {
+            if (NPCShopSystem.OwnsRequisitionShop(__instance))
+            {
+                // 原版 Sell 先销毁物品，再通知观察者。这里必须在原方法之前结束。
+                __result = UniTask.CompletedTask;
+                NPCShopSystem.RejectTemporaryRequisitionShopSell();
+                return false;
+            }
             if (!StorageDepositService.OwnsShop(__instance)) return true;
             __result = StorageDepositService.HandleDepositAsync(target);
             return false;

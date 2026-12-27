@@ -9,6 +9,7 @@
     <Compile Include="../../../Integration/Mutators/MutatorDefinitions.cs" />
     <Compile Include="../../../Integration/Mutators/MutatorManager.cs" />
     <Compile Include="../../../Integration/Mutators/MutatorManager_Coop.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPackAttributes.cs" />
     <Compile Include="../../../Integration/Mutators/MutatorCoopRuntimeModule.cs" />
     <Compile Include="../../../Integration/Mutators/MutatorModeFlow.cs" />
   </ItemGroup>

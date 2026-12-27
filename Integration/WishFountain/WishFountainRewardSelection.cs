@@ -958,6 +958,7 @@ namespace BossRush
 
         private static bool TryGiveWishRewardItem(int typeId)
         {
+            if (!BossRushPacks.IsItemOn(typeId)) return false;
             Item item = null;
             try
             {

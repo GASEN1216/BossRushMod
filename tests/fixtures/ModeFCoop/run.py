@@ -48,12 +48,12 @@ code += ["} internal partial class ModeFRuntimeModule {"]
 source = clean_source((ROOT / "ModeF/ModeFFortifications_RepairRewardsCleanup.cs").read_text(encoding="utf-8-sig"))
 code += [block("private static List<int> GetModeFKillRewardTypeIds(")]
 source = clean_source((ROOT / "ModeF/ModeFExtraction.cs").read_text(encoding="utf-8-sig"))
-code += [block("internal void OnModeFExtractionSuccess(")]
+code += [block("private static bool TryStoreModeFExtractionReward("), block("internal void OnModeFExtractionSuccess(")]
 code += ["}}"]
 generated = OUT / "Production.cs"
 generated.write_text("\n".join(code), encoding="utf-8")
 (OUT / "production-sha256.txt").write_text("\n".join(str(path) + " " + hashlib.sha256(path.read_bytes()).hexdigest() for path in (SOURCE, ROOT / "ModeE/ModeERuntimeModule_Coop.cs")), encoding="utf-8")
-paths = [generated, HERE / "Stubs.cs", HERE / "Program.cs", ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs"]
+paths = [generated, ROOT / "Common/Coop/CoopExtractionReturn.cs", ROOT / "tests/fixtures/ModeFCoop/ExtractionScenes.cs", HERE / "Stubs.cs", HERE / "Program.cs", ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs"]
 project = OUT / "Regression.csproj"
 includes = "".join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in paths)
 project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0414</NoWarn></PropertyGroup><ItemGroup>' + includes + '</ItemGroup></Project>', encoding="utf-8")

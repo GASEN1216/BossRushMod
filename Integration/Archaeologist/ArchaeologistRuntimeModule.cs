@@ -21,6 +21,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal sealed class ArchaeologistRuntimeModule : BossRushRuntimeModuleBase
     {
         internal const string BlueprintId = "bestiary_archaeologist";
@@ -169,6 +170,8 @@ namespace BossRush
             }
             AttachGiver();
             ShowHallOption();
+            // 回到基地那句话先说完，再轮到他自言自语。
+            if (BeastHollowSession.Current != null) nextMutter = Mathf.Max(nextMutter, now + 12f);
             if (BeastHollowSession.Current != null || talk != null) return;
             if (!data.Met) Approach(now);
             else Mutter(now);
@@ -190,7 +193,8 @@ namespace BossRush
         {
             try
             {
-                CharacterMainControl made = await DuckNpcSpawner.SpawnAsync(BlueprintId, at, facing, x => ticket == spawnTicket && InBase());
+                // 任务、聊天和百兽厅都记在自己的存档里：联机时每人各有一位，房主与客机互不相干。
+                CharacterMainControl made = await DuckNpcSpawner.SpawnPersonalAsync(BlueprintId, at, facing, x => ticket == spawnTicket && InBase());
                 if (ticket != spawnTicket || made == null)
                 {
                     if (made != null) DuckNpcSpawner.Despawn(made);
@@ -382,11 +386,11 @@ namespace BossRush
         private void Descend()
         {
             if (npc == null || data == null || BeastHollowSession.Current != null) return;
-            BeastHollowSession session = BeastHollowSession.Enter(npc, data.Visits > 0, visited =>
-            {
-                if (visited) Say(ArchaeologistText.HollowReturned, 3f);
-            });
-            if (session != null) Commit(d => d.Visits++);
+            // 站进厅里才记这一次；缺了东西没搭成，他得说没去成。
+            BeastHollowSession.Enter(npc, data.Visits > 0, new HollowVisit(
+                () => Commit(d => d.Visits++),
+                () => Say(ArchaeologistText.HollowReturned, 3f),
+                () => Say(ArchaeologistText.HollowMissed, 4f)));
         }
 
         internal void StartTalk(bool introduction)

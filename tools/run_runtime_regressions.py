@@ -48,13 +48,13 @@ SCRIPT_FIXTURES = (
     "ManualSeptemberReview", "GardenHarvestNotice",
     "ManualEquipmentRecovery", "AchievementIcons", "DynamicItemInitialization", "SkyIslandSceneReferenceBridge", "TidegateTideRules", "TidegateWater", "LastShiftTimetable", "TidegateDrillJudges", "LastShiftDrillJudges", "RandomEventsFailure", "RandomEventTempo",
     "RuntimeOwnership", "BossFilterRuntime", "ModeRuntimeDispatch", "EquipmentConfiguratorRegistry", "SharedModalInput", "NPCShopPayment", "ContentTransactions", "BackMountainLifecycle", "ModeGCombat", "CampaignPlayability", "BossRewardDelivery", "AffixCombat", "ContentSecondReview", "AirdropSecondReview",
-    "HarmonyBindingSecondReview", "ModeHReinforcementSecondReview", "modeh_effects",
+    "HarmonyBindingSecondReview", "ModeFOfficialContract", "ModeHReinforcementSecondReview", "modeh_effects",
     "ModeHThirdReviewFixes", "ModeHMarketAudit", "ModeHItemBetLedger", "ModeHGroupRoster", "ContentThirdReviewFixes", "IntegrationThirdReviewFixes", "IntegrationLeafOwners", "DeathBroadcastIsolation",
     "ContentBuildingOwnership", "DailyReportHostUI", "BuildingRestoreCore", "F3ValidationExecution", "SetBonusCoroutines", "GameplayLogFixes",
     "StoneOutpostSceneLease", "StoneOutpostMap", "EquipmentResourceScene", "SkyIslandStory", "SkyIslandDelivery", "SkyIslandOfficialContract", "SkyIslandEncounters", "SkyIslandLighting", "SkyIslandRaidLease", "SkyIslandLoot",
-    "SkyIslandFooting", "SkyIslandPatrols",
+    "SkyIslandFooting", "SkyIslandPatrols", "ModMapTravel",
     "SkyIslandMarriage", "SkyIslandHudPolicy", "SkyIslandDialogue", "SkyIslandInteraction", "SkyIslandCombatRuntime", "ZombieModeEntryDebt", "ZombieModeSafeZoneRuntime", "ZombieModeWaveRuntime", "ZombieModeRewardRuntime", "ZombieModeSpawnRuntime", "ZombieModeCrowdNavigation", "ZombieModeStarterRuntime", "ZombieModeAmmoSelection", "PermanentDuckNpcDialogue", "RewardPoolReliability",
-    "SkyIslandValidationJudges", "F3AutotestJudges", "SpawnPositionPolicy", "EnemySpawnRuntime", "EnemyRecoveryRuntime", "RandomEventEffectsOwners", "ModeEFSpawnPreparation", "ModeEFEnemySpawnRuntime", "ModeEFSpawnPostprocessScheduler", "ModeEFVirtualSpawnerRegistry", "ModeEFMerchantCatalog", "FlightTotemRuntimeModule", "EquipmentBootstrapOwners", "AwenLootSweepRuntime", "WavesArenaPresetWeight", "BirthdayCakeGift", "BossMapBeaconRules", "SilenceBellRules", "ZombieModeHordeRules", "BossRushCurtainRoute",
+    "SkyIslandValidationJudges", "F3AutotestJudges", "SpawnPositionPolicy", "EnemySpawnRuntime", "EnemyRecoveryRuntime", "RandomEventEffectsOwners", "ModeEFSpawnPreparation", "ModeEFEnemySpawnRuntime", "ModeEFSpawnPostprocessScheduler", "ModeEFVirtualSpawnerRegistry", "ModeEFMerchantCatalog", "FlightTotemRuntimeModule", "EquipmentBootstrapOwners", "AwenLootSweepRuntime", "WavesArenaPresetWeight", "BirthdayCakeGift", "BossMapBeaconRules", "SilenceBellRules", "ZombieModeHordeRules", "BossRushCurtainRoute", "DeagleSpin", "Zheyue", "CoopEnemyShove",
 )
 PROJECT_FIXTURES = {
     "LastShiftCargoRuntime": "LastShiftCargoRuntime.csproj",
@@ -67,6 +67,7 @@ PROJECT_FIXTURES = {
     "TidegateCargo": "TidegateCargo.csproj",
     "TidegateGunner": "TidegateGunner.csproj",
     "TidegateSandBoss": "TidegateSandBoss.csproj",
+    "EnemyCrewMoves": "EnemyCrewMoves.csproj",
     "PromoRecordingLifecycle": "PromoRecordingLifecycle.csproj",
     "ModeGPersistenceRecovery": "ModeGPersistenceRecovery.csproj",
     "MoonwatchRules": "MoonwatchRules.csproj",
@@ -85,18 +86,20 @@ PROJECT_FIXTURES = {
     "CollectibleLoot": "CollectibleLoot.csproj",
     "BestiaryRules": "BestiaryRules.csproj",
     "BestiaryItems": "BestiaryItems.csproj",
+    "BeastHollowRules": "BeastHollowRules.csproj",
     "ReloadMetronome": "ReloadMetronome.csproj",
     "ModeHCombatRelease": "ModeHCombatRelease.csproj",
     "ReviewSeptember": "ReviewSeptember.csproj",
     "ModeHReviewFixes": "Review.csproj",
     "ModeHRecoverySecondReview": "Review.csproj",
     "EquipmentRescueTiming": "EquipmentRescueTiming.csproj",
+    "EquipmentAbilityMovement": "EquipmentAbilityMovement.csproj",
 }
 
 
-def run_command(command, cwd):
+def run_command(command, cwd, *, timeout=600):
     result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, timeout=600,
+                            stderr=subprocess.STDOUT, timeout=timeout,
                             env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
     return result.returncode, result.stdout.decode("utf-8", errors="replace")
 
@@ -240,7 +243,10 @@ def main():
             if name in PROJECT_FIXTURES:
                 code, output = run_project_fixture(here / PROJECT_FIXTURES[name], out / name, ROOT)
             else:
-                code, output = run_command([sys.executable, str(here / "run.py")], ROOT)
+                # FieldAdventureVisuals launches Unity for the baseline and six isolated mutations.
+                # Let each invocation enforce its own 600-second limit and restore its project.
+                timeout = 7 * 600 + 60 if name == "FieldAdventureVisuals" else 600
+                code, output = run_command([sys.executable, str(here / "run.py")], ROOT, timeout=timeout)
         except (OSError, subprocess.TimeoutExpired) as error:
             code, output = 1, str(error)
         (out / (name + ".log")).write_text(output, encoding="utf-8")

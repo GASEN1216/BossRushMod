@@ -14,7 +14,9 @@ namespace UnityEngine
     }
     public sealed class Transform : Object { public Vector3 position; }
     public sealed class GameObject : Object { public Transform transform=new Transform(); public GameObject(string name) { } }
-    public struct Vector3 { public float x,y,z; public static Vector3 zero,up; public static Vector3 operator +(Vector3 a,Vector3 b) { return a; } public static Vector3 operator *(Vector3 a,float b) { return a; } }
+    public struct Vector3 { public float x,y,z; public static Vector3 zero,up; public static Vector3 operator +(Vector3 a,Vector3 b) { return a; } public static Vector3 operator *(Vector3 a,float b) { return a; }
+        public static bool operator ==(Vector3 a,Vector3 b) { return a.x==b.x&&a.y==b.y&&a.z==b.z; } public static bool operator !=(Vector3 a,Vector3 b) { return !(a==b); }
+        public override bool Equals(object other) { return other is Vector3&&this==(Vector3)other; } public override int GetHashCode() { return x.GetHashCode()^y.GetHashCode()^z.GetHashCode(); } }
     public static class Mathf { public static float Max(float a,float b) { return Math.Max(a,b); } public static float Min(float a,float b) { return Math.Min(a,b); } }
 }
 namespace UnityEngine.SceneManagement
@@ -44,7 +46,8 @@ namespace BossRush
         internal void Receive(BossRushCoopMessage message) { ReceiveCoopFx(message); }
     }
     internal static class RandomEventsTuning { internal const string LogPrefix=""; internal const float MaxDeltaPerFrame=1f, RunSignaturePollIntervalSeconds=1f; }
-    internal class ModBehaviour { internal static void DevLog(string value) { } internal void ShowRandomEventDirectionalBanner(string name,UnityEngine.Vector3 anchor) { } }
+    internal class ModBehaviour { internal static void DevLog(string value) { } internal static int Plain,Directional;
+        internal void ShowRandomEventBanner(string text) { Plain++; } internal void ShowRandomEventDirectionalBanner(string name,UnityEngine.Vector3 anchor) { Directional++; } }
     internal class RuntimeScope { internal int Clears; internal RuntimeScope(string name,ModBehaviour owner) { } internal void Clear(string reason) { Clears++; } }
     internal static class RandomEventEffectHelpers { internal static void ClearScope(RandomEventContext c,RandomEventEndReason r) { c.Scope.Clear(r.ToString()); } }
     internal static class RandomEventModeGate { internal static int Signature=1; internal static int ComputeRunSignature(ModBehaviour owner) { return Signature; } }
@@ -112,6 +115,10 @@ class Program
         var a=retry.CaptureCoop();var b=retry.CaptureCoop();Check(a.Serial==b.Serial,"periodic snapshots keep same instance token");
         retry.ApplyCoop(State(0,92));Check(retry.ActiveEventId==RandomEventId.None,"inactive snapshot clears effect");
         Check(retry.CaptureCoop().Serial>a.Serial,"context change invalidates previous instance");
+        ModBehaviour.Plain=ModBehaviour.Directional=0;var banner=new RandomEventDirector();banner.ApplyCoop(State(4,1));
+        Check(ModBehaviour.Plain==1&&ModBehaviour.Directional==0,"event without an anchor never points at the world origin");
+        var anchored=State(1,2);anchored.Anchor=new UnityEngine.Vector3 { x=5f };banner.ApplyCoop(anchored);banner.ApplyCoop(anchored);
+        Check(ModBehaviour.Plain==1&&ModBehaviour.Directional==1,"anchored event keeps its directional banner once");
         BossRushCoop.IsClient=false;retry.ApplyCoop(first);Check(retry.ActiveEventId==RandomEventId.None,"host rejects snapshot application");
         BossRushCoop.IsClient=true;var fxOwner=new RandomEventsRuntimeModule();
         BossRushCoop.HasBoundScene=true;BossRushCoop.SceneToken="random-core";

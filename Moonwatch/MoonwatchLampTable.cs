@@ -14,8 +14,9 @@ namespace BossRush
         /// <summary>
         /// Off：原表灭，不进运行时。Always：一直亮。Powered：开关站送电后亮，卫队长拉闸后灭（厂房）。
         /// Inspection：本趟检修机组等于 Unit 时亮，不看送电和拉闸（应急灯）。Pending：依据不够，等拍板，不点亮。
+        /// Backup：没合闸时亮着的电池应急灯，合了闸就灭；卫队长拉闸先跟着黑三秒，再转成红的亮起来。
         /// </summary>
-        internal enum Driver { Off, Always, Powered, Inspection, Pending }
+        internal enum Driver { Off, Always, Powered, Inspection, Pending, Backup }
 
         internal struct Row
         {

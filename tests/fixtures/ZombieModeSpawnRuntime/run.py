@@ -55,18 +55,20 @@ def main():
     damage_raw = damage_path.read_bytes()
     production = 'using System; using System.Collections.Generic; using Pathfinding; using UnityEngine; using UnityEngine.AI; using Duckov.Buffs; using Cysharp.Threading.Tasks;\nnamespace BossRush { internal sealed partial class ZombieModeRuntimeModule {\n'
     production += '\n'.join(member(text, signature) for signature in signatures)
+    production += '\n' + member(text, 'private sealed class ZombieModeSpawnStarts')
     # 由近到远扫与同帧失败记忆用到的字段、排序结构（2026-10-17 J-Lab 掉帧）。
     production += '\n' + member(text, 'private struct ZombieModeSpawnScanEntry')
     production += '\n' + member(text, 'private static int CompareZombieModeSpawnScanEntries(')
     production += '\n' + member(text, 'private struct ZombieModeSpawnPlacement')
     fields = [line.strip() for line in text.splitlines()
               if line.strip().startswith(('private int zombieModeReliableSpawnFailedFrame',
+                                          'private ZombieModeSpawnStarts zombieModeSpawnStarts;',
                                           'private readonly List<ZombieModeSpawnScanEntry> zombieModeSpawnScanEntries',
                                           'private static readonly System.Comparison<ZombieModeSpawnScanEntry> ZombieModeSpawnScanOrder',
                                           'private static readonly Vector3[] ZombieModeSpawnSpreadDirections',
                                           'private readonly List<ZombieModeSpawnPlacement> zombieModeRecentSpawnPlacements',
                                           'private int zombieModeSpawnSpreadCursor'))]
-    assert len(fields) == 6, fields
+    assert len(fields) == 7, fields
     production += '\n' + '\n'.join(fields) + '\n'
     coop_path = ROOT / 'ZombieMode/ZombieModeRuntimeModule_Coop.cs'
     coop_text = coop_path.read_text(encoding='utf-8-sig')

@@ -106,7 +106,8 @@ namespace BossRush
         /// </summary>
         private Item TryRollBackMountainSeed(CharacterMainControl bossMain)
         {
-            if (bossMain == null) return null;
+            // 拆分版：征程包没生效时模块没 OnAwake、_owner 为空，先判空再读开关，不靠异常兜底
+            if (bossMain == null || _owner == null) return null;
             if (!_owner.IsBackMountainConfiguredEnabled()) return null;
             if (!CoopPersonalProgressRuntimeModule.AnyGardenUnlocked) return null;
 

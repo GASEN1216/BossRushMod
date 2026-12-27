@@ -171,6 +171,9 @@ namespace BossRush
             {
                 Health.OnHurt += OnThunderSetHurt;
                 Health.OnDead += OnThunderSetAnyDead;
+                // 客机打敌人不响 Health.OnHurt，挨打那次也不带攻击者：雷噬与反震各听房主的回执（单机与房主不会响）
+                CoopCombat.Hit += OnThunderSetHurt;
+                CoopCombat.Struck += OnThunderSetStruck;
                 thunderSetHurtRegistered = true;
                 DevLog("[ThunderSet] 已注册受击事件");
             }
@@ -191,6 +194,8 @@ namespace BossRush
             {
                 Health.OnHurt -= OnThunderSetHurt;
                 Health.OnDead -= OnThunderSetAnyDead;
+                CoopCombat.Hit -= OnThunderSetHurt;
+                CoopCombat.Struck -= OnThunderSetStruck;
                 thunderSetHurtRegistered = false;
                 DevLog("[ThunderSet] 已取消注册受击事件");
             }
@@ -248,6 +253,29 @@ namespace BossRush
                     }
                 }
 
+                TryThunderCounter(damageInfo);
+            }
+            catch (Exception e)
+            {
+                DevLog("[ThunderSet] OnThunderSetHurt 出错: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 客机专用（CoopCombat.Struck）：房主说清是哪只敌人打中了本机主角，只补反震这一步。
+        /// 电伤转治疗仍由原生转来的那次 Health.OnHurt 结算，不在这里重算。
+        /// </summary>
+        private void OnThunderSetStruck(Health health, DamageInfo damageInfo)
+        {
+            if (!thunderSetActive || health == null || health.IsDead || health.Invincible) return;
+            TryThunderCounter(damageInfo);
+        }
+
+        /// <summary>受击反震：近身攻击者按概率引出电击。单机与房主由 OnThunderSetHurt 调，客机由 OnThunderSetStruck 调。</summary>
+        private void TryThunderCounter(DamageInfo damageInfo)
+        {
+            try
+            {
                 // 2) 雷霆反震
                 // 冷却检测
                 if (Time.time - lastThunderTriggerTime < THUNDER_SET_COOLDOWN) return;
@@ -276,7 +304,7 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                DevLog("[ThunderSet] OnThunderSetHurt 出错: " + e.Message);
+                DevLog("[ThunderSet] TryThunderCounter 出错: " + e.Message);
             }
         }
 

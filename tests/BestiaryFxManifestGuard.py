@@ -173,7 +173,17 @@ def main():
             err("%s 的 sound 应为声音键列表" % tag)
             sounds = []
         for k in sounds:
-            if not re.search(r"BossRushInkSkin\.%s\b" % re.escape(k), fx_all):
+            if k.endswith(".wav"):
+                # 真实录音：登记的是 Assets/Sounds 下的相对路径，源码里要真的放它；资源目录在时文件也要在（公开仓库不带资源）。
+                if '"%s"' % k not in fx_all:
+                    err("%s 的录音 %s 没在特效库源码里出现" % (tag, k))
+                elif (ROOT / "Assets" / "Sounds" / k.split("/")[0]).is_dir() and not (ROOT / "Assets" / "Sounds" / k).is_file():
+                    err("%s 的录音 %s 不在 Assets/Sounds 下" % (tag, k))
+            elif "/" in k:
+                # 官方音效：登记的是 FMOD 事件名（不带 event:/），源码里要真的放它。
+                if '"%s"' % k not in fx_all:
+                    err("%s 的官方音效 %s 没在特效库源码里出现" % (tag, k))
+            elif not re.search(r"BossRushInkSkin\.%s\b" % re.escape(k), fx_all):
                 err("%s 的声音键 %s 没在特效库源码里出现" % (tag, k))
         code = e.get("code") or ""
         mm = re.fullmatch(r"BestiaryAbilityFx\.(\w+)", code)

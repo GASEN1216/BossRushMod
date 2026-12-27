@@ -12,7 +12,6 @@ namespace BossRush
     }
     internal static partial class BossRushCoop
     {
-        internal static int SceneGeneration = 1;
 #if !ZOMBIE_DELIVERY
         internal static bool HasWorldAuthority { get { return IsHost; } }
 #endif

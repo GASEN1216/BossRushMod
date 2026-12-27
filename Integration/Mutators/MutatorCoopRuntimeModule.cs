@@ -16,6 +16,7 @@ namespace BossRush
     [Serializable] internal sealed class CoopMutatorKill { public string Epoch, Token; public int Scene; public Vector3 Position; }
 
     /// <summary>共享词条由房主抽取；个人数值在本人角色应用，世界伤害只由房主产生。</summary>
+    [BossRushPack(BossRushPackIds.Arena)]
     internal sealed class MutatorCoopRuntimeModule : BossRushRuntimeModuleBase
     {
         private static MutatorCoopRuntimeModule active;

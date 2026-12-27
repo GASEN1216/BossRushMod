@@ -82,10 +82,13 @@ namespace BossRush
         /// 能否自动出现（基地 / 普通图刷新、配偶恢复）。testNpc（小满）是 Dev 专用测试 NPC：
         /// 正式构建一律不自动刷，只在 Dev 构建里按 scenes 自动出现或经 F3 刷出（owner 2026-11-25；
         /// 正式版已和她结婚的存档接受她不再出现，好感 / 婚姻存档不删不改）。
+        /// 拆分版：居民所在资源包（天空岛、潮闸镇、末班编组站、望月川、百兽志）没生效时同样不出现，
+        /// 已婚的也一样；好感、婚姻与委托存档原样留着，装回包接着用。
         /// </summary>
         internal static bool AllowsAutoSpawn(DuckNpcBlueprint blueprint)
         {
-            return blueprint != null && (!blueprint.testNpc || ModBehaviour.DevModeEnabled);
+            return blueprint != null && (!blueprint.testNpc || ModBehaviour.DevModeEnabled)
+                && BossRushPacks.IsOn(BossRushPacks.PackOfDuckNpc(blueprint.id));
         }
 
         /// <summary>全部永久蓝图。</summary>

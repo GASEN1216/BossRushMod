@@ -298,6 +298,9 @@ namespace BossRush
             return basic != null ? basic.animator : null;
         }
 
+        /// <summary>只把挨打的那个定住一会儿（折月的快刀：怪顿一下，玩家不顿）。</summary>
+        internal static void Freeze(CharacterMainControl victim, float seconds) { HitStop(victim, seconds, Time.time); }
+
         private static void HitStop(CharacterMainControl c, float seconds, float now)
         {
             Animator animator = AnimatorOf(c);

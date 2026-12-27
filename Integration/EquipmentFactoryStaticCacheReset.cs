@@ -8,6 +8,7 @@ namespace BossRush
             meleeModelsByHandheld.Clear();
             meleeHandheldsByType.Clear();
             loadedModelsByBaseName.Clear();
+            foreach (var entry in loadedBuffs) CoopBuffRegistry.Unregister(entry.Value);
             loadedBuffs.Clear();
             loadedBullets.Clear();
             loadedGuns.Clear();

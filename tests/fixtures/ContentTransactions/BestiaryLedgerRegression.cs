@@ -22,8 +22,24 @@ partial class Program
         BestiaryLedger.EnsureSubscribed();
     }
 
+    private static void StormPhaseSave()
+    {
+        ResetBestiaryLedger();
+        LevelManager.Instance.IsBaseLevel = false;
+        Check(BestiaryLedger.TryFlipWorldStage("Level_Zero"), "岚潮阶段接收入队");
+        SavesSystem.Collect();
+        Check(SavesSystem.Cache.ContainsKey(StormSurgeSaveData.StorageKey) && SavesSystem.Writes == 0,
+            "官方只采集岚潮阶段到缓存");
+        LevelManager.Instance.IsBaseLevel = true;
+        BestiaryLedger.Tick();
+        Check(SavesSystem.Writes == 1
+            && BestiarySaveCodec.DecodeSurge((string)SavesSystem.Disk[StormSurgeSaveData.StorageKey]).WorldStage == 1,
+            "只采集的岚潮阶段回基地后补写");
+    }
+
     private static void BestiaryLedgerTransactions()
     {
+        StormPhaseSave();
         ResetBestiaryLedger();
         bool stored;
         LevelManager.Instance.IsBaseLevel = false;
@@ -147,8 +163,40 @@ partial class Program
             Check(BestiaryLedger.Kills(family) == before + 3, "主角方全程没参与的不记");
             BestiaryLedger.CollectKill(victim(false).Health, new DamageInfo { fromCharacter = CharacterMainControl.Main });
             Check(BestiaryLedger.Kills(family) == before + 4, "主角直接打倒记一只");
+
+            // 联机房主分账（CoopBestiaryKills 在这里是替身，只看 CollectKill 有没有照它说的做）
+            int settled = CoopBestiaryKills.Settled;
+            CoopBestiaryKills.Teammate = bystander;
+            CoopBestiaryKills.Local = false;
+            BestiaryLedger.CollectKill(victim(false).Health, new DamageInfo { fromCharacter = bystander });
+            Check(CoopBestiaryKills.Settled == settled + 1 && BestiaryLedger.Kills(family) == before + 4, "队友一击打倒：过得了过滤、交给分账，本机不记");
+            BestiaryLedger.CollectKill(victim(true).Health, new DamageInfo { fromCharacter = bystander });
+            Check(CoopBestiaryKills.Settled == settled + 2 && BestiaryLedger.Kills(family) == before + 4, "只有队友参与的不进本机的账");
+            CoopBestiaryKills.Local = true;
+            BestiaryLedger.CollectKill(victim(true).Health, new DamageInfo { fromCharacter = bystander });
+            Check(CoopBestiaryKills.Settled == settled + 3 && BestiaryLedger.Kills(family) == before + 5, "本机也有份的照记一只");
+            CoopBestiaryKills.Teammate = null;
+            BestiaryLedger.CollectKill(victim(false).Health, new DamageInfo { fromCharacter = bystander });
+            Check(CoopBestiaryKills.Settled == settled + 3 && BestiaryLedger.Kills(family) == before + 5, "不是队友打的、也没人打中过的，到不了分账");
+
+            // 队友收到房主分来的击杀（first: false）：加数、图鉴只响一声，自己那次「第一次打倒」留着
+            const string shared = "shared_kill_family";
+            int plays = BestiaryHitFeel.Plays;
+            Check(BestiaryLedger.RecordKill(shared, false, BestiarySlot.Common, false) && BestiaryLedger.RecordKill(shared, false, BestiarySlot.Common, false)
+                && BestiaryLedger.Kills(shared) == 2 && !BestiaryLedger.KilledFirst(shared, false) && BestiaryHitFeel.Plays == plays + 1,
+                "分来的本体两只：数加二，不占第一次打倒，只在点亮时响一声");
+            Check(BestiaryLedger.RecordKill(shared, true, BestiarySlot.Common, false) && BestiaryLedger.RecordKill(shared, true, BestiarySlot.Common, false)
+                && BestiaryLedger.StormKills(shared) == 2 && !BestiaryLedger.KilledFirst(shared, true) && BestiaryHitFeel.Plays == plays + 2,
+                "分来的岚染另算一种，也只响一声");
+            Check(BestiaryLedger.RecordKill(shared, false, BestiarySlot.Common) && BestiaryLedger.Kills(shared) == 5 && BestiaryLedger.KilledFirst(shared, false),
+                "自己打倒的照旧记第一次打倒");
         }
-        finally { PetNestCompanionAgent.Companions.Clear(); }
+        finally
+        {
+            PetNestCompanionAgent.Companions.Clear();
+            CoopBestiaryKills.Teammate = null;
+            CoopBestiaryKills.Local = true;
+        }
     }
 
     private static bool SavedBannerIssued()
@@ -176,12 +224,21 @@ namespace BossRush
     internal sealed class BestiaryMember { internal string FamilyId; internal bool Storm; internal bool PlayerTouched; }
     internal static class BestiaryEcology { internal static bool IsBrood(BestiaryMember member) { return false; } }
     internal static class BestiaryMapChampion { internal static string KillIdOf(CharacterMainControl character) { return null; } }
+    /// <summary>联机分账的替身：Teammate 是「队友」，Local 是分账后本机记不记，Settled 数到了分账几次。</summary>
+    internal static class CoopBestiaryKills
+    {
+        internal static CharacterMainControl Teammate;
+        internal static bool Local = true;
+        internal static int Settled;
+        internal static bool ByTeammate(CharacterMainControl killer) { return killer != null && ReferenceEquals(killer, Teammate); }
+        internal static bool Settle(BestiaryMember member, CharacterMainControl killer, string id, bool storm) { Settled++; return Local; }
+    }
     internal static class PetNestCompanionAgent
     {
         internal static readonly HashSet<Health> Companions = new HashSet<Health>();
         internal static bool IsCompanionHealth(Health health) { return health != null && Companions.Contains(health); }
     }
-    internal static class BestiaryHitFeel { internal static void PlayUi() { } }
+    internal static class BestiaryHitFeel { internal static int Plays; internal static void PlayUi() { Plays++; } }
     internal static class F3GameplayValidationRunner
     {
         internal static bool AutotestWriteAllowed(out string error) { error = "fixture does not exercise Dev writes"; return false; }

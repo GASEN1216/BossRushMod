@@ -12,6 +12,8 @@
 // 【所有入口在战役未启用时必须零成本早返】
 //   CampaignRuntimeModule.OnUpdate 每帧走到 TickCampaignModeBridge，
 //   开关关闭时它必须是一次 bool 判断就返回。
+//   拆分版征程包没生效时宿主不调 OnAwake，_owner 为空，可竞技场 / 挑战 / 丧尸照样经宿主薄桥调这几个
+//   通知：一律先判 IsEnabled（判空并吞异常），不直接点 _owner。
 // ============================================================================
 
 using System;
@@ -39,7 +41,7 @@ namespace BossRush
         /// </summary>
         internal void TickCampaignModeBridge(float deltaTime)
         {
-            if (!_owner.IsCampaignConfiguredEnabled()) return;
+            if (!IsEnabled) return;
             if (BossRushCoop.IsConnected && !BossRushCoop.HasBoundScene) return;
 
             try
@@ -248,7 +250,7 @@ namespace BossRush
         /// <summary>标准竞技场通关。由 OnAllEnemiesDefeated_LootAndRewards 调用。</summary>
         internal void NotifyCampaignStandardCleared()
         {
-            if (!_owner.IsCampaignConfiguredEnabled()) return;
+            if (!IsEnabled) return;
             try
             {
                 // 无间炼狱不算标准通关
@@ -266,7 +268,7 @@ namespace BossRush
         /// <summary>白手起家完成一波。由 OnModeDWaveComplete 调用。</summary>
         internal void NotifyCampaignModeDWaveComplete(int waveIndex)
         {
-            if (!_owner.IsCampaignConfiguredEnabled()) return;
+            if (!IsEnabled) return;
             try
             {
                 if (DeliverCoopCampaignFact("mode-d-wave:" + waveIndex, new CoopCampaignFact { Kind = "wave", Mode = CampaignContentCatalog.ModeModeD, Wave = waveIndex })) return;
@@ -282,7 +284,7 @@ namespace BossRush
         /// <summary>血猎追击撤离成功。由 OnModeFExtractionSuccess 调用。</summary>
         internal void NotifyCampaignModeFExtracted()
         {
-            if (!_owner.IsCampaignConfiguredEnabled()) return;
+            if (!IsEnabled) return;
             try
             {
                 CampaignObjectiveTracker.EnsureArmedFor(CampaignContentCatalog.ModeModeF);
@@ -297,7 +299,7 @@ namespace BossRush
         /// <summary>末日丧尸撤离成功。由 CompleteZombieModeExtractionSuccess 调用。</summary>
         internal void NotifyCampaignZombieExtracted()
         {
-            if (!_owner.IsCampaignConfiguredEnabled()) return;
+            if (!IsEnabled) return;
             try
             {
                 CampaignObjectiveTracker.EnsureArmedFor(CampaignContentCatalog.ModeZombie);

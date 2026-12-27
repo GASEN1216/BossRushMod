@@ -92,6 +92,10 @@ namespace BossRush
                 if (ctx == null || _validationCrate == null) return;
                 if (_holdExtendedSeconds >= RandomEventsTuning.AirdropHoldOpenMaxSeconds) return;
 
+                float remaining = ctx.DurationSeconds - ctx.ElapsedSeconds;
+                float step = RandomEventsTuning.AirdropHoldOpenGraceSeconds - remaining;
+                if (step <= 0f) return;
+
                 // 主判据是官方 loot 事件维护的闩：界面打开后一帧官方就会 StopInteract()，
                 // 此后 Interacting 恒 false 而界面仍开着，只看它等于保护从不生效。
                 // Interacting 保留为次要信号（纯属性、无副作用），覆盖「正在打开」这一小段。
@@ -100,11 +104,8 @@ namespace BossRush
                 // 创建时 DecorateLootbox 的 includeCarryInteraction=true 给它挂了「搬起」，
                 // 而宽限窗口此前只认战利品界面——玩家把箱子扛在手上时到点回收，
                 // 箱子连同里面没取的东西一起在手上蒸发。
-                if (!_crateLootViewOpen && !_validationCrate.Interacting && !IsCrateCarried()) return;
-
-                float remaining = ctx.DurationSeconds - ctx.ElapsedSeconds;
-                float step = RandomEventsTuning.AirdropHoldOpenGraceSeconds - remaining;
-                if (step <= 0f) return;
+                // 第四种只在联机房主端：队友站在箱边（房主收不到客机的开箱信号）。
+                if (!_crateLootViewOpen && !_validationCrate.Interacting && !IsCrateCarried() && !HasTeammateAtCrate()) return;
 
                 float budget = RandomEventsTuning.AirdropHoldOpenMaxSeconds - _holdExtendedSeconds;
                 if (step > budget) step = budget;
@@ -139,6 +140,33 @@ namespace BossRush
                 // 每帧热路径，不刷日志（AGENTS 4.7 / 4.12）
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 联机房主：是否有活着的队友贴在箱边。只在剩余时间不足宽限时才会走到；单机第一行就返回。
+        /// 按下标遍历，零分配；no-throw，读不到就当没有队友。
+        /// </summary>
+        private bool HasTeammateAtCrate()
+        {
+            if (!BossRushCoop.IsHost) return false;
+            try
+            {
+                UnityEngine.Vector3 crate = _validationCrate.transform.position;
+                var players = BossRushCoop.Players;
+                for (int i = 0; i < players.Count; i++)
+                {
+                    BossRushCoopPlayer player = players[i];
+                    if (player == null || player.IsLocal || !player.IsAlive || player.Character == null) continue;
+                    UnityEngine.Vector3 offset = player.Character.transform.position - crate;
+                    offset.y = 0f;
+                    if (offset.sqrMagnitude <= RandomEventsTuning.AirdropHoldTeammateRadius * RandomEventsTuning.AirdropHoldTeammateRadius) return true;
+                }
+            }
+            catch (Exception)
+            {
+                // 每帧热路径，不刷日志（AGENTS 4.7 / 4.12）
+            }
+            return false;
         }
 
         /// <summary>

@@ -33,6 +33,7 @@ internal static class Program
             Run("changed allegiance and destroyed targets are rechecked at settlement", RecheckTargets);
             Run("backpack and base contexts stay inactive; subscriptions are idempotent", InactiveAndLifecycle);
             Run("a stale driver callback cannot cancel the next sequence", StaleDriver);
+            Run("co-op client hit receipts complete a roll call without Health.OnHurt", ClientReceipts);
             Cleanup();
             Console.WriteLine("RollCallLedger: " + scenarios + " scenarios / " + assertions + " assertions PASS");
             return 0;
@@ -57,6 +58,7 @@ internal static class Program
         RollCallLedgerRuntime.Unsubscribe();
         GameObject.DestroyScene();
         Equal(0, Health.HurtSubscribers, "hurt subscription detached");
+        Equal(0, CoopCombat.HitSubscribers, "co-op receipt subscription detached");
         Equal(0, Health.DeathSubscribers, "death subscription detached");
         Equal(0, CharacterMainControl.HoldSubscribers, "hold subscription detached");
         Equal(0, CharacterMainControl.SlotSubscribers, "slot subscription detached");
@@ -380,6 +382,23 @@ internal static class Program
         Start(true, true); Hit(Enemy());
         Equal(0, Health.HurtSubscribers, "base level disables item");
         Expect(Driver() == null, "base level creates no driver");
+    }
+
+    private static void ClientReceipts()
+    {
+        Start();
+        Equal(1, CoopCombat.HitSubscribers, "equipped item listens for host receipts once");
+        Health[] targets = { Enemy(), Enemy(), Enemy() };
+        foreach (Health target in targets)
+            CoopCombat.RaiseHit(target, new DamageInfo(player) { damageValue = 90f, finalDamage = 40f });
+        Expect(RollCallLedgerRuntime.HasPendingSettlement, "three receipts schedule settlement");
+        UObject.Destroy(targets[1].gameObject);
+        Step();
+        Equal(30f, targets[0].Hits[0].damageValue, "bonus uses the host's final damage");
+        Equal(0, targets[1].Hits.Count, "replica removed before settlement is skipped");
+        Equal(30f, targets[2].Hits[0].damageValue, "remaining replica still settles");
+        Equip(false);
+        Equal(0, CoopCombat.HitSubscribers, "unequip releases the receipt listener");
     }
 
     private static void StaleDriver()

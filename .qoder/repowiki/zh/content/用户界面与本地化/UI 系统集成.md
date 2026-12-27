@@ -65,7 +65,7 @@ B --> I["ReflectionCache<br/>反射缓存"]
 - [BossRushInteractionScan.cs:16-100](file://UIAndSigns/BossRushInteractionScan.cs#L16-L100)
 
 ## 核心组件
-- BossRushInteractionScan：负责在特定场景（基地入口）中扫描 InteractableBase 并注入 BossRush 选项，支持多次重试并在成功时立即停止
+- BossRushInteractionScan 记录基地船点，供 BossRush 和天空岛共同使用。两种入口各自检查开放条件和重试时机。
 - UIAndSigns：负责创建路牌、垃圾桶、传送气泡；显示消息与大横幅；根据波次与模式生成敌人方位或包围提示
 - BossRushInteractables：定义各类交互组件（难度选择、下一波、弹药补给、传送气泡、清理箱子等），实现交互状态机与本地化名称
 - ModBehaviour：统一入口，暴露 ShowMessage、ShowBigBanner、StartBossRushFromInteraction 等方法，协调 UI 与扫描流程
@@ -112,23 +112,23 @@ end
 
 ## 详细组件分析
 
-### 扫描机制：BossRushInteractionScan
-- 扫描流程：
-  - 获取当前活动场景名，判断是否为基础枢纽场景或竞技场场景
-  - 遍历所有 InteractableBase，过滤掉已注入的 BossRushInteractable
-  - 基于 GameObject 路径与名称匹配“Boat”与主交互点，计算距离选取最近候选
-  - 调用注入方法成功后立即停止扫描，避免重复工作
-- 错误处理：捕获异常并记录日志，保证扫描鲁棒性
-- 反射访问：通过 ReflectionCache 获取 InteractableBase 的私有 group 列表
+### 基地船点登记与重试
+
+官方 `InteractableBase.Start` 结束后，`BaseHubBoatPatch` 按场景、物体名和层级路径筛选船点。符合条件的对象先登记在 `UIAndSignsRuntimeModule`，再尝试挂上 BossRush 入口。Mod 较晚加载时，如果尚无登记，`GetBaseHubBoatCandidates` 会为新加载的基地场景补查一次，包括暂未激活的交互。空结果也会保留。码头所在的 `Base_SceneV2_Sub_01` 加载后可再查，卸载或销毁的对象随即在下一次取用时剔除。
+
+普通入口在启动和切图时分别保留最多 5 次、10 次尝试，从登记的船点中选最近的一处。天空岛在航线已解锁且场景包已部署时，最多尝试 12 次。尝试次数控制交互挂载，两个入口共用查询结果。晚出现的船点可通过 `Start` 直接登记。天空岛撤下航线时只移除自己的选项。
 
 ```mermaid
 flowchart TD
 Start(["开始扫描"]) --> CheckScene["检查场景类型"]
-CheckScene --> |基础枢纽| FindInteractables["查找 InteractableBase"]
+CheckScene --> |基础枢纽| FindInteractables["读取已登记的船点"]
 CheckScene --> |非基础枢纽| EndFail["结束不注入"]
-FindInteractables --> Filter["过滤已注入与子交互"]
-Filter --> MatchPath["匹配路径与名称"]
-MatchPath --> CalcDist["计算距离取最近"]
+FindInteractables --> |已有船点| CalcDist["计算距离取最近"]
+FindInteractables --> |尚无船点| Fallback{"有未查过的基地场景?"}
+Fallback --> |是| MatchPath["补查一次并登记符合条件的船点"]
+MatchPath --> |找到| CalcDist
+MatchPath --> |未找到| Retry
+Fallback --> |否| Retry
 CalcDist --> Inject{"注入成功?"}
 Inject --> |是| Stop["停止扫描"]
 Inject --> |否| Retry["等待并重试"]
@@ -592,6 +592,12 @@ BossRushUI.ApplyPanelStroke(surface, 18, BossRushUISkinPart.Panel, BossRushUICol
 `BossRushUI.cs` 没有行数余量，两份判定分开调用，不另加合并函数。
 
 **2026-11-21 模态租约每帧补占输入（COMPAT，L2，未实机）**：`BossRushUIKit.EnforceModalInputPause`（每帧 LateUpdate）在压 timeScale、开光标之后，把还没归还的租约 token 重新 `InputManager.DisableInput` 到当前 InputManager（官方 `blockInputSources` 是 HashSet，重复调用幂等），并记下实际挡住的 InputManager，归还时只在它身上 `ActiveInput`。原因：官方 `InputManager.UpdateCursor` 每帧按「输入是否被挡」重写 `Cursor.visible`，打开时还没有当前 InputManager 或关卡换了 InputManager 时 token 就丢了，光标和租约每帧来回拉扯，玩家看到收藏册开着却没有鼠标指针，要开一下地图才出来。执行回归 `SharedModalInput` 覆盖晚到的 InputManager、token 丢失后补占、已归还租约不补占，去掉补占调用时实跑转红。
+
+**2026-12-25 第一人称下的交互光标（COMPAT）**
+
+日报直接用官方 `DailyReportView`。遗种巢、确认弹窗等共享模态面板和本 Mod 的 NPC 对话由 `Common/UI/BossRushUIFoundation.cs` 的 `SyncPointerView` 协调。相机锁住或隐藏鼠标且没有官方页面时，临时打开 `ModalPointerView`，让读取 `Duckov.UI.View.ActiveView` 的相机自行停转、撤下透明光标并停止把鼠标拉回中央。首开时在显示指针前检查隐藏状态，覆盖游戏窗口获焦时的 `Confined`，后续在 LateUpdate 补查面板打开后发生的捕获。对话保持原时速。
+
+临时 View 不订阅按键，Esc 由原面板处理。子弹窗与父面板共用它，日报、背包等页面接管后优先保留新页面。最后一个面板与对话都结束时只关闭自己的 View，卸载由 `BossRushUIKit.ResetStaticCaches` 兜底。复查入口为 `SharedModalInput` 执行回归。隔离游戏已分别验证 CS 风格第一人称 0.24.86 和 FirstPersonCamera 1.3.1。
 
 ## 附录五：全项目统一水墨主题（2026-11-25，COMPAT，L2，未实机）
 

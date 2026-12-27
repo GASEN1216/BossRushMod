@@ -24,6 +24,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CA_Attack), "OnStart")]
+    [BossRushAlwaysOn("霜之哀伤的行为跟着物品走")]
     public static class FrostmourneAttackFxPatch
     {
         [HarmonyPostfix]

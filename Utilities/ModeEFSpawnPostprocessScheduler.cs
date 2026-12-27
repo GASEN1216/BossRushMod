@@ -43,7 +43,6 @@ namespace BossRush
             public EnemySpawnCoreOptions options;
             public UniTaskCompletionSource<EnemySpawnCoreResult> completionSource;
             public ModeEFSpawnProfiler profiler;
-            public int queuedFrame;
             public int deadlineFrame;
         }
 
@@ -57,6 +56,18 @@ namespace BossRush
         private const int MODE_EF_SPAWN_POSTPROCESS_SPRINT_MAX_STEPS_PER_TICK = 16;
         private readonly Queue<ModeEFSpawnPostprocessJob> modeEFSpawnPostprocessQueue
             = new Queue<ModeEFSpawnPostprocessJob>();
+
+        // 轮转时队首不一定最老。下界允许早于实际冲刺帧，不能晚于任何在队任务。
+        private int earliestSprintFrame = int.MaxValue;
+
+        private void EnqueuePostprocessJob(ModeEFSpawnPostprocessJob job)
+        {
+            modeEFSpawnPostprocessQueue.Enqueue(job);
+            int sprintFrame = job.deadlineFrame - MODE_EF_SPAWN_POSTPROCESS_FINAL_SPRINT_FRAMES;
+            earliestSprintFrame = modeEFSpawnPostprocessQueue.Count == 1
+                ? sprintFrame
+                : Math.Min(earliestSprintFrame, sprintFrame);
+        }
 
         internal void ClearModeEFSpawnPostprocessScheduler()
         {
@@ -114,21 +125,29 @@ namespace BossRush
 
                 if (!completed)
                 {
-                    modeEFSpawnPostprocessQueue.Enqueue(job);
+                    EnqueuePostprocessJob(job);
                 }
             }
         }
 
         private bool HasModeEFSpawnPostprocessSprintPressure(int currentFrame)
         {
+            if (currentFrame < earliestSprintFrame) return false;
+
+            // 最早的任务可能已提交或取消。只有到达下界才核对剩余任务。
+            int nextSprintFrame = int.MaxValue;
             foreach (ModeEFSpawnPostprocessJob queuedJob in modeEFSpawnPostprocessQueue)
             {
                 if (IsModeEFSpawnPostprocessJobInFinalSprint(queuedJob, currentFrame))
                 {
                     return true;
                 }
+
+                nextSprintFrame = Math.Min(nextSprintFrame,
+                    queuedJob.deadlineFrame - MODE_EF_SPAWN_POSTPROCESS_FINAL_SPRINT_FRAMES);
             }
 
+            earliestSprintFrame = nextSprintFrame;
             return false;
         }
 
@@ -172,13 +191,13 @@ namespace BossRush
             };
 
             string detail = actualPreset != null ? actualPreset.displayName : "unknown";
-            ModeEFSpawnProfiler profiler = new ModeEFSpawnProfiler("ModeEFSpawnPostprocess", detail);
+            ModeEFSpawnProfiler profiler = ModeEFSpawnProfiler.Start("ModeEFSpawnPostprocess", detail);
             profiler.Mark("Queued");
             int queuedFrame = Time.frameCount;
 
             UniTaskCompletionSource<EnemySpawnCoreResult> completionSource =
                 new UniTaskCompletionSource<EnemySpawnCoreResult>();
-            modeEFSpawnPostprocessQueue.Enqueue(new ModeEFSpawnPostprocessJob
+            EnqueuePostprocessJob(new ModeEFSpawnPostprocessJob
             {
                 context = ctx,
                 actualPreset = actualPreset,
@@ -192,7 +211,6 @@ namespace BossRush
                 options = options,
                 completionSource = completionSource,
                 profiler = profiler,
-                queuedFrame = queuedFrame,
                 deadlineFrame = queuedFrame + MODE_EF_SPAWN_POSTPROCESS_SOFT_DEADLINE_FRAMES,
             });
             return completionSource.Task;

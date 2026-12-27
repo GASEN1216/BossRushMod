@@ -148,6 +148,7 @@ internal static class Program
         CheckBridges();
         CoopFactsRegression.Run(Check);
         CheckExtractionLeases();
+        CheckBridgesWhenPackOff();
         CheckNotes();
         CheckQuestTable();
         FinalBossRegression.Run(Check);
@@ -372,6 +373,26 @@ internal static class Program
         Arm("ch1"); owner = ModBehaviour.Instance; owner.modeGActive = true;
         owner.TickCampaignModeBridge(1f);
         Check(owner.ResolveCampaignCurrentMode() == null, "Mode G cannot masquerade as standard");
+    }
+
+    // 拆分版：征程包没生效时宿主不调 OnAwake（_owner 为空），竞技场 / 挑战 / 丧尸照样经宿主薄桥发通知；
+    // 四个通知与模式轮询都要安静早返，不能把空引用抛回胜利结算或撤离流程。
+    private static void CheckBridgesWhenPackOff()
+    {
+        var dormant = new CampaignRuntimeModule(null);
+        int before = CampaignProgressService.Notifications;
+        bool threw = false;
+        try
+        {
+            dormant.NotifyCampaignStandardCleared();
+            dormant.NotifyCampaignModeDWaveComplete(5);
+            dormant.NotifyCampaignModeFExtracted();
+            dormant.NotifyCampaignZombieExtracted();
+            dormant.TickCampaignModeBridge(1f);
+        }
+        catch (Exception) { threw = true; }
+        Check(!threw && CampaignProgressService.Notifications == before,
+            "campaign pack off: victory / extraction notices return quietly without an owner");
     }
 
     private static void CheckNotes()

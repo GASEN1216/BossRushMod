@@ -48,8 +48,87 @@ internal static class Program
         Check(SceneLoader.Subscribers == 0, name + ": loading subscription released");
         Check(ModBehaviour.Errors.Count == 0, name + ": no swallowed runtime exception");
     }
+    private static void Tick(DangerousPrototypeCommission module) { Time.unscaledTime += 1.01f; module.OnUpdate(0f, 0f); }
+    /// <summary>叮当靠报到进来：不在场时怎么跑都不扫场景；来了、换了、走了都能正确挂上与重挂。</summary>
+    private static void HostRegistration()
+    {
+        SavesSystem.CurrentSlot = 2;
+        LevelManager.AfterInit = true;
+        LevelManager.Instance = new LevelManager { IsBaseLevel = true };
+        CharacterMainControl.Main = new CharacterMainControl { Health = new Health() };
+        SceneLoader.IsSceneLoading = false;
+        ModBehaviour.Errors.Clear();
+        DangerousPrototypeCommission.RegisterHost(new GoblinInteractable());
+        var module = new DangerousPrototypeCommission();
+        module.OnAwake(new ModBehaviour());
+        Check(module.CanAccept, "registration case starts eligible");
+        for (int i = 0; i < 120; i++) Tick(module);
+        Check(UnityEngine.Object.SceneScans == 0, "absent Dingdang never triggers a scene scan");
+        Check(Get<object>(module, "option") == null, "no option without a registered host");
+        var hidden = new GoblinInteractable(); hidden.gameObject.activeInHierarchy = false;
+        var first = new GoblinInteractable(); var second = new GoblinInteractable();
+        DangerousPrototypeCommission.RegisterHost(null);
+        DangerousPrototypeCommission.RegisterHost(hidden);
+        AffinityManager.Level = 9;
+        DangerousPrototypeCommission.RegisterHost(first); DangerousPrototypeCommission.RegisterHost(first);
+        Tick(module);
+        Check(first.Group.Count == 0, "registered host below the affinity gate gets no option");
+        AffinityManager.Level = 10;
+        Tick(module); Tick(module);
+        Check(hidden.Group.Count == 0 && first.Group.Count == 1, "late eligibility attaches once to the active registered host");
+        DangerousPrototypeCommission.RegisterHost(second);
+        Tick(module);
+        Check(second.Group.Count == 0, "a second host does not steal a live option");
+        UnityEngine.Object.Destroy(first); UnityEngine.Object.Destroy(first.gameObject);
+        Tick(module);
+        Check(second.Group.Count == 1, "destroyed host falls back to another registered one");
+        module.OnSceneLoaded(new SceneRuntimeContext());
+        Check(second.Group.Count == 0, "scene change removes the option");
+        Tick(module);
+        Check(second.Group.Count == 1, "surviving host is re-attached after a scene change without re-registering");
+        module.OnDestroy();
+        Check(second.Group.Count == 0 && UnityEngine.Object.SceneScans == 0, "shutdown detaches and no path ever scanned the scene");
+        Check(ModBehaviour.Errors.Count == 0, "registration path raised no swallowed exception");
+    }
+    private static void RaidRegistration()
+    {
+        var commission = new DangerousPrototypeCommission();
+        commission.OnAwake(new ModBehaviour());
+        var raid = new DangerousPrototypeRuntimeModule();
+        for (int i = 0; i < 24; i++) raid.Poll(1);
+        Check(raid.GroundAttempts == 15, "missing host does not extend the bench placement budget");
+        var first = new GoblinInteractable();
+        first.gameObject.scene.handle = 1;
+        first.gameObject.activeInHierarchy = false;
+        var other = new GoblinInteractable();
+        other.gameObject.scene.handle = 2;
+        DangerousPrototypeCommission.RegisterHost(first);
+        DangerousPrototypeCommission.RegisterHost(other);
+        raid.Poll(1);
+        Check(first.Group.Count == 0 && other.Group.Count == 0, "skip inactive and different-scene raid hosts");
+        first.gameObject.activeInHierarchy = true;
+        raid.Poll(1);
+        Check(first.Group.Count == 1, "late raid host gets option after placement retries ended");
+        var option = (DangerousPrototypeInteractable)first.Group[0];
+        raid.Poll(1);
+        Check(first.Group.Count == 1 && first.Group[0] == option && option.Runtime == raid, "later polls preserve the same entry");
+        var token = raid.BeginDialogue();
+        raid.Leave();
+        Check(token.IsCancellationRequested && !raid.DialogueOpen, "scene exit cancels the old test dialogue");
+        Check(option == null && first.Group.Count == 0, "scene exit detaches and destroys the old raid option");
+        UnityEngine.Object.Destroy(first.gameObject);
+        raid.Poll(2);
+        Check(other.Group.Count == 1, "new area picks its registered host");
+        raid.Leave();
+        commission.OnDestroy();
+        raid.Poll(2);
+        Check(other.Group.Count == 0 && UnityEngine.Object.SceneScans == 0, "no stale host or scene scan after shutdown");
+        Check(ModBehaviour.Errors.Count == 0, "raid registration raised no swallowed exception");
+    }
     private static void Main()
     {
+        HostRegistration();
+        RaidRegistration();
         DangerousPrototypeCommissionInteractable option;
         var module = Setup(out option);
         module.Accept(new DangerousPrototypeCommissionInteractable { Owner = module });

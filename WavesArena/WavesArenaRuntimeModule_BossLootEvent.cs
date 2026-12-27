@@ -19,22 +19,25 @@ namespace BossRush
         {
             try
             {
-                // [调试] 记录事件触发
-                string bossName = bossMain != null ? bossMain.gameObject.name : "null";
-                ModBehaviour.DevLog("[BossRush] OnBossBeforeSpawnLoot_LootAndRewards 被调用: bossName=" + bossName + ", IsActive=" + owner.IsActive + ", modeFActive=" + owner.IsModeFActive);
-
-                // 空检查
                 if (bossMain == null)
                 {
                     ModBehaviour.DevLog("[BossRush] 掉落事件跳过: bossMain=null");
                     return;
                 }
 
+                // E/F 保留官方箱，波次判定用不到角色名称。种子掉落在自身门控通过后再判定种类。
+                bool allowModeEFIndependentLoot = owner.IsModeFActive || owner.IsModeEActive;
+                bool needBossIdentity = !allowModeEFIndependentLoot;
+#if BOSSRUSH_DEV
+                needBossIdentity = true;
+#endif
+                string bossName = needBossIdentity ? bossMain.gameObject.name : null;
+                ModBehaviour.DevLog("[BossRush] OnBossBeforeSpawnLoot_LootAndRewards 被调用: bossName=" + bossName + ", IsActive=" + owner.IsActive + ", modeFActive=" + owner.IsModeFActive);
+
                 // 龙王Boss特殊处理：即使owner.IsActive=false，只要在bossSpawnTimes中有记录就继续处理
                 // 原因：龙王第三阶段召唤龙裔遗族，龙裔死亡会先触发OnAllEnemiesDefeated设置owner.IsActive=false
                 // 然后龙王联动死亡才触发此事件，此时需要允许龙王的掉落逻辑执行
-                bool isDragonKing = IsDragonKingBoss(bossMain);
-                bool allowModeEFIndependentLoot = owner.IsModeFActive || owner.IsModeEActive;
+                bool isDragonKing = needBossIdentity && IsDragonKingBoss(bossMain);
                 if (!owner.IsActive && !isDragonKing && !allowModeEFIndependentLoot)
                 {
                     // 本分支不碰 dropBoxOnDead，官方 characterItem 箱照建；

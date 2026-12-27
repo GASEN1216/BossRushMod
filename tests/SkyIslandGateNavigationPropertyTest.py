@@ -24,7 +24,7 @@ def number(value):
 
 def read_gates():
     source = clean_source((ROOT / "SkyIsland/SkyIslandGates.cs").read_text(encoding="utf-8-sig"))
-    pattern = (r'Add\(root, wood, wallLayer, "([^"\n]+)", new Vector3\((' + NUMBER + r'),\s*(' + NUMBER +
+    pattern = (r'Add\(root, kit, wallLayer, "([^"\n]+)", new Vector3\((' + NUMBER + r'),\s*(' + NUMBER +
                r'),\s*(' + NUMBER + r')\),\s*(' + NUMBER + r'),\s*(' + NUMBER + r')\)')
     result = {}
     for gate_id, x, y, z, yaw, width in re.findall(pattern, source):
@@ -45,7 +45,7 @@ def read_gates():
 
 def verify_bridge_notices(layout):
     source = clean_source((ROOT / "SkyIsland/SkyIslandGates.cs").read_text(encoding="utf-8-sig"))
-    pattern = (r'AddSign\(root, wood, wallLayer, "([^"\n]+)", new Vector3\((' + NUMBER + r'),\s*(' +
+    pattern = (r'AddSign\(root, kit, wallLayer, "([^"\n]+)", new Vector3\((' + NUMBER + r'),\s*(' +
                NUMBER + r'),\s*(' + NUMBER + r')\)\)')
     rows = re.findall(pattern, source)
     assert len(rows) == 10, "五桥必须各有两端木牌"
@@ -61,15 +61,17 @@ def verify_bridge_notices(layout):
         island = bridge["from"] if endpoint == 0 else bridge["to"]
         assert (gate_id, island) not in covered, "木牌重复放在同一桥头 " + gate_id
         covered.add((gate_id, island))
-        # 两根木桩和标牌中心都必须落在入口岛的实体对应导航面上。
-        for offset in (-2.4, 0, 2.4):
-            support = [point[0] + offset, point[1], point[2]]
+        # 两根木桩和标牌中心都必须落在入口岛的实体对应导航面上。木桩跟着牌根转（与牌面平行，不再从牌面右下角穿出来压字）。
+        yaw = math.radians(number(re.search(r"\bSignYaw\s*=\s*([-0-9.]+f)", source).group(1)))
+        for dx, dz in ((-2.4, .16), (0, 0), (2.4, .16)):
+            support = [point[0] + dx * math.cos(yaw) + dz * math.sin(yaw), point[1], point[2] - dx * math.sin(yaw) + dz * math.cos(yaw)]
             triangles = [[nav["vertices"][i] for i in face] for face, region in
                          zip(nav["triangles"], nav["triangleRegions"]) if region == island]
             assert any(inside(xz(support), [xz(p) for p in tri]) and
                        abs(height(xz(support), tri) - support[1]) < .001 for tri in triangles), "木牌木桩落点未贴入口岛地面 " + gate_id
     assert len(covered) == 10, "两端木牌缺失"
     assert "sign.transform.SetParent(world.transform, false)" in source, "木牌不能随门根隐藏"
+    assert source.count("sign.transform.localRotation = Quaternion.Euler(0f, SignYaw, 0f)") == 3, "三种牌子的木桩都要跟牌面平行"
     assert "label.text = Notice(gate.Id, open, story)" in source, "木牌缺少通行状态更新"
     assert "ZombieModeUIHelper.GetGameFont()" in source and "signs.Clear()" in source, "木牌缺少游戏字体或独立回收"
 

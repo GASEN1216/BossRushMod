@@ -33,13 +33,14 @@ def source_block(source, signature):
 
 
 coop = "ZombieMode/ZombieModeRuntimeModule_Coop.cs"
+personal_combat = "ZombieMode/ZombieModeCoopPersonalCombat.cs"
 selection = "ZombieMode/ZombieModeRewardOptionCore.cs"
 extraction = "ZombieMode/ZombieModeRuntimeModule_Extraction.cs"
 target_entry = "ZombieMode/ZombieModeRuntimeModule_TargetSceneEntry.cs"
 inventory_transfer = "ZombieMode/ZombieModeRuntimeModule_InventoryTransfer.cs"
 wave = "ZombieMode/ZombieModeRuntimeModule_WaveController.cs"
 models = "ZombieMode/ZombieModeModels.cs"
-generated = "using System; using System.Collections; using System.Collections.Generic; using UnityEngine; using UnityEngine.SceneManagement; using Duckov.Economy; using Duckov.UI; namespace BossRush {\n"
+generated = "using System; using System.Collections; using System.Collections.Generic; using UnityEngine; using UnityEngine.UI; using UnityEngine.SceneManagement; using Duckov.Economy; using Duckov.UI; namespace BossRush {\n"
 generated += block(models, "public enum ZombieModeRewardType") + "\n"
 generated += block(coop, "internal sealed class CoopZombiePersonal") + "\n"
 for dto in ("CoopZombieEnemy", "CoopZombieTerminal", "CoopZombieWorld", "CoopZombieCommand", "CoopZombieArea"):
@@ -62,6 +63,7 @@ for path, signature in (
     (coop, "private void ResetCoopZombieEntryTransaction("),
     ("ZombieMode/ZombieModeRuntimeModule.cs", "internal bool IsZombieModeRunValid("),
     ("ZombieMode/ZombieModeRuntimeModule.cs", "internal void TickZombieMode("),
+    ("ZombieMode/ZombieModeRewards.cs", "private bool TryRecoverZombieModeRewardPanel("),
     (target_entry, "internal System.Collections.IEnumerator WaitForZombieModeTargetSceneActiveThenInitialize("),
     (target_entry, "private bool IsZombieModeTargetSceneEntryCurrent("),
     (coop, "internal static object CaptureZombieModeRewardUiToken("),
@@ -113,15 +115,26 @@ for path, signature in (
     (coop, "private int GetCoopZombieRewardPollution("),
     (coop, "private bool ApplyCoopZombiePersonal("),
     (coop, "private bool ApplyCoopZombieAmmo("),
+    (coop, "private int coopZombieDeclinedRun\n"),
+    (personal_combat, "private void SettleCoopZombieWaveSupply("),
+    (personal_combat, "private bool ApplyCoopZombieRequisition("),
     (coop, "public override void OnUpdate("),
     (coop, "private void SendCoopZombieCommand("),
     (coop, "private void ApplyCoopZombieStarterConfirmation("),
     (selection, "private int GetZombieModeOptionTradeoffPollutionGain("),
     ("ZombieMode/ZombieModeRuntimeModule_RewardCatalogAndSelection.cs", "private void RollZombieModeRewardOptions("),
+    (wave, "private void FailZombieModeActive("),
     (wave, "internal static bool IsZombieModeBossWave("),
 ):
     generated += block(path, signature) + "\n"
-generated += "} internal sealed partial class ZombieModeRewardSelectionView {" + block("ZombieMode/ZombieModeRewardSelectionView.cs", "private void Select(ZombieModeRewardType rewardType, RectTransform cardRect, object token)") + "} internal sealed partial class ZombieModeStarterChoiceView {" + block("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private bool KeepCoopHostStartChoice(") + "}}"
+view_path = "ZombieMode/ZombieModeRewardSelectionView.cs"
+view = (ROOT / view_path).read_text(encoding="utf-8-sig")
+can_interact = view.index("private bool CanInteract =>")
+generated += "} internal sealed partial class ZombieModeRewardSelectionView {\n"
+generated += view[can_interact:view.index(";", can_interact) + 1] + "\n"
+generated += block(view_path, "private Button CreateRefreshButton(") + "\n"
+generated += block(view_path, "private void Select(ZombieModeRewardType rewardType, RectTransform cardRect, object token)")
+generated += "} internal sealed partial class ZombieModeStarterChoiceView {" + block("ZombieMode/ZombieModeEntry_StarterLoadout.cs", "private bool KeepCoopHostStartChoice(") + "}}"
 generated += "namespace BossRush { internal sealed partial class ZombieModeCashInvestmentView {" + block("ZombieMode/ZombieModeCashInvestmentView.cs", "internal void AbortInitialization(") + block("ZombieMode/ZombieModeCashInvestmentView.cs", "private void RestoreInputState(") + "}}"
 generated += "namespace BossRush { internal sealed partial class ZombieModeExtractionOpportunityView {" + block("ZombieMode/ZombieModeExtractionController.cs", "private void Choose(") + block("ZombieMode/ZombieModeExtractionController.cs", "internal void ReleaseInput(") + "}}"
 harasser = block("ZombieMode/ZombieModePollution_RuntimeComponents.cs", "public sealed class ZombieModeHarasserProjectileRuntime")
@@ -153,8 +166,8 @@ assert len(localized_calls) == 11, "all actual co-op waiting/refund/decline text
 (OUT / "Localization.cs").write_text('namespace BossRush { internal static class ZombieCoopLocalization { internal static void Register(){' + '\n'.join(localized_calls) + '} private static void InjectZombieModeString(string key,string cn,string en){L10n.Register(key,cn,en);} }}', encoding="utf-8")
 (OUT / "source-hashes.txt").write_text("\n".join(
     hashlib.sha256((ROOT / path).read_bytes()).hexdigest() + " " + path
-    for path in (coop, selection, extraction, target_entry, inventory_transfer, wave, models, starter, localization, "ZombieMode/ZombieModeRuntimeModule.cs", "ZombieMode/ZombieModeCashInvestmentView.cs", "ZombieMode/ZombieModeRuntimeModule_Hud.cs", "ZombieMode/ZombieModeRuntimeModule_RewardCatalogAndSelection.cs", "ZombieMode/ZombieModeRewardSelectionView.cs", "ZombieMode/ZombieModeExtractionController.cs", "ZombieMode/ZombieModeRuntimeModule_PollutionSkills.cs", "ZombieMode/ZombieModePollution_RuntimeComponents.cs", "ZombieMode/ZombieModeRewardEffectsAndNpc.cs", "Utilities/CoopGameplayChannel.cs", "Common/UI/BossRushUIFeel.cs")), encoding="utf-8")
-sources = [HERE / "Program.cs", HERE / "WaitingUiBoundaries.cs", OUT / "Production.cs", OUT / "Extraction.cs", OUT / "WaitingUi.cs", OUT / "Localization.cs", ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs"]
+    for path in (coop, personal_combat, selection, extraction, target_entry, inventory_transfer, wave, models, starter, localization, "ZombieMode/ZombieModeRewards.cs", "ZombieMode/ZombieModeRuntimeModule.cs", "ZombieMode/ZombieModeCashInvestmentView.cs", "ZombieMode/ZombieModeRuntimeModule_Hud.cs", "ZombieMode/ZombieModeRuntimeModule_RewardCatalogAndSelection.cs", "ZombieMode/ZombieModeRewardSelectionView.cs", "ZombieMode/ZombieModeExtractionController.cs", "ZombieMode/ZombieModeRuntimeModule_PollutionSkills.cs", "ZombieMode/ZombieModePollution_RuntimeComponents.cs", "ZombieMode/ZombieModeRewardEffectsAndNpc.cs", "Utilities/CoopGameplayChannel.cs", "Common/UI/BossRushUIFeel.cs")), encoding="utf-8")
+sources = [HERE / "Program.cs", ROOT / "Common/Coop/CoopExtractionReturn.cs", ROOT / "tests/fixtures/ModeFCoop/ExtractionScenes.cs", HERE / "WaitingUiBoundaries.cs", OUT / "Production.cs", OUT / "Extraction.cs", OUT / "WaitingUi.cs", OUT / "Localization.cs", ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs"]
 includes = "".join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in sources)
 project = OUT / "Regression.csproj"
 project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0414</NoWarn></PropertyGroup><ItemGroup>' + includes + '</ItemGroup></Project>', encoding="utf-8")

@@ -71,7 +71,9 @@ namespace BossRush
             sounds.Play("moon_drop", moon);
             Noise(moon, 55);
             show?.Cue("moonfall", 1, moon.position);
-            show?.Cue("moonfall", 2, moon.position - Vector3.up * 4);
+            float below;
+            if (!world.TryGroundAt(moon.position, out below)) below = moon.position.y - 4.75f;
+            show?.Cue("moonfall", 2, new Vector3(moon.position.x, below, moon.position.z));
         }
 
         private void TickStage(float dt)
@@ -117,7 +119,8 @@ namespace BossRush
                     states.Switch("moon_drop", "landed", FloodPhase == "peak", Wet, closedDoors);
                     wallOpen = true;
                     sounds.Play("moon_wall", moon);
-                    show?.Cue("moonfall", 4, at);
+                    // 墙沿南北立着，月亮朝西撞穿：碎墙和灰从墙脚起，朝它滚的方向喷。
+                    show?.Cue("moonfall", 4, new Vector3(198, at.y - 2, at.z), Quaternion.LookRotation(Vector3.left));
                     Noise(moon, 60);
                 }
                 if (!shelfReady && at.x < 182)
@@ -135,7 +138,8 @@ namespace BossRush
             MoonLanded = true;
             sounds.Stop("moon_roll_loop");
             show?.Stop("moonfall", 3, moon);
-            show?.Cue("moonfall", 5, moon.position);
+            // 水花起在浅滩的水面上，跟着月亮冲过去的方向扑
+            show?.Cue("moonfall", 5, new Vector3(moon.position.x, FloodPhase == "peak" ? .53f : -1.2f, moon.position.z), Quaternion.LookRotation(Vector3.left));
             moonCaptured = false;
             splashTime = 0;
             sounds.Play("moon_splash", moon);
@@ -146,6 +150,30 @@ namespace BossRush
             if (posts.Exists(p => p.Alive && (p.Id == "wangshu" || p.Role == MoonwatchCombatTuning.Role.Observatory)))
                 Status(L10n.T("【测月站广播】目标回波归零！重复——东偏南方位目标消失！谁动了校准仪？！",
                     "[Lunar Survey Station PA] Target return dropped to zero! Repeat — ESE target gone! Who touched the calibrator?!"), false);
+        }
+
+        // 导流洞主洞的中线，从堵头顺坡往下到出口闸室。
+        private static readonly Vector3[] Bore =
+        {
+            new Vector3(546, -5, -162), new Vector3(558, -5.22f, -163), new Vector3(569.9f, -5.44f, -164.1f), new Vector3(577.6f, -5.58f, -165.4f),
+            new Vector3(585, -5.72f, -168.1f), new Vector3(591.8f, -5.87f, -172), new Vector3(597.8f, -6.01f, -177.1f), new Vector3(602.9f, -6.15f, -183.1f),
+            new Vector3(609.2f, -6.35f, -192.1f), new Vector3(615.5f, -6.55f, -201.1f), new Vector3(620.6f, -6.7f, -207.1f), new Vector3(626.6f, -6.84f, -212.2f),
+            new Vector3(633.4f, -6.98f, -216.1f), new Vector3(640.5f, -7.12f, -219), new Vector3(652, -7.35f, -223.2f), new Vector3(665, -7.6f, -228)
+        };
+
+        /// <summary>洪峰灌进洞里：一道浪头从上游十来米外扑过来。已经积了水的那一段，浪走在水面上。</summary>
+        private void TunnelCrest()
+        {
+            Vector3 me = player.transform.position;
+            int near = 0;
+            for (int i = 1; i < Bore.Length; i++)
+                if ((Bore[i] - me).sqrMagnitude < (Bore[near] - me).sqrMagnitude) near = i;
+            int from = Mathf.Clamp(near - 1, 0, Bore.Length - 2);
+            Vector3 at = Bore[from], way = Bore[from + 1] - at;
+            at.y = Mathf.Max(at.y, -5.3f);
+            way.y = 0;
+            show?.Cue("tunnel_flood", 1, at, Quaternion.LookRotation(way));
+            SkyIslandImpactFx.Shake(me, SkyIslandImpactFx.BossShake);
         }
 
         private void SweepImpact(Vector3 from, Vector3 to, float radius, HashSet<Health> hits)

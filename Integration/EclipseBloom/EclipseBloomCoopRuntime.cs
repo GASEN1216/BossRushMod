@@ -23,6 +23,7 @@ namespace BossRush
     }
 
     /// <summary>花冠底模由原生 AI 同步；玩法频道只传部位、预警和本地引导进度请求。</summary>
+    [BossRushAlwaysOn("原创首领也在竞技场外生成，联机碰撞、特效与 AI 必须跟随实体")]
     internal sealed class EclipseBloomCoopRuntime : BossRushRuntimeModuleBase
     {
         [Serializable] private sealed class World { public EclipseBloomCoopState[] Battles; }

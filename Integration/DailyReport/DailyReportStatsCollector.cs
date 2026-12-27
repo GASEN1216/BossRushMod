@@ -83,7 +83,8 @@ namespace BossRush
         /// </summary>
         internal static void OnGlobalDead(Health target, DamageInfo info)
         {
-            if (BossRushCoop.IsConnected) { CoopPersonalProgressRuntimeModule.Dead(target, info); return; }
+            // 联机：本机主角的阵亡在自己这台机器上记；其余由房主按人分账。
+            if (BossRushCoop.IsConnected && (target == null || !target.IsMainCharacterHealth)) { CoopPersonalProgressRuntimeModule.Dead(target, info); return; }
             if (!IsActive()) return;
             try
             {
@@ -115,7 +116,8 @@ namespace BossRush
         /// </summary>
         internal static void OnGlobalHurt(Health target, DamageInfo info)
         {
-            if (BossRushCoop.IsConnected) { CoopPersonalProgressRuntimeModule.Hurt(target, info); return; }
+            // 联机：本机主角的承伤在自己这台机器上记（房主那边队友的代理角色收不到这个事件）；其余由房主按人分账。
+            if (BossRushCoop.IsConnected && (target == null || !target.IsMainCharacterHealth)) { CoopPersonalProgressRuntimeModule.Hurt(target, info); return; }
             if (!IsActive()) return;
             try
             {

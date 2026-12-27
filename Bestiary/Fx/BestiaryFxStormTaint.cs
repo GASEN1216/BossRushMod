@@ -34,6 +34,17 @@ namespace BossRush
 
         private static readonly Stack<BestiaryFxStormTaint> pool = new Stack<BestiaryFxStormTaint>(PoolCap);
 
+        /// <summary>挂出去的那几份（含正在收尾的）。</summary>
+        private static readonly List<BestiaryFxStormTaint> worn = new List<BestiaryFxStormTaint>(PoolCap);
+
+        /// <summary>这个 Transform 身上看得出岚染没有；装成箱子藏着时算没有（联机房主照着告诉客机，见 CoopEnemyExp）。</summary>
+        internal static bool WornBy(Transform t)
+        {
+            for (int i = 0; i < worn.Count; i++)
+                if (worn[i] != null && !worn[i].held && ReferenceEquals(worn[i].target, t)) return true;
+            return false;
+        }
+
         /// <summary>读数（全自动验收 / F3）：正挂着的份数、新建过几份、从池里拿过几次、这一刻池里几份。</summary>
         internal static int Live, Built, Reused;
         internal static int Pooled { get { return pool.Count; } }
@@ -164,6 +175,7 @@ namespace BossRush
             drainUntil = -1f;
             held = false;
             Live++;
+            worn.Add(this);
             transform.position = c.position;
             gameObject.SetActive(true);
             bool near = Near(c.position);
@@ -263,6 +275,7 @@ namespace BossRush
             listener = null;
             drainUntil = -1f;
             Live--;
+            worn.Remove(this);
             if (mist != null) mist.Clear(true);
             if (arcs != null) arcs.Clear(true);
             if (eyes != null) eyes.Clear(true);
@@ -277,6 +290,7 @@ namespace BossRush
         {
             // 换图时场景里的这一份连同怪一起被销毁：只记账，池里的空引用下次取时跳过。
             if (bound) { bound = false; Live--; }
+            worn.Remove(this);
         }
 
         /// <summary>模块销毁（BestiaryRuntimeModule.OnDestroy）：池里的销毁、清空；读数归零。挂着的那几份随怪的去留自己收。</summary>
@@ -287,6 +301,7 @@ namespace BossRush
                 BestiaryFxStormTaint fx = pool.Pop();
                 if (fx != null) Destroy(fx.gameObject);
             }
+            worn.Clear();
             Built = 0;
             Reused = 0;
         }

@@ -41,7 +41,9 @@ namespace BossRush
         private float leap = -1f, dying = -1f, lastOpening;
         /// <summary>箱盖张开到能看见牙龈：此时打的是要害，铁皮减伤不生效。</summary>
         internal bool MouthOpen { get { return lastOpening >= 40f || swallow > 0f || leap >= 0f || dying >= 0f; } }
-        private bool popped, disposed;
+        private bool popped, disposed, leaving;
+        /// <summary>钻进土里一共多久。</summary>
+        internal const float LeaveSeconds = 1.3f;
         private GreedyMimicAttack currentAttack;
         private static readonly Color Wood = new Color(0.24f, 0.08f, 0.035f);
         private static readonly Color Gold = new Color(0.95f, 0.57f, 0.13f);
@@ -552,9 +554,26 @@ namespace BossRush
             popped = false;
             SyncHudVisibility();
         }
+        /// <summary>自己走开：合上嘴，沉进土里，扬一点土。</summary>
+        internal void Leave()
+        {
+            Defeated();
+            leaving = true;
+            BossRushFxBurst dust = BossRushFxKit.Dust(new Color(0.42f, 0.34f, 0.27f, 0.5f), 16);
+            dust.ShapeRadius = 1.4f; dust.SpeedMin = 0.8f; dust.SpeedMax = 2f;
+            Fx(Root.transform.position + Vector3.up * 0.1f, dust);
+        }
         private void TickDeath(float dt)
         {
             dying += dt;
+            if (leaving)
+            {
+                float sink = Mathf.Clamp01((dying - 0.2f) / (LeaveSeconds - 0.3f));
+                jaw.localRotation = Quaternion.Slerp(jaw.localRotation, Quaternion.identity, Mathf.Min(1f, dt * 12f));
+                Body.localPosition = Vector3.down * (3.8f * sink * sink);
+                if (sink >= 1f && Body.gameObject.activeSelf) Body.gameObject.SetActive(false);
+                return;
+            }
             float inflate = Mathf.Clamp01(dying / 0.35f);
             if (!popped)
             {

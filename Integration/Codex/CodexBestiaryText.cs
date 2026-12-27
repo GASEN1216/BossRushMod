@@ -255,5 +255,33 @@ namespace BossRush
                 default: return null;
             }
         }
+
+        /// <summary>九只巢穴主岚化后的必杀与应对（独立方法，不改动 Counter 的 1:1 覆盖表）。</summary>
+        internal static string StormLairNote(string familyId, bool zh)
+        {
+            switch (familyId)
+            {
+                case "gz_lair_rustslime":
+                    return Pick(zh, "拍扁：无声摊开再猛收，看见停拍就往外退。", "Flatten: spreads silent then snaps shut; clear out on the pause.");
+                case "wh_lair_stackworm":
+                    return Pick(zh, "散架：几节依次立起砸向脚下，一直侧跑别停。", "Topple: segments slam in sequence; keep moving sideways.");
+                case "ls_lair_coalgolem":
+                    return Pick(zh, "添煤：炉门往里猛吸后喷火，顺反方向跑开。", "Stoke: draws air inward before blasting fire; run away early.");
+                case "fm_lair_haystack":
+                    return Pick(zh, "燎原：四面起火往内收，找准留出的缺口穿出。", "Wildfire: flames close inward; slip through the open gap.");
+                case "tg_lair_mudeel":
+                    return Pick(zh, "退潮：泥水抽空停半拍，掀来泥浪时掐准翻滚。", "Ebb: mud pulls back before a wave; time your roll.");
+                case "jl_lair_vat":
+                    return Pick(zh, "破舱：罐上五道裂缝逐一亮起，亮完前躲开或绕墙。", "Rupture: five cracks light in turn; leave sightline before the fifth.");
+                case "ta_lair_iceworm":
+                    return Pick(zh, "塌冰：冰面分三拍碎裂，踩着先塌过的那片走。", "Slab Fall: ice drops in three beats; step onto cleared ground.");
+                case "sz_lair_thundercloud":
+                    return Pick(zh, "落幕雷：云影跟着走，鼓响第三下才真正落雷。", "Curtain Bolt: shadow tracks you; dodge on the third drumbeat.");
+                case "si_lair_floatstone":
+                    return Pick(zh, "悬山：石头升空铺开影子，站进影子之间的空档。", "Hanging Peak: stones float above shadows; stand between the marks.");
+                default:
+                    return null;
+            }
+        }
     }
 }

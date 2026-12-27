@@ -221,6 +221,26 @@ internal static class Program
         Check(ModeHGroupHallOfFame.FindEvictionIndex(new List<ModeHHallOfFameRecordDto> { Legacy("x", "1"), Legacy("y", "2") }) == 0,
             "without group records the oldest (index 0) is evicted as before");
 
+        // 2026-12-25 名人堂比筹码：筹码赛季排在押真钱的旧赛季前面，先比筹码、再比押中场数；旧赛季之间照旧
+        long bestChips;
+        Check(!ModeHGroupHallOfFame.TryGetBestChips(records, out bestChips), "no chip season yet: no personal best");
+        records.Add(Chips("e", 1, 6, 31800, "2026-02-01")); records.Add(Chips("f", 6, 6, 9000, "2026-02-02"));
+        records.Add(Chips("g", 4, 6, 31800, "2026-02-03")); records.Add(Chips("h", 4, 6, 31800, "2026-01-15"));
+        records.Add(Chips("i", 0, 6, 100, "2026-02-04")); // 押中 0 场、只剩 100 筹码：仍排在每一个押真钱的旧赛季前面
+        ranked = ModeHGroupHallOfFame.Rank(records);
+        Check(ranked.Count == 9 && ranked[0].hallOfFameId == "h" && ranked[1].hallOfFameId == "g"
+            && ranked[2].hallOfFameId == "e" && ranked[3].hallOfFameId == "f", "chip seasons rank by chips, then wins, then earlier season");
+        Check(ranked[4].hallOfFameId == "i", "the weakest chip season still ranks ahead of every real-money season");
+        Check(ranked[5].hallOfFameId == "c" && ranked[6].hallOfFameId == "b" && ranked[7].hallOfFameId == "d" && ranked[8].hallOfFameId == "a",
+            "real-money seasons keep their old order behind every chip season");
+        Check(ModeHGroupHallOfFame.TryGetBestChips(records, out bestChips) && bestChips == 31800, "personal best is the highest chip season, uncapped");
+        Check(ModeHGroupHallOfFame.IsChipRecord(records[5]) && !ModeHGroupHallOfFame.IsChipRecord(records[2])
+            && ModeHGroupHallOfFame.TryDecodeScore(records[5], out wins, out matches, out net) && wins == 1 && matches == 6 && net == 31800,
+            "the chip tag leaves the three-part score readable");
+        Check(records[ModeHGroupHallOfFame.FindEvictionIndex(records)].hallOfFameId == "a", "a full hall evicts a real-money season before any chip season");
+        records.RemoveAll(r => ModeHGroupHallOfFame.IsGroupRecord(r) && !ModeHGroupHallOfFame.IsChipRecord(r));
+        Check(records[ModeHGroupHallOfFame.FindEvictionIndex(records)].hallOfFameId == "i", "among chip seasons the fewest chips goes first; the best stays");
+
         Console.WriteLine(_failures == 0 ? "ModeHGroupRoster: PASS" : "ModeHGroupRoster: FAIL (" + _failures + ")");
         return _failures == 0 ? 0 : 1;
     }
@@ -273,6 +293,13 @@ internal static class Program
             hallOfFameId = id, archetypeId = ModeHGroupHallOfFame.ArchetypeTag,
             quirkId = ModeHGroupHallOfFame.EncodeScore(wins, matches, net), createdUtc = created,
         };
+    }
+
+    private static ModeHHallOfFameRecordDto Chips(string id, int wins, int matches, long chips, string created)
+    {
+        ModeHHallOfFameRecordDto record = Group(id, wins, matches, chips, created);
+        record.anomalyId = ModeHGroupHallOfFame.ChipTag;
+        return record;
     }
 
     private static ModeHHallOfFameRecordDto Legacy(string id, string created)

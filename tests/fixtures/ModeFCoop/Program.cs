@@ -86,10 +86,10 @@ internal static class Program
         var ladder=new ModeFRuntimeModule();ladder.coopEpoch="ladder";ladder.coopLocalAsset="A";ladder.World(new CoopModeFState {Epoch="after-ladder",Active=true});int beforeLadder=PlayerStorageBuffer.Buffer.Count;
         for(int kill=1;kill<=20;kill++)Check(ladder.Apply(new CoopModeFPersonal {Epoch="ladder",Kind="kill",Kills=kill}),"old ladder kill "+kill);
         Check(PlayerStorageBuffer.Buffer.Count==beforeLadder+29,"20 old kills preserve twenty covers six sprays two roadblocks and one wire pack");
-        var returning=new ModeFRuntimeModule();returning.Begin();returning.modeFActive=false;returning.coopExtractionAwaitingReceipts=true;
+        var returning=new ModeFRuntimeModule();returning.Begin();returning.modeFActive=false;returning.WaitForExtractionReceipts();
         returning.coopPersonal.Pending.Add(new FakePersonal.Entry {Player="p1",Asset="A",Id="extract:older:",Payload=oldExtract});
         returning.Tick();Check(returning.NativeReturns==1,"new extraction native return ignores a still unpaid old extraction epoch");
-        returning.coopExtractionAwaitingReceipts=true;returning.coopPersonal.Pending.Add(new FakePersonal.Entry {Player="p1",Asset="A",Id="extract:"+returning.coopEpoch+":",Payload=new CoopModeFPersonal()});returning.Tick();
+        returning.WaitForExtractionReceipts();returning.coopPersonal.Pending.Add(new FakePersonal.Entry {Player="p1",Asset="A",Id="extract:"+returning.coopEpoch+":",Payload=new CoopModeFPersonal()});returning.Tick();
         Check(returning.NativeReturns==1,"current extraction still waits for its own connected original asset acknowledgement");
         var json=BossRushCoopJson.ToJson(new CoopModeFState {Epoch="wire",Active=true,ExtractionPosition=new UnityEngine.Vector3(1,2,3),Players=new[]{new CoopModeFPlayerState {Id="p15",AssetId="asset15",Marks=8,Admitted=true}}});
         var decoded=BossRushCoopJson.FromJson<CoopModeFState>(json);
@@ -195,6 +195,34 @@ internal static class Program
         Check(pendingAdmission.modeFState.ExtractionResolved
             && pendingAdmission.coopPersonal.Pending.Exists(x => x.Player == entrant.Id && x.Payload.Kind == "extract"),
             "F a single living admitted entrant extracts after completing the countdown");
+
+        foreach (var member in BossRushCoop.Players)
+        {
+            member.AssetId = "A";
+            member.IsConnected = true;
+            member.Character = new CharacterMainControl();
+        }
+        CharacterMainControl.Main = BossRushCoop.Players[0].Character;
+        var fallen = new ModeFRuntimeModule();
+        fallen.Begin();
+        var teammate = BossRushCoop.FindPlayer("p1");
+        var teammateState = fallen.coopPlayers["p1"];
+        teammateState.Admitted = true;
+        teammateState.Marks = 3;
+        teammate.Character.Destroyed = true;
+        fallen.Tick(0.5f);
+        Check(teammateState.Marks == 3 && !teammateState.Dead, "F a body gone for a moment is not yet a death");
+        teammate.IsConnected = false; teammate.Character = null; fallen.Tick(2f);
+        teammate.IsConnected = true; fallen.Tick(2f);
+        Check(teammateState.Marks == 3 && !teammateState.Dead, "F disconnect and unbound reconnect only suspend personal marks");
+        teammate.Character = new CharacterMainControl(); fallen.Tick(2f);
+        Check(fallen.Marks(teammate.Character) == 3, "F a reconnected body keeps its marks");
+        teammate.Character.Destroyed = true; fallen.Tick(0.5f); fallen.Tick(0.5f);
+        Check(teammateState.Marks == 0 && teammateState.Dead, "F a teammate whose proxy was destroyed loses marks as a real death");
+        teammate.Character = new CharacterMainControl(); fallen.Tick(0.5f);
+        Check(!teammateState.Dead && fallen.Marks(teammate.Character) == 0, "F a new body after death starts without old marks");
+        teammateState.Marks = 2; teammate.Character.Health.IsDead = true; fallen.Tick(0.1f);
+        Check(teammateState.Marks == 0 && teammateState.Dead, "F an observed dead body clears marks at once");
         Console.WriteLine("ModeFCoop: "+checks+" PASS; production E/F personal admission, ownership, receipt order and early-inactive settlement; engine and delivery adapters.");
     }
 }

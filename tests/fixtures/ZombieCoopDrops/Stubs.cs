@@ -104,7 +104,7 @@ namespace BossRush
         private bool CreateZombieModePurificationPoint(int runId, Vector3 position, int value) { if (!StarCreated) return false; StarPositions.Add(position); StarValues.Add(value); return true; }
         private void AddZombieModeEarnedPurificationPoints(int amount) { EarnedLocal += amount; }
         // Per-participant point receipts; the real delivery executes in ZombieCoopFlow.
-        private void DeliverCoopZombiePoints(int amount) { CoopDelivered += amount; }
+        private void DeliverCoopZombiePoints(int amount, int surge = 0) { CoopDelivered += amount; }
         // Elite lootbox creation (prefab, scene move, shared world loot registration) is guarded by ZombieModeEnemyDropInventoryGuard.
         private bool TrySpawnZombieModeEliteLootbox(int runId, Vector3 position) { EliteBoxes.Add(position); return true; }
         private void RecordZombieModeAggregatedDrop(int stars, int ammo, int eliteBoxes, int convertedBoxes) { RecordedStars += stars; RecordedAmmo += ammo; RecordedElite += eliteBoxes; }

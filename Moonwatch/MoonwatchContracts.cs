@@ -5,7 +5,7 @@ namespace BossRush
     internal static class MoonwatchContracts
     {
         internal const int Start = 590300;
-        internal const int Count = 17;
+        internal const int Count = 20;
         internal static readonly string[] Residents =
         {
             "huishu", "shibo", "xiaoye", "shanhuolang", "zhaoer", "sunpo", "xiaoyouchai", "shuoshu", "laobanniang", "laodaoyou", "laoguance", "laodian"
@@ -172,6 +172,33 @@ namespace BossRush
                 "Voltage box on this antenna array keeps blowing fuses, and standard stock ran dry months ago! Old Shi down at the cement plant workshop hoards heavy-gauge copper fuses. Grab a box for me — just don't say who asked.",
                 "啪！这下合得严实，跟当年三号窑主闸箱一个脾气！你看盒角那点焊锡还温着，老东西哪来的陈年存货，分明现剪了他自己的备用铜排。",
                 "Snap — closed tight, same steady hum as Kiln Three's old switchboard! Look at the warm solder on the corner tab: that stubborn old man didn't have spare boxes lying around, he cut his own backup busbar for me.");
+            Side(entries, 590317, 3, 0, "三座土地庙", "Three Small Shrines",
+                "山货郎想请你从地里摘点东西，替他娘供到三座土地庙去。",
+                "Hill Peddler asks you to pick something from the fields and leave it at three roadside shrines on his mother's behalf.",
+                "从地里摘点东西，供到三座土地庙",
+                "Pick something from the fields and offer it at three roadside shrines",
+                "我娘从前赶集走夜路，见着土地庙就搁一头蒜，说土地公记性不好，隔久了不认人。如今她腿脚不行了。你替她走三座，地里长的随便摘一样，别空着手去就成。",
+                "Ma used to walk to market in the dark, and she'd leave a head of garlic at every shrine she passed. Said the old fellow forgets faces if you stay away too long. Her legs won't carry her now. Do three for her — anything that grows will do, just don't turn up empty-handed.",
+                "三座都供了？山脚那座香灰还是热的？……怪了，我还当就我娘一个人惦记这事。难怪孙婆摊上的蒜这阵子少得快。",
+                "All three? And the ash at the foot of the hill was still warm? ...Funny, I thought Ma was the only one who bothered. No wonder the garlic keeps vanishing off Granny Sun's stall.");
+            Side(entries, 590318, 0, 0, "听墙根", "Eavesdropping",
+                "灰鼠要你躲在高秆庄稼或芦苇丛里，听来三段敌人的闲话。",
+                "Grey Rat wants you to hide in tall crops or reeds and overhear three scraps of enemy talk.",
+                "藏在高秆庄稼或芦苇丛里，听三段敌人的闲话",
+                "Hide in tall crops or reeds and overhear three scraps of enemy talk",
+                "坐地虎的人一见我就闭嘴。你面生，又肯往玉米地里钻——蹲进去别动，等他们打旁边过，听三段回来学给我听。先别动手，人一跑就没得听了。",
+                "The Racketeer's crew goes quiet the moment they see me. They don't know your face, and you don't mind crawling into a cornfield. Get in, keep still, let them wander by, and bring me three things they say. No swinging at anyone first — once they run, there's nothing left to hear.",
+                "翻倍？孙婆一天才卖几包姜糖，他也好意思伸手……行，这话该递给谁我有数。肉那事你先别往外说，去年吃过的人里头，有我一个。",
+                "Double? Granny Sun sells maybe six bags of ginger candy a day and he wants a cut of that... Fine. I know whose ear it belongs in. And keep the meat business quiet. I was one of the people eating it last year.");
+            Side(entries, 590319, 8, 0, "夜游灯", "Night Tour Lamps",
+                "老板娘请你夜里把景区石板路上的五盏月亮灯拧亮。",
+                "The Shopkeeper asks you to twist on the five moon lamps along the scenic area's flagstone path at night.",
+                "夜里把景区的五盏月亮灯拧亮",
+                "Twist on the five moon lamps in the scenic area at night",
+                "「夜游」这两个字是我爹起的，灯也是他一盏盏装的。停业以后没人点了，线倒还通着，拧一下就亮。你夜里打那儿过，替我把那五盏拧上。",
+                "Dad came up with the name Night Tour, and he put in every one of those lamps himself. Nobody's lit them since we closed, but the wiring's still good — one twist does it. If you pass that way after dark, turn those five on for me.",
+                "我就在铺子门口看着，亮一盏数一盏。第五盏一亮，蛾子马上就围过来了，跟从前一样。往后天黑了，我自己去拧。",
+                "I stood in the shop doorway and counted them as they came on. The moths were at the fifth one before I'd finished counting, same as always. From now on I'll go and turn them on myself.");
         }
 
         private static void Side(List<NpcQuestDef> entries, int id, int resident, int gift, string zh, string en,

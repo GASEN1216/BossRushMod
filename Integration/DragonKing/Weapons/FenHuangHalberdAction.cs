@@ -496,6 +496,8 @@ namespace BossRush
                     FenHuangHalberdRuntime.DamageReceiverLayerMask
                 );
 
+                // 岚君和长虫的一条血共用多个球。跃击不经过官方近战补丁，每次落地自行去重。
+                HashSet<Health> impacted = new HashSet<Health>();
                 for (int i = 0; i < hitCount; i++)
                 {
                     Collider col = hitBuffer[i];
@@ -506,7 +508,7 @@ namespace BossRush
 
                     if (!IsEnemyReceiver(receiver)) continue;
 
-                    if (receiver.health == null || receiver.health.IsDead) continue;
+                    if (receiver.health == null || receiver.health.IsDead || !impacted.Add(receiver.health)) continue;
 
                     DamageInfo dmg = new DamageInfo(characterController);
                     dmg.damageValue = FenHuangHalberdConfig.LandingImpactDamage;

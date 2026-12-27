@@ -11,8 +11,10 @@ namespace BossRush
         /// <summary>Mode E 专用的虚拟 CharacterSpawnerRoot，用于让 BossLiveMapMod 检测到 Mode E 生成的敌人</summary>
         private CharacterSpawnerRoot modeEVirtualSpawnerRoot = null;
 
-        /// <summary>虚拟 SpawnerRoot 中已登记的 Mode E 敌人，避免重复 AddCreatedCharacter。</summary>
+        /// <summary>虚拟根的 createdCharacters 在根的生命周期内复用，登记集用于跳过新兵的两次移除扫描。</summary>
         private readonly HashSet<CharacterMainControl> modeESpawnerRootRegisteredEnemies = new HashSet<CharacterMainControl>();
+        private System.Collections.IList cachedCharacters;
+        private List<CharacterMainControl>.Enumerator registrationStamp;
 
         private static FieldInfo modeESpawnerRootCreatedCharactersField = null;
         private static PropertyInfo modeESpawnerRootCreatedCharactersProperty = null;
@@ -22,6 +24,13 @@ namespace BossRush
         internal void ClearRegisteredEnemies()
         {
             modeESpawnerRootRegisteredEnemies.Clear();
+        }
+
+        private void ResetRootCache()
+        {
+            cachedCharacters = null;
+            registrationStamp = default(List<CharacterMainControl>.Enumerator);
+            ClearRegisteredEnemies();
         }
 
         #region Mode E BossLiveMapMod 集成
@@ -35,6 +44,7 @@ namespace BossRush
         private CharacterSpawnerRoot GetOrCreateModeESpawnerRoot()
         {
             if (modeEVirtualSpawnerRoot != null) return modeEVirtualSpawnerRoot;
+            ResetRootCache();
 
             try
             {
@@ -59,6 +69,7 @@ namespace BossRush
             {
                 return null;
             }
+            if (cachedCharacters != null) return cachedCharacters;
 
             try
             {
@@ -91,20 +102,40 @@ namespace BossRush
 
                 if (modeESpawnerRootCreatedCharactersField != null)
                 {
-                    return modeESpawnerRootCreatedCharactersField.GetValue(modeEVirtualSpawnerRoot) as System.Collections.IList;
+                    cachedCharacters = modeESpawnerRootCreatedCharactersField.GetValue(modeEVirtualSpawnerRoot) as System.Collections.IList;
+                }
+                else if (modeESpawnerRootCreatedCharactersProperty != null)
+                {
+                    cachedCharacters = modeESpawnerRootCreatedCharactersProperty.GetValue(modeEVirtualSpawnerRoot, null) as System.Collections.IList;
                 }
 
-                if (modeESpawnerRootCreatedCharactersProperty != null)
-                {
-                    return modeESpawnerRootCreatedCharactersProperty.GetValue(modeEVirtualSpawnerRoot, null) as System.Collections.IList;
-                }
+                // 首次成功取到列表时，以实际内容为准（包括早前反射失败后才取得的列表）。
+                if (cachedCharacters != null) ClearRegisteredEnemies();
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[ModeE] [WARNING] 获取虚拟 SpawnerRoot CreatedCharacters 失败: " + e.Message);
             }
 
-            return null;
+            return cachedCharacters;
+        }
+
+        private void RememberListVersion()
+        {
+            if (cachedCharacters is List<CharacterMainControl> list) registrationStamp = list.GetEnumerator();
+        }
+
+        private bool IsRegistrationCurrent(System.Collections.IList list)
+        {
+            if (list.Count != modeESpawnerRootRegisteredEnemies.Count) return false;
+            if (list.Count == 0) return true;
+            if (!(list is List<CharacterMainControl>)) return false;
+
+            // 外部 Mod 也能改公开列表，甚至原位替换元素而不改长度。用值类型枚举器的副本
+            // 检查列表版本，正常路径只读首项，不分配。仅在外部等长改写后走重建。
+            var stamp = registrationStamp;
+            try { return stamp.MoveNext(); }
+            catch (InvalidOperationException) { return false; }
         }
 
         private void RemoveModeEEnemyFromSpawnerRootList(CharacterMainControl character)
@@ -114,24 +145,32 @@ namespace BossRush
                 System.Collections.IList list = GetModeESpawnerRootCreatedCharactersList();
                 if (list == null)
                 {
+                    modeESpawnerRootRegisteredEnemies.Remove(character);
                     return;
                 }
+
+                bool rebuild = !IsRegistrationCurrent(list);
+                if (rebuild) modeESpawnerRootRegisteredEnemies.Clear();
+                else if (!modeESpawnerRootRegisteredEnemies.Remove(character)) return;
 
                 for (int i = list.Count - 1; i >= 0; i--)
                 {
                     object entry = list[i];
-                    if (entry == null)
+                    if (object.ReferenceEquals(entry, character))
                     {
                         list.RemoveAt(i);
-                        continue;
+                        if (!rebuild) break;
                     }
-
-                    CharacterMainControl existing = entry as CharacterMainControl;
-                    if (existing != null && object.ReferenceEquals(existing, character))
+                    else if (entry == null)
                     {
                         list.RemoveAt(i);
+                    }
+                    else if (rebuild && entry is CharacterMainControl existing)
+                    {
+                        modeESpawnerRootRegisteredEnemies.Add(existing);
                     }
                 }
+                RememberListVersion();
             }
             catch { }
         }
@@ -142,15 +181,7 @@ namespace BossRush
         /// </summary>
         internal void UnregisterModeEEnemyFromSpawnerRoot(CharacterMainControl character)
         {
-            try
-            {
-                modeESpawnerRootRegisteredEnemies.Remove(character);
-
-                if (modeEVirtualSpawnerRoot == null) return;
-
-                RemoveModeEEnemyFromSpawnerRootList(character);
-            }
-            catch { }
+            RemoveModeEEnemyFromSpawnerRootList(character);
         }
 
         /// <summary>
@@ -172,6 +203,7 @@ namespace BossRush
                     RemoveModeEEnemyFromSpawnerRootList(character);
                     modeESpawnerRootRegisteredEnemies.Add(character);
                     root.AddCreatedCharacter(character);
+                    RememberListVersion();
                 }
             }
             catch (Exception e)
@@ -203,10 +235,10 @@ namespace BossRush
                     {
                         UnityEngine.Object.Destroy(modeEVirtualSpawnerRoot.gameObject);
                     }
-                    modeEVirtualSpawnerRoot = null;
-                    modeESpawnerRootRegisteredEnemies.Clear();
                     ModBehaviour.DevLog("[ModeE] 已清理虚拟 CharacterSpawnerRoot");
                 }
+                modeEVirtualSpawnerRoot = null;
+                ResetRootCache();
             }
             catch (Exception e)
             {

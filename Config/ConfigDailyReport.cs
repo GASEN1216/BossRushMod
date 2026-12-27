@@ -75,7 +75,7 @@ namespace BossRush
                 if (addBoolMethod == null || config == null) return;
                 string key = ModName + DailyReportModConfigKeySuffix;
                 string label = ModConfigOptionLocalization.Label(key, "鸭科夫日报：每日战绩、签到与悬赏", "Duckov Daily: Recap, Check-in and Bounties");
-                addBoolMethod.Invoke(null, new object[] { ModName, key, label, config.dailyReportEnabled });
+                BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, key, label, config.dailyReportEnabled });
                 DevLog("[BossRush] 日报配置项注册成功");
             }
             catch (Exception ex)
@@ -92,7 +92,7 @@ namespace BossRush
         {
             try
             {
-                return config != null && config.dailyReportEnabled;
+                return config != null && config.dailyReportEnabled && BossRushPacks.IsOn(BossRushPackIds.DailyReport);
             }
             catch (Exception)
             {

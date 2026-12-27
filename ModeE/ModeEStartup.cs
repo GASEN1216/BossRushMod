@@ -837,7 +837,15 @@ namespace BossRush
         /// </summary>
         public bool TryStartModeE()
         {
-            if (BossRushCoop.IsConnected && !BossRushCoop.SessionReady) return false;
+            if (BossRushCoop.IsConnected && !BossRushCoop.SessionReady)
+            {
+                // 有队友还没过内容校验时划地为营不开，营旗不扣，本场退回普通 BossRush；带了营旗的房主要知道原因。
+                if (BossRushCoop.IsHost && DetectFactionFlag().flagItem != null)
+                    modeEHost.ShowMessage(L10n.T(
+                        "划地为营没有开始：有队友还没通过异象的版本校验。营旗没有消耗，本场按普通 Boss Rush 进行。",
+                        "Faction War didn't start: a teammate hasn't passed the Anomaly version check. Your Faction Flag was not used; this run continues as a regular Boss Rush."));
+                return false;
+            }
             if (BossRushCoop.IsClient && modeEActive) return RetryCoopModeEAdmission();
             if (coopChannel != null && coopChannel.Request("enter")) return true;
             // Mode H 真实资产风险门（加法分支，设计提案 §24.3）：

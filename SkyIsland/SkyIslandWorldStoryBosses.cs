@@ -25,7 +25,10 @@ namespace BossRush
         private long coopNoteSequence;
         internal static void DeliverCoopBossNote(string playerId, SkyIslandBossProfile profile, Vector3 position)
         {
-            if (coopNoteOwner == null || string.IsNullOrEmpty(playerId) || profile == null) return;
+            if (string.IsNullOrEmpty(playerId) || profile == null) return;
+            // 联机时不派发 Defeated，NPC 委托的头目目标在这里另送一张收据（房主自己的也走这条）；与手记记没记上无关，同单机。
+            CoopPersonalProgressRuntimeModule.QuestBossKill(playerId, NpcQuestCatalog.IslandBoss(profile.Id));
+            if (coopNoteOwner == null) return;
             coopNoteOwner.coopBossNotes.Deliver(playerId, "note:" + (++coopNoteOwner.coopNoteSequence),
                 new BossNote { ProfileId = profile.Id, Position = position });
         }

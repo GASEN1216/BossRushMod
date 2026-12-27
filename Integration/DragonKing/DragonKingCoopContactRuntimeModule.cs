@@ -28,6 +28,7 @@ namespace BossRush
     }
 
     /// <summary>远端模型由 COOP 插值，碰撞击退须在角色本人执行；生命令牌防止旧碰撞推动复活后的新角色。</summary>
+    [BossRushAlwaysOn("原创首领也在竞技场外生成，联机碰撞、特效与 AI 必须跟随实体")]
     internal sealed class DragonKingCoopContactRuntimeModule : BossRushRuntimeModuleBase
     {
         [Serializable] private sealed class Body { public string Run, Asset, Stream, Token, SceneToken; public int Scene; public long Revision; }
@@ -102,7 +103,10 @@ namespace BossRush
         {
             if (!BossRushCoop.HasBoundScene || string.IsNullOrEmpty(run)) return;
             // 许可由接收角色本机计时；长时间兼容暂停后的旧接触不能补打。
-            token = localBody != null ? Guid.NewGuid().ToString("N") : string.Empty;
+            // 许可还没过期就沿用、只续期：一秒内接连两次推拉（两只怪先后勾中同一人）时，每次请求都换令牌会让在途的那次被拒。
+            // 换身体、死亡复活、换图、换槽由 RefreshBody 换新令牌，旧的照样作废。
+            if (localBody == null || string.IsNullOrEmpty(token) || Time.unscaledTime >= tokenUntil)
+                token = localBody != null ? Guid.NewGuid().ToString("N") : string.Empty;
             tokenUntil = Time.unscaledTime + 1f;
             var value = new Body { Run = run, Scene = scene, SceneToken = worldToken, Asset = asset, Stream = stream, Token = token, Revision = ++revision };
             if (BossRushCoop.IsHost) ApplyBody(BossRushCoop.LocalPlayerId, value);
@@ -127,7 +131,8 @@ namespace BossRush
                 state.Retired.Add(state.Value.Stream); state.Value = null;
             }
             if (state.Value != null && value.Revision <= state.Value.Revision) return;
-            state.Value = value; state.Character = member.Character; state.Until = Time.unscaledTime + 1f;
+            // 房主这份缓存比接收方的 1 秒短：先过期、先重新请求，用缓存令牌发出的推拉都能在对方到期前送达。
+            state.Value = value; state.Character = member.Character; state.Until = Time.unscaledTime + 0.5f;
         }
         internal static void Push(CharacterMainControl player, Vector3 velocity, string id, float seconds = 0f, bool dodge = false)
         {
@@ -171,7 +176,7 @@ namespace BossRush
             {
                 RefreshBody();
                 if (!BossRushCoop.HasBoundScene || localBody != body || body == null || body.Health == null || body.Health.IsDead
-                    || value.Run != run || value.Scene != scene || value.SceneToken != worldToken || value.Asset != asset || value.Token != token || Time.unscaledTime >= tokenUntil) yield break;
+                    || value.Run != run || value.Scene != scene || value.SceneToken != worldToken || value.Asset != asset || value.Token != token) yield break; // 到期只在 ApplyPush 接手时验一次，已经开始的这一下走完
                 if (!value.Dodge || !BossSkillDamageRules.IsDodging(body))
                     body.SetForceMoveVelocity(value.Velocity * (1f - elapsed / value.Seconds));
                 elapsed += Time.deltaTime;

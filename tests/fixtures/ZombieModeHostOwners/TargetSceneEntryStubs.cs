@@ -96,8 +96,8 @@ namespace BossRush
     {
         internal static int Invitations, CashCalls;
         internal static long Cash;
-        internal static bool RefundInvitation() { Invitations++; return true; }
-        internal static bool RefundCash(long amount) { CashCalls++; Cash += amount; return true; }
+        internal static bool RefundInvitation(string owner) { Invitations++; return true; }
+        internal static bool RefundCash(long amount, string owner) { CashCalls++; Cash += amount; return true; }
     }
     public sealed class ModBehaviour : UnityEngine.Object
     {

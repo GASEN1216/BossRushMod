@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BossRush
 {
-    /// <summary>个人联机比赛凭证。现金和押品仍由原押注账本提交；此处只保存选择、结果与去重事实。</summary>
+    /// <summary>个人联机比赛凭证。筹码与旧押注由押注账本提交，此处保存选择、结果和本场结算快照。</summary>
     internal sealed class ModeHCoopLedger : IDisposable, IBossRushSaveBatchSource
     {
         internal const string StorageKey = "BossRush_ModeHCoop_v1";
@@ -12,7 +12,10 @@ namespace BossRush
         {
             public string Run, Token, Created;
             public long Seed, Net;
-            public int Match, Odds, Winner;
+            // 旧凭证未记录筹码。保留每场余额，重放末场收据时不读下一季的账本。
+            public long ChipBalance, ChipDelta;
+            public bool ChipBet;
+            public int Match, Odds, Winner, Quote;
             public bool Red, Resolved, Final, Forfeited;
         }
         [Serializable] internal sealed class Data
@@ -56,11 +59,13 @@ namespace BossRush
             return null;
         }
         internal bool Owns(string run, int match) { return Find(store.Current, run, match) != null; }
+        internal bool Matches(string run, int match, long seed)
+        { Round round = Find(store.Current, run, match); return round != null && round.Seed == seed; }
         internal bool ResolveSide(string run, int match, bool fallback)
         { Round round = Find(store.Current, run, match); return round != null ? round.Red : fallback; }
         internal bool IsResolved(string run, int match)
         { Round round = Find(store.Current, run, match); return round != null && round.Resolved; }
-        internal bool Prepare(string run, int match, long seed, bool red, int odds)
+        internal bool Prepare(string run, int match, long seed, bool red, int odds, int quote = 0)
         {
             if (string.IsNullOrEmpty(run) || run.Length > 128 || match < 1 || match > ModeHConfig.SeasonMatchCount) return false;
             Data next = Copy();
@@ -76,7 +81,7 @@ namespace BossRush
                     if (remove < 0) return false;
                     next.Rounds.RemoveAt(remove);
                 }
-                next.Rounds.Add(new Round { Run = run, Match = match, Seed = seed, Red = red, Odds = odds, Created = DateTime.UtcNow.ToString("O") });
+                next.Rounds.Add(new Round { Run = run, Match = match, Seed = seed, Red = red, Odds = odds, Quote = quote, Created = DateTime.UtcNow.ToString("O") });
                 return Persist(next);
             }
             string error;
@@ -90,9 +95,10 @@ namespace BossRush
             Data next = Copy(); Round round = Find(next, run, match);
             if (round == null || round.Resolved) return false;
             bool red = bet.betSide == ModeHCashBetService.BetSideRed;
-            if (round.Red != red || round.Odds != bet.odds)
+            int quote = bet.payoutDenominator > 0 ? bet.payoutDenominator : round.Quote;
+            if (round.Red != red || round.Odds != bet.odds || round.Quote != quote)
             {
-                round.Red = red; round.Odds = bet.odds;
+                round.Red = red; round.Odds = bet.odds; round.Quote = quote;
                 return Persist(next);
             }
             string error; return engine.RequestFlush(out error);
@@ -132,7 +138,8 @@ namespace BossRush
             if (round.Resolved && (round.Token != result.Token || round.Winner != result.Winner || round.Final != result.Final)) return false;
             bool won = !round.Forfeited && result.Winner == (round.Red ? ModeHGroupBattle.WinnerRed : ModeHGroupBattle.WinnerBlue);
             ModeHCashBetRecord bet = ModeHCashBetService.Current;
-            if (bet != null && bet.runId == result.Run && bet.matchIndex == result.Match)
+            if (bet == null) return false;
+            if (!round.Resolved && bet.runId == result.Run && bet.matchIndex == result.Match)
             {
                 if (bet.status == ModeHCashBetService.StatusReserved)
                 {
@@ -148,20 +155,41 @@ namespace BossRush
                     bet = ModeHCashBetService.Current;
                 }
                 if (bet == null || bet.status == ModeHCashBetService.StatusReserved) return false;
-                round.Net = bet.payout - bet.amount;
+                // 筹码只在赛季结束时换钱。旧版现金收据仍按原来的净额记账。
+                round.ChipBet = bet.kind == ModeHCashBetService.KindChips;
+                if (round.ChipBet) round.ChipDelta = bet.payout - bet.amount;
+                else round.Net = bet.payout - bet.amount - bet.fee;
             }
             if (!round.Resolved)
             {
+                round.ChipBalance = ModeHCashBetService.ChipsOf(bet, result.Run);
                 round.Resolved = true; round.Token = result.Token; round.Winner = result.Winner; round.Final = result.Final;
                 if (!Persist(next)) return false;
             }
             else { string error; if (!engine.RequestFlush(out error)) return false; }
-            if (result.Final && !host) return InsertHall(next, result.Run);
+            if (result.Final && !host)
+            {
+                // 客机没有本地赛季战报。以已验证的末场收据触发兑付，持久记下兑付或欠款后才能确认收据。
+                if (bet.chipRunId == result.Run)
+                {
+                    long cash;
+                    if (!ModeHCashBetService.TryGetSeasonCashOut(result.Run, out cash)
+                        && !ModeHCashBetService.TryCashOutSeason(result.Run, out cash))
+                    {
+                        ModeHCashBetRecord pending = ModeHCashBetService.Current;
+                        if (pending == null || pending.pendingChipRunId != result.Run) return false;
+                    }
+                    if (!ModeHCashBetService.TryFlushChipSettlement()) return false;
+                }
+                return InsertHall(next, result.Run, round.ChipBalance);
+            }
             return true;
         }
-        private bool InsertHall(Data data, string run)
+        private bool InsertHall(Data data, string run, long chips)
         {
-            int wins = 0, matches = 0, maxOdds = 0; long net = 0;
+            long net = 0L;
+            int bestQuote = 0;
+            int wins = 0, matches = 0, maxOdds = 0;
             string created = null;
             List<string> tokens = new List<string>();
             foreach (Round round in data.Rounds)
@@ -170,18 +198,24 @@ namespace BossRush
                 matches++; tokens.Add(round.Token ?? string.Empty);
                 net = ModeHCashBetService.SaturatingAdd(net, round.Net);
                 if (!round.Forfeited && round.Winner == (round.Red ? ModeHGroupBattle.WinnerRed : ModeHGroupBattle.WinnerBlue))
-                { wins++; maxOdds = Math.Max(maxOdds, round.Odds); }
+                {
+                    wins++; maxOdds = Math.Max(maxOdds, round.Odds);
+                    if (round.Quote > 0 && round.Quote < 1000 && (bestQuote == 0 || round.Quote < bestQuote)) bestQuote = round.Quote;
+                }
                 if (created == null || string.CompareOrdinal(round.Created, created) < 0) created = round.Created;
             }
+            // 与房主同口径。新赛季按未封顶的筹码排，旧赛季有现金盈亏才按净额排。
+            bool chipSeason = net == 0L;
+            long score = chipSeason ? chips : ModeHCashBetService.SaturatingAdd(net, ModeHCashBetService.SeasonCashOutAmount(chips));
             string error;
             return ModeHSaveFlushCoordinator.RequestHallOfFameInsert(new ModeHHallOfFameRecordDto
             {
                 hallOfFameId = "hof|" + run, schemaVersion = ModeHConfig.CurrentSchemaVersion,
                 seasonVersion = ModeHConfig.CurrentSchemaVersion, archetypeId = ModeHGroupHallOfFame.ArchetypeTag,
-                quirkId = ModeHGroupHallOfFame.EncodeScore(wins, matches, net), createdUtc = created ?? string.Empty,
-                aliasKey = string.Empty, temperamentId = string.Empty, anomalyId = string.Empty, signatureCommandId = string.Empty,
+                quirkId = ModeHGroupHallOfFame.EncodeScore(wins, matches, score), createdUtc = created ?? string.Empty,
+                aliasKey = string.Empty, temperamentId = string.Empty, anomalyId = chipSeason ? ModeHGroupHallOfFame.ChipTag : string.Empty, signatureCommandId = string.Empty,
                 scarIds = new List<string>(), matchReportIds = tokens, substituteHistory = new List<string>(),
-                maxOddsWin = maxOdds, finalVirtualStakeCredits = wins, gameBuildSignature = string.Empty, modBuildSignature = string.Empty
+                maxOddsWin = bestQuote > 0 ? ModeHGroupHallOfFame.QuotedUpsetBase + bestQuote : maxOdds, finalVirtualStakeCredits = wins, gameBuildSignature = string.Empty, modBuildSignature = string.Empty
             }, out error, true);
         }
         internal string Describe(string run, int match)
@@ -190,6 +224,10 @@ namespace BossRush
             if (round == null) return L10n.T("本场观战，下一场可参与押注。", "Spectating this match; you can bet next round.");
             if (!round.Resolved) return L10n.T("等待比赛结果和个人结算。", "Waiting for the match result and your settlement.");
             bool won = !round.Forfeited && round.Winner == (round.Red ? ModeHGroupBattle.WinnerRed : ModeHGroupBattle.WinnerBlue);
+            if (round.ChipBet)
+                return L10n.T(won ? "本场押中，筹码变化 " : "本场未押中，筹码变化 ", won ? "Your pick won. Chips " : "Your pick lost. Chips ")
+                    + (round.ChipDelta > 0 ? "+" : string.Empty) + round.ChipDelta
+                    + L10n.T("，剩余 ", ". Balance ") + round.ChipBalance;
             return L10n.T(won ? "本场押中。净收益：" : "本场未押中。净收益：", won ? "Your pick won. Net: " : "Your pick lost. Net: ") + round.Net;
         }
         private bool Persist(Data data)

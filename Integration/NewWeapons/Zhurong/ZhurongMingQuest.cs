@@ -21,6 +21,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("蓝图配方的解锁事实存在这里；接任务的入口在数据层按包门控")]
     internal sealed class ZhurongMingQuest : BossRushRuntimeModuleBase, IOfficialQuestClient
     {
         internal const int QuestId = 590218;

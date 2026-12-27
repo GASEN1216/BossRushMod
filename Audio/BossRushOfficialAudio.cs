@@ -1,7 +1,7 @@
 // ============================================================================
 // BossRushOfficialAudio.cs - 官方音频入口的唯一反射绑定
 // ============================================================================
-// 为什么走反射：官方 AudioManager.Post / PostCustomSFX 返回 FMOD 的 EventInstance?，
+// 为什么走反射：官方 AudioManager.Post / AudioObject.PostCustomSFX 返回 FMOD 的 EventInstance?，
 //   AudioObject.StopAll 的参数是 FMOD 的 STOP_MODE。编译清单不引用 FMOD 程序集，直接调用就编不过，
 //   所以全 Mod 调官方音频都经这里反射（2026-11-19 统一：此前 17 处各自 GetMethod，
 //   PlaySoundEffect 的委托一直绑不上官方的非 void 返回值，每次都退回重新 GetMethod）。
@@ -26,7 +26,7 @@ namespace BossRush
     internal static class BossRushOfficialAudio
     {
         private static bool resolved;
-        private static MethodInfo postCustomSfx;   // AudioManager.PostCustomSFX(string, GameObject, bool)
+        private static MethodInfo postCustomSfx;   // AudioObject.PostCustomSFX(string, bool doRelease, bool loop)
         private static MethodInfo postAt;          // AudioManager.Post(string, GameObject)
         private static MethodInfo post2D;          // AudioManager.Post(string)：UI 音效，不挂发声体
         private static MethodInfo stopAll;         // AudioObject.StopAll(STOP_MODE)，官方是 internal
@@ -40,7 +40,7 @@ namespace BossRush
         private static MethodInfo eventSetVolume, eventSetPitch, eventStop;
         private static object eventStopAllowFadeOut;  // STOP_MODE.ALLOWFADEOUT（= 0）
 
-        /// <summary>官方 PostCustomSFX(string, GameObject, bool) 是否可用。</summary>
+        /// <summary>官方自定义文件入口与本地发声组件是否兼容。</summary>
         internal static bool HasPostCustomSfx { get { Resolve(); return postCustomSfx != null; } }
 
         /// <summary>官方 Post(string, GameObject) 是否可用。</summary>
@@ -65,7 +65,29 @@ namespace BossRush
         internal static bool TryPostCustomSfx(string filePath, GameObject target, bool loop, out object instance, out Exception error)
         {
             Resolve();
-            return Invoke(postCustomSfx, null, new object[] { filePath, target, loop }, out instance, out error);
+            instance = null;
+            error = null;
+            if (postCustomSfx == null) return false;
+            try
+            {
+                // 联机层会把 MPostCustomSFX 的本机路径当 FMOD 事件名发送。各端照常播放自己的
+                // 文件，走同一官方发声组件。普通 Post 事件保持原来的同步通道。
+                var manager = Duckov.AudioManager.Instance;
+                if (manager == null || string.IsNullOrWhiteSpace(filePath) || !Duckov.AudioManager.Initialized)
+                    return true;
+                if (target == null) target = manager.gameObject;
+                else if (!target.activeInHierarchy) return true;
+
+                // 与官方内部 AudioObject.GetOrCreate 一致，同一物体上的事件仍可由 StopAll 停止。
+                var emitter = target.GetComponent<Duckov.AudioObject>();
+                if (emitter == null) emitter = target.AddComponent<Duckov.AudioObject>();
+                return Invoke(postCustomSfx, emitter, new object[] { filePath, true, loop }, out instance, out error);
+            }
+            catch (Exception e)
+            {
+                error = e;
+                return false;
+            }
         }
 
         /// <summary>在发声体上播官方 FMOD 事件；返回官方事件实例（装箱）或 null，不抛。</summary>
@@ -200,8 +222,15 @@ namespace BossRush
         private static void ResolveOfficialMembers()
         {
             Type manager = typeof(Duckov.AudioManager);
-            postCustomSfx = manager.GetMethod("PostCustomSFX", BindingFlags.Public | BindingFlags.Static, null,
+            MethodInfo managerFile = manager.GetMethod("PostCustomSFX", BindingFlags.Public | BindingFlags.Static, null,
                 new[] { typeof(string), typeof(GameObject), typeof(bool) }, null);
+            MethodInfo localFile = typeof(Duckov.AudioObject).GetMethod("PostCustomSFX", BindingFlags.Public | BindingFlags.Instance, null,
+                new[] { typeof(string), typeof(bool), typeof(bool) }, null);
+            // 不允许回落到发送路径的入口。返回值必须与原封装交付的事件句柄同型。
+            if (managerFile != null && localFile != null && localFile.ReturnType == managerFile.ReturnType)
+                postCustomSfx = localFile;
+            else
+                ModBehaviour.DevLog("[BossRushOfficialAudio] [WARNING] 官方本地音效入口不兼容，无法播放自定义文件");
             postAt = manager.GetMethod("Post", BindingFlags.Public | BindingFlags.Static, null,
                 new[] { typeof(string), typeof(GameObject) }, null);
             post2D = manager.GetMethod("Post", BindingFlags.Public | BindingFlags.Static, null,

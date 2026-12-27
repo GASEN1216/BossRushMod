@@ -13,7 +13,12 @@ namespace Saves
     internal static class SavesSystem
     {
         internal static readonly Dictionary<string, object> Store = new Dictionary<string, object>(StringComparer.Ordinal);
+        internal static int CurrentSlot;
+        internal static bool IsSaving;
+        internal static Action OnSetFile, OnCollectSaveData;
         internal static bool FilePresent = true;
+        internal static string ThrowAfterSaving, RejectClear, RejectRead, RejectPositive;
+        internal static void SetFile(int slot) { CurrentSlot = slot; OnSetFile?.Invoke(); }
         internal static bool ThrowOnSave;
         internal static bool ThrowOnLoad;
         internal static int Writes;
@@ -21,6 +26,8 @@ namespace Saves
         internal static void Reset()
         {
             Store.Clear();
+            CurrentSlot = 1; OnSetFile = OnCollectSaveData = null;
+            IsSaving = false; ThrowAfterSaving = RejectClear = RejectRead = RejectPositive = null;
             FilePresent = true;
             ThrowOnSave = false;
             ThrowOnLoad = false;
@@ -32,12 +39,16 @@ namespace Saves
             if (ThrowOnSave) throw new Exception("save faulted");
             Writes++;
             if (!FilePresent) return;
+            if (key == RejectPositive && Convert.ToInt64(value) > 0) throw new Exception("receipt refused");
+            if (key == RejectClear && Convert.ToInt64(value) == 0) throw new Exception("clear refused");
             Store[key] = value;
+            if (key == ThrowAfterSaving) throw new Exception("observer after write");
         }
 
         internal static T Load<T>(string key)
         {
             if (ThrowOnLoad) throw new Exception("load faulted");
+            if (key == RejectRead) throw new Exception("load blocked");
             object value;
             if (Store.TryGetValue(key, out value)) return (T)value;
             return default(T);
@@ -54,8 +65,44 @@ namespace Saves
 namespace Duckov.Economy
 {
     /// <summary>经济替身。<see cref="Available"/> 为 false 对应官方 <c>Instance == null</c>：<c>Add</c> 返回 false。</summary>
-    internal static class EconomyManager
+    internal sealed class Cost
     {
+        internal long money;
+        internal bool Invitation;
+        internal Cost(long amount=0) { money = amount; }
+    }
+    internal sealed class EconomyManager
+    {
+        internal struct SaveData { internal long money; }
+        private static readonly EconomyManager instance = new EconomyManager();
+        internal static EconomyManager Instance { get { return Available ? instance : null; } }
+        internal object GenerateSaveData() { return new SaveData { money=Money }; }
+        internal static long Cash;
+        internal static bool ThrowAfterAdd;
+        internal static string ThrowAt;
+        internal static Action InsideAdd;
+        internal static bool IsEnough(Cost cost, bool account, bool cash)
+        {
+            return Available && (!cost.Invitation || ItemUtilities.Invitations > 0) && Money + Cash >= cost.money;
+        }
+        internal static bool Pay(Cost cost, bool account, bool cash)
+        {
+            if (!IsEnough(cost,account,cash)) return false;
+            if (cost.Invitation)
+            {
+                if (ThrowAt == "before-item") throw new Exception(ThrowAt);
+                ItemUtilities.Invitations--;
+                if (ThrowAt == "after-item") throw new Exception(ThrowAt);
+                return true;
+            }
+            if (ThrowAt == "before-cash") throw new Exception(ThrowAt);
+            long fromMoney = Math.Min(Money,cost.money);
+            Money -= fromMoney;
+            if (ThrowAt == "after-money") throw new Exception(ThrowAt);
+            Cash -= cost.money - fromMoney;
+            if (ThrowAt == "after-cash") throw new Exception(ThrowAt);
+            return true;
+        }
         internal static Action OnEconomyManagerLoaded;
         internal static bool Available = true;
         internal static bool ThrowOnAdd;
@@ -65,7 +112,7 @@ namespace Duckov.Economy
         {
             OnEconomyManagerLoaded = null;
             Available = true;
-            ThrowOnAdd = false;
+            ThrowOnAdd = ThrowAfterAdd = false; ThrowAt = null; InsideAdd = null; Cash = 0;
             Money = 0L;
         }
 
@@ -74,6 +121,8 @@ namespace Duckov.Economy
             if (ThrowOnAdd) throw new Exception("economy faulted");
             if (!Available) return false;
             Money += amount;
+            InsideAdd?.Invoke();
+            if (ThrowAfterAdd) throw new Exception("observer after Add");
             return true;
         }
 
@@ -96,14 +145,15 @@ namespace Duckov.UI
     internal static class NotificationText
     {
         internal static readonly List<string> Pushed = new List<string>();
-        internal static void Push(string text) { Pushed.Add(text); }
-        internal static void Reset() { Pushed.Clear(); }
+        internal static bool Throws;
+        internal static void Push(string text) { if (Throws) throw new Exception("toast unavailable"); Pushed.Add(text); }
+        internal static void Reset() { Pushed.Clear(); Throws = false; }
     }
 }
 
 namespace UnityEngine
 {
-    internal class Object
+    public class Object
     {
         internal bool Destroyed;
         public static bool operator ==(Object a, Object b) { return ReferenceEquals(a, b) || ((ReferenceEquals(a, null) || a.Destroyed) && (ReferenceEquals(b, null) || b.Destroyed)); }
@@ -128,8 +178,11 @@ internal static class LevelManager
 internal class InteractablePickup { }
 namespace ItemStatsSystem
 {
-    internal class Inventory : List<Item> { }
-    internal sealed class Item : UnityEngine.Object
+    internal class Inventory : List<Item>
+    {
+        internal void Save(string key) { Saves.SavesSystem.Save(key,Count); }
+    }
+    public sealed class Item : UnityEngine.Object
     {
         static int next;
         readonly int id = ++next;
@@ -142,6 +195,7 @@ namespace ItemStatsSystem
         internal bool IsBeingDestroyed { get { return Destroyed; } }
         internal int GetInstanceID() { return id; }
         internal Item GetCharacterItem() { return Character; }
+        internal void Save(string key) { Inventory.Save(key); }
         internal void DestroyTree()
         {
             if (InInventory != null) InInventory.Remove(this);
@@ -183,11 +237,13 @@ namespace ItemStatsSystem
         internal enum Destination { Backpack, Storage, Buffer, Ground, BrokenGround }
         internal static readonly List<Item> Delivered = new List<Item>();
         internal static bool ThrowOnSend, ThrowAfterSend;
+        internal static int Invitations;
+        internal static int GetItemCount(int id) { return Invitations; }
         internal static Destination Target;
         internal static int FailAfter;
         internal static void Reset()
         {
-            Delivered.Clear(); ThrowOnSend = ThrowAfterSend = false; Target = Destination.Backpack; FailAfter = -1;
+            Invitations = 0; Delivered.Clear(); ThrowOnSend = ThrowAfterSend = false; Target = Destination.Backpack; FailAfter = -1;
         }
         internal static void SendToPlayer(Item item, bool a, bool b)
         {
@@ -213,7 +269,7 @@ namespace ItemStatsSystem
                     PickupPresent = Target == Destination.Ground };
                 item.ActiveAgent.gameObject.activeInHierarchy = true;
             }
-            if (Target != Destination.BrokenGround) Delivered.Add(item);
+            if (Target != Destination.BrokenGround) { Delivered.Add(item); Invitations++; }
             if (ThrowAfterSend) throw new Exception("notification faulted after transfer");
         }
     }
@@ -221,6 +277,7 @@ namespace ItemStatsSystem
 
 namespace BossRush
 {
+    internal static class BossRushCoop { internal static string LocalAssetId; }
     internal static class L10n
     {
         internal static string T(string key) { return key; }
@@ -253,5 +310,21 @@ namespace BossRush
         internal bool HasInitialized() { return Initialized; }
     }
     internal sealed class BufferedTree { internal int rootInstanceID, RootTypeID; }
-    internal static class PlayerStorageBuffer { internal static object Instance; }
+    internal static class PlayerStorageBuffer
+    {
+        internal static object Instance;
+        internal static List<BufferedTree> Buffer { get { return PlayerStorage.IncomingItemBuffer; } }
+        internal static void SaveBuffer() { Saves.SavesSystem.Save("PlayerStorage_Buffer", Buffer.Count); }
+    }
+    internal static class ZombieModeMapSelectionHelper
+    {
+        internal static Duckov.Economy.Cost CreateZombieModeCost() { return new Duckov.Economy.Cost { Invitation = true }; }
+    }
+    internal sealed class ZombieModeRunState
+    {
+        internal bool EntryResourcesFinalized;
+        internal long PendingCashInvestment, ConfirmedCashInvested;
+    }
 }
+
+namespace ItemStatsSystem.Data { public sealed class ItemTreeData { } }

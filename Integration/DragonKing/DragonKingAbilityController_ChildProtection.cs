@@ -117,6 +117,7 @@ namespace BossRush
 
             // 清理当前攻击的特效
             CleanupAllEffects();
+            if (BossRushCoop.IsHost) CoopShowClear(bossCharacter);
 
             // 4. 暂停AI（禁用AI控制器、路径控制、行为树）
             StopBossMovementAndShooting();
@@ -611,6 +612,7 @@ namespace BossRush
 
                     // 启动追踪协程（使用统一的追踪弹幕方法）
                     RegisterTrackingProjectile(bolt, DragonKingConfig.PrismaticBoltLifetime);
+                    if (BossRushCoop.IsHost) CoopShowBolt(bossCharacter, playerCharacter, IsFactionTargetMode(), bossPos, direction);
 
                     // 播放音效
                     ModBehaviour.Instance?.PlaySoundEffect(DragonKingConfig.Sound_BoltSpawn);

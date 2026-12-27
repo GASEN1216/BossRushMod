@@ -60,6 +60,13 @@ if __name__ == "__main__":
     loot = (ROOT / "Tidegate/TidegateLoot.cs").read_text(encoding="utf-8-sig")
     hooks = (ROOT / "Tidegate/TidegateDrillHooks.cs").read_text(encoding="utf-8-sig")
     crane = (ROOT / "Tidegate/TidegateCraneDanger.cs").read_text(encoding="utf-8-sig")
+    wreck = (ROOT / "Tidegate/TidegateDroneWreck.cs").read_text(encoding="utf-8-sig")
+    warning = OUT / "DroneWarning.cs"
+    warning.write_text("using System; using System.Collections.Generic; using UnityEngine;\n"
+                       "namespace BossRush { internal sealed partial class DroneWarningRegression {\n"
+                       + next(line for line in wreck.splitlines() if "internal const float FallSeconds" in line)
+                       + "\n" + declaration(wreck, "private void StartWarning()")
+                       + "\n" + declaration(wreck, "private void Blast()") + "\n}}\n", encoding="utf-8")
     # 与作者工程相同地把 Three.js 坐标转成本图 Unity 坐标；将真实点位传给生产伙伴配对，而不是伪造理想阵型。
     layout = json.loads((HERE / "PatrolLayout.json").read_text(encoding="utf-8"))
     authored = ROOT / "ArtSource/Tidegate/export/tidegate_layout.json"
@@ -84,7 +91,7 @@ if __name__ == "__main__":
                          layout_cs + "\n" + declaration(enemies, "private sealed class Slot") + "\n" +
                          declaration(enemies, "private async void Spawn(Slot slot)") + "\n" +
                          "\n".join(declaration(enemies, signature) for signature in ("private void SelectRoster(",
-                                  "private void AddPartners(", "private void AssignRoles()", "private static bool ScavDistrict(",
+                                  "private void AddPartners(", "private void AssignRoles()", "private int LookFor(", "private static bool ScavDistrict(",
                                   "private static bool CanJoin(", "private bool InSpawnRing(", "internal void SpawnExtra(",
                                   "private bool TryNearbyFooting(", "private bool CanStand(")) + "\n" +
                          declaration(hooks, "internal int DevRemoveExtras(out int pending)") +
@@ -98,7 +105,8 @@ if __name__ == "__main__":
     args += ['/r:"' + str(framework / name) + '"' for name in ("mscorlib.dll", "System.dll", "System.Core.dll")]
     args += ['"' + str(p) + '"' for p in (ROOT / "Tidegate/TidegateTideRules.cs", ROOT / "Tidegate/TidegateEnemyActors.cs", ROOT / "Tidegate/TidegateCombatTuning.cs", ROOT / "Tidegate/TidegateEnemyIdentity.cs", ROOT / "Utilities/EnemyOutfitKit.cs", ROOT / "Tidegate/TidegateEnemyAppearance.cs",
                                        ROOT / "Tidegate/TidegateSquadPatrols.cs", ROOT / "SkyIsland/SkyIslandLootTables.cs", generated, lifecycle,
-                                       HERE / "Program.cs", HERE / "SpawnLifecycleRegression.cs", HERE / "IdentityRegression.cs")]
+                                       HERE / "Program.cs", HERE / "SpawnLifecycleRegression.cs", HERE / "IdentityRegression.cs",
+                                       warning, HERE / "DroneWarningRegression.cs")]
     response = OUT / "compile.rsp"
     response.write_text("\n".join(args), encoding="utf-8-sig")
     code = subprocess.call(["dotnet", str(compiler), "@" + str(response)], cwd=ROOT)

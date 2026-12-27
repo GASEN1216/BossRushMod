@@ -14,6 +14,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(ItemGraphicInfo), nameof(ItemGraphicInfo.CreateAGraphic), new Type[] { typeof(Item), typeof(Transform), typeof(bool), typeof(bool) })]
+    [BossRushAlwaysOn("收集品的陈列模型跟着物品走")]
     internal static class CollectibleShowcasePatch
     {
         [HarmonyPrefix]

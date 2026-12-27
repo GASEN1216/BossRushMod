@@ -103,7 +103,8 @@ namespace BossRush
             if (trials != null && trials.IsRaidMode) trials.Hazards?.ClearSubsceneEffects();
         }
 
-        private void ClearHellfires()
+        /// <summary>收掉场上的地火圈。换层、收局用；联机房主倒下后 Tick 停了，也靠它收。</summary>
+        internal void ClearHellfires()
         {
             for (int i = activeHellfires.Count - 1; i >= 0; i--)
             {
@@ -250,6 +251,8 @@ namespace BossRush
 
         private void TickStalkerSquad(float unscaledTime, Func<bool> isLive)
         {
+            // 联机时只有房主刷这支小队；客机本机刷出来的只有自己看得见
+            if (!BossRushCoop.HasWorldAuthority) return;
             if (elapsedSeconds >= StalkerSpawnDelay && stalkersSpawned < StalkerSquadSize &&
                 !spawningStalkers && unscaledTime >= nextStalkerSpawnTime)
             {
@@ -347,6 +350,7 @@ namespace BossRush
                     brain.SetNoticedToTarget(player.mainDamageReceiver);
                     hunter.gameObject.name = StalkerNamePrefix + stalkersSpawned;
                     hunter.gameObject.SetActive(true);
+                    ShareWithTeam(hunter);
                     SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(hunter);
                     RaidTierEnemyScaling.TryScaleImmediate(hunter);
                     stalkers.Add(hunter);
@@ -369,9 +373,17 @@ namespace BossRush
 
         private bool IsStalkerSpawnCurrent(int generation, Scene scene, CharacterMainControl player, Func<bool> isLive)
         {
-            return generation == stalkerGeneration && IsActive && (isLive == null || isLive())
+            return generation == stalkerGeneration && IsActive && BossRushCoop.HasWorldAuthority && (isLive == null || isLive())
                 && player != null && player == CharacterMainControl.Main && player.Health != null && !player.Health.IsDead
                 && scene == SceneManager.GetActiveScene() && SceneRuntimeGate.CanRunGameplayRuntimeNow(scene.name);
+        }
+
+        /// <summary>房主：把刚刷出来的单位登记给联机模组，队友那边才有它。登记失败不影响本机这一只。</summary>
+        private static void ShareWithTeam(CharacterMainControl character)
+        {
+            if (!BossRushCoop.IsHost) return;
+            try { BossRushCoop.RequestAiRegistration(character); }
+            catch (Exception e) { ModBehaviour.DevLog("[RaidTiers] 登记联机单位失败: " + e.Message); }
         }
 
         private static CharacterRandomPreset FindAnyRaidEnemyPreset()
@@ -490,7 +502,7 @@ namespace BossRush
             Vector3 position,
             Func<bool> isCurrent)
         {
-            if (template == null || !IsActive) return null;
+            if (template == null || !IsActive || !BossRushCoop.HasWorldAuthority) return null;
             CharacterRandomPreset clone = null;
             CharacterMainControl character = null;
             try
@@ -522,6 +534,7 @@ namespace BossRush
                 clone = null;
                 RaidTierEnemyScaling.TryScaleImmediate(character, attachAffixes: false);
                 character.gameObject.SetActive(true);
+                ShareWithTeam(character);
                 SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(character);
                 return character;
             }

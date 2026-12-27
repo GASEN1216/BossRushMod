@@ -52,13 +52,13 @@ namespace BossRush
         private const float EmitHeightOffset = 1.1f;
 
         /// <summary>
-        /// 创建后的宽限期（秒），在此期间不检查 HasBuff，
+        /// 创建后的宽限期（秒），在此期间不因缺少诅咒而停播，
         /// 避免引擎 buff 应用顺序导致的首帧误判。
         /// </summary>
         private const float BuffCheckGracePeriod = 0.6f;
 
         /// <summary>
-        /// HasBuff 检查频率（秒），避免每帧反射调用。
+        /// 根据诅咒状态判断是否停播的间隔（秒）。
         /// </summary>
         private const float BuffCheckInterval = 0.25f;
         private const float RuneFlashDuration = 0.35f;
@@ -147,10 +147,8 @@ namespace BossRush
             try
             {
                 CharacterMainControl character = TryGetTargetCharacter(hurtHealth);
-                CharacterBuffManager buffMgr = TryGetBuffManager(character);
-                bool hasCurse = buffMgr != null && buffMgr.HasBuff(PhantomWitchConfig.CurseBuffID);
                 // Health.Hurt 已完成唯一一次 buffChance 判定；这里只观察结果，不重新掷骰。
-                if (hasCurse && character != null)
+                if (character != null && FindCurse(character) != null)
                 {
                     TryAttach(character.gameObject);
                 }
@@ -220,22 +218,27 @@ namespace BossRush
             }
         }
 
-        private static bool HasCurse(CharacterMainControl character)
+        private static Buff FindCurse(CharacterMainControl character)
         {
             CharacterBuffManager buffMgr = TryGetBuffManager(character);
-            if (buffMgr == null)
-            {
-                return false;
-            }
+            if (buffMgr == null) return null;
 
             try
             {
-                return buffMgr.HasBuff(PhantomWitchConfig.CurseBuffID);
+                // 官方 Buffs 复用只读视图。按列表顺序取首个匹配项，避免 HasBuff 每次命中创建闭包。
+                var buffs = buffMgr.Buffs;
+                if (buffs == null) return null;
+                for (int i = 0; i < buffs.Count; i++)
+                {
+                    Buff buff = buffs[i];
+                    if (buff != null && buff.ID == PhantomWitchConfig.CurseBuffID)
+                    {
+                        return buff;
+                    }
+                }
             }
-            catch
-            {
-                return false;
-            }
+            catch { }
+            return null;
         }
 
         // ========== 公开接口 ==========
@@ -310,7 +313,7 @@ namespace BossRush
                 }
             }
 
-            currentCurseLayers = Mathf.Max(1, GetCurseLayers());
+            currentCurseLayers = Mathf.Max(1, GetCurseLayers(out _));
             UpdateParticleStrength(currentCurseLayers);
             UpdateHaloVisual(ResolveHaloAlphaForLayers(currentCurseLayers));
             ScheduleRuneFlash();
@@ -343,12 +346,8 @@ namespace BossRush
                 return;
             }
 
-            if (cachedCharacter == null)
-            {
-                cachedCharacter = ResolveCharacter(gameObject);
-            }
-
-            currentCurseLayers = Mathf.Max(1, GetCurseLayers());
+            bool hasCurse;
+            currentCurseLayers = Mathf.Max(1, GetCurseLayers(out hasCurse));
             UpdateHaloVisual(ResolveHaloAlphaForLayers(currentCurseLayers));
             UpdateParticleStrength(currentCurseLayers);
             UpdateRuneFlash();
@@ -364,7 +363,7 @@ namespace BossRush
             {
                 lastBuffCheckTime = Time.time;
 
-                if (!CharacterStillCursed())
+                if (!hasCurse)
                 {
                     BeginStop();
                 }
@@ -414,46 +413,19 @@ namespace BossRush
 
         // ========== Buff 状态检测 ==========
 
-        private bool CharacterStillCursed()
+        private int GetCurseLayers(out bool hasCurse)
         {
             if (cachedCharacter == null)
             {
                 cachedCharacter = ResolveCharacter(gameObject);
             }
 
-            return HasCurse(cachedCharacter);
-        }
-
-        private int GetCurseLayers()
-        {
-            if (cachedCharacter == null)
-            {
-                cachedCharacter = ResolveCharacter(gameObject);
-            }
-
-            CharacterBuffManager buffMgr = TryGetBuffManager(cachedCharacter);
-            if (buffMgr == null || buffMgr.Buffs == null)
-            {
-                return 0;
-            }
-
-            try
-            {
-                var buffs = buffMgr.Buffs;
-                for (int i = 0; i < buffs.Count; i++)
-                {
-                    Buff buff = buffs[i];
-                    if (buff != null && buff.ID == PhantomWitchConfig.CurseBuffID)
-                    {
-                        return buff.CurrentLayers;
-                    }
-                }
-            }
-            catch
-            {
-            }
-
-            return 0;
+            Buff curse = FindCurse(cachedCharacter);
+            // 零层仍可能是刚挂上的诅咒，是否停播只看实例是否存在。
+            hasCurse = curse != null;
+            if (!hasCurse) return 0;
+            try { return curse.CurrentLayers; }
+            catch { return 0; }
         }
 
         // ========== 粒子系统 ==========

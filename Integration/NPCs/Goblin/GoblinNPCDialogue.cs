@@ -261,6 +261,12 @@ namespace BossRush
             
             // 等待指定时间（在此期间 isIdling=true 会阻止 GoblinMovement 的漫步决策）
             yield return new WaitForSeconds(stayDuration);
+
+            // 若停留到期时玩家仍开着该 NPC 的交互页面，等关页后再放行
+            while (NPCInteractionGroupHelper.HasActiveInteractionUI(this))
+            {
+                yield return null;
+            }
             
             // 等待结束后，标记对话结束
             isInDialogue = false;

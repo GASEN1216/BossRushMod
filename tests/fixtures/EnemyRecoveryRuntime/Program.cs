@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using Pathfinding;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -29,6 +30,7 @@ namespace BossRush
             internal Owner()
             {
                 Zombie = new ZombieModeRuntimeModule(ZombieRun);
+                Arena.SpawnPoints = () => Points;
                 Zombie.BindEnemyRecoveryMonitor(Runtime); Arena.BindEnemyRecoveryMonitor(Runtime);
                 Runtime.BindModeQueries(() => DActive, () => EActive, () => FActive, () => ArenaActive, () => ZombieActive,
                     () => { GReads++; if (ThrowGQuery) throw new Exception("G unavailable"); return GActive; });
@@ -53,10 +55,16 @@ namespace BossRush
         {
             Time.time = 0; Time.deltaTime = 0; Time.unscaledTime = 0; Physics.Probes = 0; NavMesh.Probes = 0;
             Physics.Syncs = 0; Physics.ThrowOnSync = false; GameObject.TreeScans = 0; Debug.Warnings.Clear();
+            FieldAdventureRoute.IsWalkable = (fromPoint, toPoint) => true;
             BossRushCoop.IsConnected = BossRushCoop.IsHost = false; BossRushCoop.RunId = string.Empty;
+            BossRushCoop.Players.Clear();
             Physics.Ground = pos => pos.x >= 5 ? (Vector3?)new Vector3(pos.x, 0, pos.z) : null;
+            Physics.CapsuleChecks = 0; Physics.WallLayer = 0; Physics.Booth = null;
+            ArenaTrials.Active = null; AstarPath.active = null;
+            NavMesh.PathStatus = NavMeshPathStatus.PathComplete;
             NavMesh.Ground = pos => null;
             CharacterMainControl.Main = new CharacterMainControl("player", new Vector3());
+            BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = CharacterMainControl.Main });
         }
         private static IDictionary States(EnemyRecoveryMonitor runtime)
         { return (IDictionary)typeof(EnemyRecoveryMonitor).GetField("enemyRecoveryStates", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runtime); }
@@ -240,8 +248,287 @@ namespace BossRush
             Check(zombie.Teleports == 1 && bone.transform.parent == zombie.transform && Same(bone.transform.localPosition, new Vector3(0, 2, 0)) && Finite(lateHead.transform.position),
                 "current depth restores a reparented cached ancestor before its unsampled new head using the new parent snapshot");
         }
+        private static void CheckFactionRecovery(bool bloodHunt, int size)
+        {
+            Reset();
+            var owner = new Owner { EActive = !bloodHunt, FActive = bloodHunt };
+            var enemies = bloodHunt ? owner.F : owner.E;
+            for (int i = 0; i < size; i++)
+            {
+                var enemy = Enemy("faction" + i);
+                enemies.Add(enemy);
+                owner.Runtime.RegisterEnemyRecoveryAnchor(enemy, enemy.transform.position);
+            }
+
+            // Give every sample a frame number. Verify coverage and peak work independently of batch order.
+            var states = States(owner.Runtime);
+            int peak = 0;
+            var samples = new int[size];
+            for (int frame = 1; frame <= 32; frame++)
+            {
+                foreach (var enemy in enemies) enemy.transform.position = new Vector3(frame, 0, 0);
+                owner.Tick(1f / 32);
+                int sampled = 0;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var state = (EnemyRecoveryMonitor.EnemyRecoveryState)states[enemies[i]];
+                    if (state.lastSamplePosition.x != frame) continue;
+                    samples[i]++;
+                    sampled++;
+                }
+                peak = Math.Max(peak, sampled);
+            }
+            Check(Array.TrueForAll(samples, count => count == 1), "each E/F enemy sampled once in the first second");
+            Check(peak < size / 2, "recovery work spread across frames");
+            Console.WriteLine("Recovery " + (bloodHunt ? "F" : "E") + " size=" + size + " peak at 32 Hz=" + peak);
+
+            owner.Tick(.875f);
+            var retired = enemies[enemies.Count - 1];
+            owner.Runtime.UnregisterEnemyRecovery(retired);
+            enemies.Remove(retired);
+            var replacement = Enemy("replacement");
+            enemies.Add(replacement);
+            owner.Runtime.RegisterEnemyRecoveryAnchor(replacement, new Vector3(8, 0, 0));
+            replacement.transform.position = new Vector3(42, 0, 0);
+            owner.Tick(.125f);
+            Check(!states.Contains(retired) && states.Contains(replacement), "retirement and replacement during a sweep");
+            owner.Tick(1f);
+            var fresh = (EnemyRecoveryMonitor.EnemyRecoveryState)states[replacement];
+            Check(fresh.lastSamplePosition.x == 42 && fresh.excludedAnchorPosition.x == 8,
+                "next sweep covers replacement and preserves its spawn anchor");
+
+            owner.Tick(.875f);
+            owner.Runtime.ClearEnemyRecoveryMonitorState();
+            enemies.Clear();
+            owner.Tick(1f);
+            Check(states.Count == 0, "clearing the run also cancels the unfinished sweep");
+        }
+
+        private static Owner FlatArena()
+        {
+            Reset();
+            var owner = new Owner { ArenaActive = true };
+            owner.Arena.Placement = new ArenaBossPlacement(owner.Arena);
+            owner.Arena.BossesPerWave = 1;
+            ArenaTrials.Active = new ArenaTrials { Arena = owner.Arena };
+            NavMesh.Ground = Physics.Ground = p => new Vector3(p.x, 0, p.z);
+            Physics.WallLayer = Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask;
+            Physics.WallX = 20; Physics.WallHalfWidth = .2f;
+            return owner;
+        }
+
+        private static void ArenaPlacementCases()
+        {
+            var owner = FlatArena();
+            var placement = owner.Arena.Placement;
+            var island = new GraphNode { Walkable = true, Area = 2 };
+            var land = new GraphNode { Walkable = true, Area = 1 };
+            // 两处原始点吸附到同一小块地，另两处吸附到墙中和玩家安全距离内。
+            AstarPath.active = new AstarPath
+            {
+                Sample = p => new NNInfo
+                {
+                    node = p.x == 29 ? island : land,
+                    position = new Vector3(p.x == 15.5f ? 14 : p.x == 18.5f ? 20 :
+                        p.x == 21.25f || p.x == 24.95f ? 23 : p.x, 0, p.z)
+                }
+            };
+            var points = Array.ConvertAll(new[] { 15.5f, 18.5f, 21.25f, 24.95f, 29, 31, 36 }, x => new Vector3(x, 0, 0));
+            Vector3 first, second, third, extra;
+            Check(placement.TryFindBoss(points, out first) && Same(first, new Vector3(23, .15f, 0)),
+                "a walkable node must still clear the wall and player after snapping");
+            placement.Pending.Add(first);
+            Check(placement.TryFindBoss(points, out second) && second.x == 31,
+                "pending boss blocks both aliases of its landing and the disconnected island is skipped");
+            owner.Arena.CurrentWaveBosses.Add(new CharacterMainControl("second", second));
+            Check(placement.TryFindBoss(points, out third) && third.x == 36,
+                "third boss respects pending and already spawned seats");
+            Check(placement.TryFindAffix(points[3], out extra) && (first - extra).sqrMagnitude > 1f,
+                "a reinforcement cannot land on a pending boss even through another raw point");
+            placement.Pending.Remove(first);
+            var twin = new CharacterMainControl("twin", first);
+            ArenaTrials.Active.Foes.Add(twin);
+            Check(placement.TryFindBoss(points, out extra) && extra.x == 36,
+                "an active affix body occupies its point without a wave seat");
+            UnityEngine.Object.Destroy(twin.gameObject);
+            Check(placement.TryFindBoss(points, out extra) && Same(extra, first),
+                "released reservation and destroyed body no longer consume the point");
+
+            var flank = new Vector3(0, 0, 27);
+            Check(placement.TryFindBoss(new[] { first, flank }, out extra) && extra.z == 27,
+                "a live boss should bias the next seat towards another approach");
+            owner.Arena.CurrentWaveBosses.Clear();
+            placement.Pending.Add(first);
+            Check(placement.TryFindBoss(new[] { new Vector3(27, 0, 0), flank }, out extra) && extra.z == 27,
+                "a pending spawn should also bias the next seat towards another approach");
+            placement.Pending.Clear();
+            Physics.Booth = first;
+            Check(placement.TryFindBoss(new[] { first, flank }, out extra) && extra.z == 27,
+                "a pocket with no physical exit is not a seat even on the same A* island");
+            Physics.Booth = null;
+            Check(placement.TryFindAffix(new Vector3(18, 0, 0), out extra, first) && extra.x > 20,
+                "a nearby guard should stay on its summoner's side of the wall");
+
+            AstarPath.active.isScanning = true;
+            Check(!placement.TryFindBoss(points, out extra), "A* rescan does not silently use an unrelated NavMesh");
+            AstarPath.active = null;
+            NavMesh.PathStatus = NavMeshPathStatus.PathPartial;
+            Check(!placement.TryFindBoss(points, out extra) && !placement.TryFindAffix(first, out extra),
+                "partial paths reject all locations including fallback rings");
+            NavMesh.PathStatus = NavMeshPathStatus.PathComplete;
+            Physics.WallLayer = Duckov.Utilities.GameplayDataSettings.Layers.halfObsticleLayer;
+            var large = new CharacterMainControl("giant", first);
+            var blink = new Vector3(21, 0, 0);
+            Check(placement.TryBlink(large, blink, out extra), "ordinary body fits beside low cover");
+            large.mainDamageReceiver.gameObject.Add(new CapsuleCollider { radius = .6f, height = 1.5f });
+            large.transform.localScale = Vector3.one * 1.4f;
+            Check(!placement.TryBlink(large, blink, out extra), "blink respects the scaled damage capsule at low cover");
+        }
+
+        private static void CoopPlacementCases()
+        {
+            var owner = FlatArena();
+            BossRushCoop.IsConnected = BossRushCoop.IsHost = true;
+            var guest = new CharacterMainControl("guest", new Vector3(23, 0, 0));
+            BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = guest });
+            var placement = owner.Arena.Placement;
+            owner.Points = new[] { guest.transform.position, new Vector3(28, 0, 0), new Vector3(39, 0, 0) };
+            Vector3 point;
+            Check(placement.TryFindBoss(owner.Points, out point) && point.x == 39,
+                "a map point far from the host must still clear the guest");
+            var boss = new CharacterMainControl("host boss", new Vector3(20, 0, 0));
+            Check(!placement.TryBlink(boss, Vector3.zero, out point),
+                "a blink toward the guest cannot overlap another player");
+            NavMesh.Ground = p => p.x == 0 ? (Vector3?)null : new Vector3(p.x, 0, p.z);
+            Check(placement.TryFindBoss(owner.Points, out point) && point.x == 39,
+                "a live host off the navigation surface cannot stall the next wave");
+
+            CharacterMainControl.Main.Health.IsDead = true;
+            NavMesh.Ground = p => new Vector3(p.x, 0, p.z);
+            Check(placement.TryFindBoss(new[] { Vector3.zero }, out point) && point.x == 0,
+                "a dead host no longer excludes a reachable point far from the surviving guest");
+            CharacterMainControl.Main = null;
+            owner.Runtime.AttachPlacement(boss, placement);
+            owner.Runtime.ValidateAndFixBossPosition(boss);
+            Check(boss.Teleports == 1 && boss.transform.position.x == 39,
+                "wall recovery works with no local body and avoids the survivor");
+            owner.ArenaActive = false;
+            foreach (bool bloodHunt in new[] { false, true })
+            {
+                owner.EActive = !bloodHunt; owner.FActive = bloodHunt;
+                var enemy = Enemy("faction");
+                (bloodHunt ? owner.F : owner.E).Add(enemy);
+                owner.Tick(1);
+                Check(States(owner.Runtime).Contains(enemy), "E/F sweep continues with only the guest alive");
+            }
+            guest.Health.IsDead = true;
+            Check(!placement.TryFindBoss(owner.Points, out point), "no spawn without a live player");
+        }
+
+        private static void ArenaWallCases()
+        {
+            var owner = FlatArena();
+            var wall = new Vector3(20, 0, 0);
+            var boss = new CharacterMainControl("boss", wall) { HealOnTeleport = true };
+            boss.Health.CurrentHealth = 23;
+            owner.Arena.CurrentBoss = boss;
+            owner.Runtime.AttachPlacement(boss, owner.Arena.Placement);
+            boss.Health.Invincible = true;
+            owner.Runtime.ValidateAndFixBossPosition(boss);
+            owner.Tick(1); owner.Tick(1);
+            Check(boss.Teleports == 0, "spawn and periodic checks do not interrupt an invincible boss phase");
+            boss.Health.Invincible = false;
+            var delayed = owner.Runtime.DelayedBossPositionValidation(boss, .5f);
+            Check(delayed.MoveNext() && !delayed.MoveNext() && boss.Teleports == 1 &&
+                Math.Abs(boss.transform.position.x - 20) > .8f && boss.Health.CurrentHealth == 23,
+                "normal floor height cannot hide an embedded spawn and the repaired boss retains health");
+
+            boss.Health.IsDead = true;
+            owner.Arena.CurrentBoss = null;
+            var twin = new CharacterMainControl("last twin", wall) { HealOnTeleport = true };
+            twin.Health.CurrentHealth = 17;
+            ArenaTrials.Active.Foes.Add(twin);
+            owner.Tick(1);
+            Check(twin.Teleports == 0, "a single sample of overlap does not move a living twin");
+            twin.transform.position = new Vector3(20.51f, 0, 0);
+            for (int i = 0; i < 12; i++) owner.Tick(1);
+            Check(twin.Teleports == 0, "shooting from cover with the movement capsule outside the wall is allowed");
+            twin.transform.position = wall;
+            owner.Tick(1);
+            Check(twin.Teleports == 0, "leaving a wall resets the consecutive overlap count");
+            owner.Tick(1);
+            Check(twin.Teleports == 1 && Math.Abs(twin.transform.position.x - 20) > .8f && twin.Health.CurrentHealth == 17,
+                "a surviving twin is repaired without healing even after the last wave boss is gone");
+
+            owner = FlatArena();
+            boss = new CharacterMainControl("isolated floor", new Vector3(25, 0, 0));
+            owner.Arena.CurrentBoss = boss;
+            var mainFloor = new GraphNode { Walkable = true, Area = 1 };
+            var container = new GraphNode { Walkable = true, Area = 2 };
+            AstarPath.active = new AstarPath
+            {
+                Sample = p => new NNInfo { node = Math.Abs(p.x - 25) < 1 ? container : mainFloor, position = p }
+            };
+            for (int i = 0; i < 10; i++) owner.Tick(1);
+            Check(boss.Teleports == 0, "isolated floor is not a wall collision and waits for the stationary threshold");
+            AstarPath.active.isScanning = true;
+            owner.Tick(1);
+            Check(boss.Teleports == 0, "no isolation decision while the graph is rebuilding");
+            AstarPath.active.isScanning = false;
+            owner.Tick(1);
+            Check(boss.Teleports == 1 && Math.Abs(boss.transform.position.x - 25) >= 1,
+                "a stationary boss on a disconnected floor returns to a reachable point without touching a wall");
+
+            owner = FlatArena();
+            boss = new CharacterMainControl("closed booth", new Vector3(25, 0, 0));
+            owner.Arena.CurrentBoss = boss;
+            for (int i = 0; i < 12; i++) owner.Tick(1);
+            Check(boss.Teleports == 0, "a stationary boss with a route around cover remains in place");
+            Physics.Booth = boss.transform.position;
+            owner.Tick(1);
+            Check(boss.Teleports == 1, "walls closing around a stationary foe can block exits without changing the graph");
+
+            owner = FlatArena();
+            boss = new CharacterMainControl("air wall", new Vector3(25, 0, 0));
+            owner.Arena.CurrentBoss = boss;
+            owner.Points = new[] { new Vector3(16, 0, 0) };
+            FieldAdventureRoute.IsWalkable = (fromPoint, toPoint) => fromPoint.x < Physics.WallX;
+            for (int i = 0; i < 12; i++) owner.Tick(1);
+            Check(boss.Teleports == 1 && boss.transform.position.x < Physics.WallX,
+                "the first nearby retreat is still behind the barrier, so recovery must use the open map seat");
+
+            owner = FlatArena();
+            boss = new CharacterMainControl("no exit", wall);
+            owner.Arena.CurrentBoss = boss;
+            Physics.WallHalfWidth = 100;
+            Vector3 rejected;
+            Check(!owner.Arena.Placement.TryFindBoss(owner.Points, out rejected) &&
+                !owner.Arena.Placement.TryFindAffix(wall, out rejected), "neither wave nor affix falls back into solid geometry");
+            owner.Tick(1); owner.Tick(1); owner.Tick(1);
+            Check(boss.Teleports == 0 && Same(boss.transform.position, wall), "no recovery via unchecked ground-only points");
+            Physics.WallHalfWidth = .2f;
+            owner.Tick(1);
+            Check(boss.Teleports == 1, "the next inspection retries once space clears");
+
+            foreach (bool bloodHunt in new[] { false, true })
+            {
+                owner = FlatArena();
+                owner.ArenaActive = false; owner.EActive = !bloodHunt; owner.FActive = bloodHunt;
+                var enemy = new CharacterMainControl("faction", wall);
+                (bloodHunt ? owner.F : owner.E).Add(enemy);
+                for (int i = 0; i < 12; i++) owner.Tick(1);
+                Check(States(owner.Runtime).Contains(enemy) && Physics.CapsuleChecks == 0 && enemy.Teleports == 0,
+                    "faction monitoring does not run arena collision checks");
+            }
+        }
+
         private static void Main()
         {
+            CoopPlacementCases();
+            ArenaPlacementCases();
+            ArenaWallCases();
+            CheckFactionRecovery(false, 100);
+            CheckFactionRecovery(true, 389);
             InvalidTransformCases();
             Reset(); var owner = new Owner(); var enemy = Enemy("inactive");
             owner.Runtime.RegisterEnemyRecoveryAnchor(enemy, enemy.transform.position); owner.Tick(1);

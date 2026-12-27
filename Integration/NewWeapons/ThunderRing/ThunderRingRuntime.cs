@@ -43,6 +43,7 @@ namespace BossRush
             if (isSubscribed) return;
 
             Health.OnHurt += OnHurt;
+            CoopCombat.Hit += OnHurt; // 联机客机：挨打蓄雷走上一行，打中敌人放电走房主回执
             Health.OnDead += OnAnyDead;
             isSubscribed = true;
             ModBehaviour.DevLog(ThunderRingConfig.LogPrefix + " 运行时已订阅");
@@ -56,6 +57,7 @@ namespace BossRush
             if (!isSubscribed) return;
 
             Health.OnHurt -= OnHurt;
+            CoopCombat.Hit -= OnHurt;
             Health.OnDead -= OnAnyDead;
             isSubscribed = false;
             ResetStaticCaches();

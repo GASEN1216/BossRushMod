@@ -33,7 +33,7 @@ def find_harmony():
 def main():
     harmony = find_harmony()
     source = ROOT / "Integration/BackMountain/GardenHarvestNoticePatch.cs"
-    files = [source, HERE / "Stubs.cs", HERE / "Program.cs"]
+    files = [source, ROOT / "Common/Packs/BossRushPackAttributes.cs", HERE / "Stubs.cs", HERE / "Program.cs"]
     OUT.mkdir(parents=True, exist_ok=True)
     quote = lambda value: escape(str(value), {'"': '&quot;'})
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>'

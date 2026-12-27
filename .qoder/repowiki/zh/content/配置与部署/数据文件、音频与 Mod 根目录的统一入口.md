@@ -34,6 +34,8 @@ Mod 根目录只经 `ModBehaviour.GetModPath()` 取；调官方音频只经 `Bos
 
 ## Mod 根目录
 
+> 2026-12-21 工坊拆分：会放进内容包的资源改经 `BossRushPacks.AssetPath(...)` 取路径（内部仍调 `GetModPath()`）。合集里它与 `Path.Combine(GetModPath(), ...)` 逐字相同；拆分版先找核心目录、再找已生效包的目录。哪些入口要这样取写在 `architecture/packs.json` 的 `packAssets`，由 `PackManifestGuard` 守卫。见 [创意工坊拆分包](创意工坊拆分包.md)。
+
 - `GetModPath()`（`DebugAndTools/DebugAndTools.cs`）：优先使用官方启用副本的 `ModBehaviour.info.path`，并确认目录存在。官方 `ModManager` 先 `Assembly.LoadFrom`，再 `AddComponent` 触发 `Awake`，随后 `Setup` 写入公开的 `info` 属性，其 `ModInfo.path` 是字段。Setup 前或官方目录不可用时，回退到有效的程序集目录；两路独立处理异常，无可用目录时返回 null。按调用时状态判断，允许从启动回退切换到实际启用副本。
 - 建筑（婚礼、许愿台、遗种巢、日报箱）、生日蛋糕、Wiki 书与 `WikiContentManager`、动态物品注册、图片查看器、NPC 资源包、`ItemFactory` / `EquipmentFactory`、龙王 / 龙裔、竞技场原型都改调它；返回 null 时各处原来的处理照旧（`string.IsNullOrEmpty` 早退，或 `Path.Combine(null, …)` 抛出后被原有 `try` 接住）。
 - 静态字段初始化器里不取 Mod 根目录：取不到时会抛 `TypeInitializationException`，把整个类型永久毒化。套装音效 `SetBonusSfx` 与龙王的 13 个 `DragonKingConfig.Sound_*` 改成用时才拼的属性（目录取到一次就记住），取不到返回 null，`PlaySoundEffect` 静默跳过。

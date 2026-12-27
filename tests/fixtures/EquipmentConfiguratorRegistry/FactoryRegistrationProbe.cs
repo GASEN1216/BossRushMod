@@ -282,6 +282,7 @@ namespace FactoryProbe
 
     internal enum EquipmentType { Gun, MeleeWeapon, Helmet }
     internal sealed class Buff { public int ID; }
+    internal static class CoopBuffRegistry { internal static void Register(Buff buff) { } }
     internal sealed class Projectile { }
     internal sealed class ItemSetting_Gun { }
     internal sealed class ItemSetting_MeleeWeapon { }

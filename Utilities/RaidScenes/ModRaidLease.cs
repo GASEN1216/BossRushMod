@@ -44,7 +44,7 @@ namespace BossRush
     {
         private readonly ModRaidProfile profile;
         private AssetBundle bundle;
-        private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed;
+        private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed, evacuationSettled;
         private bool loadDispatched, coopLoad;
         private bool loadHost;
         private bool loadScopeLost;
@@ -90,7 +90,7 @@ namespace BossRush
 
         internal static bool IsBundleDeployed(ModRaidProfile profile)
         {
-            try { return File.Exists(Path.Combine(ModBehaviour.GetModPath(), profile.BundleRelativePath)); }
+            try { return File.Exists(BossRushPacks.AssetPath(profile.BundleRelativePath)); }
             catch (Exception) { return false; }
         }
 
@@ -98,7 +98,7 @@ namespace BossRush
         {
             if (preparation != null) throw new InvalidOperationException("Raid preparation already started");
             int scene = SceneManager.GetActiveScene().handle;
-            preparation = ResourceBundleLoader.Prepare(Path.Combine(modDirectory, profile.BundleRelativePath), false,
+            preparation = ResourceBundleLoader.Prepare(BossRushPacks.AssetPathUnder(modDirectory, profile.BundleRelativePath), false,
                 () => releaseRequested || SceneManager.GetActiveScene().handle != scene,
                 () => Prepare(modDirectory, template), 120f);
         }
@@ -125,7 +125,7 @@ namespace BossRush
             if (profile.AdjustTimeOfDay != null) profile.AdjustTimeOfDay(timeOfDay);
             if (!ModRaidSceneBridge.Register(profile.Identity))
                 throw new InvalidOperationException("官方场景引用桥接尚未就绪：" + profile.Identity.SceneId);
-            string path = Path.Combine(modDirectory, profile.BundleRelativePath);
+            string path = BossRushPacks.AssetPathUnder(modDirectory, profile.BundleRelativePath);
             if (!File.Exists(path)) throw new FileNotFoundException("缺少独立出击场景包，请更新 Mod 资源", path);
             bundle = ResourceBundleLoader.LoadFromFile(path);
             if (bundle == null) throw new InvalidOperationException("独立场景包无法读取：" + profile.Identity.SceneId);
@@ -277,15 +277,24 @@ namespace BossRush
                 // 撤离照抄官方 `SceneLoaderProxy.Task`：NotifyEvacuated -> ClosureView(1s) -> 幕布换成 EvacuateScreenScene -> LoadScene。
                 // 官方 LoadScene 内部还会再 notify 一次（notifyEvacuation: true），这是原版既有行为，如实照搬。
                 SceneReference curtain = null;
-                if (evacuated && coop) curtain = GameplayDataSettings.SceneManagement.EvacuateScreenScene;
+                // 官方加载器出错会自动重试。通知和结算页一趟只走一次：重来的话玩家要多点一次「继续」，官方后台也多记一次撤离。
+                bool settle = evacuated && !evacuationSettled;
+                if (evacuated && coop)
+                {
+                    if (settle) curtain = GameplayDataSettings.SceneManagement.EvacuateScreenScene;
+                }
                 else if (evacuated)
                 {
                     try
                     {
-                        if (LevelManager.Instance != null)
-                            LevelManager.Instance.NotifyEvacuated(
-                                new EvacuationInfo(MultiSceneCore.ActiveSubSceneID, Vector3.zero));
-                        await ClosureView.ShowAndReturnTask(1f);
+                        if (settle)
+                        {
+                            evacuationSettled = true;
+                            if (LevelManager.Instance != null)
+                                LevelManager.Instance.NotifyEvacuated(
+                                    new EvacuationInfo(MultiSceneCore.ActiveSubSceneID, Vector3.zero));
+                            await ClosureView.ShowAndReturnTask(1f);
+                        }
                         curtain = GameplayDataSettings.SceneManagement.EvacuateScreenScene;
                     }
                     catch (Exception e)
@@ -297,7 +306,8 @@ namespace BossRush
                 }
                 ModRaidSceneBridge.BeginLoadVisuals(this, GameplayDataSettings.SceneManagement.BaseScene, returnFailed);
                 await SceneLoader.Instance.LoadScene(GameplayDataSettings.SceneManagement.BaseScene,
-                    curtain, clickToConinue: false, notifyEvacuation: evacuated, saveToFile: true);
+                    curtain, clickToConinue: false, notifyEvacuation: settle, saveToFile: true);
+                    if (coop && settle) evacuationSettled = true;
                 if (coop)
                 {
                     float deadline = Time.realtimeSinceStartup + 45f;

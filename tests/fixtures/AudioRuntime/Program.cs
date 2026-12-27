@@ -193,11 +193,11 @@ internal static class Program
         main.gameObject.activeSelf = false;
         host.PlaySoundEffect(path);
         Posts(2, "Existing sound results must stay cached after the file moves");
-        if (HasAudio) Check(ReferenceEquals(Probe.Posts[1].Target, null), "Inactive main players must produce a null general sound target");
+        if (HasAudio) Check(ReferenceEquals(Probe.Posts[1].Target, Duckov.AudioManager.Instance.gameObject), "Inactive main players must use the manager emitter");
         UnityEngine.Object.Destroy(main.gameObject);
         host.PlaySoundEffect(path);
         Posts(3, "Destroyed main player must not suppress general sound");
-        if (HasAudio) Check(ReferenceEquals(Probe.Posts[2].Target, null), "Destroyed main players must produce a null general sound target");
+        if (HasAudio) Check(ReferenceEquals(Probe.Posts[2].Target, Duckov.AudioManager.Instance.gameObject), "Destroyed main players must use the manager emitter");
         host.PlaySoundEffect(path.ToUpperInvariant());
         Posts(4, "Sound existence cache must remain case insensitive");
         Probe.ThrowPost = true;
@@ -212,12 +212,12 @@ internal static class Program
         Reset();
         string ngm = NewPath("ngm.mp3"); File.WriteAllText(ngm, "fixture");
         ModBehaviour host = Host(Path.GetDirectoryName(ngm));
-        Probe.Main = Player(); Probe.Main.gameObject.activeSelf = false;
+        Probe.Main = Player();
         SpawnEgg behavior = Behavior(); Probe.Resources = new[] { behavior };
         Probe.ThrowPost = true;
         host.TrySpawnEggForPlayer();
         Check(Probe.Eggs.Count == 1, "Audio exceptions must not block egg spawning");
-        if (HasAudio) Check(ReferenceEquals(Probe.Posts[0].Target, Probe.Main.gameObject), "Ngm must retain its original inactive-player target behavior");
+        if (HasAudio) Check(ReferenceEquals(Probe.Posts[0].Target, Probe.Main.gameObject), "A throwing local audio component must still receive the original ngm target once");
         Probe.ThrowPost = false; Probe.ThrowInstantiate = true;
         host.TrySpawnEggForPlayer();
         Check(Probe.Eggs.Count == 1 && ReferenceEquals(host.ArenaEggSpawnPreset, behavior.spawnCharacter),
@@ -246,11 +246,44 @@ internal static class Program
         Check(Probe.Eggs.Count == 4 && Probe.Eggs[3].InitCalls == 1, "Path read errors and missing colliders must not suppress egg initialization");
     }
 
+    private static void LocalFilesAndNetworkEvents()
+    {
+        Reset();
+        GameObject source = new GameObject();
+        const string file = @"D:\mods\private name\警铃.wav";
+        source.activeSelf = false;
+        BossRushOfficialAudio.PostCustomSfx(file, source, true);
+        source.activeSelf = true;
+        Duckov.AudioManager.Initialized = false;
+        BossRushOfficialAudio.PostCustomSfx(file, source, true);
+        Duckov.AudioManager.Initialized = true;
+        Check(Probe.Posts.Count == 0 && source.GetComponent<Duckov.AudioObject>() == null,
+            "An inactive emitter and an uninitialized manager must both suppress file playback");
+        object handle = BossRushOfficialAudio.PostCustomSfx(file, source, true);
+        BossRushOfficialAudio.PostCustomSfx(file, source, false);
+        Posts(2, "Each local request must play exactly once when the file API exists");
+        if (HasAudio)
+        {
+            Check(Probe.Posts[0].Path == file && Probe.Posts[0].Loop && !Probe.Posts[1].Loop,
+                "A local path and its loop mode must reach the component intact");
+            Check(source.Components.Count == 1 && source.GetComponent<Duckov.AudioObject>().Released,
+                "The target must reuse one releasing emitter so StopAll still finds it");
+        }
+#if OFFICIAL_RETURN
+        Check(handle is FMOD.Studio.EventInstance, "Callers must receive the local event handle");
+#else
+        Check(handle == null, "Missing and void file APIs do not expose a handle");
+#endif
+        BossRushOfficialAudio.Post("event:/fixture/alarm", source);
+        Check(Duckov.AudioManager.Events == 1 && Duckov.AudioManager.ForwardedFiles == 0,
+            "Only ordinary events may use the network-patched manager, even after a local failure");
+    }
+
     private static int Main(string[] args)
     {
         folder = Path.GetFullPath(args[0]); Directory.CreateDirectory(folder);
         BindingAndSpawn(); FallbackAndDestroyedObjects(); SharedCachesAndCleanup();
-        FileCacheReflectionAndTargets(); FailureBoundaries();
+        FileCacheReflectionAndTargets(); FailureBoundaries(); LocalFilesAndNetworkEvents();
         Console.WriteLine("AudioRuntime PASS: " + assertions + " assertions; audio present=" + HasAudio);
         return 0;
     }

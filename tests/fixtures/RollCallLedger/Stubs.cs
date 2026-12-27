@@ -199,6 +199,13 @@ namespace BossRush
         internal static readonly List<string> Logs = new List<string>();
         public static void DevLog(string value) { Logs.Add(value); }
     }
+    /// <summary>联机客机的命中回执：形状同生产 CoopCombat.Hit，单机与房主不会响。</summary>
+    internal static class CoopCombat
+    {
+        internal static event Action<Health, DamageInfo> Hit;
+        internal static int HitSubscribers { get { return CharacterMainControl.Count(Hit); } }
+        internal static void RaiseHit(Health health, DamageInfo info) { if (Hit != null) Hit(health, info); }
+    }
     internal static class BossRushUI { internal static bool Paused; internal static bool IsGamePaused() { return Paused; } }
     internal static class NewWeaponEquipState
     {

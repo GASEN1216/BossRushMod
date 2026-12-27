@@ -57,7 +57,19 @@ namespace UnityEngine
         public static float Dot(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
     }
     public struct Color { }
-    public class Transform : Object { public Vector3 position; public Vector3 forward = new Vector3(0,0,1); public Quaternion rotation; }
+    public class Transform : Object
+    {
+        public Vector3 position;
+        public Vector3 forward = new Vector3(0,0,1);
+        public Quaternion rotation;
+        public Transform parent;
+        public bool IsChildOf(Transform ancestor)
+        {
+            for (Transform t = this; t != null; t = t.parent)
+                if (t == ancestor) return true;
+            return false;
+        }
+    }
     public struct Quaternion { public static Quaternion LookRotation(Vector3 direction, Vector3 up) { return new Quaternion(); } }
     public class GameObject : Object
     {
@@ -70,12 +82,15 @@ namespace UnityEngine
         public T AddComponent<T>() where T : MonoBehaviour, new() { T p = new T(); p.gameObject = this; parts[typeof(T)] = p; return p; }
         public void SetActive(bool value) { activeSelf = value; }
     }
-    public class MonoBehaviour : Object
+    public class Component : Object
     {
         public GameObject gameObject;
+        public Transform transform { get { return gameObject.transform; } }
+    }
+    public class MonoBehaviour : Component
+    {
         public bool enabled = true;
         public bool isActiveAndEnabled { get { return enabled && gameObject != null && gameObject.activeSelf; } }
-        public Transform transform { get { return gameObject.transform; } }
         public T GetComponent<T>() where T : MonoBehaviour { return gameObject.GetComponent<T>(); }
     }
     public class LineRenderer : MonoBehaviour { public void SetPosition(int index, Vector3 position) { } }
@@ -127,12 +142,19 @@ namespace Pathfinding
         }
     }
 }
+public class InteractableBase : MonoBehaviour { public bool interactableGroup; }
+public class CA_Interact : UnityEngine.Object
+{
+    public InteractableBase MasterInteractableAround, InteractingTarget;
+    public bool Running;
+}
 public class Movement { public Vector3 CurrentMoveDirectionXZ; }
 public enum Teams { player, wolf }
 public class CharacterRandomPreset : UnityEngine.Object { public float aiCombatFactor = 1f; }
 public class CharacterMainControl : UnityEngine.Object
 {
     public static CharacterMainControl Main;
+    public CA_Interact interactAction;
     public bool IsMainCharacter = true;
     public Transform transform = new Transform();
     public Vector3 LastMove, LastForce;
@@ -176,7 +198,8 @@ public class UnityEvent<T> { public Action<T> Callback; public void Invoke(T val
 public class PopText : UnityEngine.Object
 {
     public static PopText instance;
-    public static void Pop(string text, Vector3 position, Color color, float size, object sprite) { }
+    public static readonly List<string> Shown = new List<string>();
+    public static void Pop(string text, Vector3 position, Color color, float size, object sprite) { Shown.Add(text); }
 }
 public static class GameplayDataSettings
 {
@@ -214,6 +237,50 @@ public partial class Health : MonoBehaviour
     public void SetHealth(float value) { CurrentHealth = value; }
     public object DestroyOnDelay() { return null; }
 }
+namespace NodeCanvas.DialogueTrees
+{
+    public interface IDialogueActor { UnityEngine.Transform transform { get; } }
+}
+namespace Dialogues
+{
+    public static class DialogueUI { public static bool Active; }
+}
+namespace Duckov.UI
+{
+    public class View : MonoBehaviour
+    {
+        public static View ActiveView;
+        public bool open;
+    }
+    public class LootView : View { public ItemStatsSystem.Inventory TargetInventory; }
+}
+namespace ItemStatsSystem
+{
+    public class Inventory : MonoBehaviour { }
+}
+namespace Duckov.Quests
+{
+    public class QuestGiver : InteractableBase { }
+}
+namespace Duckov.Quests.UI
+{
+    public class QuestGiverView : Duckov.UI.View
+    {
+        private Duckov.Quests.QuestGiver target;
+        public void Setup(Duckov.Quests.QuestGiver giver) { target = giver; }
+    }
+}
+namespace Duckov.Economy
+{
+    public class StockShop : MonoBehaviour { }
+}
+namespace Duckov.Economy.UI
+{
+    public class StockShopView : Duckov.UI.View
+    {
+        public Duckov.Economy.StockShop Target;
+    }
+}
 namespace BossRush
 {
     // This fixture creates no Eclipse Bloom encounter. Its core rules run in EclipseBloomRuntime.
@@ -222,6 +289,85 @@ namespace BossRush
         internal static void ModifyCoopCoreDamage(Health health, ref DamageInfo info) { }
     }
 
+    internal sealed class TestDialogueActor : MonoBehaviour, NodeCanvas.DialogueTrees.IDialogueActor { }
+    internal static class DialogueManager
+    {
+        internal static NodeCanvas.DialogueTrees.IDialogueActor ActiveSessionActor;
+    }
+    internal static class BossRushConfirmDialog
+    {
+        internal static Transform OpenHierarchy;
+        internal static bool IsOpenForHierarchy(Transform npcRoot)
+        {
+            return OpenHierarchy != null && npcRoot != null && (OpenHierarchy.IsChildOf(npcRoot) || npcRoot.IsChildOf(OpenHierarchy));
+        }
+    }
+    internal static class ReforgeUIManager
+    {
+        internal static Transform OpenHierarchy;
+        internal static bool IsOpenForHierarchy(Transform npcRoot)
+        {
+            return OpenHierarchy != null && npcRoot != null && (OpenHierarchy.IsChildOf(npcRoot) || npcRoot.IsChildOf(OpenHierarchy));
+        }
+    }
+    // 队友占用的租约本身由 CoopSpouses 夹具执行；这里只给房主端的判定一个可拨的开关。
+    internal static class CoopNpcWorld
+    {
+        internal static Transform PeerNpc;
+        internal static bool PeerPage;
+        internal static bool IsHeldByPeer(Transform npc, bool pageOnly)
+        {
+            return PeerNpc != null && npc == PeerNpc && (!pageOnly || PeerPage);
+        }
+    }
+    internal static class NPCShopSystem
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static class NPCGiftContainerService
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static class CourierService
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static class StorageDepositService
+    {
+        internal static Transform ActiveOwner;
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            return ActiveOwner != null && npcRoot != null && (ActiveOwner.IsChildOf(npcRoot) || npcRoot.IsChildOf(ActiveOwner));
+        }
+    }
+    internal static partial class CourierPaidLootSweepService
+    {
+        private static bool sweepPromptInProgress;
+        private static Transform promptOwner, pendingResultNpcTransform;
+        private static ItemStatsSystem.Inventory pendingResultInventory;
+
+        internal static void SetInteractionForTest(Transform prompt, Transform result, ItemStatsSystem.Inventory inventory)
+        {
+            promptOwner = prompt;
+            sweepPromptInProgress = prompt != null;
+            pendingResultNpcTransform = result;
+            pendingResultInventory = inventory;
+        }
+
+        private static bool IsActiveServiceOwnedBy(Transform npcRoot) { return IsTransformOwnedBy(promptOwner, npcRoot); }
+    }
     // 尸团演出只记次数：精英自适应词缀切换时叫一声 + 脚下墨晕（不再往头顶冒字）。
     internal static class ZombieModeHordeFx
     {
@@ -245,6 +391,13 @@ namespace BossRush
     {
         internal static int Calls;
         internal static void ModifyFinalDamage(Health health, ref DamageInfo info) { Calls++; }
+    }
+    // 百兽志减伤的联机补算（BestiaryCoopGuard 随生产文件一起编译）：本夹具没有百兽志的怪，登记表恒空。
+    internal static class ReceiverDamageScaling { internal static bool IsArmed { get { return false; } } }
+    internal sealed class BestiaryMember : MonoBehaviour
+    {
+        internal static bool TeammateDirectHit(DamageInfo info) { return false; }
+        internal float CoopGuardScale(DamageInfo info) { return 1f; }
     }
 
     internal partial class SetBonusRuntimeModule
@@ -270,6 +423,14 @@ namespace BossRush
 }
 namespace BossRush.Utils
 {
+    internal static class NPCPlayerLookupCache
+    {
+        internal static bool TryGetPlayerCharacter(out CharacterMainControl player)
+        {
+            player = CharacterMainControl.Main;
+            return player != null;
+        }
+    }
     public interface INPCController { }
     public static class NPCHeartBubbleHelper
     {

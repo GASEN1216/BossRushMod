@@ -118,12 +118,11 @@ namespace BossRush
             if (owner == null) { reason = L10n.T("Mod 还没准备好", "The mod is not ready yet"); return false; }
             if (!SkyIslandRaidLease.IsBundleDeployed())
             {
-                reason = L10n.T("少了天空岛的出击场景包，先更新 Mod 资源",
-                    "The Sky Islands raid scene bundle is missing. Update the mod's assets");
+                reason = L10n.T("天空岛的出击场景包不全，先更新 Mod 资源",
+                    "The Sky Islands raid scene bundle is missing or incomplete. Update the mod's assets");
                 return false;
             }
-            if (owner.GetComponent<SkyIslandSession>() != null || owner.GetComponent<ArenaPrototypeSession>() != null || owner.GetComponent<TidegateSession>() != null
-                || owner.GetComponent<LastShiftSession>() != null)
+            if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("先结束当前的场景旅程，等它收拾完",
                     "End the current scene journey and wait for it to clean up");
@@ -281,6 +280,8 @@ namespace BossRush
             lighting.Apply(root);
             EntryStep("street_lamps", delegate { streetLamps = new SkyIslandStreetLamps(); streetLamps.Apply(root); },
                 delegate { var failed = streetLamps; streetLamps = null; if (failed != null) failed.Dispose(); });
+            IEnumerator dress = DressSurface(groundLayer, wallLayer);
+            while (dress.MoveNext()) yield return dress.Current;
             root.SetActive(true);
             Physics.SyncTransforms();
             pavilionRoofs = new RaidIndoorRoofs(root, true);
@@ -372,14 +373,7 @@ namespace BossRush
             services = new SkyIslandServices(player, root, groundMask, raidSeed);
             // 撤离点的地面标识。半径就是 ExtractionRadius，圈内即判定内。
             // 纯表现层，单独持有 owner：画不出来不拖垮旅程，玩家仍可正常撤离。
-            Safe("extraction_rings", delegate
-            {
-                extractionRings = new SkyIslandExtractionRings(root.transform, exitMarker, bellExit,
-                    ExtractionRadius, groundMask);
-                extractionRings.Apply(BellExitIfUnlocked() != null);
-                extractionRings.AddBeaconRings(root.transform, windExit, starExit, ExtractionRadius, groundMask);
-                extractionRings.ApplyBeacons(WindExitIfUnlocked() != null, StarExitIfUnlocked() != null);
-            });
+            Safe("extraction_rings", BuildExtractionRings);
             // 官方地图上的撤离点与当前目标：与撤离圈同一事实源，纯表现层，单独持有 owner。
             Safe("map_markers", delegate { mapMarkers = new SkyIslandMapMarkers(root.transform, Status, GiverAnchor); });
             // 撤离读条同样是纯表现层、单独持有 owner：官方控件接不上时退回 HUD 文字读秒，撤离照常。
@@ -400,6 +394,7 @@ namespace BossRush
             if (rendering.CompatibilityMode) Status(L10n.T("天空岛已启用兼容显示", "Sky Islands compatibility rendering enabled"), false);
             // 就绪不再另发一条「已就绪 · 地图键查阅全岛 · 当前目标」：落地大标题（带一次性操作提示）
             // 与右侧目标卡已经把这两件事说完了，再补一条等于同一句话在同一秒出现三遍。
+            ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);
             Debug.Log("[SkyIsland] ENTER_PASS scene=" + entryScene.path + " nodes=" + nodes +
                 " enemyPoints=" + enemyMarkers.Count + " searches=" + searchCount + " landmarks=" + landmarks.Count +
                 " lootPoints=" + (scavenging == null ? 0 : scavenging.PlacedPoints) +
@@ -948,6 +943,7 @@ namespace BossRush
             navigation = null;
             Safe("street_lamps", delegate { if (streetLamps != null) streetLamps.Dispose(); });
             streetLamps = null;
+            Safe("surface", DisposeSurface);
             Safe("lighting", delegate { if (lighting != null) lighting.Dispose(); });
             Safe("materials", delegate { if (rendering != null) rendering.Dispose(); });
             Safe("pavilions", delegate { if (pavilionRoofs != null) pavilionRoofs.Dispose(); pavilionRoofs = null; });

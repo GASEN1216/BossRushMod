@@ -164,6 +164,7 @@ REQUIRED_KEYS = [
     "BossRush_ZombieMode_Meta_SettleDeath",
     "BossRush_ZombieMode_Milestone_Reached",
     "BossRush_ZombieMode_Starter_Engineer",
+    "BossRush_ZombieMode_Starter_Engineer_CoopClientDesc",  # 联机客机不发工事，流派卡说明换一句
     "BossRush_ZombieMode_Starter_Demolitionist",
     "BossRush_ZombieMode_Reward_EngineerAutoTurret",
     "BossRush_ZombieMode_Reward_DemoMartyrBlast",
@@ -272,6 +273,7 @@ REQUIRED_USAGE_KEYS = [
     "BossRush_ZombieMode_Meta_SettleDeath",
     "BossRush_ZombieMode_Milestone_Reached",
     "BossRush_ZombieMode_Starter_Engineer",
+    "BossRush_ZombieMode_Starter_Engineer_CoopClientDesc",  # 联机客机不发工事，流派卡说明换一句
     "BossRush_ZombieMode_Starter_Demolitionist",
     "BossRush_ZombieMode_Reward_EngineerAutoTurret",
     "BossRush_ZombieMode_Reward_DemoMartyrBlast",

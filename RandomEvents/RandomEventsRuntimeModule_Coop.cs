@@ -246,7 +246,12 @@ namespace BossRush
                     _activeContext = context;
                     _activeEvent = local ? definition : new CoopRandomEventProjection(definition);
                     coopRunsLocalEffect = local;
-                    if (!local) _owner.ShowRandomEventDirectionalBanner(definition.DisplayName, state.Anchor);
+                    if (!local)
+                    {
+                        // 声东击西、烟花这类事件没有锚点，快照里是零向量，不能拿世界原点算方位。
+                        if (state.Anchor == Vector3.zero) _owner.ShowRandomEventBanner(definition.DisplayName);
+                        else _owner.ShowRandomEventDirectionalBanner(definition.DisplayName, state.Anchor);
+                    }
                 }
                 coopAppliedSerial = state.Serial;
             }

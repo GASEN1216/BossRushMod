@@ -22,6 +22,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyLib.HarmonyPatch(typeof(ECM2.CharacterMovement), "Move", new[] { typeof(Vector3), typeof(float) })]
+    [BossRushAlwaysOn("百兽志套装效果跟着装备物品走")]
     internal sealed class BestiaryGearSetEffects
     {
         private readonly List<Stat> stats = new List<Stat>(4);
@@ -226,10 +227,11 @@ namespace BossRush
 
         // ---------------- 穿戴者实际受击与近战命中 ----------------
 
-        /// <summary>主角挨了一下（不是效果伤害）：末班编组站那套记下时间，下一次条件判断时开加速。</summary>
+        /// <summary>主角挨了一下（不是效果伤害）：末班编组站那套记下时间，下一次条件判断时开加速。
+        /// 客机上由房主转来的伤害不带攻击者，空来源也算；代价是坠落这类没有来源的伤害在客机上也会开加速。</summary>
         private void OnMainHurt(DamageInfo info)
         {
-            if (info.finalDamage > 0f && !info.isFromBuffOrEffect && info.fromCharacter != null
+            if (info.finalDamage > 0f && !info.isFromBuffOrEffect && (info.fromCharacter != null || BossRushCoop.IsClient)
                 && info.fromCharacter != CharacterMainControl.Main) mainHurtAt = Time.time;
         }
 

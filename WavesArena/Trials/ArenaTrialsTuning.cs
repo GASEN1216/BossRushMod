@@ -168,6 +168,21 @@ namespace BossRush
             return profile;
         }
 
+        /// <summary>
+        /// 联机时的局内机制：战规只在房主机器上跑，天灾、诅咒、焚城和天象压玩家的那半边只有房主吃得到，全部停用；
+        /// 首领词缀（挂在首领身上，全队都打）保留，天象退回只换画面的天色。返回副本，不动共享配置。
+        /// </summary>
+        internal static ArenaTrialProfile CoopProfile(ArenaTrialProfile source)
+        {
+            ArenaTrialProfile profile = source.Clone();
+            profile.Skies = true;
+            profile.OmenWavesMin = profile.OmenWavesMax = 0;
+            profile.HazardSecondsMin = profile.HazardSecondsMax = profile.HazardDoubleChance = 0f;
+            profile.CurseLevel = 0;
+            profile.Blind = profile.CutSupply = profile.BloodDebt = profile.FireRing = false;
+            return profile;
+        }
+
         // ------------------------------------------------------------------
         // 天色（轻松 / 标准，只换画面）
         // ------------------------------------------------------------------

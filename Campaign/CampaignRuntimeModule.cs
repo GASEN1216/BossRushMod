@@ -20,6 +20,7 @@ using System;
 namespace BossRush
 {
     /// <summary>鸭王征程运行时模块。宿主六回调的唯一落点。</summary>
+    [BossRushPack(BossRushPackIds.Campaign)]
     internal sealed partial class CampaignRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 状态

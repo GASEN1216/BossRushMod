@@ -30,6 +30,9 @@ namespace BossRush
             public LastShiftTimetable.State Train;
             public LastShiftLoot.BoxState[] Boxes;
             public LastShiftEscortChief.CoopState Chief;
+            public LastShiftSpiker.Warning[] Hammers;
+            public LastShiftEnemies.LeaderCoopState[] Leaders;
+            public LastShiftEnemies.TrolleyCoopState[] Trolleys;
             public float DispatchNotice, Steam, SteamCooldown, BuzzerCooldown;
             public int DispatchLine, BuzzerCount;
             public int Signatures;
@@ -79,7 +82,12 @@ namespace BossRush
                 sentStampEligibility = channel.Request("stamp_arrival", flag: arrivalStamps.Count > 0);
             channel.Tick(Time.unscaledDeltaTime);
             if (personal != null) personal.Tick(Time.unscaledDeltaTime);
-            if (enemies != null) enemies.TickChiefReplica();
+            if (enemies != null)
+            {
+                enemies.TickChiefReplica();
+                enemies.TickHammerWarnings();
+                enemies.TickLeaderReplicas();
+            }
         }
 
         private void OnCoopPlayerDisconnected(string id)
@@ -95,7 +103,9 @@ namespace BossRush
                 StoreAlarm = alarmRaised, TrainChiefDown = enemies != null && enemies.BossRodeTrain && enemies.BossDefeated,
                 Steam = enemies == null ? 0f : enemies.SteamLeft, SteamCooldown = enemies == null ? 0f : enemies.SteamCooldownLeft,
                 BuzzerCooldown = enemies == null ? 0f : enemies.BuzzerCooldownLeft, BuzzerCount = enemies == null ? 0 : enemies.BuzzerCount,
-                Chief = enemies == null ? null : enemies.CaptureChief() };
+                Chief = enemies == null ? null : enemies.CaptureChief(),
+                Hammers = enemies == null ? null : enemies.CaptureHammers(),
+                Leaders = enemies == null ? null : enemies.CaptureLeaders(), Trolleys = enemies == null ? null : enemies.CaptureTrolleys() };
         }
 
         private void ApplyWorld(WorldState value)
@@ -107,6 +117,9 @@ namespace BossRush
             {
                 enemies.ApplyWorld(value.Steam, value.SteamCooldown, value.BuzzerCooldown, value.BuzzerCount, hasCoopState);
                 enemies.ApplyChief(value.Chief);
+                enemies.ApplyHammers(value.Hammers);
+                enemies.ApplyLeaders(value.Leaders);
+                enemies.ApplyTrolleys(value.Trolleys);
             }
             if (hasCoopState && value.StoreAlarm && !alarmRaised)
                 Status(L10n.T("库房警铃响了。", "The store alarm is ringing."), true);
@@ -135,17 +148,19 @@ namespace BossRush
         {
             if (!IsWorldSessionValid()) return;
             BossRushCoopPlayer requester = BossRushCoop.FindPlayer(command.PlayerId);
-            if (requester == null || !requester.IsAlive || requester.AssetId != command.AssetId) return;
+            if (requester == null || requester.AssetId != command.AssetId) return;
+            if (command.Action == "stamp_paid")
+            {
+                // 钢印在他那边已经销毁：付款途中倒下也照样开柜，否则钢印白扣、柜子整局锁死。
+                CompleteRemoteCabinet(requester, command);
+                return;
+            }
+            if (!requester.IsAlive) return;
             if (command.Action == "stamp_arrival")
             {
                 // 客端私有背包不镜像给房主。只登记本旅程第一次到场报告，客端仍须实际独占预留原件。
                 string key = CabinetEligibilityKey(requester);
                 if (!cabinetEligibility.ContainsKey(key)) cabinetEligibility.Add(key, command.Flag);
-                return;
-            }
-            if (command.Action == "stamp_paid")
-            {
-                CompleteRemoteCabinet(requester, command);
                 return;
             }
             ExecuteDevice(requester.Character, requester.Id, command.Action, command.Value, command.Text);

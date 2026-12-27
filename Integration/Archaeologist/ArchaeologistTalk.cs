@@ -215,6 +215,10 @@ namespace BossRush
                 case 10: return d.BannersIssued.Count >= 3 && d.BannersIssued.Count < 10;
                 case 11: { int known = ArchaeologistQuests.Known(f => true), total = BestiaryData.Catalog.Families.Count; return known * 2 >= total && known < total; }
                 case 12: return d.BannersIssued.Count >= 10;
+                case 13: return StormSurgeState.FlippedNow;
+                case 14: return StormSurgeState.FlippedNow;
+                case 15: return (StormEnvoyHost.Beaten() & StormEnvoyRules.AllBeaten) == StormEnvoyRules.AllBeaten;
+                case 16: return (StormEnvoyHost.Beaten() & StormEnvoyRules.LordBeaten) != 0;
                 default: return false;
             }
         }

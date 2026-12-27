@@ -132,8 +132,21 @@ def main():
     for signature in ("private bool IsZombieModeObjectiveCompleted(", "private bool TickZombieModeWaveObjective(",
                       "private void TickDefendTowerObjective(", "private void ApplyZombieModeObjectiveTimeoutPenalty("):
         source += member(objectives, signature) + "\n"
+    # Co-op objectives: any living participant holds the zone, and a guest mirrors the host's snapshot.
+    coop_objectives = read("ZombieMode/ZombieModeCoopObjectives.cs")
+    mirror_fields = [line.strip() for line in coop_objectives.splitlines()
+                     if line.strip().startswith("private int coopZombieObjectiveWave;")]
+    assert len(mirror_fields) == 1, mirror_fields
+    source += mirror_fields[0] + "\n"
+    for signature in ("private bool IsZombieModeObjectiveZoneHeld(", "private bool IsZombieModeObjectiveHolder(",
+                      "private void MirrorCoopZombieObjective("):
+        source += member(coop_objectives, signature) + "\n"
+    source += "internal void MirrorObjectiveForTest(CoopZombieWorld state) { MirrorCoopZombieObjective(state); }\n"
     source += "internal void ApplyObjectiveTimeoutForTest() { ApplyZombieModeObjectiveTimeoutPenalty(runState.RunId); }\n"
-    source += "}}\n"
+    source += "}\n"
+    for dto in ("CoopZombieEnemy", "CoopZombieTerminal", "CoopZombieWorld"):
+        source += member(coop, "internal sealed class " + dto) + "\n"
+    source += "}\n"
     generated = OUT / "Production.cs"
     generated.write_text(source, encoding="utf-8")
     (OUT / "production-sha256.json").write_text(json.dumps(hashes, indent=2), encoding="utf-8")

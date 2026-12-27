@@ -68,7 +68,7 @@ namespace BossRush
 
             BestiaryFxEmitSpec s = BestiaryAbilityFx.Spec(BossRushParticleShape.Wisp, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft,
                 BestiaryFxShared.A(BestiaryFxShared.WarmGrey, 0.38f), BestiaryFxShared.A(BestiaryFxShared.WarmGrey, 0.38f));
-            s.Tex = BestiaryFxTex.DustCloud;
+            s.Tex = BestiaryFxTex.MistPuff;
             s.World = true;
             s.FadeIn = 0.15f;
             s.Area = 0.35f;

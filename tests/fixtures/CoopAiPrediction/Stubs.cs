@@ -98,7 +98,8 @@ namespace BossRush
         internal static IDisposable Register(string topic,Action<BossRushCoopMessage> callback) { Handler=callback;return new Token(callback); }
         private sealed class Token : IDisposable { private Action<BossRushCoopMessage> callback;internal Token(Action<BossRushCoopMessage> c) { callback=c; } public void Dispose() { if(Handler==callback)Handler=null; } }
     }
-    internal static class CoopAiPredictionFxCounters { internal static int Spawned; }
+    internal static class CampaignTuning { internal const float FinalBossScale=1.15f; }
+    internal static class CoopAiPredictionFxCounters{ internal static int Spawned; }
     internal sealed class SandstormOrb:UnityEngine.Component { internal static SandstormOrb Spawn(object owner,UnityEngine.Vector3 p,UnityEngine.Vector3 v,float damage,bool variant,bool replica) { CoopAiPredictionFxCounters.Spawned++;return new SandstormOrb {gameObject=new UnityEngine.GameObject()}; } }
     internal sealed class SandstormCycloneSeed:UnityEngine.Component { internal static SandstormCycloneSeed Spawn(object owner,UnityEngine.Vector3 p,UnityEngine.Vector3 v,bool variant,bool replica) { CoopAiPredictionFxCounters.Spawned++;return new SandstormCycloneSeed {gameObject=new UnityEngine.GameObject()}; } }
     internal sealed class SandstormTornado:UnityEngine.Component { internal static SandstormTornado Spawn(object owner,UnityEngine.Vector3 p,bool variant,bool replica) { CoopAiPredictionFxCounters.Spawned++;return new SandstormTornado {gameObject=new UnityEngine.GameObject()}; } }

@@ -252,7 +252,8 @@ namespace BossRush
             for (int i = 0; i < WishRewardCustomItems.Length; i++)
             {
                 WishRewardItemDefinition itemDefinition = WishRewardCustomItems[i];
-                if (itemDefinition == null || itemDefinition.typeId <= 0)
+                // 拆分版：来路包没生效的写死奖励不进池（它们绕过黑名单，所以这里单独判）
+                if (itemDefinition == null || itemDefinition.typeId <= 0 || !BossRushPacks.IsItemOn(itemDefinition.typeId))
                 {
                     continue;
                 }
@@ -501,7 +502,7 @@ namespace BossRush
 
         internal static IEnumerator WarmupWishRewardPoolAfterDelay()
         {
-            if (wishRewardPoolInitialized || wishRewardPoolWarmupInProgress)
+            if (wishRewardPoolInitialized || wishRewardPoolWarmupInProgress || !BossRushPacks.IsOn(BossRushPackIds.WishFountain))
             {
                 yield break;
             }
@@ -587,7 +588,7 @@ namespace BossRush
             for (int i = 0; i < WishRewardCustomItems.Length; i++)
             {
                 WishRewardItemDefinition definition = WishRewardCustomItems[i];
-                if (definition == null || definition.typeId <= 0 || !definition.enabledInWishRewardPool)
+                if (definition == null || definition.typeId <= 0 || !definition.enabledInWishRewardPool || !BossRushPacks.IsItemOn(definition.typeId))
                 {
                     continue;
                 }

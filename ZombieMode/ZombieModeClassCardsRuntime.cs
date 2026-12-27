@@ -13,6 +13,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(Grenade), "Explode", new Type[0])]
+    [BossRushPack(BossRushPackIds.Zombie)]
     internal static class ZombieModeGrenadeExplosionPatch
     {
         [HarmonyTranspiler]
@@ -221,15 +222,17 @@ namespace BossRush
         {
             ZombieModeRuntimeModule module = projectileSpreadOwner;
             if (module == null || !module.IsZombieModeActive || !module.IsZombieModeRunValid(module.runState.RunId) ||
-                module.runState.StarterLoadout != ZombieModeStarterLoadout.Demolitionist ||
-                damage.fromCharacter == null || !damage.fromCharacter.IsMainCharacter ||
+                damage.fromCharacter == null ||
                 damage.fromWeaponItemID <= 0 || damage.fromWeaponItemID >= BossRushItemIds.BossRushTicket ||
                 damage.damageValue <= 0f)
             {
                 return 1f;
             }
 
-            float scale = module.GetZombieModeExplosionScale();
+            bool own = damage.fromCharacter.IsMainCharacter;
+            if (own && module.runState.StarterLoadout != ZombieModeStarterLoadout.Demolitionist) return 1f;
+            // 联机：队友扔的雷由房主引爆，流派与层数要按扔的人查，不能看房主自己选了什么。
+            float scale = own ? module.GetZombieModeExplosionScale() : module.GetCoopZombieRemoteExplosionScale(damage.fromCharacter);
             if (scale <= 1f) return 1f;
             try
             {

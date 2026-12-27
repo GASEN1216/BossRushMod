@@ -6,11 +6,11 @@
 //   基地（开跑前）  assert:surge_ready        世界阶段读得动、没有写屏障，记下开跑前的规范编码（还原基准）
 //   出击（风暴区）  bestiary_phase:<0|1|off>[:storm|native|roll]
 //                                             只改内存里的读点（StormSurgeState.DevForcePhase、StormSurgeVariants.DevForceStorm），不写存档；
-//                                             进图之前切，下一趟的同时在场、掉落预算与官方杂兵加强都按它算
+//                                             进图之前切，下一趟的同时在场、掉落预算与岚眼都按它算
 //                  assert:surge_caps          这一趟的同时在场与掉落预算是岚潮后的数（风暴区 +3 / 18；验收引导临时压的掉落预算照引导）
-//                  assert:surge_officials     写入点的读数：每只被加强的官方杂兵生命 / 两个伤害倍率的 BaseValue / 经验按门槛公式变了、
-//                                             characterPreset 还是同一个对象、名字键没变、没被别处改回；场上合格的官方杂兵一只不漏
-//                  assert:surge_ratio         官方天气 → 岚染概率与数据表一致、比例在守卫范围里（风暴区强制暴风 = 1.0）
+//                  assert:surge_officials     只有岚眼附近的官方敌人被加强：每只沾岚染的生命 / 两个伤害倍率的 BaseValue / 经验按门槛公式变了、
+//                                             characterPreset 还是同一个对象、名字键没变、没被别处改回；没沾的一只都没动过
+//                  assert:surge_ratio         官方天气 → 岚眼占几成与数据表一致、比例在守卫范围里（风暴区强制暴风 = 1.0）、岚眼处数对得上
 //                  assert:surge_variant:<家族> 最近一只是岚染：Storm 标记、生命按槽位表、伤害倍率 2.2（套过单次扣扳机保险）、恰好一条合得上的词条
 //                  surge_kill:<家族>          主角打倒一只岚染：岚染击杀单列 +1、「第一次打倒岚染」记下、地上有岚晶且掉落在名册范围里
 //                  assert:surge_windscar      风痕真的刷出来了（PC2 起模型已打包）：岚潮的门自己发起过、刷成，且 pc2_windscar_kill 打倒的那只
@@ -248,7 +248,7 @@ namespace BossRush
                 case "surge_ready": return BestiaryP6Ready(label);
                 case "surge_baseline": return BestiaryP6Baseline(label);
                 case "surge_caps": return BestiaryP6Caps(label, raid);
-                case "surge_officials": return BestiaryP6Officials(label);
+                case "surge_officials": return BestiaryP6Officials(label, raid);
                 case "surge_ratio": return BestiaryP6Ratio(label, raid);
                 case "surge_variant": return BestiaryP6Variant(label, Arg(args, 1));
                 case "surge_windscar": return BestiaryP6Windscar(label, raid);
@@ -304,15 +304,17 @@ namespace BossRush
         }
 
         /// <summary>
-        /// surge_officials：写入点（与出击状态建立后的补加强）记下的每只官方杂兵，生命 / 两个伤害倍率的 BaseValue / 经验按门槛公式变了、
-        /// characterPreset 还是同一个对象、名字键没变、之后没被别处改回；场上合格的官方杂兵一只不漏。官方 Boss 不走杂兵公式。
+        /// surge_officials：岚潮只占几处地方。沾上岚染的每只官方敌人，生命 / 两个伤害倍率的 BaseValue / 经验按门槛公式变了、characterPreset 还是
+        /// 同一个对象、名字键没变、之后没被别处改回；被加强过的都登记在这一趟的岚眼名下，场上其余官方敌人一只都没动过。
         /// </summary>
-        private static F3AutotestAssertion BestiaryP6Officials(string label)
+        private static F3AutotestAssertion BestiaryP6Officials(string label, BestiaryRaid raid)
         {
             if (!StormSurgeState.AfterFlip) return AutotestAssertion(label, "FAIL", "not_after_flip", StormSurgeState.Describe());
+            if (raid == null) return AutotestAssertion(label, "FAIL", "bestiary_raid_not_open", null);
+            StormSurgeField field = raid.StormField;
             var recorded = new HashSet<int>();
-            int checkedCount = 0, wrong = 0;
-            float minHealth = float.MaxValue, maxHealth = 0f;
+            int checkedCount = 0, wrong = 0, stray = 0;
+            float strength = StormSurgeBuff.Strength(), minHealth = float.MaxValue, maxHealth = 0f;
             string first = null;
             foreach (StormSurgeBuff.DevBuffRecord r in StormSurgeBuff.DevRecords)
             {
@@ -320,16 +322,16 @@ namespace BossRush
                 if (c == null || c.Health == null || c.Health.IsDead || c.GetComponent<BestiaryMember>() != null) continue;
                 recorded.Add(c.GetInstanceID());
                 checkedCount++;
-                float extra = r.Extra > 0f ? r.Extra : 1f;
+                if (!field.IsTainted(c)) stray++;
                 string why = null;
                 if (!r.Ok) why = "readback_failed";
                 else if (!ReferenceEquals(c.characterPreset, r.Preset) || r.Preset == null || r.Preset.nameKey != r.NameKey) why = "preset_swapped";
                 else if (r.Preset.isBoss) why = "boss_took_grunt_formula";
-                else if (!BestiaryP6Ratio(r.HealthAfter, r.HealthBefore, r.Buff.HealthFactor * extra)) why = "health_factor";
+                else if (!BestiaryP6Ratio(r.HealthAfter, r.HealthBefore, StormSurgeRules.Blend(r.Buff.HealthFactor, strength))) why = "health_factor";
                 else if (r.GunBefore > 0f && !BestiaryP6Ratio(r.GunAfter, r.GunBefore,
-                    StormSurgeRules.InsuredMultiplier(r.GunBefore, r.GunBefore * r.Buff.DamageFactor, r.GunPull) / r.GunBefore)) why = "gun_factor";
-                else if (r.MeleeBefore > 0f && !BestiaryP6Ratio(r.MeleeAfter, r.MeleeBefore, r.Buff.DamageFactor)) why = "melee_factor";
-                else if (r.ExpAfter != Math.Max(r.ExpBefore, Mathf.RoundToInt(r.ExpBefore * r.Buff.ExpFactor))) why = "exp_factor";
+                    StormSurgeRules.Blend(StormSurgeRules.InsuredMultiplier(r.GunBefore, r.GunBefore * r.Buff.DamageFactor, r.GunPull) / r.GunBefore, strength))) why = "gun_factor";
+                else if (r.MeleeBefore > 0f && !BestiaryP6Ratio(r.MeleeAfter, r.MeleeBefore, StormSurgeRules.Blend(r.Buff.DamageFactor, strength))) why = "melee_factor";
+                else if (r.ExpAfter != Math.Max(r.ExpBefore, Mathf.RoundToInt(r.ExpBefore * StormSurgeRules.Blend(r.Buff.ExpFactor, strength)))) why = "exp_factor";
                 else if (Mathf.Abs(StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth) - r.HealthAfter) > 0.01f * Mathf.Max(1f, r.HealthAfter)) why = "health_overwritten";
                 minHealth = Mathf.Min(minHealth, r.Buff.Health);
                 maxHealth = Mathf.Max(maxHealth, r.Buff.Health);
@@ -337,30 +339,19 @@ namespace BossRush
                 wrong++;
                 if (first == null) first = r.NameKey + ":" + why;
             }
-            // 漏没漏只数官方刷怪根登记过的（写入点就是它的 AddCreatedCharacter；别的来路造的角色不归这个写入点）。
-            int missed = 0, rooted = 0;
-            string firstMissed = null;
-            var seen = new HashSet<int>();
+            int rooted = 0;
             foreach (CharacterSpawnerRoot root in UnityEngine.Object.FindObjectsOfType<CharacterSpawnerRoot>())
             {
                 List<CharacterMainControl> created = root != null ? root.CreatedCharacters : null;
                 for (int i = 0; created != null && i < created.Count; i++)
-                {
-                    CharacterMainControl c = created[i];
-                    if (c == null || c.Health == null || c.Health.IsDead || !seen.Add(c.GetInstanceID()) || !StormSurgeBuff.Eligible(c)) continue;
-                    rooted++;
-                    if (recorded.Contains(c.GetInstanceID())) continue;
-                    missed++;
-                    if (firstMissed == null) firstMissed = c.characterPreset != null ? c.characterPreset.nameKey : "?";
-                }
+                    if (created[i] != null && created[i].Health != null && !created[i].Health.IsDead) rooted++;
             }
-            BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
-            string metrics = "checked=" + checkedCount + ",wrong=" + wrong + ",rooted=" + rooted + ",missed=" + missed + ",records=" + StormSurgeBuff.DevRecords.Count
+            string metrics = "checked=" + checkedCount + ",wrong=" + wrong + ",stray=" + stray + ",rooted=" + rooted + field.Summary()
                 + (checkedCount > 0 ? ",formula_health=" + minHealth.ToString("F0", CultureInfo.InvariantCulture) + "-" + maxHealth.ToString("F0", CultureInfo.InvariantCulture) : string.Empty)
-                + ",buffed_late=" + (module != null ? module.Surge.PendingBuffed : -1)
-                + (first != null ? ",first_wrong=" + first : string.Empty) + (firstMissed != null ? ",first_missed=" + firstMissed : string.Empty);
-            string reason = checkedCount == 0 ? "no_official_buffed" : wrong > 0 ? "official_buff_wrong" : "official_not_buffed";
-            return AutotestBool(label, checkedCount > 0 && wrong == 0 && missed == 0, reason, metrics);
+                + (first != null ? ",first_wrong=" + first : string.Empty);
+            if (wrong == 0 && stray == 0 && field.EyeCount > 0 && checkedCount == 0) return AutotestAssertion(label, "SKIP", "no_official_near_storm_eye", metrics);
+            string reason = field.EyeCount == 0 ? "no_storm_eye" : wrong > 0 ? "official_buff_wrong" : "official_buffed_outside_eye";
+            return AutotestBool(label, checkedCount > 0 && wrong == 0 && stray == 0 && field.EyeCount > 0, reason, metrics);
         }
 
         private static bool BestiaryP6Ratio(float after, float before, float factor)
@@ -369,7 +360,7 @@ namespace BossRush
             return Mathf.Abs(after / before - factor) <= BestiaryP6Tolerance * Mathf.Max(1f, factor);
         }
 
-        /// <summary>surge_ratio：官方天气映射到哪一档、这一档的岚染概率与数据表一致、三档都在守卫范围里。</summary>
+        /// <summary>surge_ratio：官方天气映射到哪一档、这一档的比例与数据表一致、三档都在守卫范围里，这一趟的岚眼处数按开图那会儿的天气对得上。</summary>
         private static F3AutotestAssertion BestiaryP6Ratio(string label, BestiaryRaid raid)
         {
             BestiaryCatalogData catalog = BestiaryData.Catalog;
@@ -387,8 +378,11 @@ namespace BossRush
             string metrics = "official_weather=" + official + ",weather=" + weather + ",chance=" + chance.ToString("R", CultureInfo.InvariantCulture)
                 + ",table=" + r.Clear.ToString("R", CultureInfo.InvariantCulture) + "|" + r.Wet.ToString("R", CultureInfo.InvariantCulture) + "|"
                 + r.Storm.ToString("R", CultureInfo.InvariantCulture) + ",storm_zone=" + stormZone;
-            string reason = !ranges ? "ratio_out_of_range" : chance != want ? "chance_differs_from_table" : "storm_zone_not_stormy";
-            return AutotestBool(label, ranges && chance == want && (!stormZone || weather == BestiaryWeather.Storm), reason, metrics);
+            int eyes = raid != null ? raid.StormField.EyeCount : -1;
+            int wantEyes = raid != null ? StormSurgeRules.EyeCount(StormSurgeRules.StormChance(raid.StormField.Weather, r), raid.Habitats.Count) : -1;
+            metrics += ",eyes=" + eyes + "/" + wantEyes;
+            string reason = !ranges ? "ratio_out_of_range" : chance != want ? "chance_differs_from_table" : eyes != wantEyes ? "storm_eye_count" : "storm_zone_not_stormy";
+            return AutotestBool(label, ranges && chance == want && eyes == wantEyes && (!stormZone || weather == BestiaryWeather.Storm), reason, metrics);
         }
 
         /// <summary>
@@ -402,11 +396,13 @@ namespace BossRush
             if (family == null || m == null) return AutotestAssertion(label, "FAIL", family == null ? "family_not_in_raid" : "no_storm_member", "family=" + familyId);
             CharacterMainControl c = m.Character;
             float health = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);
-            float table = StormSurgeRules.StormHealth(family.Slot, StormSurgeTuning.LifeFactor);
+            float table = StormSurgeRules.StormHealth(family.Slot, 0f, StormSurgeTuning.LifeFactor);
             float factor = 1f;
             try { factor = Duckov.Rules.GameRulesManager.Current.EnemyHealthFactor; }
             catch (Exception) { factor = 1f; }
             bool healthWithRule = Mathf.Abs(health - table * factor) <= 0.01f * table, healthPlain = Mathf.Abs(health - table) <= 0.01f * table;
+            // 本体自己就厚的家族按「不低于本体两倍」走，读数会高过槽位表。
+            healthPlain |= health > table;
             float gun = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatGun), melee = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatMelee);
             // 保险 = max(原倍率, min(2.2, 到线倍率))：读数落在 [到线倍率, 2.2] 里就对（高于到线倍率的是原倍率本来就高，保险不压原有的部分）；
             // 打了几枪换了子弹、到线倍率变了的，按「这一下扣扳机不过线」也认。

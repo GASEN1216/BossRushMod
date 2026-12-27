@@ -1,4 +1,4 @@
-"""候选包工具的执行反例；不读取真实资源、DLL、凭据或玩家存档。
+"""候选包工具的执行反例；不读取真实资源、DLL、凭据或玩家存档（只读仓库里的发布信息模板核对版本号）。
 
 在临时目录执行生产打包函数，使用合成 MZ 文件、PNG 头、bundle 头和
 不透明配置字节。证明拣选/拒绝/摘要/不覆盖行为，合成文件不代表真实
@@ -20,12 +20,17 @@ from check_dll_identifiers import IDENTIFIERS
 
 
 INFO = ("name = BossRushCoop\ndisplayName = 联机候选\n"
-        "description = synthetic fixture\nversion = 1.2.0\ntags = Gameplay\n")
+        "description = synthetic fixture\nversion = " + package.VERSION + "\ntags = Gameplay\n")
 
 
 class CoopReleasePackageTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="bossrush-coop-package-")
+        # 全量守卫可能把 TEMP 设在另一个版本的源码树内。它的根 info.ini 会触发
+        # 打包工具的真实防覆盖保护。把合成夹具移到工作树旁，保留生产路径检查。
+        scratch = Path(tempfile.gettempdir()).resolve()
+        if any((p / "info.ini").is_file() for p in (scratch, *scratch.parents)):
+            scratch = package.ROOT.parent
+        self.temp = tempfile.TemporaryDirectory(prefix="br-pkg-", dir=scratch)
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
         self.source = self.base / "source"
@@ -52,6 +57,13 @@ class CoopReleasePackageTests(unittest.TestCase):
         self.write("Assets/Data/ModeH/catalog.json", '{"fixture":1}')
         self.write("Assets/SpawnPoints/scene.json", "{}")
         self.write("Assets/Collectibles/Models/test.brcm", b"synthetic-model")
+        self.write("Assets/Bestiary/Bodies/family/part_00.brcm", b"synthetic-body-part")
+        self.write("Assets/Bestiary/Bodies/stormlord/ribbon.png", package.PNG_SIGNATURE + b"ribbon")
+        self.write("Assets/Bestiary/Hollow/hall.brcm", b"synthetic-hall-piece")
+        self.write("Assets/Bestiary/Hollow/hall_map.png", package.PNG_SIGNATURE + b"hall-map")
+        self.write("Assets/Moonwatch/Models/prop.brcm", b"synthetic-moonwatch-prop")
+        self.write("Assets/Moonwatch/moonwatch_greens.bytes", b"synthetic-greens-table")
+        self.write("Assets/ZombieMode/BossGear/helm.brcm", b"synthetic-boss-gear")
         self.write("Assets/Sounds/nested/cue.wav", b"RIFFfixture")
         for name in ("dragonToSecond.mp3", "hurt.mp3", "ngm.mp3"):
             self.write("Assets/" + name, b"ID3synthetic-root-audio-" + name.encode("ascii"))
@@ -83,12 +95,12 @@ class CoopReleasePackageTests(unittest.TestCase):
 
         subprocess.run(command, check=True, capture_output=True)
         self.assertEqual(output.read_bytes(), self.template.read_bytes())
-        original = (INFO.replace("1.2.0", "1.1.0")
+        original = (INFO.replace(package.VERSION, "1.1.0")
                     + "publishedFileId = 3822961339\nworkshopMetadata = 留存 1.1.0\n")
         self.write("installed/info.ini", original)
         subprocess.run(command, check=True, capture_output=True)
         self.assertEqual(output.read_bytes(),
-                         original.replace("version = 1.1.0", "version = 1.2.0").encode("utf-8"))
+                         original.replace("version = 1.1.0", "version = " + package.VERSION).encode("utf-8"))
         self.assertEqual(installed.read_bytes(), original.encode("utf-8"))
 
         for wrong in (original.replace("3822961339", "3612465423"),
@@ -115,6 +127,9 @@ class CoopReleasePackageTests(unittest.TestCase):
             "Assets/Icons/production.png", "Assets/Items/fallback.png",
             "Assets/Data/ModeH/catalog.json", "Assets/SpawnPoints/scene.json",
             "Assets/Sounds/nested/cue.wav", "Assets/Items/letter.jpg", "Assets/Collectibles/Models/test.brcm", "WikiContent/catalog.tsv", "WikiContent/条目.md",
+            "Assets/Bestiary/Bodies/family/part_00.brcm", "Assets/Bestiary/Bodies/stormlord/ribbon.png",
+            "Assets/Bestiary/Hollow/hall.brcm", "Assets/Bestiary/Hollow/hall_map.png",
+            "Assets/Moonwatch/Models/prop.brcm", "Assets/Moonwatch/moonwatch_greens.bytes", "Assets/ZombieMode/BossGear/helm.brcm",
             "Assets/dragonToSecond.mp3", "Assets/hurt.mp3", "Assets/ngm.mp3",
             "Assets/cutscenes/marriage_fixture.mp4", "Assets/config/wish_config.dat",
         }
@@ -164,10 +179,32 @@ class CoopReleasePackageTests(unittest.TestCase):
                     self.build()
                 self.assertFalse(self.staging.exists())
 
+    def test_real_release_template_matches_the_packaged_version(self):
+        # 模板与根 info.ini 的版本号要和打包脚本的常量一致，否则打包第一步就被拒；合成 INFO 跟着常量走，测不出这一点。
+        for relative in ("tools/coop_release_info.ini", "info.ini"):
+            with self.subTest(file=relative):
+                info = package.read_info(package.ROOT / relative)
+                self.assertEqual(info["version"], package.VERSION)
+
+    def test_runtime_trees_without_a_fallback_are_required(self):
+        # 运行时按路径直接读的四类散件缺了要拒绝打包，不能产出残缺包再标「已核验」。
+        for relative in ("Assets/Bestiary/Bodies", "Assets/Bestiary/Hollow", "Assets/Moonwatch/Models",
+                         "Assets/ZombieMode/BossGear", "Assets/Moonwatch/moonwatch_greens.bytes"):
+            with self.subTest(missing=relative):
+                path = self.source / relative
+                hidden = path.with_name(path.name + ".hidden")
+                path.rename(hidden)
+                try:
+                    with self.assertRaises(package.PackageError):
+                        self.build()
+                    self.assertFalse(self.staging.exists())
+                finally:
+                    hidden.rename(path)
+
     def test_wrong_identity_duplicate_name_and_old_workshop_id_refuse(self):
         for path in (self.template, self.root_info):
             for text in (INFO.replace("BossRushCoop", "BossRush"),
-                         INFO.replace("1.2.0", "2.3.6"),
+                         INFO.replace(package.VERSION, "2.3.6"),
                          INFO + "publishedFileId = 3612465423\n",
                          INFO + "name = BossRushCoop\n"):
                 with self.subTest(input=path.name, text=text):

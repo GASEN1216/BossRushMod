@@ -1112,11 +1112,21 @@ namespace BossRush
                 return;
             }
 
+            bool online = BossRushCoop.IsConnected;
+            if (online && (!BossRushCoop.IsHost || coopZombieExtractionPending || CoopZombieAnyParticipantAlive())) return;
+            bool returnObservers = online && BossRushCoop.AnyPlayerAlive && coopReturn.TryArm();
             runState.CombatPhase = ZombieModeCombatPhase.FailedExit;
             ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Banner_Failed"), ZombieModeInkBannerTone.Alert);
             // 模式马上清掉、回基地以空幕布切图：先给切图幕布留下「丧尸 · 倒下」。
             BossRushCurtainRuntimeModule.NoteLeaving(BossRushCurtainTheme.Zombie, true);
             owner.CleanupZombieModeForRuntimeModule(ZombieModeFailureReason.PlayerDeath);
+            if (online)
+            {
+                // 全员阵亡时，每端原生死亡流程会结算并回基地。主动切图会打断房主的结算。
+                // 还有未参战的生还者时，原生不会结束旁观，需由房主投票返航，不能计为成功撤离。
+                if (returnObservers) coopReturn.Begin(successfulExtraction: false);
+                return;
+            }
             try
             {
                 if (SceneLoader.Instance != null)

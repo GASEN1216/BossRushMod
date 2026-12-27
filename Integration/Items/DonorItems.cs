@@ -44,6 +44,9 @@ namespace BossRush
             new DonorItemEntry(BossRushItemIds.ZhurongFlamethrower, "卢敖",
                 "捐赠者提出的武器构想：一把吃两种能量弹、腰射与瞄准两种喷法的喷火器。",
                 "A weapon idea from the donor: a flamethrower that takes both energy cells and sprays two ways, from the hip and aimed."),
+            new DonorItemEntry(BossRushItemIds.DeagleSpinModule, "卢敖",
+                "捐赠者提出的配件构想：弹匣只装一发的沙漠之鹰，换弹时枪在掌心转一圈。",
+                "An attachment idea from the donor: a Desert Eagle that holds a single round and reloads by spinning once round the palm."),
         };
 
         /// <summary>这件物品是不是捐赠物品。</summary>

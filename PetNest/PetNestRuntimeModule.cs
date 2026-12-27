@@ -18,6 +18,7 @@ using System.Collections.Generic;
 namespace BossRush
 {
     /// <summary>遗种巢运行时模块。宿主六回调的唯一落点。</summary>
+    [BossRushPack(BossRushPackIds.PetNest)]
     internal sealed class PetNestRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 状态
@@ -127,7 +128,7 @@ namespace BossRush
 
                 ValidateHomecomingSlot();
                 // 回基地：记下这趟是谁跟着回来的，归巢经验给它
-                if (IsBaseScene())
+                if (!context.NoLevelManager && IsBaseScene())
                 {
                     string returningPetId = PetNestCompanionRuntime.ActiveCompanionPetId;
                     if (!string.IsNullOrEmpty(returningPetId)) _homecomingPetId = returningPetId;

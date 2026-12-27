@@ -10,8 +10,10 @@ namespace BossRush
         private void PrepareMarket()
         {
             var goods = new List<int> { 500181, 500182, 500187, 500188, 500189, 500190, 500077, 500078, 500079 };
+            // 拆分版：收集品要收藏册包、500077–500079 要天空岛包，没生效的不上架（合集版一件不少，随机序列不变）
+            goods.RemoveAll(id => !BossRushPacks.IsItemOn(id));
             pawnType = rng.Next(2) == 0 ? 500182 : 500190;
-            int count = rng.Next(4, 7);
+            int count = Math.Min(rng.Next(4, 7), goods.Count);
             while (specialties.Count < count)
             {
                 int index = rng.Next(goods.Count);
@@ -21,8 +23,9 @@ namespace BossRush
             int[] order = { 70, BestiaryItemIds.Material(3, BestiaryItemIds.MaterialCommon),
                 BestiaryItemIds.Material(4, BestiaryItemIds.MaterialCommon) };
             dailyOrder = order[(BestiaryLedger.CurrentDay() & int.MaxValue) % order.Length];
+            if (!BossRushPacks.IsItemOn(dailyOrder)) dailyOrder = order[0]; // 百兽志材料的日单在百兽志包没生效时换成原版那一样
             AtSite("Loot/cabinet-s_pawn-0", "Pawn", () => ServiceName(13) + "  " + Caption(pawnType, 1,
-                MoonwatchTrade.Price(Value(pawnType), 1, 13, true)), () => Serving(13) && Available("13_" + pawnType),
+                MoonwatchTrade.Price(Value(pawnType), 1, 13, true)), () => Serving(13) && Available("13_" + pawnType) && BossRushPacks.IsItemOn(pawnType),
                 () => ShowCounter(root.transform.Find("Markers/Loot/cabinet-s_pawn-0"), 13, pawnType), "main", false);
             if (states == null) return;
             // 货郎车没有单独的 Spawn 标记。使用作者当前状态下车身实体的中心，探头放在车身长边外侧。

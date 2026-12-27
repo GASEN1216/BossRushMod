@@ -22,6 +22,12 @@ namespace BossRush
         /// <summary>模块唯一标识（建议与 NPC ID 一致）</summary>
         string NpcId { get; }
 
+        /// <summary>
+        /// 所在创意工坊资源包（BossRushPackIds）。拆分版里包没生效时注册中心不生成它；
+        /// 一个模块管多个归属不同的 NPC（捏脸 NPC）时写 Core，在模块里按 NPC 逐个判包。
+        /// </summary>
+        string Pack { get; }
+
         /// <summary>生成顺序（越小越先生成）</summary>
         int SpawnOrder { get; }
 
@@ -47,6 +53,8 @@ namespace BossRush
         private static readonly HashSet<Type> registeredTypes = new HashSet<Type>();
         private static readonly HashSet<string> registeredNpcIds = new HashSet<string>();
         private static bool initialized = false;
+        /// <summary>上一把竞技场里来的是哪位支援 NPC；下一把先换另一位，免得连着十几把都是同一位。</summary>
+        private static string lastSupportNpcId;
 
         /// <summary>
         /// 初始化模块中心（幂等）
@@ -149,7 +157,7 @@ namespace BossRush
             for (int i = 0; i < modules.Count; i++)
             {
                 INPCModule module = modules[i];
-                if (module == null) continue;
+                if (module == null || !BossRushPacks.IsOn(module.Pack)) continue;
 
                 bool shouldSpawn = false;
                 try
@@ -173,6 +181,7 @@ namespace BossRush
                 {
                     module.Spawn(mod);
                     spawnCount++;
+                    IsMissing(module, mod, sceneName);
                 }
                 catch (Exception e)
                 {
@@ -182,18 +191,27 @@ namespace BossRush
 
             if (useRandomSupportNpcSelection && supportNpcCandidates != null && supportNpcCandidates.Count > 0)
             {
-                int randomIndex = UnityEngine.Random.Range(0, supportNpcCandidates.Count);
-                INPCModule selectedModule = supportNpcCandidates[randomIndex];
+                // 选中的那位没刷出来就换下一位，不让竞技场里一位都没有。
+                while (supportNpcCandidates.Count > 0)
+                {
+                    int randomIndex = PickSupportNpc(supportNpcCandidates);
+                    INPCModule selectedModule = supportNpcCandidates[randomIndex];
+                    supportNpcCandidates.RemoveAt(randomIndex);
 
-                try
-                {
-                    selectedModule.Spawn(mod);
+                    try
+                    {
+                        selectedModule.Spawn(mod);
+                    }
+                    catch (Exception e)
+                    {
+                        UnityEngine.Debug.LogWarning("[BossRush] 支援 NPC 刷新出错: " + selectedModule.NpcId + " - " + e.Message);
+                    }
+
+                    if (IsMissing(selectedModule, mod, sceneName)) continue;
+                    lastSupportNpcId = selectedModule.NpcId;
                     spawnCount++;
-                    ModBehaviour.DevLog("[NPCRegistry] Random support NPC selected: " + selectedModule.NpcId + " [" + (randomIndex + 1) + "/" + supportNpcCandidates.Count + "]");
-                }
-                catch (Exception e)
-                {
-                    ModBehaviour.DevLog("[NPCRegistry] [WARNING] Random support NPC spawn failed: " + selectedModule.NpcId + " - " + e.Message);
+                    ModBehaviour.DevLog("[NPCRegistry] Random support NPC selected: " + selectedModule.NpcId);
+                    break;
                 }
             }
 
@@ -212,7 +230,7 @@ namespace BossRush
             for (int i = 0; i < modules.Count; i++)
             {
                 INPCModule module = modules[i];
-                if (module == null) continue;
+                if (module == null || !BossRushPacks.IsOn(module.Pack)) continue;
 
                 try
                 {
@@ -304,6 +322,28 @@ namespace BossRush
             return false;
         }
 
+        /// <summary>叮当、羽织刷完核一下人在不在；不在就留一行日志（正式版也留，玩家发日志来能查）。别的模块不核。</summary>
+        private static bool IsMissing(INPCModule module, ModBehaviour mod, string sceneName)
+        {
+            ArenaSupportNpcModuleBase support = module as ArenaSupportNpcModuleBase;
+            if (support == null || support.IsPresent(mod)) return false;
+            UnityEngine.Debug.LogWarning("[BossRush] 支援 NPC 没刷出来: " + support.NpcId + " 场景=" + sceneName);
+            return true;
+        }
+
+        /// <summary>挑这一把来哪位：先不要上一把那位（只有两位时就是轮着来），第一把照旧随机。</summary>
+        private static int PickSupportNpc(List<INPCModule> candidates)
+        {
+            int previous = -1;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (string.Equals(candidates[i].NpcId, lastSupportNpcId, StringComparison.Ordinal)) previous = i;
+            }
+            if (previous < 0 || candidates.Count < 2) return UnityEngine.Random.Range(0, candidates.Count);
+            int pick = UnityEngine.Random.Range(0, candidates.Count - 1);
+            return pick >= previous ? pick + 1 : pick;
+        }
+
         private static bool IsSupportNpcCandidate(INPCModule module)
         {
             if (module == null || string.IsNullOrEmpty(module.NpcId))
@@ -383,6 +423,7 @@ namespace BossRush
     internal sealed class CourierNPCModule : INPCModule
     {
         public string NpcId { get { return "courier_awen"; } }
+        public string Pack { get { return BossRushPackIds.Companions; } }
         public int SpawnOrder { get { return 10; } }
         public INPCAffinityConfig CreateAffinityConfig() { return null; }
 
@@ -421,10 +462,14 @@ namespace BossRush
     internal abstract class ArenaSupportNpcModuleBase : INPCModule
     {
         public abstract string NpcId { get; }
+        /// <summary>叮当、羽织：基地伙伴包（竞技场摊位是竞技场 + 基地伙伴的交集）。</summary>
+        public string Pack { get { return BossRushPackIds.Companions; } }
         public abstract int SpawnOrder { get; }
         public abstract INPCAffinityConfig CreateAffinityConfig();
         public abstract void Spawn(ModBehaviour mod);
         public abstract void Destroy(ModBehaviour mod);
+        /// <summary>人在场上（刚刷出来，或本来就在）。</summary>
+        internal abstract bool IsPresent(ModBehaviour mod);
 
         /// <summary>
         /// 已与玩家结婚的 NPC 不再作为竞技场辅助 NPC 刷新；
@@ -473,6 +518,8 @@ namespace BossRush
         {
             mod.DestroyGoblinNPC();
         }
+
+        internal override bool IsPresent(ModBehaviour mod) { return mod.GetGoblinController() != null; }
     }
 
     /// <summary>
@@ -493,5 +540,7 @@ namespace BossRush
         {
             mod.DestroyNurseNPC();
         }
+
+        internal override bool IsPresent(ModBehaviour mod) { return mod.GetNurseController() != null; }
     }
 }

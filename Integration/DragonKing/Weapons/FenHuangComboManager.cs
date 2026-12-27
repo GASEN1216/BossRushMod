@@ -67,6 +67,11 @@ namespace BossRush
         private bool hasPendingEffects;
         private const int MaxEffectsPerFrame = 2;
 
+        // 三段拉扯时长、二段挑飞时长与向前推的距离：本地协程与交给房主的那一下共用。
+        private const float PullSeconds = 0.2f;
+        private const float LaunchSeconds = 0.6f;
+        private const float LaunchPushDistance = 1f;
+
         // ========== 挑飞落地 ==========
         // 二段上挑直接改根坐标把目标抬离地面（半空再挑会从当前高度继续往上叠）。
         // 目标死在半空时，官方尸体箱与 BossRush 奖励箱都按角色当前坐标 +0.1 m 生成，
@@ -104,6 +109,7 @@ namespace BossRush
             }
             Instance = this;
             Health.OnHurt += OnFenHuangHalberdHurt;
+            CoopCombat.Hit += OnFenHuangHalberdConfirmed;
         }
 
         void Update()
@@ -132,6 +138,8 @@ namespace BossRush
         void OnDestroy()
         {
             Health.OnHurt -= OnFenHuangHalberdHurt;
+            CoopCombat.Hit -= OnFenHuangHalberdConfirmed;
+            DragonWeaponPendingHits.Clear();
 
             if (Instance == this)
             {
@@ -240,6 +248,7 @@ namespace BossRush
         public void OnSceneChanged()
         {
             ResetCombo();
+            DragonWeaponPendingHits.Clear();
             DragonFlameMarkTracker.ClearAll();
         }
 
@@ -284,8 +293,10 @@ namespace BossRush
                     continue;
                 }
 
-                ApplyFireDamage(effect.receiver, effect.attacker);
-                ApplyBurnBuff(effect.receiver, effect.attacker);
+                if (!ApplyFireDamage(effect.receiver, effect.attacker))
+                {
+                    ApplyBurnBuff(effect.receiver, effect.attacker);
+                }
 
                 if (effect.step == 1)
                 {
@@ -314,8 +325,9 @@ namespace BossRush
                 return;
             }
 
+            // 队友砍的由他自己的机器凭回执补效果，房主这里不替他再补一份
             CharacterMainControl attacker = damageInfo.fromCharacter;
-            if (attacker == null)
+            if (attacker == null || CoopCombat.IsTeammate(attacker))
             {
                 return;
             }
@@ -365,7 +377,11 @@ namespace BossRush
             }
 
             state.ProcessedTargetIds.Add(receiverId);
+            MarkAndQueueEffects(receiver, attacker, state.Step);
+        }
 
+        private void MarkAndQueueEffects(DamageReceiver receiver, CharacterMainControl attacker, int step)
+        {
             DragonFlameMarkTracker.AddMark(receiver);
 
             // 将附加效果（火伤/灼烧/击飞/拉扯）入队，延迟到后续帧批量处理
@@ -373,10 +389,51 @@ namespace BossRush
             {
                 receiver = receiver,
                 attacker = attacker,
-                step = state.Step,
+                step = step,
                 enqueueFrame = Time.frameCount
             });
             hasPendingEffects = true;
+        }
+
+        /// <summary>
+        /// 联机客机砍中敌人那一刻调用：认下这是第几段。一挥对同一只只认一次，认不出或已认过的返回 -1。
+        /// </summary>
+        internal int ClaimClientStrike(CharacterMainControl attacker, Health health)
+        {
+            int step;
+            if (!TryGetActiveAttackStep(attacker, out step))
+            {
+                return -1;
+            }
+
+            DamageReceiver receiver = FenHuangHalberdRuntime.TryGetDamageReceiver(health);
+            if (receiver == null || !activeComboAttacks[attacker.GetInstanceID()].ProcessedTargetIds.Add(receiver.GetInstanceID()))
+            {
+                return -1;
+            }
+
+            return step;
+        }
+
+        /// <summary>联机客机：房主确认砍中后才响，按出手时记下的段数补上印记、火伤、灼烧和位移。</summary>
+        private void OnFenHuangHalberdConfirmed(Health health, DamageInfo damageInfo)
+        {
+            if (damageInfo.fromWeaponItemID != FenHuangHalberdIds.WeaponTypeId || damageInfo.isFromBuffOrEffect)
+            {
+                return;
+            }
+
+            float step;
+            if (!DragonWeaponPendingHits.TryTake(health, FenHuangHalberdIds.WeaponTypeId, out step) || step < 0f)
+            {
+                return;
+            }
+
+            DamageReceiver receiver = FenHuangHalberdRuntime.TryGetDamageReceiver(health);
+            if (receiver != null && damageInfo.fromCharacter != null)
+            {
+                MarkAndQueueEffects(receiver, damageInfo.fromCharacter, Mathf.RoundToInt(step));
+            }
         }
 
         internal static float GetComboConfiguredDamage(int step, float baseDamage)
@@ -450,6 +507,12 @@ namespace BossRush
                 pullDir.y = 0f;
                 pullDir.Normalize();
 
+                // 联机客机：交给房主拉。速度线性减到零，总位移正好等于 distance
+                if (CoopEnemyShove.Relay(targetChar, pullDir * (2f * distance / PullSeconds), PullSeconds, true))
+                {
+                    return;
+                }
+
                 if (FenHuangComboManager.Instance != null)
                 {
                     FenHuangComboManager.Instance.StartCoroutine(
@@ -467,7 +530,7 @@ namespace BossRush
         {
             if (target == null) yield break;
 
-            float duration = 0.2f; // 快速拉扯
+            float duration = PullSeconds; // 快速拉扯
             float elapsed = 0f;
             Vector3 startPos = target.transform.position;
 
@@ -522,15 +585,21 @@ namespace BossRush
                     return;
                 }
 
+                Vector3 knockDir = target.position - holder.transform.position;
+                knockDir.y = 0f;
+                knockDir.Normalize();
+
+                // 联机客机：交给房主往前推这一米；房主只收平面速度，所以客机挑不离地
+                if (CoopEnemyShove.Relay(targetChar, knockDir * (2f * LaunchPushDistance / LaunchSeconds), LaunchSeconds, true))
+                {
+                    return;
+                }
+
                 // 尝试暂停敌人的地面约束，防止移动系统每帧把它拉回地面
                 TryPauseEnemyGroundConstraint(targetChar, 0.8f);
 
                 if (FenHuangComboManager.Instance != null)
                 {
-                    Vector3 knockDir = target.position - holder.transform.position;
-                    knockDir.y = 0f;
-                    knockDir.Normalize();
-
                     FenHuangComboManager.Instance.StartCoroutine(
                         LaunchCoroutine(targetChar, height, knockDir)
                     );
@@ -549,10 +618,10 @@ namespace BossRush
         {
             if (target == null) yield break;
 
-            float duration = 0.6f; // 挑飞总时长
+            float duration = LaunchSeconds; // 挑飞总时长
             float elapsed = 0f;
             Vector3 startPos = target.transform.position;
-            float horizontalDist = 1.0f; // 向前推一小段距离
+            float horizontalDist = LaunchPushDistance; // 向前推一小段距离
 
             FenHuangComboManager manager = Instance;
             if (manager != null)
@@ -757,6 +826,15 @@ namespace BossRush
                 {
                     return true;
                 }
+
+                // 其它 Boss 和巢穴主同样只吃伤害、灼烧和印记（owner 2026-12-25 定）；认法只有 BestiaryWeaponTraits.ImmuneToPlayerDisplacement 一份。
+                // 挑飞和拉扯每帧用官方 SetPosition 搬人，那个函数会把角色物体关掉再打开，官方开火任务一停就松开扳机，
+                // 连着打 Boss 就一直出不了招。小怪照旧被挑飞和拉扯：天空岛和望月川的普通守备借的是官方首领的身子，
+                // 标记关了、血条图标还在，所以不能按图标认（CR-2026-12-25-BC02）。
+                if (BestiaryWeaponTraits.ImmuneToPlayerDisplacement(targetChar))
+                {
+                    return true;
+                }
             }
             catch
             {
@@ -825,13 +903,15 @@ namespace BossRush
             }
         }
 
-        private static void ApplyFireDamage(DamageReceiver receiver, CharacterMainControl fromCharacter)
+        /// <summary>返回 true 表示灼烧已经挂在这一下火伤上（联机客机，由房主加），调用方不要再 AddBuff。</summary>
+        private static bool ApplyFireDamage(DamageReceiver receiver, CharacterMainControl fromCharacter)
         {
+            bool carried = false;
             try
             {
                 if (receiver.health == null || receiver.health.IsDead)
                 {
-                    return;
+                    return false;
                 }
 
                 DamageInfo fireDmg = new DamageInfo(fromCharacter);
@@ -840,11 +920,14 @@ namespace BossRush
                 fireDmg.damagePoint = receiver.transform.position;
                 fireDmg.isFromBuffOrEffect = true;
                 fireDmg.AddElementFactor(ElementTypes.fire, 1f);
+                carried = BossRushCoop.IsClient && CoopCombat.CarryBuff(ref fireDmg, GetCombo3BurnBuff());
                 receiver.health.Hurt(fireDmg);
             }
             catch
             {
             }
+
+            return carried;
         }
 
         private static void ApplyBurnBuff(DamageReceiver receiver, CharacterMainControl fromCharacter)

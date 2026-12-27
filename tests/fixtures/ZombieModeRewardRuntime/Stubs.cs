@@ -59,8 +59,21 @@ namespace UnityEngine
     public struct Vector3 { }
     public struct Quaternion { public static Quaternion identity { get { return new Quaternion(); } } }
     public static class LayerMask { public static int NameToLayer(string name) { return 0; } }
+    internal static class Random
+    {
+        private static readonly System.Random Generator = new System.Random(283);
+        internal static int Range(int min, int max) { return Generator.Next(min, max); }
+    }
+    internal static class Debug
+    {
+        internal static void LogWarning(string text) { Probe.Trace.Add("warn:" + text); }
+        internal static void Assert(bool ok, string text) { if (!ok) throw new InvalidOperationException(text); }
+    }
     public static class Mathf
     {
+        public static int Min(int a,int b) { return Math.Min(a,b); }
+        public static float Clamp(float value,float min,float max) { return Math.Clamp(value,min,max); }
+        public static int Clamp(int value,int min,int max) { return Math.Clamp(value,min,max); }
         public static int Max(int a,int b) { return Math.Max(a,b); }
         public static float Max(float a,float b) { return Math.Max(a,b); }
         public static float Abs(float value) { return Math.Abs(value); }
@@ -114,11 +127,20 @@ public static class CourierPaidLootSweepService { public static void CloseServic
 
 namespace BossRush
 {
+    internal static class ZombieModeMetaService { internal static int GetFreeRefreshBonus() { return 0; } }
+    internal static class ZombieModeTuning
+    {
+        internal const int FreeRefreshCapPerNode = 3;
+        internal const float CorruptionRerollDelta = 10f, CorruptionRerollMaxAllowed = 95f;
+        internal static readonly int[] PaidRefreshCosts = { 10 };
+    }
     public sealed class ModBehaviour
     {
         private readonly ZombieModeRunState state;
         internal ModBehaviour(ZombieModeRunState state) { this.state = state; }
         public static void DevLog(string value) { }
+        internal int GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(int wave) { return 2; }
+        internal float GetZombieModeBossRewardScaleForRewardRuntimeModule(int wave) { return 1f; }
         internal void BeginZombieModePreparationForRewardRuntimeModule(int runId, bool first, bool reserve)
         {
             state.CombatPhase = ZombieModeCombatPhase.Preparation;
@@ -153,7 +175,7 @@ namespace BossRush
         internal string ServiceType;
         internal ZombieModeNpcServiceState ServiceState;
     }
-    internal sealed class ZombieModeTemporaryRealNpcRecord { internal GameObject GameObject; internal bool SafeZoneBound; }
+    internal sealed class ZombieModeTemporaryRealNpcRecord { internal GameObject GameObject; internal bool SafeZoneBound; internal string NpcType; }
     internal sealed class ZombieModeNpcServiceState
     {
         internal bool SafeZoneBound, BossNodeStock;
@@ -164,6 +186,15 @@ namespace BossRush
     {
         internal bool MutatorBulletTimeEnabled, MutatorGuardianShieldEnabled, PlayerHealthListenerRegistered;
         internal int ProjectileTridentStacks, ProjectileShotgunSprayStacks, MeleeSweepRangeStacks, ProjectileArmorBreakStacks;
+        internal int ProjectilePenetrationStacks, ProjectileBurnStacks, ProjectileColdStacks, ProjectilePoisonStacks;
+        internal int ProjectileStasisStacks, ProjectileRicochetStacks, ProjectileForkStacks, ProjectileReturnStacks, ProjectileHelixStacks, ProjectileTrailStacks;
+        internal int TriggerLifestealStacks, TriggerLifestealChancePercent, TriggerLifestealHealAmount;
+        internal int TriggerCritBurstStacks, TriggerPurificationSiphonStacks, TriggerSecondWindStacks, TriggerDoomPulseStacks;
+        internal int MutatorCritFocusStacks, MutatorQuickReloadStacks, MutatorDashBoostStacks;
+        internal int BattlefieldAmmoRainStacks, BattlefieldPurgeAuraStacks, BattlefieldCurseTrapStacks, BattlefieldBlackHoleStacks, BattlefieldGravityDragStacks;
+        internal int MeleeFlurryStacks, MeleeDashSlashStacks, MeleeCritMasteryStacks;
+        internal int EngineerAutoTurretStacks, EngineerTurretOverclockStacks, EngineerFortressRepairStacks;
+        internal int DemoMartyrBlastStacks, DemoChainDetonationStacks, DemoBlastRadiusStacks;
         internal readonly List<BossRushStatModifierRecord> GuardianShieldRecords = new List<BossRushStatModifierRecord>();
         internal readonly List<BossRushStatModifierRecord> ModifierRecords = new List<BossRushStatModifierRecord>();
         internal void Reset() { Probe.Trace.Add("options-reset"); PlayerHealthListenerRegistered=false; MutatorBulletTimeEnabled=false; MutatorGuardianShieldEnabled=false; ProjectileTridentStacks=0; ProjectileShotgunSprayStacks=0; MeleeSweepRangeStacks=0; ProjectileArmorBreakStacks=0; }
@@ -171,12 +202,20 @@ namespace BossRush
     internal sealed class ZombieModeRunState
     {
         internal int RunId, CurrentWave, PurificationPoints, FieldRequisitionCharges, RemainingInvestedPoints, EarnedPurificationPoints, LastSpendFromInvestedPoints, GuaranteedMerchantPurchaseMinQuality;
+        internal int PollutionFromContracts;
+        internal readonly ZombieModeInsuranceState InsuranceState = new ZombieModeInsuranceState();
         internal long InvestedCashRemainder;
         internal bool GuaranteedMerchantPurchasePending;
         internal bool StarterFreePickPending;
         internal ZombieModeCombatPhase CombatPhase;
         internal ZombieModeRewardNode CurrentRewardNode;
         internal int FreeRefreshesRemainingCurrentNode, PaidRefreshIndexCurrentNode;
+        internal int PendingMilestoneRewardWave, BonusSurgePicksPending, PendingFreeRefreshNextNode, RemainingBansThisRun, TotalPollution;
+        internal bool HalfPriceNextPaidRefresh;
+        internal float CorruptionLevel;
+        internal ZombieModeStarterLoadout StarterLoadout;
+        internal readonly HashSet<ZombieModeRewardType> BannedRewardTypes = new HashSet<ZombieModeRewardType>();
+        internal readonly Dictionary<string,float> AttributeBonuses = new Dictionary<string,float>();
         internal int LifecyclePhase;
         internal readonly List<ZombieModeTemporaryNpc> TemporaryNpcs = new List<ZombieModeTemporaryNpc>();
         internal readonly List<ZombieModeTemporaryRealNpcRecord> TemporaryRealNpcs = new List<ZombieModeTemporaryRealNpcRecord>();
@@ -199,18 +238,43 @@ namespace BossRush
         private readonly ModBehaviour owner;
         internal readonly List<string> DeliveredNpcRewards = new List<string>();
         internal bool RewardDeliveryFailed;
-        internal ZombieModeRewardType RerolledReward;
-        internal ZombieModeRuntimeModule(ZombieModeRunState value) { runState=value; owner=new ModBehaviour(value); }
-        private bool IsZombieModeRewardUnaffordable(ZombieModeRewardType reward) { return false; }
-        private bool ApplyZombieModeReward(ZombieModeRewardType reward) { return !RewardDeliveryFailed; }
-        private void RecordZombieModeRewardSynergyPick(ZombieModeRewardType reward) { }
-        private void RollZombieModeRewardOptions()
+        private static ZombieModeRuntimeModule projectileSpreadOwner;
+        internal ZombieModeRuntimeModule(ZombieModeRunState value) { runState=value; owner=new ModBehaviour(value); projectileSpreadOwner=this; }
+        internal bool ThrowOnPresentation, RewardOpen;
+        internal int OpenCount, EmptyScreens, CloseCount, AppliedRewards;
+        private void ShowZombieModeRewardSelectionPresentationForRuntimeModule(int runId, bool restEditorExpanded)
         {
-            runState.CurrentRewardNode.Options.Clear();
-            runState.CurrentRewardNode.Options.Add(RerolledReward);
+            OpenCount++;
+            RewardOpen = true;
+            if (GetZombieModeRewardOptions(runId).Count == 0) EmptyScreens++;
+            if (ThrowOnPresentation) throw new InvalidOperationException("reward panel failed");
         }
-        private void ShowZombieModeRewardSelection(int runId, bool bossNode) { }
-        private void ClearZombieModeRewardShell() { }
+        private void ClearZombieModeRewardShell() { RewardOpen = false; CloseCount++; }
+        internal readonly List<ItemStatsSystem.Item> InsuranceCandidates = new List<ItemStatsSystem.Item>();
+        private List<ItemStatsSystem.Item> CollectZombieModeInsuranceCandidates() { return InsuranceCandidates; }
+        private bool ApplyZombieModeReward(ZombieModeRewardType reward)
+        {
+            if (RewardDeliveryFailed) return false;
+            if (reward == ZombieModeRewardType.ContractInsurance) return ApplyZombieModeContractInsurance();
+            switch (GetZombieModeRewardCategory(reward))
+            {
+                case ZombieModeRewardCategory.Trigger:
+                case ZombieModeRewardCategory.Mutator:
+                case ZombieModeRewardCategory.ProjectileMod:
+                case ZombieModeRewardCategory.Battlefield:
+                    return ApplyZombieModeOptionReward(reward);
+                default: return true;
+            }
+        }
+        private void RecordZombieModeRewardSynergyPick(ZombieModeRewardType reward) { AppliedRewards++; }
+        private void AddZombieModeCorruption(float amount, string reason) { runState.CorruptionLevel += amount; }
+        private string GetZombieModeRewardDisplayText(int id, ZombieModeRewardType reward) { return reward.ToString(); }
+        private void ApplyZombieModeOptionTradeoff(ZombieModeRewardType reward) { }
+        private void RebuildZombieModeOptionPersistentModifiers() { }
+        private void StartZombieModeBattlefieldAreaRuntimeIfNeeded(int id) { }
+        private void StartZombieModeBattlefieldGravityRuntimeIfNeeded(int id) { }
+        private void StartZombieModeAmmoRainIfNeeded(int id) { }
+        private void DeployZombieModeEngineerTurretNearPlayer(int id) { }
         private void SpawnZombieModeTemporaryNpc(int runId, string type, bool bossStock)
         {
             DeliveredNpcRewards.Add(runState.CombatPhase + ":" + type + ":" + bossStock);
@@ -271,6 +335,8 @@ namespace BossRush
 // This original fixture executes offline; slot/network semantics are tested in ZombieCoopFlow.
 namespace BossRush { internal sealed partial class ZombieModeRuntimeModule { private bool IsCoopZombieLocalAssetCurrent() { return true; }
     // BossRushCoop 来自 CoopOfflineStubs（断开）；联网奖励命令必须走不到这里，走到即失败。
-    private int coopZombieCompletedRewardWave;
+    private int coopZombieCompletedRewardWave = -1, coopZombieLocalRewardWave = -1;
+    private bool coopZombiePersonalDeath;
+    private object zombieModeRewardUiToken;
     private void SendCoopZombieCommand(string action, int value = 0, string text = null, bool flag = false, bool repeat = false) { throw new InvalidOperationException("Offline fixture"); }
 } }

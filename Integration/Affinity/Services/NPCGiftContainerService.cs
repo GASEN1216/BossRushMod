@@ -97,6 +97,18 @@ namespace BossRush
         {
             get { return isServiceActive; }
         }
+
+        internal static bool IsActiveOwnedBy(Transform npcRoot)
+        {
+            if (!isServiceActive || npcRoot == null || npcTransform == null)
+            {
+                return false;
+            }
+
+            return ReferenceEquals(npcTransform, npcRoot)
+                || npcTransform.IsChildOf(npcRoot)
+                || npcRoot.IsChildOf(npcTransform);
+        }
         
         // ============================================================================
         // 公共方法

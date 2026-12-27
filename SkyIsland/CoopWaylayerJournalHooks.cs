@@ -7,6 +7,7 @@ using Saves;
 namespace BossRush
 {
     /// <summary>只限定原生角色树的同步加载调用域；不包装 UniTask，不钩异步状态机。</summary>
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(ItemSavesUtilities), "LoadItem", new Type[] { typeof(string) })]
     internal static class CoopWaylayerLoadScopeHook
     {
@@ -33,6 +34,7 @@ namespace BossRush
             Loading = __state.Previous;
         }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(ItemTreeData), "InstantiateAsync", new Type[] { typeof(ItemTreeData) })]
     internal static class CoopWaylayerLoadTreeHook
     {
@@ -43,6 +45,7 @@ namespace BossRush
             if (journal != null) __0 = journal.PrepareLoad(__0);
         }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(ItemSavesUtilities), "Save", new Type[] { typeof(Item), typeof(string) })]
     internal static class CoopWaylayerSaveTreeHook
     {

@@ -29,6 +29,13 @@ maps = [
 for filename, name, scene_id, order, point, custom, sign in maps:
     record = dict(sceneName=name, sceneID=scene_id, displayNameCN=name, displayNameEN=name,
                   spawnPoints=[point], customSpawnPos=custom, defaultSignPos=sign)
+    # Gamma 保持旧版格式，Alpha 和 Omega 分别模拟空表和部分坐标损坏。
+    if name == "Beta":
+        record["arenaSpawnPoints"] = [[40, -2.5, 42], [50, -2.5, 52]]
+    elif name == "Alpha":
+        record["arenaSpawnPoints"] = []
+    elif name == "Omega":
+        record["arenaSpawnPoints"] = [[60, 61, 62], [70, None, 72]]
     if order is not None:
         record["sortOrder"] = order
     (data / filename).write_text(json.dumps(record), encoding="utf-8")

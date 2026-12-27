@@ -8,8 +8,8 @@ C. 结算顺序：先剥专属物 → 子代到此为止 → 账本可记且当�
    每日上限的写入口全仓库只有这一处调用。女巫额外掉落 handler 看到地图版就让路，额外掉落概率仍是那一个私有常量。
 D. 地图版请求：Offer 只在遭遇驱动里、紧跟 try Invoke / finally Withdraw；三只的生成方法第一个 await 之前 Take，
    过期判据与 relatedScene 换成地图版的，Adopt 代替全局 Boss 倍率，竞技场掉落登记与 BGM 只在没拿到请求时走。
-E. 加强：受伤前缀一行（Mode H 早返之前）、热路径不分配不打日志；官方 Boss 由 StormSurgeBuff 第一句转进来；
-   写完读回；各 Mod 图守备刷怪点各一行 OnModGarrison。
+E. 加强：受伤前缀一行（Mode H 早返之前）、热路径不分配不打日志；加强表只有岚潮后才进地图的四只，写完读回；
+   各 Mod 图守备刷怪点各一行 OnModGarrison（2026-12-22 起只登记具名首领，供岚化首领挑）；亡魂不再加强。
 F. 生命周期与性能：遭遇 Frame 第一句 O(1) 早返；OnDestroy 清遭遇与三处静态缓存；地图版 Boss 只进清点（roster.AddGarrisonCharacter），
    不抬上限；图钉用头目样式。
 G. BossEncounters 目录不另订死亡事件、不按活动场景判归属、不在运行时查找、不加 Harmony 补丁、不反射。
@@ -34,7 +34,6 @@ MODULE = "Bestiary/BestiaryRuntimeModule.cs"
 DEATH = "Patches/Combat/CharacterOnDeadPatch.cs"
 RECEIVER = "Patches/Combat/ModeHFriendlyFireReceiverPatch.cs"
 SURGE_BUFF = "Bestiary/StormSurge/StormSurgeBuff.cs"
-SURGE_RUNTIME = "Bestiary/StormSurge/StormSurgeRuntime.cs"
 FLOWER = "Integration/EclipseBloom/EclipseBloomRuntimeModule.cs"
 WITCH_DROP = "Integration/PhantomWitch/PhantomWitchScytheBootstrap.cs"
 FIXTURE = "tests/fixtures/BestiaryRules"
@@ -77,15 +76,20 @@ GARRISON = [
      "BestiaryRuntimeModule.RegisterModGarrisonCharacter(created); StormSurgeMapBuff.OnModGarrison(created, null);"),
 ]
 
+# 联机房主：队友的代理走不到受击体上本 Mod 那条前缀，倍率要在打之前先乘；单机与本机主角仍由前缀乘，不得乘两遍。
+COLLISION_SCALE = "if (player.mainDamageReceiver == null || CoopCombat.IsTeammate(player)) StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);"
 # 这些实招绕过 DamageReceiver，或需要保留其镰刀 TypeID、爆炸效果标记。
 SKILL_HITS = {
     # 联机版把龙王的技能伤害收进 ApplyDamageToPlayer(damage, target)，打的是仇恨目标（可能是队友），不只是本机玩家。
     "Integration/DragonKing/DragonKingAbilityController_ProjectileAndMovement.cs":
-        ("private void ApplyDamageToPlayer(float damage, CharacterMainControl target)", "StormSurgeMapBuff.ApplySkill(target.Team, ref dmgInfo);", "target.Health.Hurt(dmgInfo);"),
+        ("private void ApplyDamageToPlayer(float damage, CharacterMainControl target)", "StormSurgeMapBuff.ApplySkill(target.Team, ref dmgInfo);", "CoopCombat.HurtPlayer(target, dmgInfo);"),
     "Integration/DragonKing/DragonKingAbilityController_SpecialAttacks.cs":
-        ("private void ApplyCollisionDamage(CharacterMainControl player)", "StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);", "player.Health.Hurt(dmgInfo);"),
+        ("private void ApplyCollisionDamage(CharacterMainControl player)", COLLISION_SCALE, "player.mainDamageReceiver.Hurt(dmgInfo);"),
     "Integration/DragonDescendant/DragonDescendantAbilities_CollisionAndIce.cs":
-        ("private void ApplyCollisionDamage(CharacterMainControl player)", "StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);", "player.Health.Hurt(dmgInfo);"),
+        ("private void ApplyCollisionDamage(CharacterMainControl player)", COLLISION_SCALE, "player.mainDamageReceiver.Hurt(dmgInfo);"),
+    "Integration/SandstormChampion/SandstormChampionAbilityController.cs":
+        ("internal void HurtPlayer(CharacterMainControl player, float damage, Vector3 point)",
+         "if (CoopCombat.IsTeammate(player)) StormSurgeMapBuff.ApplySkill(player.Team, ref info);", "player.mainDamageReceiver.Hurt(info);"),
     "Integration/PhantomWitch/PhantomWitchAbilityController_MovementAndDamage.cs":
         ("private int DealConeDamage(", "StormSurgeMapBuff.ApplySkill(receiver.Team, ref damageInfo);", "receiver.Hurt(damageInfo);"),
 }
@@ -100,13 +104,13 @@ CALLERS = {
     "BestiaryLedger.RecordMapBossReward(": {DIR + "/BestiaryMapBossLoot.cs": 1},
     "BestiaryMapBossSpawn.Offer(": {DIR + "/BestiaryBossEncounters.cs": 1},
     # Dev 验收经生产的 Apply 造三下伤害读倍率（整份 #if BOSSRUSH_DEV）。
-    "StormSurgeMapBuff.Apply(": {RECEIVER: 1, "DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs": 3},
+    # 受击体前缀一处，联机队友挨爆炸的补乘一处（同文件 CoopTeammateStormSkillExplosionPatch）。
+    "StormSurgeMapBuff.Apply(": {RECEIVER: 2, "DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs": 3},
     "StormSurgeMapBuff.ApplySkill(": {rel: 1 for rel in SKILL_HITS},
     "StormSurgeMapBuff.CreateSkillExplosion(": {rel: 1 for rel in SKILL_EXPLOSIONS},
-    "StormSurgeMapBuff.OnOfficialBossDead(": {SURGE_RUNTIME: 1},
-    "StormSurgeMapBuff.OnOfficialSpawned(": {SURGE_BUFF: 1},
+    "StormSurgeMapBuff.IsModHead(": {SURGE_BUFF: 3, "DebugAndTools/F3GameplayValidationAutotestBestiaryP10.cs": 1},
+    "StormSurgeMapBuff.TryBuffMapBoss(": {DIR + "/BestiaryMapBoss.cs": 1},
     "StormSurgeMapBuff.OnModGarrison(": {rel: 1 for rel, _ in GARRISON},
-    "StormSurgeMapBuff.OnNamedBoss(": {"Integration/DeathWraith/DeathWraithSpawnFlow.cs": 1},
     "BestiaryRuntimeModule.RegisterMapBoss(": {DIR + "/BestiaryMapBoss.cs": 1},
 }
 
@@ -261,6 +265,13 @@ def main():
     in_order(receiver, ["if (StormSurgeMapBuff.IsArmed) StormSurgeMapBuff.Apply(__instance, ref damageInfo);",
                         "if (!ModeHFriendlyFireBarrier.IsArmed) return true;"],
              "E 受伤前缀（技能 ×2 在 Mode H 早返之前、无登记 Boss 时一次计数早返）", errors)
+    teammate = compact(method_body(sources.get(RECEIVER, ""), "private static void Prefix(DamageReceiver __instance, ref DamageInfo damageInfo)"))
+    in_order(teammate, ["if (!StormSurgeMapBuff.IsArmed || !damageInfo.isExplosion || !BossRushCoop.IsHost) return;",
+                        "if (health != null && CoopCombat.IsTeammate(health.TryGetCharacter())) StormSurgeMapBuff.Apply(__instance, ref damageInfo);"],
+             "E 联机队友挨爆炸的补乘（只管爆炸，近身与弹体在结算点先乘）", errors)
+    if "[HarmonyPriority(Priority.First)] private static void Prefix(DamageReceiver __instance, ref DamageInfo damageInfo)" \
+            not in compact(sources.get(RECEIVER, "")):
+        errors.append("E 队友爆炸补乘要抢在原生转发（High）之前：Priority.First")
     mapbuff = sources.get(DIR + "/StormSurgeMapBuff.cs", "")
     apply = compact(method_body(mapbuff, "internal static void Apply(DamageReceiver receiver, ref DamageInfo info)"))
     skill = compact(method_body(mapbuff, "internal static void ApplySkill(Teams targetTeam, ref DamageInfo info)"))
@@ -269,14 +280,17 @@ def main():
     in_order(apply, ["if (receiver == null || info.fromWeaponItemID > 0) return;",
                      "info.isFromBuffOrEffect && !(info.isExplosion && ReferenceEquals(info.fromCharacter, skillExplosionSource))",
                      "ApplySkill(receiver.Team, ref info);"], "E 武器和持续效果让路，显式标记的主动爆炸从官方逐受击体结算进入", errors)
-    in_order(skill, ["targetTeam != Teams.player", "!skillBosses.Contains(from)",
-                     "MapBossRules.SkillHitMultiplier(info.damageValue, info.armorPiercing, info.ignoreArmor || info.damageType == DamageTypes.realDamage)",
+    in_order(skill, ["targetTeam != Teams.player", "int at = skillBosses.IndexOf(from);",
+                     "if (at < 0 || (info.ignoreArmor && info.ignoreDifficulty)) return;",
+                     "MapBossRules.SkillHitMultiplier(info.damageValue, info.armorPiercing, info.ignoreArmor || info.damageType == DamageTypes.realDamage, skillCaps[at])",
                      "info.damageValue *= multiplier;"], "E 只给登记 Boss 对玩家方的技能命中乘一次保险后的倍率", errors)
     for rel, (signature, multiplier, hurt) in SKILL_HITS.items():
         hit = compact(method_body(sources.get(rel, ""), signature))
         in_order(hit, [multiplier, hurt], "E 实招 %s 必须在原结算点放大并套保险" % rel, errors)
-        if "Collision" in signature and compact("else if (player.Health != null) { " + multiplier + " " + hurt) not in hit:
-            errors.append("E %s 只有直接 Health 后备路径可主动调倍率，DamageReceiver 已经套过一次" % rel)
+        if "Collision" in signature:
+            in_order(hit, [COLLISION_SCALE, "if (player.mainDamageReceiver != null) { player.mainDamageReceiver.Hurt(dmgInfo);",
+                           "else if (player.Health != null) { player.Health.Hurt(dmgInfo);"],
+                     "E %s 只有直接 Health 后备与联机队友两种情况可主动调倍率，其余 DamageReceiver 已经套过一次" % rel, errors)
         if "PhantomWitch" in rel and "damageInfo.fromWeaponItemID = GetCurrentWeaponTypeId();" not in hit:
             errors.append("E 女巫的主动倍率要保留镰刀 TypeID，防止受击体再次放大")
     for rel, signature in SKILL_EXPLOSIONS.items():
@@ -286,22 +300,13 @@ def main():
     explosion = compact(method_body(mapbuff, "internal static void CreateSkillExplosion("))
     in_order(explosion, ["skillExplosionSource = info.fromCharacter;", "manager.CreateExplosion(center, radius, info, fx, shake, false);",
                          "finally { skillExplosionSource = previous; }"], "E 仅在这次官方爆炸调用期间识别主动技能", errors)
-    official = compact(method_body(mapbuff, "private static bool BuffOfficialBoss(CharacterMainControl c)"))
-    in_order(official, ["float before = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);",
-                        "StormSurgeBuff.TryBuffOfficialBoss(c);",
-                        "float after = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);",
-                        "after > before", "NativeLootValue(c)",
-                        "BestiaryDropRules.OfficialBossCrystals(after, health != null ? health.BodyArmor : 0f, nativeLoot)",
-                        "officialBossCrystals.Add(c, crystals);"],
-             "E 官方 Boss 实际加强成功后按官方原生掉落价值与岚潮后不含险境的基准生命、身甲登记补偿", errors)
-    reward = compact(method_body(mapbuff, "internal static void OnOfficialBossDead(CharacterMainControl c)"))
-    in_order(reward, ["officialBossLevel != LevelManager.Instance", "officialBossCrystals.TryGetValue(c, out crystals)",
-                       "officialBossCrystals.Remove(c);", "crystals > 0 && StormSurgeBuff.InBuffRaid()",
-                       "BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, crystals, c.transform.position);"],
-             "E 官方 Boss 只消费一次已加强回执，并且仍在同一正常出击", errors)
-    surge = compact(sources.get(SURGE_BUFF, ""))
-    if "if (module == null || StormSurgeMapBuff.OnOfficialSpawned(c) || !Eligible(c)) return;" not in surge:
-        errors.append("E 官方 Boss 由 StormSurgeBuff.OnOfficialSpawned 第一句转给 StormSurgeMapBuff 接手")
+    garrison = compact(method_body(mapbuff, "internal static void OnModGarrison(CharacterMainControl c, string bossId)"))
+    if not garrison.startswith("if (c == null || string.IsNullOrEmpty(bossId) || !StormSurgeState.AfterFlip) return;") \
+            or "modHeads.Add(c);" not in garrison or re.search(r"Scale|TryBuff|BuffBoss", garrison):
+        errors.append("E OnModGarrison 翻转前 O(1) 返回，只登记具名首领、不改数值")
+    table = re.findall(r"new MapBossBuffRow\(MapBossIds\.(\w+), (\d+)f\)", compact(sources.get(DIR + "/MapBossRules.cs", "")))
+    if table != [("DragonDescendant", "7500"), ("DragonKing", "22000"), ("PhantomWitch", "18000"), ("SandstormChampion", "20000")]:
+        errors.append("E 加强表只有岚潮后才进地图的四只（原来就在图里的 Boss 一律照平时的数），实际 %s" % table)
     buff = compact(method_body(mapbuff, "private static bool BuffBoss(CharacterMainControl c, string bossId, BestiaryMapBossMark mark)"))
     in_order(buff, [
         "float before = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);",
@@ -313,18 +318,13 @@ def main():
     mapboss_adopt = compact(method_body(mapbuff, "internal static void TryBuffMapBoss(CharacterMainControl c, BestiaryMapBossMark mark)"))
     if not mapboss_adopt.startswith("if (c == null || mark == null || !StormSurgeState.AfterFlip) return;"):
         errors.append("E TryBuffMapBoss 第一句：翻转前 O(1) 返回（岚潮后才加强）")
-    if "if (!module.OfficialRaidNow() && !module.ModRaidNow()) { Defer(c, mark.BossId, PendingKind.MapBoss); return; }" not in mapboss_adopt:
+    if "if (!module.OfficialRaidNow() && !module.ModRaidNow()) { Defer(c, mark.BossId); return; }" not in mapboss_adopt:
         errors.append("E TryBuffMapBoss 只在正常出击（官方图或三张 Mod 图）里写，出击状态没建立先记下")
     for rel, statement in GARRISON:
         if statement not in compact(sources.get(rel, "")):
             errors.append("E %s 守备角色报进清点后紧跟一行 OnModGarrison：%s" % (rel, statement))
-    wraith = compact(sources.get("Integration/DeathWraith/DeathWraithSpawnFlow.cs", ""))
-    in_order(wraith, ["ApplyWraithTierStats_DeathWraith(wraith, tier);", "StormSurgeMapBuff.OnNamedBoss(wraith, MapBossIds.DeathWraith);",
-                      "wraith.Health.SetHealth(wraith.Health.MaxHealth);"],
-             "E 亡魂在档位属性之后、补满之前按加强表加强", errors)
-    named = compact(method_body(mapbuff, "internal static void OnNamedBoss(CharacterMainControl c, string bossId)"))
-    if not named.startswith("if (c == null || string.IsNullOrEmpty(bossId) || !StormSurgeState.AfterFlip) return;"):
-        errors.append("E OnNamedBoss 第一句：翻转前 O(1) 返回")
+    if "StormSurge" in sources.get("Integration/DeathWraith/DeathWraithSpawnFlow.cs", ""):
+        errors.append("E 亡魂按你死时的样子出来，岚潮不再给它加血")
 
     # ---------------- F. 生命周期、清点与图钉 ----------------
     frame = compact(method_body(driver, "internal void Frame()"))

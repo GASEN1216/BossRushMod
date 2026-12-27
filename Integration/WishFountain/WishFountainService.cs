@@ -172,6 +172,8 @@ namespace BossRush
 
         internal static void EnsureRuntime()
         {
+            // 拆分版：许愿台包没生效时不挂存档事件，后台什么都不做
+            if (!BossRushPacks.IsOn(BossRushPackIds.WishFountain)) return;
             EnsureSaveFileEventSubscription();
         }
 

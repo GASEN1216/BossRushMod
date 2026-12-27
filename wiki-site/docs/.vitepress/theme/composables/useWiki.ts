@@ -31,9 +31,12 @@ interface ManifestItem {
   src: string
   zh: string
   en: string
+  /** 只有 covers 组带宽高，给 <img> 占位用 */
+  w?: number
+  h?: number
 }
 
-/** key -> 条目。三个分组（codex / campaign / icons / ui）平铺成一张表，key 全局唯一。 */
+/** key -> 条目。清单里的各组平铺成一张表，key 全局唯一。 */
 const ICONS: Record<string, ManifestItem> = {}
 for (const group of Object.values(manifest as Record<string, ManifestItem[]>)) {
   for (const item of group ?? []) ICONS[item.key] = item
@@ -98,6 +101,12 @@ export function useWiki() {
   const categoryBlurb = (category: WikiCategory) =>
     locale.value === 'en' ? category.blurbEn : category.blurbZh
 
+  /** 条目的实机截图（自研地图才有）；没有就是 null */
+  const coverOf = (entry: WikiEntry) => {
+    const item = entry.cover ? ICONS[entry.cover] : undefined
+    return item ? { src: withBase(item.src), w: item.w, h: item.h } : null
+  }
+
   /** 按规范路径找条目，用于 infobox 的 links —— 标题只有 structure.mts 一处。 */
   const entryByPath = (path: string): WikiEntry | null => {
     const hit = locate(canonicalPath(path))
@@ -105,7 +114,7 @@ export function useWiki() {
   }
 
   /**
-   * 条目的稀有度档位，给物品名上色用（extras.css §0 的 [data-tier] 规则）。
+   * 条目的稀有度档位，给物品名上色用（widgets.css §0 的 [data-tier] 规则）。
    * 取自 infobox.mts 里第一条带 tier 的行；没有速查框或没写 tier 就是 undefined，
    * 模板上 :data-tier="undefined" 会整个不渲染这个属性，名字保持默认色。
    * 与 config.mts 里 entityLinkPlugin 写 data-tier 用的是同一条数据，两处不会漂。
@@ -125,6 +134,7 @@ export function useWiki() {
     entryLabel,
     entryBlurb,
     entryTag,
+    coverOf,
     entryByPath,
     tierOf,
     categoryLabel,

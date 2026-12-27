@@ -123,7 +123,7 @@ namespace BossRush
                 if (config == null) return;
 
                 if (addToggleMethod != null)
-                    addToggleMethod.Invoke(null, new object[] {
+                    BossRushPackOptions.Add(addToggleMethod, new object[] {
                         ModName, ModName + RandomEventsEnabledModConfigKeySuffix,
                         ModConfigOptionLocalization.Label(ModName + RandomEventsEnabledModConfigKeySuffix,
                             "鸭生无常：局内随机事件", "Duck's Uncertainty: random events"), config.randomEventsEnabled });
@@ -137,7 +137,7 @@ namespace BossRush
                         "鸭生无常：每局事件上限（1=2 次 / 2=3 次 / 3=5 次，烟花与巡游不占）",
                         "Duck's Uncertainty: events per run (1=2 / 2=3 / 3=5; fireworks and parades don't count)");
                     string freqKey = ModName + RandomEventsFrequencyModConfigKeySuffix;
-                    addSliderMethod.Invoke(null, new object[] {
+                    BossRushPackOptions.Add(addSliderMethod, new object[] {
                         ModName, freqKey, freqLabel, typeof(int), freqValue,
                         new Vector2((float)RandomEventsFrequencyTierMin, (float)RandomEventsFrequencyTierMax) });
                     DevLog("[BossRush] 随机事件频率配置项注册成功");
@@ -161,7 +161,7 @@ namespace BossRush
         {
             try
             {
-                return config != null && config.randomEventsEnabled;
+                return config != null && config.randomEventsEnabled && BossRushPacks.IsOn(BossRushPackIds.Arena);
             }
             catch (Exception)
             {

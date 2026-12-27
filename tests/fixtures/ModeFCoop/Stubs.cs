@@ -7,7 +7,9 @@ namespace UnityEngine
     internal static class Mathf { internal static float Max(float a,float b) { return Math.Max(a,b); } }
 }
 internal sealed class Health { internal bool IsDead; internal float MaxHealth=100; }
-internal sealed class CharacterMainControl { internal static CharacterMainControl Main; internal readonly List<ItemStatsSystem.Item> Inventory=new List<ItemStatsSystem.Item>();internal readonly Health Health=new Health(); internal readonly UnityEngine.Transform transform=new UnityEngine.Transform(); internal int InstanceId; internal int GetInstanceID() { return InstanceId; } }
+// Destroyed 复现 Unity 假空：对象引用还在，但 == null 为真。
+internal sealed class CharacterMainControl { internal bool Destroyed; public static bool operator ==(CharacterMainControl a,CharacterMainControl b) { bool noA=object.ReferenceEquals(a,null)||a.Destroyed,noB=object.ReferenceEquals(b,null)||b.Destroyed;return noA||noB?noA&&noB:object.ReferenceEquals(a,b); } public static bool operator !=(CharacterMainControl a,CharacterMainControl b) { return !(a==b); } public override bool Equals(object other) { return object.ReferenceEquals(this,other); } public override int GetHashCode() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }
+    internal static CharacterMainControl Main;internal readonly List<ItemStatsSystem.Item> Inventory=new List<ItemStatsSystem.Item>();internal readonly Health Health=new Health(); internal readonly UnityEngine.Transform transform=new UnityEngine.Transform(); internal int InstanceId; internal int GetInstanceID() { return InstanceId; } }
 internal static class PlayerStorageBuffer
 {
     internal static readonly List<ItemStatsSystem.Data.ItemTreeData> Buffer=new List<ItemStatsSystem.Data.ItemTreeData>();
@@ -21,7 +23,7 @@ namespace ItemStatsSystem.Data
 }
 namespace ItemStatsSystem
 {
-    internal sealed class Item { private static int serial;internal readonly int Id=++serial;internal int TypeID;internal bool Destroyed;internal void Detach() { CharacterMainControl.Main.Inventory.Remove(this); }internal void DestroyTree() { Destroyed=true; } }
+    internal sealed class Item { private static int serial;internal readonly int Id=++serial;internal int TypeID;internal bool Destroyed; internal bool IsBeingDestroyed => Destroyed; internal int GetInstanceID() => Id; internal void Detach() { CharacterMainControl.Main.Inventory.Remove(this); }internal void DestroyTree() { Destroyed=true; } }
     internal static class ItemAssetsCollection { internal static bool Available=true;internal static int FailType;internal static Item InstantiateSync(int id) { return Available && id!=FailType?new Item {TypeID=id}:null; } }
 }
 namespace BossRush
@@ -37,7 +39,7 @@ namespace BossRush
     }
 
     internal sealed class BossRushCoopPlayer { internal string Id,AssetId; internal bool IsConnected=true; internal bool IsLocal { get { return Id==BossRushCoop.LocalPlayerId; } } internal CharacterMainControl Character=new CharacterMainControl(); internal bool IsAlive { get { return IsConnected && Character!=null && !Character.Health.IsDead; } } }
-    internal static class BossRushCoop { internal static string LocalPlayerId="host",LocalAssetId="A",RunId="room-one"; internal static bool HasBoundScene;internal static bool IsConnected=true,IsHost=true,IsClient=false,SessionReady=true; internal static readonly List<BossRushCoopPlayer> Players=new List<BossRushCoopPlayer>(); internal static BossRushCoopPlayer FindPlayer(string id) { return Players.Find(p=>p.Id==id); } internal static string GetPlayerId(CharacterMainControl c) { var p=Players.Find(x=>x.Character==c);return p!=null?p.Id:null; } internal static CharacterMainControl FindEntity(string id) { return null; } }
+    internal static class BossRushCoop { internal static string LocalPlayerId="host",LocalAssetId="A",RunId="room-one",SceneToken="f-room"; internal static bool AnyPlayerAlive { get { return Players.Exists(p=>p.IsConnected && p.IsAlive); } } internal static int SceneGeneration=1; internal static bool HasBoundScene;internal static bool IsConnected=true,IsHost=true,IsClient=false,SessionReady=true; internal static readonly List<BossRushCoopPlayer> Players=new List<BossRushCoopPlayer>(); internal static BossRushCoopPlayer FindPlayer(string id) { return Players.Find(p=>p.Id==id); } internal static string GetPlayerId(CharacterMainControl c) { var p=Players.Find(x=>x.Character==c);return p!=null?p.Id:null; } internal static CharacterMainControl FindEntity(string id) { return null; } }
     internal sealed class FakePersonal { internal sealed class Entry { internal string Player,Id,Asset; internal CoopModeFPersonal Payload; } internal readonly List<Entry> Pending=new List<Entry>(); internal bool Accept=true; internal int Attempts; internal bool HasPendingConnectedDeliveries; internal bool HasPendingForIdPrefix(string prefix) { return Pending.Exists(p=>p.Id.StartsWith(prefix,StringComparison.Ordinal) && BossRushCoop.FindPlayer(p.Player).IsConnected && p.Asset==BossRushCoop.FindPlayer(p.Player).AssetId); }internal void Tick(float dt) { } internal bool Deliver(string player,string id,CoopModeFPersonal payload,string asset=null) { Attempts++;if(!Accept)return false; Pending.Add(new Entry {Player=player,Id=id,Payload=payload,Asset=asset??BossRushCoop.FindPlayer(player).AssetId}); return true; } }
     internal sealed class FakeChannel { internal int Requests; internal void Tick(float dt) { } internal void Request(string action,string text=null,bool flag=false) { Requests++; } internal void RequestRepeat(string action,string text=null,bool flag=false) { Request(action,text,flag); } }
     internal sealed class FakeEquipment { internal int Starter;internal bool Available=true;internal bool Materialize; internal bool GivePlayerStarterKit() { Starter++;if(Materialize)CharacterMainControl.Main.Inventory.Add(new ItemStatsSystem.Item {TypeID=999});return Available; } internal void EnsureModeDGlobalItemPool() { } }
@@ -97,10 +99,10 @@ namespace BossRush
         internal readonly FakeEquipment equipment=new FakeEquipment();private readonly FakeE modeE=new FakeE();private readonly FakeMerchant merchantRuntime=new FakeMerchant();
         private readonly FakeHost owner=new FakeHost();private void ExecuteCoopFortification(CoopGameplayCommand c) { }private void ExecuteCoopFortificationHit(CoopGameplayCommand c) { }private bool TryStartModeF() { return false; }
         private readonly HashSet<CharacterMainControl> modeFActiveBossSet=new HashSet<CharacterMainControl>();private object modeFExtractionMapMarker;
-        internal int Exits,Deaths,RewardCalls,NativeReturns;internal int Extractions { get { return modeFSuccessfulExtractionCount; } }internal readonly List<int> Grants=new List<int>();internal readonly List<int> SettledMarks=new List<int>();
+        internal int Exits,Deaths,RewardCalls;internal int NativeReturns { get { return SceneLoader.Votes; } }internal int Extractions { get { return modeFSuccessfulExtractionCount; } }internal readonly List<int> Grants=new List<int>();internal readonly List<int> SettledMarks=new List<int>();
         internal ModeFRuntimeModule() { owner.CampaignAction=()=>SettledMarks.Add(modeFState.PlayerBountyMarks); }
         private void TickCoopFortificationTransactions(float dt) { }private void UpdateCoopExtractionPresentation() { }
-        private void TryNotifyModeFExtraction(UnityEngine.Vector3 p) { }private void TryLoadBaseSceneAfterModeFExtraction() { NativeReturns++; }
+        private readonly CoopExtractionReturn coopReturn = new CoopExtractionReturn();
         private void MarkModeFBountyLeaderDirty(CharacterMainControl c=null) { }private void OnModeFPlayerDeath() { Deaths++;modeFActive=false; }
         private void ExitModeF(bool message=true) { if (coopModeFPrepaidBountyRewards >= 0) SettledMarks.Add(modeFState.PlayerBountyMarks);Exits++;modeFActive=false;modeFState.IsActive=false;modeFState.PlayerKillCount=modeFState.PlayerBountyMarks=0; }
         private void InitializeModeDItemPools() { }private void EnsureModeFPlayerNameTag() { }private void CreateModeFExtractionMapMarker(UnityEngine.Vector3 p) { modeFExtractionMapMarker=new object(); }
@@ -116,7 +118,9 @@ namespace BossRush
         internal int LedgerCount {get {return coopLocalLedgers.Count;}}
         internal void EnableCampaign() { owner.CampaignEnabled=true; }
         internal void Begin() { BeginCoopModeF(); }
-        internal void Tick() { TickCoopModeF(1); } internal int AdmissionReports {get{return coopChannel.Requests;}} internal void AdmitForTest(bool value) {coopAdmissionDecisions[BossRushCoop.LocalAssetId+":"+coopEpoch]=value;}
+        internal void WaitForExtractionReceipts() { if (!coopReturn.TryArm()) throw new Exception("host scene missing"); coopExtractionAwaitingReceipts = true; }
+        internal void Tick(float seconds) { TickCoopModeF(seconds); }
+        internal void Tick() { TickCoopModeF(1); }internal int AdmissionReports {get{return coopChannel.Requests;}} internal void AdmitForTest(bool value) {coopAdmissionDecisions[BossRushCoop.LocalAssetId+":"+coopEpoch]=value;}
         internal bool Apply(CoopModeFPersonal r) { return ApplyCoopModeFPersonal(r); }
         internal void World(CoopModeFState s) { ApplyCoopModeF(s); }
         internal void Kill(CharacterMainControl v,CharacterMainControl k) { DeliverCoopModeFKill(v,k); }

@@ -7,6 +7,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>COMPAT：正式船点入口与地图快捷键的唯一 owner，独立于 F3 的开发开关。</summary>
+    [BossRushPack(BossRushPackIds.SkyIsland)]
     internal sealed class SkyIslandRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;
@@ -209,14 +210,14 @@ namespace BossRush
                 {
                     bundleWarned = true;
                     ModBehaviour.CriticalLog("sky-island-bundle-missing",
-                        "[SkyIsland] 缺少 " + SkyIslandRaidLease.BundleRelativePath + "，本次不开放天空岛航路入口。");
+                        "[SkyIsland] 缺少或没下完整 " + SkyIslandRaidLease.MissingBundle() + "，本次不开放天空岛航路入口。");
                 }
                 return;
             }
             nextAttempt = Time.unscaledTime + 1;
             attempts--;
             bool boatSeen = false;
-            foreach (InteractableBase candidate in UnityEngine.Object.FindObjectsOfType<InteractableBase>(true))
+            foreach (InteractableBase candidate in owner.GetBaseHubBoatCandidates())
             {
                 if (!owner.IsBaseHubBoatInteractable(candidate)) continue;
                 boatSeen = true;

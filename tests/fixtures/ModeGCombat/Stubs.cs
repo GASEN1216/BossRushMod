@@ -225,6 +225,7 @@ namespace BossRush
         public static ModBehaviour Instance = new ModBehaviour();
         public static void DevLog(string message) { }
         public void ShowMessage(string message) { }
+        internal void ShowModeGWaveBanner(int waveIndex,ModeGWavePlan.WaveSlot wave,ModeGCounterAxis axis,ModeGNemesisTemperament temperament) { }
         internal int AchievementReports;
         internal readonly List<string> AchievementTypes = new List<string>();
         internal readonly List<int> AchievementTokens = new List<int>();
@@ -246,6 +247,8 @@ namespace BossRush
         internal static readonly List<string> DeliveredAssets=new List<string>();
         internal static int PublishedDamage, PublishedDeaths;
         internal static bool HasLeft(string id) { return false; }
+        internal static int PublishedPlayerDeaths;
+        internal static void PublishCoopPlayerDeath(Health health, DamageInfo info) { PublishedPlayerDeaths++; }
         internal static void UseRuntime(ModeGRuntimeModule runtime)
         { coopOwner = runtime == null ? null : new ModeGEntryRuntime { modeGRuntime=runtime }; PublishedDamage=0;PublishedDeaths=0;DeliveredAssets.Clear(); }
         internal static void PublishCoopCombat(Health health, DamageInfo info, bool dead)
@@ -294,7 +297,12 @@ namespace BossRush
         internal static bool ShouldTriggerLastStand(ModeGRunState state,int alive,int committed)
         { return !state.lastStandActive && alive==1 && committed>1; }
         internal static void HandleVictory(ModeGRuntimeModule module) { }
-        internal static void HandlePlayerDeath(ModeGRuntimeModule module, Health health, DamageInfo info) { }
+        // 完整败北路由带横幅与战绩面板；这里只保留它的幂等锁，用来数本人败北记了几次。
+        internal static int PlayerDefeats;
+        // 记下路由收到的攻击者：客机阵亡时房主转来的伤害不带攻击者，生产代码要按场上唯一的 Boss 补上。
+        internal static CharacterMainControl LastKiller;
+        internal static void HandlePlayerDeath(ModeGRuntimeModule module, Health health, DamageInfo info)
+        { LastKiller=info.fromCharacter;if(!module.State.TryLockBattleResult(ModeGBattleResult.Defeat))return;PlayerDefeats++;module.End(ModeGExitReason.PlayerDeath); }
     }
     internal static partial class BossRushCoop
     {
@@ -327,6 +335,10 @@ namespace BossRush
         private readonly List<CharacterMainControl> _characterScratch=new List<CharacterMainControl>();
         private ModeGWavePlan _wavePlan;
         private bool _batchActivationInProgress,_waveSettlementPending,_waveSpawnInFlight;
+        private bool coopWaveTelemetryReady;
+        internal void AuditPlayerDead(Health health) { HandlePlayerDeadEvent(health,default(DamageInfo)); }
+        internal void AuditGuestWave(ModeGWavePlan plan,int wave,bool settlePrevious)
+        { _wavePlan=plan;_waveSettlementPending=settlePrevious;BeginCoopGuestWave(new ModeGCoopWorld{Wave=wave,Expected=1}); }
         internal void AuditSweep() { SweepSilentBossDeaths(); }
         internal bool SpawnInFlight { set { _waveSpawnInFlight=value; } }
         private void HandleTechnicalBossDeath(Health health) { throw new InvalidOperationException("Unexpected spawning death in combat regression"); }

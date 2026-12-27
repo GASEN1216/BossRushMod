@@ -186,8 +186,10 @@ class PlayerStorage
 class PlayerStorageBuffer
 {
     public static PlayerStorageBuffer Instance = new PlayerStorageBuffer();
+    public static int Saves;
     public static void SaveBuffer()
     {
+        Saves++;
         SavesSystem.Save("Courier", 0);
         SavesSystem.Save("PlayerStorage_Buffer", new List<ItemStatsSystem.Data.ItemTreeData>(PlayerStorage.IncomingItemBuffer));
     }
@@ -398,6 +400,7 @@ namespace BossRush
     class ModBehaviour
     {
         internal static bool IsModeHRunInProgressSafe() { return false; }
+        public static string GetModPath() { return null; }
         public static bool DevModeEnabled = true;
         public static ModBehaviour Instance = new ModBehaviour();
         public static void DevLog(string text) { }
@@ -466,6 +469,8 @@ namespace BossRush
         public static CampaignChapterDef GetChapterByOrder(int order)
         { return order > 0 && order <= definitions.Length ? definitions[order - 1] : null; }
         public static void ResetStaticCaches() { }
+        // 替身章节没有玩法字段；生产在未知玩法时也落到竞技场包。
+        internal static string PackOfMode(string mode) { return BossRushPackIds.Arena; }
     }
     static class CampaignObjectiveTracker
     {

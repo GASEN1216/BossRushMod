@@ -54,7 +54,7 @@ namespace BossRush
         /// <summary>钓出来的冠军之影：离钓点超过这么远就暴怒（计划 6.10）。</summary>
         internal const float ChampionEnrageRadius = 40f;
         /// <summary>钓出来的冠军之影的生命（计划 6.11 表：本 Mod 档约 87 秒）。工厂返回后重设，覆盖工厂的 5000 与征程倍率。</summary>
-        internal const float ChampionMapHealth = 40000f;
+        internal const float ChampionMapHealth = 20000f;
         /// <summary>咬钩后最多等钓鱼动作收完这么久（秒），超时也照样刷（官方收竿动画约 1 秒，留足余量）。</summary>
         internal const float ReelTimeout = 4f;
 

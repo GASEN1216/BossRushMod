@@ -267,7 +267,7 @@ namespace BossRush
             for (int i = 0; i < ALL_FLAG_TYPE_IDS.Length; i++)
             {
                 int typeId = ALL_FLAG_TYPE_IDS[i];
-                if (existingFlagIds.Contains(typeId))
+                if (existingFlagIds.Contains(typeId) || !BossRushPacks.IsItemOn(typeId))
                 {
                     continue;
                 }

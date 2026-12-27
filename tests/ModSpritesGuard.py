@@ -10,13 +10,16 @@
    RawImageLoader.cs 不在编译清单、不在磁盘；IsBorrowed 不再出现（借用关系由 ModSprites 自己记）。
 4. ModSprites.Get 的顺序：自身缓存 → ProductionIconCache.Get → AllowRawFallback 为 false 即返回 null → 解码；
    解码 RGBA32 + markNonReadable + DontSave + Clamp；Exists 只读（不解码、不 LoadAsset、不写缓存）；
-   GetUnpacked 只给潮闸镇信件插画、面板纸底与百兽厅地图（整张大图，超过图标包的单图上限）用。
+   GetUnpacked 只给潮闸镇信件插画、面板纸底、百兽厅地图（整张大图，超过图标包的单图上限）与岚君飘带（和模型一起散装发布）用。
 5. 释放顺序：ItemFactory.Shutdown 调 ModSprites.ResetStaticCaches，
    宿主清理里 ItemFactory.ResetStaticCaches 先于 ProductionIconCache.ResetStaticCaches。
+6. 出发地图的预览图只经 MapThumbnailCache（Assets/preview/ + 文件名）取：快速出发目录和刷怪点配置点名的每一张都要登记在
+   tools/production_icon_manifest.json，正式构建不读散图，漏登记那张卡片就会留着官方别的图（CR-2026-12-25-MT01）。
 
 文本守卫防不住「保留 token、杀掉执行路径」；ModSprites 的行为由 AchievementIcons 执行回归覆盖。
 """
 
+import json
 from pathlib import Path
 import re
 import sys
@@ -33,7 +36,7 @@ CACHE = "Integration/ProductionIconCache.cs"
 ITEM_FACTORY = "Integration/ItemFactory.cs"
 HOST_CLEANUP = "Integration/BossRushIntegration_StartAndScene.cs"
 UNPACKED_CALLERS = {"Integration/Tidegate/TidegateLetterUsage.cs", "Common/UI/BossRushPaperSheet.cs",
-                    "Integration/BeastHollow/BeastHollowMap.cs"}
+                    "Integration/BeastHollow/BeastHollowMap.cs", "Integration/BossSignature/Storm/StormLordBody.cs"}
 
 IMAGE_EXTENSION = re.compile(r"\.(?:png|jpe?g|tga|bmp)\"", re.IGNORECASE)
 LEGACY_TOKENS = ("RawImageLoader", "GetSpriteFromFile", "IsBorrowed")
@@ -85,7 +88,7 @@ def validate(root=ROOT):
             for m in CACHE_MEMBERS.finditer(code):
                 errors.append(path + ": 不得手抄 ProductionIconCache." + m.group(1) + " 取图三段式，改调 ModSprites")
         if "ModSprites.GetUnpacked(" in code and path not in UNPACKED_CALLERS:
-            errors.append(path + ": GetUnpacked 只给不进压缩包的潮闸镇信件插画、面板纸底与百兽厅地图用；其它图登记 production_icons 后走 ModSprites.Get")
+            errors.append(path + ": GetUnpacked 只给不进压缩包的潮闸镇信件插画、面板纸底、百兽厅地图与岚君飘带用；其它图登记 production_icons 后走 ModSprites.Get")
 
     if not any("ModSprites.GetUnpacked(" in clean_source(raw(p)) for p in UNPACKED_CALLERS if (root / p).exists()):
         errors.append("潮闸镇信件插画必须经 ModSprites.GetUnpacked 读散图（正式构建也要读）")
@@ -134,6 +137,20 @@ def validate(root=ROOT):
     for token in ("sprites.Clear();", "UnityEngine.Object.Destroy(sprite);", "UnityEngine.Object.Destroy(texture);"):
         if token not in reset:
             errors.append("ModSprites.ResetStaticCaches 缺少 " + token)
+
+    # ---------- 6：地图预览图都进图标包 ----------
+    thumbs = compact(clean_source(raw("MapSelection/MapThumbnailCache.cs")))
+    if 'ModSprites.Get("Assets/preview/"+imageName)' not in thumbs:
+        errors.append("MapThumbnailCache 取图的写法变了：同步本守卫的预览图清单核对")
+    packed = {row["path"] for row in json.loads(raw("tools/production_icon_manifest.json"))["icons"]}
+    named = re.findall(r'\bPreview\s*=\s*"([^"]+)"', clean_source(raw("ModMapTravel/ModMapTravelCatalog.cs")))
+    if len(named) != 4:
+        errors.append("快速出发目录应有四张预览图名，实际 %d" % len(named))
+    for path in sorted((root / "Assets" / "SpawnPoints").glob("*.json")):
+        named += re.findall(r'"previewImageName"\s*:\s*"([^"]+)"', path.read_text(encoding="utf-8-sig"))
+    for name in sorted(set(named)):
+        if "Assets/preview/" + name not in packed:
+            errors.append("地图预览图没有登记进图标包清单，正式构建取不到：Assets/preview/" + name)
 
     # ---------- 5：释放顺序 ----------
     shutdown = compact(body(clean_source(raw(ITEM_FACTORY)), "public static void Shutdown()", ITEM_FACTORY))

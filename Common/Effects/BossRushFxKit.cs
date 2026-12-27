@@ -78,7 +78,9 @@ namespace BossRush
         /// <summary>只从发射体表面出生（配负速度做「向心收拢」时，粒子不会从中心附近穿过去）。</summary>
         public bool ShellOnly;
         /// <summary>非 null 时用这张贴图（手绘特效图，如 BestiaryFxAtlas），不用 Shape 的程序贴图。贴图归提供方，这里只借用。</summary>
-        public Texture Texture;
+        [System.NonSerialized] public Texture Texture;
+        /// <summary>联机投影用：Texture 在手绘图集里的编号（BestiaryFxTex），0 = 不是图集里的图。贴图本身发不出去，对端按编号取自己那张。</summary>
+        public int Hand;
         /// <summary>&gt;1 时 Texture 是 Tiles×Tiles 的序列帧，每颗粒子随机取一格、不播放。</summary>
         public int Tiles;
     }

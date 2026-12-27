@@ -154,6 +154,13 @@ namespace BossRush
                 return ShowPendingSweepResultPrompt();
             }
 
+            // 联机时地上的箱子由房主那头生成和登记，客机这头扫不到；说清楚找谁，不收钱。
+            if (!BossRushCoop.HasWorldAuthority)
+            {
+                ShowBubbleOrMessage(npcTransform, L10n.T("联机时箱子归房主管，让房主来找我扫。", "In co-op the crates belong to the host. Have the host ask me to sweep."));
+                return false;
+            }
+
             List<AwenLootSweepTarget> targets = new List<AwenLootSweepTarget>();
             int targetCount = mod.CopyFreshAwenLootSweepTargets(targets);
             if (targetCount <= 0)
@@ -604,6 +611,17 @@ namespace BossRush
             }
 
             return activeServiceMovement != null && IsTransformOwnedBy(activeServiceMovement.transform, npcTransform);
+        }
+
+        internal static bool IsPromptActiveOwnedBy(Transform npcTransform)
+        {
+            return sweepPromptInProgress && IsActiveServiceOwnedBy(npcTransform);
+        }
+
+        internal static bool IsResultViewOwnedBy(Transform npcTransform, Inventory targetInventory)
+        {
+            return targetInventory != null && targetInventory == pendingResultInventory
+                && IsTransformOwnedBy(pendingResultNpcTransform, npcTransform);
         }
 
         private static bool IsTransformOwnedBy(Transform candidate, Transform owner)

@@ -36,6 +36,12 @@ namespace BossRush
         private void HandleZombieModeSynergyOnDead(int runId,CharacterMainControl player,CharacterMainControl victim,ZombieModeEnemyRuntimeMarker marker,DamageInfo damageInfo,ZombieModeOptionRuntimeState options){SynergyKills++;}
         private void HandleZombieModeClassKillEffects(int runId,CharacterMainControl player,CharacterMainControl victim,DamageInfo damageInfo,ZombieModeOptionRuntimeState options){ClassKills++;}
         internal void GrantZombieModeFieldRequisitionCharges(int count,string reason){Requisitions+=count;}
+        // 队友的额外支援令走个人回执（应用端由 ZombieCoopFlow 验证），这里只数发了几次。
+        internal int SharedRequisitions;
+        private void ShareCoopZombieRequisition(int count){SharedRequisitions+=count;}
+        internal float ThrowerScale(CharacterMainControl thrower){return GetCoopZombieRemoteExplosionScale(thrower);}
+        internal CharacterMainControl Elite(){var enemy=Enemy();markers[enemy].EnemyKind=ZombieModeEnemyKind.Elite;return enemy;}
+        internal void ReplicaDeath(CharacterMainControl victim,DamageInfo info){HandleZombieModeOptionHealthDead(runState.RunId,victim.Health,info,victim,markers[victim]);}
     }
 }
 public sealed class Health {public CharacterMainControl Owner;public bool IsDead;public float Value=20;public int Heals;public void AddHealth(float value){Value+=value;Heals++;}public CharacterMainControl TryGetCharacter(){return Owner;}}
@@ -50,7 +56,7 @@ public sealed class ExplosionManager {public readonly List<DamageInfo> Hits=new 
 public sealed class LevelManager {public static LevelManager Instance=new LevelManager();public readonly ExplosionManager ExplosionManager=new ExplosionManager();}
 namespace BossRush
 {
-    internal enum ZombieModeRewardType {TriggerPurificationSiphon,TriggerSecondWind,TriggerDoomPulse,Other}
+    internal enum ZombieModeRewardType {TriggerPurificationSiphon,TriggerSecondWind,TriggerDoomPulse,DemoBlastRadius,Other}
     internal enum ZombieModeLifecyclePhase {None,Active}
     internal enum ZombieModeCombatPhase {Combat,RewardSelection}
     internal enum ZombieModeEnemyKind {Normal,Elite,Special}
@@ -106,6 +112,23 @@ internal static class Program
         BossRushCoop.Current=guest;var predicted=client.Enemy();int localStars=client.Stars;client.Kill(predicted,new DamageInfo(guest.Body));Check(client.Stars==localStars,"client replica OnDead cannot create world rewards or independent kill settlement");BossRushCoop.Current=host;
         host.Body.Health.IsDead=false;server.runState.OptionRuntime.TriggerLifestealChancePercent=100;server.runState.OptionRuntime.TriggerLifestealHealAmount=3;server.Kill(server.Enemy(),new DamageInfo(host.Body));Check(host.Body.Health.Value==23,"host fatal direct hit still receives original lifesteal exactly once");
         server.Reset();stars=server.Stars;server.Kill(server.Enemy(),new DamageInfo(guest.Body));BossRushCoop.Flush();Check(server.Stars==stars+10,"new run reset clears prior participant reward stacks");
+        // 客机自己的击杀处理：吸血与流派、协同照跑，房主代结算的三张不再来一遍；扩爆按投掷者本人的层数。
+        BossRushCoop.Current = guest;
+        client.runState.OptionRuntime.TriggerPurificationSiphonStacks = client.runState.OptionRuntime.TriggerSecondWindStacks = 1;
+        client.runState.OptionRuntime.TriggerDoomPulseStacks = 3; client.runState.OptionRuntime.DoomPulseKillCounter = 100;
+        client.runState.OptionRuntime.TriggerLifestealChancePercent = 100; client.runState.OptionRuntime.TriggerLifestealHealAmount = 3;
+        int clientStars = client.Stars, clientHeals = guest.Body.Health.Heals;
+        client.ReplicaDeath(client.Enemy(), new DamageInfo(guest.Body));
+        Check(client.Stars == clientStars && client.Pulses == 0 && guest.Body.Health.Heals == clientHeals + 1 && client.SynergyKills == 1 && client.ClassKills == 1,
+            "guest kill runs lifesteal, synergy and class effects without repeating host-settled rewards");
+        BossRushCoop.Current = host;
+        Check(server.ThrowerScale(guest.Body) == 1f, "thrower without blast stacks keeps official grenade size");
+        for (int i = 0; i < 4; i++) server.Select(gp, ZombieModeRewardType.DemoBlastRadius);
+        Check(server.ThrowerScale(guest.Body) == 1.75f && server.ThrowerScale(host.Body) == 1f, "remote grenade scale follows only its thrower and caps at three stacks");
+        int shared = server.SharedRequisitions;
+        server.Kill(server.Elite(), new DamageInfo(host.Body)); server.Kill(server.Enemy(), new DamageInfo(guest.Body));
+        Check(server.SharedRequisitions == shared + 1, "elite death shares one requisition regardless of who killed it");
+        BossRushCoop.Flush();
         server.ThrowOnEnemyDrop = true;
         int kills = server.runState.CurrentWaveKills;
         for (int i = 0; i < 2; i++) server.Kill(server.Enemy(), new DamageInfo(guest.Body));

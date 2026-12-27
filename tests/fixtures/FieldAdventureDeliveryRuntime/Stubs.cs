@@ -31,8 +31,12 @@ namespace UnityEngine
         public override bool Equals(object other) { return ReferenceEquals(this, other); }
         public override int GetHashCode() { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this); }
         public static T FindObjectOfType<T>() where T : Object { return FindObjectsOfType<T>().FirstOrDefault(); }
+        public static int CourierScans;
         public static T[] FindObjectsOfType<T>() where T : Object
-        { return All.OfType<T>().Where(x => x && (!(x is Component) || ((Component)(Object)x).gameObject.activeInHierarchy)).ToArray(); }
+        {
+            if (typeof(T) == typeof(CourierInteractable)) CourierScans++;
+            return All.OfType<T>().Where(x => x && (!(x is Component) || ((Component)(Object)x).gameObject.activeInHierarchy)).ToArray();
+        }
         public static void Destroy(Object value)
         {
             if (ReferenceEquals(value, null)) return;
@@ -274,7 +278,11 @@ namespace BossRush.Utils
 }
 namespace BossRush
 {
-    public class ModBehaviour { public static void DevLog(string m) { Console.WriteLine(m); } }
+    public class ModBehaviour
+    {
+        public GameObject GoblinCourierNpcInstanceForRuntime;
+        public static void DevLog(string m) { Console.WriteLine(m); }
+    }
     public struct SceneRuntimeContext { }
     public abstract class BossRushRuntimeModuleBase
     {
@@ -302,6 +310,8 @@ namespace BossRush
         public static bool FixedGround;
         public static bool TryGetRaid(ModBehaviour owner,out CharacterMainControl player,out UnityEngine.SceneManagement.Scene scene, bool shared = false)
         { player=CharacterMainControl.Main; scene=new UnityEngine.SceneManagement.Scene {handle=SceneHandle,isLoaded=true}; return Raid; }
+        public static bool TryGetRaidThisFrame(ModBehaviour owner,out CharacterMainControl player,out UnityEngine.SceneManagement.Scene scene)
+        { return TryGetRaid(owner,out player,out scene); }
         public static bool TryFindGround(Vector3 origin,float min,float max,out Vector3 result)
         { result=FixedGround ? GroundPosition : origin + new Vector3(min>20 ? 40 : min>2.9f ? 3 : 1,0,0); return Ground; }
         public static bool TryFindGroundBands(Vector3 origin,float[] bands,out Vector3 result)

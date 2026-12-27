@@ -11,6 +11,7 @@ namespace BossRush
     /// 只拦本局登记过的丧尸；模式未激活时读一次属性就放行官方逻辑，其它模式与原版地图不受影响。
     /// </summary>
     [HarmonyPatch(typeof(AI_PathControl), nameof(AI_PathControl.MoveToPos), new System.Type[] { typeof(Vector3) })]
+    [BossRushPack(BossRushPackIds.Zombie)]
     internal static class ZombieModePathRequestThrottlePatch
     {
         [HarmonyPrefix]

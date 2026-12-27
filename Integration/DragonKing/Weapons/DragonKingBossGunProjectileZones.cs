@@ -447,10 +447,13 @@ namespace BossRush
                     damageInfo.damageValue = Mathf.Min(damageInfo.damageValue, 1f);
                 }
 
+                // 联机客机：会跳伤害的灼烧 / 中毒挂在这一下伤害上由房主加；直接 AddBuff 会跳两份，且房主那份没有来源
+                bool burnsOverTime = profile.GroundZoneElement == ElementTypes.fire || profile.GroundZoneElement == ElementTypes.poison;
+                bool carried = burnsOverTime && CoopCombat.CarryBuff(ref damageInfo, buff);
                 receiver.Hurt(damageInfo);
                 receiver.AddBuff(GameplayDataSettings.Buffs.Pain, sourceContext.fromCharacter);
 
-                if (buff != null)
+                if (buff != null && !carried)
                 {
                     receiver.AddBuff(buff, sourceContext.fromCharacter);
                 }

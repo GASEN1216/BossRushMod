@@ -35,7 +35,9 @@ namespace BossRush
         internal const float Stuck = 1.6f;
         /// <summary>波从脚下这一圈出发（不从 0 起，免得贴身的人在砸地同一帧挨打、没得翻）。</summary>
         internal const float WaveStart = 0.8f;
-        /// <summary>吃一下扣最大生命的比例（真实伤害、无视护甲，口径同望月川具名头目的招式）。</summary>
+        /// <summary>望月川按第几档的装备算（和 Bestiary.json 的 visitorMap.tier 一个数：4 级护甲）。</summary>
+        internal const int GearTier = 3;
+        /// <summary>穿着这张图该有的护甲时，吃一下掉几成生命；换成固定伤害走官方护甲，口径同望月川具名头目的招式。</summary>
         internal const float HitFraction = 0.16f;
         /// <summary>比他脚下高这么多就不挨波；低这么多以上算不同层，也不挨。</summary>
         internal const float HighGround = 0.8f, FloorBand = 2.5f;

@@ -63,6 +63,14 @@ namespace BossRush
             host.Register(new BossRushMapEntryAssetRuntimeModule());
             host.Register(new CoopAiPredictionHealthRuntimeModule());
             host.Register(new DragonKingCoopContactRuntimeModule());
+            host.Register(new CoopEnemyShoveRuntimeModule());
+            host.Register(new CoopCombatRuntimeModule());
+            host.Register(new CoopEnemyStatusRuntimeModule());
+            host.Register(new CoopBulletBlowRuntimeModule());
+            host.Register(new CoopBuffRegistryRuntimeModule());
+            host.Register(new CoopEnemyExpRuntimeModule());
+            host.Register(new CoopStormFlipRuntimeModule());
+            host.Register(new BestiaryEventCoopRuntimeModule());
         }
         public static bool IsConnected { get { return Runtime != null && (Runtime.Connected || Runtime.NetworkBlocked); } }
         public static bool IsHost { get { return IsConnected && !Runtime.NetworkBlocked && Runtime.Host; } }

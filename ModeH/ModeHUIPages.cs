@@ -122,15 +122,12 @@ namespace BossRush
         public Action OnClick;
         /// <summary>点击按钮文案。</summary>
         public string ActionLabel;
-        /// <summary>直接给的图标（押物品选择页的官方物品图标）；非空时优先于立绘键。</summary>
-        public Sprite Icon;
-        /// <summary>选中态（押物品选择页勾上的那几件）：金色描边 + 右上角角标。</summary>
+        /// <summary>选中态（名人堂里本季那一行）：金色描边 + 右上角角标。</summary>
         public bool IsSelected;
         /// <summary>选中角标的字；空时写「√ 已选」。</summary>
         public string SelectedBadge;
         public List<ModeHStatData> Stats = new List<ModeHStatData>();
         public List<ModeHItemIconData> Equipment = new List<ModeHItemIconData>();
-        public int Count = 1;
     }
 
     /// <summary>一个底部动作按钮。</summary>
@@ -167,7 +164,7 @@ namespace BossRush
         /// </summary>
         public bool BypassReadOnly;
         /// <summary>
-        /// 这颗是本页的「返回」（整备页、押物品选择页的「完成」，恢复壳的「稍后处理」）：ESC / 手柄取消等于点它。
+        /// 这颗是本页的「返回」（整备页的「完成」，恢复壳的「稍后处理」）：ESC / 手柄取消等于点它。
         /// 没有返回语义的页不标，ESC 照常交给官方暂停菜单（2026-09-24）。
         /// </summary>
         public bool IsCancel;
@@ -220,9 +217,6 @@ namespace BossRush
                     break;
                 case ModeHPage.HallOfFame:
                     CreateCardGrid(surface, panelSize, content, cursorY);
-                    break;
-                case ModeHPage.ItemBet:
-                    CreateItemBetGrid(surface, panelSize, content, cursorY);
                     break;
                 case ModeHPage.Odds:
                     if (content.PreparationOptions.Count > 0)
@@ -474,15 +468,15 @@ namespace BossRush
             backing.raycastTarget = false;
             BossRushUI.ApplyFramedPanelSkin(backing, 10, BossRushUISkinPart.Card);
 
-            Sprite sprite = data.Icon;
-            if (sprite == null && !string.IsNullOrEmpty(data.PortraitKey))
+            Sprite sprite = null;
+            if (!string.IsNullOrEmpty(data.PortraitKey))
             {
                 sprite = ModeHGroupBeasts.Portrait(data.PortraitKey);
                 if (sprite == null) sprite = CodexPortraitCache.GetPortrait(data.PortraitKey);
                 if (sprite == null) sprite = CodexPortraitCache.GetOfficialIcon(data.PortraitKey);
             }
             float inset = 12f;
-            Color tint = data.Icon != null ? Color.white : BossRushUIHero.ArtTint;
+            Color tint = BossRushUIHero.ArtTint;
             if (sprite == null)
             {
                 sprite = ModeHPresentationAssetCache.GetEmblemSprite();
@@ -606,8 +600,8 @@ namespace BossRush
                     BossRushUIColors.SurfaceRaised, accent, true);
 
                 if (data.IsSelected) AddSelectedBadge(card.transform, data.SelectedBadge);
-                // 有立绘键（名人堂冠军，审查 B-18）或物品图标时卡片顶上画一小块图，文字整体下移；立绘链与选人卡同一条
-                bool hasPortrait = !string.IsNullOrEmpty(data.PortraitKey) || data.Icon != null;
+                // 有立绘键（名人堂冠军，审查 B-18）时卡片顶上画一小块图，文字整体下移；立绘链与选人卡同一条
+                bool hasPortrait = !string.IsNullOrEmpty(data.PortraitKey);
                 float shift = hasPortrait ? GridPortraitSize + 10f : 0f;
                 if (hasPortrait) CreatePortrait(card.transform, data, new Vector2(0f, -14f), GridPortraitSize);
                 // 标题 24 号配 40 高（至少 1.45×24+4≈39）：旧版 26 号塞 34 高，自动缩字缩到和副标题同级（UB-35）

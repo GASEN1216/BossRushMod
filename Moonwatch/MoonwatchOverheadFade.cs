@@ -14,7 +14,7 @@ namespace BossRush
     /// <c>OcclusionFadeManager.supportedShaders</c> 里的 SodaLit 两种着色器，本图环境着色器换过去会丢掉自发光、顶点色与水面，
     /// 不能用（2026-12-18 隔离实机核对：supportedShaders 只有 SodaLit / SodaLit_EdgeLight）。所以照它的语义自己做：
     /// <list type="bullet">
-    /// <item>着色器：<c>BossRush/Moonwatch/EnvironmentFade</c>（moonwatch_fade 包），由本图环境着色器 v9 生成，只多一条 clip；
+    /// <item>着色器：<c>BossRush/Moonwatch/EnvironmentFade</c>（moonwatch_fade 包），由质感着色器 <see cref="MoonwatchSurface"/> 生成，只多一条 clip；
     /// 圈心、镜头方向、半径（4 m + 1 m 过渡）与蓝噪声都读官方 <see cref="OcclusionFadeManager"/> 每帧写的全局量。</item>
     /// <item>什么时候开圈：包里的区表（ArtSource/Moonwatch/fade/build_table.py）记下全图「头顶真有东西、而且挡住了身子」的格子，
     /// 墙挡在镜头前不算（2026-11-07 裁定室外不做墙体虚化），有室内触发区的楼由 <see cref="RaidIndoorRoofs"/> 整栋收起。</item>
@@ -111,19 +111,10 @@ namespace BossRush
 
         private void Backstop(GameObject root)
         {
-            Material source = null;
-            foreach (var c in candidates)
-            {
-                foreach (var m in c.Renderer.sharedMaterials)
-                    if (m && (!m.HasProperty(DecalId) || m.GetFloat(DecalId) < .5f)) { source = m; break; }
-                if (source) break;
-            }
-            if (!source) return;
-            backstopMaterial = new Material(source) { name = "MoonwatchFadeBackstop" };
+            if (candidates.Count == 0) return;
+            backstopMaterial = new Material(shader) { name = "MoonwatchFadeBackstop" };
             backstopMaterial.SetColor("_BaseColor", new Color(.16f, .16f, .17f, 1f));
-            backstopMaterial.SetFloat("_UseVertexColor", 0f);
-            backstopMaterial.SetFloat("_GritAmount", 0f);
-            backstopMaterial.SetColor("_EmissionColor", Color.black);
+            backstopMaterial.SetFloat("_Class", MoonwatchSurface.Concrete);
             backstop = GameObject.CreatePrimitive(PrimitiveType.Quad);
             UnityEngine.Object.Destroy(backstop.GetComponent<Collider>());
             backstop.name = "MoonwatchFadeBackstop";

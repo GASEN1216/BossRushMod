@@ -23,6 +23,8 @@ namespace BossRush
         {
             if (!HasCombatAuthority || !isEnraged) return;
             if (player == null) return;
+            // 招牌冲刺自己判命中，一下只算一次
+            if (signatureDashing && player.IsMainCharacter) return;
 
             // 碰撞对象可能不是 AI 当前追击目标，按实际受击者判敌后才允许击退或伤害。
             // 鸭王杯里碰到的主角只可能是看台观众。
@@ -197,6 +199,9 @@ namespace BossRush
                 // 使用原版伤害系统
                 bool damageApplied = false;
 
+                // 受击体前缀会乘岚潮倍率；走不到那条前缀的两种情况（没有受击体、联机队友的代理）在这里先乘
+                if (player.mainDamageReceiver == null || CoopCombat.IsTeammate(player)) StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);
+
                 // 优先使用mainDamageReceiver
                 if (player.mainDamageReceiver != null)
                 {
@@ -207,7 +212,6 @@ namespace BossRush
                 // 后备：直接使用Health组件
                 else if (player.Health != null)
                 {
-                    StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);
                     player.Health.Hurt(dmgInfo);
                     damageApplied = true;
                     ModBehaviour.DevLog("[DragonDescendant] 通过Health造成碰撞伤害: " + DragonDescendantConfig.CollisionDamage);

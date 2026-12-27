@@ -7,8 +7,8 @@ namespace BossRush
         public const string LogPrefix = "[EmptyMagazineMine]";
         public const string DisplayNameCN = "空仓地雷盒";
         public const string DisplayNameEN = "Empty-Mag Mine Box";
-        public const string DescriptionCN = "把最后一发留给敌人，把空弹匣也留给敌人。\n<color=#FFB25B>【空仓礼物】</color>装备在图腾槽，同一轮装填中用同一把枪实际开火至少 6 次，打空弹匣时在脚下留下地雷；1.5 秒后爆炸，对 4 米内无遮挡的敌人造成 160 点物理伤害，不伤自己和友方。\n<color=#FFF1CE>【节奏】</color>冷却 6 秒。提前换弹、切枪或卸下图腾会清空开火计数；卸下图腾、倒下或离开区域会取消未爆地雷。基地不触发。\n<color=#BBBBBB>来源：炸弹狂人随身物件（野外遭遇亦有几率缴获）。</color>";
-        public const string DescriptionEN = "Save the last round for your enemy. Leave them the empty magazine, too.\n<color=#FFB25B>[Parting Gift]</color> Equip in a totem slot. Fire the same gun at least 6 times in one reload cycle, then empty its magazine to leave a mine at your feet. It explodes after 1.5s, dealing 160 physical damage to enemies within 4m and line of sight. You and your allies are safe.\n<color=#FFF1CE>[Timing]</color> 6s cooldown. Reloading early, switching guns or unequipping resets the shot count. Unequipping, falling in combat or leaving the area cancels an armed mine. Inactive in the base.\n<color=#BBBBBB>Source: carried by Mad Bomber (also obtainable in field encounters).</color>";
+        public const string DescriptionCN = "把最后一发留给敌人，把空弹匣也留给敌人。\n<color=#FFB25B>【空仓礼物】</color>同一轮装填开火至少 6 次后打空弹匣，在脚下留雷：1.5 秒后炸开，对 4 米内无遮挡敌人造成 160 点物理伤害，不伤友方（冷却 6 秒）。\n<color=#BBBBBB>来源：炸弹狂人随身物件，野外亦有几率缴获。基地不生效。</color>";
+        public const string DescriptionEN = "Save the last round for your enemy. Leave them the empty magazine, too.\n<color=#FFB25B>[Parting Gift]</color> Fire at least 6 shots in one mag, then empty it to drop a mine at your feet: blasts 160 physical damage in 4m after 1.5s, line of sight, no friendly fire (6s cooldown).\n<color=#BBBBBB>Source: carried by Mad Bomber or found in field encounters. Inactive in base.</color>";
 
         // 一轮至少六次真实开火，限制低容量枪反复换弹；弹丸数不算开火次数。
         public const int MinimumShots = 6;

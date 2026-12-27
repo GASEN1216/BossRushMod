@@ -48,11 +48,14 @@ namespace BossRush
             return BestiaryLedger.MarkBlueprintRecorded(blueprintTypeId);
         }
 
-        /// <summary>本槽打倒过这个家族没有（岚化巢穴主的 id 带 _storm，与本体各记各的；与 BestiaryLedgerRules.FirstKillKey 同一写法）。</summary>
+        /// <summary>
+        /// 本槽打倒过这个家族没有（岚化巢穴主的 id 带 _storm，与本体各记各的；与 BestiaryLedgerRules.FirstKillKey 同一写法）。
+        /// 联机房主另算上「这个房间里队友打倒过、没进房主账」的（CoopBestiaryKills.TeamDowned）：掉落是全队共享的，第一次打倒只掉一回。
+        /// </summary>
         internal static bool HasKilled(string familyId)
         {
             BestiarySaveData d = BestiaryLedger.Data;
-            return d != null && !string.IsNullOrEmpty(familyId) && d.FirstKills.Contains(familyId);
+            return d != null && !string.IsNullOrEmpty(familyId) && (d.FirstKills.Contains(familyId) || CoopBestiaryKills.TeamDowned(familyId));
         }
     }
 }

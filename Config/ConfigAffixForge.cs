@@ -88,7 +88,7 @@ namespace BossRush
                 if (addBoolMethod == null || config == null) return;
                 string key = ModName + AffixForgeModConfigKeySuffix;
                 string label = ModConfigOptionLocalization.Label(key, "词缀锻造：给武器护甲附加词缀", "Affix Forging: add affixes to gear");
-                addBoolMethod.Invoke(null, new object[] { ModName, key, label, config.affixForgeEnabled });
+                BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, key, label, config.affixForgeEnabled });
                 DevLog("[BossRush] 词缀锻造配置项注册成功");
             }
             catch (Exception ex)
@@ -106,7 +106,7 @@ namespace BossRush
         {
             try
             {
-                return config != null ? config.affixForgeEnabled : AffixForgeDefaultEnabled;
+                return (config != null ? config.affixForgeEnabled : AffixForgeDefaultEnabled) && BossRushPacks.IsOn(BossRushPackIds.Companions);
             }
             catch (Exception)
             {

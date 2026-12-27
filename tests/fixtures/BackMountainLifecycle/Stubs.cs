@@ -285,7 +285,7 @@ namespace Duckov.Economy
 }
 namespace BossRush
 {
-    internal struct SceneRuntimeContext { public string SceneName; }
+    internal struct SceneRuntimeContext { public string SceneName; public bool NoLevelManager; }
     internal abstract class BossRushRuntimeModuleBase
     {
         public abstract string ModuleName { get; }
@@ -298,6 +298,7 @@ namespace BossRush
     public class ModBehaviour
     {
         public static ModBehaviour Instance;
+        public static string GetModPath() { return null; }
         public bool Enabled = true, UnlockAll;
         public int Buildings, BuildingResets;
         public bool IsBackMountainConfiguredEnabled() { return Enabled; }

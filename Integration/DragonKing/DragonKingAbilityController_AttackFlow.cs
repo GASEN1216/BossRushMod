@@ -20,6 +20,7 @@ namespace BossRush
         private IEnumerator AttackLoop()
         {
             attackLoopHeartbeat = Time.time;
+            if (BossRushCoop.IsHost) CoopShowPrepare();
             // 等待初始化完成。Mode E / 鸭王杯是 Boss 群殴：一上场就被好几只 Boss 集火，
             // 等 1 秒再错峰的话一阶段往往一个技能都放不出来（2026-09-29 鸭王杯实测），只让一帧
             if (IsFactionTargetMode())
@@ -82,6 +83,7 @@ namespace BossRush
                     {
                         // 非 Mode E：玩家死亡，一次性清理所有攻击协程和弹幕，然后退出循环
                         OnPlayerDeath();
+                        if (BossRushCoop.IsHost) CoopShowClear(bossCharacter);
                         yield break;
                     }
                 }
@@ -101,6 +103,10 @@ namespace BossRush
                     // 调试模式：只使用指定的技能
                     attackType = DragonKingConfig.DebugAttackType;
                     ModBehaviour.DevLog($"[DragonKing] [DEBUG] 执行调试技能 {attackType}");
+                }
+                else if (PickSignature(out attackType))
+                {
+                    ModBehaviour.DevLog($"[DragonKing] 对玩家出招: {attackType}");
                 }
                 else
                 {
@@ -210,6 +216,7 @@ namespace BossRush
 
             // 清理当前攻击的特效
             CleanupAllEffects();
+            if (BossRushCoop.IsHost) CoopShowClear(bossCharacter);
 
             // 禁用碰撞检测器
             if (collisionDetector != null)
@@ -281,6 +288,10 @@ namespace BossRush
             if (ModBehaviour.Instance != null)
             {
                 ModBehaviour.Instance.ShowMessage(L10n.DragonKingEnraged);
+            }
+            if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+            {
+                BossSignatureTell.Say(bossCharacter, L10n.T("够了！让你们见见真火！", "Enough! Taste true flame!"));
             }
 
             // 重置攻击序列索引
@@ -439,6 +450,7 @@ namespace BossRush
             // 官方 Hurt 可先触发死亡/Mode G 冻结，再派发 OnHurt；迟到回调不得重启技能或回血。
             if (!isActiveAndEnabled || bossCharacter == null || bossHealth == null
                 || bossHealth.IsDead || CurrentPhase == DragonKingPhase.Dead) return;
+            if (!(damageInfo.finalDamage > 0f)) return;
 
             // 孩儿护我阶段无敌（双重保护）
             if (isInChildProtection && bossHealth != null)
@@ -519,6 +531,10 @@ namespace BossRush
                     yield return StartCoroutine(ExecutePrismaticBolts2());
                     break;
 
+                case DragonKingAttackType.FlameSweep:
+                    yield return StartCoroutine(ExecuteFlameSweep());
+                    break;
+
                 case DragonKingAttackType.Dash:
                     yield return StartCoroutine(ExecuteDash());
                     break;
@@ -554,6 +570,7 @@ namespace BossRush
         private static bool IsHoldFireAttack(DragonKingAttackType attackType)
         {
             return attackType == DragonKingAttackType.Dash
+                || attackType == DragonKingAttackType.FlameSweep
                 || attackType == DragonKingAttackType.SunDance
                 || attackType == DragonKingAttackType.EtherealLance
                 || attackType == DragonKingAttackType.EtherealLance2;

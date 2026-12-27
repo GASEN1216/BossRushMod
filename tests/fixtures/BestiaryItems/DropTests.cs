@@ -14,9 +14,36 @@ internal static partial class Program
         DropFixedOutcomes();
         DropBlueprintStates();
         DropExpectationsMatchRoster();
-        DropOfficialBossCrystals();
+        DropStormedBossCrystals();
         DropObservedRange();
+        DropFinishGear();
         DropSlingshot();
+    }
+
+    /// <summary>岚化巢穴主打死后正好掉一件本图岚染装备，最后打的那一面占六成；别的来源都不掉。</summary>
+    private static void DropFinishGear()
+    {
+        for (int b = 0; b < BestiaryItemIds.BiomeCount; b++)
+            for (int favored = 0; favored < 3; favored++)
+            {
+                var c = Ctx(BestiaryDropSource.StormLair, b); c.AfterFlip = true; c.FavoredGear = 1 << favored;
+                var got = new int[3];
+                for (int i = 0; i < 100; i++)
+                {
+                    int id = BestiaryDropRules.FinishGear(c, (i + 0.5f) / 100f), slot = BestiaryItemCatalog.GearSlotOf(id);
+                    Check(slot >= 0 && slot < 3 && id == BestiaryItemIds.Gear(b, slot, true), "掉的是本图岚染装备 " + id);
+                    got[slot]++;
+                }
+                for (int slot = 0; slot < 3; slot++) Eq(slot == favored ? 60 : 20, got[slot], "群系 " + b + " 偏向 " + favored + " 槽 " + slot);
+                List<BestiaryDrop> seen = RollWith(c, 0f, 0f);
+                Eq("storm_gear=0", BestiaryDropRules.CheckObserved(c, seen), "少了那一件要认得出来");
+                BestiaryDropRules.Add(seen, BestiaryDropRules.FinishGear(c, 0.5f), 1);
+                Eq(null, BestiaryDropRules.CheckObserved(c, seen), "正好一件合规");
+                BestiaryDropRules.Add(seen, BestiaryItemIds.Gear(b, favored, true), 1);
+                Eq("storm_gear=2", BestiaryDropRules.CheckObserved(c, seen), "多一件要认得出来");
+            }
+        foreach (BestiaryDropSource source in (BestiaryDropSource[])Enum.GetValues(typeof(BestiaryDropSource)))
+            if (source != BestiaryDropSource.StormLair) Eq(0, BestiaryDropRules.FinishGear(Ctx(source, 0), 0.5f), source + " 不掉岚染装备");
     }
 
     /// <summary>弹弓（500448）只从弹弓顽童偶尔掉，带一叠官方木矢；别的家族、roll 不中都不掉。</summary>
@@ -55,8 +82,11 @@ internal static partial class Program
         Check(BestiaryDropRules.CheckObserved(elite, new[] { new BestiaryDrop(common, 2) }) != null, "精英少了时令不合规");
         BestiaryDropContext flipped = Ctx(BestiaryDropSource.Common, b);
         flipped.AfterFlip = true;
-        Check(BestiaryDropRules.CheckObserved(flipped, new BestiaryDrop[0]) != null, "岚潮后少了必掉的岚晶不合规");
-        Eq<string>(null, BestiaryDropRules.CheckObserved(flipped, new[] { new BestiaryDrop(BestiaryItemIds.StormCrystal, 1) }), "岚潮后只有岚晶合规");
+        Eq<string>(null, BestiaryDropRules.CheckObserved(flipped, new BestiaryDrop[0]), "岚潮后没岚染的本体没掷中也合规");
+        Check(BestiaryDropRules.CheckObserved(flipped, new[] { new BestiaryDrop(BestiaryItemIds.StormCrystal, 1) }) != null, "岚潮后没岚染的本体掉岚晶不合规");
+        flipped.StormVariant = true;
+        Check(BestiaryDropRules.CheckObserved(flipped, new BestiaryDrop[0]) != null, "岚染变种少了必掉的岚晶不合规");
+        Eq<string>(null, BestiaryDropRules.CheckObserved(flipped, new[] { new BestiaryDrop(BestiaryItemIds.StormCrystal, 1) }), "岚染变种只有岚晶合规");
     }
 
     private static BestiaryDropContext Ctx(BestiaryDropSource source, int biome)
@@ -207,17 +237,17 @@ internal static partial class Program
             Eq(10, CountOf(horde, common), "兽潮普通 10");
             Eq(5, CountOf(horde, seasonal), "兽潮时令 5");
 
-            // 岚潮后没岚染的本体：本体那份照掉，另加岚晶 1（必掉）。
+            // 岚潮后没岚染的本体：只掉本体那份，和岚潮前一样。
             var flipped = Ctx(BestiaryDropSource.Common, b); flipped.AfterFlip = true;
-            List<BestiaryDrop> miss = RollWith(flipped, 0.99f);
-            Eq(1, CountOf(miss, BestiaryItemIds.StormCrystal), "岚潮后本体没掷中也有岚晶");
-            Eq(1, Total(miss), "没掷中只剩岚晶");
+            Eq(0, Total(RollWith(flipped, 0.99f)), "岚潮后本体没掷中什么都没有");
+            Eq(1, CountOf(RollWith(flipped, 0f), common), "岚潮后本体掷中照掉普通材料");
+            Eq(0, CountOf(RollWith(flipped, 0f), BestiaryItemIds.StormCrystal), "岚潮后没岚染的不掉岚晶");
 
             // 岚染变种：另加岚染材料 60% 与岚晶 1。
             var storm = Ctx(BestiaryDropSource.Rare, b); storm.StormVariant = true; storm.AfterFlip = true;
             List<BestiaryDrop> stormHit = RollWith(storm, 0.59f);
             Eq(1, CountOf(stormHit, BestiaryItemIds.StormMaterial(b)), "岚染材料 60% 掷中");
-            Eq(1, CountOf(stormHit, BestiaryItemIds.StormCrystal), "岚染变种岚晶 1（不叠岚潮后那颗）");
+            Eq(1, CountOf(stormHit, BestiaryItemIds.StormCrystal), "岚染变种岚晶 1");
             Eq(0, CountOf(RollWith(storm, 0.61f), BestiaryItemIds.StormMaterial(b)), "岚染材料 60% 没掷中");
         }
 
@@ -228,10 +258,9 @@ internal static partial class Program
         Eq(0, CountOf(critter, BestiaryItemIds.GoldenFluff), "普通小动物不掉金毛团");
         Eq(1, CountOf(RollWith(new BestiaryDropContext { Source = BestiaryDropSource.Critter, Biome = -1, Golden = true }), BestiaryItemIds.GoldenFluff), "金色小动物掉金毛团");
 
-        // 翻转后的官方杂兵：30% 岚晶 1；翻转前不掷。
-        Eq(0, Total(RollWith(new BestiaryDropContext { Source = BestiaryDropSource.OfficialGrunt, Biome = 0 })), "翻转前官方杂兵不掉也不掷");
-        Eq(1, Total(RollWith(new BestiaryDropContext { Source = BestiaryDropSource.OfficialGrunt, Biome = 0, AfterFlip = true }, 0.29f)), "翻转后 30% 掷中");
-        Eq(0, Total(RollWith(new BestiaryDropContext { Source = BestiaryDropSource.OfficialGrunt, Biome = 0, AfterFlip = true }, 0.31f)), "翻转后 30% 没掷中");
+        // 沾上岚染的原版敌人与守备队员：岚晶 1 必掉，不掷骰；翻转前没有。
+        Eq(0, Total(RollWith(new BestiaryDropContext { Source = BestiaryDropSource.StormGuard, Biome = 0 })), "翻转前不掉");
+        Eq(1, CountOf(RollWith(new BestiaryDropContext { Source = BestiaryDropSource.StormGuard, Biome = 0, AfterFlip = true }, 0.99f), BestiaryItemIds.StormCrystal), "沾岚染的必掉 1 岚晶");
         Eq(0, Total(RollWith(new BestiaryDropContext { Source = BestiaryDropSource.None, Biome = 0, AfterFlip = true })), "未知来源不掉");
 
         // 同一件合并成一条。
@@ -297,16 +326,17 @@ internal static partial class Program
         ExpectRow("翻转前本体精英", BestiaryDropSource.Elite, false, false, false, new[] { 480, -1, 2080 });
         ExpectRow("翻转前巢穴主（没录入）", BestiaryDropSource.Lair, false, false, false, new[] { 4800, 10400, 20800 });
         ExpectRow("翻转前巢穴主（录入后）", BestiaryDropSource.Lair, false, false, true, new[] { 7200, 15600, 31200 });
-        ExpectRow("岚潮后本体普通", BestiaryDropSource.Common, true, false, false, new[] { 872, 956, 1112 });
-        ExpectRow("岚潮后本体夜行", BestiaryDropSource.Night, true, false, false, new[] { 968, 1164, 1528 });
-        ExpectRow("岚潮后本体天气", BestiaryDropSource.Weather, true, false, false, new[] { 968, 1164, 1528 });
-        ExpectRow("岚潮后本体精英", BestiaryDropSource.Elite, true, false, false, new[] { 1280, 1840, 2880 });
+        ExpectRow("岚潮后本体普通", BestiaryDropSource.Common, true, false, false, new[] { 72, 156, 312 });
+        ExpectRow("岚潮后本体夜行", BestiaryDropSource.Night, true, false, false, new[] { 168, 364, 728 });
+        ExpectRow("岚潮后本体天气", BestiaryDropSource.Weather, true, false, false, new[] { 168, 364, 728 });
+        ExpectRow("岚潮后本体精英", BestiaryDropSource.Elite, true, false, false, new[] { 480, 1040, 2080 });
         ExpectRow("岚染普通", BestiaryDropSource.Common, true, true, false, new[] { 1160, 1580, 2360 });
         ExpectRow("岚染夜行", BestiaryDropSource.Night, true, true, false, new[] { 1256, 1788, 2776 });
         ExpectRow("岚染稀有", BestiaryDropSource.Rare, true, true, false, new[] { 2048, 3504, 6208 });
         ExpectRow("岚染精英", BestiaryDropSource.Elite, true, true, false, new[] { 1568, 2464, 4128 });
         ExpectRow("岚化巢穴主（没录入）", BestiaryDropSource.StormLair, true, false, false, new[] { 21600, 32800, 53600 });
         ExpectRow("岚化巢穴主（录入后）", BestiaryDropSource.StormLair, true, false, true, new[] { 21600, 32800, 53600 });
+        ExpectRow("沾岚染的原版敌人", BestiaryDropSource.StormGuard, true, false, false, new[] { 800, 800, 800 });
         ExpectRow("风痕", BestiaryDropSource.Windscar, true, false, false, new[] { 2400, 2400, 2400 });
     }
 
@@ -343,13 +373,14 @@ internal static partial class Program
         return sum / outcomes;
     }
 
-    /// <summary>名册 3.6：N = max(0, ⌈(C − D) ÷ 800⌉)，C = 生命 × 0.638 × max(1, (身甲 + 1) ÷ 2)；同一组输入算两遍一样。</summary>
-    private static void DropOfficialBossCrystals()
+    /// <summary>名册 3.6：N = ⌈(C − D) ÷ 800⌉ 夹在 5–20，C = 生命 × 0.638 × max(1, (身甲 + 1) ÷ 2)；同一组输入算两遍一样。</summary>
+    private static void DropStormedBossCrystals()
     {
-        Eq(1, BestiaryDropRules.OfficialBossCrystals(1000f, 0f, 0f), "638 元 → 1 颗");
-        Eq(0, BestiaryDropRules.OfficialBossCrystals(1000f, 0f, 700f), "自身掉落够了 → 0");
-        Eq(14, BestiaryDropRules.OfficialBossCrystals(10000f, 3f, 2000f), "身甲 3 → 系数 2：12760 − 2000 → 14 颗");
-        Eq(BestiaryDropRules.OfficialBossCrystals(54321f, 2f, 1234f), BestiaryDropRules.OfficialBossCrystals(54321f, 2f, 1234f), "同输入两遍一样");
-        Eq(0, BestiaryDropRules.OfficialBossCrystals(0f, 0f, 0f), "没生命不补");
+        Eq(5, BestiaryDropRules.StormedBossCrystals(1000f, 0f, 0f), "算出来 1 颗 → 至少 5 颗");
+        Eq(5, BestiaryDropRules.StormedBossCrystals(2500f, 0f, 9000f), "自身掉落很多也至少 5 颗");
+        Eq(14, BestiaryDropRules.StormedBossCrystals(10000f, 3f, 2000f), "身甲 3 → 系数 2：12760 − 2000 → 14 颗");
+        Eq(20, BestiaryDropRules.StormedBossCrystals(12000f, 5f, 0f), "封顶 20 颗");
+        Eq(BestiaryDropRules.StormedBossCrystals(9321f, 2f, 1234f), BestiaryDropRules.StormedBossCrystals(9321f, 2f, 1234f), "同输入两遍一样");
+        Eq(5, BestiaryDropRules.StormedBossCrystals(0f, 0f, 0f), "读不到生命按下限");
     }
 }

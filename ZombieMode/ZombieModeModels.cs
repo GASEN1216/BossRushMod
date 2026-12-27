@@ -261,6 +261,7 @@ namespace BossRush
 
     public sealed class ZombiePurificationStar
     {
+        internal int PendingIndex = -1;
         public Vector3 SpawnPosition;
         public int PointsValue;
         public bool Settled;
@@ -427,6 +428,7 @@ namespace BossRush
         public int Wave;
         public bool BossNode;
         public int RemainingSelections = 1;
+        internal bool RewardPanelRestored;
         public readonly List<ZombieModeRewardType> Options = new List<ZombieModeRewardType>();
         internal readonly List<ZombieModeRewardType> PendingTemporaryNpcRewards = new List<ZombieModeRewardType>();
     }
@@ -598,6 +600,7 @@ namespace BossRush
 
     public sealed class ZombieModeInsuranceState
     {
+        internal const float MaxRandomKeepRatio = 0.80f;
         public float RandomKeepRatio;
         public ItemStatsSystem.Item SpecifiedKeepItem;
 
@@ -719,6 +722,7 @@ namespace BossRush
 
     public sealed class ZombieModeEntryTransaction
     {
+        internal string RefundOwner;
         public bool InvitationTemporarilyHeld;
         public bool CashTemporarilyHeld;
         public bool InventoryTransferStarted;
@@ -730,6 +734,7 @@ namespace BossRush
 
         public void Reset()
         {
+            RefundOwner = null;
             InvitationTemporarilyHeld = false;
             CashTemporarilyHeld = false;
             InventoryTransferStarted = false;

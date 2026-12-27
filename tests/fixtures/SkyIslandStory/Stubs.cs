@@ -38,8 +38,10 @@ namespace UnityEngine
             MonoBehaviour behaviour = value as MonoBehaviour;
             if (!ReferenceEquals(behaviour, null)) behaviour.Raise("OnDestroy");
         }
+        internal static int SceneScans;
         public static T[] FindObjectsOfType<T>(bool includeInactive) where T : Object
         {
+            SceneScans++;
             var found = new List<T>();
             foreach (Object candidate in Live.ToArray()) { T typed = candidate as T; if (typed != null) found.Add(typed); }
             return found.ToArray();
@@ -77,9 +79,27 @@ namespace BossRush
 {
     internal static class ModBehaviour
     {
+        internal static void LogError(string value) { }
         internal static void DevLog(string value) { }
         internal static string GetModPath() { return Environment.CurrentDirectory; }
         internal static void CriticalLog(string key, string value) { }
+    }
+    internal static class AchievementTracker
+    {
+        internal static int TotalBossKills = 0, TotalClears = 0;
+        internal static void Initialize() { }
+        internal static void ForceSave() { }
+        internal static void SaveStats() { }
+    }
+    internal static class BossRushEventBus { internal static void Publish(object data) { } }
+    internal class BossRushAchievementUnlockedEvent { internal BossRushAchievementUnlockedEvent(object data) { } }
+    internal static class MoonwatchRaidScene { internal static bool Enabled = true; }
+    internal static class CodexTuning
+    {
+        public const long MilestoneCashFirstEntry = 50000, MilestoneCashTen = 150000, MilestoneCashTwenty = 400000,
+            MilestoneCashAll = 1000000, MilestoneCashFastKill = 200000;
+        public const string AchievementFirstEntry = "c1", AchievementTen = "c2", AchievementTwenty = "c3",
+            AchievementAll = "c4", AchievementFastKill = "c5";
     }
     internal static class BossRushSaveFileThrottle { internal static bool TryBeginSaveFile(bool bypass) { return true; } internal static void RunSaveFile(Action saveFile) { saveFile(); } }
     // 剧情文案走 L10n.T（英文玩家不该看到中文主线）。L10n 依赖官方 LocalizationManager，
@@ -167,7 +187,12 @@ namespace Saves
         internal static readonly Dictionary<string, object> Global = new Dictionary<string, object>();
         internal static bool FailGlobal, FailGlobalAfterCache;
         internal static readonly Dictionary<string, object> DurableGlobal = new Dictionary<string, object>();
-        internal static T LoadGlobal<T>(string key, T fallback) { return Global.ContainsKey(key) ? (T)Global[key] : fallback; }
+        internal static string FailGlobalKey;
+        internal static T LoadGlobal<T>(string key, T fallback)
+        {
+            if (key == FailGlobalKey) throw new InvalidOperationException("global read unavailable");
+            return Global.ContainsKey(key) ? (T)Global[key] : fallback;
+        }
         internal static void SaveGlobal<T>(string key, T value)
         {
             if (FailGlobal) throw new InvalidOperationException("global unavailable");

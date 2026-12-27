@@ -627,6 +627,7 @@ namespace BossRush
                         string prefix = baseName; // Dragon_Buff -> Dragon
                         buffsByPrefix[prefix] = buff;
                         loadedBuffs[prefix] = buff;
+                        CoopBuffRegistry.Register(buff);
                         ModBehaviour.DevLog("[EquipmentFactory] 发现 Buff: " + goName + " (ID=" + buff.ID + ", Prefix=" + prefix + ")");
                         continue;
                     }

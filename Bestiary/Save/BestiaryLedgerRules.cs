@@ -26,19 +26,20 @@ namespace BossRush
         /// <summary>
         /// 记一只百兽志成员（口径见 BestiaryLedger.CollectKill：主角或伙伴打倒，或打中过后被补刀）。day 是日报期号（BestiaryLedger.ReportDay；-1 表示读不到，不动当天小计）。
         /// 返回 false 表示没记（参数不对或撞上限），调用方不 Store。
+        /// first 为 false 时只加数、不写「第一次打倒」（联机队友收房主分来的击杀：那一次的掉落没按他的首杀算）。
         /// </summary>
-        internal static bool RecordKill(BestiarySaveData d, string familyId, bool storm, BestiarySlot slot, int day)
+        internal static bool RecordKill(BestiarySaveData d, string familyId, bool storm, BestiarySlot slot, int day, bool first = true)
         {
             if (d == null || !BestiarySaveCodec.ValidKey(familyId)) return false;
             string firstKey = FirstKillKey(familyId, storm);
             if (!BestiarySaveCodec.ValidKey(firstKey)) return false;
             if (!d.Kills.ContainsKey(familyId) && d.Kills.Count >= BestiarySaveCodec.MaxKeys) return false;
             if (storm && !d.StormKills.ContainsKey(familyId) && d.StormKills.Count >= BestiarySaveCodec.MaxKeys) return false;
-            if (!d.FirstKills.Contains(firstKey) && d.FirstKills.Count >= BestiarySaveCodec.MaxKeys) return false;
+            if (first && !d.FirstKills.Contains(firstKey) && d.FirstKills.Count >= BestiarySaveCodec.MaxKeys) return false;
 
             d.Kills[familyId] = Increment(Get(d.Kills, familyId));
             if (storm) d.StormKills[familyId] = Increment(Get(d.StormKills, familyId));
-            d.FirstKills.Add(firstKey);
+            if (first) d.FirstKills.Add(firstKey);
             if (day >= 0 && (slot == BestiarySlot.Lair || slot == BestiarySlot.Rare))
             {
                 RollDay(d, day);

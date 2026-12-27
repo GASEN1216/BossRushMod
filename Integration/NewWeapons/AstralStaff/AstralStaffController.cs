@@ -42,11 +42,11 @@ namespace BossRush
         private Transform transientFxRoot;
         private DuckovItemAgent activeAgent;
 
-        // ---- 输入（官方 ADS 动作，反射读取：编译清单没有 InputSystem 引用） ----
+        // ---- 输入（官方 ADS 动作，按名字取：编译清单没有 InputSystem 引用；每帧要问的三个状态绑成委托直接调） ----
         private object adsAction;
-        private MethodInfo readButtonMethod;
-        private MethodInfo wasPressedMethod;
-        private MethodInfo wasReleasedMethod;
+        private Func<bool> readButton;
+        private Func<bool> wasPressed;
+        private Func<bool> wasReleased;
         private bool adsResolved;
         private float nextAdsResolveTime;
         private bool lastAdsHeld;
@@ -63,12 +63,20 @@ namespace BossRush
         // ---- 伤害去重 ----
         private static readonly Collider[] OverlapBuffer = new Collider[128];
         private readonly HashSet<int> hitHealthIds = new HashSet<int>();
+
+        // ---- 联机客机：重击的回执晚一个往返才到，那时 dealingHeavyDamage 早已复位，靠这张表认出来，不当轻击记段 ----
+        private struct HeavyEcho
+        {
+            public int HealthId;
+            public float Until;
+        }
+        private const int MostHeavyEchoes = 64;
+        private const float HeavyEchoSeconds = 0.8f; // 盖得住常见往返；打在无敌目标上没有回执，留久了会误吞轻击
+        private readonly List<HeavyEcho> heavyEchoes = new List<HeavyEcho>();
         private static bool hurtSubscribed;
         private static bool hitStopFailureReported;
         private static bool tutorialShown;
         private float nextHintTime;
-
-        private static readonly object[] NoArgs = new object[0];
 
         // ====================================================================
         // 生命周期
@@ -110,6 +118,7 @@ namespace BossRush
         {
             if (hurtSubscribed) return;
             Health.OnHurt += OnAnyHurt;
+            CoopCombat.Hit += OnAnyHurt; // 联机客机打敌人只从房主回执这里来
             CharacterMainControl.OnMainCharacterChangeHoldItemAgentEvent += OnHoldChanged;
             hurtSubscribed = true;
         }
@@ -118,6 +127,7 @@ namespace BossRush
         {
             if (!hurtSubscribed) return;
             Health.OnHurt -= OnAnyHurt;
+            CoopCombat.Hit -= OnAnyHurt;
             CharacterMainControl.OnMainCharacterChangeHoldItemAgentEvent -= OnHoldChanged;
             hurtSubscribed = false;
         }
@@ -144,7 +154,7 @@ namespace BossRush
         {
             ResetState();
             adsResolved = false;
-            adsAction = null;
+            SetAdsAction(null);
             nextAdsResolveTime = 0f;
         }
 
@@ -167,6 +177,7 @@ namespace BossRush
             lightImpactCount = 0;
             knocks.Clear();
             hitHealthIds.Clear();
+            heavyEchoes.Clear();
             if (hud != null) hud.HideAll();
             if (transientFxRoot != null)
             {
@@ -274,6 +285,16 @@ namespace BossRush
 
             if (heavyRunning) return;
 
+            if (!held && !pressed && !released && pressTime >= 0f)
+            {
+                // 没按着，也没收到「这一帧松开」：切出窗口时输入系统直接清掉按键状态，不报松开。
+                // 这次蓄势作废，不然左键一直被 BlocksLightAttack 挡着，要再按放一次瞄准键才恢复。
+                charging = false;
+                pressTime = -1f;
+                chargeProgress = 0f;
+                return;
+            }
+
             if (pressed && pressTime < 0f)
             {
                 pressTime = Time.time;
@@ -357,13 +378,20 @@ namespace BossRush
         private static void OnAnyHurt(Health target, DamageInfo info)
         {
             // 早返：非星阙伤害零开销
-            if (info.fromWeaponItemID != AstralStaffConfig.TypeId || info.isFromBuffOrEffect || info.finalDamage <= 0f) return;
+            if (info.fromWeaponItemID != AstralStaffConfig.TypeId || info.isFromBuffOrEffect) return;
             AstralStaffController self = instance;
+            if (info.finalDamage <= 0f)
+            {
+                // 客机：没打出伤害的重击回执也要销账，免得留着吞掉下一次轻击
+                if (BossRushCoop.IsClient && self != null && target != null) self.TakeHeavyEcho(target.GetInstanceID());
+                return;
+            }
             if (self == null || self.dealingHeavyDamage || target == null) return;
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null || info.fromCharacter != player) return;
             if (!self.wasHolding || !NewWeaponEquipState.IsHolding(AstralStaffConfig.TypeId)
                 || !Team.IsEnemy(player.Team, target.team)) return;
+            if (BossRushCoop.IsClient && self.TakeHeavyEcho(target.GetInstanceID())) return;
 
             Vector3 aim = AimDirection(player);
             // 三段连招的第三段是收尾重段：命中表现升一档、补一记相机冲量并把目标往前顶。
@@ -414,6 +442,27 @@ namespace BossRush
                 self.lightHits -= AstralStaffConfig.LightHitsPerBean;
                 self.AddBean(player, false);
             }
+        }
+
+        /// <summary>客机：这一下重击已报给房主，记着它的回执还没到。打空、被挡的没有回执，到点作废。</summary>
+        private void NoteHeavyEcho(int healthId)
+        {
+            if (heavyEchoes.Count >= MostHeavyEchoes) heavyEchoes.RemoveAt(0);
+            heavyEchoes.Add(new HeavyEcho { HealthId = healthId, Until = Time.unscaledTime + HeavyEchoSeconds });
+        }
+
+        /// <summary>客机：这条回执是不是某一下重击的；是就销掉一笔（反馈在出手那一刻已经给过）。</summary>
+        private bool TakeHeavyEcho(int healthId)
+        {
+            float now = Time.unscaledTime;
+            while (heavyEchoes.Count > 0 && heavyEchoes[0].Until < now) heavyEchoes.RemoveAt(0);
+            for (int i = 0; i < heavyEchoes.Count; i++)
+            {
+                if (heavyEchoes[i].HealthId != healthId) continue;
+                heavyEchoes.RemoveAt(i);
+                return true;
+            }
+            return false;
         }
 
         // ====================================================================
@@ -865,6 +914,8 @@ namespace BossRush
                     if (!HurtTarget(player, melee, receiver, targetPos, flat, multiplier, tier,
                         hits < AstralStaffConfig.MaxHitFxPerAttack)) continue;
                     hits++;
+                    // 没有联机编号的（只在本机的 AI）房主不会回执，记了账会吞掉下一次真轻击
+                    if (BossRushCoop.IsClient && victim != null && BossRushCoop.GetAiId(victim) != 0) NoteHeavyEcho(id);
 
                     if (victim != null && Mathf.Abs(knockback) > 0.01f)
                     {
@@ -908,11 +959,15 @@ namespace BossRush
             // 必须实际掉血才算接触，受保护目标不凭空触发停顿、击退或命中火花。
             bool accepted = receiver.Hurt(info);
             if (!accepted) return false;
-            if (receiver.useSimpleHealth)
+            // 联机客机例外：敌人的血由房主结算，本机当场看不到掉血，收下就算砸中（与折月同口径）。
+            if (!BossRushCoop.IsClient)
             {
-                if (simple == null || simple.HealthValue >= healthBefore) return false;
+                if (receiver.useSimpleHealth)
+                {
+                    if (simple == null || simple.HealthValue >= healthBefore) return false;
+                }
+                else if (health == null || health.CurrentHealth >= healthBefore) return false;
             }
-            else if (health == null || health.CurrentHealth >= healthBefore) return false;
             if (!receiver.useSimpleHealth)
             {
                 try { receiver.AddBuff(GameplayDataSettings.Buffs.Pain, player); } catch { /* 无 Pain buff 的目标 */ }
@@ -936,6 +991,10 @@ namespace BossRush
         private void AddKnockback(CharacterMainControl victim, Vector3 velocity)
         {
             if (victim == null) return;
+            // 巢穴主一律不吃击退和回旋的卷近（owner 2026-12-25 定，CR-2026-12-25-KB01）：它自己的移动每帧都写官方那一份强制速度，
+            // 推不推得动原先看引擎每帧的先后。认不出来时同样放弃，不把它当普通敌人推。
+            try { if (BestiaryWeaponTraits.IsLairLord(victim)) return; }
+            catch { return; }
             // Boss（血量很厚的目标）只吃三成击退，避免把 Boss 推着走
             try
             {
@@ -943,6 +1002,8 @@ namespace BossRush
             }
             catch { return; } // 无法判断目标重量时放弃击退，避免把 Boss 当普通敌人推走。
             velocity.y = 0f;
+            // 联机客机：击退交给房主推（独立联机版）
+            if (CoopEnemyShove.Relay(victim, velocity, AstralStaffConfig.KnockbackSeconds, true)) return;
             if (knocks.Count >= 24) return;
             Knock k;
             k.Target = victim;
@@ -971,6 +1032,15 @@ namespace BossRush
         // 输入
         // ====================================================================
 
+        /// <summary>换掉右键动作，三个状态委托跟着重绑（取不到动作时全是 null）：委托拿着动作对象，不能还指着旧的。</summary>
+        private void SetAdsAction(object action)
+        {
+            adsAction = action;
+            readButton = BossRush.Common.Utils.ReflectionCache.BindBool(action, "IsPressed");
+            wasPressed = BossRush.Common.Utils.ReflectionCache.BindBool(action, "WasPressedThisFrame");
+            wasReleased = BossRush.Common.Utils.ReflectionCache.BindBool(action, "WasReleasedThisFrame");
+        }
+
         private void ResolveAds()
         {
             if (adsResolved || Time.unscaledTime < nextAdsResolveTime) return;
@@ -985,13 +1055,8 @@ namespace BossRush
                 object actions = actionsField != null ? actionsField.GetValue(control) : null;
                 if (actions == null) return;
                 FieldInfo adsField = actions.GetType().GetField("ADS", BindingFlags.Public | BindingFlags.Instance);
-                adsAction = adsField != null ? adsField.GetValue(actions) : null;
-                if (adsAction == null) return;
-                Type actionType = adsAction.GetType();
-                readButtonMethod = actionType.GetMethod("ReadValueAsButton", BindingFlags.Public | BindingFlags.Instance);
-                wasPressedMethod = actionType.GetMethod("WasPressedThisFrame", BindingFlags.Public | BindingFlags.Instance);
-                wasReleasedMethod = actionType.GetMethod("WasReleasedThisFrame", BindingFlags.Public | BindingFlags.Instance);
-                adsResolved = readButtonMethod != null;
+                SetAdsAction(adsField != null ? adsField.GetValue(actions) : null);
+                adsResolved = readButton != null;
             }
             catch (Exception e)
             {
@@ -1009,9 +1074,9 @@ namespace BossRush
             {
                 try
                 {
-                    held = (bool)readButtonMethod.Invoke(adsAction, NoArgs);
-                    pressed = wasPressedMethod != null ? (bool)wasPressedMethod.Invoke(adsAction, NoArgs) : (held && !lastAdsHeld);
-                    released = wasReleasedMethod != null ? (bool)wasReleasedMethod.Invoke(adsAction, NoArgs) : (!held && lastAdsHeld);
+                    held = readButton();
+                    pressed = wasPressed != null ? wasPressed() : (held && !lastAdsHeld);
+                    released = wasReleased != null ? wasReleased() : (!held && lastAdsHeld);
                 }
                 catch
                 {
@@ -1061,84 +1126,6 @@ namespace BossRush
             // 会让右键蓄势与松手整段失效、重击中途被打断（2026-10-08 实测「攒不到豆」的嫌疑根因之一）。
             try { if (Duckov.UI.View.ActiveView != null) return false; } catch { return false; }
             return true;
-        }
-    }
-
-    /// <summary>官方音效（反射调用 AudioManager.Post：返回值是 FMOD 类型，编译清单没有 FMOD 引用）。</summary>
-    internal static class AstralStaffSound
-    {
-        internal const string Swing = "SFX/Combat/Melee/attack_default";
-
-        // 星阙专属程序化音效（tools/gen_astral_staff_sfx.py 生成，部署在 Assets/Sounds/NewWeapons）。
-        // 官方近战没有挂 hitFx 时命中只有 HitMarker 的「嗒」，没有打在身上的那一下；这里补上。
-        internal const string HitFile = "astral_hit.wav";
-        internal const string HitFinisherFile = "astral_hit_finisher.wav";
-        internal const string HeavyHitFile = "astral_heavy_hit.wav";
-        internal const string SlamFile = "astral_slam.wav";
-        internal const string KillFile = "astral_kill.wav";
-        internal const string SwingFile = "astral_swing.wav";
-        internal const string BeanFile = "astral_bean_1.wav";
-        internal const string Bean2File = "astral_bean_2.wav";
-        internal const string BeanFullFile = "astral_bean_full.wav";
-        internal const string ReleaseFile = "astral_release.wav";
-        internal const string ReleaseMaxFile = "astral_release_max.wav";
-        internal const string FizzleFile = "astral_fizzle.wav";
-
-        private static float lastCustomTime = -1f;
-        private static string lastCustomFile;
-
-        internal static void PostSwing(CharacterMainControl at, int tier, bool second = false)
-        {
-            float pitch = tier == 1 ? 1.02f : tier == 2 ? (second ? 0.81f : 0.91f) : 0.66f;
-            Post(Swing, at, pitch, tier == 3 ? 0.95f : second ? 0.82f : 0.72f);
-        }
-
-        /// <summary>
-        /// 播放一条星阙专属音效。同一条音效同一帧（20 ms 内）只放一次：群怪多杀、多段同帧命中不叠成爆音。
-        /// 文件缺失时 NewWeaponFx.PlaySound 静默返回。
-        /// </summary>
-        internal static void PostCustom(string fileName)
-        {
-            float now = Time.unscaledTime;
-            if (fileName == lastCustomFile && now - lastCustomTime < 0.02f) return;
-            lastCustomFile = fileName;
-            lastCustomTime = now;
-            NewWeaponFx.PlaySound(fileName);
-        }
-
-        internal static void PostFizzle(CharacterMainControl at)
-        {
-            PostCustom(FizzleFile);
-        }
-
-        internal static void PostFocus(CharacterMainControl at, int beans)
-        {
-            // 不再叠官方 UI 悬停 / 确认音：界面音和棍势「叮」混在一起会显得廉价。
-            PostCustom(beans >= AstralStaffConfig.MaxBeans ? BeanFullFile : beans >= 2 ? Bean2File : BeanFile);
-        }
-
-        private static void Post(string eventName, CharacterMainControl at, float pitch, float volume)
-        {
-            try
-            {
-                if (BossRushOfficialAudio.HasPost && at != null)
-                {
-                    object handle = BossRushOfficialAudio.Post(eventName, at.gameObject);
-                    if (handle == null) return;
-                    // 已对照本机 FMODUnity：EventInstance.setPitch/Volume(float)。
-                    // 只调整这次官方事件，音量仍经过游戏的 Master / SFX bus；调音高抛出时不再调音量（同从前）。
-                    Exception error;
-                    if (!BossRushOfficialAudio.TrySetEventPitch(handle, pitch, out error) && error != null) return;
-                    BossRushOfficialAudio.TrySetEventVolume(handle, volume, out error);
-                }
-            }
-            catch { /* 音效不是关键路径 */ }
-        }
-
-        internal static void ResetStaticCaches()
-        {
-            lastCustomTime = -1f;
-            lastCustomFile = null;
         }
     }
 }

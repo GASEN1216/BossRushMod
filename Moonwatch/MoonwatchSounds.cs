@@ -10,8 +10,7 @@ namespace BossRush
     {
         private readonly Dictionary<string, GameObject> sources = new Dictionary<string, GameObject>();
         private readonly Transform root;
-        private readonly string directory = Path.Combine(ModBehaviour.GetModPath(), "Assets", "Sounds", "Moonwatch");
-        private readonly HashSet<string> missing = new HashSet<string>();
+                private readonly HashSet<string> missing = new HashSet<string>();
 
         internal MoonwatchSounds(Transform world) { root = world; }
 
@@ -20,7 +19,7 @@ namespace BossRush
             if (!at || !root || missing.Contains(name)) return;
             try
             {
-                string path = Path.Combine(directory, (name == "drill" ? "bgm_mw_" : "sfx_mw_") + name + ".wav");
+                string path = BossRushPacks.AssetPath("Assets", "Sounds", "Moonwatch", (name == "drill" ? "bgm_mw_" : "sfx_mw_") + name + ".wav");
                 if (!File.Exists(path)) throw new FileNotFoundException(path);
                 GameObject source;
                 if (!sources.TryGetValue(name, out source) || !source)

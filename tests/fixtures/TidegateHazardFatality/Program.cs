@@ -70,6 +70,7 @@ namespace BossRush
         public void Dispose(){}
     }
     internal static class View {public static object ActiveView;}
+    internal static class BossRushUI {public static bool Paused; internal static bool IsGamePaused(){return Paused;}}
     internal sealed class Hud { public void Tick(float t,bool hide){} }
     internal sealed class ModRaidCoopTravel { public bool CanContinue; }
     internal partial class SessionGate
@@ -152,6 +153,13 @@ internal static class Program
         {
             var p=c.Player.Health;
             c.Session.Step(); Must(!p.IsDead && p.CurrentHealth==50 && c.Notices.Count==0,"near miss hurt player");
+            // Co-op: an open view must not freeze the shared hazard clock; only the pause menu may.
+            int shared=TidegateSluiceDanger.Ticks;
+            c.Session.coopTravel=new ModRaidCoopTravel{CanContinue=true};
+            View.ActiveView=new object();c.Session.Step();
+            Must(TidegateSluiceDanger.Ticks==shared+1,"co-op hazard froze behind an open view");
+            BossRushUI.Paused=true;c.Session.Step();BossRushUI.Paused=false;View.ActiveView=null;c.Session.coopTravel=null;
+            Must(TidegateSluiceDanger.Ticks==shared+1 && !p.IsDead,"co-op pause menu did not freeze the hazard");
             TidegateSluiceDanger.Hit=true;
             int n=TidegateSluiceDanger.Ticks;
             F3GameplayValidationRunner.IsRunning=true;c.Session.Step(); F3GameplayValidationRunner.IsRunning=false;

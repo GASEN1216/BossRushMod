@@ -17,7 +17,9 @@ options = parser.parse_args()
 OUT = Path(options.output).resolve() if options.output else ROOT / "Build/runtime-regressions/CoopInstalledApi"
 OUT.mkdir(parents=True, exist_ok=True)
 project = OUT / "Regression.csproj"
-project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><Compile Include="' + escape(str(HERE / "Program.cs"), {'"': '&quot;'}) + '" /></ItemGroup></Project>', encoding="utf-8")
+probe_sources = (HERE / "Program.cs", ROOT / "Common/Coop/BossRushCoopFileHash.cs")
+probe_items = ''.join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in probe_sources)
+project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>' + probe_items + '</ItemGroup></Project>', encoding="utf-8")
 workshop = Path(os.environ.get("BOSSRUSH_COOP_WORKSHOP_PATH", "D:/software/steam/steamapps/workshop/content/3167020/3591341282"))
 game = Path(os.environ.get("GAME_PATH", "D:/software/steam/steamapps/common/Escape from Duckov")) / "Duckov_Data/Managed"
 dependency = Path(os.environ.get("BOSSRUSH_COOP_DEPENDENCY_PATH", str(workshop.parent / "3591339491")))

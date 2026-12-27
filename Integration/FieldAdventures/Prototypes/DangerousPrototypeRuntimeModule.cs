@@ -16,6 +16,7 @@ namespace BossRush
     /// 2026-10-24：只有接下过叮当的委托（DangerousPrototypeCommission）才会出现；每趟出击按概率决定试验台来不来、
     /// 什么时候来、放哪一件（每台只放一种），试验台随机落在玩家附近较远处并标在地图上。
     /// </summary>
+    [BossRushPack(BossRushPackIds.FieldAdventures)]
     internal sealed partial class DangerousPrototypeRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;
@@ -85,7 +86,7 @@ namespace BossRush
             CharacterMainControl player;
             Scene scene;
             // 场景未启用时只有一次轻量判定；装备专属资源仅借出且实际持枪才建立。
-            if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene))
+            if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out player, out scene))
             {
                 // 官方同一趟出击的子场景装卸会暂时关闭门；保留本趟额度与借用。
                 if (MultiSceneCore.Instance != null && MultiSceneCore.Instance.IsLoading) return;
@@ -112,9 +113,9 @@ namespace BossRush
                 // 换同一趟内的区域时，试验台重新随机落在新区域，验收/领奖状态不动。
                 ClearEntries(); entrySceneHandle = scene.handle; entryAttempts = 0; entryTimer = 6f;
             }
-            if (benchPlanned && entryAttempts < 15 && (entryTimer -= deltaTime) <= 0f)
+            if (benchPlanned && (entryTimer -= deltaTime) <= 0f)
             {
-                entryTimer = 4f; entryAttempts++;
+                entryTimer = 4f;
                 TryCreateEntries(player, scene);
             }
             if (!rules.Active)
@@ -217,32 +218,51 @@ namespace BossRush
                 "Dingdang's prototype bench has turned up nearby (marked on the map). This time it holds the " + DangerousPrototypeCatalog.Name(offeredKind) + ".");
         }
 
+        private void TryAttachGoblin(GoblinInteractable goblin)
+        {
+            // 重复装配会让交互体先停用再激活，打断玩家当前选择。
+            Transform parent = goblin.transform;
+            foreach (var entry in entries)
+                if (entry != null && entry.GroupMember && entry.transform.parent == parent) return;
+
+            var list = NPCInteractionGroupHelper.GetOrCreateGroupList(goblin, "[DangerousPrototype]");
+            var option = NPCInteractionGroupHelper.AddSubInteractable<DangerousPrototypeInteractable>(
+                parent, "DangerousPrototypeOption", list, x => { x.Runtime = this; x.GroupMember = true; });
+            if (option != null) entries.Add(option);
+        }
+
         private void TryCreateEntries(CharacterMainControl player, Scene scene)
         {
             try
             {
-                GoblinInteractable[] goblins = UnityEngine.Object.FindObjectsOfType<GoblinInteractable>();
-                for (int i = 0; i < goblins.Length; i++)
+                var goblins = DangerousPrototypeCommission.RegisteredGoblins;
+                if (goblins != null)
                 {
-                    GoblinInteractable goblin = goblins[i];
-                    if (goblin == null || !goblin.gameObject.activeInHierarchy || goblin.gameObject.scene.handle != scene.handle) continue;
-                    var list = NPCInteractionGroupHelper.GetOrCreateGroupList(goblin, "[DangerousPrototype]");
-                    var option = NPCInteractionGroupHelper.AddSubInteractable<DangerousPrototypeInteractable>(
-                        goblin.transform, "DangerousPrototypeOption", list, x => { x.Runtime = this; x.GroupMember = true; });
-                    if (option != null && !entries.Contains(option)) entries.Add(option);
+                    for (int i = 0; i < goblins.Count; i++)
+                    {
+                        GoblinInteractable goblin = goblins[i];
+                        if (goblin != null && goblin.gameObject.activeInHierarchy && goblin.gameObject.scene.handle == scene.handle)
+                            TryAttachGoblin(goblin);
+                    }
                 }
-                // 试验台随机落在玩家附近较远处并标在地图上；同趟内一直留着，方便回来交还。
-                if (station != null) return;
-                Vector3 position;
-                // 远档整轮落空就退到近档，避免 15 次尝试全落空、掷中的试验台整趟不出现。
-                float[] bands = BenchBands;
-#if BOSSRUSH_DEV
-                if (devNearBench) bands = DevBenchBands;
-#endif
-                if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, bands, out position)) return;
-                CreateStationAt(position, scene);
+                // 限制的是试验台找落点的次数，迟到的叮当随时可以补挂。
+                if (station != null || entryAttempts >= 15) return;
+                entryAttempts++;
+                TryCreateStation(player, scene);
             }
             catch (Exception e) { ModBehaviour.DevLog("[DangerousPrototype] 入口创建失败: " + e.Message); }
+        }
+
+        private void TryCreateStation(CharacterMainControl player, Scene scene)
+        {
+            Vector3 position;
+            // 远档整轮落空就退到近档，避免 15 次尝试全落空、掷中的试验台整趟不出现。
+            float[] bands = BenchBands;
+#if BOSSRUSH_DEV
+            if (devNearBench) bands = DevBenchBands;
+#endif
+            if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, bands, out position)) return;
+            CreateStationAt(position, scene);
         }
 
         internal async void Open(DangerousPrototypeInteractable entry)
@@ -290,8 +310,8 @@ namespace BossRush
                 }
                 string name = DangerousPrototypeCatalog.Name(kind);
                 await DialogueManager.ShowDialogueSequenceBilingual(actor, new[] { new[] {
-                    "这次只带了一件：「" + name + "」。" + DangerousPrototypeCatalog.Brief(kind) + "达标后回来领一瓶冷淬液。原枪照常消耗弹药。",
-                    "Only one rig this time: the " + name + ". " + DangerousPrototypeCatalog.Brief(kind) + " Pass and return for one Cold Quench Fluid. Your gun still consumes ammo." } },
+                    "便签上歪歪扭扭写着「" + name + "」：" + DangerousPrototypeCatalog.Note(kind) + " 150 秒内达标回来领冷淬液，子弹照费。",
+                    "A crooked sticky note reads \"" + name + "\": " + DangerousPrototypeCatalog.Note(kind) + " Hit the mark within 150s for a Cold Quench Fluid. Ammo still counts." } },
                     "BossRush_Prototype_Brief", cancellation.Token);
                 int accept = await DialogueManager.ShowMultipleChoiceBilingual(actor, new[] {
                     new[] { "装上，开工！", "Install it. Let's go!" }, new[] { "再想想", "Maybe later" } },
@@ -570,6 +590,7 @@ namespace BossRush
             if (Physics.Raycast(aim + Vector3.up * 4f, Vector3.down, out ground, 10f, GameplayDataSettings.Layers.groundLayerMask, QueryTriggerInteraction.Ignore))
                 aim = ground.point;
             finales.Add(new FinaleShell { From = from, To = aim, Shooter = borrower, Shell = DangerousPrototypeVisuals.CreateFireworkShell(from) });
+            ShareFinale(from, aim);
         }
 
         private void TickFinales(float deltaTime)

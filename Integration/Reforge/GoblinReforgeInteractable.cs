@@ -219,6 +219,10 @@ namespace BossRush
                     });
             }
 
+            // 拆分版：送礼、重铸、词缀锻造、婚后选项与委托是基地伙伴包的内容；伙伴包没生效时哥布林只会被
+            // 末日丧尸借去当补给商人，只留货架
+            if (!BossRushPacks.IsOn(BossRushPackIds.Companions)) return;
+
             if (giftInteractable == null)
             {
                 giftInteractable = NPCInteractionGroupHelper.AddSubInteractable<NPCGiftInteractable>(
@@ -276,6 +280,10 @@ namespace BossRush
 
             // 叮当的委托「龙火锻炉」：委托模块在基地给这一组挂官方任务入口（幂等）。
             NpcQuestRuntimeModule.RegisterGiverHost(NpcQuestCatalog.Dingdang, this, groupList);
+            // 叮当的委托「危险试用品」：报到后由委托模块在能接时挂选项（幂等）。
+            DangerousPrototypeCommission.RegisterHost(this);
+            // 带着龙脊走近时，叮当能把它打成折月（幂等）。
+            ZheyueForge.RegisterHost(this);
         }
 
         /// <summary>

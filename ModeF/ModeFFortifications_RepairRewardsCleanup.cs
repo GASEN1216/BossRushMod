@@ -76,22 +76,15 @@ namespace BossRush
 
         private bool IsValidModeFRepairTarget(ModeFFortificationMarker marker, CharacterMainControl player, float maxDistance)
         {
-            if (marker == null || player == null || marker.IsDestroyed || marker.BoundHealth == null || marker.BoundHealth.IsDead)
-            {
-                return false;
-            }
+            return player != null && IsDamagedModeFFortification(marker, player) &&
+                   (marker.transform.position - player.transform.position).sqrMagnitude <= maxDistance * maxDistance;
+        }
 
-            if (!IsCoopFortificationOwner(marker, player))
-            {
-                return false;
-            }
-
-            if (marker.BoundHealth.CurrentHealth >= marker.MaxHealth - 0.01f)
-            {
-                return false;
-            }
-
-            return (marker.transform.position - player.transform.position).sqrMagnitude <= maxDistance * maxDistance;
+        private static bool IsDamagedModeFFortification(ModeFFortificationMarker marker, CharacterMainControl player)
+        {
+            if (marker == null || marker.IsDestroyed || !IsCoopFortificationOwner(marker, player)) return false;
+            Health health = marker.BoundHealth;
+            return health != null && !health.IsDead && !(health.CurrentHealth >= marker.MaxHealth - 0.01f);
         }
 
         private ModeFFortificationMarker FindNearestOwnedModeFFortification(CharacterMainControl player, float maxDistance, bool requireDamaged = false)
@@ -104,7 +97,6 @@ namespace BossRush
                 }
 
                 Vector3 playerPos = player.transform.position;
-                int playerId = player.GetInstanceID();
                 ModeFFortificationMarker nearest = null;
                 float nearestDistSqr = float.MaxValue;
                 float maxDistanceSqr = maxDistance * maxDistance;
@@ -241,7 +233,8 @@ namespace BossRush
                 return;
             }
 
-            EnsureModeFFortificationHighlight(marker);
+            if (marker.HighlightRoot == null) EnsureModeFFortificationHighlight(marker);
+            modeFOldestFadedHighlight = 0f;
             if (enabled)
             {
                 marker.HighlightUntilTime = Mathf.Max(marker.HighlightUntilTime, Time.unscaledTime + FORT_HIGHLIGHT_DURATION);
@@ -266,8 +259,14 @@ namespace BossRush
                 return;
             }
 
-            bool hasActiveHighlight = false;
             float now = Time.unscaledTime;
+            if (modeFOldestFadedHighlight > 0f && now >= modeFOldestFadedHighlight &&
+                now - modeFOldestFadedHighlight <= FORT_HIGHLIGHT_OUTLINE_DESTROY_DELAY)
+                return;
+
+            bool hasActiveHighlight = false;
+            bool needsAnimation = false;
+            float oldest = float.MaxValue;
             modeFActiveFortificationSnapshot.Clear();
             foreach (var kvp in modeFState.ActiveFortifications)
             {
@@ -283,7 +282,9 @@ namespace BossRush
                 }
 
                 bool shouldShow = !marker.IsDestroyed && now < marker.HighlightUntilTime;
-                if (marker.HighlightRoot.activeSelf != shouldShow)
+                bool active = marker.HighlightRoot.activeSelf;
+                if (active || shouldShow) needsAnimation = true;
+                if (active != shouldShow)
                 {
                     // 0.15 s 淡入淡出（VA-19）；淡出期间根物体仍亮着，这里每帧再告诉它一次「要藏」是 O(1)
                     ModeFFortificationHologramFx.ShowHighlight(marker.HighlightRoot, shouldShow);
@@ -306,15 +307,15 @@ namespace BossRush
                     }
                     else
                     {
-                        // 延迟销毁窗口期内，仍需保持 Update 循环活跃；否则入口的
-                        // `if (!modeFHasActiveFortificationHighlight) return;` 会使本函数提前退出，
-                        // 导致 outline 永远无法到达销毁分支（低端机优化失效）。
+                        // 与原版一样，仅在严格超过延迟后销毁。显示或淡出中的轮廓仍逐帧处理。
+                        oldest = Mathf.Min(oldest, marker.HighlightUntilTime);
                         hasActiveHighlight = true;
                     }
                 }
             }
             modeFActiveFortificationSnapshot.Clear();
 
+            modeFOldestFadedHighlight = hasActiveHighlight && !needsAnimation ? oldest : 0f;
             modeFHasActiveFortificationHighlight = hasActiveHighlight;
         }
 
@@ -543,6 +544,7 @@ namespace BossRush
 
                 modeFState.ActiveFortifications.Clear();
                 modeFHasActiveFortificationHighlight = false;
+                modeFOldestFadedHighlight = 0f;
                 ModBehaviour.DevLog("[ModeF] All fortifications have been cleaned up.");
             }
             catch { }
@@ -672,40 +674,11 @@ namespace BossRush
                 while (remaining > 0)
                 {
                     Item item = null;
-                    bool stored = false;
                     try
                     {
                         item = ItemAssetsCollection.InstantiateSync(typeId);
-                        if (item == null) break;
-                        try { PlayerStorage.Push(item, true); stored = true; }
-                        catch (Exception pushEx)
-                        {
-                            ModBehaviour.DevLog("[ModeF] [WARNING] 工事奖励写入寄存失败，尝试缓冲: " + pushEx.Message);
-                        }
-                        if (!stored)
-                        {
-                            // PlayerStorage 已满，回退到 PlayerStorageBuffer
-                            try
-                            {
-                                ItemStatsSystem.Data.ItemTreeData bufferedData = ItemStatsSystem.Data.ItemTreeData.FromItem(item);
-                                PlayerStorageBuffer.Buffer.Add(bufferedData);
-                                item.DestroyTree();
-                                delivered++;
-                                remaining--;
-                                anyBuffered = true;
-                                ModBehaviour.DevLog("[ModeF] [WARNING] PlayerStorage.Push 失败，工事奖励已回退写入寄存缓冲");
-                            }
-                            catch (Exception bufferEx)
-                            {
-                                ModBehaviour.DevLog("[ModeF] [ERROR] 工事奖励写入寄存缓冲失败: " + bufferEx.Message);
-                                if (item != null)
-                                {
-                                    SafeRuntime.Run("ModeF fortification reward destroy after buffer failure", item.DestroyTree);
-                                }
-                                break;
-                            }
-                            continue;
-                        }
+                        if (item == null || !TryStoreModeFExtractionReward(item)) break;
+                        anyBuffered = true;
                         delivered++;
                         remaining--;
                     }

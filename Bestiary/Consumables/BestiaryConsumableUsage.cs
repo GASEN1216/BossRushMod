@@ -74,6 +74,12 @@ namespace BossRush
         }
 
         internal abstract bool TryApply(Item item, CharacterMainControl user);
+
+        /// <summary>联机客机用不了时写在说明里的那一句（消耗品与号角共用）。</summary>
+        internal static string HostOnlyNote()
+        {
+            return L10n.T("联机时只有房主能用。", "In co-op, only the host can use this.");
+        }
     }
 
     public sealed class BestiaryConsumableUsage : BestiaryCheckedUsage
@@ -140,6 +146,7 @@ namespace BossRush
                 case BestiaryUseVerdict.LedgerUnavailable: why = L10n.T("眼下腾不出手，稍后再试。", "Can't use this right now. Try again in a moment."); break;
                 case BestiaryUseVerdict.TokenPending: why = L10n.T("已有一枚信物在等下一趟。", "A token is already waiting for your next raid."); break;
                 case BestiaryUseVerdict.TrapsFull: why = L10n.T("已经放了 3 个。", "Three are already set."); break;
+                case BestiaryUseVerdict.HostOnly: why = HostOnlyNote(); break;
             }
             return why == null ? how : how + "\n" + why;
         }

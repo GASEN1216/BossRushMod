@@ -41,7 +41,10 @@ namespace BossRush
             finally { scopedRoot = previous; }
         }
 
-        /// <summary>seconds 秒（未缩放时间，暂停时停）后在同一个 owner 根下补一层表现。</summary>
+        /// <summary>
+        /// seconds 秒（未缩放时间，暂停时停）后在同一个 owner 根下补一层表现。联机时这一层只在本机放：
+        /// 调用它的入口必须整个在表现投影白名单里（PlaySweepArt、PlayStarfallImpact），对端回放那次会自己补这一层。
+        /// </summary>
         internal static void After(float seconds, Action action)
         {
             GameObject go = CreateTransient("AstralStaff_Layer");
@@ -349,10 +352,16 @@ namespace BossRush
             if (BossRushUI.IsGamePaused()) return;
             _remaining -= Time.unscaledDeltaTime;
             if (_remaining > 0f) return;
+            Destroy(gameObject);
+            if (BossRushCoop.IsConnected) BossRushCoopFxRuntimeModule.Quietly(Play);
+            else Play();
+        }
+
+        private void Play()
+        {
             Action action = _action;
             _action = null;
             Transform root = transform.parent;
-            Destroy(gameObject);
             if (action != null && root != null) AstralStaffFx.WithRoot(root, action);
         }
     }

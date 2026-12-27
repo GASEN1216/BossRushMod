@@ -178,6 +178,7 @@ namespace BossRush
 
     // 原生联机以 AI 控制器 active/enabled 决定是否保留复制体。花冠保留同步身份，
     // 四棵树已停，只有它自己的官方 AI Update 继续由此门控。
+    [BossRushAlwaysOn("原创首领也在竞技场外生成，联机碰撞、特效与 AI 必须跟随实体")]
     [HarmonyPatch(typeof(AICharacterController), "Update")]
     internal static class EclipseBloomCoopAiUpdatePatch
     {

@@ -44,19 +44,28 @@ namespace HButtonBoundary
         internal readonly List<ModeHActionData> Actions = new List<ModeHActionData>();
         internal readonly List<string> OptionRows = new List<string>(), Lines = new List<string>();
     }
-    internal sealed class ModeHCashBetRecord { internal string Text; }
+    internal sealed class ModeHRunState { internal string RunId = "season-A"; }
+    internal sealed class ModeHCashBetRecord { internal int kind; internal long amount; internal string items; }
+    internal sealed partial class ModeHItemBetEntry
+    {
+        internal int TypeId, Count, Quality;
+        internal long Value;
+        internal string Name, Identity;
+    }
     internal static class ModeHCashBetService
     {
-        internal static bool IsAvailable = true, IsCustomStandingBet; internal static long StandingAmount;
-        // 金额档与入场费的数值规则不在本 UI 边界内；只把可变金额交给真实后缀与按钮解析。
-        internal static long StandingAmountFor(int odds, int quotedWinPermille) { return StandingAmount; }
-        internal static long EntryFee(long value, bool items) { return items ? Math.Max(500L, value / 20) : 0L; }
+        internal const int KindItems = 1, KindChips = 2;
+        internal static bool IsAvailable = true, IsCustomStandingBet;
+        internal static long StandingChips;
+        // 报价规则由 ModeH 专用夹具执行。这里只提供本赛季当前报价。
+        internal static long StandingChipsFor(string runId, int odds, int quotedWinPermille)
+        { return runId == "season-A" ? StandingChips : 0; }
     }
-    internal static class ModeHItemBetStake { internal static bool HasSelection; internal static int SelectedCount; internal static long SelectedValue; }
     internal sealed class View { internal string[] Exited, Funded; }
     internal sealed partial class ModeHRuntimeModule
     {
         internal static bool GroupModeEnabled = true;
+        internal ModeHRunState _runState = new ModeHRunState();
         internal bool CoopLocalReady;
         internal readonly HashSet<string> _coopExited = new HashSet<string>();
         internal readonly HashSet<string> Funded = new HashSet<string>();
@@ -69,12 +78,9 @@ namespace HButtonBoundary
         private ModeHCashBetRecord CarriedBetForCurrentMatch() { return Carried; }
         private int ResolveStandingCashOdds() { return 2; }
         private int ResolveStandingWinPermille() { return 0; }
-        private static string DescribeRecordStake(ModeHCashBetRecord value) { return value.Text; }
-        private static string FormatMoney(long value) { return value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); }
         private bool IsCoopFunded(string id) { return Funded.Contains(id); }
         private static bool Contains(string[] values, string id) { return values != null && Array.IndexOf(values, id) >= 0; }
         internal void Decorate(ModeHPageContent page) { DecorateCoopBetPage(page); }
-        internal string Suffix() { return DescribeStandingBetSuffix(); }
     }
     internal sealed class HButtonHost { internal ModeHRuntimeModule ModeHRuntime = new ModeHRuntimeModule(); }
     internal sealed partial class ProductionHButtonCase
@@ -137,24 +143,27 @@ namespace HButtonBoundary
                 check(guestPage.Actions.Count == 1, "H guest never receives host force-start action");
                 BossRushCoop.IsHost = true;
 
-                BossRushCoop.IsConnected = false; ModeHCashBetService.StandingAmount = 2000;
-                ModeHCashBetService.IsCustomStandingBet = false; ModeHItemBetStake.HasSelection = false;
+                BossRushCoop.IsConnected = false;
                 foreach (string label in new[] { "ModeH_Button_StartMatch", "ModeH_Button_LockIn" })
                 {
-                    page.Actions[0].Label = label + runtime.Suffix(); Render(page);
-                    check(test.Click(label), "H solo actual cash suffix still reaches exact production button");
+                    ModeHCashBetService.StandingChips = 2000;
+                    page.Actions[0].Label = label + L10n.T(" · 押筹码 2,000", " · Bet 2,000 chips"); Render(page);
+                    check(test.Click(label), "H solo seasonal chip amount reaches the correct button");
+                    ModeHCashBetService.StandingChips = 3000;
+                    check(!test.Click(label), "H updated chip quote rejects the stale amount");
                     ModeHCashBetService.IsCustomStandingBet = true;
-                    page.Actions[0].Label = label + runtime.Suffix(); Render(page);
-                    check(test.Click(label), "H solo custom amount suffix still reaches exact production button");
+                    page.Actions[0].Label = label + L10n.T(" · 自选筹码", " · Custom stake"); Render(page);
+                    check(test.Click(label), "H custom chip slider uses a label independent of the previous amount");
                     ModeHCashBetService.IsCustomStandingBet = false;
                 }
-                ModeHItemBetStake.HasSelection = true; ModeHItemBetStake.SelectedCount = 3; ModeHItemBetStake.SelectedValue = 48000;
-                page.Actions[0].Label = "ModeH_Button_StartMatch" + runtime.Suffix(); Render(page);
-                check(test.Click("ModeH_Button_StartMatch"), "H real selected item suffix is accepted");
-                runtime.Carried = new ModeHCashBetRecord { Text = "original stake" };
-                page.Actions[0].Label = "ModeH_Button_StartMatch" + runtime.Suffix(); Render(page);
-                check(test.Click("ModeH_Button_StartMatch"), "H carried original stake suffix is accepted without changing bet");
-                ModeHItemBetStake.HasSelection = false; ModeHCashBetService.StandingAmount = 0;
+                runtime.Carried = new ModeHCashBetRecord { kind = ModeHCashBetService.KindChips, amount = 4500 };
+                page.Actions[0].Label = "ModeH_Button_StartMatch" + L10n.T(" · 已押 筹码 4,500", " · Bet placed: 4,500 chips"); Render(page);
+                check(test.Click("ModeH_Button_StartMatch"), "H carried chips take precedence over current standing amount");
+                runtime.Carried = new ModeHCashBetRecord { kind = ModeHCashBetService.KindItems, amount = 48000, items = "42|1|48000|3|old item" };
+                page.Actions[0].Label = "ModeH_Button_StartMatch" + L10n.T(" · 已押 1 件物品（估值 48,000）", " · Bet placed: 1 item(s) (worth 48,000)"); Render(page);
+                check(test.Click("ModeH_Button_StartMatch"), "H resumed legacy item stake still resolves its button");
+                runtime._runState = null;
+                check(!test.Click("ModeH_Button_StartMatch"), "H ended season rejects stale carried bet label");
             }
             BossRushCoop.IsConnected = false; HButtonGameObject.Current = null;
         }

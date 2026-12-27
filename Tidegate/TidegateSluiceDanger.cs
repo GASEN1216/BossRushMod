@@ -13,12 +13,20 @@ namespace BossRush
         private readonly TidegateTide tide;
         private readonly Action<string, bool> announce;
         private readonly TidegateIntakeHold hold = new TidegateIntakeHold();
-        private readonly LineRenderer[] ripples = new LineRenderer[3];
-        private float bed, previousLake, visualTime, markY;
+        private static readonly int IntakeId = Shader.PropertyToID("_TidegateIntake");
+        private float bed, previousLake, pull, markY, sway;
         private int lastStyle;
         private Vector3 center;
         private GameObject marks;
         private LineRenderer boundary;
+        // 平时围着吸口的是一圈拦污浮筒（作者工程 TidegateMovingParts.Intake，半径与 Radius 同一个数），贴水的圈只在泄水时亮。
+        private Transform floats;
+        // 圈外再兜一道拦污浮筒（同一份作者代码的 Boom）：闸房从镜头这边挡着圈心，水里的人先看见的是这一道。只作提示，没有碰撞，吸流范围不变。
+        private Transform boomRig;
+        private Transform[] boom = new Transform[0];
+        private Vector3[] boomRest;   // 归位点，y 是那一处的泥面
+        private float[] boomYaw;
+        private const float BoomSight = 45f;
         private bool flowing, approached, heardFlow, inMarkedCore;
 
         internal TidegateSluiceDanger(TidegateWorld world, TidegateTide tide, Action<string, bool> announce)
@@ -30,7 +38,7 @@ namespace BossRush
             {
                 Transform marker = world.Pois.Find(p => p != null && p.name == "POI_大闸");
                 if (marker == null) throw new InvalidOperationException("找不到大闸地标");
-                // 作者闸板在 Unity z=-17，坝顶从 -16 起。整圈留在泻湖，向 -z 的箭纹指进闸孔。
+                // 作者闸板在 Unity z=-17，坝顶从 -16 起。整圈留在泻湖；吸水时水面拧成漩涡（水面着色器读 _TidegateIntake）。
                 center = marker.position + Vector3.forward * 0.2f;
                 if (!world.InLagoon(center) || !world.TryGroundAt(center, out bed))
                     throw new InvalidOperationException("吸口未落在本图泻湖水床");
@@ -41,22 +49,10 @@ namespace BossRush
                 marks.transform.position = new Vector3(center.x, markY, center.z);
                 boundary = SkyIslandGroundRing.Create(marks.transform, Vector3.zero);
                 if (boundary == null || !boundary.enabled) throw new InvalidOperationException("警戒圈无法绘制");
-                SkyIslandGroundRing.SetShape(boundary, Radius, 0.15f, Idle);
-                for (int i = 0; i < ripples.Length; i++)
-                {
-                    LineRenderer line = SkyIslandGroundRing.Create(marks.transform, Vector3.zero);
-                    if (line == null || !line.enabled) throw new InvalidOperationException("流向标无法绘制");
-                    line.gameObject.name = "IntakeCurrent";
-                    line.loop = false;
-                    line.positionCount = 3;
-                    line.widthMultiplier = 0.14f;
-                    line.startColor = line.endColor = Current;
-                    line.SetPosition(0, new Vector3(-0.52f, 0.18f, 0f));
-                    line.SetPosition(1, new Vector3(0f, -0.16f, 0f));
-                    line.SetPosition(2, new Vector3(0.52f, 0.18f, 0f));
-                    ripples[i] = line;
-                    line.gameObject.SetActive(false);
-                }
+                floats = world.Root.transform.Find("Visual/VIS_Moving/IntakeFloats");
+                SkyIslandGroundRing.SetShape(boundary, Radius, 0.15f, Quiet);
+                if (floats != null) { Drift(previousLake, 0f); floats.gameObject.SetActive(true); }
+                RigBoom(world);
             }
             catch (Exception e)
             {
@@ -75,7 +71,6 @@ namespace BossRush
             if (active != flowing)
             {
                 flowing = active;
-                foreach (LineRenderer line in ripples) line.gameObject.SetActive(active);
                 if (!flowing) heardFlow = false;
             }
             float dx = playerPosition.x - center.x, dz = playerPosition.z - center.z;
@@ -93,11 +88,13 @@ namespace BossRush
             {
                 if (active)
                 {
-                    announce(L10n.T("大闸正在泄水，前方暗流翻涌处是致命吸水口，沿两侧绕行！", "The sluice is discharging! Swirling water ahead marks a lethal intake--skirt around the sides!"), true);
+                    announce(L10n.T("大闸正在泄水，前方暗流翻涌处是致命吸水口，沿两侧绕行！", "The sluice is discharging! That swirling water ahead is a lethal intake. Go around it!"), true);
                     PlayAlarm();
                     heardFlow = true;
                 }
-                else announce(L10n.T("大闸警戒线：泻湖放水时，这个圈里会形成致命吸流。", "Sluice warning: when the lagoon drains, the current inside this ring is deadly."), false);
+                else announce(floats != null
+                    ? L10n.T("浮筒围着大闸的吸水口。泻湖放水时，圈里的暗流能要命。", "Those floats ring the sluice intake. When the lagoon drains, the current inside is deadly.")
+                    : L10n.T("大闸警戒线：泻湖放水时，这个圈里会形成致命吸流。", "Sluice warning: when the lagoon drains, the current inside this ring is deadly."), false);
                 approached = true;
             }
             // 第一次在工作中的吸口旁至少能看 2.5 秒水纹与横游提示，才开始 4 秒连续暴露。
@@ -115,18 +112,65 @@ namespace BossRush
             {
                 lastStyle = style;
                 SkyIslandGroundRing.SetShape(boundary, Radius, core ? 0.18f + 0.18f * Mathf.Clamp01(hold.Held / TidegateIntakeHold.WarningSeconds) : 0.15f,
-                    core ? Danger : active ? Current : Idle);
+                    core ? Danger : active ? Current : Quiet);
             }
-            if (active)
+            float want = active ? 1f : 0f;
+            if (pull != want || active)
             {
-                visualTime = Mathf.Repeat(visualTime + delta, 1f);
-                for (int i = 0; i < ripples.Length; i++)
-                {
-                    float progress = Mathf.Repeat(visualTime + i / 3f, 1f);
-                    ripples[i].transform.localPosition = new Vector3(0f, 0f, Mathf.Lerp(1.25f, -1.25f, progress));
-                }
+                pull = Mathf.MoveTowards(pull, want, delta / (active ? 1.2f : 2f));
+                Shader.SetGlobalVector(IntakeId, new Vector4(center.x, lake, center.z, pull));
             }
+            Drift(lake, delta);
+            if (range < BoomSight * BoomSight) DriftBoom(lake);
             return fatal;
+        }
+
+        private Color Quiet { get { return floats != null ? Color.clear : Idle; } }
+
+        /// <summary>浮筒跟着泻湖水位升降，平时轻轻晃；开闸后被水拽着，晃得更急更歪。水放干就搁在泥上不动。</summary>
+        private void Drift(float lake, float delta)
+        {
+            if (floats == null) return;
+            sway += delta * (0.9f + 2.6f * pull);
+            float swing = Mathf.Clamp01((lake - bed) / 0.3f) * (1f + 2.2f * pull);
+            floats.SetPositionAndRotation(new Vector3(center.x, Math.Max(lake, bed) + Mathf.Sin(sway * 1.3f) * 0.014f * swing, center.z),
+                Quaternion.Euler(Mathf.Sin(sway * 1.1f) * 0.8f * swing, Mathf.Sin(sway * 0.37f) * 3f * swing, Mathf.Cos(sway * 0.83f) * 0.8f * swing));
+        }
+
+        private void RigBoom(TidegateWorld world)
+        {
+            boomRig = world.Root.transform.Find("Visual/VIS_Moving/IntakeBoom");
+            if (boomRig == null) return;
+            boomRig.SetPositionAndRotation(new Vector3(center.x, 0f, center.z), Quaternion.identity);
+            int count = boomRig.childCount;
+            boomRest = new Vector3[count];
+            boomYaw = new float[count];
+            var rigged = new Transform[count];
+            for (int i = 0; i < count; i++)
+            {
+                Transform one = rigged[i] = boomRig.GetChild(i);
+                Vector3 at = one.position;
+                float mud;
+                boomRest[i] = new Vector3(at.x, world.TryGroundAt(new Vector3(at.x, bed + 1f, at.z), out mud) ? mud : bed, at.z);
+                boomYaw[i] = one.eulerAngles.y;
+            }
+            boom = rigged;
+            DriftBoom(previousLake);
+            boomRig.gameObject.SetActive(true);
+        }
+
+        /// <summary>浮筒线跟着水走：平时一只只轻轻起伏；开闸后中段被往吸口拽，绷着打颤。水放干就各自搁在泥上。</summary>
+        private void DriftBoom(float lake)
+        {
+            for (int i = 0; i < boom.Length; i++)
+            {
+                Vector3 rest = boomRest[i];
+                float afloat = Mathf.Clamp01((lake - rest.y) / 0.3f), taut = Mathf.Sin(Mathf.PI * (i + 0.5f) / boom.Length) * pull * afloat;
+                rest.x += (center.x - rest.x) * taut * 0.10f + Mathf.Sin(sway * 2.1f + i * 0.9f) * taut * 0.05f;
+                rest.z += (center.z - rest.z) * taut * 0.16f;
+                rest.y = Math.Max(lake, rest.y) + Mathf.Sin(sway * 1.25f + i * 0.85f) * 0.022f * afloat * (1f + pull);
+                boom[i].SetPositionAndRotation(rest, Quaternion.Euler(Mathf.Sin(sway + i * 1.3f) * 2f * afloat, boomYaw[i], Mathf.Sin(sway * 0.9f + i * 1.7f) * 5f * afloat * (1f + pull)));
+            }
         }
 
         private void PlayAlarm()
@@ -136,9 +180,16 @@ namespace BossRush
 
         public void Dispose()
         {
+            // 正常离图是场景先卸载，这时 marks 已经没了：水面的漩涡要不带条件清掉，否则下一趟闸关着也转。
+            Shader.SetGlobalVector(IntakeId, Vector4.zero);
             if (marks != null) { marks.SetActive(false); UnityEngine.Object.Destroy(marks); }
+            if (floats != null) floats.gameObject.SetActive(false);
+            if (boomRig != null) boomRig.gameObject.SetActive(false);
             marks = null;
             boundary = null;
+            floats = null;
+            boomRig = null;
+            boom = new Transform[0];
         }
     }
 }

@@ -8,6 +8,7 @@ import sys
 
 
 SOURCE = Path("Utilities/EnemyRecoveryMonitor.cs")
+MODE_EF = Path("Utilities/EnemyRecoveryMonitor_ModeEF.cs")
 
 
 def fail(message: str) -> int:
@@ -39,6 +40,10 @@ def extract_method_body(text: str, signature: str) -> str | None:
 
 def main() -> int:
     text = SOURCE.read_text(encoding="utf-8")
+    mode_ef = MODE_EF.read_text(encoding="utf-8")
+    if extract_method_body(mode_ef, "private void AppendModeERecoverySpawnCandidates()") is None:
+        return fail("EnemyRecoveryModeECandidateCacheGuard: missing Mode E candidate appender")
+    text += "\n" + mode_ef
 
     for required in (
         "enemyRecoveryModeEValidatedSpawnCandidates",

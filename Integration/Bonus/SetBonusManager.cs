@@ -32,6 +32,7 @@ namespace BossRush
 
         // 百兽志两件套的常驻属性（脱套、进图重建、停用全部套装时摘掉）
         private readonly BestiaryGearSetEffects bestiarySetEffects = new BestiaryGearSetEffects();
+        private readonly MoonsquallSet moonsquall = new MoonsquallSet();
 
         // 套装管理器状态
         private bool setBonusEventRegistered = false;
@@ -124,6 +125,7 @@ namespace BossRush
             DeactivateFrostSetBonus();
             DeactivateThunderSetBonus();
             bestiarySetEffects.Clear();
+            moonsquall.Clear();
         }
 
         #endregion
@@ -136,6 +138,7 @@ namespace BossRush
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
             bestiarySetEffects.Frame(Time.time);
+            moonsquall.Frame(deltaTime);
         }
 
         /// <summary>
@@ -152,6 +155,7 @@ namespace BossRush
                 DeactivateFrostSetBonus();
                 DeactivateThunderSetBonus();
                 bestiarySetEffects.Clear();
+                moonsquall.Clear();
                 CharacterMainControl main = CharacterMainControl.Main;
                 if (main != null)
                 {
@@ -192,6 +196,7 @@ namespace BossRush
                     if (frostSetActive) DeactivateFrostSetBonus();
                     if (thunderSetActive) DeactivateThunderSetBonus();
                     bestiarySetEffects.Clear();
+                    moonsquall.Clear();
                     return;
                 }
 
@@ -232,6 +237,8 @@ namespace BossRush
 
                 // 百兽志套装：同群系、同为本体或同为岚染的头甲成套，挂常驻属性
                 bestiarySetEffects.Refresh(character.CharacterItem, helmetId, armorId);
+                // 月岚套：穿齐才订阅受伤、才亮胸口的月亮
+                moonsquall.Refresh(character, GearSetRegistry.IsWorn(GearSetRegistry.Moonsquall, helmetId, armorId));
             }
             catch (Exception e)
             {

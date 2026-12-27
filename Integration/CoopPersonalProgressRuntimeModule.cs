@@ -3,16 +3,26 @@ using UnityEngine;
 
 namespace BossRush
 {
-    /// <summary>权威战斗事实定向结算到击杀者/受伤者的个人服务；不传输个人存档。</summary>
+    /// <summary>权威战斗事实定向结算到击杀者的个人服务；不传输个人存档。承伤与死亡各端自己记（DailyReportStatsCollector）。</summary>
     internal sealed class CoopPersonalProgressRuntimeModule : BossRushRuntimeModuleBase
     {
-        [Serializable] internal sealed class Report { public int Kills, BossKills, Deaths; public float Dealt, Taken, Peak; }
+        [Serializable] internal sealed class Report { public int Kills, BossKills; public float Dealt, Peak; }
         [Serializable] internal sealed class Kill { public string Key, Mode, Scene; public float Seconds; public long Ticks; }
+        [Serializable] internal sealed class BeastKill { public string Id; public bool Storm; }
+        /// <summary>零散的个人事实：Kind 见 FactQuestBoss / FactDescendantSlain，Value 只有委托 Boss 用（NpcQuestBoss）。</summary>
+        [Serializable] internal sealed class Fact { public int Kind, Value; }
+        internal const int FactQuestBoss = 1, FactDescendantSlain = 2;
+        private const int MostReportKills = 4096;
         [Serializable] private sealed class GardenEligibility { public string Run, Asset; public bool Unlocked; }
-        private sealed class Bucket { internal string Id, Asset; internal int Kills, BossKills, Deaths; internal float Dealt, Taken, Peak; }
+        private sealed class Bucket { internal string Id, Asset; internal int Kills, BossKills; internal float Dealt, Peak; }
         private readonly System.Collections.Generic.List<Bucket> buckets = new System.Collections.Generic.List<Bucket>();
         private CoopPersonalDelivery<Report> reports;
         private CoopPersonalDelivery<Kill> codex;
+        private CoopPersonalDelivery<BeastKill> beasts;
+        private CoopPersonalDelivery<Fact> facts;
+        // 房主：这个房间里队友打倒过、没进房主自己账的百兽志首杀键（掉落的「第一次打倒」补判用）。换房间清空。
+        private readonly System.Collections.Generic.HashSet<string> teamBeasts = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+        private const int MostTeamBeasts = 512;
         private CoopWaylayerEscrow waylayer;
         private float timer;
         private float gardenTimer;
@@ -30,6 +40,8 @@ namespace BossRush
             statsRun = BossRushCoop.RunId;
             reports = new CoopPersonalDelivery<Report>("daily", ApplyReport);
             codex = new CoopPersonalDelivery<Kill>("codex", ApplyKill);
+            beasts = new CoopPersonalDelivery<BeastKill>("bestiary", ApplyBeastKill);
+            facts = new CoopPersonalDelivery<Fact>("fact", ApplyFact);
             waylayer = new CoopWaylayerEscrow();
             gardenSubscription = BossRushCoop.Register("personal.garden.eligibility", OnGardenEligibility);
         }
@@ -58,6 +70,7 @@ namespace BossRush
             if (statsRun == BossRushCoop.RunId) return;
             statsRun = BossRushCoop.RunId;
             buckets.Clear();
+            teamBeasts.Clear();
         }
         private Bucket Get(string id)
         {
@@ -74,20 +87,19 @@ namespace BossRush
         {
             if (Current == null || !BossRushCoop.IsHost || target == null) return;
             float damage = info.finalDamage;
-            if (damage <= 0f || float.IsNaN(damage) || float.IsInfinity(damage)) return;
+            if (damage <= 0f || float.IsNaN(damage) || float.IsInfinity(damage) || ModBehaviour.IsModeHRunInProgressSafe()) return;
             CharacterMainControl victim = target.TryGetCharacter();
-            Bucket taken = Current.Get(BossRushCoop.GetPlayerId(victim));
-            if (taken != null) { taken.Taken += damage; return; }
+            // 玩家挨打由他自己的机器记：房主这边队友的代理角色收不到 Health.OnHurt，本机主角在采集器里直接记。
+            if (!string.IsNullOrEmpty(BossRushCoop.GetPlayerId(victim))) return;
             if (victim == null || info.fromCharacter == null || !Team.IsEnemy(info.fromCharacter.Team, victim.Team)) return;
             Bucket dealt = Current.Get(BossRushCoop.GetPlayerId(info.fromCharacter));
             if (dealt != null) { dealt.Dealt += damage; dealt.Peak = Mathf.Max(dealt.Peak, damage); }
         }
         internal static void Dead(Health target, DamageInfo info)
         {
-            if (Current == null || !BossRushCoop.IsHost || target == null) return;
+            if (Current == null || !BossRushCoop.IsHost || target == null || ModBehaviour.IsModeHRunInProgressSafe()) return;
             CharacterMainControl victim = target.TryGetCharacter();
-            Bucket dead = Current.Get(BossRushCoop.GetPlayerId(victim));
-            if (dead != null) { dead.Deaths++; return; }
+            if (!string.IsNullOrEmpty(BossRushCoop.GetPlayerId(victim))) return;
             if (victim == null || info.fromCharacter == null || !Team.IsEnemy(info.fromCharacter.Team, victim.Team)) return;
             Bucket killer = Current.Get(BossRushCoop.GetPlayerId(info.fromCharacter));
             if (killer != null) { killer.Kills++; if (victim.isBossCharacter) killer.BossKills++; }
@@ -96,6 +108,37 @@ namespace BossRush
         {
             if (Current != null && BossRushCoop.IsHost) Current.codex.Deliver(player,
                 "kill:" + (++Current.sequence), new Kill { Key = key, Seconds = seconds, Mode = mode, Scene = scene, Ticks = DateTime.UtcNow.Ticks });
+        }
+        /// <summary>房主把一只百兽志击杀送给打倒或打中过它的队友，由他自己的存档记（CoopBestiaryKills.Settle 调）。</summary>
+        internal static void BestiaryKill(string player, string id, bool storm)
+        {
+            if (Current != null && BossRushCoop.IsHost) Current.beasts.Deliver(player, "beast:" + (++Current.sequence), new BeastKill { Id = id, Storm = storm });
+        }
+        /// <summary>房主把「你打倒了这只 Boss」送给那位玩家，由他自己的委托存档记（NpcQuestRuntimeModule.ApplyCoopKill）。</summary>
+        internal static void QuestBossKill(string player, NpcQuestBoss boss)
+        {
+            if (Current != null && BossRushCoop.IsHost && boss != NpcQuestBoss.None) Current.facts.Deliver(player,
+                "quest:" + (++Current.sequence), new Fact { Kind = FactQuestBoss, Value = (int)boss });
+        }
+        /// <summary>房主：地图里的龙裔遗族倒了，在线的队友各记一份「打倒过」（单机口径就不看是谁打的）。</summary>
+        internal static void DescendantSlain()
+        {
+            if (Current == null || !BossRushCoop.IsHost) return;
+            foreach (BossRushCoopPlayer player in BossRushCoop.Players)
+                if (!player.IsLocal && player.IsConnected)
+                    Current.facts.Deliver(player.Id, "descendant:" + (++Current.sequence), new Fact { Kind = FactDescendantSlain });
+        }
+        internal static void BestiaryTeamDown(string key)
+        {
+            if (Current == null || !BossRushCoop.IsHost || string.IsNullOrEmpty(key)) return;
+            Current.RefreshStatsSession();
+            if (Current.teamBeasts.Count < MostTeamBeasts) Current.teamBeasts.Add(key);
+        }
+        internal static bool BestiaryTeamDowned(string key)
+        {
+            if (Current == null || Current.teamBeasts.Count == 0 || !BossRushCoop.IsHost || string.IsNullOrEmpty(key)) return false;
+            Current.RefreshStatsSession();
+            return Current.teamBeasts.Contains(key);
         }
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
@@ -106,7 +149,7 @@ namespace BossRush
             if (BossRushCoop.IsClient && (gardenTimer -= unscaledDeltaTime) <= 0f)
             { gardenTimer = 1f; BossRushCoop.SendToHost("personal.garden.eligibility", new GardenEligibility
                 { Run = BossRushCoop.RunId, Asset = BossRushCoop.LocalAssetId, Unlocked = BackMountainUnlocks.IsFacilityUnlocked(BackMountainFacility.Garden) }); }
-            reports.Tick(unscaledDeltaTime); codex.Tick(unscaledDeltaTime);
+            reports.Tick(unscaledDeltaTime); codex.Tick(unscaledDeltaTime); beasts.Tick(unscaledDeltaTime); facts.Tick(unscaledDeltaTime);
             if (generation != BossRushCoop.SceneGeneration)
             {
                 generation = BossRushCoop.SceneGeneration;
@@ -121,31 +164,40 @@ namespace BossRush
             if (!BossRushCoop.IsHost) return;
             foreach (Bucket bucket in buckets)
             {
-                if (bucket.Id == null || (bucket.Kills == 0 && bucket.Deaths == 0 && bucket.Dealt == 0f && bucket.Taken == 0f)) continue;
-                Report report = new Report { Kills = bucket.Kills, BossKills = bucket.BossKills, Deaths = bucket.Deaths,
-                    Dealt = bucket.Dealt, Taken = bucket.Taken, Peak = bucket.Peak };
+                if (bucket.Id == null || (bucket.Kills == 0 && bucket.Dealt == 0f)) continue;
+                // 上一张还没确认就先攒着，每人最多一张在途：对方一直收不下时不越积越多、每秒整批重发。
+                if (reports.HasPendingDeliveries && reports.HasPendingForPlayers(new[] { bucket.Id })) continue;
+                Report report = new Report { Kills = Math.Min(bucket.Kills, MostReportKills), BossKills = Math.Min(bucket.BossKills, MostReportKills),
+                    Dealt = bucket.Dealt, Peak = bucket.Peak };
                 if (!reports.Deliver(bucket.Id, "stats:" + (++sequence), report, bucket.Asset)) continue;
-                bucket.Kills = bucket.BossKills = bucket.Deaths = 0; bucket.Dealt = bucket.Taken = bucket.Peak = 0f;
+                bucket.Kills = bucket.BossKills = 0; bucket.Dealt = bucket.Peak = 0f;
             }
-            buckets.RemoveAll(bucket => bucket.Kills == 0 && bucket.Deaths == 0 && bucket.Dealt == 0f && bucket.Taken == 0f);
+            buckets.RemoveAll(bucket => bucket.Kills == 0 && bucket.Dealt == 0f);
         }
         private static bool ApplyReport(Report data)
         {
-            if (!DailyReportStatsCollector.IsSubscribed || DailyReportPersistence.HasWriteBarrier || DailyReportPersistence.IsStoreFaulted) return false;
-            if (data.Kills < 0 || data.Kills > 4096 || data.Deaths < 0 || data.Deaths > 4096 || data.BossKills < 0 || data.BossKills > data.Kills) return false;
+            // 返回 true 就是这张处理完了。写不了的档与单机一个口径：不记，也不让房主一直重发；只有日报还没启动时才等下一次。
+            if (DailyReportPersistence.HasWriteBarrier || DailyReportPersistence.IsStoreFaulted) return true;
+            if (!DailyReportStatsCollector.IsSubscribed) return false;
+            if (data.Kills < 0 || data.Kills > MostReportKills || data.BossKills < 0 || data.BossKills > data.Kills) return true;
             for (int i = 0; i < data.Kills; i++) DailyReportService.ReportKill(i < data.BossKills);
-            for (int i = 0; i < data.Deaths; i++) DailyReportService.ReportPlayerDeath();
             if (data.Dealt > 0f) DailyReportService.ReportCoopDamageDealt(data.Dealt, data.Peak);
-            if (data.Taken > 0f) DailyReportService.ReportDamageTaken(data.Taken);
+            return true;
+        }
+        private static bool ApplyFact(Fact data)
+        {
+            if (data.Kind == FactQuestBoss) return NpcQuestRuntimeModule.ApplyCoopKill((NpcQuestBoss)data.Value);
+            if (data.Kind == FactDescendantSlain) return CoopBestiaryKills.ApplyDescendantSlain();
             return true;
         }
         private static bool ApplyKill(Kill data) { return CodexKillCollector.ApplyCoopKill(data.Key, data.Seconds, data.Mode, data.Scene, data.Ticks); }
+        private static bool ApplyBeastKill(BeastKill data) { return CoopBestiaryKills.Apply(data.Id, data.Storm); }
         public override void OnDestroy()
         {
             if (waylayer != null) waylayer.Dispose(); waylayer = null;
-            if (reports != null) reports.Dispose(); if (codex != null) codex.Dispose();
+            if (reports != null) reports.Dispose(); if (codex != null) codex.Dispose(); if (beasts != null) beasts.Dispose(); if (facts != null) facts.Dispose();
             if (gardenSubscription != null) gardenSubscription.Dispose(); gardenSubscription = null; gardens.Clear(); buckets.Clear();
-            reports = null; codex = null;
+            reports = null; codex = null; beasts = null; facts = null; teamBeasts.Clear();
             if (ReferenceEquals(Current, this)) Current = null;
         }
     }

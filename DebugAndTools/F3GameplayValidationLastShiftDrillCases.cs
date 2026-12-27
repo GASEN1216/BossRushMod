@@ -167,7 +167,7 @@ namespace BossRush
                 trains.DevThrowSwitch();
                 yield return null;
                 if (t.Line != line || t.DispatchChosen) errors.Add("switch_allowed_before_demo");
-                if (LastShiftDrillCount(session.DevStatusSince(mark), new[] { "看首班车过岔", "watch the first train through" }) != 1)
+                if (LastShiftDrillCount(session.DevStatusSince(mark), new[] { "看首班车开进来", "watch the first train come in" }) != 1)
                     errors.Add("demo_refusal_caption_missing");
                 if (trains.DevArrowCount != 0) errors.Add("arrows_shown_on_refusal");
             }
@@ -260,7 +260,7 @@ namespace BossRush
             yield return LastShiftDrillAdvanceTo(LastShiftDrillCanSwitch, 400, true, errors, notes, "to_switchable");
             if (!LastShiftDrillCanSwitch(t)) { RecordLastShiftDrill(id, sw, errors, notes); yield break; }
 
-            // 扳道岔：走交互完成那一步；改线、站场广播、8 秒地面箭头、导航按新线重刷。
+            // 扳道岔：走交互完成那一步；改线、站场广播、8 秒贴轨流光、导航按新线重刷。
             bool teaching = t.Training && t.Phase == LastShiftPhase.Arrival;
             char before = t.Line, target = before == 'W' ? 'E' : 'W';
             int mark = session.DevStatusMark;
@@ -269,7 +269,7 @@ namespace BossRush
             if (t.Line != target) errors.Add("switch_not_thrown_" + t.Line);
             if (!t.DispatchChosen || t.DispatchWait) errors.Add("dispatch_state_" + t.DispatchChosen + "_" + t.DispatchWait);
             if (t.LineUsed != target) errors.Add("line_used_" + t.LineUsed);
-            if (trains.DevArrowCount != 9) errors.Add("dispatch_arrows_" + trains.DevArrowCount);
+            if (trains.DevArrowCount != 1) errors.Add("dispatch_arrows_" + trains.DevArrowCount);
             if (LastShiftDrillCount(session.DevStatusSince(mark), new[] { "站场广播", "Yard tannoy" }) != 1) errors.Add("tannoy_caption_missing");
             string wantNav = t.TrainOnLine ? "on" + t.LineUsed : "clear";
             if (trains.DevNavState != wantNav) errors.Add("nav_state_" + trains.DevNavState + "_want_" + wantNav);
@@ -462,6 +462,9 @@ namespace BossRush
             int clearTotal = nav.CountWalkableNodes();
             if (t.Phase == LastShiftPhase.Clear)
             {
+                // 股道算空以后尾车还要开几秒才进棚：等它进去再查车体收没收。
+                yield return LastShiftDrillAdvanceTo(x => x.Phase != LastShiftPhase.Clear || x.LeavingCars().Count == 0, 20, true, errors, notes, "to_shed");
+                yield return null;
                 foreach (LastShiftTrains.DevBodyInfo body in trains.DevBodies())
                     if (body.BodyActive || body.CarActive) errors.Add("car" + body.Model + ":active_after_clear");
                 if (trains.DevNavState != "clear") errors.Add("clear:nav_state_" + trains.DevNavState);

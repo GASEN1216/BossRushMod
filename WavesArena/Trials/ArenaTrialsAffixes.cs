@@ -99,13 +99,10 @@ namespace BossRush
         internal bool HoldsWave { get { return Role == ArenaAffixRole.Shard || Role == ArenaAffixRole.Twin; } }
     }
 
-    internal sealed class ArenaTrialsAffixes : ArenaTrialPart
+    internal sealed partial class ArenaTrialsAffixes : ArenaTrialPart
     {
         /// <summary>召唤符阵亮多久影从才起来。</summary>
         private const float SummonWindup = 1.2f;
-        /// <summary>闪现条件：离玩家至少这么远才闪（贴脸了不必闪），太远（不在一个战场上）也不闪。</summary>
-        private const float BlinkMinDistance = 4.5f, BlinkMaxDistance = 40f;
-
         private readonly List<ArenaAffixBearer> bearers = new List<ArenaAffixBearer>(4);
         private readonly List<ArenaAffixBody> bodies = new List<ArenaAffixBody>(12);
         private readonly List<ArenaAffixTwinPair> pairs = new List<ArenaAffixTwinPair>(2);
@@ -299,8 +296,7 @@ namespace BossRush
                 bearer.Twin = pair;
                 pairs.Add(pair);
                 Vector3 at = PlaceNear(foe.transform.position, 2.2f, 3.4f);
-                ArenaAffixFx.TwinEmerge(at);
-                Spawn(bearer, ArenaAffixRole.Twin, at, ArenaTrialsTuning.TwinHealth, 1f, 1f);
+                Spawn(bearer, ArenaAffixRole.Twin, at, ArenaTrialsTuning.TwinHealth, 1f, 1f, foe.transform.position);
             }
             if (bearer.Has(ArenaAffix.Escort) && canSpawnBody)
             {
@@ -312,8 +308,7 @@ namespace BossRush
                     float angle = (offset + i * 360f / ArenaTrialsTuning.EscortCount) * Mathf.Deg2Rad;
                     Vector3 raw = foe.transform.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 2.6f;
                     Vector3 at = Snap(raw, foe.transform.position);
-                    ArenaAffixFx.GuardArrive(at);
-                    Spawn(bearer, ArenaAffixRole.Guard, at, ArenaTrialsTuning.MinionHealthShare, ArenaTrialsTuning.MinionScale, 1f);
+                    Spawn(bearer, ArenaAffixRole.Guard, at, ArenaTrialsTuning.MinionHealthShare, ArenaTrialsTuning.MinionScale, 1f, foe.transform.position);
                 }
                 ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxTempleBell, foe.transform.position);
                 Trials.MarkFoeStatsDirty();
@@ -409,18 +404,6 @@ namespace BossRush
         // 叫身体
         // ------------------------------------------------------------------
 
-        /// <summary>
-        /// 发出一次刷怪；返回 false 表示根本没发（预设丢了、战规已收）。share 是占首领生命上限的几成，
-        /// 到身体真正落地登记时才按首领当时的上限折算（入场那刻变异词条还没挂上）。
-        /// </summary>
-        private bool Spawn(ArenaAffixBearer bearer, ArenaAffixRole role, Vector3 at, float share, float scale, float healthFraction)
-        {
-            if (closed || bearer == null || bearer.Template == null) return false;
-            if (Trials.IsRaidMode ? ArenaTrials.RaidSpawnBodyAsync == null : (bearer.Preset == null || Trials.Arena == null)) return false;
-            SpawnAsync(bearer, role, at, share, scale, healthFraction).Forget();
-            return true;
-        }
-
         internal void AttachRaidGruntBearer(CharacterMainControl grunt, ArenaAffix affix)
         {
             if (closed || grunt == null || !Trials.IsRaidMode || FindBearer(grunt) != null) return;
@@ -460,7 +443,7 @@ namespace BossRush
         }
 
         private async UniTaskVoid SpawnAsync(ArenaAffixBearer bearer, ArenaAffixRole role, Vector3 at, float share, float scale,
-            float healthFraction)
+            float healthFraction, ArenaBossPlacement placement)
         {
             bool holds = role == ArenaAffixRole.Shard || role == ArenaAffixRole.Twin;
             int generation = holdGeneration;
@@ -470,6 +453,7 @@ namespace BossRush
             CharacterMainControl body = null;
             try
             {
+                if (placement != null) placement.Pending.Add(at);
                 body = trials.IsRaidMode && ArenaTrials.RaidSpawnBodyAsync != null
                     ? await ArenaTrials.RaidSpawnBodyAsync(bearer.Preset, bearer.Template, bearer.Team, at,
                         () => !closed && ArenaTrials.Active == trials)
@@ -479,6 +463,10 @@ namespace BossRush
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[BossRush] [出征令战规] [WARNING] 词缀身体刷出失败: " + e.Message);
+            }
+            finally
+            {
+                if (placement != null) placement.Pending.Remove(at);
             }
             if (!holds) pendingMinionSpawns = Mathf.Max(0, pendingMinionSpawns - 1);
             bool stale = generation != holdGeneration;
@@ -499,6 +487,7 @@ namespace BossRush
                 return;
             }
             Register(bearer, role, body, share, scale, healthFraction);
+            if (placement != null) trials.Arena.TrackAffixPlacement(body, placement);
         }
 
         private void Register(ArenaAffixBearer bearer, ArenaAffixRole role, CharacterMainControl body, float share, float scale,
@@ -633,7 +622,7 @@ namespace BossRush
                 for (int i = 0; i < 2; i++)
                 {
                     Vector3 spot = Snap(at + side * (i == 0 ? 1.3f : -1.3f), at);
-                    Spawn(bearer, ArenaAffixRole.Shard, spot, ArenaTrialsTuning.SplitHealth, ArenaTrialsTuning.SplitScale, 1f);
+                    Spawn(bearer, ArenaAffixRole.Shard, spot, ArenaTrialsTuning.SplitHealth, ArenaTrialsTuning.SplitScale, 1f, at);
                 }
             }
             if (bearer.Twin != null) MemberFell(bearer.Twin, bearer.Body, at, 1f);
@@ -812,7 +801,7 @@ namespace BossRush
                 pair.Reviving = true;
                 if (pair.Omen != null) pair.Omen.SetProgress(1f);
                 bool started = pair.Bearer != null && Spawn(pair.Bearer, ArenaAffixRole.Twin, pair.FallenAt, pair.FallenShare, 1f,
-                    ArenaTrialsTuning.TwinReviveHealth);
+                    ArenaTrialsTuning.TwinReviveHealth, pair.FallenAt);
                 if (!started) CancelRevive(pair);
             }
         }
@@ -933,6 +922,7 @@ namespace BossRush
                         ArenaAffixPortal portal = new ArenaAffixPortal();
                         portal.Bearer = bearer;
                         portal.At = PlaceNear(body.transform.position, 2.5f, 4.5f);
+                        if (!Trials.IsRaidMode && !Trials.Arena.Placement.TryFindAffix(portal.At, out portal.At, body.transform.position)) continue;
                         portal.Remaining = SummonWindup;
                         portal.Omen = ArenaAffixOmen.Create("BossRush_AffixSummonGate", portal.At, 0.95f,
                             ArenaTrialsTuning.AffixColor(ArenaAffix.Summoner), false);
@@ -954,8 +944,7 @@ namespace BossRush
                 portals.RemoveAt(i);
                 if (portal.Omen != null) portal.Omen.Retire(0.5f);
                 if (portal.Bearer == null || !portal.Bearer.Alive || !Trials.WaveLive) continue;
-                ArenaAffixFx.ShadeRise(portal.At);
-                Spawn(portal.Bearer, ArenaAffixRole.Shade, portal.At, ArenaTrialsTuning.MinionHealthShare, ArenaTrialsTuning.MinionScale, 1f);
+                Spawn(portal.Bearer, ArenaAffixRole.Shade, portal.At, ArenaTrialsTuning.MinionHealthShare, ArenaTrialsTuning.MinionScale, 1f, portal.At);
             }
         }
 
@@ -1018,34 +1007,6 @@ namespace BossRush
             }
             bearer.BlinkWindup = ArenaTrialsTuning.BlinkWindup;
             ArenaAffixFx.BlinkGather(body.transform.position);
-        }
-
-        /// <summary>玩家身后（相对首领来的方向）BlinkBehind 米、贴 NavMesh、与玩家同层；落不下就不闪。</summary>
-        private static bool TryBlinkTarget(CharacterMainControl body, out Vector3 target)
-        {
-            target = Vector3.zero;
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (player == null || player.Health == null || player.Health.IsDead || body == null) return false;
-            Vector3 p = player.transform.position;
-            Vector3 away = p - body.transform.position;
-            away.y = 0f;
-            float distance = away.magnitude;
-            if (distance < BlinkMinDistance || distance > BlinkMaxDistance) return false;
-            Vector3 dir = away / Mathf.Max(0.01f, distance);
-            for (int attempt = 0; attempt < 3; attempt++)
-            {
-                Vector3 side = attempt == 0 ? Vector3.zero : Vector3.Cross(Vector3.up, dir) * (attempt == 1 ? 1.4f : -1.4f);
-                Vector3 raw = p + dir * ArenaTrialsTuning.BlinkBehind + side;
-                Vector3 resolved;
-                if (SpawnPositionHelper.TrySampleNavMesh(raw, out resolved, 0f, 1.5f) && Mathf.Abs(resolved.y - p.y) < 2.5f
-                    && ArenaTrials.FlatSqr(resolved, p) > 1.2f
-                    && (ArenaTrials.Active == null || !ArenaTrials.Active.IsRaidMode || FieldAdventureRoute.IsWalkable(body.transform.position, resolved)))
-                {
-                    target = resolved;
-                    return true;
-                }
-            }
-            return false;
         }
 
         // ------------------------------------------------------------------
@@ -1152,34 +1113,6 @@ namespace BossRush
             {
                 if (IsDeadOrGone(list[i])) list.RemoveAt(i);
             }
-        }
-
-        /// <summary>离 center 一段距离的随机落点，贴 NavMesh、与 center 同层；落不下退回 center。</summary>
-        private static Vector3 PlaceNear(Vector3 center, float min, float max)
-        {
-            for (int attempt = 0; attempt < 6; attempt++)
-            {
-                float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-                float radius = UnityEngine.Random.Range(min, max);
-                Vector3 raw = center + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-                Vector3 resolved;
-                if (SpawnPositionHelper.TrySampleNavMesh(raw, out resolved, 0f, 1.5f) && Mathf.Abs(resolved.y - center.y) < 2.5f
-                    && (ArenaTrials.Active == null || !ArenaTrials.Active.IsRaidMode || FieldAdventureRoute.IsWalkable(center, resolved)))
-                {
-                    return resolved;
-                }
-            }
-            return center;
-        }
-
-        private static Vector3 Snap(Vector3 raw, Vector3 fallback)
-        {
-            Vector3 resolved;
-            if (SpawnPositionHelper.TrySampleNavMesh(raw, out resolved, 0f, 1.5f) && Mathf.Abs(resolved.y - fallback.y) < 2.5f)
-            {
-                return resolved;
-            }
-            return fallback;
         }
 
         private static Vector3 FlatDirection(Vector3 at)

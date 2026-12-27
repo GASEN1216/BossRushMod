@@ -151,6 +151,7 @@ namespace BossRush { internal sealed partial class ModeDRuntimeModule {
  private bool RetryCoopModeDEntry() { return false; }
  private bool TryCommitCoopModeDStarter() { return false; }
  private void RefreshCoopModeDParticipants() { }
+ internal static bool HasLivingCoopParticipant(ModBehaviour expectedOwner) { return BossRushCoop.AnyPlayerAlive; }
 } }
 
 namespace BossRush { internal sealed partial class ModeDRuntimeModule { private bool coopProjectionRetiring;private CoopPersonalDelivery<object> coopPersonal; private void InitializeCoopModeD() { } private void TickCoopModeD(float delta) { } } }

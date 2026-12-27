@@ -51,6 +51,7 @@ namespace BossRush
             if (isSubscribed) return;
 
             Health.OnHurt += OnHurt;
+            CoopCombat.Hit += OnHurt; // 联机客机打敌人只从房主回执这里来
             isSubscribed = true;
             ModBehaviour.DevLog(ViperDaggerConfig.LogPrefix + " 运行时已订阅");
         }
@@ -63,6 +64,7 @@ namespace BossRush
             if (!isSubscribed) return;
 
             Health.OnHurt -= OnHurt;
+            CoopCombat.Hit -= OnHurt;
             isSubscribed = false;
             poisonStates.Clear();
             poisonStateRemovalScratch.Clear();

@@ -513,6 +513,7 @@ namespace BossRush
         {
             if (BossRushCoop.IsConnected && !IsCoopProjectionSceneCurrent) return;
             if (string.IsNullOrEmpty(round) || _runState == null || !IsGroupRosterPhase()) return;
+            if (BossRushCoop.IsClient && (_coopView == null || _coopView.Round != round || _coopView.Run != _runState.RunId)) return;
             if (BossRushCoop.IsHost ? IsCoopSkipped(BossRushCoop.LocalPlayerId, BossRushCoop.LocalAssetId)
                 : _coopView != null && Contains(_coopView.Skipped, BossRushCoop.LocalPlayerId)) return;
             if (_coopPrepared == round && !_coopLedger.Owns(_runState.RunId, GroupMatchIndex)) _coopPrepared = null;
@@ -523,10 +524,11 @@ namespace BossRush
             {
                 _groupLockedBetOnRed = _coopLedger.ResolveSide(_runState.RunId, GroupMatchIndex, _groupBetOnRed);
                 _groupBetOnRed = _groupLockedBetOnRed;
-                if (!_coopLedger.Prepare(_runState.RunId, GroupMatchIndex, _runState.RunSeed, _groupLockedBetOnRed,
-                    ResolveGroupOdds(_groupLockedBetOnRed))) return;
+                int quote = ResolveGroupWinPermille(_groupLockedBetOnRed);
+                int odds = ModeHGroupOdds.TierFor(quote);
                 ModeHCashBetRecord old = ModeHCashBetService.Current;
-                if (old != null && old.status == ModeHCashBetService.StatusReserved &&
+                if (old == null) return;
+                if (old.status == ModeHCashBetService.StatusReserved &&
                     (old.runId != _runState.RunId || old.matchIndex != GroupMatchIndex))
                 {
                     // 上一场赢注的个人收据可能晚于下一场世界快照；不能误判为弃赛。
@@ -535,31 +537,21 @@ namespace BossRush
                     if (old.combatStarted != 0) ForfeitStartedCashBet(old, "coop_next_round");
                     else RefundCashBet("coop_next_round");
                     old = ModeHCashBetService.Current;
-                    if (old != null && old.status == ModeHCashBetService.StatusReserved) return;
+                    if (old == null || old.status == ModeHCashBetService.StatusReserved) return;
                 }
+                if (!_coopLedger.Prepare(_runState.RunId, GroupMatchIndex, _runState.RunSeed, _groupLockedBetOnRed, odds, quote)) return;
                 if (CarriedGroupBet() == null)
                 {
-                    // 第一场 Drafting 的生产 MatchIndex 尚为 0；个人账本始终使用页面场次 1。
-                    int previous = _runState.MatchIndex;
-                    _runState.RestoreMatchIndex(GroupMatchIndex, _runState.TechnicalRetrySequence, _runState.StateSequence);
-                    try
-                    {
-                        if (ModeHItemBetStake.HasSelection) ReserveItemBet(ResolveGroupOdds(_groupLockedBetOnRed));
-                        else if (ModeHCashBetService.StandingAmount > 0)
-                        {
-                            string failure;
-                            if (!ModeHCashBetService.TryReserve(_runState.RunId, GroupMatchIndex, ResolveGroupOdds(_groupLockedBetOnRed),
-                                ModeHCashBetService.StandingAmount, out failure, LockedGroupBetSide())) return;
-                        }
-                    }
-                    finally { _runState.RestoreMatchIndex(previous, _runState.TechnicalRetrySequence, _runState.StateSequence); }
-                    if (ModeHItemBetStake.HasSelection && CarriedGroupBet() == null) return;
+                    // 首场 Drafting 时 MatchIndex 仍为零，按页面场次和自己所选队的胜率锁定筹码。
+                    long amount = ModeHCashBetService.StandingChipsFor(_runState.RunId, odds, quote);
+                    string failure;
+                    if (amount > 0 && !ModeHCashBetService.TryReserveChips(_runState.RunId, GroupMatchIndex, odds,
+                        amount, out failure, LockedGroupBetSide(), quote)) return;
                 }
                 if (!_coopLedger.AlignReservedBet(_runState.RunId, GroupMatchIndex, CarriedGroupBet())) return;
                 _groupLockedBetOnRed = _coopLedger.ResolveSide(_runState.RunId, GroupMatchIndex, _groupLockedBetOnRed);
                 _groupBetOnRed = _groupLockedBetOnRed;
                 _coopPrepared = round;
-                _showItemBetPicker = false;
             }
             if (BossRushCoop.IsClient)
             {
@@ -588,7 +580,9 @@ namespace BossRush
             if (result.Started)
             {
                 ModeHCashBetRecord record = ModeHCashBetService.ReservedFor(result.Run, result.Match);
-                return record == null || ModeHCashBetService.TryMarkCombatStarted(result.Run, result.Match);
+                if (record == null) return true;
+                if (!_coopLedger.Matches(result.Run, result.Match, result.Seed)) return false;
+                return record.combatStarted != 0 || ModeHCashBetService.TryMarkCombatStarted(result.Run, result.Match);
             }
             bool applied = _coopLedger.Apply(result, BossRushCoop.IsHost && CanUseCoopNativePersonalSeason);
             if (applied && _coopProjection && _runState != null) RouteUiForLifecycle(_runState.Lifecycle);
@@ -598,8 +592,6 @@ namespace BossRush
         private bool RouteCoopGuestPage(ModeHLifecycle lifecycle)
         {
             if (!_coopProjection || _coopView == null) return false;
-            if (_showItemBetPicker && IsGroupRosterPhase())
-            { _ui.OpenPage(ModeHPage.ItemBet, lifecycle, _runState.RunId, BuildItemBetPickerPage()); return true; }
             if (IsGroupRosterPhase())
             { _ui.OpenPage(ModeHPage.Brief, lifecycle, _runState.RunId, BuildGroupPageContent()); return true; }
             if (lifecycle == ModeHLifecycle.MatchFighting || lifecycle == ModeHLifecycle.RelayPending)

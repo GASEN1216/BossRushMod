@@ -6,6 +6,9 @@ namespace BossRush
     internal sealed class BossRushRuntimeModuleHost
     {
         private readonly List<IBossRushRuntimeModule> modules = new List<IBossRushRuntimeModule>();
+        // 本布局下各模块是否运行（BossRushPacks.IsTypeEnabled，OnAwake 时定一次）。合集全为 true。
+        // 未生效包的模块整段生命周期都不回调：不 Awake 也就不 OnDestroy。
+        private bool[] enabled;
         private ModBehaviour owner;
 
         internal void Register(IBossRushRuntimeModule module)
@@ -21,9 +24,17 @@ namespace BossRush
         internal void OnAwake(ModBehaviour owner)
         {
             this.owner = owner;
+            enabled = new bool[modules.Count];
             for (int i = 0; i < modules.Count; i++)
             {
                 IBossRushRuntimeModule module = modules[i];
+                enabled[i] = module != null && BossRushPacks.IsTypeEnabled(module.GetType());
+                if (!enabled[i])
+                {
+                    ModBehaviour.DevLog("[BossRush] 运行时模块所在的工坊包未生效，跳过: " + module.ModuleName);
+                    continue;
+                }
+
                 try
                 {
                     module.OnAwake(owner);
@@ -39,6 +50,7 @@ namespace BossRush
         {
             for (int i = 0; i < modules.Count; i++)
             {
+                if (!IsEnabled(i)) continue;
                 IBossRushRuntimeModule module = modules[i];
                 try
                 {
@@ -55,6 +67,7 @@ namespace BossRush
         {
             for (int i = 0; i < modules.Count; i++)
             {
+                if (!IsEnabled(i)) continue;
                 IBossRushRuntimeModule module = modules[i];
                 try
                 {
@@ -71,6 +84,7 @@ namespace BossRush
         {
             for (int i = 0; i < modules.Count; i++)
             {
+                if (!IsEnabled(i)) continue;
                 IBossRushRuntimeModule module = modules[i];
                 try
                 {
@@ -87,6 +101,7 @@ namespace BossRush
         {
             for (int i = 0; i < modules.Count; i++)
             {
+                if (!IsEnabled(i)) continue;
                 IBossRushRuntimeModule module = modules[i];
                 try
                 {
@@ -103,6 +118,7 @@ namespace BossRush
         {
             for (int i = modules.Count - 1; i >= 0; i--)
             {
+                if (!IsEnabled(i)) continue;
                 IBossRushRuntimeModule module = modules[i];
                 try
                 {
@@ -115,6 +131,15 @@ namespace BossRush
             }
 
             owner = null;
+            enabled = null;
+            // 全部模块收尾之后再清包判定：收尾途中还可能查 IsOn / AssetPath。
+            BossRushPacks.ResetStaticCaches();
+        }
+
+        /// <summary>OnAwake 之前（或之后才登记的模块）按生效处理，与改动前一致。</summary>
+        private bool IsEnabled(int index)
+        {
+            return enabled == null || index >= enabled.Length || enabled[index];
         }
 
         private void LogModuleError(IBossRushRuntimeModule module, string lifecycle, Exception e)

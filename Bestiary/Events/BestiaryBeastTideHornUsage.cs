@@ -23,10 +23,11 @@ namespace BossRush
         {
             get
             {
+                string how = L10n.T("使用：吹响号角，引来一场兽潮。", "Use: sound the horn to draw a beast tide to the area.");
                 return new DisplaySettingsData
                 {
                     display = true,
-                    description = L10n.T("使用：吹响号角，引来一场兽潮。", "Use: sound the horn to draw a beast tide to the area."),
+                    description = BossRushCoop.IsClient ? how + "\n" + HostOnlyNote() : how,
                 };
             }
         }

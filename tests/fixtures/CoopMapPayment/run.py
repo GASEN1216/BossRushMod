@@ -85,6 +85,10 @@ def main(out):
     version = tuple(int(part) for part in version_line.removeprefix('version = ').split('-')[0].split('.') if part.isdecimal())
     if version >= (1, 4):
         args.append('/define:NATIVE_TELEPORTER')
+    if version >= (1, 5, 2):
+        # The installed DoTeleport predicate is a native closure over the real SubSceneEntry type.
+        args.append('/define:NATIVE_MULTISCENE')
+        args.append('/r:Game="' + str(game / 'TeamSoda.Duckov.Core.dll') + '"')
     args += ['/r:"' + str(framework / name) + '"' for name in ('mscorlib.dll', 'System.dll', 'System.Core.dll')]
     args += ['"' + str(path) + '"' for path in sources]
     response = fresh / 'compile.rsp'

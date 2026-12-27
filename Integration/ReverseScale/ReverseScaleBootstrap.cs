@@ -14,6 +14,7 @@ using BossRush.Common.Equipment;
 namespace BossRush
 {
     /// <summary>逆鳞 bootstrap 入口的唯一运行时 owner。</summary>
+    [BossRushAlwaysOn("逆鳞的行为跟着物品走")]
     internal sealed partial class ReverseScaleRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour _owner;

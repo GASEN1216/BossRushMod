@@ -22,12 +22,12 @@ namespace BossRush
         [HarmonyPostfix]
         public static void Postfix(Projectile __instance)
         {
-            if (__instance == null || __instance.context.fromCharacter == null || !__instance.context.fromCharacter.IsMainCharacter)
+            if (__instance == null || !__instance.context.ignoreHalfObsticle || __instance.damagedObjects == null)
             {
                 return;
             }
 
-            if (!__instance.context.ignoreHalfObsticle || __instance.damagedObjects == null)
+            if (__instance.context.fromCharacter == null || !__instance.context.fromCharacter.IsMainCharacter)
             {
                 return;
             }

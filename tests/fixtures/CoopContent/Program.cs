@@ -338,8 +338,9 @@ internal static class Program
         var state=new PetNestCoopPacket {sceneToken=BossRushCoop.SceneToken,run="pet-room",scene=5,owner="pet-owner",asset="pet-asset",ai=-7,pet=pet,scale=.75f,stateSequence=1};
         module.State(state);var original=module.entries["pet-owner"].Handle;
         Check(original.Character==body && original.Agent.Master==master && PetNestCompanionRuntime.Bound==original,"personal native replica attaches original owner and active pet interface");
-        state.stateSequence=2;module.State(state);
+        state.stateSequence=2;state.restSeconds=12;module.State(state);
         Check(ReferenceEquals(module.entries["pet-owner"].Handle,original) && PetNestCompanionSpawner.Attached==1,"repeated current body projection preserves original pet handle");
+        Check(original.Agent.ReplicaRest==12,"host rest countdown reaches the owner's replica");state.restSeconds=0;
         body.Destroyed=true;body.Health.Destroyed=true;body.gameObject.Destroyed=true;
         var replacementBody=new CharacterMainControl();BossRushCoop.Ai[-7]=replacementBody;state.stateSequence=3;module.State(state);
         var rebound=module.entries["pet-owner"].Handle;

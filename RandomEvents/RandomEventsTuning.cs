@@ -117,6 +117,12 @@ namespace BossRush
         /// </summary>
         internal const float AirdropHoldOpenMaxSeconds = 120f;
 
+        /// <summary>
+        /// 联机房主判断「队友正在翻这一箱」的水平贴近距离（米）。房主收不到客机开箱的信号，
+        /// 只能按队友站在箱边算；略大于交互距离即可，路过不至于一直续期。
+        /// </summary>
+        internal const float AirdropHoldTeammateRadius = 3f;
+
         #endregion
 
         #region E2 血月凶兆

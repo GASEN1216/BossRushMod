@@ -59,6 +59,8 @@ namespace BossRush
             return Vector3.Lerp(cableOrigin, CableEnd, t) + Vector3.up * (.65f - 4*t*(1-t));
         }
 
+        private Quaternion CableWay { get { return Quaternion.LookRotation(CableEnd - cableOrigin); } }
+
         private void RideCable()
         {
             if (!TryLanding("main", CableEnd, out landing)) { Status(WayBlocked, false); return; }
@@ -71,8 +73,10 @@ namespace BossRush
             {
                 InputManager.DisableInput(cableBlock);
                 player.movementControl.enabled = false;
-                show?.Cue("zipline_sparks", 1, trolley.position);
-                show?.Loop("zipline_sparks", 2, trolley);
+                // 火花往滑过来的方向甩
+                show?.Cue("zipline_sparks", 1, trolley.position, CableWay);
+                var sparks = show?.Loop("zipline_sparks", 2, trolley);
+                if (sparks) sparks.transform.rotation = CableWay;
                 show?.Act(player, "player_zipline", "zipline_grab");
                 sounds.Play("zip_latch", trolley);
                 sounds.Play("zip_ride", trolley);
@@ -102,7 +106,7 @@ namespace BossRush
                 if (landing != cableOrigin) surface = "main";
                 player.movementControl.enabled = movementWasEnabled;
                 show?.Stop("zipline_sparks", 2, trolley);
-                show?.Cue("zipline_sparks", 3, trolley.position);
+                show?.Cue("zipline_sparks", 3, trolley.position, CableWay);
                 sounds.Play("zip_brake", trolley);
             }
             if (riding && cableTime >= 4.3f) ReleaseCable();

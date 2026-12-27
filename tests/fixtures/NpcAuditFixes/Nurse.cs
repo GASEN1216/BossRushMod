@@ -260,6 +260,7 @@ namespace BossRush
         internal bool IsRunningToPlayer { get { return bellRunCompleted != null; } }
         internal void Tick() { if (IsRunningToPlayer) UpdateBellRun(); }
         private void UpdateMoveAnimation(float speed) { }
+        private bool IsHeldByInteraction() { return false; }
     }
 
     internal sealed class NurseNpcRuntimeModule

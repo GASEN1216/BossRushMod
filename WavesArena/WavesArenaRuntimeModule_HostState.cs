@@ -25,7 +25,8 @@ namespace BossRush
 
         internal void ConfigureBossRushMode(int bossesPerWave, bool useInfiniteHell)
         {
-            if (RequestCoopArena("configure", bossesPerWave, useInfiniteHell)) return;
+            // 客机把出征令上的选择一起交给房主；不带过去房主只会开「标准 · 全征」
+            if (BossRushCoop.IsClient && RequestCoopArena("configure", bossesPerWave, useInfiniteHell, ArenaExpeditionState.TakePendingWire())) return;
             // [DEBUG] 记录传入参数
             ModBehaviour.DevLog("[BossRush] ConfigureBossRushMode 调用: 传入 bossesPerWave=" + bossesPerWave + ", useInfiniteHell=" + useInfiniteHell + ", 当前 this.bossesPerWave=" + BossesPerWave);
 

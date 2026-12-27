@@ -12,6 +12,7 @@ namespace BossRush
         public int Marks, Kills;
         public bool Dead, Extracted, Admitted, Declined;
         [NonSerialized] public bool StarterSent;
+        [NonSerialized] public float BodyGoneSeconds;
         [NonSerialized] public bool ExtractionLastAlive, ExtractionLastInside, ExtractionCountdownQualified;
     }
 
@@ -123,15 +124,18 @@ namespace BossRush
             foreach (BossRushCoopPlayer participant in BossRushCoop.Players)
             {
                 int marks = GetCoopModeFPlayerMarks(participant.Character);
-                if (participant.IsAlive && IsModeFValidCombatTarget(boss, participant.Character) && marks > bestMarks)
+                if (participant.IsAlive && IsModeFValidCombatTarget(boss, participant.Character, isPlayer: true) && marks > bestMarks)
                 {
                     bestTarget = participant.Character; bestMarks = marks;
                 }
             }
         }
 
+        private readonly CoopExtractionReturn coopReturn = new CoopExtractionReturn();
+
         private void BeginCoopModeF()
         {
+            coopReturn.Reset();
             PreserveCoopModeFLocalLedger();
             coopEpoch = Guid.NewGuid().ToString("N");
             coopPlayers.Clear();
@@ -167,6 +171,7 @@ namespace BossRush
         private void TickCoopModeF(float deltaTime)
         {
             RetireLostCoopProjection();
+            coopReturn.Tick(deltaTime);
             coopChannel.Tick(deltaTime);
             coopPersonal.Tick(deltaTime);
             coopAdmissionRetry -= Mathf.Max(0f, deltaTime);
@@ -179,11 +184,11 @@ namespace BossRush
             { coopAdmissionRetry = 1f; coopChannel.RequestRepeat("admission", text: coopEpoch, flag: admitted); }
             TickCoopFortificationTransactions(deltaTime);
             UpdateCoopExtractionPresentation();
+            if (coopExtractionAwaitingReceipts && !coopReturn.IsCurrent) coopExtractionAwaitingReceipts = false;
             if (BossRushCoop.IsHost && coopExtractionAwaitingReceipts && !coopPersonal.HasPendingForIdPrefix("extract:" + coopEpoch + ":"))
             {
+                if (!coopReturn.Begin()) return;
                 coopExtractionAwaitingReceipts = false;
-                TryNotifyModeFExtraction(coopExtractionPosition);
-                TryLoadBaseSceneAfterModeFExtraction();
             }
             if (!BossRushCoop.IsHost || !BossRushCoop.HasBoundScene || !modeFActive) return;
             foreach (BossRushCoopPlayer player in BossRushCoop.Players)
@@ -196,12 +201,14 @@ namespace BossRush
                 }
                 if (!IsCoopModeFParticipant(player, state, false)) continue;
                 // 断线只挂起参与者；真正死亡按原规则清空其个人印记。
-                if (player.IsConnected && player.Character != null && player.Character.Health != null)
-                {
-                    bool dead = player.Character.Health.IsDead;
-                    if (dead && !state.Dead) { state.Marks = 0; state.Dead = true; MarkModeFBountyLeaderDirty(); }
-                    if (!dead) state.Dead = false;
-                }
+                // 原生会直接销毁死亡队友的代理，IsDead 不一定变真；身体被销毁满一秒也算死亡。
+                // 重连、换槽时引用是真 null（身体还没绑上），不算死亡。
+                bool bodyGone = player.IsConnected && !object.ReferenceEquals(player.Character, null) && player.Character == null;
+                state.BodyGoneSeconds = bodyGone ? state.BodyGoneSeconds + Mathf.Max(0f, deltaTime) : 0f;
+                bool dead = state.BodyGoneSeconds >= 1f || (player.IsConnected && player.Character != null
+                    && player.Character.Health != null && player.Character.Health.IsDead);
+                if (dead && !state.Dead) { state.Marks = 0; state.Dead = true; MarkModeFBountyLeaderDirty(); }
+                if (player.IsAlive) state.Dead = false;
                 if (player.IsAlive && !state.StarterSent && coopPersonal.Deliver(player.Id, "start:" + coopEpoch,
                     new CoopModeFPersonal { Epoch = coopEpoch, Kind = "start" }, state.AssetId)) state.StarterSent = true;
             }
@@ -557,6 +564,7 @@ namespace BossRush
         private void CompleteCoopModeFExtraction()
         {
             if (!BossRushCoop.IsHost || !BossRushCoop.HasBoundScene || modeFState.ExtractionResolved) return;
+            if (!coopReturn.TryArm()) return;
             modeFState.ExtractionResolved = true;
             RefreshCoopModeFExtractionEligibility();
             foreach (CoopModeFPlayerState state in coopPlayers.Values)

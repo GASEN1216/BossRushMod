@@ -458,6 +458,29 @@ namespace BossRush
             return _data.GetMarriedDialogue(eventKey);
         }
 
+        /// <summary>
+        /// 蓝图里的婚礼过场台词（双语 {cn, en} 数组）；未配置时返回 null，由调用方回落。
+        /// </summary>
+        internal string[][] GetWeddingCutsceneDialogues()
+        {
+            if (_data == null || _data.weddingLines == null || _data.weddingLines.Length == 0)
+            {
+                return null;
+            }
+
+            List<string[]> result = new List<string[]>(_data.weddingLines.Length);
+            for (int i = 0; i < _data.weddingLines.Length; i++)
+            {
+                PermanentDuckNpcLine line = _data.weddingLines[i];
+                if (line == null || string.IsNullOrEmpty(line.cn))
+                {
+                    continue;
+                }
+                result.Add(new string[] { line.cn, string.IsNullOrEmpty(line.en) ? line.cn : line.en });
+            }
+            return result.Count > 0 ? result.ToArray() : null;
+        }
+
         // ====================================================================
         // INPCGiftContainerConfig
         // ====================================================================

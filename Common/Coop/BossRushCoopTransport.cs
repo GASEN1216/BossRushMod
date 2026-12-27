@@ -13,7 +13,7 @@ namespace BossRush
 {
     /// <summary>
     /// 仅此边界认识第三方联机类型。绑定公开 ModNetworkApi，绝不接管其 backend。
-    /// 对照原版工坊 3591341282 / 1.3.6；没有程序集时不建立硬依赖。
+    /// 对照原版工坊 3591341282 的运行时成员签名；没有程序集时不建立硬依赖。
     /// </summary>
     internal sealed class BossRushCoopTransport : IDisposable
     {
@@ -51,6 +51,9 @@ namespace BossRush
         private bool liteNetLibSeen;
         private float liteNetLibProbeAt;
         private float liteNetLibMissingSince = -1f;
+        private float nextServiceProbe;
+        private Type instanceCheckedType;
+        private bool hasInstanceMember;
         internal bool NetworkStarted { get { return Bool(Read(serviceType, Service, "NetworkStarted")); } }
         internal bool IsServer { get { return Bool(Read(serviceType, Service, "IsServer")); } }
         // Probe the public connection state independently of optional adapter binding.
@@ -59,16 +62,26 @@ namespace BossRush
         internal bool TryGetNetworkState(out bool started, out bool host)
         {
             started = false; host = false;
-            if (serviceType == null) serviceType = FindType("EscapeFromDuckovCoopMod.NetService");
+            if (serviceType == null && Time.unscaledTime >= nextServiceProbe)
+            {
+                // 没装联机模组时这里每帧都会走到：全程序集查找每秒最多一次，与 TryBind 同频。
+                nextServiceProbe = Time.unscaledTime + 1f;
+                serviceType = FindType("EscapeFromDuckovCoopMod.NetService");
+            }
             if (serviceType == null) return true;
             // COOP 的网络类型要 LiteNetLib 才能载入：依赖没到时它不可能在联网，按离线处理。
             // 此时也不碰它的成员，免得 Mono 把「依赖缺失」永久记在它的类型上。
             if (NativeDependencyMissing || !LiteNetLibAvailable()) return true;
             try
             {
-                const BindingFlags publicStatic = BindingFlags.Public | BindingFlags.Static;
-                if (serviceType.GetProperty("Instance", publicStatic) == null && serviceType.GetField("Instance", publicStatic) == null)
-                { started = true; return false; }
+                if (!ReferenceEquals(instanceCheckedType, serviceType))
+                {
+                    // 成员表按类型固定，只查一次；抛异常时不落标记，下一帧照旧重查。
+                    const BindingFlags publicStatic = BindingFlags.Public | BindingFlags.Static;
+                    hasInstanceMember = serviceType.GetProperty("Instance", publicStatic) != null || serviceType.GetField("Instance", publicStatic) != null;
+                    instanceCheckedType = serviceType;
+                }
+                if (!hasInstanceMember) { started = true; return false; }
                 object service = Service;
                 if (service == null) return true;
                 object active = Read(serviceType, service, "NetworkStarted");

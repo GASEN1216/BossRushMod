@@ -12,7 +12,7 @@ Beyond the four standalone raid maps, the Bestiary and per-map Raid Tiers, it pa
 - **Duckov Bestiary** — Wild creature packs and food webs across raid maps; kills unlock codex entries and banners, drops craft regional gear, plus Archaeologist commissions and Storm Surge
 - **Per-Map Raid Tiers (0–12)** — Pick an independent tier for each of the 7 vanilla raid maps and 4 standalone raid maps; Tier 0 matches vanilla, higher tiers bring tougher enemies and better loot
 - **BossRush Arena (7 Modes + 9 Arena Maps) & Zombie Mode** — Standard BossRush, Infinite Hell, From Scratch, Faction War, Blood Hunt, Fate Echo, Black Market Duck Cup (watch and bet), plus standalone zero-cash Corruption Zombie survival
-- **4 Original Bosses** — Dragon Descendant (revives), Skyburner Dragon Lord (summons guards), Phantom Witch (stealth blinks), and Eclipse Bloom in Experimental Area 37, alongside map lords and chiefs
+- **Original Bosses** — Dragon Descendant (revives), Skyburner Dragon Lord (summons guards), Phantom Witch (stealth blinks), Eclipse Bloom in Experimental Area 37, and after the Storm Surge three Storm Envoys and the storm dragon Stormlord, alongside map lords and chiefs
 - **NPC Companions & Residents** — Dingdang (Smith, reforging), Yu Zhi (Nurse), Awen (Courier), the Archaeologist, plus six Sky Islands residents, Old Zha, Yu Xiang and Moonwatch Vale residents with errands, affinity and marriage
 - **Over a Hundred Gear Pieces & Custom Items** — weapons, armor sets, totems, tickets, flags, fortifications, consumables, forge stones, relic eggs, raid meals and more
 - **A Story Campaign** — Duck King Campaign: six chapters from Jeff

@@ -24,6 +24,9 @@ namespace BossRush
                 return false;
             }
 
+            // 联机团灭（普通竞技场与白手起家）；收局后下面的倒计时分支会自己停掉
+            TickCoopArenaTeamDeath();
+
             // 单波模式倒计时
             if (WaitingForNextWave && WaveCountdown > 0f)
             {

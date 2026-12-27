@@ -274,6 +274,11 @@ internal static partial class CoopFactsRegression
             "normal and Dev final entries use separate real FinalRun scopes without a bridge tick");
         check(module.ApplyFactForTest(earned) && CampaignProgressService.Notifications == 1,
             "late earlier final fact retains the original contract after actual final restart");
+        module.CleanupCampaignFinalBoss(false);
+        host.ChampionFactoryRequested = false;
+        module.ExecuteCommandForTest(new CoopGameplayCommand { Action="final-start", PlayerId="late" });
+        check(host.IsCampaignFinalBossActive && host.ChampionFactoryRequested && !module.RemoteAdmissionForTest,
+            "teammate summon spawns without waiting for the host prologue and releases the requester");
         module.CleanupCampaignFinalBoss(false); module.FactsCleanupForTest();
         host.SpawnResult.TrySetResult(null);
         UnityEngine.Object.Destroy(host.CampaignArenaSignForRuntime.gameObject);

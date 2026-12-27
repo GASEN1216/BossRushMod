@@ -286,6 +286,10 @@ namespace BossRush
         // 异变充能槽 & 异变过载
         // ------------------------------------------------------------------
 
+        private bool pendingSurgeNotification;
+        private bool pendingSurgeVfx;
+        private float nextSurgeFeedbackTime;
+
         // 涌动按腐化档位倍率入账；熔炼卡片与通知显示的都是这个入账值，和涌动条一致。
         internal int ScaleZombieModeSurgeEssence(int rawAmount)
         {
@@ -297,7 +301,18 @@ namespace BossRush
             int tier = GetCurrentCorruptionTier();
             float[] surgeRates = ZombieModeTuning.CorruptionSurgeChargeMultiplier;
             float rate = tier < surgeRates.Length ? surgeRates[tier] : 1f;
-            return Mathf.Max(1, Mathf.RoundToInt(rawAmount * rate));
+            if (float.IsNaN(rate) || float.IsInfinity(rate) || rate <= 0f)
+            {
+                rate = 1f;
+            }
+
+            float scaled = rawAmount * rate;
+            return scaled >= int.MaxValue ? int.MaxValue : Mathf.Max(1, Mathf.RoundToInt(scaled));
+        }
+
+        private static int AddZombieModeSurgeCount(int current, int gained)
+        {
+            return (int)Math.Min(int.MaxValue, (long)Math.Max(0, current) + Math.Max(0, gained));
         }
 
         internal void AddZombieModeSurgeEssence(int rawAmount, bool playVfx = true)
@@ -307,28 +322,47 @@ namespace BossRush
                 return;
             }
 
-            if (runState.CorruptionSurgeThreshold <= 0)
+            int threshold = runState.CorruptionSurgeThreshold > 0
+                ? runState.CorruptionSurgeThreshold
+                : ZombieModeTuning.SurgeBaseThreshold;
+            long charge = (long)Math.Max(0, runState.CorruptionSurgeCharge) + ScaleZombieModeSurgeEssence(rawAmount);
+            int bursts = 0;
+            // 每颗球照常按当前腐化倍率取整。只逐档跨过递增阈值，封顶后一次算完所有满槽和余量。
+            while (threshold < ZombieModeTuning.SurgeThresholdMax && charge >= threshold)
             {
-                runState.CorruptionSurgeThreshold = ZombieModeTuning.SurgeBaseThreshold;
+                charge -= threshold;
+                bursts++;
+                threshold = Math.Min(ZombieModeTuning.SurgeThresholdMax, threshold + ZombieModeTuning.SurgeThresholdStep);
+            }
+            if (charge >= threshold)
+            {
+                bursts += (int)(charge / threshold);
+                charge %= threshold;
             }
 
-            int gained = ScaleZombieModeSurgeEssence(rawAmount);
-            runState.CorruptionSurgeCharge += gained;
+            runState.CorruptionSurgeCharge = (int)charge;
+            runState.CorruptionSurgeThreshold = threshold;
+            if (bursts <= 0) return;
 
-            bool burstTriggered = false;
-            while (runState.CorruptionSurgeCharge >= runState.CorruptionSurgeThreshold)
-            {
-                runState.CorruptionSurgeCharge -= runState.CorruptionSurgeThreshold;
-                runState.CorruptionSurgeOvercharges++;
-                runState.BonusSurgePicksPending++;
-                GrantZombieModeFieldRequisitionCharges(1, "SurgeOvercharge");
-                runState.CorruptionSurgeThreshold = Mathf.Min(
-                    ZombieModeTuning.SurgeThresholdMax,
-                    runState.CorruptionSurgeThreshold + ZombieModeTuning.SurgeThresholdStep);
-                burstTriggered = true;
-            }
+            runState.CorruptionSurgeOvercharges = AddZombieModeSurgeCount(runState.CorruptionSurgeOvercharges, bursts);
+            runState.BonusSurgePicksPending = AddZombieModeSurgeCount(runState.BonusSurgePicksPending, bursts);
+            GrantZombieModeFieldRequisitionCharges(bursts, "SurgeOvercharge");
+            pendingSurgeNotification = true;
+            pendingSurgeVfx |= playVfx;
+        }
 
-            if (burstTriggered)
+        // 和掉落气泡共用刷新入口，结算前强制显示最后一批。奖励在入账时发放，不等表现。
+        private void FlushZombieModeSurgeFeedback(bool forceImmediate)
+        {
+            if (!pendingSurgeNotification) return;
+            float now = GetZombieModeRuntimeNow();
+            if (!forceImmediate && now < nextSurgeFeedbackTime) return;
+
+            bool playVfx = pendingSurgeVfx;
+            pendingSurgeNotification = false;
+            pendingSurgeVfx = false;
+            nextSurgeFeedbackTime = now + ZombieModeTuning.AggregatedDropBubbleIntervalSeconds;
+            try
             {
                 NotificationText.Push(string.Format(
                     L10n.T("BossRush_ZombieMode_Notify_SurgeOvercharge"),
@@ -343,6 +377,10 @@ namespace BossRush
                     }
                 }
             }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[ZombieMode] Surge feedback failed: " + e.Message);
+            }
         }
 
         // ------------------------------------------------------------------
@@ -356,9 +394,8 @@ namespace BossRush
                 return;
             }
 
-            runState.FieldRequisitionCharges = Mathf.Clamp(
-                runState.FieldRequisitionCharges + count,
-                0,
+            runState.FieldRequisitionCharges = Math.Min(
+                AddZombieModeSurgeCount(runState.FieldRequisitionCharges, count),
                 ZombieModeTuning.MaxFieldRequisitionCharges);
             ModBehaviour.DevLog("[ZombieMode] Requisition +" + count + " (" + reason + ") => " + runState.FieldRequisitionCharges);
         }

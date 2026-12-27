@@ -121,7 +121,8 @@ def main() -> int:
         "LevelManager.OnEvacuated+=OnEvacuated;" not in awake
         or "LevelManager.OnEvacuated-=OnEvacuated;" not in destroy
         or "if(!ReferenceEquals(trackedLevel,LevelManager.Instance))return;" not in evacuation
-        or "RaidTierPersistenceService.RecordExtracted(activeMapId,activeTier);" not in evacuation
+        or "RaidTierPersistenceService.RecordExtracted(activeMapId,TrialTier);" not in evacuation
+        or "privateintTrialTier{get{returnactiveTier>0?activeTier:followedTier;}}" not in compact(runtime)
         or "RaidTierPersistenceService.RecordExtracted(" in compact(method_body(runtime, "public override void OnUpdate("))
     ):
         errors.append("撤离记录需由本次出击的官方撤离事件提交，并在宿主销毁时退订")
@@ -169,14 +170,41 @@ def main() -> int:
     if not compact(method_body(vfx, "private void Update()")).startswith("if(!running)return;"):
         errors.append("RaidTierHellfireUiFx.Update 第一句必须 if (!running) return")
 
-    surge = read_clean("Bestiary/BossEncounters/StormSurgeMapBuff.cs")
-    buff_official = compact(method_body(surge, "private static bool BuffOfficialBoss("))
+    # 2026-12-22 岚潮只占几处地方：岚化首领在险境倍率之后才加血，岚晶按 BaseValue 计（不吃险境倍率以外的装备修正），
+    # 两边都加过血的要折算，没被岚潮动过的首领照满倍率。
+    surge = read_clean("Bestiary/StormSurge/StormSurgeField.cs")
+    pick_head = compact(method_body(surge, "private void PickHead("))
     if (
-        "floatafter=StormSurgeBuff.BaseValueOf(c,StormSurgeBuff.StatHealth);" not in buff_official
-        or "BestiaryDropRules.OfficialBossCrystals(after," not in buff_official
-        or "health.MaxHealth" in buff_official
+        "floatafter=StormSurgeBuff.BaseValueOf(chosen,StormSurgeBuff.StatHealth);" not in pick_head
+        or "BestiaryDropRules.StormedBossCrystals(after," not in pick_head
+        or "Health.MaxHealth" in pick_head
     ):
-        errors.append("StormSurgeMapBuff.BuffOfficialBoss 必须只按 StormSurgeBuff.BaseValueOf 计岚晶，避免险境血量倍率抬高岚晶")
+        errors.append("StormSurgeField.PickHead 必须只按 StormSurgeBuff.BaseValueOf 计岚晶")
+    buff = read_clean("Bestiary/StormSurge/StormSurgeBuff.cs")
+    buff_head = compact(method_body(buff, "internal static bool TryBuffHead("))
+    raise_boss = compact(method_body(buff, "internal static bool TryRaiseBoss("))
+    over_tier = compact(method_body(buff, "private static float BossLifeOverTier("))
+    if (
+        "boolhealthApplied=hpMul>1.001f&&RuntimeStatModifierTracker.TryAdd(c,ZombieModeStatNames.MaxHealth,hpMul-1f,c," not in apply_scaling
+        or "mark.HealthMultiplier=healthApplied?hpMul:1f;" not in apply_scaling
+        or "mark.TierApplied=tier;" not in apply_scaling
+    ):
+        errors.append("RaidTierEnemyScaling.ApplyNow 必须记录成功挂载的险境生命倍率和档位")
+    if (
+        "BossLifeOverTier(c,b.Health/native)" not in buff_head
+        or "BossLifeOverTier(c,StormSurgeRules.OfficialBossLife)" not in raise_boss
+        or "RaidTierScaledMarkmark=c.GetComponent<RaidTierScaledMark>();if(mark==null)returnlifeFactor;" not in over_tier
+        or "returnStormSurgeRules.BossLifeOverTier(lifeFactor,RaidTierConfig.BossHealthMultiplier(mark.TierApplied),mark.HealthMultiplier);" not in over_tier
+    ):
+        errors.append("StormSurgeBuff 首领加血必须按这只角色已有的险境倍率补差，含预设未标首领的冰原掠夺者")
+    multiplier = compact(method_body(buff, "internal static float RaidHealthMultiplier("))
+    if (
+        "if(actualBoss)hpMul=StormSurgeBuff.RaidHealthMultiplier(c,hpMul);" not in apply_scaling
+        or "if(c==null||!StormSurgeState.AfterFlip)returntierMultiplier;" not in multiplier
+        or "member.Storm&&c.characterPreset!=null?StormSurgeRules.LairTierMultiplier(tierMultiplier,c.characterPreset.health,member.StormMight):tierMultiplier;" not in multiplier
+        or "MapBossRules.TryRow(mark.BossId,outrow)?StormSurgeRules.DampedTier(tierMultiplier):tierMultiplier;" not in multiplier
+    ):
+        errors.append("StormSurgeBuff.RaidHealthMultiplier 应只对岚化巢穴主按创建强度折算，表内地图版 Boss 维持满强度折算")
 
     persist = read_clean("RaidTiers/RaidTierPersistence.cs")
     if (

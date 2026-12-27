@@ -33,6 +33,8 @@ namespace BossRush
             internal bool Haunt;
             internal int Pin;
             internal BestiaryMember Leader;
+            /// <summary>岚潮占住的窝（岚眼，StormSurgeField 定）；晶簇还立着时窝打完也留着图钉。</summary>
+            internal bool Eye, HoldPin;
         }
 
         private readonly List<Den> dens = new List<Den>();
@@ -109,14 +111,16 @@ namespace BossRush
             for (int i = 0; i < dens.Count; i++)
             {
                 Den d = dens[i];
-                if (d.Nest.Cleared)
+                if (d.Nest.Cleared && !d.HoldPin)
                 {
                     if (d.Pin != 0) { pins.Remove(d.Pin); d.Pin = 0; }
                     continue;
                 }
                 if (pins.Has(d.Pin)) continue;
                 int scene = SceneOf(i);
-                if (scene != NotLoaded) d.Pin = pins.PinAt(d.Center, scene, BestiaryLocalization.PinHabitat, BestiaryPinStyle.Other);
+                if (scene != NotLoaded)
+                    d.Pin = pins.PinAt(d.Center, scene, d.Eye ? BestiaryLocalization.PinStormEye : BestiaryLocalization.PinHabitat,
+                        d.Eye ? BestiaryPinStyle.Storm : BestiaryPinStyle.Other);
             }
         }
 
@@ -144,6 +148,16 @@ namespace BossRush
             return best;
         }
 
+        /// <summary>这处窝定成岚眼：图钉换名换色（已经挂着的先摘掉，下一秒按新样子重挂）。</summary>
+        internal void MarkEye(int den)
+        {
+            Den d = dens[den];
+            d.Eye = true;
+            if (d.Pin != 0) { pins.Remove(d.Pin); d.Pin = 0; }
+        }
+
+        internal bool IsEye(int den) { return den >= 0 && den < dens.Count && dens[den].Eye; }
+        internal void HoldPin(int den, bool hold) { dens[den].HoldPin = hold; }
         internal BestiaryNest NestOf(int den) { return dens[den].Nest; }
         internal Vector3 Center(int den) { return dens[den].Center; }
         internal bool IsHaunt(int den) { return dens[den].Haunt; }

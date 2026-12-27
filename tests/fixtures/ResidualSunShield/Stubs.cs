@@ -239,6 +239,11 @@ namespace BossRush
         internal static readonly List<float> Seen = new List<float>();
         internal static void ModifyFinalDamage(Health health, ref DamageInfo info) { Seen.Add(info.finalDamage); }
     }
+    // 百兽志减伤的联机补算排在钟罩之后：本夹具没有百兽志的怪，只需可编译。
+    internal static class BestiaryCoopGuard
+    {
+        internal static void ModifyFinalDamage(Health health, ref DamageInfo info) { }
+    }
     internal static class NewWeaponEquipState
     {
         internal static bool Equipped;

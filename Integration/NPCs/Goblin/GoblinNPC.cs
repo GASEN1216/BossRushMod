@@ -21,6 +21,7 @@ using BossRush.Utils;
 namespace BossRush
 {
     /// <summary>哥布林 NPC 的唯一运行时状态 owner。</summary>
+    [BossRushAlwaysOn("竞技场与各模式里的补给 NPC")]
     internal sealed class GoblinNpcRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

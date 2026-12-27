@@ -33,7 +33,7 @@ namespace UnityEngine
         public T GetComponentInChildren<T>(bool inactive=false) where T:Component { return GetComponent<T>(); }
         public T[] GetComponentsInChildren<T>(bool inactive=false) where T:Object { if(typeof(T)==typeof(Transform))return new[]{(T)(Object)transform};return Components.OfType<T>().Where(c=>c!=null).ToArray(); }
     }
-    class Transform:Object { public GameObject gameObject;public readonly List<Transform> Children=new List<Transform>();public Vector3 position;public Quaternion rotation;public void SetPositionAndRotation(Vector3 p,Quaternion q){position=p;rotation=q;} }
+    class Transform:Object { public GameObject gameObject;public readonly List<Transform> Children=new List<Transform>();public Vector3 position;public Quaternion rotation;public void SetPositionAndRotation(Vector3 p,Quaternion q){position=p;rotation=q;} public bool IsChildOf(Transform other){return ReferenceEquals(this,other)||other.Children.Contains(this);} }
     struct Vector3 {public float x,y,z;public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}public static Vector3 zero {get{return new Vector3();}}public static Vector3 forward{get{return new Vector3(0,0,1);}}public static Vector3 back{get{return new Vector3(0,0,-1);}}public float sqrMagnitude{get{return x*x+y*y+z*z;}}public static Vector3 operator +(Vector3 a,Vector3 b){return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z);}public static Vector3 operator -(Vector3 a,Vector3 b){return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z);}public static Vector3 operator *(Vector3 a,float b){return new Vector3(a.x*b,a.y*b,a.z*b);} }
     struct Quaternion {public static Quaternion identity{get{return new Quaternion();}}public static Vector3 operator *(Quaternion q,Vector3 v){return v;} }
     static class Time {public static float unscaledTime,time;}
@@ -45,7 +45,7 @@ class CharacterMainControl:MonoBehaviour {public static CharacterMainControl Mai
 class InteractableBase:MonoBehaviour{}
 class LevelManager {public static bool AfterInit=true;}
 class SceneLoader {public static bool IsSceneLoading;}
-namespace BossRush.Utils {static class NPCCommonUtils {public static void FixShaders(GameObject go,string s){}public static void SetLayerRecursively(GameObject go,int layer){go.layer=layer;}}static class NPCNameTagHelper {public static void RegisterOriginalHealthBarName(Transform t,string n,float h,string l){}}}
+namespace BossRush.Utils {static class NPCCommonUtils {public static void FixShaders(GameObject go,string s){}public static void SetLayerRecursively(GameObject go,int layer){go.layer=layer;}}static class NPCInteractionGroupHelper {internal static Transform Menu,Page;internal static bool HasActiveInteractionUI(MonoBehaviour m){return Page!=null&&m.transform==Page;}internal static bool HasInteractionFocus(MonoBehaviour m){return HasActiveInteractionUI(m)||Menu!=null&&m.transform==Menu;}}static class NPCNameTagHelper {public static void RegisterOriginalHealthBarName(Transform t,string n,float h,string l){}}}
 namespace BossRush
 {
     static class Probe {internal static int Creates,Attaches,RegistryWrites,SpawnsWithTrack;internal static readonly List<Task> Tasks=new List<Task>();internal static TaskCompletionSource<CharacterMainControl> DuckGate;}

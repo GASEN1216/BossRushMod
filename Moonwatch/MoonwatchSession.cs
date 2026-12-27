@@ -119,16 +119,17 @@ namespace BossRush
                 if (floodArrival <= 0) StartFlood(false);
                 return;
             }
+            RollTide(dt);
             if (FloodPhase == "receded") return;
             floodRemaining -= dt;
-            if (floodRemaining > 0) return;
             bool high = FloodPhase == "warning";
+            // 闸门比水先动：切换前几秒就开始起落，河面跟着它涨。
+            if (states != null && gateOpen != high && floodRemaining <= MoonwatchTide.Lead) { gateOpen = high; gateAge = 0; }
+            if (floodRemaining > 0) return;
             if (states != null)
             {
                 if (high) baseSeep = states.Current("seep");
                 states.SwitchTogether("flood", high ? "peak" : "base", "seep", high ? "high" : baseSeep, high, Wet, closedDoors);
-                gateOpen = high;
-                gateAge = 0;
             }
             else
             {
@@ -136,7 +137,11 @@ namespace BossRush
                 navigation.Apply(false, high, Wet, closedDoors);
             }
             sounds.Play("spillway", root.transform.Find("Markers/POI/flood"));
-            if (high && region == "tunnel") sounds.Play("tunnel_flood", player.transform);
+            if (high && region == "tunnel")
+            {
+                sounds.Play("tunnel_flood", player.transform);
+                TunnelCrest();
+            }
             FloodPhase = high ? "peak" : "receded";
             if (high) InterruptFloodReads();
             var alarm = root.transform.Find("Markers/POI/flood");
@@ -146,13 +151,21 @@ namespace BossRush
             {
                 if (high)
                 {
-                    show?.Cue("spillway_release", 1, gates.position);
-                    show?.Loop("spillway_release", 2, gates);
-                    if (!afterDark) show?.Cue("spillway_release", 3, gates.position);
+                    // 闸门往上提，水从门底下往下游（南）冲：挂点钉在闸下的水面上，不跟着门走。
+                    if (!spill)
+                    {
+                        spill = new GameObject("MoonwatchSpill").transform;
+                        spill.SetParent(root.transform, false);
+                        spill.SetPositionAndRotation(new Vector3(gates.position.x, .5f, gates.position.z - .3f), Quaternion.Euler(0, 180, 0));
+                    }
+                    show?.Cue("spillway_release", 1, spill.position, spill.rotation);
+                    show?.Loop("spillway_release", 2, spill);
+                    if (!afterDark) show?.Cue("spillway_release", 3, spill.position, spill.rotation, 45);
                 }
-                else show?.Stop("spillway_release", 2, gates);
+                else show?.Stop("spillway_release", 2, spill);
             }
             floodRemaining += high ? 180 : 0;
+            RollTide(0);        // 刚换上来的那套水面当帧就摆到该在的高度，不闪一帧满水
             if (!high)
             {
                 var point = root.transform.Find("Markers/Interact/flood_bag");
@@ -169,6 +182,16 @@ namespace BossRush
                 boat.targetPoint.position = new Vector3(114, y, 55);
             }
             Debug.Log("[Moonwatch] FLOOD " + FloodPhase);
+        }
+
+        private Transform spill;
+        private MoonwatchTide tide;
+        private float gateRest;
+
+        private void RollTide(float dt)
+        {
+            if (tide == null) return;
+            tide.Tick(FloodPhase, floodRemaining, MoonwatchTide.Short(states.Mover("spillway_2").position.y, gateRest), baseSeep != "high", dt);
         }
 
         private bool fishingBound;
@@ -242,18 +265,35 @@ namespace BossRush
             Status(MoonwatchDevices.Powered, false);
         }
 
+        /// <summary>联机房间里不去望月川的那句话，班车与出发前的复查共用。</summary>
+        internal static string CoopRefusal
+        {
+            get
+            {
+                return L10n.T("望月川暂不支持联机。退出联机房间后可以单人前往。",
+                    "Moonwatch Vale doesn't support co-op yet. Leave the co-op room to go there solo.");
+            }
+        }
+
         internal static bool CanEnter(ModBehaviour owner, out string reason)
         {
             reason = null;
             if (owner == null) { reason = L10n.T("Mod 还没准备好", "The mod is not ready yet"); return false; }
             if (!MoonwatchRaidScene.Enabled || !MoonwatchEntry.Unlocked) return false;
+            // 望月川还没有联机适配。班车那里点的时候挡过一次；难度面板或出发地图开着时才进的房间，在真正出发前再挡一次（独立联机版）
+            if (BossRushCoop.IsConnected) { reason = CoopRefusal; return false; }
             if (!MoonwatchRaidScene.IsBundleDeployed())
             {
                 reason = L10n.T("少了望月川的出击场景包，先更新 Mod 资源", "The Moonwatch raid scene bundle is missing. Update the mod's assets");
                 return false;
             }
-            if (owner.GetComponent<TidegateSession>() != null || owner.GetComponent<MoonwatchSession>() != null || owner.GetComponent<SkyIslandSession>() != null
-                || owner.GetComponent<ArenaPrototypeSession>() != null || owner.GetComponent<LastShiftSession>() != null)
+            if (!MoonwatchRaidScene.HasWorldAssets())
+            {
+                reason = L10n.T("望月川的地表、植被或遮挡资源不全，请先更新 Mod 资源",
+                    "Moonwatch terrain, foliage or occlusion assets are missing. Update the mod's assets first.");
+                return false;
+            }
+            if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("上一趟还没收拾完，稍等再走", "Your last trip is still wrapping up. Try again in a moment");
                 return false;
@@ -351,9 +391,13 @@ namespace BossRush
             profile = MoonwatchRaidScene.CreateProfile();
             lease = new ModRaidLease(profile);
             lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
+            bool warmLord = false;
+            Safe("stormlord_check", () => warmLord = StormLordHost.CanMeet());
             MarkLoad("prepare");
             while (lease.StepPreparation()) yield return null;
             MarkLoad("bundle");
+            // 预载要好几帧：这几秒里才进的联机房间也不出发。此时还没发起读图，按「没建起来」收尾，人留在基地。
+            if (BossRushCoop.IsConnected) throw new InvalidOperationException(CoopRefusal);
             lighting = new RaidOfficialLighting();
             prepareLighting(lighting);
             loadStarted = true;
@@ -394,6 +438,8 @@ namespace BossRush
             {
                 states = new MoonwatchStates(root.transform, navigation);
                 states.Start(rng, PinnedState);
+                tide = new MoonwatchTide(root.transform);
+                gateRest = states.PosePosition("spillway_2", "rest").y;
                 FerryReady = states.Current("ferry") == "near";
             }
             else
@@ -404,13 +450,18 @@ namespace BossRush
             if (states == null) world.Apply(false, Wet, closedDoors);
             navigation.Apply(true, false, Wet, closedDoors);
             MarkLoad("tiles");
+            var dressing = DressGround();
+            while (dressing.MoveNext()) yield return dressing.Current;
+            MarkLoad("ground");
             show = new MoonwatchShow(root.transform);
             MarkLoad("show");
             BindMachinery();
             BindStage();
             BindScenery();
             BindDistrict();
-            Safe("lamps", delegate { lamps = new MoonwatchLamps(root.transform); });
+            Safe("lamps", delegate { lamps = new MoonwatchLamps(world); });
+            Safe("night_lamps", LightStreets);
+            BindCountryside();
             BindClues();
             BindResidents();
             BindPens();
@@ -439,6 +490,13 @@ namespace BossRush
                 yield return current;
             }
             Safe("loot_prewarm_release", delegate { (warm as IDisposable)?.Dispose(); });
+            if (warmLord)
+            {
+                var task = StormLordHost.WarmAsync(root.transform, () => !closed && !returnRequested && root != null
+                    && SceneManager.GetActiveScene().handle == entryScene.handle);
+                while (task.Status == Cysharp.Threading.Tasks.UniTaskStatus.Pending) yield return null;
+                task.GetAwaiter().GetResult();
+            }
             MarkLoad("warm");
             navigationReady = true;
             deadline = Time.realtimeSinceStartup + 120;
@@ -476,6 +534,7 @@ namespace BossRush
             map = new MoonwatchMap(this, world, navigation, extraction);
             map.Tick(player.transform.position);
             MoonwatchRuntimeModule.Visits.Arrived();
+            ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);
             MarkLoad("ready");
             Debug.Log("[Moonwatch] ENTER_PASS scene=" + entryScene.path + " spawn=" + Spawn + " exits=" + world.Exits.Count);
         }
@@ -537,6 +596,7 @@ namespace BossRush
             { Close(false, "owner_lost"); return; }
             string mode;
             if (host == null || host.ValidationHasActiveMode(out mode)) { Close(true, "mode_changed"); return; }
+            if (!coopNoticed) NoticeCoopOpened(Time.unscaledDeltaTime);
             // 各子系统各自隔离异常；直接 try/catch，不在每帧路径上分配委托。
 
             if (deathPending || playerHealth == null || playerHealth.IsDead) { ReleaseCable(); ReleaseHoist(); EndPounce(); return; }
@@ -566,11 +626,8 @@ namespace BossRush
                         "Gongs and opera singing carry down the slope — Old Street's market fair is on today, and familiar faces have stalls lined up."), false);
                 }
             }
-            if (tunnelLight)
-            {
-                try { TickTunnelLight(); }
-                catch (Exception e) { TickFault("tunnel_light", e); }
-            }
+            try { gloom?.Tick(player, Time.deltaTime); lamps?.Tick(Time.time, Time.deltaTime); }
+            catch (Exception e) { TickFault("interior_light", e); }
             try { TickRoster(advance); }
             catch (Exception e) { TickFault("roster", e); }
             try { TickCabinets(advance); }
@@ -579,6 +636,8 @@ namespace BossRush
             catch (Exception e) { TickFault("map", e); }
             try { world.SetGallery(surface == "gallery"); world.Focus(player.transform.position, states?.Revision ?? 0, surface == "dome_ring"); }
             catch (Exception e) { TickFault("room", e); }
+            try { TickCountryside(advance); }
+            catch (Exception e) { TickFault("countryside", e); }
             try { SyncRecoveryLayer(); }
             catch (Exception e) { TickFault("recovery", e); }
             if (extraction != null && Time.unscaledTime > enteredAt + 1f)
@@ -604,6 +663,23 @@ namespace BossRush
             // 乘梯和撤离共用一个摇把，读完本帧撤离状态再统一更新。
             try { Crank(crankHandle ? crankHandle : extraction?.CrankAnchor, advance); }
             catch (Exception e) { TickFault("crank", e); ReleaseCrank(); }
+        }
+
+        private float coopSeconds;
+        private bool coopNoticed;
+
+        /// <summary>
+        /// 人已经在望月川才开的房间：只说一声，不收场。强制返航会按撤离结算，等于开个房间就能带着东西回家。
+        /// 连着约一秒都算联机才说，免得一时读不到联机状态就误报。
+        /// </summary>
+        private void NoticeCoopOpened(float unscaledDeltaTime)
+        {
+            if (!BossRushCoop.IsConnected) { coopSeconds = 0f; return; }
+            coopSeconds += unscaledDeltaTime;
+            if (coopSeconds < 1f) return;
+            coopNoticed = true;
+            Status(L10n.T("望月川暂不支持联机，好友进不来。先撤离回基地，再让他们加入。",
+                "Moonwatch Vale doesn't support co-op yet, so friends can't join you here. Extract to base first, then have them join."), true);
         }
 
         private void OnStartedLoading(SceneLoadingContext context)
@@ -727,14 +803,22 @@ namespace BossRush
             Safe("elevator", ReleaseElevator);
             Safe("crank", ReleaseCrank);
             Safe("projector", ReleaseProjection);
+            Safe("countryside", EndCountryside);
+            Safe("ground", delegate { if (skin != null) skin.Dispose(); });
+            skin = null;
+            Safe("surface", delegate { if (finish != null) finish.Dispose(); });
+            finish = null;
             Safe("lamps", delegate { if (lamps != null) lamps.Dispose(); });
             lamps = null;
+            Safe("night_lamps", delegate { if (nightLamps != null) nightLamps.Dispose(); });
+            nightLamps = null;
             Safe("show", () => show?.Dispose());
             show = null;
             Safe("audio", delegate { sounds?.Dispose(); });
             Safe("graph", delegate { if (navigation != null) navigation.Dispose(); });
             navigation = null;
             states = null;
+            tide = null;
             Safe("lighting", delegate { if (lighting != null) lighting.Dispose(); });
             lighting = null;
             Safe("world", delegate { if (world != null) world.Dispose(); });

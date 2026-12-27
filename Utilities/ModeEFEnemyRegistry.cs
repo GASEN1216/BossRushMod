@@ -28,7 +28,12 @@ namespace BossRush
         { return modeEAliveEnemyFactionMap.TryGetValue(enemy, out faction); }
         internal void RemoveNullAliveSlotAt(int index) { modeEAliveEnemies.RemoveAt(index); }
         internal void RemoveFactionSlotAt(Teams faction, int index) { modeEFactionAliveMap[faction].RemoveAt(index); }
-        internal void ClearAliveEnemies() { modeEAliveEnemies.Clear(); }
+        internal void ClearAliveEnemies()
+        {
+            modeEAliveEnemies.Clear();
+            aliveListExternallyChanged = false;
+            aliveListStamp = default(List<CharacterMainControl>.Enumerator);
+        }
         internal void ClearAliveEnemySet() { modeEAliveEnemySet.Clear(); }
         internal void ClearFactionLookup() { modeEAliveEnemyFactionMap.Clear(); }
         internal void ClearFactionAliveLists() { modeEFactionAliveMap.Clear(); }
@@ -37,6 +42,26 @@ namespace BossRush
 
         /// <summary>当前所有存活的 Mode E 敌人（跨阵营）</summary>
         private readonly List<CharacterMainControl> modeEAliveEnemies = new List<CharacterMainControl>();
+
+        // 旧 API 暴露可写的 List。只有列表一直由登记表独占维护时，才允许按集合跳过新兵的清理扫描。
+        private List<CharacterMainControl>.Enumerator aliveListStamp;
+        private bool aliveListExternallyChanged;
+
+        private bool IsAliveIndexCurrent()
+        {
+            if (aliveListExternallyChanged) return false;
+            if (modeEAliveEnemies.Count == 0) return modeEAliveEnemySet.Count == 0;
+            if (modeEAliveEnemies.Count == modeEAliveEnemySet.Count)
+            {
+                // 检查枚举器副本也能识别外部等长替换。异常仅在发现这种改写时触发一次。
+                var stamp = aliveListStamp;
+                try { if (stamp.MoveNext()) return true; }
+                catch (InvalidOperationException) { }
+            }
+
+            aliveListExternallyChanged = true;
+            return false;
+        }
 
         /// <summary>Mode E 存活敌人的去重集合，避免重复注册导致列表和扫描路径膨胀。</summary>
         private readonly HashSet<CharacterMainControl> modeEAliveEnemySet = new HashSet<CharacterMainControl>();
@@ -132,12 +157,14 @@ namespace BossRush
                 return;
             }
 
+            IsAliveIndexCurrent();
             if (!modeEAliveEnemySet.Add(enemy))
             {
                 return;
             }
 
             modeEAliveEnemies.Add(enemy);
+            aliveListStamp = modeEAliveEnemies.GetEnumerator();
             modeEAliveEnemyFactionMap[enemy] = faction;
             AddToFactionAliveList(faction, enemy);
             MarkModeEBossRegenCacheDirty();
@@ -150,8 +177,15 @@ namespace BossRush
                 return;
             }
 
+            bool indexCurrent = IsAliveIndexCurrent();
             bool removedFromSet = modeEAliveEnemySet.Remove(enemy);
-            bool removedFromList = modeEAliveEnemies.Remove(enemy);
+            if (indexCurrent && !removedFromSet && !modeEAliveEnemyFactionMap.ContainsKey(enemy))
+            {
+                return;
+            }
+
+            bool removedFromList = RemoveAliveEnemyFromList(enemy, indexCurrent && removedFromSet);
+            if (removedFromList) aliveListStamp = modeEAliveEnemies.GetEnumerator();
             if (removedFromSet || removedFromList)
             {
                 MarkModeEBossRegenCacheDirty();
@@ -175,6 +209,23 @@ namespace BossRush
             {
                 RemoveFromFactionAliveList(kvp.Key, enemy);
             }
+        }
+
+        private bool RemoveAliveEnemyFromList(CharacterMainControl enemy, bool knownUnique)
+        {
+            // 版本戳与集合均有效时，每个敌人只登记一次。按引用查找，保留旧列表的顺序。
+            if (knownUnique)
+            {
+                for (int i = 0; i < modeEAliveEnemies.Count; i++)
+                {
+                    if (!object.ReferenceEquals(modeEAliveEnemies[i], enemy)) continue;
+                    modeEAliveEnemies.RemoveAt(i);
+                    return true;
+                }
+            }
+
+            // 外部改写过列表或传入了等价的另一份包装对象，仍按原来的 Unity 相等语义删除首项。
+            return modeEAliveEnemies.Remove(enemy);
         }
 
         internal List<CharacterMainControl> GetFactionAliveList(Teams faction)

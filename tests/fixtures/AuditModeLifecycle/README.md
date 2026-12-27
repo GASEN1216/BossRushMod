@@ -62,3 +62,5 @@ Zombie HUD 子项逐字抽取 `ZombieModeRuntimeModule_Hud` 的创建、显隐�
 主线 v2.8.1 百兽志：`autotest_buffer` 与 `f3_save_latch` 共同抽取生产 `AutotestSnapshotItemIds` 并链接实际 `BestiaryItemIds`。保存闩子项核对百兽志账本拒读时不提交快照，读回成功时采集整个百兽志物品号段。原物归属子项核对借出装备未归还、P11 诱饵账未结清、缺少百兽志物品基线时都不开始收回，不写资产也不清恢复键；基线齐全后同一快照可收回并逐号核对到号段末尾。借出与诱饵账的结果由可控替身提供，不写玩家存档。
 
 2026-12-17 联机版同步单机 v2.8.1：主线仍执行计数式 `autotest_restore`，联机版的生产收回要求原物收据，该子项已由 `autotest_buffer` 取代、不再执行（`AutotestRestore.cs` 只随合并保留文本）。主线在其中新增的「缺少百兽志物品基线时不开始收回」改在 `autotest_buffer` 上对真实收据流程断言。主线 `autotest_buffer` 的「按仓库目的地收回」断言依赖 `RemoveOwnedItems(typeId, count, storageUnits)` 的可选参数，合并后的生产采用联机版按原物收据收回的 `RemoveOwnedItems(snapshot, typeId, count)`，没有这个参数，故未移植。
+
+mode_f_rewards 执行真实撤离结算、工事寄存、击杀回血、气泡文本。宿主模拟官方提示和写入后事件两个异常点，并模拟当前上限 150、初始上限 100 的玩家。

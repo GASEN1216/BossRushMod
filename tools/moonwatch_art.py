@@ -202,7 +202,8 @@ def rebuild(pack, output, rows, objects, expected):
     return serialize(b, output, rows, changed, {}, {})
 
 
-def serialize(b, output, rows, changed, replaced, transforms):
+def serialize(b, output, rows, changed, replaced, transforms, moved=None):
+    """moved：原来内嵌、现在长到该外置的网格 {编号: (typetree, 顶点字节)}，接在外置流末尾。"""
     shared, scene, res = (b.files[k] for k in (streams.SHARED, streams.SCENE, streams.RESOURCE))
     stats = [part[2] for part in changed.values()]
     # 依照原顺序紧密重排 resS，保存所有纹理前缀，未改模型只移动偏移指针。
@@ -229,6 +230,12 @@ def serialize(b, output, rows, changed, replaced, transforms):
             if start != offset:
                 replaced[uid] = raw[: -len(tail)] + streams.stream_record(streams.RESOURCE_PATH, offset, size)
     assert start + size == res.Length and len(proof) == len(changed)
+    for uid, (tree, payload) in (moved or {}).items():
+        writer.align_stream(16)
+        tree["m_VertexData"]["m_DataSize"] = b""
+        tree["m_StreamData"].update(offset=writer.Position, size=len(payload), path=streams.RESOURCE_PATH)
+        writer.write_bytes(payload)
+        replaced[uid] = shared.objects[uid].save_typetree(tree)
     b.files[streams.SHARED] = streams.splice_member(shared, replaced)
     scene.reader.flags = scene.flags
     b.files[streams.SCENE] = streams.splice_member(scene, transforms) if transforms else scene.reader

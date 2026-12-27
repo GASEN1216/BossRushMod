@@ -152,6 +152,12 @@ namespace BossRush
         internal static string T(string chinese, string english) { return chinese; }
     }
 
+    /// <summary>联机门面替身：默认单机；号角说明的客机分支由用例置位。</summary>
+    internal static class BossRushCoop
+    {
+        public static bool IsClient;
+    }
+
     internal static class ModeFItemConfigHelper
     {
         internal static void BindUsageUtilitiesToItem(Item item, UsageUtilities usage, float seconds) { }
@@ -195,6 +201,7 @@ namespace BossRush
         internal const int DragonFruit = -1, EmberChili = -2, PhantomMushroom = -3;
         /// <summary>与 Config/ConfigItemIds.cs 同值（那份由 BestiaryRules 夹具直接编译核对）。</summary>
         internal const int Slingshot = 500448;
+        internal const int MoonsquallHelm = 500525, MoonsquallArmor = 500526;
     }
 
     internal static class BackMountainItems

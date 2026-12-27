@@ -31,7 +31,8 @@ namespace BossRush
     internal enum BestiaryWard { None = 0, Mud = 1, Latch = 2, Poison = 4, Slow = 8, Cold = 16 }
 
     /// <summary>能不能用；不是 Use 的都不扣。</summary>
-    internal enum BestiaryUseVerdict { Use = 0, NotMain, NotInRaid, AlreadyActive, RareAlreadyOut, NoRareHere, LedgerUnavailable, TokenPending, TrapsFull }
+    /// <remarks>HostOnly 由运行时给（联机客机在出击里），Judge 不返回它。</remarks>
+    internal enum BestiaryUseVerdict { Use = 0, NotMain, NotInRaid, AlreadyActive, RareAlreadyOut, NoRareHere, LedgerUnavailable, TokenPending, TrapsFull, HostOnly }
 
     /// <summary>判据要的读数（运行时现填，夹具直接造）。</summary>
     internal struct BestiaryUseState

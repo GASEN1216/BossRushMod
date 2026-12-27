@@ -102,7 +102,7 @@ namespace BossRush
             if (rushUntil > elapsed)
             {
                 if ((at - feet).sqrMagnitude > 3.24f || !Sees(p, feet)) return;
-                if (!player.Dashing) Impact(playerHealth, .12f, feet);
+                if (!player.Dashing) Strike(playerHealth, .12f, feet);
                 rushUntil = 0;
                 p.AI.searchedEnemy = null;
                 p.AI.patrolPosition = retreatPrint;

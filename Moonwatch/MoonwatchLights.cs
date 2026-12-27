@@ -18,6 +18,7 @@ namespace BossRush
             internal float HalfPeriod = 5, Radius = 2.5f;
             internal readonly MoonwatchSpot Tracking = new MoonwatchSpot();
             internal GameObject Dust;
+            internal Transform Shaft, Motes;
             internal bool Projector { get { return Id == "projector"; } }
         }
 
@@ -37,6 +38,7 @@ namespace BossRush
 
         private RenderTexture filmCookie;
         private MoonwatchProjection projection;
+        private MoonwatchGlow screenGlow;
         private Texture still;
         private bool failedProjection;
 
@@ -52,7 +54,13 @@ namespace BossRush
                     if (!world.TryGroundAt(center, out float y)) return;
                     center.y = y + .035f;
                     projection = new MoonwatchProjection(root.transform, lens, center);
+                    screenGlow = new MoonwatchGlow(world, root.transform, "MoonwatchFilmGlow", center + Vector3.up * 1.1f, 8.5f);
                 }
+                // 画面映亮前几排座位：换片那一下暗下去再起来，平时轻轻地抖。
+                float level = 1.1f - .5f * Mathf.Exp(-(elapsed % 4f) * 6f) + .07f * Mathf.Sin(elapsed * 5.1f) * Mathf.Sin(elapsed * 2.3f);
+                // 官方灯不认墙：人不在厅里就不点，免得映光漏到南墙外头和屋顶上。
+                if (inCinema) screenGlow.Set(new Color(1.5f, 1.16f, .8f, 0f) * level);
+                else screenGlow.Hide();
                 if (!projection.Begin(elapsed, still)) return;
                 bool shadow = projection.Cast(player);
                 foreach (var post in posts)
@@ -63,7 +71,7 @@ namespace BossRush
             catch (Exception e)
             {
                 failedProjection = true;
-                projection?.Hide();
+                HideFilm();
                 TickFault("projection", e);
             }
         }
@@ -96,10 +104,18 @@ namespace BossRush
             }
         }
 
+        private void HideFilm()
+        {
+            projection?.Hide();
+            screenGlow?.Hide();
+        }
+
         private void ReleaseProjection()
         {
             projection?.Dispose();
             projection = null;
+            screenGlow?.Dispose();
+            screenGlow = null;
             still = null;
             if (!filmCookie) return;
             foreach (var f in fixtures) if (f.Projector && f.Beam) f.Beam.cookie = null;
@@ -169,7 +185,7 @@ namespace BossRush
             f.Hits += damage.isExplosion ? 3 : 1;
             if (f.Hits < 3) return;
             PowerFixture(f, false);
-            if (!f.Projector) show?.Cue("searchlight", 3, f.Head.position);
+            if (!f.Projector) show?.Cue("searchlight", 3, f.Head.position, 11);
             sounds.Play(f.Projector ? "film_break" : "lamp_break", f.Head);
             AskCrew(f.Id, f.Head.position);
         }
@@ -205,7 +221,7 @@ namespace BossRush
                 }
                 else
                 {
-                    projection?.Hide();
+                    HideFilm();
                     still = null;
                     show?.Stop("projector", 1, lens);
                     show?.Stop("projector", 2, lens);
@@ -218,6 +234,8 @@ namespace BossRush
                 sounds.Play("lamp_click", f.Head);
                 show?.Cue("power_on", 3, f.Head.position, .6f);
                 f.Dust = show?.Loop("searchlight", 1, f.Head);
+                f.Shaft = f.Dust ? f.Dust.transform.Find("Stage1_BeamAndSpot_Loop/BeamCone_StretchRoot") : null;
+                f.Motes = f.Dust ? f.Dust.transform.Find("Stage1_BeamAndSpot_Loop/BeamDustMotes_Anchor") : null;
             }
             else show?.Stop("searchlight", 1, f.Head);
         }
@@ -258,11 +276,11 @@ namespace BossRush
                                 "moonwatch_film_frame_" + frame + ".png"));
                             still = strip ? strip.texture : null;
                             if (still) ProjectFrame(f.Beam, still);
-                            else projection?.Hide();
+                            else HideFilm();
                         }
                         CastFilm(f);
                     }
-                    else projection?.Hide();
+                    else HideFilm();
                     // turn 是整机倾倒，卷盘绕机身纵轴自转。旧包只在事件放映时做光强变化。
                     if (f.ReelFront && f.ReelBack)
                     {
@@ -304,7 +322,17 @@ namespace BossRush
                 if (distance < .1f) continue;
                 f.Beam.transform.rotation = Quaternion.LookRotation(target);
                 f.Beam.spotAngle = 2 * Mathf.Atan2(f.Radius, distance) * Mathf.Rad2Deg;
-                if (f.Dust) f.Dust.transform.position = spot;
+                if (f.Dust)
+                {
+                    f.Dust.transform.position = spot;
+                    // 光柱是一米长、一米半径的锥，从灯头拉到地上的光圈；浮尘留在光圈跟前那一截。
+                    if (f.Shaft)
+                    {
+                        f.Shaft.SetPositionAndRotation(origin, f.Beam.transform.rotation);
+                        f.Shaft.localScale = new Vector3(f.Radius, f.Radius, distance);
+                    }
+                    if (f.Motes) f.Motes.SetPositionAndRotation(spot - target / distance * Mathf.Min(7, distance * .5f), f.Beam.transform.rotation);
+                }
                 if (!f.Tracking.Advance(dt, true, region == "main" && (spot - foot).sqrMagnitude <= f.Radius * f.Radius)) continue;
                 show?.Cue("searchlight", 2, foot);
                 Recall(foot, 2, false, 0, 0, true);

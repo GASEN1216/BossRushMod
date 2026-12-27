@@ -4,6 +4,7 @@ using UnityEngine;
 namespace BossRush
 {
     /// <summary>婚姻与婚礼建筑运行时状态的唯一 owner。</summary>
+    [BossRushAlwaysOn("天空岛等包的居民也能结婚，婚礼系统共用")]
     internal sealed partial class WeddingRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour _owner;

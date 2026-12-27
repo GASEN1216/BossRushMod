@@ -1,5 +1,6 @@
 namespace BossRush
 {
+    [BossRushAlwaysOn("NPC 名牌与 NPC 服务缓存的清理 owner，各包 NPC 共用")]
     internal sealed partial class CommonNpcRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

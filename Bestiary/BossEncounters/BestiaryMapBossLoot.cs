@@ -66,7 +66,11 @@ namespace BossRush
             string id = mark.BossId;
             mark.Stripped = StripExclusives(character, id);
             if (mark.Child) { Remember(mark); return; }
-            if (string.Equals(id, MapBossIds.DragonDescendant, StringComparison.Ordinal)) BestiaryLedger.MarkDescendantSlain();
+            if (string.Equals(id, MapBossIds.DragonDescendant, StringComparison.Ordinal))
+            {
+                BestiaryLedger.MarkDescendantSlain();
+                CoopPersonalProgressRuntimeModule.DescendantSlain(); // 联机房主：在线队友各记自己的档；单机直接返回
+            }
             MapBossLootOutcome outcome = MapBossLootOutcome.None;
             bool delivered = false;
             int typeId = 0;

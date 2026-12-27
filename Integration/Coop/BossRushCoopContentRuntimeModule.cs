@@ -135,6 +135,9 @@ namespace BossRush
             }
             if (agent.Item.TypeID == FrostmourneIds.WeaponTypeId)
                 FrostmourneWeaponConfig.TryAddIceEffectsToGraphic(agent.gameObject);
+            // 祝融的枪身火平时由本机持枪驱动挂；队友手里那把没有驱动，在这里补（按实例幂等，本机那把不会挂两份）。
+            else if (agent.Item.TypeID == ZhurongConfig.TypeId)
+                DragonBreathWeaponConfig.TryAddFireEffectsToGraphic(agent.gameObject);
         }
 
         private static void OnSnapshotRequested(Item item, Dictionary<string, string> data)
@@ -274,17 +277,23 @@ namespace BossRush
         }
         internal static void PruneSummonOwners()
         {
-            if (instance == null || !BossRushCoop.IsHost) return;
-            var remove = new List<CharacterMainControl>();
+            // 每帧都会来：没有召唤物时直接走，有要清的才建列表。
+            if (instance == null || !BossRushCoop.IsHost || instance.summonEntities.Count == 0) return;
+            List<CharacterMainControl> remove = null;
             foreach (var pair in instance.summonEntities)
             {
                 BossRushCoopPlayer owner = BossRushCoop.FindPlayer(pair.Value.Player);
-                if (pair.Key == null) { remove.Add(pair.Key); continue; }
-                if (owner != null && owner.IsConnected && owner.AssetId == pair.Value.Asset && owner.Character == pair.Value.Character) continue;
-                pair.Key.gameObject.SetActive(false);
-                UnityEngine.Object.Destroy(pair.Key.gameObject);
+                bool gone = pair.Key == null;
+                if (!gone && owner != null && owner.IsConnected && owner.AssetId == pair.Value.Asset && owner.Character == pair.Value.Character) continue;
+                if (!gone)
+                {
+                    pair.Key.gameObject.SetActive(false);
+                    UnityEngine.Object.Destroy(pair.Key.gameObject);
+                }
+                if (remove == null) remove = new List<CharacterMainControl>();
                 remove.Add(pair.Key);
             }
+            if (remove == null) return;
             foreach (CharacterMainControl character in remove) instance.summonEntities.Remove(character);
         }
         private void OnSummon(BossRushCoopMessage message)

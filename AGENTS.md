@@ -9,14 +9,14 @@
 ## 1. 项目概览
 
 《逃离鸭科夫》（Escape from Duckov）的 Unity Mod，含 BossRush、Mode D–H、丧尸模式、天空岛、鸭王征程与内容集成。C# 7.3，命名空间 `BossRush`，运行于游戏内嵌 Mono 和 Unity 主线程。
-没有 `.csproj`；`compile_official.bat` 显式列源码，以本机游戏程序集与创意工坊 Harmony 真编译。官方反编译源 `鸭科夫源码/` 只读，不参与编译；Harmony、反射和官方类型需对照现码。
-质量证据分为 Windows 编译、`tests/` 守卫与属性测试、隔离回归、游戏内实机；前三者不能证明实机正确。维护语言、文档、回复与提交信息默认中文。
+`compile_official.bat` 显式列源码，以本机游戏程序集与创意工坊 Harmony 真编译。官方反编译源 `鸭科夫源码/` 只读，不参与编译；Harmony、反射和官方类型需对照现码。
+质量证据分为 Windows 编译、`tests/` 守卫与属性测试、隔离回归、游戏实测；前三者不能替代实测。维护语言、文档、回复与提交信息默认中文。
 
 ## 2. 常用命令
 
 在仓库根目录用 PowerShell 的 `& "$PWD\compile_official.bat"` 正式构建；Dev 构建先设 `$env:BOSSRUSH_DEV_BUILD="1"`，再调同一完整路径。`cmd /c` 在沙箱下可能误报找不到命令。守卫：`python tools/run_guards.py --changed-only`（全量去参数）；回归：`python tools/run_runtime_regressions.py --filter <名字>`（全量去参数）；语法探针：`python tools/verify_syntax.py --with-bcl`；改 Wiki 时 `npm --prefix wiki-site run build`。
-构建自动探测 `GAME_PATH` / `WORKSHOP_PATH`。默认复制 DLL 并逐字节核对游戏目录中的目标，复制或核验失败返回非零。仅编译时设 `BOSSRUSH_COMPILE_ONLY=1`，需要部署时移除此变量。`BOSSRUSH_NO_PAUSE=1` 跳过等待。隔离构建的 `GAME_PATH` 指向游戏 Managed 的**拷贝**，不用 junction；交付部署用正式构建，不把 Dev DLL 留在游戏目录；正式构建前移除 `BOSSRUSH_DEV_BUILD`，设为 `0` 仍会启用 Dev。依赖游戏 DLL 的夹具环境变量见 `tests/AGENTS.md`。
-Git Bash 的 heredoc 会把连续反斜杠折半，含 `\\n` 之类转义的补丁写成脚本文件再运行，写完按字节复核。`.bat` 保持 CRLF，修改勿用 `sed -i`；`compile_official.bat` 的注释用 ASCII 标点，避免 `chcp 65001` 下尾段被当命令执行。独立联机版正式构建后部署到游戏目录 `Mods/BossRushCoop`（核心 `BossRush.dll` 与入口 `BossRushCoop.dll` 都逐字节核对）；owner 未要求时不生成候选包或 ZIP。互斥与重启契约见 `docs/contracts.md` §7。
+构建探测 `GAME_PATH` / `WORKSHOP_PATH`。默认部署 DLL 并逐字节核对，失败返回非零。仅编译时设 `BOSSRUSH_COMPILE_ONLY=1`，需要部署时移除此变量。`BOSSRUSH_NO_PAUSE=1` 跳过等待。隔离构建的 `GAME_PATH` 指向游戏 Managed 的**拷贝**，不用 junction；交付部署用正式构建，不把 Dev DLL 留在游戏目录；正式构建前移除 `BOSSRUSH_DEV_BUILD`，设为 `0` 仍会启用 Dev。依赖游戏 DLL 的夹具环境变量见 `tests/AGENTS.md`。
+Git Bash 的 heredoc 会把连续反斜杠折半，含 `\\n` 之类转义的补丁写成脚本文件再运行，写完按字节复核。`.bat` 保持 CRLF，修改勿用 `sed -i`；`compile_official.bat` 的注释用 ASCII 标点，避免 `chcp 65001` 下尾段被当命令执行。联机版部署到 `Mods/BossRushCoop`，不主动打包；见 `docs/contracts.md` §7。
 
 ## 3. 子系统地图
 
@@ -44,9 +44,9 @@ python tools/run_guards.py --filter OfficialCompileList
 
 自定义物品 / 装备 TypeID 用 500xxx 区间，严格递增，不回填删掉的号。TypeID 会进存档键、掉落表、Wiki 与调试流程，复用会破坏存档。
 
-- 当前登记范围：`500001-500520`。
+- 当前登记范围：`500001-500533`。
 - 保留空洞：`500009`、`500047`，不回填。
-- 下一可用：`500521`。
+- 下一可用：`500534`。
 - 新增时同时更新本节、`docs/contracts.md` §1 与 `docs/reference/Bossrush使用物品ID表.md`（`TypeIdLedgerGuard` 交叉核对前两处），接线清单见 `Integration/AGENTS.md`。Boss、NPC、建筑的字符串 ID 不占这个序列。
 
 ### 4.4 `DisplayNameRaw` 必须配本地化注入
@@ -121,7 +121,7 @@ python tools/run_guards.py --filter OfficialCompileList
 
 ### 4.16 新增内容：可以加，但要接得上
 
-- 新内容与 `SCHEMA+` 可以自主实现；每件内容要有获取途径、用途和系统接线。后续商品不再放入叮当商店，按背景分配给已有可结婚自定义 NPC；细则见 `Integration/AGENTS.md`「新增物品 / 装备要接的地方」与「原根规则 §4.16」。
+- 新内容与 `SCHEMA+` 可以自主实现；每件内容要有获取途径、用途和系统接线。后续商品不放叮当商店，按背景分配给已有可结婚自定义 NPC；细则见 `Integration/AGENTS.md`「新增物品 / 装备要接的地方」与「原根规则 §4.16」。并在 `architecture/packs.json` 选包。
 - 存档扩展保留旧档默认值、掩码与版本，复用 `BossRushSaveCoordinatorEngine` 和 `BossRushSlotJsonStore`。
 - 资源重打前核对作者工程，贴图导入和头盔校准按 `Integration/AGENTS.md` 执行；作者工程路径由 `tools/unity_project_path.py` 解析。 可见硬实物必须配合形实体，不能用 Trigger 或高度豁免替代；物理语义、空隙和验收见 `SkyIsland/AGENTS.md` §6.1。
 - 历史交付范围不是长期禁令；破坏性事项仍按 §10。
@@ -143,7 +143,7 @@ python tools/run_guards.py --filter OfficialCompileList
 
 ## 7. 工作方式
 
-先读代码、调用点、构建脚本、守卫与专项规则，触及兼容面再读 `docs/contracts.md`；官方行为以 `鸭科夫源码/` 核实。历史审查、日志片段与猜测只是线索，未运行验证时明说。
+先读代码、调用点、构建脚本、守卫与专项规则，触及兼容面再读 `docs/contracts.md`；官方行为以 `鸭科夫源码/` 核实。历史审查、日志片段与猜测只是线索，未运行验证时明说。质量基准：`docs/guides/quality-bar/`。
 最小化相关改动、复用官方系统与仓库现有管线，不做无关重构；实施方式及 `COMPAT` / `SCHEMA+` 自己定，玩法数值按「好玩、可证、改动小、可回退」判断并记理由；§10 事项先问。
 多个会话可能共写工作区：动手前和提交前看 `git status`，只修改、暂存自己的文件。
 
@@ -161,7 +161,7 @@ python tools/run_guards.py --filter OfficialCompileList
 ## 10. 必须先得到 owner 明确同意的事
 
 删除 / 迁移 / 批量重写玩家数据或存档；破坏性 schema / 兼容变更；TypeID 复用、删除、回填或改已发布 key；写官方存档键或加新 `Duckov.Quests` 任务；破坏公开 API / 外部协议；密钥与服务配置；`git push`、PR、创意工坊发布、部署流水线或全局构建改造；启动游戏、读写玩家存档；大幅改经济；模式状态机或 Harmony / 反射策略整体替换；大规模目录迁移、批量格式化 / 清理 catch；删除 git 外本地文件。
-已授权例外：官方 `NoteIndex` 镜像、天空岛任务 590001 / 590011–590013、鸭王征程任务 590101–590106、2026-09-25 已授权的 Jeff 新内容引导 590201–590214，2026-10-22 已授权的 Jeff 蚀日花冠引导 590215，2026-11-11 已授权的 Jeff 末班编组站引导 590216，2026-11-19 已授权的 Jeff 收藏册引导 590217，2026-11-28 已授权的小明祝融喷火器任务 590218，2026-12-04 已授权的考古学家百兽志任务 590219–590223，以及 2026-12-10 已授权的 NPC 委托 590224–590299（叮当 / 羽织 / 阿稳 / 闸伯 / 余响与天空岛居民等常驻 NPC 的系列任务，现用 590224–590265）、2026-12-11 已授权的望月川外区支线 590300–590349（现用 590300–590316，出处见 docs/design/moonwatch-dam/README.md「拍板与进度」2026-12-11 记录），均以 Mod 状态为权威并过滤官方保存快照；授权不扩到其它新任务。已明确授权的当次工作不用重复问。
+已授权例外：官方 `NoteIndex` 镜像（含 `BossRushStorm_`《岚潮风录》）、天空岛任务 590001 / 590011–590013、鸭王征程任务 590101–590106、2026-09-25 已授权的 Jeff 新内容引导 590201–590214，2026-10-22 已授权的 Jeff 蚀日花冠引导 590215，2026-11-11 已授权的 Jeff 末班编组站引导 590216，2026-11-19 已授权的 Jeff 收藏册引导 590217，2026-11-28 已授权的小明祝融喷火器任务 590218，2026-12-04 已授权的考古学家百兽志任务 590219–590223，以及 2026-12-10 已授权的 NPC 委托 590224–590299（叮当 / 羽织 / 阿稳 / 闸伯 / 余响与天空岛居民等常驻 NPC 的系列任务，现用 590224–590265）、2026-12-11 已授权的望月川外区支线 590300–590349（现用 590300–590319，出处见 docs/design/moonwatch-dam/README.md「拍板与进度」2026-12-11 记录）、2026-12-22 已授权的老吴沙漠之鹰转枪模组任务 590370、2026-12-23 已授权的岚潮终局接力主线 590350–590369（现用 590350–590356），均以 Mod 状态为权威并过滤官方保存快照；授权不扩到其它新任务。已明确授权的当次工作不用重复问。
 
 ## 11. 不是规则来源的目录与文件
 

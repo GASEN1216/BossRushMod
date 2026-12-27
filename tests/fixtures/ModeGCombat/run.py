@@ -83,8 +83,10 @@ def main():
     generated += "}\n"
     generated += member(sources["ModeGCoopRuntime.cs"], "internal sealed class ModeGCoopCombat") + "\n}\n"
     generated += "namespace BossRush {\n" + member(sources["ModeGCoopRuntime.cs"], "internal sealed class ModeGCoopActor") + "\n" + member(sources["ModeGCoopRuntime.cs"], "internal sealed class ModeGCoopParticipant") + "\n" + member(sources["ModeGCoopRuntime.cs"], "internal sealed class ModeGCoopWorld") + "\ninternal sealed partial class ModeGRuntimeModule {\n"
-    for signature in ("internal long CoopRequestedAdmissionBaseline", "internal bool CoopRunWasClient", "internal bool CoopRunHasWorldAuthority", "internal void FreezeCoopAdmission(", "private void ClearCoopBossReferences()"):
+    for signature in ("internal long CoopRequestedAdmissionBaseline", "internal bool CoopRunWasClient", "internal bool CoopRunHasWorldAuthority", "internal void FreezeCoopAdmission(", "private void ClearCoopBossReferences()", "private void BeginCoopGuestWave("):
         generated += member(sources["ModeGCoopRuntime.cs"], signature) + "\n"
+    generated += member(sources["ModeGRuntimeLifecycle.cs"], "private CharacterMainControl SoleCoopBoss(") + "\n"
+    generated += member(sources["ModeGRuntimeLifecycle.cs"], "private void HandlePlayerDeadEvent(") + "\n"
     generated += "}}\n"
     extracted = OUT / "ProductionExtracted.cs"
     extracted.write_text(generated, encoding="utf-8")

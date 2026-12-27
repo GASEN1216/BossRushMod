@@ -28,6 +28,7 @@ namespace BossRush {
   internal static void Emit(Sent packet,bool fromHost){Handlers[packet.Target+":"+packet.Topic](new BossRushCoopMessage{SenderId=packet.Sender,IsFromHost=fromHost,Json=packet.Json});}
  }
  internal sealed class ModBehaviour {internal SkyIslandSession Session;internal T GetComponent<T>() where T:class{return Session as T;}internal void ShowMessage(string value){}}
+ internal static class BossRushCoopMapPaymentCompatibility {internal static bool HoldsMapVote(){return false;}}
  internal static class SkyIslandSceneReferenceBridge {internal static bool IsActiveScene=true;}
  internal static class SkyIslandOfficialQuestTable {internal static string NextContactObjective(SkyIslandStoryData value){return null;}}
  internal static class SkyIslandOfficialQuestStory {internal static readonly Dictionary<string,SkyIslandStoryService> Stores=new Dictionary<string,SkyIslandStoryService>();internal static SkyIslandStoryService Resolve(ModBehaviour owner,out bool onIsland){onIsland=owner.Session!=null;SkyIslandStoryService value;return Stores.TryGetValue(BossRushCoop.LocalAssetId,out value)?value:null;}}

@@ -445,3 +445,19 @@ Boss --> Weapon["PhantomWitchScytheWeaponConfig"]
 本人镰刀领域的真实 `DealRealmDamage` 查询已从固定 32 改按需增容，保留缓冲最多 1024 后用完整 OverlapSphere，不截断目标；按本人 caster 归属，不加世界房主门，原队伍/角色/距离/伤害/诅咒过滤保留。个人代理的 `AuditCombatSeptember` Realm 111 条生产断言及饱和/fallback 副本负向通过；实际物理、网络伤害及帧耗仍待 L3。
 
 世界女巫首次 Initialize 即冻结实体归属；真实 cone、Boss 诅咒领域与 minion 异步续作检查原 caster/boss 的 HasEntityAuthority。Stop 不把旧镜像或旧房间首领变成离线世界 owner，晚到随从在实际创建与认领之间失去归属时销毁。个人镰刀领域继续按本人 caster 归属，未增加世界房主门。四首领工厂的原 room/role lease 与实体 helper 分别有生产执行边界用例；原版物理、同步到达及帧耗仍须 L3。
+
+## 2026-12-22 招牌打法（只对玩家）
+
+实现在 [PhantomWitchAbilityController_Signature.cs](file://Integration/PhantomWitch/PhantomWitchAbilityController_Signature.cs)，演出在 [WitchSignatureFx.cs](file://Integration/BossSignature/WitchSignatureFx.cs)。本节数值覆盖上面几节里的旧值。
+
+共用件在 `Integration/BossSignature/`：[BossSignatureRules.cs](file://Integration/BossSignature/BossSignatureRules.cs)（纯判据，夹具 `BestiaryRules` 直接编译）、[BossSignatureStrike.cs](file://Integration/BossSignature/BossSignatureStrike.cs)（落刀口）、[BossSignatureFx.cs](file://Integration/BossSignature/BossSignatureFx.cs)（火、烟、裂纹、笔刷冲击圈与「眼里朱砂光」预告）。
+
+- 新招和新伤害只对主角本人用；鸭王杯、阵营战里和别的 Boss 互打时一律走旧数值、旧顺序。血量、护甲、抗性不动。
+- 重招原始伤害 52：6 级头甲、40 血，竞技场每下 10.4（4 下），岚潮后地图版 ×2（2 下），地图版技能上限因此从旧值抬到 28。
+- 必杀不看护甲、难度、抗性，约 12 秒一次，放完停 1.5 秒，不在画面里不放，不能打断，翻滚能穿。
+- 判定几何与画面共用同一份函数，改半径或角度只改 `BossSignatureRules`。
+- 对玩家时招式范围 ×1.16、起手 ×0.85；主要镰斩 52、连段快刀 36；攻击间隔一 / 二 / 三阶段 1.0 / 0.7 / 0.9 秒。
+- 瞬移斩后接一刀快的，二阶段起再接一刀重的（有意拉开快慢）。
+- 回旋镰：掷出 9 米、悬停 0.28 秒、沿弧线飞回手里，去回各算一次命中；飞行期间手里的镰刀隐藏，回手、换阶段、被打断都要还回来。
+- 必杀「谢幕」（二阶段起）：三个身影围住玩家，跟 1 秒、锁 0.6 秒，三道 5.5 米 / 76° 的扇形一起落下，最多算一次，扣七成血。
+- 影子由 `BossFxMirror` 照真身现身后的网格画，统一放在 `Character` 层：官方会把视野外的敌人挪到不渲染的层，照抄层号影子会跟着消失；真身站在玩家背后时也由影子补上。

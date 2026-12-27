@@ -324,12 +324,15 @@ namespace BossRush
         ///   （ShouldCampaignFinalBossAltarExist）与交互体（CanStartCampaignFinalBoss）
         ///   都以它为门，所以「每次成功武装播一次」是免费的，不需要额外的 played 标志。
         ///   打输重进是新场景、新召唤石、新独白，即「每次挑战一次」。
+        ///
+        /// 【队友召唤】独白只会弹在房主屏幕上，房主不点就一直不刷 Boss，所以队友按的召唤石
+        ///   跳过独白直接生成。标志在首个 await 之前读，此时仍在处理命令的同步调用栈里。
         /// </summary>
         private async UniTask StartCampaignFinalBossPrologueThenSpawnAsync(int runId)
         {
             try
             {
-                await CampaignDialoguePlayer.PlayFinalBossPrologueAsync();
+                if (!coopRemoteFinalAdmission) await CampaignDialoguePlayer.PlayFinalBossPrologueAsync();
             }
             catch (OperationCanceledException)
             {
@@ -433,7 +436,8 @@ namespace BossRush
         /// <summary>复用关卡刷怪点与落地工具，避免把 Boss 放进玩家面前的墙体。</summary>
         private Vector3 ResolveCampaignFinalBossSpawnPosition()
         {
-            CharacterMainControl main = CharacterMainControl.Main;
+            // 队友召唤时以他的位置为准；单机与房主自己召唤时请求者为空
+            CharacterMainControl main = coopFinalRequester != null ? coopFinalRequester : CharacterMainControl.Main;
             if (main == null) throw new InvalidOperationException("campaign_player_unavailable");
             Vector3[] points = _owner.GetCurrentSceneSpawnPoints();
             if (points != null && points.Length > 0)

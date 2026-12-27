@@ -177,7 +177,7 @@ namespace BossRush
         /// <summary>
         /// 创建预警圆圈
         /// </summary>
-        private GameObject CreateWarningCircle(Vector3 position, float chargeTime)
+        private static GameObject CreateWarningCircle(Vector3 position, float chargeTime)
         {
             GameObject circleObj = RentWarningCircle();
             circleObj.transform.position = position + Vector3.up * 0.08f;
@@ -242,6 +242,7 @@ namespace BossRush
 
             // 播放永恒彩虹生成音效
             ModBehaviour.Instance?.PlaySoundEffect(DragonKingConfig.Sound_RainbowSpawn);
+            if (BossRushCoop.IsHost) CoopShowRainbow(bossCharacter, centerPos);
 
             // 生成星星 - 预分配List容量
             List<GameObject> stars = new List<GameObject>(starCount);
@@ -270,10 +271,13 @@ namespace BossRush
             // 螺旋运动
             float startTime = Time.time;
             float halfDuration = duration * 0.5f;
+            RainbowBurstFx burst = null;
 
             while (Time.time - startTime < duration && bossCharacter != null)
             {
                 float elapsed = Time.time - startTime;
+                // 收回来的最后一段亮圈，收完爆一下（只对玩家）
+                if (burst == null && elapsed >= duration - BossSignatureRules.RainbowBurstWarn && CanSignature()) burst = RainbowBurstFx.Begin(bossCharacter, this);
 
                 // 实时获取龙王位置作为中心点（跟随龙王移动）
                 Vector3 currentCenter = bossCharacter.transform.position;
@@ -320,6 +324,8 @@ namespace BossRush
 
                 yield return null;
             }
+
+            StrikeRainbowBurst(burst);
 
             // 清理星星
             foreach (var star in stars)
@@ -374,6 +380,7 @@ namespace BossRush
                     {
                         warningLines.Add(line);
                         activeWarningLines.Add(line); // 添加到全局清理列表
+                        if (BossRushCoop.IsHost) CoopShowLance(bossCharacter, playerCharacter, IsFactionTargetMode(), currentPos, rotation, chargeSeconds);
 
                         // 播放长矛警告音效（每条线都播放）
                     }
@@ -421,7 +428,7 @@ namespace BossRush
         /// 核心线在 <paramref name="chargeSeconds"/> 内从 0.12 m 涨到 0.25 m，<paramref name="appearSeconds"/> 内淡入；
         /// <paramref name="bandScale"/> 按同时在场的条数压危险带的不透明度，叠满时中心不超过约 0.4。
         /// </summary>
-        private GameObject CreateHorizontalWarningLine(Vector3 center, float length, float rotationY, float chargeSeconds, float appearSeconds, float bandScale)
+        private static GameObject CreateHorizontalWarningLine(Vector3 center, float length, float rotationY, float chargeSeconds, float appearSeconds, float bandScale)
         {
             try
             {
@@ -539,7 +546,7 @@ namespace BossRush
         /// <summary>
         /// 激活长矛的 Blade 子物体
         /// </summary>
-        private void ActivateLanceBlade(GameObject lance)
+        private static void ActivateLanceBlade(GameObject lance)
         {
             if (lance == null) return;
 
@@ -567,8 +574,9 @@ namespace BossRush
             if (!CoopAiPredictionHealthProtection.HasEntityAuthority(bossCharacter)) return false;
             if (BossRushCoop.IsConnected && !IsFactionTargetMode())
             {
+                // 联机：翻滚的人跳过，矛留给后面的人。单机与阵营战不在这里跳过，翻滚碰到矛时矛当场消耗（与主线一致），免伤在 ApplyDamageToPlayer。
                 foreach (BossRushCoopPlayer member in BossRushCoop.Players)
-                    if (member.IsAlive && CheckLanceTarget(lance, member.Character,
+                    if (member.IsAlive && !BossSkillDamageRules.IsDodging(member.Character) && CheckLanceTarget(lance, member.Character,
                         member.Character.transform.position + Vector3.up * DragonKingConfig.PlayerTargetHeightOffset)) return true;
                 return false;
             }
@@ -577,8 +585,7 @@ namespace BossRush
 
         private bool CheckLanceTarget(GameObject lance, CharacterMainControl targetCharacter, Vector3 playerPos)
         {
-            if (lance == null || targetCharacter == null || targetCharacter.Health == null || targetCharacter.Health.IsDead
-                || BossSkillDamageRules.IsDodging(targetCharacter))
+            if (lance == null || targetCharacter == null || targetCharacter.Health == null || targetCharacter.Health.IsDead)
             {
                 return false;
             }
@@ -600,7 +607,7 @@ namespace BossRush
             // 近距离命中仍保留旧逻辑，避免改变玩家体感
             if (toPlayerSqr < lanceLengthSqr)
             {
-                ApplyDamageToPlayer(DragonKingConfig.EtherealLanceDamage, targetCharacter);
+                ApplyLanceDamage(targetCharacter);
                 DragonKingFxShared.HitBurst(lancePos, LanceHitColor);
                 return true;
             }
@@ -615,7 +622,7 @@ namespace BossRush
             float toPlayerDistance = Mathf.Sqrt(toPlayerSqr);
             if (toPlayerDistance <= 0.001f)
             {
-                ApplyDamageToPlayer(DragonKingConfig.EtherealLanceDamage, targetCharacter);
+                ApplyLanceDamage(targetCharacter);
                 DragonKingFxShared.HitBurst(lancePos, LanceHitColor);
                 return true;
             }
@@ -631,7 +638,7 @@ namespace BossRush
                 if (hit.collider.gameObject == targetCharacter.gameObject ||
                     hit.collider.transform.IsChildOf(targetCharacter.transform))
                 {
-                    ApplyDamageToPlayer(DragonKingConfig.EtherealLanceDamage, targetCharacter);
+                    ApplyLanceDamage(targetCharacter);
                     DragonKingFxShared.HitBurst(hit.point, LanceHitColor);
                     return true;
                 }
@@ -642,6 +649,12 @@ namespace BossRush
 
 
         // ========== 以太长矛2攻击（切屏） ==========
+
+        /// <summary>切屏剑阵第 i 条线的中点：前 8 条沿朝向从 0 到 2 m 均匀分布，后 8 条从 2 m 缩回 1 m。</summary>
+        private static Vector3 ScreenLancePoint(Vector3 basePos, Vector3 forward, int i)
+        {
+            return basePos + forward * (i < 8 ? (i + 1) / 8f * 2f : 2f - (i - 7) / 8f);
+        }
 
         /// <summary>
         /// 执行以太长矛2攻击（切屏剑阵）
@@ -669,25 +682,12 @@ namespace BossRush
                 Vector3 playerForward = lastLanceTargetForward;
                 playerForward.y = 0;
                 playerForward = playerForward.normalized;
+                if (BossRushCoop.IsHost) CoopShowLanceFan(bossCharacter, playerCharacter, IsFactionTargetMode(), basePos, playerForward, wave < 2);
 
                 // 同时创建所有警告线（每条旋转5度），初始透明
                 for (int i = 0; i < linesPerWave; i++)
                 {
-                    // 计算每条线的位置（内联计算，无需额外数组）
-                    Vector3 linePos;
-                    if (i < 8)
-                    {
-                        // 前8条：从0到2m，均匀分布
-                        float t = (i + 1) / 8f;
-                        linePos = basePos + playerForward * (t * 2f);
-                    }
-                    else
-                    {
-                        // 后8条：从2m缩减到1m
-                        float t = (i - 7) / 8f;
-                        linePos = basePos + playerForward * (2f - t * 1f);
-                    }
-
+                    Vector3 linePos = ScreenLancePoint(basePos, playerForward, i);
                     float rotation = i * 5f;
                     // 16 条同时画、0.3 s 淡入、0.5 s 蓄满；危险带按 10/16 压淡，叠满时中心不糊成一整块（VB-11）。
                     GameObject line = CreateHorizontalWarningLine(linePos, lineLength, rotation, 0.5f, 0.3f, 10f / linesPerWave);
@@ -776,6 +776,7 @@ namespace BossRush
             {
                 if (player == null) return;
                 if (BossSkillDamageRules.IsDodging(player)) return;
+                if (Time.time < contactMutedUntil) return;
 
                 // 创建伤害信息
                 DamageInfo dmgInfo = new DamageInfo(bossCharacter);
@@ -792,6 +793,9 @@ namespace BossRush
                 // 使用原版伤害系统
                 bool damageApplied = false;
 
+                // 受击体前缀会乘岚潮倍率；走不到那条前缀的两种情况（没有受击体、联机队友的代理）在这里先乘
+                if (player.mainDamageReceiver == null || CoopCombat.IsTeammate(player)) StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);
+
                 // 优先使用mainDamageReceiver
                 if (player.mainDamageReceiver != null)
                 {
@@ -801,7 +805,6 @@ namespace BossRush
                 // 后备：直接使用Health组件
                 else if (player.Health != null)
                 {
-                    StormSurgeMapBuff.ApplySkill(player.Team, ref dmgInfo);
                     player.Health.Hurt(dmgInfo);
                     damageApplied = true;
                 }

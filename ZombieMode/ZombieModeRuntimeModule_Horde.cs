@@ -30,6 +30,18 @@ namespace BossRush
                 if (horde != null && horde.Busy) horde.EndWave();
                 return;
             }
+            // 联机房间里不出尸团和组合技：外形、接管与伤害都只在房主这台机器上，队友只会看到丧尸凭空消失。
+            // 打到一半才连上的那团整套拆掉（丧尸放回官方 AI），不留着压波次结算。
+            if (BossRushCoop.IsConnected)
+            {
+                if (horde != null)
+                {
+                    ResetZombieModeHorde();
+                    horde = null;
+                }
+                NotifyCoopZombieHordeOff();
+                return;
+            }
             if (horde == null) horde = new ZombieModeHordeRuntime(this);
             try { horde.Tick(deltaTime, GetZombieModeRuntimeNow()); }
             catch (Exception e)
@@ -202,7 +214,8 @@ namespace BossRush
             GrantZombieModeFieldRequisitionCharges(charges, defeated ? "HordeDefeated" : "HordeInterrupted");
             if (defeated)
             {
-                runState.BonusSurgePicksPending += ZombieModeHordeTuning.DefeatExtraCardPicks;
+                runState.BonusSurgePicksPending = AddZombieModeSurgeCount(
+                    runState.BonusSurgePicksPending, ZombieModeHordeTuning.DefeatExtraCardPicks);
                 try { TrySpawnZombieModeEliteLootbox(runState.RunId, at); }
                 catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 尸团精英匣失败: " + e.Message); }
             }

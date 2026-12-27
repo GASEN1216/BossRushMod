@@ -291,6 +291,7 @@ namespace BossRush
             {
                 if (!BossRushCoop.HasWorldAuthority || !BossRushCoop.HasBoundScene || coopZombieExtractionPending) return false;
                 if (!CoopZombieAllInsideExtraction(runState.ActiveExtractionArea)) return false;
+                if (!coopReturn.TryArm()) return false;
                 runState.ExtractionSuccessHandled = true;
                 coopZombieExtractionPending = true;
                 RefreshCoopZombieExtractionEligibility(runState.ActiveExtractionArea);

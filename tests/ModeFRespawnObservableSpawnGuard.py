@@ -7,6 +7,7 @@ import sys
 
 RESPAWN = Path("ModeF/ModeFRespawn.cs")
 PHASES = Path("ModeF/ModeFPhases.cs")
+PRESSURE = Path("ModeF/ModeFPressure.cs")
 ENTRY = Path("ModeF/ModeFEntry.cs")
 
 
@@ -52,6 +53,7 @@ def forbid(text: str, needle: str, message: str) -> int | None:
 def main() -> int:
     respawn = clean_source(RESPAWN.read_text(encoding="utf-8"))
     phases = PHASES.read_text(encoding="utf-8")
+    pressure = clean_source(PRESSURE.read_text(encoding="utf-8"))
     entry = extract_method_body(clean_source(ENTRY.read_text(encoding="utf-8")), "internal bool StartModeF()")
     if not entry or entry.count("StartModeFRun();") != 1 or not (
         entry.index("StartModeFRun();") < entry.find("spawnRuntime.ModeESpawnAllBosses(")
@@ -157,7 +159,10 @@ def main() -> int:
         (respawn, "modeFPendingRespawnCount = Mathf.Max(0, modeFPendingRespawnCount - 1);", "Mode F must preserve one-at-a-time pending decrement"),
         (phases, "private const float MODEF_BOSS_RETARGET_INTERVAL = 1.5f;", "Mode F target refresh interval must stay 1.5s"),
         (phases, "private const float MODEF_BOSS_INTEGRITY_CHECK_INTERVAL = 1f;", "Mode F integrity interval must stay 1s"),
-        (phases, "modeFBossAiControllers.Remove(boss);", "Mode F AI controller cache must be invalidated during boss cleanup"),
+        (extract_method_body(pressure, "private AICharacterController GetModeFBossAIController(") or "",
+         "modeFBossAiControllers.Remove(boss);", "Mode F must discard a stale AI controller when lookup fails"),
+        (extract_method_body(respawn, "private void CleanupModeFBossRuntimeState(") or "",
+         "modeFBossAiControllers.Remove(boss);", "Mode F AI controller cache must be invalidated during boss cleanup"),
     ):
         result = require(text, needle, message)
         if result is not None:

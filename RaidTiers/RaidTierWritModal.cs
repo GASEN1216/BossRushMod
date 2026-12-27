@@ -108,6 +108,14 @@ namespace BossRush
         {
             if (string.IsNullOrEmpty(mapId)) return;
             if (!previewOnly && onConfirm == null) return;
+            // 拆分版：险境档位包没生效时不弹选档，直接按确认出发处理（只看档位的预览什么都不做）
+            if (!BossRushPacks.IsOn(BossRushPackIds.RaidTiers))
+            {
+                if (previewOnly) return;
+                try { onConfirm(); }
+                catch (Exception e) { Debug.LogWarning("[RaidTier] 跳过选档直接出发失败: " + e.Message); }
+                return;
+            }
             Close();
             try
             {

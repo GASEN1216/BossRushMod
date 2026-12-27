@@ -21,6 +21,7 @@ namespace BossRush
     /// <summary>
     /// 护士 NPC 唯一实例状态 owner，沿用 NPCModuleRegistry 的生成与销毁顺序。
     /// </summary>
+    [BossRushAlwaysOn("竞技场与各模式里的补给 NPC")]
     internal sealed class NurseNpcRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

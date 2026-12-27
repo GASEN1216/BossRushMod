@@ -11,6 +11,8 @@ namespace BossRush
     {
         /// <summary>场景 ID，同时是险境档位的 mapId（官方确认区的险境命令条照常挂上）。</summary>
         internal string Id;
+        /// <summary>这张图在哪个创意工坊资源包里（拆分版里包没生效就不列这条；PackEntryGateGuard 要求每条都写）。</summary>
+        internal string Pack;
         internal string NameCN, NameEN;
         /// <summary>每趟入场费。走官方 Cost：先扣账户余额，不够再扣身上现金。</summary>
         internal long Fee;
@@ -39,26 +41,26 @@ namespace BossRush
         {
             new ModMapTravelDestination
             {
-                Id = TidegateRaidScene.SceneId, NameCN = "潮闸镇", NameEN = "Tidegate", Fee = 3000L,
+                Id = TidegateRaidScene.SceneId, Pack = BossRushPackIds.Tidegate, NameCN = "潮闸镇", NameEN = "Tidegate", Fee = 3000L,
                 Preview = "tidegate-preview.png", WorldRoot = TidegateRaidScene.WorldRootName,
                 Anchors = new[] { "Markers/POI/POI_广场", "Markers/POI/POI_公路检查站", "Markers/POI/POI_码头" }
             },
             new ModMapTravelDestination
             {
-                Id = LastShiftRaidScene.SceneId, NameCN = "末班编组站", NameEN = "Last Shift Yard", Fee = 2000L,
+                Id = LastShiftRaidScene.SceneId, Pack = BossRushPackIds.LastShift, NameCN = "末班编组站", NameEN = "Last Shift Yard", Fee = 2000L,
                 Preview = "lastshift-preview.png", WorldRoot = LastShiftRaidScene.WorldRootName,
                 Anchors = new[] { "Markers/POI/POI_poi_platformE", "Markers/POI/POI_poi_platformW", "Markers/POI/POI_poi_repair" },
                 Forbidden = NearLastShiftTrack
             },
             new ModMapTravelDestination
             {
-                Id = SkyIslandSceneReferenceBridge.SceneId, NameCN = "天空岛", NameEN = "Sky Islands", Fee = 5000L,
+                Id = SkyIslandSceneReferenceBridge.SceneId, Pack = BossRushPackIds.SkyIsland, NameCN = "天空岛", NameEN = "Sky Islands", Fee = 5000L,
                 Preview = "skyisland-preview.png", WorldRoot = "SkyIslandWorld",
                 Anchors = new[] { "POI_B", "POI_C", "POI_D" }
             },
             new ModMapTravelDestination
             {
-                Id = MoonwatchRaidScene.SceneId, NameCN = "望月川", NameEN = "Moonwatch Valley", Fee = 3000L,
+                Id = MoonwatchRaidScene.SceneId, Pack = BossRushPackIds.Moonwatch, NameCN = "望月川", NameEN = "Moonwatch Vale", Fee = 3000L,
                 Preview = "moonwatch-preview.png", WorldRoot = MoonwatchRaidScene.WorldRootName,
                 Anchors = new[] { "Markers/Exits/bus", "Markers/Interact/power", "Markers/Exits/ferry" }
             },
@@ -81,10 +83,10 @@ namespace BossRush
             return null;
         }
 
-        /// <summary>这一版里有没有这张图（望月川受 <see cref="MoonwatchRaidScene.Enabled"/> 开关）。</summary>
+        /// <summary>这一版里有没有这张图（望月川受 <see cref="MoonwatchRaidScene.Enabled"/> 开关；拆分版里所在包没生效就没有）。</summary>
         internal static bool Offered(ModMapTravelDestination d)
         {
-            if (d == null) return false;
+            if (d == null || !BossRushPacks.IsOn(d.Pack)) return false;
             if (string.Equals(d.Id, MoonwatchRaidScene.SceneId, StringComparison.Ordinal)) return MoonwatchRaidScene.Enabled;
             return true;
         }

@@ -221,7 +221,7 @@ DragonKingBossGunRuntime --> DragonKingBossGunConfig : "使用配置"
 - [DragonKingBossGunConfig.cs:105-167](file://Integration/DragonKing/Weapons/DragonKingBossGunConfig.cs#L105-L167)
 
 ### 方天画戟能力（焚皇断界戟）
-- 右键技能“龙皇裂地”：按住 ADS 键进行跃击预览，轨迹基于实际飞行弧线计算，落点需通过障碍物与墙壁检测；松开后若有效则执行跃击砸落，前方生成火柱区域。
+- 右键技能“龙皇裂地”：按住 ADS 键进行跃击预览，轨迹基于实际飞行弧线计算，落点需通过障碍物与墙壁检测；松开后若有效则执行跃击砸落，落点一根、周围一圈五根，共六道火柱。
 - 三段连招：横扫—挑天—重劈，每段附带火焰附加伤害与灼烧 Buff，第三段拉拽敌人。
 - 联动标记：攻击叠加印记（最多 5 层），右键砸落时引爆全部印记造成爆燃伤害。
 
@@ -385,3 +385,19 @@ RUNTIME --> LIFE["主控制器生命周期"]
 出生与战斗权限固定在原实体：实际 Initialize 在任何技能激活前将客端角色 MarkReplica，将房主角色 TrackAuthority；身体碰撞、光束、岩浆、弹幕、长矛及孩儿护我异步工厂均检查 HasEntityAuthority，原镜像或旧房间实体在 Stop 后不升级为新单机世界 owner。四种自定义首领工厂（龙皇、龙裔、女巫、沙暴冠军）共用既有 contact 文件内的 CoopBossCreationLease，捕获出生时 role/room，待工厂或装备 await 后继续检查原 lease。同房暂空握手保留，真实 Stop 与非空新房间永久撤销；新单机实体正常运行。
 
 各端重播的冲击波保留本人的官方强制移动，独立冻结本机 body、asset、local scene handle 及原 room/role；断网、换人、切图或换房后清掉旧波，重连不继续旧击退。`DragonKingCoopWorld` 159 条生产断言包含真实龙裔碰撞 Hurt、原镜像拒伤、世界出生 lease 与个人冲击波原身体边界。永久实体归属 helper 的真实 Harmony 用例由底层专题另覆盖，这里以可变 API 边界验证实际伤害调用点。上述修复为 L1/L2，真实网络伤害、位置与满房性能仍需 L3。
+
+## 2026-12-22 招牌打法（只对玩家）
+
+实现在 [DragonKingAbilityController_Signature.cs](file://Integration/DragonKing/DragonKingAbilityController_Signature.cs)，演出在 [KingSignatureFx.cs](file://Integration/BossSignature/KingSignatureFx.cs)。
+
+共用件在 `Integration/BossSignature/`：[BossSignatureRules.cs](file://Integration/BossSignature/BossSignatureRules.cs)（纯判据，夹具 `BestiaryRules` 直接编译）、[BossSignatureStrike.cs](file://Integration/BossSignature/BossSignatureStrike.cs)（落刀口）、[BossSignatureFx.cs](file://Integration/BossSignature/BossSignatureFx.cs)（火、烟、裂纹、笔刷冲击圈与「眼里朱砂光」预告）。
+
+- 新招和新伤害只对主角本人用；鸭王杯、阵营战里和别的 Boss 互打时一律走旧数值、旧顺序。血量、护甲、抗性不动。
+- 重招原始伤害 52：6 级头甲、40 血，竞技场每下 10.4（4 下），岚潮后地图版 ×2（2 下），地图版技能上限因此从旧值抬到 28。
+- 必杀不看护甲、难度、抗性，约 12 秒一次，放完停 1.5 秒，不在画面里不放，不能打断，翻滚能穿。
+- 判定几何与画面共用同一份函数，改半径或角度只改 `BossSignatureRules`。
+- 出招从 `signatureBag1 / 2` 抽，袋子由 `Phase1Sequence / Phase2Sequence` 生成：每轮招数不变，顺序不固定。
+- 冲锋、虚影枪、切屏剑阵按重招伤害算；同一波虚影枪 0.25 秒内对玩家只算一下。
+- 半血后冲锋多第三段，起手 0.62 秒；对玩家冲锋时身体接触只推开、不另算伤害（`MuteContact`）。
+- 万彩虹环收回的最后 0.8 秒亮圈，随后 4.5 米爆发，隔墙打不到。
+- 必杀「龙息横扫」（`FlameSweep`）：吸气 1.5 秒，前 0.9 秒跟着玩家转；0.7 秒内扫过 100°，射程 12 米，火速 42 米每秒，打中即倒；墙和半人高掩体都挡得住。冷却好了却够不着时先冲锋靠近。

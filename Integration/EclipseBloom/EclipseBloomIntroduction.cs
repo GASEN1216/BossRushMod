@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>Jeff 官方任务页的花冠引导。Mod 分槽事实为权威，死亡即撤销本次接取。</summary>
+    [BossRushPack(BossRushPackIds.Arena)]
     internal sealed class EclipseBloomIntroduction : BossRushRuntimeModuleBase, IOfficialQuestClient
     {
         internal const int QuestId = 590215;
@@ -219,9 +220,9 @@ namespace BossRush
             try { return openedSlot == SavesSystem.CurrentSlot; }
             catch (Exception) { return false; }
         }
-        private void RefreshPlayerDeathSubscription()
+        private void RefreshPlayerDeathSubscription(bool noLevelManager = false)
         {
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = noLevelManager ? null : CharacterMainControl.Main;
             Health next = player == null ? null : player.Health;
             if (playerHealth == next) return;
             // 死亡切图可能先换主角，再到模块回调；换订阅前消费旧主角的死亡事实。
@@ -259,9 +260,9 @@ namespace BossRush
 
         public override void OnSceneLoaded(SceneRuntimeContext context)
         {
-            RefreshPlayerDeathSubscription();
+            RefreshPlayerDeathSubscription(context.NoLevelManager);
             if (marker != null && !EclipseBloomEncounterPlacement.IsLoaded(marker.gameObject.scene)) RemoveMapMarker();
-            if (!InBase()) jeff = null;
+            if (context.NoLevelManager || !InBase()) jeff = null;
         }
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {

@@ -9,7 +9,7 @@ namespace BossRush
 {
     enum ModeHLifecycle { None, Drafting, RosterLocked, MatchBrief, MatchFighting, Intermission }
     class Run { public string RunId="season"; public long RunSeed=17,OwnerToken=1,StateSequence; public int MatchIndex=1,TechnicalRetrySequence; public ModeHLifecycle Lifecycle=ModeHLifecycle.Drafting; public void RestoreMatchIndex(int match,int retry,long sequence) {MatchIndex=match;TechnicalRetrySequence=retry;StateSequence=sequence;} }
-    class Roster { public int RerollsUsed,MatchIndex; public string RunId; public List<int> Allies=new List<int>(),Enemies=new List<int>(); }
+    class Roster { public int AllyPower=1000,EnemyPower=1000; public int RerollsUsed,MatchIndex; public string RunId; public List<int> Allies=new List<int>(),Enemies=new List<int>(); }
 
     class Health {public bool IsDead;}
     class CharacterMainControl {public Health Health;public object characterPreset; public Item CharacterItem;public static CharacterMainControl Main {get{return BossRushCoop.FindPlayer(BossRushCoop.LocalPlayerId).Character;}}}
@@ -87,7 +87,6 @@ namespace BossRush
         public void BeginProjection(){_coopProjection=true;_coopProjectionRoom=BossRushCoop.RunId;_coopProjectionToken=BossRushCoop.SceneToken;}public bool Projecting{get{return _coopProjection;}}
         CombatControl _combatControl=new CombatControl();
         bool GroupModeEnabled { get { return true; } }
-        int GroupMatchIndex { get { return 1; } }
         public int Starts, Bells;
         void RestoreCoopSpectators() {} void ProtectCoopSpectators(float dt) {}
         void RefreshCoopSlot() {}
@@ -142,38 +141,14 @@ namespace BossRush
         public bool RequestFlush(out string error,bool bypass=false) { error=null;return !Faults.FlushFail && source.FlushPending(); }
     }
     static class Faults { public static bool StoreFail,FlushFail,PaymentFail; }
-    static class ModeHConfig { public const int SeasonMatchCount=6,CurrentSchemaVersion=1,MinOdds=1,MaxOdds=5; }
     partial class ModeHGroupBattle { public const int WinnerBlue=1,WinnerRed=2; }
     static class L10n { public static string T(string cn,string en) {return en;} }
-    class ModeHCashBetRecord { public string runId; public int matchIndex,status,kind,betSide,odds,combatStarted; public long payout,amount; }
-    static class ModeHCashBetService
-    {
-        public const int StatusReserved=1,StatusSettled=2,KindItems=1;
-        public const int BetSideBlue=1,BetSideRed=2;
-        public static ModeHCashBetRecord Current;
-        public static long StandingAmount;
-        public static int Reserves;
-        public static bool TryReserve(string run,int match,int odds,long amount,out string failure,int side)
-        {failure=null;if(Current!=null&&Current.status==StatusReserved)return false;Reserves++;Current=new ModeHCashBetRecord {runId=run,matchIndex=match,odds=odds,amount=amount,status=StatusReserved,betSide=side};return true;}
-        public static int Payments,ItemPayments,Refunds; public static bool TryRefund(string context,out long amount) {amount=0;if(Faults.PaymentFail || Current==null || Current.status!=StatusReserved)return false;amount=Current.amount;Current.payout=amount;Current.status=3;Refunds++;return true;}
-        public static ModeHCashBetRecord ReservedFor(string run,int match) {return Current!=null&&Current.status==StatusReserved&&Current.runId==run&&Current.matchIndex==match?Current:null;}
-        public static bool TryMarkCombatStarted(string run,int match) {return true;}
-        public static bool TrySettleItems(string run,int match,bool won,long seed) {ItemPayments++;long paid;return TrySettle(run,match,won,0,0,"",out paid);}
-        public static bool TrySettle(string run,int match,bool won,long a,long b,string c,out long payout)
-        {
-            payout=0;if(Faults.PaymentFail)return false;
-            if(Current==null||Current.runId!=run||Current.matchIndex!=match||Current.status!=StatusReserved)return false;
-            Current.status=StatusSettled;Current.payout=payout=won?Current.amount*2:0; Payments++;return true;
-        }
-        public static long SaturatingAdd(long a,long b) {return a+b;}
-    }
     class ModeHHallOfFameRecordDto
     {
         public string hallOfFameId,archetypeId,quirkId,createdUtc,aliasKey,temperamentId,anomalyId,signatureCommandId,gameBuildSignature,modBuildSignature;
         public int schemaVersion,seasonVersion,maxOddsWin,finalVirtualStakeCredits;
         public List<string> scarIds,matchReportIds,substituteHistory;
     }
-    static class ModeHGroupHallOfFame { public const string ArchetypeTag="group"; public static string EncodeScore(int w,int m,long n) {return w+":"+m+":"+n;} }
     static class ModeHSaveFlushCoordinator
     {
         public static int SeasonWrites;
@@ -244,7 +219,7 @@ namespace BossRush
             Check(!ledger.ResolveSide("r",1,true),"reconnect retains original side");
             Check(ledger.Prepare("r",1,7,true,9),"same-round retry reuses choice");
             Check(!ledger.Prepare("r",1,8,false,2),"same-round seed mismatch cannot claim readiness");
-            ModeHCashBetService.Current=new ModeHCashBetRecord {runId="r",matchIndex=1,status=1,amount=100};
+            ModeHCashBetService.Current=new ModeHCashBetRecord {runId="r",matchIndex=1,status=1,amount=100,payoutNumerator=920,payoutDenominator=460};
             var result=new ModeHCoopResult {Run="r",Match=1,Seed=7,Winner=1,Token="one"};
             Check(!ledger.Apply(new ModeHCoopResult {Run="r",Match=1,Seed=8,Winner=1,Token="wrong"},false),"wrong seed cannot settle a reserved bet");
             Faults.PaymentFail=true;Check(!ledger.Apply(result,false),"failed payment does not acknowledge result");
@@ -259,7 +234,7 @@ namespace BossRush
             var final=new ModeHCoopResult {Run="r",Match=6,Seed=7,Winner=2,Token="last",Final=true};
             Check(ledger.Apply(final,false),"item forfeit closes through existing item journal");
             Check(ModeHCashBetService.Current.payout==0,"forfeited winner does not collect winnings");
-            Check(ModeHSaveFlushCoordinator.Hall["hof|r"].quirkId=="1:2:50","hall of fame uses own picks and own net");
+            Check(ModeHSaveFlushCoordinator.Hall["hof|r"].quirkId=="group:1:2:50","hall of fame uses own picks and own net");
             Check(ledger.Apply(final,false)&&ModeHSaveFlushCoordinator.Hall.Count==1,"hall replay is idempotent");
             Faults.FlushFail=true;Check(!ledger.Prepare("later",1,1,false,1),"durable flush gates ready");
             Faults.FlushFail=false;Check(ledger.Prepare("later",1,1,false,1),"durable prepare can resume");
@@ -280,6 +255,7 @@ namespace BossRush
             Check(refund.CancelUnstarted("skip-cash",1,777)&&!refund.Owns("skip-cash",1)&&ModeHCashBetService.Current.payout==71&&ModeHCashBetService.Refunds==refunds+1,"H skipped cash returns full original amount and removes only unconfirmed participation");Check(refund.CancelUnstarted("skip-cash",1,777)&&ModeHCashBetService.Refunds==refunds+1,"H refund receipt retries cannot pay twice");
             Check(refund.Prepare("skip-item",1,778,false,2),"H next round accepts a new confirmation after skip");ModeHCashBetService.Current=new ModeHCashBetRecord {runId="skip-item",matchIndex=1,status=1,kind=1,amount=90};Check(!refund.CancelUnstarted("skip-item",1,999),"H wrong seed cannot cancel another prepared bet");int releaseBefore=ModeHItemBetStake.Releases;Check(refund.CancelUnstarted("skip-item",1,778)&&ModeHItemBetStake.Releases==releaseBefore+1,"H skipped original item stake unlocks exact existing items");
             Check(refund.Prepare("started",1,779,false,2),"H real confirmed bet owns ledger");ModeHCashBetService.Current=new ModeHCashBetRecord {runId="started",matchIndex=1,status=1,combatStarted=1,amount=80};Check(!refund.CancelUnstarted("started",1,779)&&ModeHCashBetService.Current.status==1,"H skip cannot refund actual started combat");
+            ChipRegression.Run(Check);
             Console.WriteLine("ModeHCoop PASS: "+checks+" assertions; production room coordination and ledger; in-memory host/save adapters.");
         }
     }

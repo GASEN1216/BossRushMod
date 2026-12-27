@@ -120,6 +120,17 @@ namespace BossRush
             rackPeriod = 15;
         }
 
+        /// <summary>
+        /// 具名头目亲手打到你：fraction 是穿着这张图该有的护甲时掉几成，换成固定伤害走官方护甲，穿得更好就更肉。
+        /// 机关、急流、窑火、塌方这些场地伤害仍走 Impact，不看护甲。
+        /// </summary>
+        private static void Strike(Health health, float fraction, Vector3 at)
+        {
+            if (!health || health.IsDead || health.Invincible) return;
+            health.Hurt(new DamageInfo(null) { damageType = DamageTypes.normal,
+                damageValue = BestiaryAbilityRules.Geared(fraction, MoonwatchCrewRules.GearTier, 0f), ignoreDifficulty = true, damagePoint = at });
+        }
+
         private static void Impact(Health health, float fraction, Vector3 at)
         {
             if (!health || health.IsDead || health.Invincible) return;
@@ -267,6 +278,8 @@ namespace BossRush
                 TickWaterContact();
             }
             if (states == null) return;
+            try { MoveValley(dt); }
+            catch (Exception e) { TickFault("valley", e); }
             if (mixing && region == "main" && NearDistrict(player.transform.position, 35, 75, 60))
                 states.Move("mixer", Mathf.Repeat(elapsed / 5, 1));
             // 命中回调只排队。离开摄影棚时仍要把在途的景片落到底。
@@ -280,7 +293,11 @@ namespace BossRush
                     if (!falling.TryGetValue(id, out age))
                     {
                         states.StartMotion(id, id);
-                        show?.Cue("flat_fall", 0, states.Mover(id).position);
+                        // 灰从板子拍下去的那一片往两边挤：原点在落地那片的正中，+z 朝倒的方向，按板宽拉开。
+                        Transform flat = states.Mover(id);
+                        Vector3 way = pendingFalls[id] == "down_a" ? Vector3.forward : Vector3.back;
+                        var dust = show?.Cue("flat_fall", 0, flat.position + way * 1.75f, Quaternion.LookRotation(way));
+                        if (dust) dust.transform.localScale = new Vector3(4, 1, 1);
                         sounds.Play("flat_fall", states.Mover(id));
                     }
                     float t = Mathf.Clamp01((age + dt) / .6f);

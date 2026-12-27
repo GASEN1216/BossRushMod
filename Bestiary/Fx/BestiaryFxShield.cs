@@ -62,7 +62,7 @@ namespace BossRush
             ArenaTrialsFx.SetRadius(footing, radius * 0.95f, ArenaTrialsFx.RuneInnerRadius);
 
             BestiaryFxEmitSpec spec = BestiaryAbilityFx.Spec(BossRushParticleShape.Ring, BossRushFxBlend.Additive, BossRushFxKit.GainBright,
-                new Color(0.94f, 0.96f, 1f, 0.18f), BestiaryAbilityFx.A(glow, 0.16f));
+                BestiaryAbilityFx.A(BestiaryFxShared.PaperRice, 0.18f), BestiaryAbilityFx.A(glow, 0.16f));
             spec.FadeIn = 0.35f; spec.Area = 0.02f; spec.Height = ShellHeight; spec.Rate = 2.6f; spec.SizeMin = shellSize * 0.98f; spec.SizeMax = shellSize;
             spec.Life = 1.3f; spec.GrowFrom = 0.96f; spec.GrowTo = 1.05f;
             shell = BestiaryAbilityFx.Emitter(t, "Shell", spec);
@@ -107,7 +107,7 @@ namespace BossRush
                 sparks.SpeedMax = 4f;
                 BestiaryAbilityFx.Play(at, sparks);
                 BestiaryAbilityFx.Play(transform.position + Vector3.up * ShellHeight,
-                    BossRushFxKit.Shockwave(BestiaryAbilityFx.A(glow, 0.45f), shellSize, 1.12f, 0.3f, false));
+                    BestiaryAbilityFx.Wave(BestiaryAbilityFx.A(glow, 0.6f), shellSize, 1.12f, 0.3f, false));
             }
             catch (Exception e)
             {
@@ -125,7 +125,7 @@ namespace BossRush
                 Vector3 center = feet + Vector3.up * ShellHeight;
                 if (shell != null) shell.Clear(true);
                 End(0.3f);
-                BestiaryAbilityFx.Play(center, BossRushFxKit.Shockwave(BestiaryAbilityFx.A(glow, 0.7f), shellSize, 1.6f, 0.4f, false));
+                BestiaryAbilityFx.Play(center, BestiaryAbilityFx.Wave(BestiaryAbilityFx.A(glow, 0.85f), shellSize, 1.6f, 0.4f, false));
                 // 碎片沿用玻璃碎屑的预设（细长菱形、会转、有重量），只换成护盾的颜色、从壳面向外炸
                 BossRushFxBurst shards = BestiaryAbilityFx.Bits(BestiaryFxStyle.Glass, 16);
                 shards.Main = BestiaryAbilityFx.A(glow, 0.9f);
@@ -143,7 +143,7 @@ namespace BossRush
                 BestiaryAbilityFx.Play(center, bolts);
                 BestiaryAbilityFx.Play(center, BossRushFxKit.Glint(glow, 1.6f, 0.22f));
                 BestiaryAbilityFx.Play(feet + Vector3.up * ArenaTrialsFx.GroundLift,
-                    BossRushFxKit.Shockwave(BestiaryAbilityFx.A(glow, 0.55f), radius * 0.85f, 2.2f, 0.5f, true));
+                    BestiaryAbilityFx.Wave(BestiaryAbilityFx.A(glow, 0.75f), radius * 0.85f, 2.2f, 0.5f, true));
                 ArenaTrialsFx.SoundAt(BossRushInkSkin.SfxBellShatter, feet);
             }
             catch (Exception e)

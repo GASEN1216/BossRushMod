@@ -47,6 +47,12 @@ namespace BossRush
             get { return "duck_npc_blueprint"; }
         }
 
+        /// <summary>管着多张归属不同的蓝图：模块本身归核心，逐张按 BossRushPacks.PackOfDuckNpc 判包。</summary>
+        public string Pack
+        {
+            get { return BossRushPackIds.Core; }
+        }
+
         /// <summary>
         /// 生成顺序。现有：快递员 10、哥布林 20、护士 30，这里取 40 排在最后。
         /// 该值只决定遍历顺序，不参与任何门控，但必须与现有值互不相同
@@ -99,7 +105,8 @@ namespace BossRush
             for (int i = 0; i < blueprints.Count; i++)
             {
                 DuckNpcBlueprint blueprint = blueprints[i];
-                if (blueprint != null && !blueprint.isPermanent && blueprint.AllowsScene(sceneName))
+                if (blueprint != null && !blueprint.isPermanent && blueprint.AllowsScene(sceneName)
+                    && BossRushPacks.IsOn(BossRushPacks.PackOfDuckNpc(blueprint.id)))
                 {
                     return true;
                 }
@@ -172,7 +179,8 @@ namespace BossRush
                 for (int i = 0; i < blueprints.Count; i++)
                 {
                     DuckNpcBlueprint blueprint = blueprints[i];
-                    if (blueprint == null || blueprint.isPermanent || !blueprint.AllowsScene(sceneName))
+                    if (blueprint == null || blueprint.isPermanent || !blueprint.AllowsScene(sceneName)
+                        || !BossRushPacks.IsOn(BossRushPacks.PackOfDuckNpc(blueprint.id)))
                     {
                         continue;
                     }

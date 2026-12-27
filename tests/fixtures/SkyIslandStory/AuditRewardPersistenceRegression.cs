@@ -1,12 +1,127 @@
 using System;
+using System.Collections.Generic;
 using BossRush;
 using Duckov.Economy;
 using Saves;
 
 internal static class AuditRewardPersistenceRegression
 {
+    private static void CheckGlobalRead(Action<bool, string> check)
+    {
+        const string unlock = "BossRush_Achievements", claims = "BossRush_AchievementRewards";
+        foreach (string key in new[] { unlock, claims })
+        {
+            SavesSystem.SaveGlobal(unlock, new List<string> { "first_clear", "completionist" });
+            SavesSystem.SaveGlobal(claims, new List<string> { "first_clear" });
+            SavesSystem.FailGlobalKey = key;
+            BossRushAchievementManager.Initialize();
+            BossRushAchievementManager.DebugResetAll();
+            BossRushAchievementManager.ResetStaticCaches();
+            check(((List<string>)SavesSystem.DurableGlobal[unlock]).Count == 2 &&
+                ((List<string>)SavesSystem.DurableGlobal[claims]).Count == 1, "failed key protects both globals on shutdown " + key);
+            BossRushAchievementManager.Initialize();
+            SavesSystem.FailGlobalKey = null;
+            BossRushAchievementManager.Initialize();
+            check(BossRushAchievementManager.IsUnlocked("completionist") && BossRushAchievementManager.IsRewardClaimed("first_clear"),
+                "recover global pair after read failure " + key);
+            BossRushAchievementManager.ResetStaticCaches();
+        }
+        SavesSystem.Switch(9888);
+        var journal = new AchievementRewardJournal();
+        EconomyManager.Money = long.MaxValue - 1;
+        check(!journal.TryPay("too_big", 2, id => false) && !SavesSystem.Global.ContainsKey(AchievementRewardJournal.IntentKey),
+            "overflow does not lock the cross-slot intent");
+        check(journal.TryPay("fits", 1, id => false) && EconomyManager.Money == long.MaxValue, "other reward remains available");
+        check(journal.TryPay("fits", 1, id => false) && EconomyManager.Money == long.MaxValue, "finalize existing receipt at cap");
+        journal.Complete();
+        journal.Shutdown();
+        SavesSystem.Switch(9895);
+        EconomyManager.Money = 100;
+        journal = new AchievementRewardJournal();
+        EconomyManager.AfterAdd = () => SavesSystem.Switch(9896);
+        check(!journal.TryPay("switched", 5, id => false), "a new slot cannot finalize the previous slot's payment");
+        EconomyManager.AfterAdd = null;
+        journal.Shutdown();
+        check(!SavesSystem.KeyExisits(AchievementRewardJournal.ReceiptKey) && !SavesSystem.KeyExisits("EconomyData"),
+            "switching inside a money observer does not publish the original wallet or receipt");
+    }
+
+    private static void CheckAlbum(Action<bool, string> check)
+    {
+        SavesSystem.Switch(9889);
+        const string key = CollectionBookPersistence.StorageKey;
+        EconomyManager.Money = 100;
+        var album = new CollectionBookPersistence(null, () => true);
+        var before = album.Load();
+        before.JeffAccepted = true;
+        album.Store(before);
+        var next = before.Clone();
+        next.PaidSeries.Add(0);
+        bool ready = false;
+        Func<bool> collect = () =>
+        {
+            if (!ready) return false;
+            SavesSystem.Save("EconomyData", (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData());
+            SavesSystem.Save("Inventory", "removed");
+            return true;
+        };
+        Func<bool> pay = () => BossRushMoneyTransfer.TryAdd(500, "album");
+        EconomyManager.RejectAdd = true;
+        check(!album.TryRegister(next, collect, pay), "rejected payment does not consume item");
+        EconomyManager.RejectAdd = false;
+        album.RequestFlush();
+        check(!CollectionBookPersistence.Decode((string)SavesSystem.Durable[9889][key]).PaidSeries.Contains(0),
+            "rejected payment preserves previous album");
+        EconomyManager.AfterAdd = SavesSystem.Collect;
+        EconomyManager.ThrowAfterAdd = true;
+        check(album.TryRegister(next, collect, pay) && EconomyManager.Money == 600, "paid despite observer failure");
+        EconomyManager.AfterAdd = null;
+        EconomyManager.ThrowAfterAdd = false;
+        album.RequestFlush();
+        SavesSystem.Collect();
+        SavesSystem.SaveFile(false);
+        check(!CollectionBookPersistence.Decode((string)SavesSystem.Durable[9889][key]).PaidSeries.Contains(0),
+            "official collection cannot publish album without assets");
+        ready = true;
+        SavesSystem.FailPhysical = true;
+        album.RequestFlush();
+        SavesSystem.FailPhysical = false;
+        SavesSystem.ClearStuckSaving();
+        EconomyManager.Money += 10;
+        album.RequestFlush();
+        album.Dispose();
+        SavesSystem.CrashReload(9889);
+        check(EconomyManager.Money == 610 && SavesSystem.Load<string>("Inventory") == "removed" &&
+            CollectionBookPersistence.Decode(SavesSystem.Load<string>(key)).PaidSeries.Contains(0),
+            "physical retry persists fresh wallet, inventory and paid album together");
+        SavesSystem.Switch(9890);
+        const string broken = "{\"schemaVersion\":1,\"registered\":false}";
+        SavesSystem.Save(key, broken);
+        using (var damaged = new CollectionBookPersistence(null, () => true))
+        {
+            damaged.Load();
+            check(damaged.HasWriteBarrier && !damaged.TryRegister(next, collect, pay), "malformed album blocks payment and replacement");
+        }
+        check(SavesSystem.Load<string>(key) == broken && EconomyManager.Money == 610, "keep damaged album and money intact");
+        foreach (bool result in new[] { false, true })
+        {
+            SavesSystem.Switch(9891);
+            using (var changing = new CollectionBookPersistence(null, () => true))
+            {
+                changing.Load();
+                changing.Store(before);
+                check(!changing.TryRegister(next, collect, () => { SavesSystem.Switch(9892); return result; }),
+                    "switch invalidates registration even on money observer success");
+                changing.RequestFlush();
+                check(!SavesSystem.KeyExisits(key) && !SavesSystem.KeyExisits("EconomyData"), "do not roll back old album into another slot");
+            }
+        }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        CheckGlobalRead(check);
+        CheckAlbum(check);
         SavesSystem.Switch(9901);
         SavesSystem.Global.Clear();
         EconomyManager.Money = 100;

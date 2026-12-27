@@ -173,7 +173,12 @@ def main():
         p = ROOT / rel
         if not p.exists():
             continue
-        for v in RE_LITERAL.findall(clean_source(p.read_text(encoding="utf-8", errors="replace"))):
+        other = clean_source(p.read_text(encoding="utf-8", errors="replace"))
+        if rel == "Common/Packs/BossRushPackOwnership.cs":
+            # 拆分包归属表（由 architecture/packs.json 生成）：IdRange 的上下界是号段声明、不是取用，
+            # 只抹掉 new IdRange(a, b, …) 这一种写法，表里别处出现百兽志号照样报
+            other = re.sub(r"new\s+IdRange\(\s*\d+\s*,\s*\d+\s*,", "new IdRange(", other)
+        for v in RE_LITERAL.findall(other):
             if first <= int(v) <= last:
                 err("%s 的字面量 %s 落在百兽志号段 %d-%d 里" % (rel, v, first, last))
 

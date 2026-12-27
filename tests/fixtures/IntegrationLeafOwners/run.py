@@ -29,6 +29,7 @@ def main():
     linked = [ROOT / path for path in (
         "Config/ConfigItemIds.cs",
         "Integration/NPCs/Nurse/NurseNPC.cs",
+        "Common/Packs/BossRushPackAttributes.cs",
         "Integration/Mutators/MutatorModeFlow.cs",
         "Integration/ModeGManagedCharacterService.cs",
     )]

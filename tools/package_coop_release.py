@@ -30,7 +30,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 MOD_NAME = "BossRushCoop"
-VERSION = "1.2.0"
+VERSION = "1.4.2"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 BUNDLE_SIGNATURES = {b"UnityFS", b"UnityRaw", b"UnityWeb"}
 DEPENDENCIES = (
@@ -283,6 +283,13 @@ def make_plan(source, core_dll, entry_dll):
     trees = (
         ("Assets/Data", {".json"}, True),
         ("Assets/Collectibles/Models", {".brcm"}, False),
+        # 下面四类与 compile_official.bat 的部署段一一对应，运行时按路径直接读、没有后备：
+        # 百兽志身体（各家族 part_*.brcm、岚君与岚使的具名部件和飘带散图）、百兽厅搭建件与地图、望月川道具模型、丧尸 Boss 部件。
+        # 岚君那两个没有扩展名的特效包走上面的 bundle 清单。
+        ("Assets/Bestiary/Bodies", {".brcm", ".png"}, True),
+        ("Assets/Bestiary/Hollow", {".brcm", ".png"}, False),
+        ("Assets/Moonwatch/Models", {".brcm"}, False),
+        ("Assets/ZombieMode/BossGear", {".brcm"}, False),
         ("Assets/Items", {".jpg", ".jpeg"}, False),
         ("Assets/SpawnPoints", {".json"}, False),
         ("Assets/Sounds", {".wav", ".mp3", ".ogg"}, True),
@@ -293,6 +300,8 @@ def make_plan(source, core_dll, entry_dll):
         for path in matching_tree(source / relative, extensions, recursive):
             add(path.relative_to(source).as_posix(), path, "loose")
     required_file(source / "WikiContent/catalog.tsv")
+    # 望月川的植被表：缺了进图直接抛错。
+    add("Assets/Moonwatch/moonwatch_greens.bytes", source / "Assets/Moonwatch/moonwatch_greens.bytes", "loose")
     for relative in PNG_DIRECTORIES:
         for path in matching_tree(source / relative, {".png"}, False, required=False):
             add(path.relative_to(source).as_posix(), path, "png")
@@ -353,7 +362,7 @@ def package_release(source, core_dll, entry_dll, staging, dry_run=False):
     notes = (
         f"BossRush 联机版 {VERSION} 本地候选包\n"
         "内部名称 BossRushCoop；入口 BossRushCoop.dll；核心 BossRush.dll 保留旧类型身份。\n"
-        "与旧单机版二选一启用，入口互斥行为另以真实 DLL 回执验收。\n"
+        "本版与任一异象单机版二选一启用。已有工坊订阅时，请只启用一份联机版。\n"
         "必需依赖：原联机 Mod 3591341282、其 LiteNetLibLoader 3591339491、HarmonyLoadMod 3589088839。\n"
         "第三方 DLL 不包含在此包内；本工具没有创建或上传任何工坊条目。\n"
         "此候选包不带既有 publishedFileId；已有条目的更新须另行明确操作。\n"

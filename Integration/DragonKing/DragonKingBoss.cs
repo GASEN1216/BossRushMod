@@ -20,6 +20,7 @@ namespace BossRush
     /// <summary>
     /// 龙王Boss运行时模块。
     /// </summary>
+    [BossRushAlwaysOn("原创 Boss 也在挑战模式、征程与遗种巢里出场，装备与武器行为跟着物品走")]
     internal sealed partial class DragonKingRuntimeModule : BossRushRuntimeModuleBase
     {
         // ========== 龙王Boss实例引用（多实例支持） ==========
@@ -41,7 +42,10 @@ namespace BossRush
         /// </summary>
         private Dictionary<CharacterMainControl, UnityEngine.Events.UnityAction<DamageInfo>> dragonKingDeathEventHandlers
             = new Dictionary<CharacterMainControl, UnityEngine.Events.UnityAction<DamageInfo>>();
-        
+
+        /// <summary>联机房主：死在竞技场场次里的龙王，击杀成就由竞技场的个人回执记给每个人（含房主自己），死亡回调不再另记一次。</summary>
+        private readonly HashSet<CharacterMainControl> receiptCountedKings = new HashSet<CharacterMainControl>();
+
         /// <summary>
         /// 龙王是否已注册到预设列表 - 用于防止重复注册
         /// </summary>
@@ -199,6 +203,7 @@ namespace BossRush
             dragonKingInstances.Clear();
             dragonKingLootEventHandlers.Clear();
             dragonKingDeathEventHandlers.Clear();
+            receiptCountedKings.Clear();
         }
 
         internal void CleanupCancelledDragonKing(CharacterMainControl character, bool releaseAssetReference = true)
@@ -216,6 +221,7 @@ namespace BossRush
             dragonKingInstances.Remove(character);
             dragonKingLootEventHandlers.Remove(character);
             dragonKingDeathEventHandlers.Remove(character);
+            receiptCountedKings.Remove(character);
             UnregisterDragonKingSetBonus(character);
             UnregisterEnemyRecovery(character);
             ClearBossRandomLootTracking(character);
@@ -448,6 +454,8 @@ namespace BossRush
                     CharacterMainControl capturedCharForLoot = character;
                     Action<DamageInfo> lootHandler = (dmgInfo) => {
                         DevLog("[DragonKing] BeforeCharacterSpawnLootOnDead 事件触发");
+                        // 下一句会结算这一波，最后一波会把 IsActive 关掉，所以先记下
+                        if (BossRushCoop.IsHost && owner != null && owner.IsActive) receiptCountedKings.Add(capturedCharForLoot);
                         OnBossBeforeSpawnLoot(capturedCharForLoot, dmgInfo);
                     };
                     dragonKingLootEventHandlers[character] = lootHandler;
@@ -482,6 +490,10 @@ namespace BossRush
                 
                 DevLog("[DragonKing] 龙王Boss生成完成");
                 ShowMessage(L10n.DragonKingAppeared);
+                if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+                {
+                    BossSignatureTell.Say(character, L10n.T("哪来的尘埃，敢挡本皇？", "What dust dares bar my sky?"));
+                }
 
                 // 播放龙王BGM
                 if (mapSpawn == null) BossRushAudioManager.Instance.PlayDragonKingBGM();
@@ -689,6 +701,10 @@ namespace BossRush
             NpcQuestRuntimeModule.OnBossDead(deadKing.Health, abilities?.DescendantKillingBlow ?? damageInfo, NpcQuestBoss.DragonLord);
             DevLog("[DragonKing] 龙王被击败");
             ShowMessage(L10n.DragonKingDefeated);
+            if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+            {
+                BossSignatureTell.Say(deadKing, L10n.T("云散了……火，不灭。", "Clouds part... embers stay."));
+            }
 
             // 重置BGM播放状态
             BossRushAudioManager.Instance?.ResetDragonKingBGMState();
@@ -699,7 +715,10 @@ namespace BossRush
             // 直接触发龙王击杀成就（作为保险措施，防止三阶段联动死亡时成就未触发）
             try
             {
-                if (CheckBossKillAchievementsOnce(deadKing, "DragonKing"))
+                bool byReceipt = receiptCountedKings.Remove(deadKing) || (BossRushCoop.IsHost && owner != null && owner.IsActive);
+                if (byReceipt)
+                    DevLog("[DragonKing] 龙王击杀成就由竞技场个人回执计入，跳过直接检测");
+                else if (CheckBossKillAchievementsOnce(deadKing, "DragonKing"))
                     DevLog("[DragonKing] 已触发龙王击杀成就检测");
                 else
                     DevLog("[DragonKing] 龙王击杀成就已计入，跳过重复检测");
@@ -796,11 +815,7 @@ namespace BossRush
         /// </summary>
         internal bool IsDragonKingPreset(EnemyPresetInfo preset)
         {
-            return ModBossPresetLookup.Matches(
-                preset,
-                DragonKingConfig.BossNameKey,
-                DragonKingConfig.BossNameCN,
-                DragonKingConfig.BossNameEN);
+            return ModBossPresetLookup.Matches(preset, DragonKingConfig.BossNameKey);
         }
         
         /// <summary>

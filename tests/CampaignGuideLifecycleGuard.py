@@ -42,8 +42,13 @@ def main():
     rewards = read('Campaign/CampaignRewardTable.cs')
     for name in ('ModeD','ModeE','ModeF','ModeG','ModeH','Zombie','PetNest','RandomEvents','SkyIslandGear','Garden','Trophy','AffixForge','Reforge','DailyReport'):
         assert f'case CampaignGuideTable.{name}:' in rewards, f'guide {name} has no reward entry'
-    assert 'RewardItems = grant.Items,' in client and 'Submissions = grant.Submissions,' in client and 'RewardMoney = cash,' in client
-    assert 'RewardItems = CampaignRewardTable.ChapterItems(def.Order),' in client and 'Submissions = CampaignRewardTable.ChapterSubmissions(def.Order),' in client
+    # 奖励物品经 CampaignPackRewards.Substitute 过一道：合集版原样返回，拆分版只把缺包的入场物换成等价现金（README §3.4）
+    assert 'RewardItems = CampaignPackRewards.Substitute(grant.Items),' in client and 'Submissions = grant.Submissions,' in client and 'RewardMoney = cash,' in client
+    assert 'RewardItems = CampaignPackRewards.Substitute(CampaignRewardTable.ChapterItems(def.Order)),' in client and 'Submissions = CampaignRewardTable.ChapterSubmissions(def.Order),' in client
+    substitute = read('Campaign/CampaignPackRewards.cs')
+    assert 'if (items == null || !BossRushPacks.IsSplitEdition) return items;' in substitute, 'full edition must pass rewards through unchanged'
+    assert 'if (value <= 0 || BossRushPacks.IsItemOn(items[i].TypeId)) continue;' in substitute, 'only off-pack entry items may be replaced'
+    assert 'EconomyManager.CashItemID' in substitute and 'EconomyManager' not in client, 'cash goes through the item delivery transaction, not the client'
     assert 'main.CharacterItem.GetAllChildren(true, true)' in facts, 'equipment objective must examine owned equipment'
     assert 'SkyIslandBossRules.GearSpec(item.TypeID) != null' in facts, 'visiting island does not prove gear'
     assert 'owner.ModeHRuntime.HasCompletedMatch' in facts, 'guide requires a completed match, not merely starting combat'

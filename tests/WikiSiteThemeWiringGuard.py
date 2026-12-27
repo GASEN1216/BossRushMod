@@ -45,7 +45,10 @@
     6. Layout.vue 挂了 WikiLightbox，extras.css 给可点的图配了 zoom-in 光标；
     7. config.mts 给 markdown 图片补了 loading=lazy（图鉴那页 38 张图，漏了就是一开页
        全量拉取）；
-    8. ICON_MAX / POSTER_MAX 不小于 style.css 里 .brs-icon / .brs-figure 的展示宽度。
+    8. ICON_MAX / POSTER_MAX 不小于 content.css 里 .brs-icon / .brs-figure /
+       .brs-figure--diagram 的展示宽度；
+    14. config.mts 渲染期插进正文的每个 <WikiXxx /> 都全局注册了，两栏插件排在它要收的
+        那几块之后、配图插件之前。
 
     本 guard 只管**接线在不在**，不管样式好不好看：版式是人眼的事。
 """
@@ -80,7 +83,12 @@ LOCK = os.path.join(SITE, "package-lock.json")
 DISPLAY_WIDTH_RULES = (
     (".brs-icon", "ICON_MAX"),
     (".brs-figure", "POSTER_MAX"),
+    (".brs-figure--diagram", "POSTER_MAX"),
 )
+
+# 渲染期插件的先后：两栏要等速查框、目录都插好才收得进去；配图插件要等分栏开好，
+# 才知道导语里的图到哪为止。
+PLUGIN_ORDER = ("contentSubSlotPlugin", "tocSlotPlugin", "columnsSlotPlugin", "figureShapePlugin")
 
 UPSTREAM_RE = re.compile(r"^\s*\*\s*UPSTREAM:\s*vitepress@([0-9][^\s]*)\s*$", re.M)
 # fork 里除了注释，其余对外部标识符的引用都在 import 行上；cjkTokenize 的函数体
@@ -295,6 +303,14 @@ def main():
                         ".vector-menu-content`。压制规则必须和展开规则同样带容器前缀，"
                         "裸类名的特指度低一档、压不住 :focus-within，"
                         "表现是类挂上了但菜单没关" % prefix)
+
+    # 14. 渲染期插进正文的组件：漏注册只留下一个空标签，页面照常构建
+    for name in sorted(set(re.findall(r"<(Wiki[A-Z]\w*)", config_src))):
+        if "app.component('%s'" % name not in theme_src:
+            return fail("config.mts 往正文里插了 <%s />，theme/index.ts 却没有全局注册它" % name)
+    order = [config_src.find("md.use(%s)" % name) for name in PLUGIN_ORDER]
+    if -1 in order or order != sorted(order):
+        return fail("config.mts 里这几个插件必须都登记，而且按这个先后：" + " → ".join(PLUGIN_ORDER))
 
     print("WikiSiteThemeWiringGuard: PASS - 速查框注入三处接线齐全、灯箱已挂载、"
           "配图产物不小于展示尺寸、目录框与位置提示注入齐全、未继承默认主题也未引网络字体、"

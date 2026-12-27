@@ -299,6 +299,10 @@ namespace BossRush
                 var mainChar = LevelManager.Instance.MainCharacter;
                 if (mainChar == null) return;
 
+                // 始终订阅Buff事件（龙裔遗族Boss也会发射龙息子弹，需要触发龙焰灼烧Buff）。
+                // 每次场景加载（含图内子场景）都会先退掉这份订阅；图内切子场景主角不重建，放在下面的早返之后就补不回来。自身幂等。
+                DragonBreathBuffHandler.Subscribe();
+
                 // 如果已订阅同一个角色，跳过
                 if (_dragonBreathEffectEventSubscribed && _cachedMainCharForEffect == mainChar) return;
 
@@ -312,9 +316,6 @@ namespace BossRush
                 _dragonBreathEffectEventSubscribed = true;
 
                 ModBehaviour.DevLog("[DragonBreath] 已订阅手持物品变更事件（火焰特效）");
-
-                // 始终订阅Buff事件（龙裔遗族Boss也会发射龙息子弹，需要触发龙焰灼烧Buff）
-                DragonBreathBuffHandler.Subscribe();
 
                 DuckovItemAgent currentHoldAgent = mainChar.CurrentHoldItemAgent;
                 RestoreRuntimeStateForHoldAgent(currentHoldAgent, "SubscribeDragonBreathEffectEvent");

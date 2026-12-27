@@ -217,6 +217,9 @@ namespace BossRush
             {
                 Health.OnHurt += OnFrostSetHurt;
                 Health.OnDead += OnFrostSetAnyDead;
+                // 客机打敌人不响 Health.OnHurt，挨打那次也不带攻击者：霜噬与反冻各听房主的回执（单机与房主不会响）
+                CoopCombat.Hit += OnFrostSetHurt;
+                CoopCombat.Struck += OnFrostSetStruck;
                 frostSetHurtRegistered = true;
                 DevLog("[FrostSet] 已注册受击事件");
             }
@@ -237,6 +240,8 @@ namespace BossRush
             {
                 Health.OnHurt -= OnFrostSetHurt;
                 Health.OnDead -= OnFrostSetAnyDead;
+                CoopCombat.Hit -= OnFrostSetHurt;
+                CoopCombat.Struck -= OnFrostSetStruck;
                 frostSetHurtRegistered = false;
                 DevLog("[FrostSet] 已取消注册受击事件");
             }
@@ -296,6 +301,29 @@ namespace BossRush
                     }
                 }
 
+                TryFrostCounter(damageInfo);
+            }
+            catch (Exception e)
+            {
+                DevLog("[FrostSet] OnFrostSetHurt 出错: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 客机专用（CoopCombat.Struck）：房主说清是哪只敌人打中了本机主角，只补反击这一步。
+        /// 冰伤转治疗仍由原生转来的那次 Health.OnHurt 结算，不在这里重算。
+        /// </summary>
+        private void OnFrostSetStruck(Health health, DamageInfo damageInfo)
+        {
+            if (!frostSetActive || health == null || health.IsDead || health.Invincible) return;
+            TryFrostCounter(damageInfo);
+        }
+
+        /// <summary>受击反击：近身攻击者按概率冻结。单机与房主由 OnFrostSetHurt 调，客机由 OnFrostSetStruck 调。</summary>
+        private void TryFrostCounter(DamageInfo damageInfo)
+        {
+            try
+            {
                 // 2) 反击冻结
                 // 冷却检测
                 if (Time.time - lastFrostTriggerTime < FROST_SET_COOLDOWN) return;
@@ -330,7 +358,7 @@ namespace BossRush
             }
             catch (Exception e)
             {
-                DevLog("[FrostSet] OnFrostSetHurt 出错: " + e.Message);
+                DevLog("[FrostSet] TryFrostCounter 出错: " + e.Message);
             }
         }
 

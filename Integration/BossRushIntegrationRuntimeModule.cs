@@ -44,12 +44,14 @@ namespace BossRush
         {
             _owner = owner;
             SubscribeArenaEntryEvents();
+            SubscribeUiArtRelease();
             _deferredBootstrapActions = owner.CreateIntegrationDeferredBootstrapActions();
         }
 
         public override void OnDestroy()
         {
             CleanupArenaEntry();
+            UnsubscribeUiArtRelease();
             StopRuntimeStateMonitor();
             CleanupDeferredIntegrationBootstrap();
             _deferredBootstrapActions = null;
@@ -377,6 +379,7 @@ namespace BossRush
             {
                 return false;
             }
+            if (!BossRushPacks.IsItemOn(BossRushTicketTypeId)) return false;
 
             StockShopDatabase.ItemEntry itemEntry = new StockShopDatabase.ItemEntry();
             itemEntry.typeID = BossRushTicketTypeId;
@@ -497,6 +500,7 @@ namespace BossRush
             {
                 ModBehaviour.DevLog("[BrickStone] [WARNING] 计算砖石价格系数失败，已回退默认价格: " + e.Message);
             }
+            if (!BossRushPacks.IsItemOn(BrickStoneConfig.TYPE_ID)) return false;
 
             StockShopDatabase.ItemEntry itemEntry = new StockShopDatabase.ItemEntry();
             itemEntry.typeID = BrickStoneConfig.TYPE_ID;

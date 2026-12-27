@@ -135,5 +135,7 @@ namespace BossRush
 }
 
 namespace BossRush { internal sealed partial class WavesArenaRuntimeModule {
- internal bool RequestCoopArena(string action, int value = 0, bool flag = false) { return false; }
-} }
+ internal bool RequestCoopArena(string action, int value = 0, bool flag = false, string text = null) { return false; }
+}
+ internal static class ArenaExpeditionState { internal static string TakePendingWire() { return null; } }
+}

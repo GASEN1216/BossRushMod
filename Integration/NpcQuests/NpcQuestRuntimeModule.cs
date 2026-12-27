@@ -5,7 +5,7 @@
 //   苇白 / 浮舟 / 钟守不另挂：接在岛上原有的航路任务给予者（5901–5903）下面，原有那条交了才出。
 // Mod 分槽事实为权威（BossRush_NpcQuests_v1），官方任务快照由投影核心过滤。人在哪儿就在哪儿接、交；死亡不撤销。
 // 目标：交物品由投影核心收（身上带够才能交）；「打倒某 Boss N 回」从接下那一刻起算，
-//   龙裔遗族 / 焚天龙皇 / 幽灵女巫自己的死亡回调经 OnBossDead 报进来，天空岛头目走 SkyIslandBossForge.Defeated
+//   龙裔遗族 / 焚天龙皇 / 幽灵女巫自己的死亡回调经 OnBossDead 报进来，天空岛头目走 SkyIslandBossForge.Defeated（联机不派发，改由房主送收据）
 //   （都只算主角亲手打倒，基地与 Mode H 不算，同一只只算一次）；
 //   剧情进度（闸伯、余响）只读各自剧情存档，剧情自己的交付路径不变，进度满了回去找人交差。闸伯的信寄到时第一条自己挂上。
 // 奖励：金钱在交付事实写入前发（写不进就收回，同 SkyIslandStoryService），经验在交付成功那一拍发（PayReward），
@@ -27,6 +27,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("各包常驻 NPC 的委托共用；任务在数据层逐条按 PacksOk 门控（任务链 npcQuestChainOwners + 头目 / 剧情 / 物品的包）")]
     internal sealed class NpcQuestRuntimeModule : BossRushRuntimeModuleBase, IOfficialQuestClient
     {
         internal const string LogTag = "[NpcQuests]";
@@ -244,6 +245,7 @@ namespace BossRush
 
         private static bool Enabled(NpcQuestDef quest)
         {
+            if (!PacksOk(quest)) return false;
             if (quest.Chain >= NpcQuestCatalog.FirstMoonwatchChain) return MoonwatchRaidScene.Enabled;
             return quest.QuestId < 590263 || quest.QuestId > 590265 || MoonwatchRaidScene.Enabled;
         }
@@ -266,10 +268,57 @@ namespace BossRush
             return false;
         }
 
+        /// <summary>
+        /// 拆分版：这条委托涉及的包都生效才出现（交集按条目逐个 AllOn）：给予者所在的任务链、要打的头目、
+        /// 要推进的剧情、要交的东西、送的东西、蓝图做出来的成品。合集版恒 true。不分配，热路径也能调。
+        /// </summary>
+        private static bool PacksOk(NpcQuestDef q)
+        {
+            if (!BossRushPacks.IsSplitEdition) return true;
+            if (!BossRushPacks.IsOn(BossRushPacks.PackOfNpcQuestChain(q.Chain))) return false;
+            if (q.Boss != NpcQuestBoss.None
+                && !BossRushPacks.IsOn(q.Boss >= NpcQuestBoss.SkySickle ? BossRushPackIds.SkyIsland : BossRushPackIds.Arena)) return false;
+            for (int i = 0; i < q.Facts.Length; i++)
+                if (!BossRushPacks.IsOn(PackOfFact(q.Facts[i]))) return false;
+            for (int i = 0; i < q.SubmitIds.Length; i++)
+                if (!BossRushPacks.IsItemOn(q.SubmitIds[i])) return false;
+            if (q.GiftTypeId != 0 && !BossRushPacks.IsItemOn(q.GiftTypeId)) return false;
+            for (int i = 0; i < q.RewardItemIds.Length; i++)
+            {
+                if (!BossRushPacks.IsItemOn(q.RewardItemIds[i])) return false;
+                NpcBlueprintDef blueprint = NpcQuestCatalog.Blueprint(q.RewardItemIds[i]);
+                if (blueprint != null && !BossRushPacks.IsItemOn(blueprint.ResultTypeId)) return false;
+            }
+            return true;
+        }
+
+        private static string PackOfFact(NpcQuestFact fact)
+        {
+            switch (fact)
+            {
+                case NpcQuestFact.ZhaboLetterRead:
+                case NpcQuestFact.ZhaboPages:
+                case NpcQuestFact.ZhaboWatch:
+                    return BossRushPackIds.Tidegate;
+                case NpcQuestFact.YuXiangNotes:
+                case NpcQuestFact.YuXiangStub:
+                    return BossRushPackIds.LastShift;
+                case NpcQuestFact.MoonwatchGauge:
+                case NpcQuestFact.MoonwatchLever:
+                case NpcQuestFact.MoonwatchOutlet:
+                case NpcQuestFact.MoonwatchSide:
+                    return BossRushPackIds.Moonwatch;
+                default:
+                    return BossRushPackIds.Core;
+            }
+        }
+
         private OfficialQuestBinding Build(NpcQuestDef q)
         {
             var binding = new OfficialQuestBinding
             {
+                // 包已由 Enabled → PacksOk 逐条判过；这里写明任务链的包，免得投影按任务号把 5902xx 一律当成基地伙伴
+                Packs = new[] { BossRushPacks.PackOfNpcQuestChain(q.Chain) },
                 QuestId = q.QuestId, GiverId = NpcQuestCatalog.GiverIds[q.Chain], ObjectName = "BossRush_NpcQuest_" + q.QuestId,
                 NameKey = q.NameKey, DescriptionKey = q.BodyKey, Client = this,
                 RewardMoney = q.Money, RewardExp = q.Exp,
@@ -341,7 +390,16 @@ namespace BossRush
         private bool IsDelivered(NpcQuestDef q) { NpcQuestData d = Data; return d != null && d.IsDone(q.Chain, q.Index); }
         private int KillProgress(NpcQuestDef q) { NpcQuestData d = Data; return d != null && d.Accepted[q.Chain] == q.Index + 1 ? d.Kills[q.Chain] : 0; }
 
-        private static bool Unlocked(NpcQuestData d, NpcQuestDef q) { return q.Index == 0 || d.IsDone(q.Chain, q.Index - 1); }
+        /// <summary>
+        /// 前一条做完就解锁。拆分版里前一条因缺包不出现时跳过它（它自己的前一条做完即可），
+        /// 免得整串卡死；装回包后那一条照常能补做。
+        /// </summary>
+        private static bool Unlocked(NpcQuestData d, NpcQuestDef q)
+        {
+            if (q.Index == 0 || d.IsDone(q.Chain, q.Index - 1)) return true;
+            NpcQuestDef previous = NpcQuestCatalog.Quest(q.Chain, q.Index - 1);
+            return previous != null && !PacksOk(previous) && Unlocked(d, previous);
+        }
 
         private int Stamp(NpcQuestDef q)
         {
@@ -535,7 +593,7 @@ namespace BossRush
         private bool BeginDelivery(NpcQuestDef q, Func<bool> collect, out string message)
         {
             message = Later(q.Chain);
-            if (!CanDeliver(q) || !persistence.BeginDelivery(collect)) return false;
+            if (!CanDeliver(q) || !persistence.BeginDelivery(collect, OutsideBase())) return false;
             message = null;
             return true;
         }
@@ -607,23 +665,40 @@ namespace BossRush
         /// <summary>
         /// 龙裔遗族、焚天龙皇、幽灵女巫自己的死亡回调各调一次。只算主角亲手打倒的；基地与 Mode H 不算；同一只只算一次。
         /// 手上没有对应委托时一次判空加三次整数比较就返回。
+        /// 联机只在房主这头判：队友打倒的送一张个人收据给他（先于房主自己有没有接委托的判断），客机的账只收收据。
         /// </summary>
         internal static void OnBossDead(Health target, DamageInfo info, NpcQuestBoss boss)
         {
             NpcQuestRuntimeModule module = Current;
-            if (module == null || target == null || boss == NpcQuestBoss.None) return;
+            if (module == null || target == null || boss == NpcQuestBoss.None || BossRushCoop.IsClient) return;
             try
             {
-                if (!module.WantsKill(boss)) return;
-                if (info.fromCharacter == null || !info.fromCharacter.IsMainCharacter) return;
+                bool teammate = CoopBestiaryKills.ByTeammate(info.fromCharacter);
+                if (!teammate && !module.WantsKill(boss)) return;
+                if (info.fromCharacter == null || !(teammate || info.fromCharacter.IsMainCharacter)) return;
                 if (ModBehaviour.IsModeHRunInProgressSafe()) return;
                 LevelManager level = LevelManager.Instance;
                 if (level != null && level.IsBaseLevel) return;
                 if (module.countedKills.Count >= MaxCountedKills) module.countedKills.Clear();
                 if (!module.countedKills.Add(target.GetInstanceID())) return;
-                module.CountKill(boss);
+                if (teammate) CoopPersonalProgressRuntimeModule.QuestBossKill(BossRushCoop.GetPlayerId(info.fromCharacter), boss);
+                else module.CountKill(boss);
             }
             catch (Exception e) { ModBehaviour.DevLog(LogTag + " 记 Boss 击倒失败: " + e.Message); }
+        }
+
+        /// <summary>
+        /// 联机：收到房主分来的一次「你打倒了」。返回 true 表示这张收据处理完了（记上了，或手上没有要它的委托，或这份档写不了）；
+        /// 返回 false 让房主过会儿重发（还在切图、存档没读进来，或这一次没写进去）。可能回了基地才到，所以不再看场景。
+        /// </summary>
+        internal static bool ApplyCoopKill(NpcQuestBoss boss)
+        {
+            NpcQuestRuntimeModule module = Current;
+            if (module == null || module.persistence == null) return false;
+            bool ready = module.EnsureData();
+            if (!module.persistence.Writable) return true;
+            if (!ready) return false;
+            return !module.WantsKill(boss) || module.CountKill(boss);
         }
 
         /// <summary>天空岛头目 / 岛主被主角打倒（岛上剧情同一个事件，只算主角、每只派发一次）。</summary>
@@ -638,16 +713,20 @@ namespace BossRush
             catch (Exception e) { ModBehaviour.DevLog(LogTag + " 记岛上头目击倒失败: " + e.Message); }
         }
 
-        private void CountKill(NpcQuestBoss boss)
+        /// <summary>返回写没写进去。写进去之后刷新任务页出错也算记上了，免得联机收据重发多记一只。</summary>
+        private bool CountKill(NpcQuestBoss boss)
         {
-            if (Commit(d =>
+            if (!Commit(d =>
             {
                 for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
                 {
                     NpcQuestDef q = d.Accepted[chain] > 0 ? NpcQuestCatalog.Quest(chain, d.Accepted[chain] - 1) : null;
                     if (q != null && q.Boss == boss && d.Kills[chain] < q.KillGoal) d.Kills[chain]++;
                 }
-            })) Changed();
+            })) return false;
+            try { Changed(); }
+            catch (Exception e) { ModBehaviour.DevLog(LogTag + " 刷新委托进度失败: " + e.Message); }
+            return true;
         }
 
         private bool WantsKill(NpcQuestBoss boss)

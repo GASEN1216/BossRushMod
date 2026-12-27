@@ -113,6 +113,7 @@ namespace ItemStatsSystem
         public bool IsBeingDestroyed;
         public readonly Dictionary<int, Stat> Stats = new Dictionary<int, Stat>();
         public readonly HashSet<int> ThrowOnRead = new HashSet<int>();
+        public Stat GetStat(string key) { return GetStat(key.GetHashCode()); }
         public Stat GetStat(int id)
         {
             Trace.Add("stat:" + id);

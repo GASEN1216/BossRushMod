@@ -695,22 +695,28 @@ namespace BossRush
             }
             if (Time.time >= _nextTick)
             {
-                _nextTick = Time.time + SandstormChampionConfig.TornadoTickSeconds;
+                // 有人在柱内才消耗这一拍（与主线一致）：柱外没人时不走表，踏进来的那一帧就结算，不会晚半秒或漏掉。
+                bool inside = false;
                 if (BossRushCoop.IsConnected)
                 {
+                    // 每名活着的玩家都要结算，不能写成短路的 inside || TickPlayer(...)，否则会漏人。
                     foreach (BossRushCoopPlayer participant in BossRushCoop.Players)
-                        if (participant.IsAlive) TickPlayer(participant.Character, pos);
+                        if (participant.IsAlive && TickPlayer(participant.Character, pos)) inside = true;
                 }
-                else TickPlayer(player, pos);
+                else inside = TickPlayer(player, pos);
+                if (inside) _nextTick = Time.time + SandstormChampionConfig.TornadoTickSeconds;
             }
         }
 
-        private void TickPlayer(CharacterMainControl player, Vector3 pos)
+        /// <summary>结算一名玩家；返回他是否在柱内。翻滚只免伤，仍算在柱内。</summary>
+        private bool TickPlayer(CharacterMainControl player, Vector3 pos)
         {
             Vector3 remaining = player.transform.position - pos;
             float height = Mathf.Abs(remaining.y); remaining.y = 0f;
-            if (remaining.sqrMagnitude <= _radius * _radius && height <= 2f && !BossSkillDamageRules.IsDodging(player))
+            if (remaining.sqrMagnitude > _radius * _radius || height > 2f) return false;
+            if (!BossSkillDamageRules.IsDodging(player))
                 _owner.HurtPlayer(player, SandstormChampionConfig.TornadoTickDamage, player.transform.position + Vector3.up);
+            return true;
         }
 
         /// <summary>

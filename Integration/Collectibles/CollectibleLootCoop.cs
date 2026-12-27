@@ -50,6 +50,8 @@ namespace BossRush
                 if (box == null || !box.gameObject.activeInHierarchy || box.gameObject.scene.name != request.Scene) continue;
                 if ((box.transform.position - at).sqrMagnitude > 0.0225f || (box.transform.position - feet).sqrMagnitude > 16f) continue;
                 OnStartLoot(box);
+                // 客机不在本机加险境奖：房主核对过是哪只箱子后，按房主的档位补这一次。
+                RaidTierLootRuntime.NotifyRemoteCrateOpened(box);
                 return;
             }
         }
@@ -76,6 +78,7 @@ namespace BossRush
                 CollectibleLootRuntime.NotifyModBoxFirstOpened(box, CollectibleSeries.SkyIsland,
                     point.Anchor.Tier == SkyIslandLootTier.Starworks ? CollectibleBoxTier.High : CollectibleBoxTier.Normal,
                     CollectibleTuning.SkyIslandQualityCap);
+                RaidTierLootRuntime.NotifyModBoxFirstOpened(box, CollectibleTuning.SkyIslandQualityCap);
                 return;
             }
         }

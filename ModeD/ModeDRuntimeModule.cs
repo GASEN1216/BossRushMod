@@ -1,5 +1,6 @@
 namespace BossRush
 {
+    [BossRushAlwaysOn("怪物 preset 缓存被核心刷怪、Mode E/G 与丧尸模式共用；入口在地图选择处门控")]
     internal sealed partial class ModeDRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;
@@ -62,8 +63,9 @@ namespace BossRush
                 && runtime.modeDWaveIndex == wave
                 && !SceneLoader.IsSceneLoading
                 && UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle == scene
-                && player != null && CharacterMainControl.Main == player
-                && player.Health != null && !player.Health.IsDead;
+                // 联机时房主倒下、队友还活着，本局继续；与 WavesArena 的同名令牌同一口径。
+                && (BossRushCoop.IsConnected ? HasLivingCoopParticipant(expectedOwner)
+                    : player != null && CharacterMainControl.Main == player && player.Health != null && !player.Health.IsDead);
         }
 
         public override void OnSceneLoaded(SceneRuntimeContext context)

@@ -15,6 +15,7 @@ def main():
     production = [ROOT / p for p in (
         "Integration/NPCs/Common/CoopNpcWorld.cs",
         "Integration/NPCs/Common/CoopNpcWorld_Spouses.cs",
+        "Integration/NPCs/Common/CoopNpcWorld_Holds.cs",
     )]
     files = production + [HERE / p for p in ("Stubs.cs", "Async.cs", "Program.cs")]
     files += [ROOT / p for p in ("Common/Coop/BossRushCoopJson.cs", "Common/Data/BossRushJsonValue.cs", "Utilities/SimpleJsonHelper.cs")]

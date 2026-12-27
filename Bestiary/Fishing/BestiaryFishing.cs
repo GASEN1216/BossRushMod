@@ -76,7 +76,9 @@ namespace BossRush
             BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
             Scene? activeSubScene = MultiSceneCore.ActiveSubScene;
             // 联机客机按官方钓鱼走：冠军之影、赤月夜改写都会在本地刷出只有自己看得见的怪。
-            if (owner == null || action == null || bait == null || module == null || !BossRushCoop.HasWorldAuthority || !module.OfficialRaidNow()
+            // 冠菌蚓例外：照样判档，下面在客机恒判前提不满足（空竿，不刷、不扣），免得这条蚓被当普通鱼饵用掉。
+            if (owner == null || action == null || bait == null || module == null
+                || (!BossRushCoop.HasWorldAuthority && bait.TypeID != BestiaryItemIds.CrowncapWorm) || !module.OfficialRaidNow()
                 || (activeSubScene.HasValue && action.gameObject.scene.handle != activeSubScene.Value.handle))
             {
                 LastTier = BestiaryFishingTier.Official;
@@ -85,7 +87,7 @@ namespace BossRush
             bool crownworm = bait.TypeID == BestiaryItemIds.CrowncapWorm;
             Vector3 at = action.transform.position;
             bool farmSpot = crownworm && BestiaryFishingRules.IsFarmSpot(action.gameObject.scene.name, at.x, at.z);
-            bool championReady = farmSpot && resolving == null && !champion.Busy
+            bool championReady = BossRushCoop.HasWorldAuthority && farmSpot && resolving == null && !champion.Busy
                 && BestiaryFishingRules.ChampionUnlocked(StormSurgeState.AfterFlip, BestiaryMapChampion.CampaignBeaten());
             // 赤月夜第 2 档（P8）：这一刻赤月夜在、本趟群系有赤月夜家族才进；本趟群系取当前出击（Mod 图按身份认的那一条）。
             BestiaryRaid raid = module.Raid;
@@ -267,7 +269,12 @@ namespace BossRush
         private static void Nothing(Vector3 bobber)
         {
             BestiaryAbilityFx.FishingEmpty(bobber);
-            try { NotificationText.Push(LocalizationHelper.GetLocalizedText(BestiaryLocalization.EventFishingNothing)); }
+            try
+            {
+                NotificationText.Push(LocalizationHelper.GetLocalizedText(BestiaryLocalization.EventFishingNothing));
+                // 客机只有冠菌蚓这一竿会走到这里
+                if (BossRushCoop.IsClient) NotificationText.Push(L10n.T("联机时要由房主来钓。", "In co-op, the host has to cast this one."));
+            }
             catch (Exception e) { ModBehaviour.DevLog(LogPrefix + "提示失败: " + e.Message); }
         }
 

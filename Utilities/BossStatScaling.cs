@@ -7,6 +7,12 @@ namespace BossRush
 {
     internal static class BossStatScaling
     {
+        internal static Stat GetGrowthStat(Item item, string key)
+        {
+            // 官方字符串重载即使字典命中也会先分配捕获 key 的闭包。仅未命中时走它的列表兜底。
+            return item.GetStat(key.GetHashCode()) ?? item.GetStat(key);
+        }
+
         internal static void ApplyBossStatMultiplier(CharacterMainControl character, float? multiplier, float defaultMultiplier,
             float healthMultiplier = 1f)
         {

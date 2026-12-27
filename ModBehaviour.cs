@@ -116,6 +116,9 @@ namespace BossRush
         public Vector3[] GetCurrentSceneSpawnPoints()
         { return mapRuntime.GetCurrentSceneSpawnPoints(); }
 
+        internal Vector3[] GetCurrentArenaSpawnPoints()
+        { return mapRuntime.GetCurrentArenaSpawnPoints(); }
+
         /// <summary>
         /// 获取当前场景的默认传送位置（用于玩家传送、路牌位置等）
         /// 优先使用 customSpawnPos，其次使用 defaultSignPos，最后使用 DEMO 竞技场默认位置
@@ -617,7 +620,7 @@ namespace BossRush
         { wavesArenaRuntime.ApplyInfiniteHellScaling(character, preset); }
 
         /// <summary>
-        /// 判断预设是否为“大兴兴”Boss（通过显示名或内部名称粗略匹配）
+        /// 判断预设是否为“大兴兴”Boss（认官方名称键 Cname_XING）
         /// </summary>
         private bool IsDaXingXingPreset(EnemyPresetInfo preset)
         { return wavesArenaRuntime.IsDaXingXingPreset(preset); }

@@ -150,6 +150,18 @@ namespace BossRush
         public const int THUNDER_ARMOR_ID = 500056;
     }
 
+    internal static class DragonDescendantConfig
+    {
+        public const int DRAGON_HELM_TYPE_ID = 500003;
+        public const int DRAGON_ARMOR_TYPE_ID = 500004;
+    }
+
+    internal static class DragonKingConfig
+    {
+        public const int DRAGON_KING_HELM_TYPE_ID = 500011;
+        public const int DRAGON_KING_ARMOR_TYPE_ID = 500012;
+    }
+
     /// <summary>
     /// 生产 NpcBlueprints.Entries() 的替身：31 条的配方号与蓝图号与生产相同（NpcQuestCatalog 的键与 500452 起的连续号），
     /// 只用来核注册表的条数、顺序与不重名；这里永远不可进表，不影响下面百兽志 / 祝融的进表与撤回断言。
@@ -183,6 +195,44 @@ namespace BossRush
                 });
             }
             return entries;
+        }
+    }
+
+    /// <summary>生产 DeagleSpinFormula.Entry() 的替身：配方号与告警原句同生产（DeagleSpinWiringGuard 核），只用来核注册表的条数、顺序与不重名；永远不可进表。</summary>
+    internal static class DeagleSpinFormula
+    {
+        internal const string FormulaId = "BossRush_DeagleSpin";
+
+        internal static CraftingRecipe Entry()
+        {
+            return new CraftingRecipe
+            {
+                Id = FormulaId,
+                LogPrefix = "[DeagleSpin] ",
+                Build = delegate { return new CraftingFormula { id = FormulaId }; },
+                ListMissingWarning = "官方配方表字段 list 不在了，转枪模组配方未登记",
+                IsAvailable = delegate { return false; },
+                BlueprintTypeId = 0,
+            };
+        }
+    }
+
+    /// <summary>生产 StormBellFormula.Entry() 的替身：配方号与告警原句同生产（StormArmsGuard 核），只用来核注册表的条数、顺序与不重名；永远不可进表。</summary>
+    internal static class StormBellFormula
+    {
+        internal const string FormulaId = "BossRush_StormBell";
+
+        internal static CraftingRecipe Entry()
+        {
+            return new CraftingRecipe
+            {
+                Id = FormulaId,
+                LogPrefix = "[StormArms] ",
+                Build = delegate { return new CraftingFormula { id = FormulaId }; },
+                ListMissingWarning = "官方配方表字段 list 不在了，召岚铃配方未登记",
+                IsAvailable = delegate { return false; },
+                BlueprintTypeId = 0,
+            };
         }
     }
 }

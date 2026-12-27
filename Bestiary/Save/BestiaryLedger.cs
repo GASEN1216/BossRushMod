@@ -7,6 +7,7 @@
 // 击杀：CollectKill 由 BestiaryRuntimeModule 的命名 handler 转进来（复用鸭皇图鉴那一个全局死亡订阅：订阅在
 //   Utilities/PlayerLifecycleRuntimeHooks.cs，CodexKillCollector.OnGlobalDead 第一句转发；百兽志自己不订任何事件）。口径（2026-12-09 放宽）：主角或伙伴打倒的算；主角或伙伴
 //   打中过的（习性层记 BestiaryMember.PlayerTouched），最后被怪、被环境补刀也算；从头到尾没碰过的、Mode H、基地、遗种巢随从都不算。被收回的成员直接销毁、不经死亡事件，天然不算。同一个角色实例只记一次。
+//   联机时由房主按人分账（CoopBestiaryKills：打倒的和打中过的各记一只，队友的送到各自的存档，不占他们自己的「第一次打倒」）。
 //   岚染 / 岚化由 BestiaryMember.Storm 标记（P6 刷岚染变种时置位），合计进 Kills、另记 StormKills。
 // 生命周期（§4.6）：BestiaryRuntimeModule.OnAwake → EnsureSubscribed；每秒 Tick 重试被推迟的落盘；OnDestroy →
 //   ShutdownOnHostDestroy（先落盘、再退订、再清缓存）。
@@ -57,6 +58,7 @@ namespace BossRush
                 BeforeStore = null,
                 NotifySlotChanged = OnSurgeSlotChanged,
                 BeforeCollectSaveData = null,
+                AfterPendingWriteFlushed = () => surgeEngine.NotifyPendingWriteFlushed(),
             });
 
         private static readonly BossRushSaveCoordinatorEngine engine = new BossRushSaveCoordinatorEngine(new LedgerSource(), true);
@@ -213,6 +215,8 @@ namespace BossRush
                 // 口径（2026-12-09）：主角或伙伴打倒的算；主角或伙伴打中过的（习性层记的 PlayerTouched），最后被怪、被环境补刀也算。
                 bool byPlayerSide = killer != null && (killer.IsMainCharacter || PetNestCompanionAgent.IsCompanionHealth(killer.Health));
                 bool touched = member != null && member.PlayerTouched;
+                // 联机房主：队友打倒的也过这一关（一击打倒时 PlayerTouched 还没立，冠军之影又没有 BestiaryMember）；记给谁由下面的 Settle 分。
+                if (!touched && CoopBestiaryKills.ByTeammate(killer)) touched = true;
                 if (!byPlayerSide && !touched) return;
                 // 钓出来的冠军之影（P9）不是家族，按同一套过滤记目录外 Boss 击杀；它没有 BestiaryMember（touched 恒假），只认凶手是主角或伙伴。
                 string bossId = member == null ? BestiaryMapChampion.KillIdOf(victim) : null;
@@ -227,10 +231,12 @@ namespace BossRush
                     if (countedInstances.Count >= MaxCountedInstances) countedInstances.Clear();
                     if (!countedInstances.Add(victimId)) return;
                 }
-                if (bossId != null) { RecordKill(bossId, false, BestiarySlot.Common); return; }
+                if (bossId != null) { if (CoopBestiaryKills.Settle(null, killer, bossId, false)) RecordKill(bossId, false, BestiarySlot.Common); return; }
                 BestiaryFamily family = BestiaryData.Catalog != null ? BestiaryData.Catalog.Family(member.FamilyId) : null;
                 // 巢穴主裂出来的小块不算又打倒一只巢穴主。
                 if (family != null && family.Slot == BestiarySlot.Lair && BestiaryEcology.IsBrood(member)) return;
+                // 联机：打倒它的和打中过它的各记一只，队友的由房主送过去；Settle 为假表示本机这一只不记（单机恒为真）。
+                if (!CoopBestiaryKills.Settle(member, killer, member.FamilyId, member.Storm)) return;
                 RecordKill(member.FamilyId, member.Storm, family != null ? family.Slot : BestiarySlot.Common);
             }
             catch (Exception)
@@ -239,12 +245,17 @@ namespace BossRush
             }
         }
 
-        /// <summary>记一只。读不动或写屏障时什么都不做（宁可这一局不记，也不覆盖读不动的档）。</summary>
-        internal static bool RecordKill(string familyId, bool storm, BestiarySlot slot)
+        /// <summary>
+        /// 记一只。读不动或写屏障时什么都不做（宁可这一局不记，也不覆盖读不动的档）。
+        /// first 为 false（联机队友收房主分来的）时不写「第一次打倒」，自己那次必掉蓝图还留着。
+        /// </summary>
+        internal static bool RecordKill(string familyId, bool storm, BestiarySlot slot, bool first = true)
         {
             BestiarySaveData next = BeginEdit();
-            if (next == null || !BestiaryLedgerRules.RecordKill(next, familyId, storm, slot, ReportDay())) return false;
+            if (next == null || !BestiaryLedgerRules.RecordKill(next, familyId, storm, slot, ReportDay(), first)) return false;
             bool lit = !KilledFirst(familyId, storm); // 提交前读旧档：这一下是不是让图鉴条目第一次点亮
+            // 不写「第一次打倒」的那条路改看击杀数，不然每一只都会响一声。
+            if (!first && lit) lit = (storm ? StormKills(familyId) : Kills(familyId) - StormKills(familyId)) == 0;
             if (!Commit(next)) return false;
             if (lit) BestiaryHitFeel.PlayUi(); // 6.14「页签点亮」：一声磬，不震不停
             return true;

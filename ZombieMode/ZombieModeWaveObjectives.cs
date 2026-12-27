@@ -67,6 +67,8 @@ namespace BossRush
                 ZombieModeWaveObjectiveType.GrabAirdrop
             };
             int[] weights = new int[] { 35, 18, 17, 15, 15 };
+            // 尸巢只在房主机器上有受击体，队友打不到：联机时不抽这一种。
+            if (BossRushCoop.IsConnected) weights[2] = 0;
 
             int totalWeight = 0;
             for (int i = 0; i < pool.Length; i++)
@@ -124,6 +126,7 @@ namespace BossRush
             ZombieModeWaveObjectiveType desired = runState.CurrentWave <= 1
                 ? ZombieModeWaveObjectiveType.KillCount
                 : runState.NextWaveObjective;
+            if (BossRushCoop.IsConnected && desired == ZombieModeWaveObjectiveType.DestroyNests) desired = ZombieModeWaveObjectiveType.KillCount;
             if (desired == ZombieModeWaveObjectiveType.KillCount)
             {
                 runState.CurrentWaveObjective = ZombieModeWaveObjectiveType.KillCount;
@@ -212,6 +215,7 @@ namespace BossRush
             if (IsZombieModeObjectiveCompleted())
             {
                 GrantZombieModeFieldRequisitionCharges(1, "WaveObjective");
+                ShareCoopZombieRequisition(1);
                 NotificationText.Push(string.Format(
                     L10n.T("BossRush_ZombieMode_Obj_Cleared"),
                     GetZombieModeObjectiveTitle(runState.CurrentWaveObjective)));
@@ -261,7 +265,7 @@ namespace BossRush
 
         private bool SetupDefendPurificationTowerObjective(int runId)
         {
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = GetZombieModeObjectiveAnchorPlayer();
             if (player == null)
             {
                 return false;
@@ -304,15 +308,7 @@ namespace BossRush
 
         private void TickDefendTowerObjective(float deltaTime)
         {
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (player == null || player.Health == null || player.Health.IsDead)
-            {
-                return;
-            }
-
-            Vector3 delta = player.transform.position - runState.ObjectiveCenter;
-            delta.y = 0f;
-            if (delta.sqrMagnitude <= 6f * 6f)
+            if (IsZombieModeObjectiveZoneHeld(6f))
             {
                 zombieModeObjectiveTowerHoldTimer += Mathf.Max(0f, deltaTime);
                 int clamped = Mathf.Min(
@@ -426,7 +422,7 @@ namespace BossRush
 
         private bool SetupHuntEliteSquadObjective(int runId)
         {
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = GetZombieModeObjectiveAnchorPlayer();
             if (player == null)
             {
                 return false;
@@ -480,7 +476,7 @@ namespace BossRush
 
                     Vector3 candidate = anchor + Quaternion.Euler(0f, i * (360f / Mathf.Max(1, count)), 0f) * Vector3.forward * 2.5f;
                     Vector3 spawnPos;
-                    CharacterMainControl player = CharacterMainControl.Main;
+                    CharacterMainControl player = GetZombieModeObjectiveAnchorPlayer();
                     Vector3 anchorCheck = player != null ? player.transform.position : anchor;
                     if (!SpawnPositionHelper.TryResolveReachableFrom(candidate, anchorCheck, 4f, 0.08f, out spawnPos))
                     {
@@ -553,7 +549,7 @@ namespace BossRush
 
         private bool SetupGrabAirdropObjective(int runId)
         {
-            CharacterMainControl player = CharacterMainControl.Main;
+            CharacterMainControl player = GetZombieModeObjectiveAnchorPlayer();
             if (player == null)
             {
                 return false;
@@ -583,6 +579,7 @@ namespace BossRush
                 lootbox.gameObject.name = "ZombieMode_ObjectiveAirdrop";
                 TryCreateZombieModeLootboxLocalInventory(lootbox);
                 ClearZombieModeLootboxInventory(lootbox);
+                BossRushCoop.RegisterWorldLoot(lootbox); // 抢夺空投的箱子登记给队友：不登记，客机圈里是空地
                 RefillZombieModeLootboxInventory(runId, lootbox, 3, 4, 4, 7, true);
                 try { UnityEngine.SceneManagement.SceneManager.GetActiveScene(); } catch { }
                 try
@@ -639,15 +636,7 @@ namespace BossRush
                 return;
             }
 
-            CharacterMainControl player = CharacterMainControl.Main;
-            if (player == null || player.Health == null || player.Health.IsDead)
-            {
-                return;
-            }
-
-            Vector3 delta = player.transform.position - runState.ObjectiveCenter;
-            delta.y = 0f;
-            if (delta.sqrMagnitude <= 3f * 3f)
+            if (IsZombieModeObjectiveZoneHeld(3f))
             {
                 zombieModeObjectiveAirdropHoldTimer += Mathf.Max(0f, deltaTime);
                 if (zombieModeObjectiveAirdropHoldTimer >= runState.ObjectiveDurationSeconds)

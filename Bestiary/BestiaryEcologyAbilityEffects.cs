@@ -3,7 +3,8 @@
 // ============================================================================
 // 与 BestiaryEcologyAbilities.cs（放招、预警、抛物、区域、扑击、伏击、每帧）同属 BestiaryEcology 的 partial，
 //   2026-11-30 因单文件行数预算拆开，行为不变；文件头里的范围、公平性与还原约定见 BestiaryEcologyAbilities.cs。
-// 打到谁：Tick 交来的玩家与登记的成员，按官方 Team.IsEnemy 判敌我；伤害只经 BestiaryAbilityRules.DamageFor 算、只在 Hurt 里交给官方 Health.Hurt。
+// 打到谁：Tick 交来的玩家与登记的成员（联机房主再加圈里的队友），按官方 Team.IsEnemy 判敌我；伤害只经 BestiaryAbilityRules 的 DamageToPlayer / DamageFor 算、
+//   只在 Hurt 里交给官方 Health.Hurt（队友是代理角色，经它的受击体转给本人）。
 // 减速与加成挂在受害者 / 成员自己的 CharacterItem 上（官方运行时修饰，不进存档），到点、注销与关闭时摘掉。
 // ============================================================================
 
@@ -17,26 +18,73 @@ namespace BossRush
     {
         // ---------------- 结算 ----------------
 
-        /// <summary>攻击范围内的玩家、登记成员、巢穴招式锁定的场景角色各结算一次。返回打到几个。</summary>
-        private int HitArea(BestiaryAbility a, Teams team, CharacterMainControl source, float familyDamage, Vector3 center, float radius,
-            bool dodgeable, float now, CharacterMainControl lairVictim = null)
+        /// <summary>
+        /// 攻击范围内的玩家、登记成员、巢穴招式锁定的场景角色各结算一次。返回打到几个。
+        /// teammates 为 false 表示联机队友那头看不见这一下（跟着怪走的光环没有投影），不伤队友。
+        /// </summary>
+        private int HitArea(BestiaryAbility a, Teams team, CharacterMainControl source, BestiaryMight might, Vector3 center, float radius,
+            bool dodgeable, float now, CharacterMainControl lairVictim = null, bool teammates = true)
         {
             float r2 = radius * radius;
             int hits = 0;
             CharacterMainControl p = player;
-            if (p != null && Hittable(p, team, center, r2) && HitOne(a, p, true, source, familyDamage, center, dodgeable, now)) hits++;
+            // 房主倒下后 Tick 交来的「玩家」是队友，同样看 teammates
+            if (p != null && (teammates || !Teammate(p)) && Hittable(p, team, center, r2) && HitOne(a, p, true, source, might, center, dodgeable, now)) hits++;
             for (int i = 0; i < members.Count; i++)
             {
                 BestiaryMember o = members[i];
                 if (o == null || o.Down || o.Dormant) continue;
                 CharacterMainControl c = o.Character;
                 if (c == null || ReferenceEquals(c, p) || ReferenceEquals(c, source) || !c.gameObject.activeInHierarchy) continue;
-                if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, familyDamage, center, dodgeable, now)) hits++;
+                if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, might, center, dodgeable, now)) hits++;
             }
             if (lairVictim != null && lairVictim != p && lairVictim != source && lairVictim.gameObject.activeInHierarchy
-                && MemberOf(lairVictim) == null && Hittable(lairVictim, team, center, r2)
-                && HitOne(a, lairVictim, false, source, familyDamage, center, dodgeable, now)) hits++;
+                && MemberOf(lairVictim) == null && (teammates || !Teammate(lairVictim)) && Hittable(lairVictim, team, center, r2)
+                && HitOne(a, lairVictim, false, source, might, center, dodgeable, now)) hits++;
+            if (teammates && BossRushCoop.IsHost) hits += HitTeammates(a, team, source, might, center, r2, dodgeable, now, lairVictim);
             return hits;
+        }
+
+        /// <summary>
+        /// 联机房主：圈里的队友也各结算一次（上面三段只认 Tick 交来的那一位、登记成员和巢穴主锁定的目标）。
+        /// 队友那头看得见这一招，靠的是建预警、放区域时投影过去（BestiaryFxTelegraph.PlayTimed / BestiaryFxField.PlayTimed）。
+        /// </summary>
+        private int HitTeammates(BestiaryAbility a, Teams team, CharacterMainControl source, BestiaryMight might, Vector3 center, float r2,
+            bool dodgeable, float now, CharacterMainControl lairVictim)
+        {
+            int hits = 0;
+            IReadOnlyList<BossRushCoopPlayer> all = BossRushCoop.Players;
+            for (int i = 0; i < all.Count; i++)
+            {
+                CharacterMainControl c = all[i].Character;
+                if (all[i].IsLocal || c == null || ReferenceEquals(c, player) || ReferenceEquals(c, source) || ReferenceEquals(c, lairVictim)
+                    || !c.gameObject.activeInHierarchy) continue;
+                if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, might, center, dodgeable, now)) hits++;
+            }
+            return hits;
+        }
+
+        /// <summary>联机房主：把刚建的落点预警投影给队友，他们那头自己按 seconds 走完（BestiaryFxTelegraph.PlayTimed）。单机什么都不做。</summary>
+        private static void ShowTelegraph(Vector3 at, float radius, BestiaryFxStyle style, float seconds)
+        {
+            if (BossRushCoop.IsHost) BestiaryFxTelegraph.PlayTimed(at, radius, (int)style, seconds);
+        }
+
+        /// <summary>
+        /// 联机房主：把刚放下的区域投影给队友（BestiaryFxField.PlayTimed）。只投不跟着怪走的：跟着走的要逐帧位置，投不过去。
+        /// 返回队友那头看不看得见；伏击痕迹（quiet）没有效果，不用投。
+        /// </summary>
+        private static bool ShowArea(Vector3 at, float radius, BestiaryFxStyle style, BestiaryMember follow, bool quiet, float seconds)
+        {
+            if (follow != null) return false;
+            if (!quiet && BossRushCoop.IsHost) BestiaryFxField.PlayTimed(at, radius, (int)style, seconds);
+            return true;
+        }
+
+        /// <summary>联机房主眼里的队友：别的玩家在这台机器上的代理角色。单机与客机恒为假。</summary>
+        private static bool Teammate(CharacterMainControl c)
+        {
+            return BossRushCoop.IsHost && c != null && !c.IsMainCharacter && BossRushCoop.IsPlayer(c);
         }
 
         /// <summary>闪电的下一跳：离上一个最近、没劈过的敌人（主角或别的阵营的成员），ChainReach 米内。</summary>
@@ -75,18 +123,25 @@ namespace BossRush
             return HorizontalD2(at, center) <= r2 && Mathf.Abs(at.y - center.y) <= VerticalReach;
         }
 
-        /// <summary>打一个人：伤害按 DamageFor（0 的只附带状态），减速按 MergeSlow；翻滚中的躲得过可躲的招。</summary>
-        private bool HitOne(BestiaryAbility a, CharacterMainControl victim, bool isPlayer, CharacterMainControl source, float familyDamage, Vector3 from,
+        /// <summary>这个成员出手有多疼：家族倍率，加上岚染按岚潮后装备算的成数。</summary>
+        private BestiaryMight MightOf(BestiaryMember m) { return new BestiaryMight(families[m.FamilyIndex].Damage, m.StormMight); }
+
+        /// <summary>打一个人：玩家按 DamageToPlayer（固定伤害、吃护甲），怪按 DamageFor；0 的只附带状态，减速按 MergeSlow；翻滚中的躲得过可躲的招。</summary>
+        private bool HitOne(BestiaryAbility a, CharacterMainControl victim, bool isPlayer, CharacterMainControl source, BestiaryMight might, Vector3 from,
             bool dodgeable, float now)
         {
             Health h = victim.Health;
             if (h == null || h.IsDead) return false;
             if (dodgeable && victim.Dashing) return false;
-            float damage = BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, familyDamage, isPlayer);
-            if (isPlayer) damage *= BestiaryBanners.TakenScale(source);
-            if (damage > 0f) Hurt(h, victim, damage, a, source, from);
+            // 联机队友也是玩家：伤害照打玩家的算、吃护甲。旗帜减伤读的是房主自己的存档，受击手感是房主的镜头，这两样只对本机主角。
+            bool mate = Teammate(victim);
+            bool local = isPlayer && !mate;
+            isPlayer = isPlayer || mate;
+            float damage = isPlayer ? BestiaryAbilityRules.DamageToPlayer(a, tier, might) : BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, might.Family, false);
+            if (local) damage *= BestiaryBanners.TakenScale(source);
+            if (damage > 0f) Hurt(h, victim, damage, isPlayer, a, source, from);
             else if (a.Buff != BestiaryAbilityBuff.None && UnityEngine.Random.value < a.BuffChance) AddBuff(victim, a.Buff, source);
-            if (isPlayer && damage > 0f) PlayerHitFeel(a, victim, source, damage, h.MaxHealth, from); // 6.14 打中主角那一下
+            if (local && damage > 0f) PlayerHitFeel(a, victim, source, damage * StormSurgeRules.ArmorFactor(h.BodyArmor, 0f), h.MaxHealth, from); // 6.14 打中主角那一下：轻重看过甲之后
             if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);
             if (isPlayer && a.Pull != 0f) PullPlayer(a, victim, source, from);
             return true;
@@ -106,16 +161,27 @@ namespace BossRush
             float travel = BestiaryAbilityRules.PullTravel(a.Pull, dist);
             if (!(travel > 0f)) return;
             Vector3 dir = (a.Pull > 0f ? to : -to) / dist;
+            if (Teammate(p))
+            {
+                // 队友的位置归他本人：交给他那台机器走。那条通道的速度随时间线性减到零（最长 1 秒），起步速度翻倍，走的距离才一样。
+                float seconds = Mathf.Min(a.PullSeconds, 1f);
+                if (seconds > 0f)
+                    DragonKingCoopContactRuntimeModule.Push(p, dir * (2f * travel / seconds), "bestiary-pull:" + Guid.NewGuid().ToString("N"), seconds);
+                return;
+            }
             float now = Time.time;
             BestiaryWeaponTraits.StartShove(p, dir * (travel / a.PullSeconds), now + a.PullSeconds);
         }
 
-        /// <summary>同 ArenaTrials.HurtNeutral 的写法：无视护甲、算难度、按元素结算、标成效果伤害（不触发挨打型招式的连锁）。</summary>
-        private static void Hurt(Health h, CharacterMainControl victim, float damage, BestiaryAbility a, CharacterMainControl source, Vector3 from)
+        /// <summary>
+        /// 算难度、按元素结算、标成效果伤害（不触发挨打型招式的连锁）。打玩家走官方护甲（穿得好就更肉，owner 2026-12-22）；
+        /// 打怪是按对方生命上限的比例算的，不再过一次护甲。
+        /// </summary>
+        private static void Hurt(Health h, CharacterMainControl victim, float damage, bool armored, BestiaryAbility a, CharacterMainControl source, Vector3 from)
         {
             DamageInfo info = new DamageInfo(source != null ? source : null);
             info.damageValue = damage;
-            info.ignoreArmor = true;
+            info.ignoreArmor = !armored;
             info.isFromBuffOrEffect = true;
             info.fromWeaponItemID = 0;
             if (a.Element != BestiaryAbilityElement.Physics && info.elementFactors != null) info.elementFactors.Add(new ElementFactor(ElementOf(a.Element), 1f));
@@ -132,6 +198,13 @@ namespace BossRush
             info.damageNormal = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.forward;
             // 效果伤害直进 Health；复用受击体减伤，旗帜已由 HitOne 独立结算。
             if (ReceiverDamageScaling.IsArmed) ReceiverDamageScaling.Apply(victim.mainDamageReceiver, ref info);
+            if (Teammate(victim))
+            {
+                // 队友在这台机器上只是代理角色：直进它的 Health 会被联机模组整个吞掉，经受击体才会转给他本人结算。
+                DamageReceiver body = victim.mainDamageReceiver;
+                if (body != null) body.Hurt(info);
+                return;
+            }
             h.Hurt(info);
         }
 

@@ -362,9 +362,21 @@ namespace BossRush
             PetNestLife.NotifyRest(_self, true);
         }
 
+        /// <summary>
+        /// 客机：照房主报来的剩余秒数显示「歇一会儿」，0 = 没在歇。只写显示用的状态，
+        /// 出手、无敌和回血都归房主；每份状态包都会再报一次，歇完由下一包的 0 清掉。
+        /// </summary>
+        internal void SetReplicaRest(int seconds)
+        {
+            if (!BossRushCoop.IsClient) return;
+            _resting = seconds > 0;
+            _restUntil = _resting ? Time.time + Math.Min(seconds, PetNestTuning.CompanionRestSeconds) : 0f;
+        }
+
         private void EndRest()
         {
             _resting = false;
+            if (BossRushCoop.IsClient) return; // 客机的崽是房主那只的复刻，回血与起身由房主做
             try
             {
                 float target = _health != null ? _health.MaxHealth * PetNestTuning.CompanionRestHealRatio : 0f;

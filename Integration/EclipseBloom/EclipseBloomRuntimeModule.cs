@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>37 号普通探索的单次遭遇。名额属于关卡 owner，代际令牌覆盖异步生成。</summary>
+    [BossRushAlwaysOn("原创 Boss 也在挑战模式、征程与遗种巢里出场，装备与武器行为跟着物品走")]
     internal sealed class EclipseBloomRuntimeModule : BossRushRuntimeModuleBase
     {
         internal static EclipseBloomRuntimeModule Current { get; private set; }
@@ -48,7 +49,7 @@ namespace BossRush
         public override void OnSceneLoaded(SceneRuntimeContext context)
         {
             // 同一关卡的主/子场景、资源 additive 回调都不构成新出击。
-            RefreshLevelOwner();
+            RefreshLevelOwner(context.NoLevelManager);
             if (active && !IsCurrent(generation)) Cleanup();
         }
 
@@ -66,10 +67,10 @@ namespace BossRush
                 && owner.ModeHRuntime.RunState.Lifecycle != ModeHLifecycle.None;
         }
 
-        private bool RefreshLevelOwner()
+        private bool RefreshLevelOwner(bool noLevelManager = false)
         {
             Scene current;
-            if (!EclipseBloomEncounterPlacement.TryGetLevelOwnerScene(out current))
+            if (noLevelManager || !EclipseBloomEncounterPlacement.TryGetLevelOwnerScene(out current))
             {
                 if (levelOwner != null || levelScene.IsValid())
                 {
@@ -151,6 +152,9 @@ namespace BossRush
                 BossEncounterPins.Home(MapBossIds.EclipseBloom, EclipseBloomBoss.NameKey, EclipseBloomEncounterPlacement.ObjectiveAnchor, target);
             }
             encounterScene = target;
+            // 联机标记要在 CanRunEncounter 之前记下：它拿这两个值和当前会话比，晚写的话房主联机时永远对不上，花冠刷不出来。
+            encounterWasConnected = BossRushCoop.IsConnected;
+            encounterRun = BossRushCoop.RunId;
             if (!CanRunEncounter()) return;
             Vector3 position;
             CharacterMainControl targetPlayer = BossRushCoop.GetCombatTarget(EclipseBloomEncounterPlacement.ObjectiveAnchor);
@@ -169,8 +173,6 @@ namespace BossRush
             if (!found) return;
             active = true;
             spawning = true;
-            encounterWasConnected = BossRushCoop.IsConnected;
-            encounterRun = BossRushCoop.RunId;
             int token = ++generation;
             owner.ShowMessage(L10n.T("天色骤暗，蚀日花冠正于雪原深处绽放——灼目花瓣将那轮黑日严严实实护在其中。",
                 "Darkness falls over the snowfield as the Eclipse Bloom opens--blazing petals shroud the darkened sun within."));
@@ -197,7 +199,7 @@ namespace BossRush
             {
                 consumed = true;
                 EclipseBloomCoopRuntime.MarkEncounter(created);
-                // 百兽志 P10：打地图版标记（岚潮后按加强表加强、倒下另给岚晶），图钉挪到它身上。
+                // 百兽志 P10：打地图版标记（倒下另给岚晶；岚潮后不加强，照原数值），图钉挪到它身上。
                 BestiaryMapBoss.Adopt(created, MapBossIds.EclipseBloom, false, true);
                 if (!EclipseBloomIntroduction.EncounterIsQuestObjective) BossEncounterPins.OnBoss(MapBossIds.EclipseBloom, EclipseBloomBoss.NameKey, created);
                 return;

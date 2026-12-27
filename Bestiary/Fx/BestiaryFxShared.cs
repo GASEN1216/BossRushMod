@@ -6,7 +6,7 @@
 //   - 色板：计划 6.13 的 12 种色名各一个只读颜色（暖灰、墨、宣纸米、暖琥珀、余烬金、朱砂、金白、月白、青灰、苔绿、鎏金、压暗朱砂），
 //     各特效只从这里取色，不写纯色常量；
 //   - 共享发射器（计划 6.13「频繁出现的走库里共用的对象池」）：分裂、弹跳落地、钻地犁土、绕圈尘弧这几种一秒能出好几次，
-//     不每次新建粒子物体：每一层在这张图第一次用到时建一个世界空间、常驻、零速率的发射器（BossRushFxKit.PlayBurst 配好再改成常驻），
+//     不每次新建粒子物体：每一层在这张图第一次用到时建一个世界空间、常驻、零速率的发射器（BossRushFxKit.CreateInactiveBurst / StartBurst 配好再改成常驻），
 //     之后每次只把它挪到落点、转到方向、经 Emit(EmitParams, n) 放 n 颗（起始色按风格覆盖），零分配；
 //     粒子上限 = 这一层同时在场的上限（两三次重叠也不超），登记表的峰值按上限之和记；
 //   - 读数（全自动验收只读）：每条特效演过几次（Plays）；池化的东西被用过几次（Touches，单调递增），群飞微尘池每挂上一次
@@ -463,8 +463,10 @@ namespace BossRush
         /// <summary>按一次性爆发的配方建一个常驻、零速率的共享发射器（只在这张图第一次用到这一层时分配）。</summary>
         private static ParticleSystem Build(Slot slot, BossRushFxBurst spec, Vector3 at)
         {
-            ParticleSystem ps = BossRushFxKit.PlayBurst(at, spec);
+            // 这一下只是建模板，不是画面：不走 PlayBurst，免得被联机表现投影当成一次爆发发给队友（队友会看到一团满员的白色粒子）。
+            ParticleSystem ps = BossRushFxKit.CreateInactiveBurst(spec);
             if (ps == null) return null;
+            BossRushFxKit.StartBurst(ps, at);
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             ps.gameObject.name = PooledPrefix + "_" + slot;
             ParticleSystem.MainModule main = ps.main;

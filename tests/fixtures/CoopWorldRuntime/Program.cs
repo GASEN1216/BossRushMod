@@ -51,12 +51,12 @@ internal static class Program
 
         var scene=new SceneOwner(control,world);
         Duckov.Scenes.MultiSceneCore.Instance=new Duckov.Scenes.MultiSceneCore{SceneInfo=new Duckov.Scenes.Info{ID="arena"},gameObject=new GameObject{scene=new UnityEngine.SceneManagement.Scene{handle=1,isLoaded=true}}};
-        scene.Refresh();scene.localReadyKeys.Add("old");scene.barrier.Mark("host","old");scene.aiCharacters[-20]=fighter;
+        scene.Refresh();scene.localReadyKeys.Add("old");scene.barrier.Mark("host","old");scene.aiCharacters[-20]=fighter;scene.aiIds[fighter]=-20;
         int generation=scene.Generation;scene.Refresh();Check(scene.Generation==generation,"same loaded scene does not increment repeatedly");
         var remoteLife=new BossRushCoopPlayer{HostAlive=true};scene.players.Add(remoteLife);
         scene.BeginLoad("arena");var previousCore=Duckov.Scenes.MultiSceneCore.Instance;UnityEngine.SceneManagement.SceneManager.Unload(previousCore.gameObject.scene);UnityEngine.Object.Destroy(previousCore);UnityEngine.Object.Destroy(previousCore.gameObject);
         Duckov.Scenes.MultiSceneCore.Instance=new Duckov.Scenes.MultiSceneCore{SceneInfo=new Duckov.Scenes.Info{ID="arena"},gameObject=new GameObject{scene=new UnityEngine.SceneManagement.Scene{handle=2,isLoaded=true}}};Duckov.Scenes.SceneLoader.IsSceneLoading=false;scene.Refresh();
-        Check(scene.Generation==generation+1&&world.AppliedRevision==0&&scene.localReadyKeys.Count==0&&scene.aiCharacters.Count==0&&!scene.barrier.AllReady("old",new[]{"host"}),"same scene ID reload clears generation-owned AI readiness and world state");
+        Check(scene.Generation==generation+1&&world.AppliedRevision==0&&scene.localReadyKeys.Count==0&&scene.aiCharacters.Count==0&&scene.aiIds.Count==0&&!scene.barrier.AllReady("old",new[]{"host"}),"same scene ID reload clears generation-owned AI readiness and world state");
         Check(!remoteLife.HostAlive,"actual scene owner clear method retires prior remote alive fact");
         scene.Dispose();
         control.Dispose();
@@ -84,13 +84,45 @@ internal static class Program
         BossRushCoop.HasBoundScene=true;Time.unscaledTime+=1;delayed.Tick();
         Check(oldSceneBox.name=="new-scene-box"&&oldSceneBox.needInspect&&oldSceneBox.Inventory.NeedInspection,"completed matching Core applies the queued production snapshot without losing container state");
         BossRushCoop.WorldPackets.Clear();sender.PublishBoxes(0,"empty");delayed.Receive(BossRushCoop.WorldPackets[0]);
-        BossRushCoop.HasBoundScene=false;Time.unscaledTime+=1;delayed.Tick();Check(oldSceneBox!=null,"unbound empty snapshot cannot destroy existing shared container");
+        var lootView=Duckov.UI.LootView.Instance=new Duckov.UI.LootView{open=true,TargetInventory=oldSceneBox.Inventory};
+        BossRushCoop.HasBoundScene=false;Time.unscaledTime+=1;delayed.Tick();Check(oldSceneBox!=null&&lootView.open,"unbound empty snapshot cannot destroy existing shared container");
         BossRushCoop.HasBoundScene=true;Time.unscaledTime+=1;delayed.Tick();Check(oldSceneBox==null,"bound complete empty snapshot still removes obsolete owned shell");
+        Check(!lootView.open,"removing an open owned shell closes its loot view first");
+        var otherBox=Box(3,native);otherBox.gameObject.scene=new UnityEngine.SceneManagement.Scene{handle=80,name="arena",isLoaded=true};
+        delayed.Register(otherBox);delayed.Owned(otherBox);lootView.open=true;lootView.TargetInventory=new ItemStatsSystem.Inventory();
+        Time.unscaledTime+=1;delayed.Tick();Check(otherBox==null&&lootView.open,"a loot view on another container stays open");Duckov.UI.LootView.Instance=null;
         BossRushCoop.IsHost=true;BossRushCoop.HasBoundScene=false;BossRushCoop.WorldPackets.Clear();Time.unscaledTime+=1;sender.Tick();
         Check(BossRushCoop.WorldPackets.Count==0,"host does not publish half-loaded scene containers");
         BossRushCoop.HasBoundScene=true;Time.unscaledTime+=1;sender.Tick();Check(BossRushCoop.WorldPackets.Count>0,"host resumes snapshots when actual scene binds");
+        SnapshotTraffic();
         ReplicaVisibility();
         Console.WriteLine("CoopWorldRuntime: "+checks+" PASS");
+    }
+    private static void SnapshotTraffic()
+    {
+        var native = new BossRushCoopTransport();
+        var host = new BossRushCoopWorldLoot(native);
+        var box = Box(60, native);
+        box.gameObject.scene = new UnityEngine.SceneManagement.Scene { name = "arena", handle = 104, isLoaded = true };
+        host.Register(box);
+        Func<float, int> step = seconds => { BossRushCoop.WorldPackets.Clear(); Time.unscaledTime += seconds; host.Tick(); return BossRushCoop.WorldPackets.Count; };
+        Check(step(1f) == 1, "first bound host tick publishes the world");
+        Check(step(0.6f) == 0 && step(0.6f) == 0, "unchanged world is not resent on every tick");
+        box.name = "renamed";
+        Check(step(0.6f) == 1, "changed world is published on the next tick");
+        Check(step(2.1f) == 1, "unchanged world is still repeated for late or lossy clients");
+        BossRushCoop.DropWorld = true; box.name = "lost";
+        Check(step(0.6f) == 1 && step(0.6f) == 1, "a failed send is retried on the next tick");
+        BossRushCoop.DropWorld = false;
+        Check(step(0.6f) == 1 && step(0.6f) == 0, "delivery ends the retry");
+        host.ChangeGeneration();
+        Check(step(0.6f) == 1, "a new generation publishes again immediately");
+        var guest = BossRushCoop.FindPlayer("guest");
+        guest.IsConnected = false; box.name = "alone";
+        Check(step(3f) == 0, "a host without teammates does not encode the world");
+        guest.IsConnected = true;
+        Check(step(0.6f) == 1, "a returning teammate gets the world at once");
+        host.Reset();
     }
     private static void ReplicaVisibility()
     {

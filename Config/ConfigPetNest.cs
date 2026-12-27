@@ -77,7 +77,7 @@ namespace BossRush
                 if (addBoolMethod == null || config == null) return;
                 string key = ModName + PetNestModConfigKeySuffix;
                 string label = ModConfigOptionLocalization.Label(key, "遗种巢：孵 Boss 的崽，带它出门", "Relic Nest: hatch boss hatchlings and take them along");
-                addBoolMethod.Invoke(null, new object[] { ModName, key, label, config.petNestEnabled });
+                BossRushPackOptions.Add(addBoolMethod, new object[] { ModName, key, label, config.petNestEnabled });
                 DevLog("[BossRush] 遗种巢配置项注册成功");
             }
             catch (Exception ex)
@@ -94,7 +94,7 @@ namespace BossRush
         {
             try
             {
-                return config != null && config.petNestEnabled;
+                return config != null && config.petNestEnabled && BossRushPacks.IsOn(BossRushPackIds.PetNest);
             }
             catch (Exception)
             {

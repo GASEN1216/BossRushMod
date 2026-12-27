@@ -169,7 +169,9 @@ namespace BossRush
             if (dead == null || !Team.IsEnemy(Teams.player, dead.Team)) return;
             CharacterMainControl player = CharacterMainControl.Main;
             if (player == null || player.Health == null || player.Health.IsDead) return;
-            bool boss = Trials.IsWaveBoss(dead) || Trials.Affixes.IsCloneOfBoss(dead);
+            // 险境里客机不登记首领名单（那是房主强化敌人时填的），按复刻的预设认，与房主强化时的口径一致；否则客机打死首领只按小兵回血。
+            bool boss = Trials.IsWaveBoss(dead) || Trials.Affixes.IsCloneOfBoss(dead)
+                || (Trials.IsRaidMode && BossRushCoop.IsClient && dead.characterPreset != null && dead.characterPreset.isBoss);
             float fraction = boss ? ArenaTrialsTuning.BloodDebtBossKillHeal : ArenaTrialsTuning.BloodDebtKillHeal;
             allowHeal = true;
             try

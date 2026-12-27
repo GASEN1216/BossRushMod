@@ -1,6 +1,7 @@
 """望月川 5.6 正式发布：入口放行、Dev 与正式摘要同值、四个包随构建部署并登记发布清单。换包时独立复核摘要和图层。"""
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -409,6 +410,42 @@ def check_turf_bosses():
     assert "other.Boss ||" in body("Moonwatch/MoonwatchMap.cs", "private void Flush()"), "次要标注不能并进头目标记"
 
 
+def check_surface_map_points():
+    # 官方 Setup 既会重扫已登记的点，也会同步把新点发到开着的窗口。两条路径须认同一位发布者。
+    path = "Moonwatch/MoonwatchMap.cs"
+    owns = body(path, "public bool OwnsPoint(MonoBehaviour point)")
+    gate = 'if (shownRegion != "main" || !(point is SimplePointOfInterest) || !root || point.gameObject.scene != root.gameObject.scene) return false;'
+    raid = "if (raid != null && raid.Level == LevelManager.Instance && raid.Pins.OwnsPoint(point)) return true;"
+    sign = "return sign && sign.Destination?.Id == MoonwatchRaidScene.SceneId && sign.transform.IsChildOf(root);"
+    assert "if (sheet.noSignal || sheet.hide) return false;" in owns and gate in owns, path + " 副图、无信号及其它场景不能混入地表点"
+    assert "var raid = BestiaryRuntimeModule.Current?.Raid;" in owns and raid in owns and owns.index(gate) < owns.index(raid), (
+        path + " 主图须放行本趟百兽志图钉（风柱、岚眼、兽窝）")
+    assert "var sign = point.GetComponentInParent<ModMapTravelSignpost>();" in owns and sign in owns and owns.index(gate) < owns.index(sign), (
+        path + " 主图须认本次出击的路牌，不受是否已钉影响")
+    pins = "Bestiary/Lair/BestiaryMapPins.cs"
+    create = body(pins, "private int Create(")
+    assert "if (pins[i].Poi == point) return true;" in body(pins, "internal bool OwnsPoint(MonoBehaviour point)"), (
+        pins + " 按仍在管理的图钉实例判归属")
+    assert "pins.Add(pin); if (!Apply(pin)) { pins.Remove(pin);" in create, (
+        pins + " 登记前图钉须已可查询，登记失败须收回")
+
+
+def check_chief_strikes():
+    # 护甲生效（owner 2026-12-22）：头目亲手打到你的都吃护甲；机关、急流、窑火、塌方仍不看护甲。
+    strike = body("Moonwatch/MoonwatchScenery.cs", "private static void Strike(")
+    assert "BestiaryAbilityRules.Geared(fraction, MoonwatchCrewRules.GearTier, 0f)" in strike and "DamageTypes.normal" in strike \
+        and "ignoreArmor" not in strike, "头目的招走固定伤害、吃护甲"
+    crew = body("Moonwatch/MoonwatchCrewChief.cs", "private void Hit(")
+    assert "BestiaryAbilityRules.Geared(MoonwatchCrewRules.HitFraction, MoonwatchCrewRules.GearTier, 0f)" in crew and "ignoreArmor" not in crew, \
+        "合龙班的夯地吃护甲"
+    resolve = body("Moonwatch/MoonwatchChiefs.cs", "private void ResolveMove(")
+    assert resolve.count("Strike(playerHealth,") == 4 and resolve.count("Impact(playerHealth,") == 1, "头目亲手的四招吃护甲，只有塌方不吃"
+    assert "Strike(playerHealth," in body("Moonwatch/MoonwatchGround.cs", "private void Stalk("), "扑过来那一下吃护甲"
+    assert "Impact(playerHealth," not in source("Moonwatch/MoonwatchCanopy.cs"), "飞猫落地那一下吃护甲"
+    tier = json.loads((ROOT / "Assets/Data/Bestiary.json").read_text(encoding="utf-8-sig"))["visitorMap"]["tier"]
+    assert "internal const int GearTier = %d;" % tier in source("Moonwatch/MoonwatchCrewRules.cs"), "望月川的装备档位和百兽志一个数"
+
+
 def check_crew_chiefs():
     # owner 2026-12-18：照断风游猎的板子新做望月川原创头目「合龙班」，顶替原来借来的三位断风游猎。
     tuning = source("Moonwatch/MoonwatchCombatTuning.cs")
@@ -428,7 +465,9 @@ def check_crew_chiefs():
         assert 'new Identity("' in crew and '"' + ident + '"' in crew, "合龙班要有图鉴身份行：" + ident
         assert face in faces, "合龙班专属捏脸要在 DuckNpcs.json：" + face
         portrait = "Assets/ui/Codex/codex_portrait_bossrush_moonwatch_" + ident.lower() + ".png"
-        assert (ROOT / portrait).is_file() and portrait in manifest, "新造的头目名字要配图鉴立绘并进生产图标包：" + portrait
+        # 图只在私有仓库，公开仓库的 CI（--source-only）里只核登记；本机完整模式照查文件。
+        present = os.environ.get("BOSSRUSH_GUARD_SOURCE_ONLY") == "1" or (ROOT / portrait).is_file()
+        assert present and portrait in manifest, "新造的头目名字要配图鉴立绘并进生产图标包：" + portrait
         assert "Make(BossRushItemIds." + item + "," in items, "合龙班的专属装备要在望月川物品表里：" + item
         assert slot in ("Helmat", "Armor", "Backpack"), token
     roster = body("Moonwatch/MoonwatchRoster.cs", "private async void CreateGuard(Post p)")
@@ -469,7 +508,9 @@ def main():
     check_roof_passages()
     check_surge_ashore()
     check_turf_bosses()
+    check_surface_map_points()
     check_crew_chiefs()
+    check_chief_strikes()
     check_interact_reach()
     scene = "Moonwatch/MoonwatchRaidScene.cs"
     assert "private const bool Released = true;" in source(scene), "正式入口须已放行（2026-12-15 owner 认可）"
@@ -491,7 +532,7 @@ def main():
     writes = ("entriesByCategory[categoryId].Add(entry);", "entriesById[entryId] = entry;")
     assert gate in catalog and all(write in catalog and catalog.index(gate) < catalog.index(write) for write in writes), (
         book + " 正式版须在登记前按 Ordinal 前缀隐藏望月川总览和子页")
-    assert ('if (entryId == "system__achievements_list" && !MoonwatchRaidScene.Enabled) return PublishedAchievements(content);'
+    assert ('if (entryId == "system__achievements_list" && !MoonwatchRaidScene.Enabled) content = PublishedAchievements(content);'
             in body(book, "public string LoadEntryContent(")), "正式版成就大全不能列出未开放的九项"
     published = body(book, "private static string PublishedAchievements(")
     assert "BossRushAchievementManager.GetStats().total" in published and (
@@ -555,7 +596,7 @@ def main():
         copy = ('copy /Y "Assets\\arenas\\%s" "%%GAME_PATH%%\\Duckov_Data\\Mods\\%%MOD_FOLDER%%\\Assets\\arenas\\%s" >nul 2>nul'
                 % (name, name))
         assert bat.count(copy) == 1, "compile_official.bat 须部署 " + name
-    assert bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (") == 1 and bat.count(
+    assert bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade moonwatch_surface moonwatch_greens.bytes) do (") == 1 and bat.count(
         'copy /Y "Assets\\Moonwatch\\%%F" "%GAME_PATH%\\Duckov_Data\\Mods\\%MOD_FOLDER%\\Assets\\Moonwatch\\%%F" >nul') == 1, (
         "compile_official.bat 须部署望月川特效与动作包")
     manifest = json.loads((ROOT / "tools/resource_release_manifest.json").read_text(encoding="utf-8-sig"))

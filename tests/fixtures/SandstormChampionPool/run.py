@@ -16,6 +16,10 @@ PRODUCTION = (
     "Integration/SandstormChampion/SandstormChampionBoss.cs",
     "Integration/SandstormChampion/SandstormChampionPoolAdapter.cs",
     "Integration/SandstormChampion/SandstormChampionConfig.cs",
+    "Common/Packs/BossRushPacks.cs",
+    "Common/Packs/BossRushPackOwnership.cs",
+    "Common/Packs/BossRushPackAttributes.cs",
+    "Integration/BossSignature/BossKillPaceRules.cs",
 )
 
 

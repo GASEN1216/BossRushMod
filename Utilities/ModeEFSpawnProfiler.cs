@@ -4,20 +4,26 @@ namespace BossRush
 {
     internal sealed class ModeEFSpawnProfiler
     {
+        private static readonly ModeEFSpawnProfiler Disabled = new ModeEFSpawnProfiler();
         private readonly bool enabled;
         private readonly string scope;
         private readonly float startTime;
         private float lastCheckpointTime;
         private bool completed;
 
-        public ModeEFSpawnProfiler(string scope, string detail = null)
-        {
-            enabled = ModBehaviour.DevModeEnabled && ModBehaviour.ModeEFSpawnProfilingEnabled;
-            if (!enabled)
-            {
-                return;
-            }
+        // 关闭采样时 Mark 和 Complete 在写入任何状态之前返回，可共享空实例。
+        private ModeEFSpawnProfiler() { }
 
+        internal static ModeEFSpawnProfiler Start(string scope, string detail = null)
+        {
+            return ModBehaviour.DevModeEnabled && ModBehaviour.ModeEFSpawnProfilingEnabled
+                ? new ModeEFSpawnProfiler(scope, detail)
+                : Disabled;
+        }
+
+        private ModeEFSpawnProfiler(string scope, string detail)
+        {
+            enabled = true;
             this.scope = string.IsNullOrEmpty(detail) ? scope : scope + " [" + detail + "]";
             startTime = Time.realtimeSinceStartup;
             lastCheckpointTime = startTime;

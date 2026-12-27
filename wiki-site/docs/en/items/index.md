@@ -4,7 +4,7 @@ Custom items added by Anomaly. Equipment (sets, totems, weapons) is in Equipment
 
 ## Categories
 
-- **Entry & Utility** — Tickets, Flags, Transponder, Fate Echo Relic, Zombie Tide Invitation, Journal, Achievement Medal, Duckov Codex
+- **Entry & Utility** — Tickets, Flags, Transponder, Fate Echo Relic, Zombie Tide Invitation, Journal, Achievement Medal, Duckov Codex, Storm Bell
 - **NPC Items** — Gifts, materials, special interaction items
 - **Consumables** — Healing, buffs, summoning
 - **Mode-Exclusive** — Faction War tactical items, Blood Hunt fortifications, the Fate Echo Relic, Zombie Mode's Portable Safe-Zone Device (run reward, single use)
@@ -16,7 +16,7 @@ Custom items added by Anomaly. Equipment (sets, totems, weapons) is in Equipment
 - **Base Merchant** — Tickets, Flags, Transponder, Fate Echo Relic, Zombie Tide Invitation, Journal, Medal, Duckov Codex, Brick Stone
 - **Dingdang** — Diamond, Diamond Ring (Affinity-gated), Cold Quench Fluid, Affix Forge Stones (affinity Lv.10)
 - **Yu Zhi** — Calming Drops (Lv.3), Peace Charm (Lv.8)
-- **Boss Drops** — Exclusive equipment, Affix Forge Stones, relic eggs and souls, the three Backyard seeds
+- **Boss Drops** — Exclusive equipment, Storm Envoy keepsakes, a Length of Dragon Spine, Affix Forge Stones, relic eggs and souls, the three Backyard seeds
 - **Garden Harvest** — the three raid meals, 2 per harvest
 - **Loot Crates** — Random drops post-Boss
 - **Achievements** — Cash via the panel

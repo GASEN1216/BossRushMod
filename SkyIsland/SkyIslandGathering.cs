@@ -61,7 +61,7 @@ namespace BossRush
         private GameObject breathDriver;
         private bool discMaterialTried;
         /// <summary>采集物件的作者材质表：第一次建点时扫一次世界根。</summary>
-        private SkyIslandPropPalette palette;
+        private SkyIslandKit kit;
         /// <summary>正在淡出的采完的点：本对象销毁时一并收掉（它们用着上面那份共享材质）。</summary>
         private readonly List<GameObject> fading = new List<GameObject>();
 
@@ -190,8 +190,8 @@ namespace BossRush
                 go.AddComponent<SkyIslandGatherPoint>().Bind(label, SkyIslandFieldcraftRules.InteractSeconds(node.Kind),
                     delegate { OnGathered(spot); });
                 // 采集物本身（草丛 / 浮木 / 苔垫 / 矿石 / 晶簇）：以前只有光斑和点光，地上没有东西（2026-10-17 交互点可见性盘点）。
-                if (palette == null) palette = new SkyIslandPropPalette(root);
-                SkyIslandPointProps.Gather(go, node.Id, node.Kind, palette);
+                if (kit == null) kit = new SkyIslandKit(root);
+                SkyIslandPointProps.Gather(go, node.Id, node.Kind, kit);
 
                 GameObject glow = new GameObject("GatherGlow");
                 glow.transform.SetParent(go.transform, false);

@@ -94,7 +94,7 @@ namespace BossRush
                         {
                             DamageInfo dmgInfo = new DamageInfo(main);
                             dmgInfo.damageValue = c.Health.MaxHealth * 10f;
-                            dmgInfo.ignoreArmor = true;
+                            dmgInfo.damageType = DamageTypes.realDamage;
                             c.Health.Hurt(dmgInfo);
                             killedCount++;
                         }

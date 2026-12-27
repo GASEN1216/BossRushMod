@@ -1,6 +1,7 @@
 // Links the real naked inventory traversal and entry resolver; only official containers/other-mode availability are hosts.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using BossRush;
 using ItemStatsSystem;
 
@@ -17,7 +18,8 @@ namespace ItemStatsSystem
 namespace ItemStatsSystem.Items { public class Slot { public Item Content; } }
 public class CharacterMainControl { public static CharacterMainControl Main; public Item CharacterItem; }
 public static class PetProxy { public static Inventory PetInventory; }
-namespace UnityEngine { public static class Time { public static float unscaledTime; } }
+namespace UnityEngine { public static class Time { public static float unscaledTime; } public static class Debug { public static void LogWarning(object message) { } } }
+namespace Duckov.UI { public static class NotificationText { public static readonly List<string> Pushed = new List<string>(); public static void Push(string message) { Pushed.Add(message); } } }
 namespace UnityEngine.SceneManagement
 {
     public struct Scene { public string name; }
@@ -41,10 +43,14 @@ namespace BossRush
     static class L10n { public static string T(string cn, string en) { return en; } }
     static class FactionFlagConfig { public static readonly int[] ALL_FLAG_TYPE_IDS = { 500010 }; }
     static class BloodhuntTransponderConfig { public const int TYPE_ID = 500036; }
+    static class FateEchoRelicConfig { public const int TYPE_ID = 500057; }
     public partial class ModBehaviour
     {
         private int bossRushTicketTypeId;
         public static void DevLog(string message) { }
+        public static string ModPath;
+        public static string GetModPath() { return ModPath; }
+        public string ModeAt(string context) { return DetermineBossRushEntryMode(context).ToString(); }
         public static readonly List<string> Messages = new List<string>();
         public void ShowMessage(string message) { Messages.Add(message); }
         private bool IsPlayerNakedWithAllowedItems(string tag, int a, int b, bool flags)
@@ -152,6 +158,37 @@ internal static class InventoryEntryProgram
         ModeDNakedEntryNotice.NotifyBloodHuntBlocked(host, 500001);
         Check(ModBehaviour.Messages.Count == before, "a clean Blood Hunt loadout gets no notice");
         bag.Content.RemoveAt(bag.Content.Count - 1);
+
+        // 2026-12-21 创意工坊拆分版：只装核心（核心目录有 edition.json、没有任何内容包）时挑战模式包没生效，
+        // 脱干净带船票也进普通 Boss Rush；到场开局那一次带着营旗提示一次要订阅挑战模式包，其它时机不提示。
+        Check(host.ResolvesFromScratch() && Duckov.UI.NotificationText.Pushed.Count == 0, "merged edition keeps Mode D admission without pack notices");
+        string split = Path.Combine(Path.GetTempPath(), "bossrush-split-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(split);
+        try
+        {
+            File.WriteAllText(Path.Combine(split, "edition.json"), "{\"edition\": \"core\"}");
+            ModBehaviour.ModPath = split;
+            BossRushPacks.ResetStaticCaches();
+            Check(BossRushPacks.IsSplitEdition && !BossRushPacks.IsOn(BossRushPackIds.Challenge), "core-only split edition reads the challenge pack as off");
+            Check(host.ModeAt("FreezeEntryIntent") == "Normal" && Duckov.UI.NotificationText.Pushed.Count == 0, "naked ticket carrier enters normal Boss Rush without a notice when the challenge pack is off");
+            bag.Content.Add(new Item { TypeID = 500010, DisplayName = "banner" });
+            Check(host.ModeAt("FreezeEntryIntent") == "Normal" && Duckov.UI.NotificationText.Pushed.Count == 0, "banner outside arrival setup stays quiet");
+            Check(host.ModeAt("SetupBossRushInDemoChallenge") == "Normal" && Duckov.UI.NotificationText.Pushed.Count == 1
+                  && Duckov.UI.NotificationText.Pushed[0] == BossRushPackNotices.Requires(BossRushPackIds.Challenge)
+                  && Duckov.UI.NotificationText.Pushed[0].Length > 0, "banner carrier is told once at arrival which pack to subscribe");
+            bag.Content.RemoveAt(bag.Content.Count - 1);
+            bag.Content.Add(new Item { TypeID = 500057, DisplayName = "relic" });
+            Check(host.ModeAt("SetupBossRushInDemoChallenge") == "Normal" && Duckov.UI.NotificationText.Pushed.Count == 2, "fate echo relic carrier is told too");
+            bag.Content.RemoveAt(bag.Content.Count - 1);
+            Check(host.ModeAt("SetupBossRushInDemoChallenge") == "Normal" && Duckov.UI.NotificationText.Pushed.Count == 2, "no challenge entry item, no notice");
+        }
+        finally
+        {
+            ModBehaviour.ModPath = null;
+            BossRushPacks.ResetStaticCaches();
+            Directory.Delete(split, true);
+        }
+        Check(!BossRushPacks.IsSplitEdition && host.ResolvesFromScratch(), "back to the merged layout Mode D admission returns");
         Console.WriteLine("ModeD inventory entry: PASS (real resolver, ticket bridge, inventory and equipment traversal)");
         return 0;
     }

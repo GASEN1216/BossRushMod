@@ -33,7 +33,7 @@ namespace BossRush
                 Runtime = new WavesArenaRuntimeModule(Host);
                 WavesArenaRuntimeModule.PrepareSceneCharacterCacheForLoad();
                 Character = new CharacterMainControl("native-pending");
-                Character.characterPreset = new CharacterRandomPreset { nameKey = "daxing", DisplayName = "daxing", team = Teams.wolf };
+                Character.characterPreset = new CharacterRandomPreset { nameKey = "Cname_XING", DisplayName = "Big Xing", team = Teams.wolf };
                 Task = Character.characterPreset.CreateCharacterAsync(Character, Gate.Task, fail);
             }
         }

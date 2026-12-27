@@ -6,6 +6,12 @@ using UnityEngine;
 
 namespace BossRush
 {
+    // The standalone co-op build always includes all content packs.
+    internal static class BossRushPacks
+    {
+        internal static bool IsTypeEnabled(Type type) => type != null;
+        internal static void ResetStaticCaches() { }
+    }
     internal static class CoopAiPredictionHealthProtection {internal static void MarkReplica(CharacterMainControl value) { }}
     internal sealed partial class ModeGEntryRuntime
     {

@@ -1,5 +1,6 @@
 namespace BossRush
 {
+    [BossRushAlwaysOn("末日丧尸的工事包（500037–500040）共用这里的工事放置、高亮与清理；划地为营自身的入口在挑战包里门控")]
     internal sealed partial class ModeFRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModeEFEnemyRegistry enemyRegistry;

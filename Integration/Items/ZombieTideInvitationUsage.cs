@@ -29,6 +29,8 @@ namespace BossRush
 
         protected override void OnUse(Item item, object user)
         {
+            // 拆分版：末日丧尸包没生效时不开选图，提示要订阅哪个包（邀请函不扣）
+            if (BossRushPackNotices.BlockIfOff(BossRushPackIds.Zombie)) return;
             string failureReason;
             if (!ZombieModeMapSelectionHelper.ShowZombieModeMapSelection(out failureReason) && !string.IsNullOrEmpty(failureReason))
             {

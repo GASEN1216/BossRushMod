@@ -48,6 +48,7 @@ groups = {
     },
 }
 generated = ['using System; using System.Collections.Generic; using UnityEngine; using UnityEngine.Events; using ItemStatsSystem; namespace BossRush {']
+generated.extend(['internal static class BossStatScaling {', member('Utilities/BossStatScaling.cs', 'internal static Stat GetGrowthStat('), '}'])
 for owner, sources in groups.items():
     generated.append('internal sealed partial class ' + owner + ' {')
     if owner in ('ModeERuntimeModule','ModeFRuntimeModule'):
@@ -68,7 +69,7 @@ generated.extend(member('Common/Coop/BossRushCoop.cs', signature) for signature 
 generated.append('}')
 generated.append('}')
 (OUT / 'Generated.cs').write_text('\n'.join(generated), encoding='utf-8')
-production = [ROOT / p for p in ['ModeD/ModeDRuntimeModule.cs', 'ModeF/ModeFModels.cs', 'Utilities/ModeEFEnemyRegistry.cs', 'Utilities/RunScopedRegistry.cs']]
+production = [ROOT / p for p in ['ModeD/ModeDRuntimeModule.cs', 'Common/Packs/BossRushPackAttributes.cs', 'ModeF/ModeFModels.cs', 'Utilities/ModeEFEnemyRegistry.cs', 'Utilities/RunScopedRegistry.cs']]
 sources = [ROOT / "tests/fixtures/CoopOfflineStubs.cs"] + production + [HERE / 'Stubs.cs', HERE / 'Program.cs', OUT / 'Generated.cs']
 for path in production:
     hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()

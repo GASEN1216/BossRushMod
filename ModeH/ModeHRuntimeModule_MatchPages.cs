@@ -267,10 +267,10 @@ namespace BossRush
                 page.MatchNote = DescribeMatchNote();
             }
             AppendCashBetRow(page);
-            long standing = _currentOddsQuote != null ? ModeHCashBetService.StandingAmountFor(_currentOddsQuote.Odds, 0) : 0L;
-            if (carried == null && !ModeHItemBetStake.HasSelection && standing > 0 && !ModeHCashBetService.IsCustomStandingBet)
+            long standing = _currentOddsQuote != null ? ModeHCashBetService.StandingChipsFor(_runState.RunId, _currentOddsQuote.Odds, 0) : 0L;
+            if (carried == null && standing > 0 && !ModeHCashBetService.IsCustomStandingBet)
             {
-                page.Lines.Insert(0, L10n.T("这一场押 ", "This match: bet ") + FormatMoney(standing)
+                page.Lines.Insert(0, L10n.T("这一场押筹码 ", "This match: chips staked ") + FormatMoney(standing)
                     + L10n.T("，赢了拿回 ", "; a win pays ")
                     + FormatMoney(ModeHCashBetService.ComputePayout(standing, _currentOddsQuote.Odds)));
             }

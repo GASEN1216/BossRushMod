@@ -15,3 +15,5 @@
 2026-10-16 M04：真实 Tick、RefreshCoopModeFExtractionEligibility、IsCoopModeFExtractionRecipient 与 CompleteCoopModeFExtraction 一起执行。断线成员仅保留实际最后圈内或倒计时已经开始时的存活资格；提前在圈外断线、已观察死亡、当前换槽均不得领奖。按原 participant.AssetId 发完整原印记／击杀结算；测试使用与房主不同的 original asset。个人迟到账本及原 16 人用例保留。房间与 delivery 仅记录请求，不能证明网络或原生圈碰撞。
 
 主组通过后，`delivery_chain.py` 顺序构建独立子组，保留同份生产 Complete、Tick、个人 Apply，并链接完整 `CoopPersonalDelivery.cs` 与真实 codec。实际交付队列、ACK、去重及跨 generation 重试不再用主组的记录替身。覆盖在线收据未 ACK 时不返程、仅剩离线原资产欠账时返程、原生加载边界调用一次、换槽拒收不 ACK、原槽重连后完整 3+3+7 件寄存奖励及重复不增量。房间端点／原生加载计数和库存工厂仍是内存边界；这不证明游戏已经加载 Base 或物品已经落在真实存档。
+
+组队返程直接编译 [CoopExtractionReturn](../../../Common/Coop/CoopExtractionReturn.cs)。执行夹具只接受原生投票对应的场景引用重载，检查基地目标、撤离幕布和保存参数。模拟投票未成行后再次申请，核对没有再次发放收益。另将客机入账后的回执延迟到转场或断线换房之后，再重放原消息。同房离线玩家保留补发，旧回执不能在新场或新房间触发投票。

@@ -762,6 +762,16 @@ namespace BossRush
         /// </summary>
         private static string[][] BuildMarriageCutsceneDialogues(string npcId)
         {
+            PermanentDuckNpcAffinityConfig permanentConfig = AffinityManager.GetNPCConfig(npcId) as PermanentDuckNpcAffinityConfig;
+            if (permanentConfig != null)
+            {
+                string[][] dataLines = permanentConfig.GetWeddingCutsceneDialogues();
+                if (dataLines != null && dataLines.Length > 0)
+                {
+                    return dataLines;
+                }
+            }
+
             switch (npcId)
             {
                 case NurseAffinityConfig.NPC_ID:
@@ -775,7 +785,7 @@ namespace BossRush
                 case "sky_qinghe":
                     return new string[][]
                     {
-                        new string[] { "等一下——我先把草帽摘了，手上的泥也还没洗干净呢。", "Wait--let me take off my straw hat first. My hands still have soil on them." },
+                        new string[] { "等一下——我先把草帽摘了，手上的泥也还没洗干净呢。", "Wait—let me take off my straw hat first. My hands still have soil on them." },
                         new string[] { "（她擦干净手指接过戒指，指尖轻轻一颤。）真给我戴上呀？", "(She wipes her fingers clean and takes the ring, hands trembling slightly.) Really putting this on me?" },
                         new string[] { "田头空着的那一垄，往后就不只种青穗和蔬菜了。", "That empty row at the edge of the field won't just hold greens anymore." },
                         new string[] { "风再大我也赶不跑的。走，咱回家烧饭去。", "Not even the worst wind could blow me away now. Come on, let's go cook dinner." }
@@ -783,7 +793,7 @@ namespace BossRush
                 case "sky_weibai":
                     return new string[][]
                     {
-                        new string[] { "（苇白赶紧放下锉刀，拿袖口揩了揩指尖的铜粉。）等、等等，我手脏着呢。", "(Weibai drops his file and wipes brass dust off his fingers on his sleeve.) W-wait, my hands are filthy." },
+                        new string[] { "（苇白赶紧放下锉刀，拿袖口揩了揩指尖的铜粉。）等、等等，我手脏着呢。", "(Weibai drops her file and wipes brass dust off her fingers on her sleeve.) W-wait, my hands are filthy." },
                         new string[] { "这串戒圈比我磨过的所有风铃都要亮……也沉多了。", "This band gleams brighter than any chime I've ever filed... and feels heavier too." },
                         new string[] { "我把咱俩的名字早刻在铜片上了，现在可算名正言顺了。", "I carved both our names on that brass sheet ages ago. Guess it's official now." },
                         new string[] { "以后东边的铃不用等了，门边那盏灯我一直给你点着。", "No need to wait for the east chimes anymore. The lamp by the door stays lit for you." }
@@ -799,7 +809,7 @@ namespace BossRush
                 case "sky_miantai":
                     return new string[][]
                     {
-                        new string[] { "手伸出来……这次不是包扎，是换我给你戴上吗？", "Hold out your hand... Not a bandage this time--you want me to wear this?" },
+                        new string[] { "手伸出来……这次不是包扎，是换我给你戴上吗？", "Hold out your hand... Not a bandage this time—you want me to wear this?" },
                         new string[] { "（眠苔把药臼挪到一边，指腹轻轻摩挲着戒环。）倒比我想得还要合手。", "(Miantai pushes the mortar aside and traces the band gently.) Fits better than I thought." },
                         new string[] { "师父说过，等我连人带伤一起惦记，才算出师。", "My teacher said I'd only finish training when I cared about a person, not just their wounds." },
                         new string[] { "往后药我照分，饭你也得照吃。就这么说定了。", "I'll keep sorting the remedies, and you'd better keep eating properly. Deal." }
@@ -837,13 +847,12 @@ namespace BossRush
                         new string[] { "行，这趟船我跟你搭了。", "Alright. I'm riding this boat with you." }
                     };
                 default:
-                    string npcName = AffinityManager.GetNPCConfig(npcId)?.DisplayName ?? npcId;
                     return new string[][]
                     {
-                        new string[] { "这枚钻石戒指...是送给我的吗？", "This diamond ring... is for me?" },
-                        new string[] { npcName + "轻轻握住了你的手。", npcName + " gently holds your hand." },
-                        new string[] { "从今天开始，我们一起走下去吧。", "From today on, it's you and me." },
-                        new string[] { "我愿意。", "I do." }
+                        new string[] { "这枚戒指……真是送给我的？", "This ring... really for me?" },
+                        new string[] { "你这么认真，我都不知道手往哪儿放了。", "You're so serious I don't even know what to do with my hands." },
+                        new string[] { "从今天起，风里雨里，算咱们一块儿走。", "From today on, rain or shine, we walk it together." },
+                        new string[] { "行，我愿意。", "Alright. I do." }
                     };
             }
         }
@@ -952,6 +961,7 @@ namespace BossRush
     }
     // 建造资格每次由当前槽决定；资源注册仍保留，以恢复旧档中已经放置的教堂。
     [HarmonyLib.HarmonyPatch(typeof(Duckov.Buildings.BuildingInfo), "RequirementsSatisfied")]
+    [BossRushAlwaysOn("天空岛等包的居民也能结婚，婚礼系统共用")]
     internal static class WeddingBuildingRequirementsPatch
     {
         [HarmonyLib.HarmonyPostfix]

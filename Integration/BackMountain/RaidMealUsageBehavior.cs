@@ -96,6 +96,7 @@ namespace BossRush
     /// OnUpdateAction 随后仍会 StopAction，正常归还手持物。
     /// </summary>
     [HarmonyPatch(typeof(CA_UseItem), "OnFinish")]
+    [BossRushAlwaysOn("后山果实的食用行为跟着物品走")]
     internal static class BackMountainFruitUseFinishPatch
     {
         private static bool bestiaryCompletionLinked;

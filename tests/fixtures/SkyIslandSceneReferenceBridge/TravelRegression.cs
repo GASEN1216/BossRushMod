@@ -24,6 +24,12 @@ namespace BossRush
         private sealed class Subscription : IDisposable { public void Dispose() { Incoming = null; } }
     }
 
+    internal static class BossRushCoopMapPaymentCompatibility
+    {
+        internal static bool Held;
+        internal static bool HoldsMapVote() { return Held; }
+    }
+
     internal sealed class BossRushCoopMessage
     {
         private readonly object data;
@@ -63,6 +69,10 @@ namespace BossRush
             using (var travel = new ModRaidCoopTravel(identity, CanEnter, _ => true, () => 7, () => active, () => active,
                 (native, report) => active = true, (message, error) => { }))
             {
+                BossRushCoopMapPaymentCompatibility.Held = true;
+                travel.Enter(null);
+                Check(!active && travel.TravelId == null && BossRushCoop.BroadcastValue == null, "an open BossRush ready vote blocks another departure before any broadcast");
+                BossRushCoopMapPaymentCompatibility.Held = false;
                 travel.Enter(null);
                 Check(active && travel.Flags == 7 && travel.TravelId != null, "host must capture the journey's settings before starting");
                 IEnumerator waiting = travel.WaitForScene(false);

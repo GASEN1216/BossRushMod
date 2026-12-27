@@ -130,8 +130,13 @@ def main():
     check("BeforeCharacterSpawnLootOnDead -= OnBeforeSpawnLoot;" in body(champion, "internal void StopBattle("),
           "champion loot listener not released")
     ordered(body(mode, "internal void TickCampaignModeBridge("), "tick sequence",
-            "if (!_owner.IsCampaignConfiguredEnabled()) return;", "TickCampaignFinalBossAltar();", "TickCampaignFinalBossYield();",
+            "if (!IsEnabled) return;", "TickCampaignFinalBossAltar();", "TickCampaignFinalBossYield();",
             "if (campaignFinalBossActive)", "CampaignObjectiveTracker.Tick(deltaTime);", "ResolveCampaignCurrentMode();")
+    # 拆分版：征程包没生效时宿主不调 OnAwake，_owner 为空；别的包经宿主薄桥发的胜利 / 撤离通知要先判空再早返。
+    for notice in ("internal void NotifyCampaignStandardCleared(", "internal void NotifyCampaignModeDWaveComplete(",
+                   "internal void NotifyCampaignModeFExtracted(", "internal void NotifyCampaignZombieExtracted("):
+        check(body(mode, notice).lstrip("{ \r\n\t").startswith("if (!IsEnabled) return;"),
+              notice + " must return through the null-safe IsEnabled before touching _owner")
     print("CampaignRuntimeOwnershipGuard: PASS (" + str(checks) + " assertions)")
 
 

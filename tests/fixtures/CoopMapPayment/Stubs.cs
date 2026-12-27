@@ -189,7 +189,7 @@ namespace BossRush
         internal static void DevLog(string text) { }
         internal static void CriticalLog(string text) { Console.WriteLine(text); } internal static void CriticalLog(string key,string text) { Console.WriteLine(text); }
         internal bool IsAnyBossRushLikeModeActive() { return false; } internal static bool IsModeHRunInProgressSafe() { return false; } internal void SafeExitFromModeH() { }
-        internal void ShowMessage(string text) { Probe.Messages++; if (Probe.ThrowMessage) throw new Exception("message notification"); }
+        internal void ShowMessage(string text) { Probe.Messages++; Probe.LastMessage = text; if (Probe.ThrowMessage) throw new Exception("message notification"); }
         internal bool IsModeHConfiguredEnabled() { return true; }
         internal bool HasLegacyModeConflictForModeH(out string reason) { reason = null; return false; }
         internal void OpenModeHMapSelection() { Opens++; BossRushMapSelectionHelper.MarkEntryFlowFromMapSelectionUi(BossRushPendingEntryKind.ModeH); Planned = true; }

@@ -28,6 +28,7 @@ namespace BossRush
     /// <summary>
     /// Boss 池筛选模块
     /// </summary>
+    [BossRushAlwaysOn("Boss 池设置被挑战模式、丧尸模式与遗种巢共用")]
     internal sealed partial class BossFilterRuntimeModule : BossRushRuntimeModuleBase
     {
         private readonly ModBehaviour owner;
@@ -1065,7 +1066,7 @@ namespace BossRush
         {
             if (showBossPoolWindow)
             {
-                Time.timeScale = 0f;
+                if (!BossRushCoop.IsConnected) Time.timeScale = 0f; // 联机只占本机输入，世界时钟由房主推进
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
             }

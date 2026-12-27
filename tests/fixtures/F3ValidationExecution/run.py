@@ -144,12 +144,15 @@ internal IEnumerator Run(bool toBase = false) { return LoadScene("arena-id", "SC
 ''' + scene_methods + '\n}}\n'
     hcoop = (root / 'ModeH/ModeHRuntimeModule_Coop.cs').read_text(encoding='utf-8-sig')
     hbets = (root / 'ModeH/ModeHRuntimeModule_BetFlow.cs').read_text(encoding='utf-8-sig')
-    hbuttons = ('namespace HButtonBoundary {using GameObject=HButtonGameObject;using Button=HButtonButton;using TMP_Text=HButtonText;'
-        'internal sealed partial class ProductionHButtonCase {'
+    hledger = (root / 'ModeH/ModeHCashBetService.cs').read_text(encoding='utf-8-sig')
+    hbuttons = ('namespace HButtonBoundary {using System.Globalization;using GameObject=HButtonGameObject;using Button=HButtonButton;using TMP_Text=HButtonText;'
+        'internal sealed partial class ModeHItemBetEntry {'
+        + extract(hledger, 'internal static List<ModeHItemBetEntry> Decode(')
+        + '}internal sealed partial class ProductionHButtonCase {'
         + extract(seasons, 'private bool TryClickModeHButton(') + extract(seasons, 'private string ResolveModeHButtonLabel(')
         + '}internal sealed partial class ModeHRuntimeModule {'
         + extract(hcoop, 'private void DecorateCoopBetPage(') + extract(hbets, 'private string DescribeStandingBetSuffix()')
-        + extract(hbets, 'private static string DescribeItemEntryFee()') + '}}')
+        + extract(hbets, 'private static string DescribeRecordStake(') + extract(hbets, 'internal static string FormatMoney(') + '}}')
     generated += hbuttons
     entry_preparation = extract(modes, 'internal sealed class F3ModeDLoadoutLease')
     generated += 'namespace BossRush { ' + entry_preparation + ' }\n'

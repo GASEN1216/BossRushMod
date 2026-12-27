@@ -11,7 +11,7 @@
 3. 只发一次：基地里造物品、用唯一的 TryIssueBanner 事务入口，官方收据确认交付后同批保存资产与领取标记，失败回滚。
    交给玩家（SendToPlayerCharacter / SendToPlayerStorage）只在 Deliver 里。
 4. 加成走现有伤害管线：BestiaryBanners.Apply 只在 DamageReceiver.Hurt 前缀 ModeHFriendlyFireReceiverPatch 里调一次，
-   并在 Mode H 早返之前；招式伤害在 BestiaryEcologyAbilityEffects.HitOne 里乘 TakenScale(source) 一次，在 Hurt 之前；
+   并在 Mode H 早返之前；招式伤害在 BestiaryEcologyAbilityEffects.HitOne 里对本机主角乘 TakenScale(source) 一次，在 Hurt 之前；
    Bestiary/Banner/ 不写 Harmony 补丁。Apply / TakenScale 的热路径不分配（无 new、无字符串）、不写日志（Apply 只在 catch 里）、
    不做查找与遍历；倍率只来自 BestiaryBannerRules.DealtScale / TakenScale，运行时文件里不写倍率字面量。
 5. 礼物只经 NPCGiftSystem 的现有登记：Bestiary/Banner/ 里 AffinityManager 只用 GetNPCConfig，取到的 INPCGiftConfig 只补
@@ -330,7 +330,8 @@ def check_callers(sources):
 
     fx = compact(read(ABILITY_FX))
     hit = compact(body_after(read(ABILITY_FX), r"private bool HitOne\(", "BestiaryEcologyAbilityEffects.HitOne"))
-    scale = "if (isPlayer) damage *= BestiaryBanners.TakenScale(source);"
+    # local：本机主角（联机时队友也按玩家口径挨打，但旗帜读的是房主自己的存档，不替队友减）。
+    scale = "if (local) damage *= BestiaryBanners.TakenScale(source);"
     if fx.count("BestiaryBanners.") != 1 or hit.count(scale) != 1:
         err("4 招式伤害只在 HitOne 里乘一次 BestiaryBanners.TakenScale(source)")
     elif hit.find(scale) > hit.find("Hurt(h, victim, damage"):

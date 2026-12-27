@@ -31,8 +31,9 @@
   #footer-places,
   #footer-icons,
   .header-anchor,
-  .toctogglelabel,
+  .toctitle__arrow,
   .navbox-toggle,
+  .version-nav,
   .mw-jump-link {
     display: none !important;
   }
@@ -55,7 +56,26 @@
     text-decoration: none;
   }
 
-  /* 信息框保持右浮（版式与屏幕一致），但不许被切成两页 */
+  /* 纸上不分栏：信息框右浮，目录整份铺开 */
+  .mw-columns {
+    display: block;
+  }
+  .infobox {
+    float: right;
+    width: 280px;
+    margin: 0 0 12px 16px;
+  }
+  .toc {
+    display: flow-root;
+    position: static;
+    max-height: none;
+    margin: 0 0 12px;
+  }
+  .toc > ul {
+    display: block !important;
+  }
+
+  /* 信息框、表格、配图不许被切成两页 */
   .infobox,
   .toc,
   .message-box,

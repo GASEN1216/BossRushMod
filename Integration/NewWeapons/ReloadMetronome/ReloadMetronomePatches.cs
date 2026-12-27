@@ -5,6 +5,7 @@ using ItemStatsSystem;
 namespace BossRush
 {
     [HarmonyPatch(typeof(ItemAgent_Gun), nameof(ItemAgent_Gun.BeginReload), new Type[] { })]
+    [BossRushAlwaysOn("新武器的行为跟着物品走")]
     internal static class ReloadMetronomeBeginPatch
     {
         [HarmonyPostfix]
@@ -17,6 +18,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(CharacterMainControl), nameof(CharacterMainControl.TryToReload), new Type[] { typeof(Item) })]
+    [BossRushAlwaysOn("新武器的行为跟着物品走")]
     internal static class ReloadMetronomeInputPatch
     {
         [HarmonyPrefix]
@@ -28,6 +30,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(ItemAgent_Gun), nameof(ItemAgent_Gun.UpdateStates), new Type[] { })]
+    [BossRushAlwaysOn("新武器的行为跟着物品走")]
     internal static class ReloadMetronomeFinishPatch
     {
         [HarmonyPrefix]
@@ -39,6 +42,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(ItemAgent_Gun), nameof(ItemAgent_Gun.CancleReload), new Type[] { })]
+    [BossRushAlwaysOn("新武器的行为跟着物品走")]
     internal static class ReloadMetronomeCancelPatch
     {
         [HarmonyPostfix]
@@ -50,6 +54,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(AimMarker), "LateUpdate", new Type[] { })]
+    [BossRushAlwaysOn("新武器的行为跟着物品走")]
     internal static class ReloadMetronomeHudPatch
     {
         [HarmonyPostfix]

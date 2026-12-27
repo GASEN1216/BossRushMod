@@ -465,6 +465,16 @@ namespace BossRush
             return isChinese ? achievement.descCN : achievement.descEN;
         }
 
+        /// <summary>
+        /// 未解锁成就的说明。拆分版里成就所在包没生效时，这条在游戏里做不到：说明换成要订阅哪个包
+        /// （说明框只有一行，不往后追加；完整说明在百科「成就大全」里）。
+        /// </summary>
+        private string LockedDescription(bool isChinese)
+        {
+            string pack = BossRushPacks.PackOfAchievement(achievement.id);
+            return BossRushPacks.IsOn(pack) ? GetDescription(isChinese) : BossRushPackNotices.Requires(pack);
+        }
+
         /// <summary>累计成就的当前值与目标值；不是累计成就返回 false。</summary>
         private bool TryGetProgress(out int current, out int target)
         {
@@ -571,7 +581,7 @@ namespace BossRush
                     borderImage.color = BorderColorLocked;
                     nameText.text = isChinese ? achievement.nameCN : achievement.nameEN;
                     nameText.color = DisabledColor;
-                    descText.text = GetDescription(isChinese);
+                    descText.text = LockedDescription(isChinese);
                     descText.color = DisabledColor;
                     rewardText.text = (isChinese ? "￥" : "$") + achievement.reward.cashReward.ToString("N0");
                     rewardText.color = DisabledColor;

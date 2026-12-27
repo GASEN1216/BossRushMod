@@ -16,6 +16,7 @@ using System;
 namespace BossRush
 {
     /// <summary>随机事件运行时模块。宿主回调的唯一落点。</summary>
+    [BossRushPack(BossRushPackIds.Arena)]
     internal sealed partial class RandomEventsRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 状态

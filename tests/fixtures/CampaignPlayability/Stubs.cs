@@ -71,8 +71,12 @@ public class Health : UnityEngine.Object
     }
 }
 
+// F3 终局击杀按真实伤害结算（不吃护甲与元素减免），替身只要有这个字段。
+public enum DamageTypes { normal, realDamage }
+
 public struct DamageInfo
 {
+    public DamageTypes damageType;
     public float finalDamage;
     public float damageValue;
     public bool ignoreArmor;

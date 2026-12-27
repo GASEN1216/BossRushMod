@@ -54,7 +54,7 @@ trial_members.append(trial_member('private static readonly string[] ElementFacto
 (OUT/'ArenaTrialStats.cs').write_text('using System; using System.Collections.Generic; using UnityEngine; '
     'using ItemStatsSystem.Stats; namespace BossRush {\n'+'\n'.join(trial_types)
     +'\ninternal sealed partial class ArenaTrials {\n'+trial_fields+'\n'+'\n'.join(trial_members)+'\n}}',encoding='utf8')
-sources=[ROOT/'tests/fixtures/CoopOfflineStubs.cs']+production+[HERE/'Stubs.cs',HERE/'Async.cs',HERE/'Program.cs',HERE/'NativeFactoryCases.cs',OUT/'Lifecycle.cs',OUT/'NativeFactory.cs', HERE/'ArenaTrialStatCases.cs', OUT/'ArenaTrialStats.cs']
+sources=[ROOT/'tests/fixtures/CoopOfflineStubs.cs',ROOT/'Common/Packs/BossRushPackAttributes.cs']+production+[HERE/'Stubs.cs',HERE/'Async.cs',HERE/'Program.cs',HERE/'NativeFactoryCases.cs',OUT/'Lifecycle.cs',OUT/'NativeFactory.cs', HERE/'ArenaTrialStatCases.cs', OUT/'ArenaTrialStats.cs']
 marker='internal async UniTask<CharacterMainControl> SpawnExpeditionAffixBodyAsync('
 start=expedition_source.index(marker)
 body_start=expedition_source.index('{', start)

@@ -10,6 +10,8 @@ namespace BossRush
         private Transform valve, modelGate, beamControl, coach;
         private float ashUntil, modelUntil, departure, sweepStart, nextSignal = 45;
         private bool ashSpent, modelSpent, aimingLow, dazzled, stationWarned, coachStopped;
+        private Transform tailpipe, modelSpill;
+        private static readonly Vector3 LaserEye = new Vector3(359.2f, 21.6f, 108.2f), LaserEnd = new Vector3(350, 14, 44);
         private float towerBlind;
         private GameObject beacon;
         private readonly HashSet<Post> blinded = new HashSet<Post>();
@@ -56,8 +58,22 @@ namespace BossRush
             sounds.Play("coach_start", coach);
             sounds.Play("coach_horn", coach);
             sounds.Play("coach_idle_loop", coach, true);
-            show?.Cue("coach_start", 1, coach.position);
-            show?.Loop("coach_start", 2, coach);
+            PlaceTail();
+            show?.Cue("coach_start", 1, tailpipe.position, tailpipe.rotation);
+            show?.Loop("coach_start", 2, tailpipe);
+        }
+
+        // 排气管在车尾，停着时车尾朝东。停着画的是固定件，活动件只有开动才显示，所以挂点另建、跟着车走。
+        private void PlaceTail()
+        {
+            if (!tailpipe)
+            {
+                tailpipe = new GameObject("CoachTailpipe").transform;
+                tailpipe.SetParent(root.transform, false);
+            }
+            Transform body = states.Mover("bus");
+            Vector3 back = body.rotation * new Vector3(.976f, 0, -.219f);
+            tailpipe.SetPositionAndRotation(body.position + back * 3.5f, Quaternion.LookRotation(back));
         }
 
         private void StopCoach()
@@ -65,35 +81,7 @@ namespace BossRush
             departure = 0;
             coachStopped = true;
             sounds.Stop("coach_idle_loop");
-            show?.Stop("coach_start", 2, coach);
-        }
-
-        private void DriveAway()
-        {
-            if (departure <= 0) return;
-            Post driver = chiefs["dabasiji"];
-            if (driver.Dead && Bus) { StopCoach(); return; }
-            if (elapsed < departure) return;
-            if (Bus)
-            {
-                states.StartMotion("outer.bus", "bus");
-                Bus = false;
-                sounds.Play("coach_leave", coach);
-                map?.Invalidate();
-                if (driver.Alive)
-                {
-                    driver.Unbind();
-                    driver.Dead = true;
-                    driver.Actor.gameObject.SetActive(false);
-                    Destroy(driver.Actor.gameObject);
-                }
-            }
-            float t = (elapsed - departure) / 4;
-            states.Move("bus", t);
-            if (t < 1) return;
-            states.Switch("outer.bus", "bus_off", FloodPhase == "peak", Wet, closedDoors);
-            states.EndMotion("outer.bus", "bus");
-            StopCoach();
+            show?.Stop("coach_start", 2, tailpipe);
         }
 
         private void DumpAsh()
@@ -120,9 +108,12 @@ namespace BossRush
             sounds.Play("model_gate", modelGate);
             sounds.Play("model_tour", modelGate);
             sounds.Play("model_water_loop", modelGate, true);
-            Transform gate = states.Mover("model_gate");
-            show?.Cue("sandbox_release", 1, gate.position);
-            show?.Loop("sandbox_release", 2, gate);
+            // 沙盘的闸朝东放水，落进闸下那段小河道；闸板会往上提，水不跟着走。
+            modelSpill = new GameObject("ModelSpill").transform;
+            modelSpill.SetParent(root.transform, false);
+            modelSpill.SetPositionAndRotation(states.Mover("model_gate").position + new Vector3(.08f, -.385f, 0), Quaternion.LookRotation(Vector3.right));
+            show?.Cue("sandbox_release", 1, modelSpill.position, modelSpill.rotation);
+            show?.Loop("sandbox_release", 2, modelSpill);
             Noise(modelGate, 70);
             Rally(Role.Museum, modelGate.position, 10, 40);
         }
@@ -130,12 +121,10 @@ namespace BossRush
         private void TickTour()
         {
             if (modelUntil <= 0) return;
-            float age = elapsed - modelUntil + 40;
-            if (age <= 4.5f) states.Move("model_gate", age / 4);
-            if (age < 40) return;
+            if (elapsed < modelUntil) return;
             modelUntil = 0;
             sounds.Stop("model_water_loop");
-            show?.Stop("sandbox_release", 2, states.Mover("model_gate"));
+            show?.Stop("sandbox_release", 2, modelSpill);
             quietWalk.Remove();
             quietRun.Remove();
         }
@@ -147,7 +136,10 @@ namespace BossRush
             sweepStart = elapsed + 1.5f;
             sounds.Play("dome", beamControl);
             show?.Stop("moon_laser", 1, beamControl);
-            show?.Cue("moon_laser", 2, beamControl.position);
+            // 先在地上亮出整条要扫过去的线
+            Vector3 swath = LaserEnd - beamControl.position;
+            var warning = show?.Cue("moon_laser", 2, beamControl.position, Quaternion.LookRotation(swath));
+            if (warning) warning.transform.localScale = new Vector3(1, 1, swath.magnitude);
             beacon = null;
             Rally(Role.Observatory, beamControl.position, 6, 40);
         }
@@ -213,10 +205,10 @@ namespace BossRush
             {
                 beacon = show?.Loop("moon_laser", 3, beamControl);
                 sounds.Play("laser", beamControl);
+                beaconShaft = beacon ? beacon.transform.Find("Stage3_SweepBeamAndSpot_Loop/DomeDownBeam_AimRoot") : null;
             }
             float t = Mathf.Clamp01((elapsed - sweepStart) / 6);
-            Vector3 target = Vector3.Lerp(beamControl.position, new Vector3(350,14,44), t);
-            if (beacon) beacon.transform.position = target;
+            Vector3 target = SweepLaser(t);
             foreach (var p in posts)
             {
                 if (!p.Alive || p.Sleeping || p.Region != "main" || (p.Actor.transform.position - target).sqrMagnitude > 16 ||
@@ -234,6 +226,21 @@ namespace BossRush
                 sounds.Play("laser_flash", watch.Actor.transform);
             }
             SkyIslandImpactFx.Shake(target, .25f);
+        }
+
+        private Transform beaconShaft;
+
+        /// <summary>把光斑挪到要扫的那条线上，光柱从圆顶天窗压下来，网格长 32 米。</summary>
+        private Vector3 SweepLaser(float t)
+        {
+            Vector3 target = Vector3.Lerp(beamControl.position, LaserEnd, t);
+            if (!beacon) return target;
+            beacon.transform.position = target;
+            if (!beaconShaft) return target;
+            Vector3 up = LaserEye - target;
+            beaconShaft.rotation = Quaternion.LookRotation(up);
+            beaconShaft.localScale = new Vector3(1, 1, up.magnitude / 32);
+            return target;
         }
 
         private float valleyCheck;

@@ -128,12 +128,13 @@ namespace BossRush
             dr.useSimpleHealth = true;
             if (dr.OnHurtEvent == null) dr.OnHurtEvent = new UnityEvent<DamageInfo>();
             if (dr.OnDeadEvent == null) dr.OnDeadEvent = new UnityEvent<DamageInfo>();
-            health = go.AddComponent<HealthSimpleBase>();
+            health = BestiaryClientVitality.HealthHost(go).AddComponent<HealthSimpleBase>();
             health.team = Teams.wolf;
             health.maxHealthValue = kind.Health;
             health.damageMultiplierIfNotMainCharacter = 0f;
             health.dmgReceiver = dr;
             dr.simpleHealth = health;
+            BestiaryClientVitality.Attach(go, dr, kind.Health);
             return go;
         }
 
@@ -345,6 +346,51 @@ namespace BossRush
                 + " burrows=" + Burrows + " emerges=" + Emerges + " pickups=" + Pickups + " kills=" + Kills + (LastFailure != null ? " fail=" + LastFailure : "");
         }
 #endif
+    }
+
+    /// <summary>
+    /// 联机客机上小动物与冠菌蚓的血量。它们各端各放一套，房主那边没有对应的东西，而联机模组在客机整段拦下官方轻量血量的扣血、
+    /// 只往房主报，结果客机怎么打都不掉血。这里在客机另记一份，只认本机主角的伤害，暴击与扣血照官方 HealthSimpleBase.OnHurt。
+    /// 官方那个组件照样建（别的武器靠它认阵营与死活），只是挪到子物体上：联机模组从受击体往上找它，找不到就不拦近战。
+    /// 单机与房主不挂。
+    /// </summary>
+    internal sealed class BestiaryClientVitality : MonoBehaviour
+    {
+        private float left;
+        private bool down;
+
+        /// <summary>挨过本机主角的打（小动物据此受惊）。</summary>
+        internal bool Wounded { get; private set; }
+
+        /// <summary>官方轻量血量挂在哪个物体上：客机挂到受击体的子物体，单机与房主就挂在受击体上。调用时受击体还没启用。</summary>
+        internal static GameObject HealthHost(GameObject receiver)
+        {
+            if (!BossRushCoop.IsClient) return receiver;
+            GameObject host = new GameObject("Health");
+            host.transform.SetParent(receiver.transform, false);
+            return host;
+        }
+
+        /// <summary>客机挂上本机血量；单机与房主返回 null。</summary>
+        internal static BestiaryClientVitality Attach(GameObject go, DamageReceiver receiver, float max)
+        {
+            if (!BossRushCoop.IsClient) return null;
+            BestiaryClientVitality v = go.AddComponent<BestiaryClientVitality>();
+            v.left = max;
+            receiver.OnHurtEvent.AddListener(v.OnHurt);
+            return v;
+        }
+
+        private void OnHurt(DamageInfo info)
+        {
+            if (down || !info.fromCharacter || !info.fromCharacter.IsMainCharacter) return;
+            bool crit = UnityEngine.Random.Range(0f, 1f) <= info.critRate;
+            left -= (crit ? info.critDamageFactor : 1f) * info.damageValue;
+            Wounded = true;
+            if (left > 0f) return;
+            down = true;
+            gameObject.SetActive(false);   // 倒下的读法与单机一样：受击体停用
+        }
     }
 
     /// <summary>冠菌蚓的交互体：探着头才亮，读条约 1 秒，完成后交给 BestiaryCrownworm.OnPickedUp。</summary>

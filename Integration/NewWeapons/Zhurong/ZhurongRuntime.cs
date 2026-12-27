@@ -15,6 +15,8 @@
 //   - 官方每发一枪给镜头一下后坐冲击：ZhurongPatches 在这把枪出弹的那一帧跳过后坐类镜头冲击，
 //     改由这里在开喷期间每隔 RumbleInterval 给一下方向随机的轻微冲击，是一层持续的低震而不是逐发的顿挫。
 //   准星的后坐（官方 AddRecoil，每发一两个像素）是枪械数值，不在这里动。
+// 联机：判定子弹是隐形的，队友那头看不到火。开喷期间每隔 PeerInterval 把方向、射程、扇面、弹速投影过去，松手再发一次；
+//   队友的机器由 ZhurongPeerFlame 照着画（只有火，没有持续火声与低震）。单机不发、不建。
 // ============================================================================
 
 using System;
@@ -38,6 +40,9 @@ namespace BossRush
         private const float RumbleInterval = 0.06f;
         private const float RumbleStrength = 0.02f;
         private const string RecoilDistanceField = "_recoilDistance";
+        /// <summary>联机开喷期间多久给队友报一次火往哪喷。</summary>
+        private const float PeerInterval = 0.15f;
+        private static float nextPeerTime;
 
         private static FieldInfo recoilDistanceField;
         private static bool recoilDistanceFieldResolved;
@@ -107,11 +112,11 @@ namespace BossRush
             rumbling = false;
         }
 
-        internal static void SetupForScene()
+        internal static void SetupForScene(bool refresh = true)
         {
             Deactivate();
             NewWeaponEquipState.MarkDirty();
-            RefreshContext();
+            if (refresh) RefreshContext();
         }
 
         /// <summary>
@@ -287,6 +292,7 @@ namespace BossRush
             lastShotTime = Time.time;
             if (firing) return;
             firing = true;
+            nextPeerTime = 0f;
             try
             {
                 Vector3 muzzle;
@@ -350,6 +356,7 @@ namespace BossRush
                     firing = false;
                     StopRoar(hasMuzzle);
                     if (hasMuzzle && fx != null) fx.PlayCutoff(muzzle, aim);
+                    if (BossRushCoop.IsConnected) ZhurongPeerFlame.PlayStream(owner, aim, 0f, 0f, 0f, false, false);
                 }
 
                 if (!hasMuzzle) return;
@@ -364,6 +371,11 @@ namespace BossRush
                 float flameSpeed = agent.BulletSpeed * owner.GunBulletSpeedMultiplier;
                 fx.Update(muzzle, aim, firing, profile.Molten, range, halfAngle, owner.transform.position.y, flameSpeed);
                 if (firing) Rumble(now, aim);
+                if (firing && now >= nextPeerTime && BossRushCoop.IsConnected)
+                {
+                    nextPeerTime = now + PeerInterval;
+                    ZhurongPeerFlame.PlayStream(owner, aim, range, halfAngle, flameSpeed, profile.Molten, true);
+                }
             }
             catch (Exception e)
             {
@@ -497,5 +509,104 @@ namespace BossRush
     {
         private void Update() { ZhurongRuntime.Tick(this); }
         private void OnDestroy() { ZhurongRuntime.OnDriverDestroyed(this); }
+    }
+
+    /// <summary>
+    /// 队友手里那把祝融的火：挂在他的代理角色上，只管画，不碰伤害。收到第一包才建；
+    /// 换手、倒下、代理失活或销毁（切图、断线）、几秒没再喷就撤，断包时火自己停。
+    /// </summary>
+    internal sealed class ZhurongPeerFlame : MonoBehaviour
+    {
+        /// <summary>多久没续包就当他松手了（持枪者每 0.15 秒续一包）。</summary>
+        private const float SilenceSeconds = 0.45f;
+        /// <summary>停喷后喷口的小火留多久再撤，点射时不用反复重建。</summary>
+        private const float KeepSeconds = 3f;
+        private const float MostRange = 40f;
+        /// <summary>两包之间火转向新方向的速度（弧度 / 秒）。</summary>
+        private const float TurnSpeed = 14f;
+
+        private CharacterMainControl shooter;
+        private ZhurongFlameFx fx;
+        private Vector3 aim;
+        private Vector3 targetAim;
+        private float range, halfAngle, flameSpeed;
+        private bool molten, streaming, firing;
+        private float lastHeard;
+
+        /// <summary>
+        /// 持枪者本机调用时不画，只由表现投影（BossRushCoopFxRuntimeModule）转发；在队友机器上回放时才真的画。
+        /// </summary>
+        internal static void PlayStream(CharacterMainControl shooter, Vector3 aim, float range, float halfAngle, float flameSpeed, bool molten, bool on)
+        {
+            if (!BossRushCoopFxRuntimeModule.Replaying) return;
+            if (shooter == null || shooter.IsMainCharacter || !shooter.gameObject.activeInHierarchy || !BossRushCoop.IsPlayer(shooter)) return;
+            ZhurongPeerFlame flame = shooter.GetComponent<ZhurongPeerFlame>();
+            if (!on)
+            {
+                if (flame != null) flame.streaming = false;
+                return;
+            }
+            if (!(aim.sqrMagnitude > 0.01f) || !(range > 0f) || !(halfAngle >= 0f) || !(flameSpeed > 0f) || !HoldsZhurong(shooter)) return;
+            if (flame == null)
+            {
+                flame = shooter.gameObject.AddComponent<ZhurongPeerFlame>();
+                flame.shooter = shooter;
+                flame.aim = aim.normalized;
+            }
+            flame.targetAim = aim.normalized;
+            flame.range = Mathf.Min(range, MostRange);
+            flame.halfAngle = halfAngle;
+            flame.flameSpeed = flameSpeed;
+            flame.molten = molten;
+            flame.streaming = true;
+            flame.lastHeard = Time.time;
+        }
+
+        private static bool HoldsZhurong(CharacterMainControl who)
+        {
+            ItemAgent_Gun gun = who.GetGun();
+            return gun != null && ZhurongCombat.IsZhurong(gun.Item) && gun.muzzle != null;
+        }
+
+        private void Update()
+        {
+            try
+            {
+                float now = Time.time;
+                if (shooter == null || now - lastHeard > KeepSeconds || shooter.Health == null || shooter.Health.IsDead || !HoldsZhurong(shooter))
+                {
+                    Destroy(this);
+                    return;
+                }
+                if (fx == null) fx = ZhurongFlameFx.Create(null);
+                if (fx == null)
+                {
+                    Destroy(this);
+                    return;
+                }
+                Vector3 muzzle = shooter.GetGun().muzzle.position;
+                bool on = streaming && now - lastHeard <= SilenceSeconds;
+                // 新开一次喷直接对准，喷着的时候才平滑转过去
+                aim = firing ? Vector3.RotateTowards(aim, targetAim, TurnSpeed * Time.deltaTime, 0f) : targetAim;
+                if (on && !firing) fx.PlayIgnite(muzzle, aim);
+                else if (!on && firing) fx.PlayCutoff(muzzle, aim);
+                firing = on;
+                fx.Update(muzzle, aim, on, molten, range, halfAngle, shooter.transform.position.y, flameSpeed);
+            }
+            catch (Exception e)
+            {
+                Destroy(this);
+                ModBehaviour.DevLog(ZhurongConfig.LogPrefix + " 队友的火画不出来: " + e.Message);
+            }
+        }
+
+        /// <summary>代理失活、销毁与自撤都走这里：停发射，已喷出去的火走完寿命。</summary>
+        private void OnDisable()
+        {
+            ZhurongFlameFx old = fx;
+            fx = null;
+            firing = streaming = false;
+            if (old != null) old.Release();
+        }
     }
 }

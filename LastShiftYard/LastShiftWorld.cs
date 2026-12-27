@@ -11,13 +11,16 @@ namespace BossRush
     /// </summary>
     internal sealed class LastShiftWorld : IDisposable
     {
-        /// <summary>全图只有一个自研着色器（含站场地坪与站外地面），`tools/verify_lastshift_bundle_shaders.py` 的 REQUIRED 与这里一致。</summary>
-        internal static readonly string[] WorldShaders = { "BossRush/LastShift/Environment" };
+        /// <summary>
+        /// 场景包里的六个自研着色器（2026-12-24 重做美术）：实物、带镂空的旧牌子、地坪、草木走延迟管线，灯晕流光与烟汽是透明件。
+        /// `tools/verify_lastshift_bundle_shaders.py` 的 REQUIRED 与这里一致。仓库区剪票处另有一支，见 <see cref="LastShiftEntry"/>。
+        /// </summary>
+        internal static readonly string[] WorldShaders = { "BossRush/LastShift/Surface", "BossRush/LastShift/SurfaceCut", "BossRush/LastShift/Ground", "BossRush/LastShift/Plant", "BossRush/LastShift/Glow", "BossRush/LastShift/Smoke" };
         /// <summary>可玩区：逻辑网格 168 × 132 m、以原点为中心。站界隐形墙在场景包里（`Collision/COL_Boundary`），这里只做越界兜底。</summary>
         internal static readonly Rect PlayArea = Rect.MinMaxRect(-84f, -66f, 84f, 66f);
         private const float OutOfBoundsMargin = 8f;
         private const float GroundProbeAbove = .25f, GroundProbeBelow = 9f;
-        private const string BasinVisualPath = "Visual/VIS_props/Sediment and wash basins";
+        private const string BasinVisualPath = "Visual/VIS_props/Sediment and wash basins", SmokePath = "Templates/VIS_fx/Smoke";
         internal readonly GameObject Root;
         internal readonly Transform PlayerSpawn;
         internal readonly Dictionary<string, Transform> Exits = new Dictionary<string, Transform>(StringComparer.Ordinal);
@@ -27,6 +30,8 @@ namespace BossRush
         internal readonly List<Transform> Pois = new List<Transform>();
         internal readonly List<Vector3> NightLamps = new List<Vector3>();
         internal readonly RaidIndoorRoofs IndoorRoofs;
+        /// <summary>机车烟、蒸汽、扬尘共用的六向光照烟材质，随场景包来、随场景走。</summary>
+        internal readonly Material SmokeMaterial;
         private readonly List<Collider> groundColliders = new List<Collider>();
 
         internal LastShiftWorld(GameObject root)
@@ -55,6 +60,10 @@ namespace BossRush
             SpawnMarkers.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             LootMarkers.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             IndoorRoofs = new RaidIndoorRoofs(root, false);
+            Transform smoke = root.transform.Find(SmokePath);
+            Renderer sample = smoke == null ? null : smoke.GetComponent<Renderer>();
+            SmokeMaterial = sample == null ? null : sample.sharedMaterial;
+            if (SmokeMaterial == null) throw new InvalidOperationException("末班编组站场景包缺少烟雾材质 " + SmokePath);
         }
 
         private static void Collect(Transform group, Action<Transform> add)

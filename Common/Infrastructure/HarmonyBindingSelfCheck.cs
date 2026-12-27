@@ -56,7 +56,8 @@ namespace BossRush
 
                 foreach (var type in AccessTools.GetTypesFromAssembly(typeof(ModBehaviour).Assembly))
                 {
-                    if (type == null)
+                    // 未生效工坊包的补丁类本来就没装（ApplyHarmonyPatchesPerClass 跳过），不算失配。
+                    if (type == null || !BossRushPacks.IsTypeEnabled(type))
                     {
                         continue;
                     }

@@ -7,6 +7,7 @@
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Companions)]
     internal sealed class BirthdayRuntimeModule : BossRushRuntimeModuleBase
     {
         internal static BirthdayRuntimeModule Current { get; private set; }

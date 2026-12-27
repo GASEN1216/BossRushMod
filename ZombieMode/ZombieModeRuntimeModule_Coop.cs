@@ -37,6 +37,11 @@ namespace BossRush
         public float Preparation, Radius, PortableRadius;
         public Vector3 Center, PortableCenter, ExtractionPosition;
         public bool Safe, Portable, Beacon, Extracting, HasExtractionArea;
+        // 本波目标：客机照着画圈、出 HUD 和指引；进度只由房主推。
+        public bool ObjectiveOn;
+        public int Objective, NextObjective, ObjectiveProgress, ObjectiveTarget;
+        public float ObjectiveSeconds;
+        public Vector3 ObjectiveCenter;
         public CoopZombieEnemy[] Enemies;
         public CoopZombieTerminal[] Terminals;
         public string[] StarterReady, Skipped;
@@ -45,7 +50,8 @@ namespace BossRush
     [Serializable]
     internal sealed class CoopZombiePersonal
     {
-        public int Run, Amount;
+        // Surge：星点那次投递随点数带上的涌动充能；其余收据为 0。
+        public int Run, Amount, Surge;
         public string Kind;
     }
 
@@ -174,7 +180,14 @@ namespace BossRush
         }
         private readonly HashSet<string> coopZombieDeclinedAssets = new HashSet<string>(StringComparer.Ordinal);
         private string coopZombieLocalAsset;
-        private int coopZombieDeclinedRun;
+        // 局号每个房主进程都从 1 起，换房或房主重开会撞号；所以连同房间一起记，只在同一间房里算「已拒绝」。
+        private int coopZombieDeclinedRunValue;
+        private string coopZombieDeclinedRoom;
+        private int coopZombieDeclinedRun
+        {
+            get { return string.Equals(coopZombieDeclinedRoom, BossRushCoop.RunId, StringComparison.Ordinal) ? coopZombieDeclinedRunValue : 0; }
+            set { coopZombieDeclinedRunValue = value; coopZombieDeclinedRoom = BossRushCoop.RunId; }
+        }
         private float coopZombieReadyRetry;
         private string[] coopZombieConfirmedStarter;
         private bool coopZombieStarterGranted;
@@ -242,6 +255,7 @@ namespace BossRush
             InitializeCoopZombieKillRewards();
             InitializeCoopZombieZoneEffects();
             InitializeCoopZombieDropClaims();
+            InitializeCoopZombiePersonalCombat();
         }
 
         private void ResetCoopZombieEntryTransaction()
@@ -255,8 +269,11 @@ namespace BossRush
             runState.ConfirmedCashInvested = 0L;
         }
 
+        private readonly CoopExtractionReturn coopReturn = new CoopExtractionReturn();
+
         private void ResetCoopZombieRun(int runId)
         {
+            coopReturn.Reset();
             RememberCoopZombieWallet();
             CaptureCoopZombieRunLease();
             ResetCoopZombieKillRewards();
@@ -275,6 +292,7 @@ namespace BossRush
             coopZombieAdmissionCommit = null;
             coopZombieLocalRewardWave = coopZombieCompletedRewardWave = -1;
             coopZombieExtractionUiWave = -1;
+            coopZombieSupplyRun = 0; // 每次入场重新定支援令起点，断线重进也不补缺席的波
         }
 
         private void CleanupCoopZombie()
@@ -285,6 +303,7 @@ namespace BossRush
             CleanupCoopZombieKillRewards();
             CleanupCoopZombieZoneEffects();
             CleanupCoopZombieDropClaims();
+            CleanupCoopZombiePersonalCombat();
             if (coopZombieWorld != null) coopZombieWorld.Dispose();
             if (coopZombiePersonal != null) coopZombiePersonal.Dispose();
             coopZombieWorld = null; coopZombiePersonal = null;
@@ -351,6 +370,7 @@ namespace BossRush
         {
             if (coopZombieWorld == null || runState == null) return;
             RetireLostCoopZombieProjection();
+            coopReturn.Tick(unscaledDeltaTime);
             RememberCoopZombieWallet();
             TickCoopZombieRefunds();
             coopZombieWorld.Tick(unscaledDeltaTime);
@@ -364,13 +384,17 @@ namespace BossRush
             TickCoopZombieKillRewards(unscaledDeltaTime);
             TickCoopZombieZoneEffects(unscaledDeltaTime);
             TickCoopZombieDropClaims(unscaledDeltaTime);
+            if (coopZombieExtractionPending && (!coopReturn.IsCurrent || runState.RunId <= 0))
+            {
+                coopZombieExtractionPending = false;
+                coopReturn.Reset();
+            }
             if (!BossRushCoop.IsConnected) return;
             if (coopZombieExtractionPending && BossRushCoop.IsHost && !coopZombiePersonal.HasPendingForIdPrefix(runState.RunId + ":extract:"))
             {
+                if (!coopReturn.Begin()) return;
                 coopZombieExtractionPending = false;
-                TryNotifyZombieModeExtraction();
                 owner.CleanupZombieModeForRuntimeModule(ZombieModeFailureReason.SuccessfulExtraction);
-                TryLoadBaseSceneAfterZombieModeExtraction();
                 return;
             }
             if (runState.RunId <= 0) return;
@@ -381,6 +405,7 @@ namespace BossRush
                 SettleZombieModeFailureInsuranceShell(runState.RunId);
                 RemoveZombieModeAttributeModifiers();
                 RemoveZombieModeOptionRuntimeEffects();
+                ClearZombieModeRewardShell(); // 选卡面板开着时阵亡：关掉并归还输入，免得盖在观战画面上
             }
             if (IsCoopZombieLocalAssetCurrent() && coopZombieStarterChosen && Time.unscaledTime >= coopZombieReadyRetry)
             {
@@ -621,6 +646,9 @@ namespace BossRush
                 PortableRadius = runState.PortableSafeZoneRadius, Portable = runState.PortableSafeZoneActive,
                 HasExtractionArea = runState.ActiveExtractionArea != null,
                 ExtractionPosition = runState.ActiveExtractionArea != null ? runState.ActiveExtractionArea.transform.position : Vector3.zero,
+                ObjectiveOn = runState.ObjectiveActive, Objective = (int)runState.CurrentWaveObjective, NextObjective = (int)runState.NextWaveObjective,
+                ObjectiveProgress = runState.ObjectiveProgressCount, ObjectiveTarget = runState.ObjectiveTargetCount, ObjectiveCenter = runState.ObjectiveCenter,
+                ObjectiveSeconds = Mathf.Max(0f, runState.ObjectiveTimeoutSeconds - runState.ObjectiveElapsedSeconds),
                 Beacon = runState.BeaconChanneling, Extracting = runState.ExtractionChanneling, Enemies = enemies.ToArray(), Terminals = terminals.ToArray(),
                 StarterReady = new List<string>(coopZombieStarterReady).ToArray(), Skipped = new List<string>(coopZombieSkipped).ToArray() };
         }
@@ -761,6 +789,7 @@ namespace BossRush
             if (!coopZombieStarterGranted) return;
             runState.LifecyclePhase = (ZombieModeLifecyclePhase)state.Lifecycle;
             runState.CombatPhase = (ZombieModeCombatPhase)state.Combat;
+            SettleCoopZombieWaveSupply();
             ClearZombieModeEnemyInstanceIds();
             if (state.Enemies != null) foreach (CoopZombieEnemy enemy in state.Enemies)
             {
@@ -776,6 +805,7 @@ namespace BossRush
             MirrorCoopZombieTerminals(state.Terminals);
             MirrorCoopZombieSafeZone(false); MirrorCoopZombieSafeZone(true);
             UpdateZombieModeSafeZoneVisual();
+            MirrorCoopZombieObjective(state);
             if (runState.CombatPhase == ZombieModeCombatPhase.RewardSelection && coopZombieLocalRewardWave != state.Wave && !coopZombiePersonalDeath)
             {
                 coopZombieLocalRewardWave = state.Wave;
@@ -959,8 +989,8 @@ namespace BossRush
                     if (!Enum.TryParse(payload.Text, out reward) || !Enum.IsDefined(typeof(ZombieModeRewardType), reward)) return;
                     if (!IsCoopZombieParticipant(player)) return;
                     string key = participantKey + ":" + runState.CurrentWave + ":" + command.Value;
-                    // 里程碑波 +1、腐化涌动的额外选卡也算在内；同一序号只认一次，上限只防乱报。
-                    int maxSelections = (IsZombieModeBossWave(runState.CurrentWave) ? owner.GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(runState.CurrentWave) : 1) + 4;
+                    // 里程碑波 +1、一波里几次腐化涌动的额外选卡也算在内；同一序号只认一次，上限只防乱报。
+                    int maxSelections = (IsZombieModeBossWave(runState.CurrentWave) ? owner.GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(runState.CurrentWave) : 1) + 8;
                     int readyWave;
                     if (command.Value < 1 || command.Value > maxSelections || coopZombieRewardReady.TryGetValue(participantKey, out readyWave) && readyWave == runState.CurrentWave) return;
                     if (!coopZombieWorldSelections.Add(key)) return;
@@ -1013,6 +1043,7 @@ namespace BossRush
         {
             if (receipt != null && receipt.Kind == "skip-entry") return ApplyCoopZombieSkippedEntry(receipt.Run);
             if (receipt != null && receipt.Kind == "ammo") return ApplyCoopZombieAmmo(receipt);
+            if (receipt != null && receipt.Kind == "requisition") return ApplyCoopZombieRequisition(receipt);
             bool current = IsCoopZombieLocalAssetCurrent() && coopZombieWalletRoom == BossRushCoop.RunId && receipt.Run == runState.RunId && runState.LifecyclePhase != ZombieModeLifecyclePhase.None;
             if (current) RememberCoopZombieWallet();
             CoopZombieWallet wallet;
@@ -1042,6 +1073,7 @@ namespace BossRush
                 runState.EarnedPurificationPoints = (int)Math.Min(int.MaxValue, (long)runState.EarnedPurificationPoints + Math.Max(1, receipt.Amount));
                 wallet.Points = runState.PurificationPoints;
                 wallet.Received = (int)Math.Min(int.MaxValue, (long)wallet.Received + Math.Max(1, receipt.Amount));
+                if (receipt.Surge > 0) AddZombieModeSurgeEssence(receipt.Surge, true);
             }
             else if (receipt.Kind == "extract")
             {
@@ -1082,7 +1114,8 @@ namespace BossRush
             return true;
         }
 
-        private void DeliverCoopZombiePoints(int amount)
+        /// <summary>给每位活着的队友（含自己）发点数；surge 大于 0 时同一张收据带上涌动充能，各人按自己的腐化等级折算。</summary>
+        private void DeliverCoopZombiePoints(int amount, int surge = 0)
         {
             string id = runState.RunId + ":points:" + (++coopZombieReceiptSequence);
             foreach (BossRushCoopPlayer player in BossRushCoop.Players)
@@ -1092,7 +1125,7 @@ namespace BossRush
                     int issued; coopZombiePointsIssued.TryGetValue(key, out issued);
                     coopZombiePointsIssued[key] = (int)Math.Min(int.MaxValue, (long)issued + Math.Max(1, amount));
                     coopZombiePersonal.Deliver(player.Id, id,
-                        new CoopZombiePersonal { Run = runState.RunId, Kind = "points", Amount = amount }, coopZombieParticipants[player.Id]);
+                        new CoopZombiePersonal { Run = runState.RunId, Kind = "points", Amount = amount, Surge = surge }, coopZombieParticipants[player.Id]);
                 }
         }
 

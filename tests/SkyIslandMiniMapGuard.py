@@ -5,14 +5,16 @@
 天空岛原先没往场景里放这份数据，于是官方地图键在岛上是死键，Mod 反而自绘了一整套 F6 界面。
 现在改成：场景包带 `MiniMapSettings`，Mod 侧不再有任何自绘地图。
 
-这个守卫钉住四件事：
+这个守卫钉住五件事：
 1. 自绘地图不得复活，Mod 侧不得接管地图输入/模态状态；分区迷雾按存档到访位刷、按 sprite 名认领；
 2. 烘焙贴图与它的元数据一致（sha256 逐字节、宽高自洽、必须正方形），覆盖范围罩得住地面网格；
 3. Unity 场景构建器确实装配 `MiniMapSettings`，且分区图层**默认可见**（失败开放）；
-4. 这些素材必须在 `.gitignore` 里放行，否则 fresh clone 读不到。
+4. 这些素材必须在 `.gitignore` 里放行，否则 fresh clone 读不到；
+5. 走过的岛在地图上写出名字：十二座一座不少、和进岛时报的同一张名表、没走过的不写、换语言重写。
 """
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -38,6 +40,23 @@ def png_size(path):
     if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n':
         return -1, -1
     return (int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big'))
+
+
+NAME_RULES = (
+    ('if ((visited & SkyIslandStoryService.RegionBit(island)) == 0) continue;', '没走过的岛不能在地图上写出名字'),
+    ('SkyIslandSession.RegionLabel(island)', '地图上的岛名要和进岛时报的同一张名表'),
+    ('root.Find("Region_" + island)', '岛名要落在场景里的岛中央标记上'),
+    ('if (data.visitedRegions != namedMask || language != namedLanguage) NameIslands(data.visitedRegions, language);', '新走到一座岛或换了语言，岛名要重写'),
+    ('poi.HideIcon = nameOnly;', '岛名只有字，不带图标'),
+)
+
+
+def name_errors(source, regions):
+    """地图上的岛名：清单与十二座岛一致，规则一条不少。"""
+    listed = re.search(r'Islands = \{([^}]*)\}', source)
+    names = re.findall(r'"([A-Z0-9]+)"', listed.group(1)) if listed else []
+    errors = [] if sorted(names) == sorted(regions) else ['地图岛名与十二座岛对不上：' + '、'.join(sorted(set(names) ^ set(regions)))]
+    return errors + [why for token, why in NAME_RULES if token not in source]
 
 
 def main():
@@ -70,6 +89,18 @@ def main():
     module = clean_source((ROOT / 'SkyIsland/SkyIslandRuntimeModule.cs').read_text(encoding='utf-8-sig'))
     if 'KeyCode.F6' in module or 'KeyCode.F6' in session:
         errors.append('官方地图由玩家自己的地图键开合，Mod 侧不得再处理 F6')
+
+    # ---- 5) 走过的岛写出名字 ----
+    markers = clean_source((ROOT / 'SkyIsland/SkyIslandMapMarkers.cs').read_text(encoding='utf-8-sig'))
+    regions = [m['island'] for m in json.loads(LAYOUT.read_text(encoding='utf-8'))['markers'] if m.get('kind') == 'region']
+    if len(regions) != 12:
+        errors.append('布局里的岛中央标记应该有 12 个，现在 ' + str(len(regions)))
+    errors += name_errors(markers, regions)
+    # 反向探针：每一条破坏都必须转红
+    for old, new in [(token, '') for token, _ in NAME_RULES] + [('"S4" }', '}'), ('"S4" }', '"S4", "S5" }')]:
+        broken = markers.replace(old, new, 1)
+        if broken == markers or not name_errors(broken, regions):
+            errors.append('反向探针没有转红：' + old)
 
     # ---- 2) 烘焙贴图与元数据一致 ----
     if not PNG.is_file():

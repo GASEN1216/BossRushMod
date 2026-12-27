@@ -144,6 +144,9 @@ namespace BossRush
         private readonly BossRushSaveCoordinatorEngine coordinator;
         private readonly Action slotChanged;
         private readonly Func<bool> canFlush;
+        private Func<bool> pendingAssets;
+        private bool staging;
+        private int slotVersion;
 
         internal CollectionBookPersistence(Action onSlotChanged, Func<bool> flushAllowed)
         {
@@ -156,6 +159,7 @@ namespace BossRush
                 Encode = Encode, Decode = Decode, ReadSchemaVersion = ReadSchemaVersion,
                 CreateDefault = () => new CollectionBookData(),
                 NotifySlotChanged = OnSlotChanged,
+                BeforeCollectSaveData = CollectRegistration,
                 AfterPendingWriteFlushed = coordinator.NotifyPendingWriteFlushed
             });
             store.EnsureSubscribed();
@@ -165,6 +169,39 @@ namespace BossRush
         internal bool Writable { get { return !store.HasWriteBarrier && !store.IsStoreFaulted; } }
         internal string LastError { get { return store.LastError; } }
         internal CollectionBookData Load() { return store.LoadOrInit(); }
+
+        // 实物已在单格容器中，不在玩家资产内。拒付时撤销暂存，容器会退回原物。
+        // 发钱通知可能同步触发官方采集，发放结束前不得把领取标志发布到缓存。
+        internal bool TryRegister(CollectionBookData next, Func<bool> collect, Func<bool> pay)
+        {
+            if (staging || collect == null || pay == null) return false;
+            CollectionBookData previous = store.LoadOrInit();
+            int version = slotVersion;
+            int slot = Saves.SavesSystem.CurrentSlot;
+            if (slot < 0) return false;
+            staging = true;
+            try
+            {
+                if (!store.Store(next)) return false;
+                bool paid = false;
+                try { paid = pay(); }
+                finally
+                {
+                    // 发钱通知能同步切槽，甚至重载同一槽。不能把旧册写进刚打开的存档。
+                    if (!paid && version == slotVersion && slot == Saves.SavesSystem.CurrentSlot) store.Store(previous);
+                }
+                if (!paid || version != slotVersion || slot != Saves.SavesSystem.CurrentSlot) return false;
+                pendingAssets = collect;
+                return true;
+            }
+            finally { staging = false; }
+        }
+
+        private bool CollectRegistration()
+        {
+            if (staging || (canFlush != null && !canFlush())) return false;
+            return pendingAssets == null || pendingAssets();
+        }
 
         internal bool Store(CollectionBookData value, bool requestFlush = true)
         {
@@ -183,6 +220,8 @@ namespace BossRush
 
         private void OnSlotChanged()
         {
+            slotVersion++;
+            pendingAssets = null;
             coordinator.NotifySlotChanged();
             if (slotChanged != null) slotChanged();
         }
@@ -190,6 +229,7 @@ namespace BossRush
         public void Dispose()
         {
             coordinator.TryFlushOnHostDestroy();
+            pendingAssets = null;
             store.ShutdownSubscription();
             store.ResetAll();
             coordinator.Reset();
@@ -198,16 +238,16 @@ namespace BossRush
         string IBossRushSaveBatchSource.LogPrefix { get { return CollectibleTuning.LogPrefix; } }
         bool IBossRushSaveBatchSource.HasPendingWrite { get { return store != null && store.HasPendingWrite; } }
         bool IBossRushSaveBatchSource.IsStoreFaulted { get { return store != null && store.IsStoreFaulted; } }
-        bool IBossRushSaveBatchSource.HasSnapshotObligation { get { return false; } }
+        bool IBossRushSaveBatchSource.HasSnapshotObligation { get { return pendingAssets != null; } }
         string IBossRushSaveBatchSource.LastError { get { return store == null ? null : store.LastError; } }
         bool IBossRushSaveBatchSource.CollectSnapshot(out string error)
         {
-            bool allowed = canFlush == null || canFlush();
+            bool allowed = CollectRegistration();
             error = allowed ? null : "collection_book_pending";
             return allowed;
         }
         bool IBossRushSaveBatchSource.FlushPending() { return store.FlushPending(); }
-        void IBossRushSaveBatchSource.OnPhysicalSaveSucceeded() { }
+        void IBossRushSaveBatchSource.OnPhysicalSaveSucceeded() { pendingAssets = null; }
 
         internal static int ReadSchemaVersion(string raw)
         {
@@ -222,23 +262,23 @@ namespace BossRush
             BossRushJsonValue root = BossRushJsonParser.ParseOrNull(raw);
             int schema;
             if (root == null || !root.TryGetInt("schemaVersion", out schema) || schema != SchemaVersion) return null;
-            var data = new CollectionBookData
-            {
-                FullPaid = root.GetBool("fullPaid", false),
-                JeffAccepted = root.GetBool("jeffAccepted", false),
-                JeffDone = root.GetBool("jeffDone", false),
-            };
+            var data = new CollectionBookData();
+            if (root.GetProperty("fullPaid") != null && !root.TryGetBool("fullPaid", out data.FullPaid)) return null;
+            if (root.GetProperty("jeffAccepted") != null && !root.TryGetBool("jeffAccepted", out data.JeffAccepted)) return null;
+            if (root.GetProperty("jeffDone") != null && !root.TryGetBool("jeffDone", out data.JeffDone)) return null;
             List<BossRushJsonValue> items;
-            if (root.TryGetArray("registered", out items))
+            if (root.GetProperty("registered") != null)
             {
+                if (!root.TryGetArray("registered", out items)) return null;
                 foreach (BossRushJsonValue value in items)
                 {
                     int typeId = value == null ? -1 : value.AsInt(-1);
                     if (!CollectibleCatalog.KnownRecord(typeId) || !data.Registered.Add(typeId)) return null;
                 }
             }
-            if (root.TryGetArray("paidSeries", out items))
+            if (root.GetProperty("paidSeries") != null)
             {
+                if (!root.TryGetArray("paidSeries", out items)) return null;
                 foreach (BossRushJsonValue value in items)
                 {
                     int series = value == null ? -1 : value.AsInt(-1);

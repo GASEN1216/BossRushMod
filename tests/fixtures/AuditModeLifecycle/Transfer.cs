@@ -227,6 +227,10 @@ static class Program {
    BossRush.ZombieModeFootMarkerPool.ReleaseCalls == releasesBeforeCleanup + 1 &&
    object.ReferenceEquals(BossRush.ZombieModeFootMarkerPool.LastReleased, cleanupFootMarker),
    "RunOnly cleanup callback releases the marker component's current foot marker");
+  Check(!TransferTrace.Events.Contains("kill-pace"), "ordinary zombies never get a kill pace");
+  var zombieBoss = new CharacterMainControl();
+  mode.RegisterEnemyForTest(1, zombieBoss, true);
+  Check(TransferTrace.Events.Contains("kill-pace"), "zombie bosses get a kill pace");
 
   var fallbackEnemy = new CharacterMainControl();
   var fallbackMarker = fallbackEnemy.gameObject.AddComponent<BossRush.ZombieModeEnemyRuntimeMarker>();

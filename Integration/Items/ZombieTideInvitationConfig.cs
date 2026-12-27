@@ -182,6 +182,7 @@ namespace BossRush
                     return false;
                 }
             }
+            if (!BossRushPacks.IsItemOn(TYPE_ID)) return false;
 
             StockShopDatabase.ItemEntry itemEntry = new StockShopDatabase.ItemEntry();
             itemEntry.typeID = TYPE_ID;

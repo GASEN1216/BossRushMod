@@ -288,7 +288,7 @@ namespace Duckov.NoteIndexs
 }
 namespace BossRush
 {
-    public static class ModBehaviour { public static void DevLog(string text) { } }
+    public static class ModBehaviour { public static void DevLog(string text) { } public static string GetModPath() { return null; } }
     public static class L10n { public static string T(string zh, string en) { return en; } }
     public static class TidegateText
     {
@@ -297,7 +297,7 @@ namespace BossRush
     }
     public static class TidegateRaidScene { public const string LogTag = "[Tidegate]"; }
     internal static class MoonwatchRaidScene { public const bool Enabled = true; }
-    internal static class MoonwatchContracts { public const int Start = 590300, Count = 17; }
+    internal static class MoonwatchContracts { public const int Start = 590300, Count = 20; }
     internal static class NpcQuestRuntimeModule
     {
         public static int Delivered;

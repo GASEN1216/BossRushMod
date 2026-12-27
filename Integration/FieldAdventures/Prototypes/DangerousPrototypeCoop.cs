@@ -12,7 +12,7 @@ namespace BossRush
         [Serializable] private sealed class CoopBench { public string Player, Asset, Scene; public int Kind; public Vector3 Position; }
         [Serializable] private sealed class CoopLeaseState
         {
-            public string Asset, Player;
+            public string Asset, Player, Epoch;
             public int Kind, Progress;
             public bool Active, Completed, Claimed;
             public float Remaining, Charge;
@@ -58,7 +58,7 @@ namespace BossRush
         private string coopToken, coopRun;
         private string reportedCommission;
         private bool executingCoopShot;
-        private float nextCoopState, pendingCoopLease;
+        private float nextCoopState, pendingCoopLease, nextCommissionReport;
 
         private void SubscribeCoop()
         {
@@ -81,7 +81,8 @@ namespace BossRush
             if (coopChannel == null) return;
             string token = BossRushCoop.HasBoundScene ? BossRushCoop.SceneToken : null;
             string run = BossRushCoop.RunId;
-            if (token != coopToken || run != coopRun)
+            // 换子场景时令牌暂时为空，不算换世界：租约留着，装载完令牌还是原来那个。真正换图会拿到新的非空令牌，换房会换 run。
+            if (run != coopRun || token != null && token != coopToken)
             {
                 ClearCoopLeases();
                 coopToken = token;
@@ -94,14 +95,19 @@ namespace BossRush
                 coopChannel.Tick(unscaledDt);
                 CharacterMainControl local;
                 Scene localScene;
-                string current = token + ":" + BossRushCoop.LocalAssetId + ":" + BossRushCoop.LocalReadyEpoch;
-                if (DangerousPrototypeCommission.IsUnlocked && reportedCommission != current && token != null
+                // 房主没绑好角色时会丢掉命令但照样 ACK：重报到快照里出现自己的登记为止（ApplyCoop 写 reportedCommission）。
+                if (DangerousPrototypeCommission.IsUnlocked && token != null && Time.unscaledTime >= nextCommissionReport
+                    && reportedCommission != CommissionKey(token)
                     && FieldAdventureSupport.TryGetRaid(owner, out local, out localScene)
-                    && coopChannel.Request("commission")) reportedCommission = current;
+                    && coopChannel.RequestRepeat("commission")) nextCommissionReport = Time.unscaledTime + 2f;
                 if (pendingCoopLease > 0f && Time.unscaledTime >= pendingCoopLease)
                 {
                     pendingCoopLease = 0f;
-                    if (rules.Active) EndLease(true);
+                    if (rules.Active)
+                    {
+                        EndLease(true);
+                        FieldAdventureSupport.Notify("房主没有确认这次借用，请再试一次。", "The host did not confirm this loan. Please try again.");
+                    }
                 }
                 return;
             }
@@ -118,9 +124,12 @@ namespace BossRush
                     expired.Add(entry.Key);
                     continue;
                 }
+                if (player.IsAlive && player.ReadyEpoch == lease.Epoch && player.Character != lease.Character)
+                    RebindCoopLease(lease, player.Character);
                 if (!IsCoopOwner(player, lease))
                 {
-                    if (lease.Rules.Active) lease.Rules.Cancel();
+                    // 阵亡与单机 OnDead 一致：没领的达标也作废。
+                    if (lease.Rules.Active || IsDeadBody(lease.Character)) lease.Rules.Cancel();
                     ClearCoopLease(lease);
                     continue;
                 }
@@ -137,6 +146,26 @@ namespace BossRush
             if (Time.unscaledTime < nextCoopState) return;
             nextCoopState = Time.unscaledTime + 0.2f;
             coopChannel.Publish();
+        }
+
+        private static string CommissionKey(string token)
+        {
+            return token + ":" + BossRushCoop.LocalAssetId + ":" + BossRushCoop.LocalReadyEpoch;
+        }
+
+        private static bool IsDeadBody(CharacterMainControl body)
+        {
+            return body != null && body.Health != null && body.Health.IsDead;
+        }
+
+        /// <summary>同一次连接里代理换了对象：进行中的借用作废，试验台、额度与没领的达标跟到新代理上。</summary>
+        private static void RebindCoopLease(PeerLease lease, CharacterMainControl body)
+        {
+            if (lease.Rules.Active || IsDeadBody(lease.Character)) lease.Rules.Cancel();
+            ClearCoopLease(lease);
+            lease.Character = body;
+            lease.Item = null;
+            lease.Gun = null;
         }
 
         private static bool IsCoopOwner(BossRushCoopPlayer player, PeerLease lease)
@@ -193,7 +222,7 @@ namespace BossRush
             {
                 lease.Unlocked = true;
                 lease.Epoch = player.ReadyEpoch;
-                lease.Character = player.Character;
+                if (lease.Character != player.Character) RebindCoopLease(lease, player.Character);
                 if (!lease.Rolled)
                 {
                     lease.Rolled = true;
@@ -234,7 +263,7 @@ namespace BossRush
             {
                 PeerLease lease = entry.Value;
                 if (lease.Bench != null) benches.Add(lease.Bench);
-                states.Add(new CoopLeaseState { Player = entry.Key, Asset = lease.Asset, Kind = (int)lease.Rules.Kind,
+                states.Add(new CoopLeaseState { Player = entry.Key, Asset = lease.Asset, Epoch = lease.Epoch, Kind = (int)lease.Rules.Kind,
                     Active = lease.Rules.Active, Completed = lease.Rules.Completed, Progress = lease.Rules.Progress,
                     Remaining = lease.Rules.Remaining, Charge = lease.Rules.Charge, Claimed = lease.Claimed });
             }
@@ -259,7 +288,11 @@ namespace BossRush
             foreach (CoopLeaseState state in world.Leases)
             {
                 if (state == null || state.Player != BossRushCoop.LocalPlayerId || state.Asset != BossRushCoop.LocalAssetId) continue;
+                // 重连后房主那份可能还记着旧连接，那不算登记成功，继续重报。
+                if (state.Epoch == BossRushCoop.LocalReadyEpoch) reportedCommission = CommissionKey(BossRushCoop.SceneToken);
                 if (state.Kind != (int)rules.Kind || state.Claimed && rules.Completed) return;
+                // 等批准期间收到的“未借用”是房主处理请求前的旧帧；真被拒绝由 TickCoop 的 2 秒超时收场。
+                if (pendingCoopLease > 0f && !state.Active && !state.Completed) return;
                 pendingCoopLease = 0f;
                 bool wasActive = rules.Active;
                 int oldProgress = rules.Progress;
@@ -267,7 +300,13 @@ namespace BossRush
                 if (wasActive && !state.Active)
                 {
                     if (state.Completed) CompleteLeaseIfReady();
-                    else EndLease(false);
+                    else
+                    {
+                        // 本机已经交还过的，在途旧帧不再报一次“已回收”。
+                        bool hadLease = borrower != null;
+                        EndLease(false);
+                        if (hadLease) FieldAdventureSupport.Notify("试用品已自动回收。叮当：数据不够，再来一次！", "Prototype recalled. Dingdang: Not enough data. Try again!");
+                    }
                 }
                 else if (state.Active && state.Progress > oldProgress)
                     FieldAdventureSupport.Notify("试验命中 " + state.Progress + "/" + rules.Target, "Test hits " + state.Progress + "/" + rules.Target);
@@ -321,13 +360,16 @@ namespace BossRush
 
         private void ReceiveCoopShotView(BossRushCoopMessage message)
         {
-            if (!BossRushCoop.IsClient || !message.IsFromHost || !BossRushCoop.HasBoundScene || visuals == null) return;
+            if (!BossRushCoop.IsClient || !message.IsFromHost || !BossRushCoop.HasBoundScene) return;
             ShotView shot = message.Read<ShotView>();
             if (shot == null || shot.Run != BossRushCoop.RunId || shot.Token != BossRushCoop.SceneToken
                 || shot.Asset != BossRushCoop.LocalAssetId || shot.Kind != (int)rules.Kind || shot.Effects == null || shot.Effects.Length > 64) return;
             foreach (ShotEffect effect in shot.Effects)
             {
                 if (effect == null) continue;
+                // 烟花离手后与枪无关，刚切枪也照样播。
+                if (effect.Kind == 5) { ReceiveFinale(effect.From, effect.To); continue; }
+                if (visuals == null) continue;
                 if (effect.Kind == 1) visuals.Beam(effect.From, effect.To, effect.Flag, effect.Index);
                 else if (effect.Kind == 2) visuals.RailBeam(effect.From, effect.To);
                 else if (effect.Kind == 3 && effect.Points != null) visuals.Lightning(effect.Points, effect.Flag);
@@ -357,6 +399,23 @@ namespace BossRush
         {
             if (visuals != null) visuals.Impact(point, normal, bounce);
             if (coopEffects != null && coopEffects.Count < 64) coopEffects.Add(new ShotEffect { Kind = 4, From = point, To = normal, Index = bounce });
+        }
+
+        /// <summary>升空弹交给房主本机的 TickFinales；替队友结算时把起落点发回射手，由他本机播同一套时序。</summary>
+        private void ShareFinale(Vector3 from, Vector3 to)
+        {
+            if (coopEffects != null && coopEffects.Count < 64) coopEffects.Add(new ShotEffect { Kind = 5, From = from, To = to });
+        }
+
+        /// <summary>客机只看不判伤：Shooter 为空时 Explode 直接返回；清理沿用 ClearFinales。</summary>
+        private void ReceiveFinale(Vector3 from, Vector3 to)
+        {
+            CharacterMainControl local;
+            Scene scene;
+            float span = (to - from).sqrMagnitude;
+            if (float.IsNaN(span) || float.IsInfinity(span) || finales.Count >= 8
+                || !FieldAdventureSupport.TryGetRaid(owner, out local, out scene)) return;
+            finales.Add(new FinaleShell { From = from, To = to, Shell = DangerousPrototypeVisuals.CreateFireworkShell(from) });
         }
 
         private bool ApplyCoopReward(CoopReward reward)
@@ -407,6 +466,7 @@ namespace BossRush
             coopLeases.Clear();
             pendingCoopLease = 0f;
             nextCoopState = 0f;
+            nextCommissionReport = 0f;
             reportedCommission = null;
         }
 

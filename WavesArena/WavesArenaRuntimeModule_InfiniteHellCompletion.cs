@@ -278,7 +278,8 @@ namespace BossRush
                 }
 
                 // 准备下一波（无终点：不调用 OnAllEnemiesDefeated）
-                if (owner.UseInteractBetweenWavesForArena)
+                // 联机时不等路牌：只有房主按得到，他倒下后全队就卡在波间
+                if (owner.UseInteractBetweenWavesForArena && !BossRushCoop.IsConnected)
                 {
                     // 无间炼狱模式下，主路牌交互始终用于显示现金池，
                     // 下一波由单独的 BossRushNextWaveInteractable 处理，这里不切换路牌主文案，

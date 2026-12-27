@@ -121,6 +121,11 @@ function notes(e: Enemy): string[] {
   return out
 }
 
+/** 说明只有零星几行时写在名字底下，免得留一整列空白 */
+const notesColumn = computed(
+  () => !pool.value && rows.value.filter((e) => notes(e).length).length * 3 >= rows.value.length
+)
+
 const ui = computed(() =>
   en.value
     ? {
@@ -144,6 +149,13 @@ const ui = computed(() =>
         expand: (n: number) => `展开：这些位置可能抽到的 ${n} 位官方 Boss`,
       }
 )
+
+/** 表下的说明：这组自己的一句 + 倍率怎么读 + 数据来源 */
+const legend = computed(() =>
+  [group.value?.note ? tx(group.value.note) : '', ui.value.legend, ui.value.source(data.snapshot.fetchedAt)]
+    .filter(Boolean)
+    .join(en.value ? ' ' : '')
+)
 </script>
 
 <template>
@@ -152,7 +164,7 @@ const ui = computed(() =>
       <component :is="pool ? 'summary' : 'p'" class="brs-enemy__title">
         {{ pool ? ui.expand(rows.length) : en ? group.en : group.zh }}
       </component>
-      <div class="brs-table-scroll">
+      <div class="brs-table-scroll" tabindex="0">
         <table class="terraria lined brs-enemy__table">
           <thead>
             <tr>
@@ -162,7 +174,7 @@ const ui = computed(() =>
                 {{ en ? el.en : el.zh }}
               </th>
               <th scope="col">{{ ui.status }}</th>
-              <th v-if="!pool" scope="col">{{ ui.notes }}</th>
+              <th v-if="notesColumn" scope="col">{{ ui.notes }}</th>
             </tr>
           </thead>
           <tbody>
@@ -173,12 +185,15 @@ const ui = computed(() =>
                   :href="linkOf(e) || undefined"
                   class="brs-enemy__who"
                 >
-                  <WikiIcon v-if="e.icon" :icon="e.icon" :label="names(e)[0]" :size="28" />
+                  <WikiIcon v-if="e.icon" :icon="e.icon" label="" :size="28" />
                   <span class="brs-enemy__names">
                     <span v-for="n in names(e)" :key="n" class="brs-enemy__n">{{ n }}</span>
                   </span>
                 </component>
                 <span v-if="e.role" class="brs-enemy__role">{{ tx(e.role) }}</span>
+                <template v-if="!pool && !notesColumn">
+                  <span v-for="n in notes(e)" :key="n" class="brs-enemy__role">{{ n }}</span>
+                </template>
               </th>
               <td class="brs-enemy__hp">
                 {{ health(e) }}
@@ -193,18 +208,14 @@ const ui = computed(() =>
                 {{ cell(e, el.key).text }}
               </td>
               <td class="brs-enemy__status">{{ status(e) }}</td>
-              <td v-if="!pool" class="brs-enemy__notes">
+              <td v-if="notesColumn" class="brs-enemy__notes">
                 <span v-for="n in notes(e)" :key="n" class="brs-enemy__note">{{ n }}</span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p class="brs-enemy__legend">
-        <template v-if="group.note">{{ tx(group.note) }}</template>
-        {{ ui.legend }}
-        {{ ui.source(data.snapshot.fetchedAt) }}
-      </p>
+      <p class="brs-enemy__legend">{{ legend }}</p>
     </component>
   </div>
 </template>

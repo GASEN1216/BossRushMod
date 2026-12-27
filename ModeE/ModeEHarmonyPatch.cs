@@ -24,6 +24,7 @@ using Cysharp.Threading.Tasks;
 namespace BossRush
 {
     [HarmonyPatch(typeof(Health), "Hurt", new Type[] { typeof(DamageInfo) })]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEHiredBossKillAttributionPatch
     {
         [HarmonyTranspiler]
@@ -87,6 +88,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(StockShop), "Buy", new Type[] { typeof(int), typeof(int) })]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEShellBuyPatch
     {
         [HarmonyPrefix]
@@ -114,6 +116,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(StockShop), "Sell", new Type[] { typeof(Item) })]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEShellSellPatch
     {
         [HarmonyPrefix]
@@ -140,6 +143,7 @@ namespace BossRush
         typeof(StockShopItemEntry),
         "Setup",
         new Type[] { typeof(StockShopView), typeof(StockShop.Entry) })]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEShellShopItemEntryPatch
     {
         [HarmonyPostfix]
@@ -157,6 +161,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(StockShopView), "Setup", new Type[] { typeof(StockShop) })]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEMerchantShopViewSetupReusePatch
     {
         [HarmonyPrefix]
@@ -220,6 +225,7 @@ namespace BossRush
             typeof(bool),
             typeof(Func<Item, bool>)
         })]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEMerchantInventoryDisplaySetupReusePatch
     {
         [HarmonyPrefix]
@@ -230,6 +236,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(StockShopView), "RefreshInteractionButton")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEShellInteractionButtonPatch
     {
         [HarmonyPostfix]
@@ -248,6 +255,7 @@ namespace BossRush
     /// Mode E 中阻止主角阵营被篡改为 Teams.all
     /// </summary>
     [HarmonyPatch(typeof(CharacterMainControl), "SetTeam")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeESetTeamPatch
     {
         [HarmonyPrefix]
@@ -279,6 +287,7 @@ namespace BossRush
     /// Mode E 中拦截神秘商人主交互，执行召唤煤球逻辑
     /// </summary>
     [HarmonyPatch(typeof(InteractableBase), "OnTimeOut")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEMerchantInteractPatch
     {
         [HarmonyPrefix]
@@ -307,6 +316,7 @@ namespace BossRush
     /// [性能优化] 缓存 ModBehaviour.Instance 引用，减少每帧属性访问
     /// </summary>
     [HarmonyPatch(typeof(HealthBar), "Refresh")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEHealthBarColorPatch
     {
         /// <summary>友方血条绿色（鲜明的绿色，易于辨识）</summary>
@@ -357,6 +367,7 @@ namespace BossRush
     /// Mode E 子弹商店：修改用于 UI 显示的示例对象的 StackCount，让界面上算对整组金额、并显示数量
     /// </summary>
     [HarmonyPatch(typeof(Duckov.Economy.StockShop), "GetItemInstanceDirect")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEBulletShopUIDisplayPatch
     {
         [HarmonyPostfix]
@@ -389,6 +400,7 @@ namespace BossRush
     /// 原版 StockShop.BuyTask 总是只实例化一件物品，Buy(amount) 只影响库存，不影响到手堆叠。
     /// </summary>
     [HarmonyPatch(typeof(global::ItemUtilities), "SendToPlayerCharacterInventory")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeEBulletShopPurchaseStackPatch
     {
         [HarmonyPrefix]

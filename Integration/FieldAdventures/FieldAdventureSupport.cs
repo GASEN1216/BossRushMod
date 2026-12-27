@@ -34,6 +34,40 @@ namespace BossRush
             }
         }
 
+        private static int raidFrame = -1;
+        private static ModBehaviour raidFrameOwner;
+        private static bool raidFrameResult;
+        private static CharacterMainControl raidFramePlayer;
+        private static Scene raidFrameScene;
+
+        /// <summary>
+        /// <see cref="TryGetRaid"/> 的按帧共享版：同一帧只判一次，给每帧都要问的模块 OnUpdate 用
+        /// （判一次要反复取场景名、比对菜单场景，几个模块各算一遍是白费）。
+        /// 接单、借枪、开火、领奖这类事件不用它：要的是那一刻的状态，仍走 TryGetRaid。
+        /// </summary>
+        internal static bool TryGetRaidThisFrame(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
+        {
+            int frame = Time.frameCount;
+            if (frame != raidFrame || !ReferenceEquals(owner, raidFrameOwner))
+            {
+                raidFrameResult = TryGetRaid(owner, out raidFramePlayer, out raidFrameScene);
+                raidFrameOwner = owner;
+                raidFrame = frame;
+            }
+            player = raidFramePlayer;
+            scene = raidFrameScene;
+            return raidFrameResult;
+        }
+
+        /// <summary>
+        /// 联机口径的出击判断：房主倒下、队友还活着时仍算在出击里，player 给的是还活着的队友。
+        /// 每帧路径先问 <see cref="TryGetRaidThisFrame"/>，它不通过且本机是房主时才补问这一次。单机等于 TryGetRaid。
+        /// </summary>
+        internal static bool TryGetTeamRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
+        {
+            return TryGetRaid(owner, out player, out scene, true);
+        }
+
         /// <summary>
         /// 三张 Mod 出击图（潮闸镇、末班编组站、天空岛）的并列判据，给百兽志用（百兽志计划 6.7）。TryGetRaid 的 IsRaidScene 不认它们的
         /// AssetBundle 场景；这里门槛与 TryGetRaid 共用 <see cref="PassesRaidGate"/>（不抄一份），场景改认三张图各自的身份

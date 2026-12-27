@@ -99,6 +99,8 @@ namespace BossRush
             if (!Refresh() || site == null) return;
             armed = false;
             if (consumed || module == null || raid == null || player == null || !module.OfficialRaidNow()) return;
+            // 拆分版：龙裔、龙皇、幽灵女巫是竞技场的 Boss，竞技场包没生效时百兽志地图上不刷（交集：百兽志 + 竞技场）
+            if (!BossRushPacks.IsOn(BossRushPackIds.Arena)) return;
             Scene scene;
             if (!BossEncounterPlacement.TryGetSiteScene(site, out scene)) return;
             if (!rolled)
@@ -233,8 +235,23 @@ namespace BossRush
             consumed = true;
             BossEncounterPins.OnBoss(bossId, LabelOf(bossId), created);
             BestiaryAbilityFx.PlayBossEntrance(bossId, created.transform.position, created.transform.forward);
+            ShowWildEntranceBubble(bossId, created);
             Debug.Log(BestiaryData.LogPrefix + "MAP_BOSS_SPAWN id=" + bossId + " at=" + position + " anchor=" + anchor
                 + " scene=" + scene.name + " life=" + StormSurgeBuff.BaseValueOf(created, StormSurgeBuff.StatHealth));
+        }
+
+        private static void ShowWildEntranceBubble(string bossId, CharacterMainControl created)
+        {
+            if (created == null) return;
+            string line = null;
+            if (bossId == MapBossIds.DragonDescendant)
+                line = L10n.T("……灰还没凉，又来一个送柴的？", "...The ash isn't even cold, and more kindling walks in?");
+            else if (bossId == MapBossIds.DragonKing)
+                line = L10n.T("你身上……有那小子的灰味。", "You reek... of that whelp's ash.");
+            else if (bossId == MapBossIds.PhantomWitch)
+                line = L10n.T("麦子都低头了，你怎么还不睡？", "Even the wheat bows down. Why are you still awake?");
+            if (string.IsNullOrEmpty(line)) return;
+            BossSignatureTell.Say(created, line, 3.2f);
         }
 
         private UniTask<CharacterMainControl> Invoke(string bossId, Vector3 position)

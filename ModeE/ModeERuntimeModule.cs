@@ -1,5 +1,6 @@
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Challenge)]
     internal sealed partial class ModeERuntimeModule : BossRushRuntimeModuleBase
     {
         private ModeEFEnemyRegistry enemyRegistry;

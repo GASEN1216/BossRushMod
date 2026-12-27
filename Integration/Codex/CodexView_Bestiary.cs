@@ -386,7 +386,9 @@ namespace BossRush
                 _progressText.text = recorded.ToString() + " / " + total.ToString();
             if (_statusText != null)
             {
-                _statusText.text = BestiaryLedger.HasWriteBarrier || BestiaryLedger.IsStoreFaulted
+                _statusText.text = !BossRushPacks.IsOn(BossRushPackIds.Bestiary)
+                    ? BossRushPackNotices.Requires(BossRushPackIds.Bestiary)
+                    : BestiaryLedger.HasWriteBarrier || BestiaryLedger.IsStoreFaulted
                     ? L10n.T("册页墨迹暂凝，重整行装后再试；旧录安好无损。",
                         "The ink won't set right now. Reopen later; your old entries are safe.")
                     : L10n.T("只记亲手打倒的 · 岚染另记一笔", "Only your own kills count · storm-touched noted apart");
@@ -681,6 +683,13 @@ namespace BossRush
                 CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 6f, "Kills", L10n.T("击杀", "Kills"),
                     locked ? "—" : CodexBestiaryText.KillLine(kills, storm, zh));
                 CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 7f, "Banner", L10n.T("旗帜", "Banner"), BestiaryBanners.ProgressLine(family.Id, kills, zh));
+
+                if (family.Slot == BestiarySlot.Lair && !locked && (storm > 0 || StormSurgeState.FlippedNow))
+                {
+                    string stormNote = CodexBestiaryText.StormLairNote(family.Id, zh);
+                    if (!string.IsNullOrEmpty(stormNote))
+                        CreateBestiaryRow(surface.transform, top + BestiaryRowStep * 8f, "StormLair", L10n.T("岚化", "Storm"), stormNote);
+                }
 
                 Button closeButton = ZombieModeUIHelper.CreateButton("DetailClose", surface.transform, L10n.T("关闭", "Close"),
                     new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(140f, 38f), BossRushUIColors.SurfaceRaised, BodyFontSize,

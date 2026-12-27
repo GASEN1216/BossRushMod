@@ -44,11 +44,16 @@ deaths.write_text("using System;using UnityEngine;namespace BossRush {internal s
                   + member((ROOT/"ModeD/ModeDRuntimeModule_Lifecycle.cs").read_text(encoding="utf-8-sig"),"internal static bool TryStartModeD(") + "\n"
                   + member((ROOT/"ModeD/ModeDRuntimeModule_Lifecycle.cs").read_text(encoding="utf-8-sig"),"internal void StartModeD()")
                   + "\n}internal partial class ModBehaviour {\n"
-                  + member((ROOT/"LootAndRewards/LootAndRewards.cs").read_text(encoding="utf-8-sig"),"private void OnPlayerDeathInBossRush_LootAndRewards(") + "\n}}", encoding="utf-8")
+                  + member((ROOT/"LootAndRewards/LootAndRewards.cs").read_text(encoding="utf-8-sig"),"internal void OnPlayerDeathInBossRush_LootAndRewards(") + "\n}}", encoding="utf-8")
+order_source = (ROOT / "WavesArena/ArenaExpeditionOrder.cs").read_text(encoding="utf-8-sig")
+order_wire = OUT / "ProductionOrderWire.cs"
+order_wire.write_text("namespace BossRush { internal sealed partial class ArenaExpeditionOrder {\n"
+                      + "\n".join(member(order_source, signature) for signature in (
+                          "internal string ToWire()", "internal static ArenaExpeditionOrder FromWire(")) + "\n}}", encoding="utf-8")
 production = [ROOT / "WavesArena/WavesArenaRuntimeModule_Coop.cs", ROOT / "WavesArena/WavesArenaRuntimeModule_CoopRewards.cs", ROOT / "Utilities/InteractableLootboxInventoryHelper.cs", ROOT / "ModeD/ModeDRuntimeModule_Coop.cs", ROOT / "LootAndRewards/InfiniteHellMilestoneDelivery.cs", ROOT / "Utilities/CoopGameplayChannel.cs", ROOT / "Utilities/CoopPersonalDelivery.cs", ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs"]
 boundary=OUT / "SceneBoundary.cs"
 boundary.write_text((ROOT / "tests/fixtures/CoopSceneCoreBoundary.cs").read_text(encoding="utf-8").replace("internal sealed class MultiSceneCore", "internal sealed partial class MultiSceneCore"),encoding="utf-8")
-paths = production + [generated, deaths, boundary, HERE / "Stubs.cs", HERE / "Rewards.cs", HERE / "RewardRegression.cs", HERE / "Program.cs"]
+paths = production + [generated, deaths, order_wire, boundary, HERE / "Stubs.cs", HERE / "Rewards.cs", HERE / "RewardRegression.cs", HERE / "Program.cs"]
 project = OUT / "Regression.csproj"
 includes = "".join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in paths)
 project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>' + includes + '</ItemGroup></Project>', encoding="utf-8")

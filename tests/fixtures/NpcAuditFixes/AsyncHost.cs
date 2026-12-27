@@ -16,6 +16,8 @@ namespace Cysharp.Threading.Tasks
     public struct UniTask
     {
         internal Task task;
+        public static UniTask CompletedTask { get { return new UniTask { task = Task.CompletedTask }; } }
+        public static UniTask<T> FromResult<T>(T value) { return new UniTask<T> { task = Task.FromResult(value) }; }
         public TaskAwaiter GetAwaiter() { return task.GetAwaiter(); }
         private sealed class Waiter
         {

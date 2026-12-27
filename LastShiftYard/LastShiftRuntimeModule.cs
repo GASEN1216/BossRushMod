@@ -14,6 +14,7 @@ namespace BossRush
     /// 剧情存档 `BossRush_LastShiftYard_Story_v1`（<see cref="LastShiftStoryPersistence"/>）也归这里持有；余响跟着剪票处生成与回收，
     /// 基地的「末班票」告示在回到基地时贴一次。
     /// </summary>
+    [BossRushPack(BossRushPackIds.LastShift)]
     internal sealed class LastShiftRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

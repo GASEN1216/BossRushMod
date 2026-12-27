@@ -1,5 +1,17 @@
 # NPC 交互系统
 
+## 2026-12-25 对话去重、婚后混池、情境问候与数据驱动婚礼（COMPAT / SCHEMA+）
+
+- 新增 [DialogueLinePicker.cs](file://Integration/Affinity/Core/DialogueLinePicker.cs) 与 [NPCContextDialogueHook.cs](file://Integration/Affinity/Systems/NPCContextDialogueHook.cs)，并随 `NPCDialogueSystem.ResetStaticCaches()` 接入 [AffinityManagerStaticCacheReset.cs](file://Integration/Affinity/AffinityManagerStaticCacheReset.cs)。
+- [NPCDialogueSystem.cs](file://Integration/Affinity/Systems/NPCDialogueSystem.cs) 婚后 `Greeting` / `Idle` / `Farewell` 按 70% 婚后池 + 30% 常规池混抽，并在新闻钩子之后挂载低血量、招牌装备、雨雪与夜间只读情境问候（按 `(npcId, contextKey)` 120s 冷却）。
+- `Assets/Data/DuckNpcs.json` 新增可选字段 `weddingLines`，由 [PermanentDuckNpcAffinityConfig.cs](file://Integration/NPCs/DuckNpc/Permanent/PermanentDuckNpcAffinityConfig.cs) 的 `GetWeddingCutsceneDialogues()` 与 [NPCMarriageSystem.cs](file://Integration/Wedding/NPCMarriageSystem.cs) 优先消费（无该字段时回落内置过场）。
+
+## 2026-12-22 选择交互菜单时停步（COMPAT）
+
+官方 `CA_Interact` 在按键前就选出整组交互主体。`NPCInteractionGroupHelper.HasInteractionFocus` 按 `MasterInteractableAround` 所在层级判断当前选中了谁，滚动菜单不会换人。交互动作执行期间改认 `InteractingTarget`，动作结束后忽略该字段留下的上次目标。
+
+叮当、羽织和阿稳选中时只更新重力及待机动画，阿稳的扫箱路线和战斗避让仍有优先权。考古学家、天空岛居民等使用 `DuckNpcMovement` 的角色还会停掉官方路径及待回调的请求。菜单移开后按原有跟随、漫步、对话和驻留状态继续活动。`IntegrationThirdReviewFixes` 隔离回归覆盖交互组、子选项和迟到的寻路回调。
+
 ## 2026-10-21 NPC 接回官方战争迷雾（COMPAT / WIRE+）
 
 阿稳、叮当、羽织的 bundle 只有模型和 Standard 材质，既无 FOW hider，也无原版角色显隐组件；换成游戏 shader 并固定 Default 层不会自动获得玩家视野判据。三者在材质 / 层设置完成后装配 [ModEntityFogVisibility.cs](file://Utilities/ModEntityFogVisibility.cs)。捏脸 NPC 在工厂完成外形配置后装配同一绑定，保留原阵营；官方 CharacterModel 对非敌对角色豁免隐藏，因此单调 `Hide()` 不足以让友好模型遵循迷雾。
@@ -108,7 +120,8 @@ A --> H
 - NPCShopInteractable：通用商店交互，基于好感度解锁与事件驱动更新可见性，打开 NPCShopSystem 提供的商店 UI。
 - NPCGiftInteractable：通用礼物赠送交互，支持今日已赠送判断、容器式 UI 打开与对话提示。
 - NPCDialogueSystem：统一对话显示与文本选择，支持问候、收到礼物、升级、购物、告别等类别，并适配当前配偶关系对话。
-- NPCShopSystem：动态创建与管理 StockShop，配置商品、折扣、卖出加成、UI 文字修改、事件绑定与清理；支持临时净化点商店的特殊逻辑。
+- NPCShopSystem：动态创建与管理 StockShop，配置商品、折扣、卖出加成、UI 文字修改、事件绑定与清理；临时叮当商店按战地支援令结算。
+- 临时商店复用寄存的 `StockShop.Buy` / `Sell` 前缀。鼠标和快捷交互都会在官方发货、合并或销毁物品前核对商店身份。未取得报价、库存不足、重复购买或扣令失败会拒绝交易，出售直接拒绝。购买完成后按官方结果和库存判断是否退令。商店关闭后不允许旧引用退回现金交易。
 - NPCGiftContainerService：以容器式 UI 承载礼物赠送流程，配合好感度系统与对话反馈。
 
 章节来源

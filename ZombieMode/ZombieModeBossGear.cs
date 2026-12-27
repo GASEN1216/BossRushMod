@@ -14,8 +14,8 @@ namespace BossRush
     {
         internal const string Folder = "Assets/ZombieMode/BossGear/";
 
-        /// <summary>和战斗同一个暂停口径：暂停菜单、模态面板、拍照模式都停。</summary>
-        internal static bool Paused { get { return ZombieModeUIHelper.IsModalInputPaused || BossRushUI.IsGamePaused() || CameraMode.Active; } }
+        /// <summary>和战斗同一个暂停口径：暂停菜单、模态面板、拍照模式都停。联机时世界不因本机开面板而停，预警画面跟着照走，否则伤害准时结算、地面却没画出来。</summary>
+        internal static bool Paused { get { return !BossRushCoop.IsConnected && (ZombieModeUIHelper.IsModalInputPaused || BossRushUI.IsGamePaused() || CameraMode.Active); } }
 
         /// <summary>借一件模型复制到 parent 下。租约随复制品销毁归还；读不出来就抛错，由调用方决定怎么收场。</summary>
         internal static GameObject Copy(string part, Transform parent)

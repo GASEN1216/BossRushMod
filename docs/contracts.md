@@ -5,8 +5,8 @@
 ## 1. TypeID 与存档身份
 
 - 自定义物品/装备 TypeID 使用 500xxx 区间。
-- 已登记范围：`500001-500520`，空洞 `500009`、`500047` 不回填。
-- 500483–500517 望月川（Dev 接入）。500490–500497、500508–500517 是收藏品，号段外按 TypeID 检索。500518–500520 望月川「合龙班」三件专属装备。下一号 500521。
+- 已登记范围：`500001-500533`，空洞 `500009`、`500047` 不回填。
+- 500483–500517 望月川（Dev 接入）。500490–500497、500508–500517 是收藏品，号段外按 TypeID 检索。500518–500520 望月川「合龙班」三件专属装备。500521 沙鹰刺客模组（沙漠之鹰转枪模组，捐赠物品，克隆官方 1293，插在官方沙漠之鹰 785 由本 Mod 补的 `Special` 槽里）。500522 折月（近战武器，克隆通用物品，叮当打造）、500523 一截龙脊（岚君背脊掉的材料，只用来打折月）。500524 望月、500525 月岚盔、500526 月岚甲（岚君断招与打赢掉，克隆官方 1286 / 43 / 2）、500527 召岚铃（工作台配方 `BossRush_StormBell`）、500528–500530 潮信 / 铁信 / 云信（三只岚使必掉）、500531 锚链炮、500532 道钉连弩、500533 帆刃（三只岚使掉，克隆官方 250 / 1289 / 1074）；六件有模型的都在 `bestiary_gear`，没载进来就不注册。下一号 500534。
 - `500058` 已登记为便携安全区装置，`500059` 已登记为遗种蛋（遗种巢通用蛋，血脉写在物品 KV `PetNest_Lineage` 上，全谱系共用一个号）；`500060` 已登记为词缀熔石（词缀锻造材料，词缀身份写在装备 KV `AFX_*` 上），`500061` 已登记为鸭皇图鉴（图鉴面板入口物品，使用不消耗）；`500062-500064` 已登记为后山菜地种子（龙裔之种、龙皇焰种、幽魂孢子），`500065-500067` 已登记为后山出击餐（龙息果、焚心椒、幽影蘑菇）；`500068-500072` 已登记为天空岛物品（晴岚航徽、噬风之核两件纪念品，风标罗盘道具，归航菜便当、星苔药膏两种岛上特产；纪念品发放记录写在天空岛剧情存档的 `discoveredNotes` 里，id 前缀 `Keepsake_`）；`500073-500082` 已登记为天空岛内容批次三（云苔纤维、青穗草、浮木、残铜片、风晶碎片、星屑六种采集材料，晴岚风晶一件碎片凑整物品，风灯、驱风香、晴岚护符三种局内耗材；采集点与增益按出击刷新，不加存档字段）；`500083-500085` 已登记为天空岛内容批次四「云蚋」（云苔纱笠随身装备、风晶灭蚊灯局内耗材、药烟蒲扇岛上工具；放回蛙鸣池的蛙卵记在天空岛剧情存档的 `discoveredNotes` 里，id 前缀 `Frog_`，不加存档字段）；`500086-500089` 已登记为天空岛头目 / 岛主的专属装备（星铜护目盔、星炉背甲、星炉背囊出自岛主残星匠首，观星镜盔出自头目瞭台观星手；走装备 bundle `skyisland_boss_gear` 注册、全部登记掉落黑名单；首杀记录写在天空岛剧情存档的 `discoveredNotes` 里，id 为 `Lord_Foreman` / `Chief_Stargazer`，不加存档字段）；`500090-500102` 已登记为天空岛头目 / 岛主 R2–R4 的专属装备（根须面罩、藤编甲、悬根箭囊出自岛主悬根猎首，旧邮包出自头目截信人，青穗斗笠、蓑衣甲、谷囊出自岛主穗镰，静听耳罩出自头目听雨人，苔纱面罩出自头目蚋笛翁，镜纹甲出自头目镜中客，断风兜帽、断风披甲、断风行囊分别出自断风游猎 · 守 / 追 / 伏；同一装备 bundle、全部登记掉落黑名单；首杀记录同样写进 `discoveredNotes`，id 前缀 `Lord_` / `Chief_`，不加存档字段）；`500103` 已登记为失落的航向仪（Jeff 序章「云上的坐标」的交付物：零号区的断风游猎 · 守倒下后留在官方尸体箱里，带回基地交给 Jeff 换 5000 金钱与晴岚航线，交付即消耗；售价 0、登记掉落黑名单，不加存档字段）；`500104` 已登记为星阙（第六章沙暴冠军必掉的纯代码近战光棍，三段棍势，不进随机奖池，无专属 bundle）；`500105` 已登记为空仓地雷盒（图腾，同枪一轮装填中至少开火 6 次后打空弹匣放置延时地雷，不加存档字段）；`500106` 已登记为教导主任的点名册（天空岛登云码头的浮舟好感 3 级商店专属图腾，5 秒内直接命中 3 名不同敌人触发集体追伤，冷却 6 秒，不加存档字段）；`500107` 已登记为钟守节拍器（图腾，整匣换弹时单次节拍判定，成功仅推进官方装填计时；无声钟守好感 5 级、20 枚随身贝壳兑换，岛上与婚后基地一致；不加存档字段）；`500108` 已登记为回火液（重铸界面解除一条已固定属性的消耗品，克隆冷淬液 prefab、零新增 bundle；叮当商店好感 4 级 + 叮当好感 6 级一次性赠 2 瓶，赠送记录走好感 `claimedRewardKeys` 的 `tempering_solvent_lv6_gift`；登记掉落黑名单，不加存档字段）；`500109` 已登记为甩锅许可证（图腾，直接命中敌人挂 5 秒炸弹，携带者直接命中其他角色便转移，转移不刷新引信；浮舟好感 3 级的航前杂货出售，婚后基地与渡口装置共用库存配置；不加存档字段）；`500110` 已登记为残日盾片（蚀日花冠必掉图腾，翻滚后短暂正面减伤并充能下一次直接攻击；不进随机奖池，不加存档字段）；`500111-500115` 已登记为潮闸镇物品（阀门手轮任务零件、潮汐怀表纪念品、防水袋与鸭蹼脚掌两件随身装备、闸伯的信；零新增 bundle 克隆注册，`Integration/Tidegate/TidegateItems.cs`；五件全部登记掉落黑名单；信使用不消耗）；`500116` 已登记为淘沙响铊（沙老大专属尸体掉落，潮闸镇内使用标出最近未搜的退潮埋货，不消耗，不进随机池）；`500117-500118` 已登记为末班编组站物品（押运钢印：打倒押运长取得，下一趟开一次押运库铅封侧柜后消耗；末班票根：读齐三条线索得到，下次在仓库区剪票时交给余响收进图鉴，不可出售；零新增 bundle 克隆注册，`Integration/LastShift/LastShiftItems.cs`；两件都登记掉落黑名单；剧情事实写在 `BossRush_LastShiftYard_Story_v1`）；`500119-500218` 已登记为 100 件收集品（定义表 `Integration/Collectibles/CollectibleCatalog.cs`，按 TypeID 连续排列；官方出击图与自研三图的场景箱第一次开箱时按档次额外多一格，不进官方搜箱池，全部登记掉落黑名单；登记事实写在 `BossRush_CollectionBook_v1`），`500219` 已登记为收藏册（登记收集品的可用书，杰夫引导 590217 送一本后基地售货机上架，使用不消耗、不可出售）；`500220` 已登记为止语钟罩（图腾，80 点回充式护罩先于血量吃敌方伤害，挨打 5 秒后每秒回 20、打碎后至少 9 秒；无声钟守好感 5 级「钟守的铜钟罩」30 枚随身贝壳兑换，岛上装置与婚后基地一致；登记掉落黑名单，不加存档字段）；`500221` 已登记为祝融喷火器（第一件捐赠物品，献给「卢敖」：小、大能量弹都能装，同伤同穿，小弹 3 股短射、大弹 5 股长射，腰射宽而短、开镜窄而长；2026-11-28 起来路改为小明任务 590218「龙鳞里的火」，击败过龙皇后交一枚逆鳞换枪和蓝图，另可在工作台按蓝图自制；装备 bundle `zhurong_equipment`；登记掉落黑名单）；`500222` 已登记为蓝图：祝融喷火器（克隆官方「蓝图：AK-47」286，零新增 bundle；`ItemSetting_Formula.formulaID = BossRush_Zhurong`，工作台「配方录入」后解锁 Mod 注入的配方 1 逆鳞 + 4 赤核碎片 309 + 4 高级武器零件 663；配方解锁事实以 `BossRush_Zhurong_Acquisition_v1` 为准，不写官方配方存档键；交过任务、未录入时小明 `Merchant_Ming` 货架补一张，单价 20,000、库存 1，录入后撤下；登记掉落黑名单）；`500223-500447` 已登记为鸭科夫百兽志物品（2026-11-30，225 件，按类别连续：材料 46、消耗品 14、装备 54、蓝图 18、旗帜 89、小动物相关 4；常量 `Integration/Bestiary/BestiaryItemIds.cs` 只写起始号，其余按类别起点加偏移算出，`BestiaryItemIdsGuard` 核唯一、连续、件数与台账上限；这段号在百兽志发版前还没进任何玩家存档，名册改动时整体重排、合并回 main 时可整体平移，发版那次提交起冻结；全部挂官方 `Special` 标签并登记掉落黑名单；54 件装备的模型在装备 bundle `bestiary_gear`：27 个模型预制体 `Bestiary<键>_<Helmet|Armor|Gun|Melee>_Model`，岚染版复用本体模型，包里没有 Item 预制体）；`500448` 已登记为弹弓（2026-12-02，弹弓顽童手里那把：克隆官方劣质弓 357，ARR 口径装官方木矢 648，打中按 50% 几率挂官方 Cold 减速；弹弓顽童倒下 8% 另掉一把连同 12 支木矢；敌人那一把挂 `DestroyOnLootBox` 不进尸体箱；模型 `BestiarySlingshot_Gun_Model` 在装备 bundle `bestiary_gear`；百兽志号段已冻结，所以单独占这个号，常量 `BossRushItemIds.Slingshot`；登记掉落黑名单，不加存档字段）；`500449` 已登记为红绳铜铃（`NurseBell`，2026-12-07，与羽织聊天赠予的可无限使用便携召唤铃，零新增 bundle；999 耐久 `useDurability = true, durabilityUsage = 0`、180 秒冷却、售价 0、不可出售 `NotSellable`、借用图标 `collectible_sky_bronze_windbell`、`claimedRewardKeys` 键 `nurse_bell_gifted`；登记掉落黑名单，不加存档字段）；`500450` 已登记为随机传送药剂（`RandomTeleportPotion`，2026-12-09，小猪鲨 2026 年的研究成果，只随 12 月生日礼包送 3 瓶；克隆小件物品 prefab、零新增 bundle；可叠 10、使用 1.2 秒，传到当前地图的刷怪点（尸潮 / Mode E / F 用 Mode E 点，Mode H 用 Mode H 点，没有点表的地方在 25–90 米内找能走的地面，找不到再在 15–40 米补一圈），至少 15 米外；找不到落点时退还这一瓶；售价 0、不可出售 `NotSellable`、`Special` 标签、图标 `random_teleport_potion`；登记掉落黑名单，不加存档字段）；`500451` 已登记为小猪鲨的研究手稿 · 2026（`KeepsakeResearchNotes2026`，2026-12-09，收集品「年礼」系列第一件，品质 6、价值 12160，只随 12 月生日礼包送；不连在 `500119-500218` 的连续段里，`CollectibleCatalog.Get` 先按下标再扫尾部；「年礼」系列 `Droppable = false`，不进开箱额外一格、不算进 100 件集齐；登记事实仍写在 `BossRush_CollectionBook_v1`；陈列柜模型待 Tripo 出件后补 `.brcm`，图标 `collectible_keepsake_2026_research_notes`；登记掉落黑名单）；`500452-500460` 已登记为 NPC 委托给的九张蓝图 / 配方（2026-12-10，`Integration/NpcQuests/NpcQuestCatalog.cs`：叮当「龙火锻炉」给赤龙首、焰鳞甲、龙息、龙皇之冕、龙皇鳞铠、焚皇断界戟、焚天龙铳七张蓝图，阿稳「加急件」给腾云驾雾 I 蓝图，羽织「安神方」给安神滴剂配方；蓝图克隆官方蓝图 286、配方克隆官方配方 396，零新增 bundle，`ItemSetting_Formula.formulaID = BossRush_NpcBlueprint_<键>`，工作台 / 医疗站「配方录入」后解锁 Mod 注入的配方，材料总价值约为成品运行时价值的 2.7–2.85 倍；录入事实只在 `BossRush_NpcQuests_v1` 的 `recorded` 位掩码，不写官方配方存档键；不可出售 `NotSellable`、借用祝融蓝图图标 `zhurong_blueprint`；全部登记掉落黑名单）；`500461-500482` 已登记为第二批蓝图 / 配方 / 设计图（2026-12-10，同一张表 `Integration/NpcQuests/NpcQuestCatalog.cs`，号段与第一批连续、录入位接在后面）：`500461-500466` 是 Boss 低概率额外掉落的工作台蓝图（霜之哀伤、霜冠、寒冰铠甲出自官方「???」，雷神之角、雷霆战甲出自官方风暴区 Boss，噬魂挽歌出自幽灵女巫；只掉还没录入、身上也没带着的，走 `SetBonusBossDropHandler` 的同一格 roll 与 defer 协议）；`500467-500470` 是阿稳「加急件 -6 / -7」给的 3D 打印机设计图（折叠掩体包、应急维修喷剂、加固路障包、阻滞铁丝网包；克隆官方「设计图：电棍」1511，配方标签 `Printer`，材料以 3D 打印材料 1439 为主）；`500471-500482` 是天空岛居民委托给的配方与头目装备蓝图（晴禾：归航菜便当配方、青穗斗笠；眠苔：星苔药膏配方、苔纱面罩；折翎：藤编甲、镜纹甲；苇白：星铜护目盔、静听耳罩；浮舟：旧邮包、断风行囊；钟守：观星镜盔、断风兜帽；配方在医疗站、蓝图在工作台，材料多是岛上采的）；材料总价值约为成品运行时价值的 2.67–2.81 倍；委托给的丢了时在基地每个游戏日由阿稳补寄一次到快递站；其余同第一批（零新增 bundle、`formulaID = BossRush_NpcBlueprint_<键>`、录入事实只在 `BossRush_NpcQuests_v1` 的 `recorded` 位掩码（一个 int 的 0–30 位，现用 0–30 共 31 位，再加要给存档加第二个字）、不可出售、借用图标 `zhurong_blueprint`、全部登记掉落黑名单）；下一可用 ID 以 `docs/reference/Bossrush使用物品ID表.md` 实际末尾为准。
 
 Breaking:
@@ -56,19 +56,21 @@ Breaking:
 
 - `BossRush_EclipseBloom_Introduction_v1` — `EclipseBloomIntroductionPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-10-22，`SCHEMA+`）。`accepted` / `defeated` / `completed` 均为布尔；缺 key 默认为未接取，未知 schema 或矛盾状态拒绝覆盖。死亡清空接取与击败事实并自动放弃官方任务，回基地可重新接取；交付完成后普通 37 号探索仍可每次出击刷新一只。只保存 Mod 事实，官方任务快照由共享投影核心过滤。
 - `BossRush_Tidegate_Story_v1` — `TidegateStoryPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-05，`SCHEMA+`）。`letterDelivered` / `letterRead` / `watchDelivered` 为布尔，`pages` 为 0–15 的位掩码（闸工日志第 1–4 页）；缺 key 默认为全未发生，未知 schema、越界页码或矛盾态（读过信却没送达）拒绝覆盖。送达后没读、信又哪儿都找不到时每个官方游戏日最多补寄一次，不加字段。信、日志与收尾镜像进官方笔记图鉴（键前缀 `BossRushTidegate_`，见 §7.1 的 NoteIndex 例外）；没有官方任务。
-- §10 已授权的望月川外区支线 590300–590349，现用 590300–590316，给予者 5920–5931。任务绑定和交付复用 NpcQuestRuntimeModule，编号独立追加，定义在 MoonwatchContracts，普通委托全局序号不跨段。只在望月川接、交。包裹的 BossRush_Moonwatch_Parcel 变量为任务号，普通纸箱无此变量。
+- §10 已授权的望月川外区支线 590300–590349，现用 590300–590319，给予者 5920–5931。任务绑定和交付复用 NpcQuestRuntimeModule，编号独立追加，定义在 MoonwatchContracts，普通委托全局序号不跨段。只在望月川接、交。包裹的 BossRush_Moonwatch_Parcel 变量为任务号，普通纸箱无此变量。
 - BossRush_Moonwatch_Zones_v1 — SCHEMA+，schemaVersion 1。MoonwatchZones 维护 goals 的 17 个目标位、pieces 的 14 个分项位（生产单、卡片、弹药箱、信件和仪表）、stamps 五位、findings 二十位、notes 六位、debt 0–6000、market、freeMailUsed。空槽按零或 false，越界与未知版本保留原文。接取和交付只读 NPC 委托分槽数据。
 - `BossRush_Moonwatch_Visits_v1` — 望月川抵达次数，SCHEMA+，由 MoonwatchVisits 管理。schemaVersion 为 1，count 非负，缺键按首访，未知版本或无效计数拒绝覆盖。仅启用地图的构建在角色可操作后计数。gauge 为曾读水尺并撤离，duty 为十二位值班簿掩码，misses 为六组三位掉落计数。保留早期 Dev 的 notes / delivered 字段，不用作剧情权威。旧档缺字段取零和 false，越界拒绝覆盖。
 - `BossRush_Moonwatch_Story_v1` — SCHEMA+，schemaVersion 1。pages 低三位对应放映单、废模、尾卷，第 4 位交片，第 5 位值班日志。hasReel 表示已取得且未交付，丢失后回基地复查，保留笔记。bell 为已领到站铃，greeted 为初遇。told 低三位依次为考古学家钩子、收尾脚印、纸月亮，缺 told 默认 0。旧档已听脚印只补说纸月亮，播完才将两个收尾位一起写入。权威为 MoonwatchStoryPersistence，NoteIndex 只镜像 BossRushMoonwatch_ 五页，写屏障后不改镜像。
   可选 misses 低 18 位对应闸刀、白头翁、套索、坐地虎、金喇叭、望舒，每人三位连续未得专属物次数。旧档按零，超掩码拒绝覆盖。
 - `BossRush_LastShiftYard_Story_v1` — `LastShiftStoryPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-11，`SCHEMA+`）。`runs` 为安全撤离次数（≥ 0，大于 0 即回访、跳过首班教学），`notes` 为 0–7 的位掩码（打孔钳 / 旧录音 / 退件簿），`journal` 为票根已交给余响，`records` 为站台记录位掩码（下标见 `LastShiftStory.RecordIds`，只能往后加），`notice` 为基地告示已贴（只贴一次），`jeffAccepted` / `met` / `jeffDone` 为杰夫引导 590216 的接取、见过余响（对话或剪票上车）、交付，`told` 为余响已对哪几条带出的线索说过话（0–7 位掩码）（均 2026-11-11 同 schema 追加，缺键按 false / 0 读，`SCHEMA+`）；缺 key 默认为全未发生，未知 schema 或越界拒绝覆盖。本趟线索与记录只在编组站撤离读条完成时并入，阵亡不写。押运钢印与末班票根是真实物品，不进这个键。线索与收尾镜像进官方笔记图鉴（键前缀 `BossRushLastShift_`，见 §7.1 的 NoteIndex 例外）；仅已有 owner 授权的 Jeff 官方引导 590216，剧情事实仍以本 Mod 状态为准，不由此扩展其它官方任务。
 - `BossRush_Zhurong_Acquisition_v1` — `ZhurongAcquisitionPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-28，`SCHEMA+`）。`accepted` / `completed` 为小明任务 590218 的接取与交付，`formulaUnlocked` 为祝融喷火器配方已在工作台录入；三键缺一或 `accepted && completed` 同真整份拒收，未知 schema 只读不覆盖。任务交付通过共享资产采集器把状态与实物变化同批保存。工作台 500222 登记保留脱槽原件，沿用同一资产采集器与保存协调器，将扣除与解锁同批落盘。保存成功才销毁原件和提示成功，失败恢复缓存及待写状态后归还原件。`IsFormulaUnlocked` 后置按 Mod 分槽事实回答，官方配方解锁表不纳入这把枪。
+- `BossRush_DeagleSpin_Quest_v1` — `DeagleSpinPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-12-22，`SCHEMA+`）。`accepted` / `killed` / `completed` 为老吴任务 590370 的接取、局内目标与交付；三键缺一、没接先杀、已交还留着前两项都整份拒收，未知 schema 只读不覆盖。`completed` 同时就是工作台配方 `BossRush_DeagleSpin` 的解锁事实，不写官方 `Crafting` 存档键。
+- `BossRush_StormStory_v1` — `StormStoryData.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-12-23，`SCHEMA+`）。`accepted` / `done` 为低 7 位位掩码（对应 `590350–590356`），`(accepted & done) != 0` 视作坏档；`seenMilestones` 为低 3 位（首岚使 / 三岚使 / 岚君）；`firstEnvoyDay` / `allEnvoysDay` / `lordDay` 为触发当天的日报期号（默认 `-1`）。缺键按默认全 0 / -1 读取，未知 schema、越界位掩码或矛盾态拒绝覆盖并建写屏障。官方任务与笔记快照均由共享投影核心与 Mod 权威态管理；交付时同批快照 `EconomyData` 与 `EXP_Value`。
 - `BossRush_NpcQuests_v1` — `NpcQuestPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-12-10，`SCHEMA+`）。`accepted` / `done` / `kills` 三个按 NPC 链排的数组（原 11 串之后追加望月川 12 串，尾零可省，首批 3 串的旧档仍可读）：当前接着的第几条（0 = 没接）、已交位掩码、接着的击杀委托已打倒几只；`recorded` 为 31 张蓝图、配方和设计图的录入位掩码（下标 = TypeID − 500452）。数组短了按 0 补（以后加链不坏旧档）；越界、接着已交过的、没接却有击杀数或未知版本按坏档处理，建立写屏障，不覆盖原文。交付时用官方管理器生成 `EconomyData` 和 `EXP_Value` 快照，随任务进度同批保存。接取和单独记录击杀不采集这两项。
 - `BossRush_Archaeologist_v1` — `ArchaeologistPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-12-04，`SCHEMA+`）。`met` 见过、`book` 图鉴已送、`chats` / `visits` 聊天与去百兽厅的次数、`told` 讲过的见闻（位掩码）、`accepted` 当前接着的任务（1–5，0 = 没接）、`done` 已交任务位掩码（5 位）。缺键即全新；越界、接着已交过的任务或未知版本按坏档处理，建立写屏障，不覆盖原文。
 - `BossRush_BirthdayGift_<年份>` / `BossRush_BirthdayPetCake_<年份>` — `BirthdayCalendar.GiftKey` / `PetCakeKey`，官方 `SavesSystem` 布尔（2026-12-09，`SCHEMA+`）。前者为这个存档这一年的 12 月生日礼包（蛋糕 + 当年小猪鲨的研究成果 + 年礼收集品）已送到，整份礼包进入背包、仓库或快递缓冲之后才写；后者为这一年生日活动周（12-16 起 7 天）里遗种巢伙伴已经叼过一块生日蛋糕。缺 key 即未送。`BossRush_BirthdayGiftSent_<年份>` 是逐件交付的进度，旧档缺键按 0 读，交付失败时退回上一个已送达的件数。旧版每存档一次的 `BossRush_BirthdayCakeGiven_2024` 不再读写，老存档今年照样收到礼包。
 - `BossRush_RaidTiers_v1` — `RaidTierPersistenceService.StorageKey`，独立槽位 JSON，`Version = 1`（2026-12-07，`SCHEMA+`，随 2.8.0 首发）。`Records` 为 `{MapId, LastSelectedTier, HighestExtractedTier}` 数组：`MapId` 是七张官方出击图的主场景 ID（`MultiSceneCore.MainSceneID`）或三张 Mod 图的身份 sceneID；两个档位都夹到 0–12，`HighestExtractedTier` 只在活着撤离时抬高。迷宫（`Level_SnowMilitaryBase_ColdStorage_Main`）自己没选过档时随 37 号（`ResolveTierOwnerMapId`）。缺键按全部 0 档读；读写经 `BossRushSlotJsonStore` + `BossRushSaveCoordinatorEngine`，不写官方存档键。
 - `BossRush_ZombieMode_Meta_v1` — `ZombieModeMetaService` 的 `SaveKey`，独立槽位 JSON，`schemaVersion = 1`（2026-12-07，`SCHEMA+`，随 2.8.0 首发）。`medals` / `totalMedalsEarned` / `highestWave` / `totalBossKills` / `highestMilestoneWave` 非负；勋章圣所等级 `freeRefreshLevel` 0–2、`starterPurificationLevel` 0–4、`terminalDiscountLevel` 0–3、`eliteQualityLevel` 0–3、`banSlotLevel` 0–3，`starterFreePickUnlocked` / `engineerUnlocked` / `demolitionistUnlocked` 为布尔，越界读入时夹回。2026-12-08 零通货改造后字段名不变、含义改为：`starterPurificationLevel` 每级开局涌动充能 +25%，`terminalDiscountLevel` 每级每波多 1 次征用；这份存档发版前未进任何玩家存档，按改造后的含义冻结。缺键按全未解锁读。
-- `BossRush_CollectionBook_v1` — `CollectionBookPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-19，`SCHEMA+`）。`registered` 为已登记的收集品 TypeID 升序数组（只收 500119-500218，越界或重复整份拒收），`paidSeries` 为已发过集齐奖励的系列下标数组（`CollectibleSeries` 枚举值，只能在末尾追加，未知值整份拒收），`fullPaid` 为 11 个系列全集大奖已发，`jeffAccepted` / `jeffDone` 为杰夫引导 590217 的接取与交付；缺键按全未发生读，未知 schema 只读不覆盖。登记即销毁物品：先写这份事实、写成功才发奖金和收物品；系列加成是运行时 Modifier，不进存档。
+- `BossRush_CollectionBook_v1` 由 `CollectionBookPersistence` 管理，按槽保存 JSON，保留 `schemaVersion = 1`。`registered` 按升序保存 `CollectibleCatalog.KnownRecord` 接受的 TypeID，含已登记的非连续号段。`paidSeries` 按升序保存已发奖系列下标，枚举只能在末尾追加。未知值、重复项、数组或布尔字段类型不符及未知版本均整册只读。旧档缺字段按默认值。`fullPaid` 表示全集奖金已发，`jeffAccepted` 与 `jeffDone` 保存杰夫引导 590217 进度。先暂存登记，奖金拒付恢复旧册。角色、仓库、缓冲、启用的宠物仓与余额快照先于登记事实写入同槽同一批次。切槽中止旧操作，系列加成仅在运行时生效。
   寄信、交表与 Dev 专用槽重置涉及物品。当前槽的主角物品、仓库、待取快递及剧情须同批进入缓存；确认谢礼已有归属、剧情写入并回读成功后才消耗怀表。缓存发布失败恢复旧缓存与物品；物理写盘失败保留完整的新状态等待重试，切槽不转移待办。重置只移除指定剧情物品，容器内的普通物品仍可领取；不改变 schema。
 
 新持久化 key 使用 `BossRush_` 前缀，避免与原版或其他 Mod 碰撞。
@@ -132,6 +134,7 @@ Mode G 冻结 key：
 
 成就现金领奖补偿（2026-09-22，`SCHEMA+ / COMPAT`，修 `CR-2026-09-21-007`）：
 
+- `BossRush_Achievements` 和 `BossRush_AchievementRewards` 必须均读取成功后才允许保存。首次发奖先检查余额上限，已有收据可在余额已满时补交全局标志。支付同步回调切槽后禁止发布或回滚到新槽。
 - `BossRush_AchievementCashIntent_v1`：全局字符串，空值表示无待结清领奖；非空采用 `1|slot|achievementId`，先成功落盘才允许发钱。其他槽不能接管未结清意向。
 - `BossRush_AchievementCashReceipts_v1`：当前槽 JSON，`schemaVersion=1`，`receipts` 为已发现金的成就 ID 数组；缺键即空，未知版本、坏数组或重复 ID 建立写屏障。
 
@@ -144,11 +147,10 @@ Dev 专用测试档的 `BossRush_Validation_AutotestSnapshot_v1` 保持 version=
 - `BossRush_ZombieMode_RefundDebt_Cash` — `long`，入场回滚时退不出去的现金总额。
 - `BossRush_ZombieMode_RefundDebt_Invitations` — `int`，退不出去的尸潮邀请函张数。
 
-两个 key 由 `ZombieMode/ZombieModeEntryDebt.cs` 独占读写，**老档缺键即为 0（不欠）**，
-因此是纯扩展、不需要迁移。之所以必须落存档：入场回滚发生在切图途中，官方
-`EconomyManager.Instance` 已随场景销毁（`Add` 返回 false）、`ItemAssetsCollection.InstantiateSync`
-可能因资源未就绪返回 null，只靠当前对象重试会随对象一起消失。
-纪律：写入后回读核对；结账**先到账再销账**（销账失败只会重发，绝不吞玩家的钱物）；
+2026-12-27 增加三个槽内原始键（SCHEMA+），仍由 ZombieMode/ZombieModeEntryDebt.cs 独占。BossRush_ZombieMode_RefundDebt_Owner_v1 是 N 格式 GUID，暂扣前与槽号共同绑定本次入场。BossRush_ZombieMode_RefundDebt_CashReceipt_v1 和 BossRush_ZombieMode_RefundDebt_InvitationReceipt_v1 均为 long。旧档欠账和回执缺键都为 0，身份在首次有事务时建立。
+
+正数回执记录本次已交付那一笔对应的旧欠账余额。现金一次付清，邀请函一次减一。结账前验证回执键可写，成功交付后将余额或实物快照和支付回执放入同一存档缓存，再减旧键、清回执。旧键已经扣减时只补清回执。如果只有回执写入失败，仍凭已确认的当次交付尝试直接扣减原欠款。两处都失败时保留内存凭据，下次结账或官方采集补写。读不到旧账时禁止覆盖，尚未写入的增量只在本进程内按原档身份重试，持续无法读写直至进程退出时不能保证增量落盘。
+
 邀请函逐张推进，中途资源或接收方掉线时剩余张数留在账上。实例化成功不等于送达：先确认角色或完整仓库就绪，
 再核对角色物品树、仓库、有效拾取代理或官方 Buffer 内同实例 ID 的树回执。投递前失败保留欠账，
 投递后通知异常已有回执则不重发。结账点是官方 `EconomyManager.OnEconomyManagerLoaded`、
@@ -242,6 +244,8 @@ Breaking:
 - `previewImageName`
 - `displayNameCN`
 - `displayNameEN`
+
+标准 BossRush 与无间炼狱可用 `arenaSpawnPoints`（SCHEMA+）。它与 `spawnPoints` 都使用世界坐标的 [x, y, z] 数组。首领、压波词缀的远端备选、复位及焚城围圈优先取竞技场表。缺字段或没有有效点时取共享表。显式设置的非空动态数组优先，进图时写回的原共享数组不视为覆盖。其他模式和 NPC 继续从原入口取点。
 
 Mode H 的地图点位是已实现的可选 `SCHEMA+` 扩展：`modeHSpawnPoints`、`modeHStagingPos`、`modeHSpectatorPos`、`modeHPlayerSpawnPos`、`modeHExitPos`。旧 JSON 缺字段时只能使用已通过同一构建版本实机 smoke 的硬编码 fallback；没有有效擂台、隔离生成点、看台、玩家或出口点位就拒绝进入。Mode H entry intent 必须在切图前冻结精确 `sceneName + sceneID + sceneGeneration`，非目标或旧 generation 的 scene callback 不得消费。
 
@@ -402,6 +406,22 @@ v1 新字段缺省为未准备结算、无待交付项、缺失估值 0，下一
   只有退回（`TryRefund`）连押金一起退；按季净赚扣它。旧档缺省 0，旧版本读到会忽略；声明了但为负或格式非法触发写屏障。
   自选上限改为再与「押金 + 入场费 ≤ 钱包」取小。群战锁盘把押的那一队的预测胜率（`ModeHGroupOdds`）作为
   `payoutDenominator` 冻结，不再按赔率档与分档校准；单挑版口径不变。
+- 追加押法 `kind = 2`（局内筹码）与可选 `chipRunId` / `chips` / `cashedRunId` / `cashedAmount`（2026-12-25，SCHEMA+，
+  不升 `schemaVersion`；long 写成字符串）。owner 定：每季发一份筹码、结算时最多给 2 万、押背包物品下线。
+  玩家入口只押筹码；`TryReserve` / `TryReserveItems` 没有玩家入口，只剩旧档里挂着的押注对账与回归夹具在用，旧押注照原规则结清或退回。
+  `chipRunId` 记筹码属于哪一季，换季从 `ModeHConfig.SeasonStartingChips` 重新起算；押筹码、筹码输赢、筹码退回的钱数恒为 0，
+  不收入场费，不进 `runNet`。单场上限 `min(筹码, floor(筹码 × 预测胜率‰ / (1000 − 抽水‰)))`。
+  第六场有战报后按 `clamp(chips − SeasonStartingChips, 0, SeasonCashOutCap)` 换钱（先账本后动钱、同批落盘），
+  `cashedRunId` 保证每季至多一次；没打完的赛季不换。旧档缺省为空 / 0；筹码或已换金额为负、格式非法触发写屏障。
+  v3 另有可选字段 `pendingChipRunId`、`pendingChipAmount`、`pendingChipTotal`，依次记录最近的待兑赛季、该季金额和各季待兑总额。两个金额按 long 的十进制字符串编码。缺省为空串和 0。
+  已计入待兑的赛季不得重复累计，换季保留总额。该季金额不得超过每季上限，总额不得小于该季金额。兑付时将余额和账本一起交给存档缓存。
+  **旧版本（含同步单机 2.8.3 的联机版 1.3.1）读到 `kind = 2` 会拒读并停在写屏障上**：那个档在旧版本里押不了注，升级后恢复；
+  不会把筹码当押金赔出真钱。执行回归 `ModeHItemBetLedger` 第 11 节、`SaveFailureRecovery` 的 `ChipSeason`。
+- 名人堂群战记录的筹码赛季记号（2026-12-25，SCHEMA+，`BossRush_ModeH_HallOfFame_v1` 不加字段、不升版本）：
+  记分仍是 `quirkId = "group:押中:场数:成绩"` 三段；筹码赛季在原先恒为空串的 `anomalyId` 上写 `chips`，成绩那一段存这一季最后的筹码（不封顶）。
+  不带记号的群战记录是押真钱的旧赛季，成绩那一段是净赚，原样保留、不改写。排名筹码赛季在前（筹码 → 押中场数 → 先后），旧赛季在后照旧规则。
+  旧版本读到带记号的记录时三段照常解出，只是把筹码显示成「净赚」并按旧规则排。名人堂信封整份算摘要，这里不得加字段。
+  结构守卫 `ModeHCashBetGuard` 第 10 节；执行回归 `ModeHGroupRoster`、`SaveFailureRecovery` 的 `HallOfFameScore`。
 
 结构守卫 `ModeHCashBetGuard` / `ModeHIsolationGuard`，故障恢复执行回归 `SaveFailureRecovery`。
 
@@ -745,7 +765,7 @@ Breaking：
 
 互斥前缀只针对官方 public `ModManager.ActivateMod(ModInfo) : Duckov.Modding.ModBehaviour`，只拒绝 BossRush / BossRushCoop 的后续激活；其它 Mod 放行。没有 HarmonyPatch 元数据、事件订阅或 Update。核心载入后门控保留到进程退出，因为 Mono 普通 AppDomain 无法卸载它；停用后重新启用或切换两版必须重启。门控不持有 Unity owner。核心尚未载入的失败才撤销前缀。
 
-`compile_official.bat` 分别编译核心与入口，部署目标为 `Mods/BossRushCoop`；两份 DLL 缺一不可。完整本地候选包由 `tools/package_coop_release.py` 从新目录创建，按权威资源清单选择文件，包含 cutscenes、不透明 wish_config.dat 及既有根音频 Assets/dragonToSecond.mp3、Assets/hurt.mp3、Assets/ngm.mp3；第三方 DLL 不入包。包外清单记录逐文件 SHA-256，根元数据和模板都不能带既有 publishedFileId。已安装依赖核对为 EscapeFromDuckovCoopMod（3591341282）、LiteNetLibLoader（3591339491）、HarmonyLoadMod（3589088839）。发布平台的必需项需在正式发布时另行设置。文件校验、真实 DLL 元数据和替身回归不能替代改名候选的实机冷启动、互斥与旧档验收。
+`compile_official.bat` 分别编译核心与入口，部署目标为游戏目录 `Mods/BossRushCoop`；两份 DLL 缺一不可，正式构建部署后核心 `BossRush.dll` 与入口 `BossRushCoop.dll` 都逐字节核对。owner 未要求时不生成候选包或 ZIP。完整本地候选包由 `tools/package_coop_release.py` 从新目录创建，按权威资源清单选择文件，包含 cutscenes、不透明 wish_config.dat、没有运行时后备的资源树（百兽志身体 `Assets/Bestiary/Bodies` 与空壳 `Assets/Bestiary/Hollow`、望月川模型 `Assets/Moonwatch/Models` 与绿植数据 `Assets/Moonwatch/moonwatch_greens.bytes`、丧尸 Boss 装备 `Assets/ZombieMode/BossGear`，缺了就打包失败）及既有根音频 Assets/dragonToSecond.mp3、Assets/hurt.mp3、Assets/ngm.mp3；第三方 DLL 不入包。包外清单记录逐文件 SHA-256，根元数据和模板都不能带既有 publishedFileId。已安装依赖核对为 EscapeFromDuckovCoopMod（3591341282）、LiteNetLibLoader（3591339491）、HarmonyLoadMod（3589088839）。发布平台的必需项需在正式发布时另行设置。文件校验、真实 DLL 元数据和替身回归不能替代改名候选的实机冷启动、互斥与旧档验收。
 
 Mod 对官方游戏没有稳定 public API，依赖 Harmony patch、`AccessTools`、字符串反射和强绑定类型。
 
@@ -763,6 +783,18 @@ Breaking/Operational:
 - 反射失败被 catch 吞掉造成静默功能死亡。
 
 官方更新后按 `docs/architecture/Harmony补丁契约稳定性.md` 复查。
+
+血猎追击（2026-12-25，COMPAT / WIRE+）用 `ModeFPathRequests` 核对 `AI_PathControl.MoveToPos(Vector3)` 的回调构造与 `Seeker.StartPath(Vector3, Vector3, OnPathDelegate)`。仅本局登记的 Boss 按控制器复用回调。同帧合并排队或计算中的同一请求时也核对默认预处理、即时回调、回调身份、寻点策略与导航图。ABPath.Prepare 会写入区域及工作坐标，这两项只在排队时核对。跨帧要求 PathQueue、NotCalculated、原始和生效起终点完全一致、默认寻点条件及相同图和回调配置，且自入队不足 2.5 秒。变更官方程序集后需检查 Path.Reset、Seeker.StartPathInternal、pathID、取消后的队列行为和 StopMove 清除等待标志的行为。
+
+移动追击按新坐标重新派发。`ModeFCancelledPathPatch` 只在新请求成功替代旧请求后标记已取消的在队 ABPath。工作线程仅查托管字段和弱表，核对错误状态、Processing、pathID、约束和回调引用。附加寻路监听或身份不符走原版。升级 A* 后核对 ABPath.Prepare 前的 PrepareBase、失败后不执行 CalculateStep、空临时节点清理、回调及对象池重置。`ModeFPathFollow` 匹配 `AI_PathControl.Update()` 中路点读数和方向计算。只沿用本帧最后一次 Distance 的输入和长度，保留原版路点推进、减速与停止。
+
+血猎追击的 `ModeFSearch` 匹配 `AIMainBrain.DoSearch(AIMainBrain.SearchTaskContext)`。仅限同一同步搜索的方向和同一候选的连续位置读取。官方更新后检查高度判定到角度计算之间的指令、候选顺序、遮挡射线前的位置重读及拾取回调。匹配失败保留原版搜索并记录诊断。
+
+`ModeFSoundBroadcast` 匹配 `AIMainBrain.MakeSound(AISound)` 内 OnSoundSpawned 委托调用，保留后续 FilterPlayerHearSound。只在血猎的 combatSound 同步分发内共享 Time.time，嵌套和异常用 finally 还原。`ModeFSoundListener` 在 `AICharacterController.OnSound(AISound)` 保留原 Distance 和严格听距比较，复用距离求方向。Unity 更新后需复核 Vector3.Normalize 的阈值及除法顺序。
+
+`ModeFProjectileBuffers.cs` 匹配 `Projectile.UpdateMoveAndCheck()` 中的检测起点计算、SphereCastAll 后写入 hits 的 ToList、单次命中从 Contains 到 `GetComponent<DamageReceiver>` 之前的同索引访问，以及 `Projectile.Init()` 中赋值给 damagedObjects 后立即 Clear 的列表构造。默认起点运算在各模式中只取一次 transform，血猎指定首帧检测起点时直接采用该坐标。单次命中的碰撞体和场景对象不得跨 Hurt 回调复用。仅血猎追击启用时复用各弹丸的列表。保留物理查询、排序、命中处理和原版清空操作。若未匹配到相应指令，保留对应原版分配并记录诊断。
+
+`ModeFBleedAnimation` 依赖 `Health.CurrentHealth` 的同步通知和 `BarDisplayController_HP.OnHealthChange(Health)` 的基类字段 bar。转写只匹配 `HealthBar.Refresh()` 和 `BarDisplay.SetValue(float, float, string, float)` 末尾的 DOKill / DOFillAmount 动画段，HUD 还需 SetEase。按官方具体返回类型绑定 ChangeEndValue、播放方向与 onKill。匹配失败时保留官方调用并记录诊断。用 `python tools/run_runtime_regressions.py --fixtures ModeFOfficialContract` 检查本机 DLL 的签名和 IL，实机挂载情况另看补丁日志。
 
 丧尸模式寻路节流（2026-11-24，COMPAT / WIRE+）：`ZombieModePathRequestThrottlePatch` 是官方 `AI_PathControl.MoveToPos(Vector3)`
 的前缀，显式指定 `Vector3` 重载，只在丧尸模式激活、调用者是本局在册且未结算的丧尸时生效。前缀返回 false 只是这一拍不重新寻路：
@@ -791,6 +823,12 @@ Breaking/Operational:
 `finalDamage` 的数据流，只插入观察调用，不改写伤害。缺失或失配明确诊断并跳过元素治疗；
 官方更新必须复验实际程序集 IL，不能回退为减免前因子占比估算。上下文只在主玩家启用相应
 套装时采集，按一次 Hurt 调用持有并由 Finalizer 清理，嵌套调用互不污染。
+
+自定义 Boss 按预定击杀时长减伤是 `Health.Hurt` 上唯一改写伤害的 transpiler：`BossKillPacePatch`
+（2026-12-23，`COMPAT` / `WIRE+`）。在暴击与护甲之后、元素循环之前计算预算。仅记入进度表的命中跳过逐元素最低 1 点，防止多弹丸与多元素扣血超出预算。套装观察和限时补丁共用同一处最低伤害定位，
+跳字、累加与掉血因此一致；官方更新后对不上就抛错拒绝安装（Boss 不减伤，其余照常），不能改挂到
+循环之后或 Postfix。`damageType == realDamage` 且不是持续伤害（`isFromBuffOrEffect`）的、以及不是玩家这边打的不减：
+脚本处决、清场一律写 `realDamage`，不要标成持续伤害；龙焰灼烧在资源里也是 `realDamage`，照减。
 
 收获提示 `GardenHarvestNoticePatch`（COMPAT / WIRE+）只匹配 `Crop.Harvest()` 内唯一的
 `Cost.Return(bool, bool, int, List<Item>) → UniTaskExtensions.Forget(UniTask)`，保留原交付与 Forget，
@@ -888,6 +926,7 @@ Breaking/Operational:
   判断当前目标优先读 `searchedEnemy` 并与主玩家 `mainDamageReceiver` 比；视觉搜索和强制追踪可直接写该字段，不一定先有声音。无当前目标时才将 `NoticeFromCharacter` 与主玩家比，并同时要求 `isNoticing(timeThreshold)`，否则旧听声来源会误报；目标已转向别人时不能被旧来源覆盖。只要「最近有动静」用 `isNoticing(timeThreshold)`。
   核实位置：`鸭科夫源码/TeamSoda.Duckov.Core/AICharacterController.cs` 的 `noticed`、`NoticeFromCharacter`、`isNoticing` 与 `Update` 的 `searchedEnemy` 追踪分支。
 - 该组件挂在角色的**子物体**上，根节点 `GetComponent<AICharacterController>()` 恒为 null。
+- 要让一个敌人见谁打谁，别给它 `Teams.all`：`Team.IsEnemy(Teams.all, 任何队)` 恒为真，连它自己也算，官方索敌取最近的敌对受击体，会一直搜到自己。换成和两边都敌对的普通队伍（末班轨检机短路用 `Teams.lab`）。
 
 **物品与属性**
 
@@ -906,6 +945,7 @@ Breaking/Operational:
 
 **伤害与掉落**
 
+- 官方角色互打（双方都不是主角）的伤害再乘 `打人者 characterPreset.aiCombatFactor ÷ 挨打者 characterPreset.aiCombatFactor`（`Health.Hurt`），主角打人、挨打都不经过。各官方预设的系数差得很远，让敌人自己打起来之前先算一遍；想压住互打只改那份克隆预设的系数，不动枪和血。
 - 玩家装备 / 奖励自建爆炸显式传 `canHurtSelf: false`（官方默认 true 时 `selfTeam = Teams.all`）；明确带伤己风险的玩法如共享变异「天降殉爆」保留 true。玩家效果 `DamageInfo` 置 `isFromBuffOrEffect = true`、`fromWeaponItemID = 0`，避免被只认直接击杀的系统当成击杀起链；敌方技能保持原来的受击反应语义。
   `OnHurt` 与 `OnDead` 都可能正处在官方 `ExplosionManager` 的循环里，嵌套 `CreateExplosion` 会覆写它共用的 colliders / damagedHealth，追加爆炸须先让出一帧。延迟请求在暂停时等待，换局 / 切图 / 装备 context 失效 / 玩家死亡时作废；丧尸模式复用 RunOnlyObjects，执行完即移除记录。
   原爆炸禁止自伤时，接口失败后的 player-only fallback 也不能伤害施放者。`AffixCombat` 以生产入口与官方缓冲语义替身验证这些边界，实际物理与性能仍待实机。
@@ -923,7 +963,7 @@ Breaking/Operational:
 - 输入资产 `Duckov Controls` 只有键鼠方案，没有手柄绑定；`UIInputManager.OnNavigate` 在 started / performed / canceled 各发一次，自绘面板导航按边沿走一步。
 - `NoteIndex.SetNoteDynamic` 只写查询字典、不写 `notes` 列表，两边都写界面才看得到；`titleKey` / `contentKey` 是只读派生属性，文案走 `LocalizationHelper.InjectLocalizations`。
 - `NoteIndex` 的解锁状态随官方存档写进 `NoteIndexData`（`Save()` 挂在 `OnCollectSaveData` 上，`unlockedNotes` 与 `readNotes` 两份列表都从 `unlockedNotes` 拷）。所以镜像我们自己的图鉴条目**就是在写官方存档键**：卸载 Mod 后只剩带本 Mod 前缀的孤儿 key，官方读档不报错，图鉴「已解锁数」可能虚高。
-  2026-09-14 拍板接受为例外（天空岛见闻、征程线索；2026-11-05 起含潮闸镇的信、日志与收尾，键前缀 `BossRushTidegate_`；2026-11-11 起含末班编组站的三条线索与收尾，键前缀 `BossRushLastShift_`）。我们的存档仍是权威，镜像双向同步：官方点亮而我们存档里没有的，经公开属性 `UnlockedNotes`（返回的就是解锁集合本身）收回并照官方写法调 `onNoteStatusChanged`。
+  2026-09-14 拍板接受为例外（天空岛见闻、征程线索；2026-11-05 起含潮闸镇的信、日志与收尾，键前缀 `BossRushTidegate_`；2026-11-11 起含末班编组站的三条线索与收尾，键前缀 `BossRushLastShift_`；2026-12-23 起含《岚潮风录》4 篇，键前缀 `BossRushStorm_`，权威为 `StormSurgeState.FlippedNow` 与 `StormEnvoyHost.Beaten()`，遇百兽志写屏障时不改动镜像）。我们的存档仍是权威，镜像双向同步：官方点亮而我们存档里没有的，经公开属性 `UnlockedNotes`（返回的就是解锁集合本身）收回并照官方写法调 `onNoteStatusChanged`。
   潮闸镇先加载当前槽并检查可写性。遇到未知版本、损坏数据或写故障，不依据返回的默认值回收官方笔记，也不提前点亮尚未接受的剧情事实。
 - 切图前要禁输入，就用**当前场景内的临时对象**调 `InputManager.DisableInput`：`blockInputSources` 只在源销毁或失活时解封，挂 DontDestroyOnLoad 会让输入永久锁死。
   `SceneLoader.LoadScene` 同步拒绝时 `LoadFinished` 立刻为 true，等待场景的循环必须看它。
@@ -948,6 +988,8 @@ Breaking/Operational:
   `590216` 为 2026-11-11 owner 明确授权的 Jeff 末班编组站引导（「末班车还在剪票」），客户端 `LastShiftJeffIntro` 登记共享 `OfficialQuestProjection`；本槽没接过、没交过且编组站两个包都在时可接（2026-11-11 起不再要求「没见过余响、没撤离过」：接之前见过她，目标直接算完成），接取与交付限基地，目标为在仓库区和余响对话（剪票上车也算），事实在 `BossRush_LastShiftYard_Story_v1`。无提交物、金钱或实物奖励；死亡不撤销（见过就是见过）。
   `590217` 为 2026-11-19 owner 明确授权的 Jeff 收藏册引导（「压箱底的老物件」），客户端 `CollectionJeffIntro` 登记共享 `OfficialQuestProjection`；本槽没接过、没交过时在基地可接，接取时把一本收藏册放进背包（放不下进仓库）并让基地售货机上架收藏册，目标为用收藏册登记任意一件收集品，交付限基地；无提交物、金钱或额外奖品，死亡不撤销；事实在 `BossRush_CollectionBook_v1`。
   `590218` 为 2026-11-28 owner 明确授权的小明祝融喷火器任务（「龙鳞里的火」），给予者为官方小明（`QuestGiverID.Ming`），客户端 `ZhurongMingQuest` 登记共享 `OfficialQuestProjection`；本槽没接过、没交过、人在基地且 `AchievementTracker.TotalDragonKingKills > 0`（累计击败过龙皇，旧档直接可接）时可接；提交物为身上一枚逆鳞，奖励为祝融喷火器 500221 与它的蓝图 500222（背包放不下进仓库）；无局内目标，死亡不撤销接取；事实只写 `BossRush_Zhurong_Acquisition_v1`，官方任务快照由投影核心过滤。交过任务、配方未录入时，小明的 `StockShop` 运行时补一条蓝图条目（`forceUnlock`、单价系数 20、库存 1，写法同收藏册上架），录入后撤下；条目在场时它的库存数会随官方 `StockShop` 存档一起写下（与收藏册同口径，卸 Mod 后官方按 TypeID 找不到条目即忽略），注入时库存重置为 1。
+  `590370` 为 2026-12-22 owner 明确授权的老吴任务（「掌心转一圈」），给予者为官方老吴（`QuestGiverID.Xavier`），客户端 `DeagleSpinQuest` 登记共享 `OfficialQuestProjection`；本槽没接过、没交过、人在基地且去过农场镇（官方 `MultiSceneCore.GetVisited`，旧档直接可接）时可接；目标为在农场镇用沙漠之鹰 785 爆头击杀神秘商人（`MerchantName_Myst`，口径同官方 `QuestTask_KillCount` 只看最后一枪），打中即记，死亡不撤销；奖励为沙漠之鹰转枪模组 500521 一个并解锁工作台配方。事实只写 `BossRush_DeagleSpin_Quest_v1`。
+  `590350`–`590369` 为 2026-12-23 owner 明确授权的岚潮终局接力主线（客户端 `StormStoryQuests`，独立模块 `Integration/StormStory/StormStoryRuntimeModule.cs`，登记共享 `OfficialQuestProjection`），现用 `590350`–`590356`：`590350` 考古学家（`5910`）「风眼初开」、`590351` 闸伯（`5914`）「潮信 · 沉锚」、`590352` 余响（`5915`）「铁信 · 脱轨」、`590353` 浮舟（`5902`）「云信 · 长帆」、`590354` 考古学家（`5910`）「三风归谷」、`590355` 老观测员（`5930`）「假月与真龙」、`590356` 考古学家（`5910`）「风止录」。旧档已满足击杀条件的直接可交；无提交物扣除，死亡不撤销；奖励岚晶 + 金钱（补偿式事务）+ 经验（地图 NPC 交付时物品寄往基地自提点）。事实只写 `BossRush_StormStory_v1`。
   `590219`–`590223` 为 2026-12-03 owner 明确授权的考古学家百兽志任务，给予者为基地里的考古学家（自定义 `5910`），客户端 `ArchaeologistQuests` 登记共享 `OfficialQuestProjection`；前一条交了才出下一条，接取与交付限基地。判据读百兽志累计统计，旧档可直接交；无提交物，奖励为百兽志消耗品；死亡不撤销。事实只在 `BossRush_Archaeologist_v1`。
   `590224`–`590299` 为 2026-12-10 owner 明确授权的 NPC 委托段（照原版 NPC 的系列任务），客户端 `NpcQuestRuntimeModule` 登记共享 `OfficialQuestProjection`，定义表只在 `Integration/NpcQuests/NpcQuestCatalog.cs`。现用 `590224`–`590230` 叮当「龙火锻炉 -1..7」（给予者自定义 `5911`）、`590231`–`590235` 羽织「安神方 -1..5」（`5912`）、`590236`–`590240` 阿稳「加急件 -1..5」（`5913`）；第二批 `590241`–`590243` 闸伯「潮闸旧事 -1..3」（`5914`）、`590244`–`590245` 余响「末班车 -1..2」（`5915`）、`590246`–`590248` 晴禾「梯田 -1..3」（`5904`）、`590249`–`590251` 眠苔「药臼 -1..3」（`5906`）、`590252`–`590254` 折翎「守路人 -1..3」（`5905`）、`590255`–`590256` 苇白「风铃 -1..2」（挂岛上原有给予者 `5901`）、`590257`–`590258` 浮舟「点名册 -1..2」（`5902`）、`590259`–`590260` 钟守「木牌 -1..2」（`5903`）、`590261`–`590262` 阿稳「加急件 -6..7」（`5913`）；望月川启用时追加 `590263`–`590265` 闸伯「上游来水」，下一可用 `590266`。实物谢礼用 GiftTypeId，只有蓝图走补寄。
   每条 NPC 一条链：前一条交了、链上没有接着的才出下一条；大多数人不住基地，人在哪儿（普通出击图、竞技场与阵营模式、末班编组站剪票处、天空岛、地堡下水道、婚礼教堂）就在哪儿接、交，苇白 / 浮舟 / 钟守的两条接在各自原有航路任务交了之后、折翎的三条要先和解或打赢他，给予者挂在该 NPC 已有的交互组里（「任务」一项），当前场景没有官方 `QuestGiverView` 时不挂。目标三种：交物品（官方提交行，交付时收走）、接取后打倒指定 Boss（龙裔遗族 / 焚天龙皇 / 幽灵女巫与十位天空岛头目 / 岛主，主角击杀、Mode H 与基地不算，接取前打的不算；岛上的走 `SkyIslandBossForge.Defeated`），或剧情进度（闸伯：读信、四页闸工日志、交怀表，读 `BossRush_Tidegate_Story_v1`；余响：三条线索与交票根，读 `BossRush_LastShiftYard_Story_v1`；剧情原有的交付路径不变，任务只读，进度满了回去找人交差；闸伯第一条在信寄到时自己挂上）。奖励为经验（官方 `Reward_Exp` 行展示，交付时 `EXPManager.AddExp`，官方经验快照与完成记录同批写入）、金钱（先发钱再写事实，失败退款；与天空岛同一补偿式事务，`EconomyData` 随本槽快照）与蓝图 / 配方 / 设计图 `500452-500482`（在基地进背包、放不下进仓库；出击中经 `RewardsToInbox` 寄往官方待领取区，回基地在仓库领）；死亡不撤销接取。事实只在 `BossRush_NpcQuests_v1`。
@@ -985,6 +1027,7 @@ Breaking/Operational:
   对比度复算一律按线性模型（`tests/SkyIslandUiContrastGuard.py`，模型钉在审核报告的复算值上），观感修复以实机截图取色为准。
 
 - 游戏跑在 URP Deferred：自研世界着色器必须带 `UniversalGBuffer` pass，缺了进得去、走得动，但画面全黑（`docs/architecture/自研着色器与官方渲染管线约定.md`，闸门 `tools/verify_sky_island_bundle_shaders.py`）。
+- URP 14 的粒子着色器声明了 `_BaseMap_ST` 却从不读，贴图坐标直接取顶点上的：用属性块裁贴图、滚花纹不报错也没效果，要写进网格顶点（`Common/Effects/BossRushGroundSheet.cs`，守卫 `MapEnemyVarietyGuard`）。平躺的公告板粒子（`HorizontalBillboard`）只画粒子尺寸的 0.707 倍，照判定半径画圈要再乘 1.4142（`BestiaryAbilityFx.FlatFix`）。
 - 对字节数组加载的程序集，`Assembly.Location` 返回空串；在静态字段初始化器里拼它会抛 `TypeInitializationException`，把类型永久毒化。Mod 根目录一律走 `ModBehaviour.GetModPath()`。
 
 ## 8. Wiki 内容契约

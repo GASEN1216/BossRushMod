@@ -25,6 +25,7 @@ namespace BossRush
     /// <summary>
     /// 幽灵女巫Boss运行时模块。
     /// </summary>
+    [BossRushAlwaysOn("原创 Boss 也在挑战模式、征程与遗种巢里出场，装备与武器行为跟着物品走")]
     internal sealed partial class PhantomWitchRuntimeModule : BossRushRuntimeModuleBase
     {
         // ========== 幽灵女巫Boss实例引用 ==========
@@ -381,6 +382,10 @@ namespace BossRush
 
                 DevLog("[PhantomWitch] 幽灵女巫Boss生成完成");
                 ShowMessage(L10n.T(PhantomWitchConfig.SpawnMessageCN, PhantomWitchConfig.SpawnMessageEN));
+                if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+                {
+                    BossSignatureTell.Say(character, L10n.T("寒雾起处，别回头。", "Mist rises. Don't look back."));
+                }
 
                 // 专属 BGM：曲目表无条目或素材缺失时静默无操作
                 if (mapSpawn == null) BossRushAudioManager.Instance?.PlayBossBGM(BossBgmKeys.PhantomWitch, character);
@@ -707,7 +712,13 @@ namespace BossRush
             // 羽织「打倒幽灵女巫」的委托进度（手上没有这类委托时立即返回）。
             NpcQuestRuntimeModule.OnBossDead(deadWitch != null ? deadWitch.Health : null, damageInfo, NpcQuestBoss.PhantomWitch);
             if (presentation == PhantomWitchDeathPresentation.Standard)
+            {
                 ShowMessage(L10n.T(PhantomWitchConfig.DefeatedMessageCN, PhantomWitchConfig.DefeatedMessageEN));
+                if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+                {
+                    BossSignatureTell.Say(deadWitch, L10n.T("……终于能歇会儿了。", "...Finally, some rest."));
+                }
+            }
 
             // 只停自己起播的那首，别掐掉同波次其他 Boss 的曲子
             BossRushAudioManager.Instance?.StopBossBGM(BossBgmKeys.PhantomWitch, deadWitch);
@@ -783,11 +794,7 @@ namespace BossRush
         /// </summary>
         internal bool IsPhantomWitchPreset(EnemyPresetInfo preset)
         {
-            return ModBossPresetLookup.Matches(
-                preset,
-                PhantomWitchConfig.BossNameKey,
-                PhantomWitchConfig.BossNameCN,
-                PhantomWitchConfig.BossNameEN);
+            return ModBossPresetLookup.Matches(preset, PhantomWitchConfig.BossNameKey);
         }
 
         /// <summary>

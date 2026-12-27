@@ -299,7 +299,36 @@ namespace BossRush
             foreach (Transform child in regions) child.gameObject.SetActive(child.name == id);
             regions.gameObject.SetActive(id != "main");
             Physics.SyncTransforms();
+            storey = id;
+            SiftMarkers();
+            markersAt = Time.frameCount + 3;
         }
+
+        private string storey = "main";
+        private int markersAt;
+
+        /// <summary>四层观测室上下叠着，官方的交互光圈不看遮挡，隔着楼板也亮：只留脚下这一层的。</summary>
+        private void SiftMarkers()
+        {
+            markersAt = 0;
+            if (!storey.StartsWith("obs", StringComparison.Ordinal)) return;
+            float east, floor;
+            MoonwatchRooms.Offset(storey, out east, out floor);
+            // 机关、箱子和尸体都归官方交互层，按井筒那一块查，不扫全场。
+            foreach (var hit in Physics.OverlapBox(new Vector3(east + 23f, -4.5f, 18f), new Vector3(27f, 9f, 22f), Quaternion.identity,
+                         1 << LayerMask.NameToLayer("Interactable"), QueryTriggerInteraction.Collide))
+            {
+                var thing = hit.GetComponentInParent<InteractableBase>();
+                if (!thing) continue;
+                float height = thing.transform.position.y - floor;
+                bool here = height > -.8f && height < 3.2f;
+                foreach (var marker in thing.GetComponentsInChildren<InteractMarker>(true))
+                    foreach (var part in marker.GetComponentsInChildren<Renderer>(true)) part.enabled = here;
+            }
+        }
+
+        /// <summary>给一盏官方点光；官方灯通道不可用时返回空，由 <see cref="MoonwatchGlow"/> 换成实时点光。</summary>
+        internal SodaPointLight Lamp(Transform parent, string name) { return indoor.Lamp(parent, name); }
 
         private bool withoutFill;
         internal void SetRoomBlackout(bool on)
@@ -328,6 +357,8 @@ namespace BossRush
 
         internal void Focus(Vector3 feet, int revision, bool onRing)
         {
+            // 新开的一层里，机关的光圈要到下一帧才生成，补筛一次。
+            if (markersAt != 0 && Time.frameCount >= markersAt) SiftMarkers();
             var offset = feet - domeCenter;
             HideDome(onRing || (domeRadius > 0 && offset.y < 0 && offset.y > -domeRadius &&
                 offset.x * offset.x + offset.z * offset.z <= domeRadius * domeRadius));

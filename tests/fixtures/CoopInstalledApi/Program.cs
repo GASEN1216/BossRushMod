@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Linq.Expressions;
+using System.Threading;
 
 internal static class Program
 {
@@ -12,6 +13,43 @@ internal static class Program
     private static readonly HashSet<string> resolving = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private static int assertions;
     private static void Check(bool condition,string label) { assertions++;if(!condition)throw new Exception(label); }
+    private sealed class CancelDuringRead : FileStream
+    {
+        private readonly CancellationTokenSource cancellation;
+        internal CancelDuringRead(string path, CancellationTokenSource cancellation)
+            : base(path, FileMode.Open, FileAccess.Read, FileShare.Read) { this.cancellation = cancellation; }
+        public override int Read(byte[] data, int offset, int length)
+        {
+            int count = base.Read(data, offset, length);
+            cancellation.Cancel();
+            return count;
+        }
+    }
+    private static void VerifyFileHashes(params string[] paths)
+    {
+        byte[] buffer = new byte[65536];
+        foreach (bool windows in new[] { false, true })
+        using (var hash = new BossRush.BossRushCoopFileHash(windows))
+        {
+            using (var cancellation = new CancellationTokenSource())
+            using (var stream = new CancelDuringRead(paths[0], cancellation))
+            {
+                bool stopped = false;
+                try { hash.Compute(stream, buffer, cancellation.Token); }
+                catch (OperationCanceledException) { stopped = true; }
+                Check(stopped && stream.Position < stream.Length, "leaving a room cancels a partial manifest read");
+            }
+            foreach (string path in paths)
+            using (var stream = File.OpenRead(path))
+            {
+                string expected = BitConverter.ToString(SHA256.HashData(stream));
+                stream.Position = 0;
+                string digest = BitConverter.ToString(hash.Compute(stream, buffer, CancellationToken.None));
+                Check(digest == expected, "new file after cancellation matches SHA-256 for " + path);
+                if (!windows) Console.WriteLine(Path.GetFileName(path) + " SHA256 " + digest.Replace("-", ""));
+            }
+        }
+    }
     private static Assembly Resolve(object sender,ResolveEventArgs args)
     {
         string name=new AssemblyName(args.Name).Name;
@@ -89,8 +127,7 @@ internal static class Program
         Check(manager.GetField("AI",BindingFlags.Public|BindingFlags.Static)!=null,"AI native owner");
         Type aiRegistry=database.GetProperty("AI").PropertyType;
         Check(aiRegistry.GetProperty("Entries")!=null,"AI registered entry enumeration");
-        foreach(string path in new[]{main.Location,api.Location})
-            using(var sha=SHA256.Create())using(var stream=File.OpenRead(path))Console.WriteLine(Path.GetFileName(path)+" SHA256 "+BitConverter.ToString(sha.ComputeHash(stream)).Replace("-",""));
+        VerifyFileHashes(main.Location, api.Location);
         Console.WriteLine("CoopInstalledApi: PASS "+assertions+" read-only installed DLL contract assertions; no game process.");
     }
 }

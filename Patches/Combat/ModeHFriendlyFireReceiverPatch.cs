@@ -43,4 +43,21 @@ namespace BossRush
             return false;
         }
     }
+
+    /// <summary>
+    /// 联机房主：爆炸炸到队友的代理时，原生（High）转发给他本人并跳过原方法，上面那条前缀跟着不跑，岚潮技能倍率就丢了。
+    /// 抢在转发之前补乘一次。只管爆炸：近身、弹体等命中在各自结算点先乘过，这里再乘就成了两遍。
+    /// </summary>
+    [HarmonyPatch(typeof(DamageReceiver), nameof(DamageReceiver.Hurt), new System.Type[] { typeof(DamageInfo) })]
+    internal static class CoopTeammateStormSkillExplosionPatch
+    {
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(DamageReceiver __instance, ref DamageInfo damageInfo)
+        {
+            if (!StormSurgeMapBuff.IsArmed || !damageInfo.isExplosion || !BossRushCoop.IsHost) return;
+            Health health = __instance != null ? __instance.health : null;
+            if (health != null && CoopCombat.IsTeammate(health.TryGetCharacter())) StormSurgeMapBuff.Apply(__instance, ref damageInfo);
+        }
+    }
 }

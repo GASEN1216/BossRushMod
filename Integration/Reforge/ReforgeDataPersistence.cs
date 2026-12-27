@@ -1002,6 +1002,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(ItemAgentHolder), "ChangeHoldItem")]
+    [BossRushAlwaysOn("重铸数据跟着物品走")]
     public static class RuntimeConfiguredMeleeHoldItemPatch
     {
         [HarmonyPostfix]
@@ -1021,6 +1022,7 @@ namespace BossRush
     /// - 性能优化：快速字符检查替代 StartsWith，只遍历一次
     /// </summary>
     [HarmonyPatch(typeof(ModifierDescriptionCollection), "ReapplyModifiers")]
+    [BossRushAlwaysOn("重铸数据跟着物品走")]
     public static class ModifiersReapplyPatch
     {
         [HarmonyPrefix]
@@ -1056,6 +1058,7 @@ namespace BossRush
     /// 主要覆盖 ItemTreeData / 仓库 / 快递缓冲区恢复出来的物品实例。
     /// </summary>
     [HarmonyPatch(typeof(Item), "Initialize")]
+    [BossRushAlwaysOn("重铸数据跟着物品走")]
     public static class ItemInitializeRestorePatch
     {
         [HarmonyPostfix]
@@ -1090,6 +1093,7 @@ namespace BossRush
     /// - 这是安全的，因为 Update() 只执行散布/后坐力计算，对非手持武器无意义
     /// </summary>
     [HarmonyPatch(typeof(ItemAgent_Gun), "Update")]
+    [BossRushAlwaysOn("重铸数据跟着物品走")]
     public static class ItemAgentGunUpdatePatch
     {
         [HarmonyPrefix]

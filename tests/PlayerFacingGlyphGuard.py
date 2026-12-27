@@ -38,12 +38,17 @@ EXCEPTIONS = {
     ('Integration/Utils/NPCHeartBubbleHelper.cs', '♥'),
 }
 
+#: 颜文字 / 数学希腊符号泄漏黑名单：虽在 GBK 中存在，但混入玩家可见文本多半是误用的颜文字。
+KAOMOJI_LEAK_CHARS = {'ω', '▽', '∀'}
+
 STRING_RE = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 LOG_RE = re.compile(r'\b(DevLog|Debug\.Log|Debug\.LogWarning|Debug\.LogError|CriticalLog)\s*\(')
 
 
 def is_risky(ch):
-    """U+2000 起、且 GBK 编不出来的字符视为「官方中文字体可能没有字形」。"""
+    """U+2000 起、且 GBK 编不出来的字符，或显式拉黑的颜文字希腊/数学符号。"""
+    if ch in KAOMOJI_LEAK_CHARS:
+        return True
     if ord(ch) < 0x2000:
         return False
     try:

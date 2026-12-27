@@ -134,9 +134,15 @@ internal static class Program
         var far = Enemy(module, state, "far", new Vector3(5, 0, 0));
         var boss = Enemy(module, state, "query-boss", new Vector3(1, 0, 0), true);
         Assert(ReferenceEquals(module.TryFindZombieModeNearestEnemyTarget(4, null, 10f), near.Owner), "Nearest ordinary target must exclude bosses");
+        near.CachedMovement = far.GetComponent<ECM2.CharacterMovement>();
         module.RefreshZombieModeGravityWellTargets(4, Vector3.zero, 6f, 1f);
         Assert(near.transform.position.x == 1f && far.transform.position.x == 4f && boss.transform.position.x == 1f,
             "Gravity must retain its one-step pull and boss exclusion");
+        Assert(near.CachedMovement == near.GetComponent<ECM2.CharacterMovement>(), "A different enemy's controller must not receive the pull");
+        UnityEngine.Object.Destroy(near.CachedMovement);
+        var nextMovement = near.gameObject.AddComponent<ECM2.CharacterMovement>();
+        module.RefreshZombieModeGravityWellTargets(4, Vector3.zero, 6f, 1f);
+        Assert(near.CachedMovement == nextMovement && near.Owner.PositionSyncCalls == 2, "A rebuilt movement controller must receive subsequent pulls");
         var realAi = near.gameObject.GetComponent<AICharacterController>();
         near.CachedAI = far.gameObject.GetComponent<AICharacterController>();
         Assert(ReferenceEquals(ZombieModeRuntimeModule.GetZombieModeEnemyAI(near.gameObject, near), realAi),
@@ -145,6 +151,15 @@ internal static class Program
         var replacement = near.gameObject.AddComponent<AICharacterController>();
         Assert(ReferenceEquals(ZombieModeRuntimeModule.GetZombieModeEnemyAI(near.gameObject, near), replacement),
             "Destroyed cached AI must be rediscovered");
+        ZombieModeEnemyRuntimeMarker marker;
+        Assert(module.TryGetZombieModeKnownEnemyMarker(near.Owner, out marker) && marker == near,
+            "Path and hit callbacks see the registered marker");
+        module.UnregisterZombieModeEnemyInstanceId(near.Owner);
+        Assert(!module.TryGetZombieModeKnownEnemyMarker(near.Owner, out marker) && marker == null,
+            "Unregistration must invalidate the marker even before the actor is destroyed");
+        module.RegisterZombieModeEnemyInstanceId(near.Owner, null);
+        Assert(module.TryGetZombieModeKnownEnemyMarker(near.Owner, out marker) && marker == near,
+            "ID-only registration can resolve a live component after cache invalidation");
     }
 
     private static void TestEventOwnership()

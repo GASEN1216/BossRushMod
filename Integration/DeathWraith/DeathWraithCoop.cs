@@ -14,7 +14,7 @@ namespace BossRush
         [Serializable] private sealed class CoopWraithPart
         { public string Run, Token, Asset, Scene, Key, Data; public Vector3 Position; public int Generation, Part, Count; }
         [Serializable] private sealed class CoopWraithWorld
-        { public string Run, Token; public int Generation; public CoopWraithActor[] Actors; }
+        { public string Run, Token; public int Generation; public bool Disabled; public CoopWraithActor[] Actors; }
         [Serializable] private sealed class CoopWraithActor
         { public string Key, Owner, Asset, PlayerName, Fingerprint; public uint Raid; public int Ai, Tier; public bool Dead; }
         [Serializable] private sealed class CoopWraithClear
@@ -32,6 +32,7 @@ namespace BossRush
             internal string Key, Owner, Asset, Fingerprint, Run, Token;
             internal int Generation; internal WraithInfo Info; internal Vector3 Position;
             internal CharacterMainControl Character; internal bool Spawning, Dead;
+            internal int Attempts; internal float NextAttemptAt;
         }
         private readonly Dictionary<string, CoopWraithPending> coopWraithPending = new Dictionary<string, CoopWraithPending>(StringComparer.Ordinal);
         private readonly Dictionary<string, CoopWraithAssembly> coopWraithAssemblies = new Dictionary<string, CoopWraithAssembly>(StringComparer.Ordinal);
@@ -64,8 +65,12 @@ namespace BossRush
             if (BossRushCoop.IsClient) { BindCoopWraithReplicas(); return; }
             foreach (CoopWraithSpawn entry in new List<CoopWraithSpawn>(coopWraithSpawns.Values))
             {
-                if (!entry.Dead && !entry.Spawning && entry.Character == null && BossRushCoop.SessionReady)
-                    TrySpawnStoredDeathWraithForRaid_DeathWraith(entry.Info.raidID, entry.Position, entry);
+                if (entry.Dead || entry.Spawning || entry.Character != null || !BossRushCoop.SessionReady
+                    || Time.unscaledTime < entry.NextAttemptAt || !IsDeathWraithSystemEnabled()) continue;
+                // 失败会把 Spawning 放回去；间隔逐次拉长，不每帧重建整套装备，也不放弃（客机那边的请求已经收回）。
+                entry.Attempts++;
+                entry.NextAttemptAt = Time.unscaledTime + Math.Min(30f, 2f * entry.Attempts);
+                TrySpawnStoredDeathWraithForRaid_DeathWraith(entry.Info.raidID, entry.Position, entry);
             }
             if (Time.unscaledTime < coopWraithPublishAt) return;
             coopWraithPublishAt = Time.unscaledTime + 0.5f;
@@ -123,6 +128,8 @@ namespace BossRush
         private void TickCoopWraithRequests()
         {
             if (!BossRushCoop.SessionReady || !BossRushCoop.HasBoundScene || !IsDeathWraithSystemEnabled()) return;
+            // 房主关着亡魂：先不发快照，请求留着，房主重新打开后接着发。
+            if (BossRushCoop.IsClient && coopWraithLatest != null && coopWraithLatest.Disabled) return;
             foreach (CoopWraithPending request in new List<CoopWraithPending>(coopWraithPending.Values))
             {
                 if (!IsCoopWraithPendingHere(request)) continue;
@@ -225,7 +232,8 @@ namespace BossRush
                 actors.Add(new CoopWraithActor { Key = entry.Key, Owner = entry.Owner, Asset = entry.Asset, Raid = entry.Info.raidID,
                     Ai = BossRushCoop.GetAiId(entry.Character), Dead = entry.Dead, PlayerName = entry.Info.playerName,
                     Fingerprint = entry.Fingerprint, Tier = (int)ClassifyWraithTier_DeathWraith(entry.Info.droppedItemsValue, entry.Info.playerTotalWealth) });
-            BossRushCoop.Broadcast("wraith.world", new CoopWraithWorld { Run = coopWraithRun, Token = coopWraithToken, Generation = coopWraithGeneration, Actors = actors.ToArray() });
+            BossRushCoop.Broadcast("wraith.world", new CoopWraithWorld { Run = coopWraithRun, Token = coopWraithToken, Generation = coopWraithGeneration,
+                Disabled = !IsDeathWraithSystemEnabled(), Actors = actors.ToArray() });
         }
         private void ReceiveCoopWraithWorld(BossRushCoopMessage message)
         {

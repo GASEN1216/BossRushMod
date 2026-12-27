@@ -441,7 +441,7 @@ internal static partial class Program
             if (f.Slot == BestiarySlot.Rare && f.Weather == BestiaryWeather.Any && BestiaryRules.Eligible(f, ctx, true)) anyRare = true;
         }
         Check(anyRare, "同样条件下稀有家族能出（条件够宽）");
-        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Mimic, false, false, false, 1f, 0f) && !StormSurgeRules.IsStorm(true, BestiarySlot.Event, false, false, false, 1f, 0f),
+        Check(StormSurgeRules.IsStorm(true, BestiarySlot.Mimic, false, false, false, false, false, BestiaryWeather.Storm) && !StormSurgeRules.IsStorm(true, BestiarySlot.Event, false, false, false, false, false, BestiaryWeather.Storm),
             "拟态有岚染变种（事件家族才没有）");
 
         // 数据表：拟态槽位与 mimic 走法一起写、时段必须 any。

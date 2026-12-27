@@ -20,6 +20,7 @@ namespace BossRush
     /// <summary>
     /// 龙裔遗族Boss运行时模块。
     /// </summary>
+    [BossRushAlwaysOn("原创 Boss 也在挑战模式、征程与遗种巢里出场，装备与武器行为跟着物品走")]
     internal sealed partial class DragonDescendantRuntimeModule : BossRushRuntimeModuleBase
     {
         // ========== Boss实例引用 ==========
@@ -56,6 +57,8 @@ namespace BossRush
         /// 形态照 DragonKingBoss 的 activeDragonKingHealths。
         /// </summary>
         private readonly HashSet<Health> dragonDescendantBossHealths = new HashSet<Health>();
+
+        internal bool ProtectsFromFire(Health health) { return dragonDescendantBossHealths.Contains(health); }
 
         // ========== 生成方法 ==========
 
@@ -217,6 +220,7 @@ namespace BossRush
 
                 // Initialize 会立即启动燃烧弹计时协程，必须等延期激活检查通过、角色解除休眠后装配。
                 dragonDescendantAbilities = character.gameObject.AddComponent<DragonDescendantAbilityController>();
+                if (isChildProtectionSummon) dragonDescendantAbilities.DisableSignature();
                 dragonDescendantAbilities.Initialize(character, originalWeaponData);
 
                 // 请求显示血条（必须在角色激活后调用）
@@ -254,6 +258,10 @@ namespace BossRush
 
                     DevLog("[DragonDescendant] 龙裔遗族Boss生成完成");
                     ShowMessage(L10n.T("龙裔遗族 出现了！", "Dragon Descendant has appeared!"));
+                    if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+                    {
+                        BossSignatureTell.Say(character, L10n.T("闻到灰烬味了吗？", "Smell the ash yet?"));
+                    }
 
                     // 专属 BGM：曲目表无条目或素材缺失时静默无操作。
                     // 只有正规龙裔走这里；「孩儿护我」召唤出来的不抢 BGM。

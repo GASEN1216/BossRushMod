@@ -1,6 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 *.bat text eol=crlf
+# 根规则以 Git 原始字节计算大小，Windows 检出也使用相同换行。
+/AGENTS.md text eol=lf
 
 # 这份生成脚本的原始字节被 ArtSource/SkyIsland/settlement_layout.json 的 modelSourceSHA256 钉住
 # （tests/SkyIslandSettlementGeometryTest.py 逐字节 sha256 比对）。若让 autocrlf 在 checkout 时

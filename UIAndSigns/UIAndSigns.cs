@@ -823,6 +823,9 @@ namespace BossRush
         {
             try
             {
+                // 拆分版：竞技场包没生效时船上不加 Boss Rush 一组（挑战模式依赖它），返回 true 让兜底扫描停手
+                if (!BossRushPacks.IsOn(BossRushPackIds.Arena)) return true;
+
                 // 检查是否已经注入过
                 var list = GetGroupList(target);
                 if (list != null)
@@ -932,6 +935,8 @@ namespace BossRush
             try
             {
                 if (target == null || list == null) return;
+                // 拆分版：挑战模式包没生效时连「恢复上一局」的入口也不出，装回包后接着恢复
+                if (!BossRushPacks.IsOn(BossRushPackIds.Challenge)) return;
 
                 bool enabled = owner.IsModeHConfiguredEnabled();
                 bool recoveryOnly = false;

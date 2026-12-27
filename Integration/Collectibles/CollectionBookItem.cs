@@ -94,7 +94,7 @@ namespace BossRush
                     if (entry != null && entry.ItemTypeID == TypeId) return true;
                 }
                 // 售货机按 TypeID 取 prefab 算价、实例化：没注册的号挂上去是空条目。
-                if (!EnsureRuntimeRegistration()) return false;
+                if (!BossRushPacks.IsItemOn(TypeId) || !EnsureRuntimeRegistration()) return false;
                 StockShopDatabase.ItemEntry itemEntry = new StockShopDatabase.ItemEntry();
                 itemEntry.typeID = TypeId;
                 itemEntry.maxStock = CollectibleTuning.BookShopMaxStock;

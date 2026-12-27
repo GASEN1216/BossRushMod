@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$SourceRoot,
-    [Parameter(Mandatory)][string]$TargetRoot
+    [Parameter(Mandatory)][string]$TargetRoot,
+    [switch]$PreflightOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,8 +14,8 @@ function Get-BodySha256([string]$Path) {
 }
 $catalog = Get-Content -LiteralPath (Join-Path $SourceRoot 'Assets/Data/Bestiary.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $catalog.families -or -not $catalog.critters) { throw 'Missing bestiary body catalog' }
-# Deployables placed by BestiaryConsumables (tools/bestiary_deployable_mesh.py).
-$counts = @{ fm_beekeeper = 1; deploy_beeswax_candle = 1; deploy_spike_trap = 1 }
+# Deployables placed by BestiaryConsumables (tools/bestiary_deployable_mesh.py) and storm crystal clusters (tools/storm_cluster_mesh.py).
+$counts = @{ fm_beekeeper = 1; deploy_beeswax_candle = 1; deploy_spike_trap = 1; deploy_storm_cluster = 1; zheyue = 1 }
 foreach ($family in $catalog.families) {
     if (-not $family.body -or $family.body -eq 'none') { continue }
     $counts[$family.id] = switch ($family.body) {
@@ -38,6 +39,7 @@ $source = Join-Path $SourceRoot 'Assets/Bestiary/Bodies'
 $target = Join-Path $TargetRoot 'Assets/Bestiary/Bodies'
 # Preflight the whole source so a missing piece cannot produce a partial installation.
 foreach ($id in $counts.Keys) {
+    if ($id -notmatch '^[A-Za-z0-9_-]+$') { throw "Invalid bestiary body directory: $id" }
     $dir = Join-Path $source $id
     if (@(Get-ChildItem -LiteralPath $dir -Filter 'part_*.brcm' -File).Count -ne $counts[$id]) {
         throw "Incorrect body part count: $id"
@@ -47,6 +49,19 @@ foreach ($id in $counts.Keys) {
         if (-not (Test-Path -LiteralPath $part -PathType Leaf)) { throw "Missing body part: $part" }
     }
 }
+# The storm dragon and the three storm envoys are assembled in code from named pieces (Integration/BossSignature/Storm); without all of them they never spawn.
+$named = [ordered]@{
+    stormlord = @('head.brcm', 'body.brcm', 'tail.brcm', 'wing.brcm', 'claw.brcm', 'limb.brcm', 'ribbon.png', 'stormlord_fx', 'stormlord_shadow')
+    tg_envoy_anchor = @('hull.brcm', 'boom_hook.brcm', 'hook.brcm', 'boom_chain.brcm', 'chain.brcm', 'anchor.brcm')
+    ls_envoy_derail = @('engine.brcm', 'tender.brcm', 'car.brcm')
+    si_envoy_longsail = @('body.brcm', 'head.brcm', 'wing_right.brcm', 'wing_left.brcm', 'leg_right.brcm', 'leg_left.brcm')
+}
+foreach ($id in $named.Keys) {
+    foreach ($name in $named[$id]) {
+        if (-not (Test-Path -LiteralPath (Join-Path $source "$id/$name") -PathType Leaf)) { throw "Missing storm boss piece: $id/$name" }
+    }
+}
+if ($PreflightOnly) { return }
 $verified = 0
 foreach ($id in $counts.Keys) {
     $dir = Join-Path $target $id
@@ -63,6 +78,16 @@ foreach ($id in $counts.Keys) {
     }
     if (@(Get-ChildItem -LiteralPath $dir -Filter 'part_*.brcm' -File).Count -ne $counts[$id]) {
         throw "Unexpected installed body part: $dir"
+    }
+}
+foreach ($id in $named.Keys) {
+    [void][IO.Directory]::CreateDirectory((Join-Path $target $id))
+    foreach ($name in $named[$id]) {
+        $from = Join-Path $source "$id/$name"
+        $to = Join-Path $target "$id/$name"
+        Copy-Item -LiteralPath $from -Destination $to -Force
+        if ((Get-BodySha256 $from) -ne (Get-BodySha256 $to)) { throw "Bestiary body hash mismatch: $to" }
+        $verified++
     }
 }
 Write-Output "Verified $verified bestiary body parts ($($counts.Count) models)."

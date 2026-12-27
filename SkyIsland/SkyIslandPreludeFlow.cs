@@ -207,7 +207,7 @@ namespace BossRush
                 {
                     bundleWarned = true;
                     ModBehaviour.CriticalLog("sky-island-bundle-missing",
-                        "[SkyIslandPrelude] 缺少 " + SkyIslandRaidLease.BundleRelativePath + "，不开放 Jeff 前置任务与晴岚航线。");
+                        "[SkyIslandPrelude] 缺少或没下完整 " + SkyIslandRaidLease.MissingBundle() + "，不开放 Jeff 前置任务与晴岚航线。");
                 }
                 return;
             }
@@ -453,22 +453,8 @@ namespace BossRush
             trigger.radius = 0.7f;
             artifact = objectiveRoot.AddComponent<SkyIslandPreludeArtifactInteractable>();
             artifact.Bind(this);
-            // 摔在地上、微微歪着的一具黄铜航向仪（2026-09-23 审美审查 UE-12）：暗铜底座 + 亮黄铜外圈 + 旧羊皮纸表盘 +
-            // 红白两截指针 + 顶上的铜帽。旧版是一块青灰圆饼上交叉两根黄方条，在零号区的写实场景里一眼是临时占位。
-            // 仍是程序化的小件（没有新模型之前），但有金属度与光泽，读得出「铜的仪器」。碰撞体一律摘掉，触发器不动。
-            Transform body = new GameObject("Instrument").transform;
-            body.SetParent(objectiveRoot.transform, false);
-            body.localRotation = Quaternion.Euler(8f, 23f, -5f);
-            CreateInstrumentPiece(body, PrimitiveType.Cylinder, new Vector3(0f, 0.2f, 0f), new Vector3(0.62f, 0.03f, 0.62f), InstrumentBronze, 0.6f, 0.35f);
-            CreateInstrumentPiece(body, PrimitiveType.Cylinder, new Vector3(0f, 0.26f, 0f), new Vector3(0.56f, 0.035f, 0.56f), InstrumentBrass, 0.85f, 0.55f);
-            CreateInstrumentPiece(body, PrimitiveType.Cylinder, new Vector3(0f, 0.268f, 0f), new Vector3(0.46f, 0.036f, 0.46f), InstrumentDial, 0f, 0.2f);
-            Transform needle = new GameObject("Needle").transform;
-            needle.SetParent(body, false);
-            needle.localPosition = new Vector3(0f, 0.305f, 0f);
-            needle.localRotation = Quaternion.Euler(0f, 38f, 0f);
-            CreateInstrumentPiece(needle, PrimitiveType.Cube, new Vector3(0f, 0f, 0.1f), new Vector3(0.045f, 0.016f, 0.2f), InstrumentNorth, 0.2f, 0.4f);
-            CreateInstrumentPiece(needle, PrimitiveType.Cube, new Vector3(0f, 0f, -0.1f), new Vector3(0.045f, 0.016f, 0.2f), InstrumentSouth, 0.2f, 0.4f);
-            CreateInstrumentPiece(body, PrimitiveType.Sphere, new Vector3(0f, 0.315f, 0f), new Vector3(0.06f, 0.035f, 0.06f), InstrumentBrass, 0.85f, 0.6f);
+            // 摔在地上、微微歪着的一具黄铜航向仪：样子全在 SkyIslandPreludeInstrument，不带碰撞体，触发器不动。
+            SkyIslandPreludeInstrument.Build(objectiveRoot.transform, GameplayDataSettings.Layers.groundLayerMask.value);
             Light signal = objectiveRoot.AddComponent<Light>();
             signal.type = LightType.Point;
             signal.range = 5f;
@@ -476,36 +462,6 @@ namespace BossRush
             // 暖白的光（UE-12）：旧色是 token 之外的一套青色；铜在暖光下才亮得出来。
             signal.color = new Color(1.0f, 0.86f, 0.62f);
             objectiveRoot.SetActive(true);
-        }
-
-        private static readonly Color InstrumentBronze = new Color(0.36f, 0.26f, 0.16f);
-        private static readonly Color InstrumentBrass = new Color(0.78f, 0.60f, 0.32f);
-        private static readonly Color InstrumentDial = new Color(0.80f, 0.74f, 0.58f);
-        private static readonly Color InstrumentNorth = new Color(0.62f, 0.18f, 0.14f);
-        private static readonly Color InstrumentSouth = new Color(0.86f, 0.84f, 0.78f);
-
-        private static void CreateInstrumentPiece(Transform parent, PrimitiveType type, Vector3 localPosition, Vector3 localScale,
-            Color color, float metallic, float smoothness)
-        {
-            GameObject piece = GameObject.CreatePrimitive(type);
-            piece.name = "InstrumentPiece";
-            piece.transform.SetParent(parent, false);
-            piece.transform.localPosition = localPosition;
-            piece.transform.localScale = localScale;
-            Collider collider = piece.GetComponent<Collider>();
-            if (collider != null) { collider.enabled = false; UnityEngine.Object.Destroy(collider); }
-            Renderer renderer = piece.GetComponent<Renderer>();
-            if (renderer != null)
-            {
-                var properties = new MaterialPropertyBlock();
-                renderer.GetPropertyBlock(properties);
-                properties.SetColor("_Color", color);
-                properties.SetColor("_BaseColor", color);
-                // 默认材质是 URP Lit：金属度与光泽走属性块，共享材质不动。
-                properties.SetFloat("_Metallic", metallic);
-                properties.SetFloat("_Smoothness", smoothness);
-                renderer.SetPropertyBlock(properties);
-            }
         }
 
         private void CreateMapMarker(Vector3 position)

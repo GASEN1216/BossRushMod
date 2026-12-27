@@ -34,7 +34,7 @@ Armor 7 / Durability 200 / Physical damage taken -20% / Storm +1 / Cold +1 / Fir
 - Burning (the DoT debuff) is untouched: on fire is still on fire
 
 ### Active: Dragon Dash
-- **Dash** — Double-tap a direction, 3m, 1.5s cooldown. No invincibility frames: you can be hit mid-dash
+- **Dash** — Double-tap a direction, about 2.4m, 1.5s cooldown. No invincibility frames: you can be hit mid-dash
 
 ::: tip
 Dash can be toggled off in mod settings.

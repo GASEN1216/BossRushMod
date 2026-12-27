@@ -45,6 +45,9 @@ WikiContent/zh|en/*.md ─┬─→ 游戏内 Wiki 书（WikiContentManager 自�
 `[tip]` / `[warn]` 必须写成单行（`tests/WikiCalloutSingleLineGuard.py` 守卫），
 原因见那个 guard 的 docstring。
 
+编号列表它也不认，源文写成「- 1. …」。整段都这么写时，站点渲染期换成真正的编号列表（§4.13），
+不用为在线站改写法。
+
 ## 3. 站点结构的唯一事实源
 
 `docs/.vitepress/data/structure.mts` 一处定义全部类目与条目，下面六处**全部**由它生成：
@@ -54,17 +57,22 @@ WikiContent/zh|en/*.md ─┬─→ 游戏内 Wiki 书（WikiContentManager 自�
   门户框、顶上是标签页，都不是 VitePress 默认主题的构件，组件直接读本文件。
   横条模式下哪几个类目留在外面由本文件导出的 `NAV_PRIMARY` / `NAV_MORE` 决定。）
 - `WikiHome.vue` 的首页门户盒
-- `WikiCardGrid.vue` 的类目主页条目清单
+- `WikiCardGrid.vue` 的类目主页条目宫格（`config.mts` 的 `hubGridSlotPlugin` 插在导语之后）
 - `WikiNavbox.vue` 的页尾同类导航
-- `WikiContentSub.vue` 的位置提示（`#siteSub` / `#contentSub`）与 `WikiCatlinks.vue` 的分类栏
-- `WikiCompare.vue` 的类目主页对比表（按类目的 `entries` 逐条去 `infobox.mts` 取数据）
+- `WikiContentSub.vue` 的位置提示（首页 › 类目）与 `WikiCatlinks.vue` 的分类栏
+- `WikiCompare.vue` 的类目主页对比表（只有写了 `compare: true` 的类目，见 §4.7）
+
+分组也写在这里：类目的 `groups` 定组名与顺序，条目用 `group` 归组，不写时拿速查框眉标的第一段去对组名。
+宫格、页尾导航、对比表和首页共用 `theme/composables/useNavbox.ts` 的 `groupEntries`，改一处四处一起变。
+归不进组的条目不报错，只会掉到末尾的「其它」，由 `WikiSiteStructureGuard` 守着。
+`cover` 写实机截图在图片清单 `covers` 组里的 key：有它的条目在宫格里出大图卡片，速查框也用它当主图。
 
 **加一个页面要做三件事**，缺一不可：
 
 1. `WikiContent/zh|en/` 加正文，`WikiContent/catalog.tsv` 加一行；
 2. `scripts/entry-map.mjs` 的 `ENTRY_TO_PATH` 加 entryId → 路径映射
    （sync、`config.mts`、`seo.mts` 共用这一份；它不能留在 sync 里，因为 sync 一被 import 就跑 `main()`）；
-3. `structure.mts` 对应类目的 `entries` 加一条。
+3. `structure.mts` 对应类目的 `entries` 加一条（类目有 `groups` 的要归得进组）。
 
 漏第 3 步时页面能生成、能搜到，但所有导航里都没有它——
 `tests/WikiSiteStructureGuard.py` 会因为「页面生成了却没进 structure.mts」而红。
@@ -73,10 +81,18 @@ WikiContent/zh|en/*.md ─┬─→ 游戏内 Wiki 书（WikiContentManager 自�
 `hubs/<dir>.zh.md` + `hubs/<dir>.en.md` 两份都写；`sync-content.mjs` 的 `HUBS` 加 `<dir>`；
 `structure.mts` 里该类目的 `path` 改成 `/<dir>/`，`entries[0]` 加一条同路径的「总览」条目。
 
-更新日志是唯一的例外：四十多条且按版本号排序，仍由 `config.mts` 直接读 `catalog.tsv`。
+更新日志是唯一的例外：几十条且按版本号排序，直接读 `catalog.tsv`。
 它在 `useWiki.ts` 里被拼成一个**虚拟类目**（`CHANGELOG_AS_CATEGORY`，条目来自
-`changelog.data.mts`），所以面包屑认得它。页尾的同类导航对它不适用——四十多个版本平铺成一行没法读
-（`changelog.data.mts` 注释里提到的版本时间线 `WikiChangelogTimeline` 目前没有同名组件，2026-09-14 核对）。
+`changelog.data.mts`），所以位置提示认得它。版本信息出现在三处：
+
+- 总览页：`WikiTimeline.vue` 每个大版本一段、段内一行一个版本（日期 + 要点），由 `timelineSlotPlugin`
+  顶替原文那份大版本清单，游戏内日志照旧显示原文；
+- 版本页：标题下写发布日期，末尾 `WikiVersionNav.vue` 给上一版 / 下一版，页尾导航盒按大版本分行；
+- 首页「最近更新」。
+
+日期和要点都由 `scripts/changelog-notes.mjs` 从日志正文里取，**不另写摘要**。发新版只写日志
+（「发布日期」一节写 YYYY-MM-DD），开新的大版本再给 `changelog__highlights.md` 加一句；
+`tests/WikiChangelogTimelineGuard.py` 守着，漏了的话站点照常构建，只是那一版空着。
 
 ## 4. 速查框（infobox）
 
@@ -108,10 +124,10 @@ WikiContent/zh|en/*.md ─┬─→ 游戏内 Wiki 书（WikiContentManager 自�
 - 数值以 `WikiContent/zh` 正文为准，**改数值时两边一起改**。guard 只校验路径与图标，
   不校验数值——它没法判断哪边才是对的。
 - `links` 里写路径不写标题，标题从 `structure.mts` 取，避免改名时两处漂移。
-- 版式：≥641px 右浮动 300px 竖框，更窄时通栏居中。
-  门槛从前是 1400，因为默认主题的侧栏 272 + 右侧目录 224 吃掉近 500px；
-  换皮之后侧栏 188、目录改成正文里的方框，正文宽度回来了，门槛也就跟着
-  目标站回到「窄屏才通栏」。
+- 版式：≥1000px 时速查框和目录一起收进右栏（`columnsSlotPlugin` 把它们包进 `.mw-rail`、正文包进
+  `.mw-main`，目录跟着滚动），正文里的浮动和清除浮动碰不到右栏；641–999px 右浮 300px，更窄时通栏。
+  两样都没有的页不开栏。
+- 主图取导语里那张本条目的配图（图标或立绘），没有就用 `cover`，再没有才用站点图标。
 
 ## 4.5 正文里的实体名 → 图标 + 链接
 
@@ -184,21 +200,20 @@ grep -rho '<a class="i brs-eref"[^>]*><img[^>]*><strong>[^<]*' wiki-site/docs/.v
 
 ## 4.7 类目主页的速查对比表（WikiCompare）
 
-`Layout.vue` 在类目主页（`structure.mts` 里 `path` 与类目 `path` 相同的页）的正文之后、
-条目宫格之前挂 `WikiCompare.vue`：把该类目下所有**有速查框**的条目横向拼成表，数据只读
-`infobox.mts`，**没有任何单独维护的清单**。规则：
+`structure.mts` 里写了 `compare: true` 的类目，`Layout.vue` 在它主页的正文之后挂 `WikiCompare.vue`：
+把该类目下所有**有速查框**的条目横向拼成表，数据只读 `infobox.mts`，**没有任何单独维护的清单**。
+目前只有装备开着；Boss 主页已经有更细的抗性表，不重复出。规则：
 
-- 按速查框眉标的第一段分组（「近战武器 · 火焰」→「近战武器」），装备会拆成近战 / 套装 / 图腾 / 枪械；
-- 列 = 组内**至少两个条目**都有的标签，按首次出现顺序；只在一个条目上出现的属性留在条目页；
-- 组里只有一个条目时不出表；「获取 / 来源」「基础伤害 / 伤害」在组件里按别名合并，不动数据；
+- 每组一张表，分组与宫格同一份（§3 的 `groups`）；组里只有一个条目时不出表；
+- 列 = 组内**六成以上条目**都有的标签，按首次出现顺序；少数条目才有的属性留在条目页，
+  否则一张表大半是「—」；
+- 「获取 / 来源」「基础伤害 / 伤害」在组件里按别名合并，不动数据；
   「物品 ID」行只进速查框、不进对比表（组件里的 `HIDDEN`），内部 TypeID 拿来比没有意义；
 - 带 `tier` 的格子和速查框一样渲染成稀有度色片；`.wiki-rarity` 定义在 `theme/css/widgets.css` §0，
   五处共用，**不要挪回任一组件的 `<style>`**（一加 scoped 其余几处就静默变灰）；
-  分组规则（眉标首段）与页尾导航盒共用 `theme/composables/useNavbox.ts` 的
-  `eyebrowGroupKey`，改一处两边一起变；
 - 点表头排序：值开头的数字、`★` 个数、否则字符串；缺值行沉底。
 
-想让某个属性可比，只要让至少两个条目在速查框里用**同一个标签**写它。
+想让某个属性可比，就让组里大半条目在速查框里用**同一个标签**写它。
 
 ## 4.8 本地搜索的中文分词
 
@@ -216,7 +231,8 @@ grep -rho '<a class="i brs-eref"[^>]*><img[^>]*><strong>[^<]*' wiki-site/docs/.v
 
 换皮之前它靠 `config.mts` 里一条 Vite alias 顶替默认主题那份；现在默认主题整个不用了，
 改由标签行里的搜索框 `WikiHeadSearch.vue` 直接 `import('./WikiSearchBox.vue')`。
-两者的分工照抄目标站：**联想下拉**（`WikiHeadSearch`，打字即出、认页面级结果）负责日常，
+两者的分工：**联想下拉**（`WikiHeadSearch`）打字即出，每页只占一条——名字里就有这几个字的条目排最前
+（不用等索引下载完），后面接正文命中的页，副标题写是哪一节；
 **弹层**只在回车且没选中候选时打开，当「完整结果页」用，带摘录与高亮。
 `Ctrl+K` 开弹层、`/` 聚焦输入框这两个快捷键搬进了 `WikiHeadSearch`。
 
@@ -297,6 +313,7 @@ a.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 - 切图前**先 `decode()` 再换**。正文图片是懒加载的，没进过视口的那些 `naturalWidth`
   是 0；直接读会按缩略图尺寸把灯箱打开（实测第二张会变成 143px）。
   弹层里那张图的 `@load` 再回写一次作为兜底。
+- 图注里名字前面的小图标（`.brs-eref__icon`）不算可放大的图：它在链接里，点了该去那一页；
 - 可点的图由 `css/widgets.css` §6 给 `cursor: zoom-in`，选择器和组件里的 `SELECTOR`
   **必须一一对应**，guard 会核对。
 - **不覆盖**正文里的实体链接小图标与导航图标：那些是 20px 上下的功能贴图，
@@ -329,6 +346,22 @@ python tests/WikiEnemyStatsGuard.py                      # 没有快照也能跑
 `SNAPSHOT` / `SNAPSHOT_DATE` 再重跑。官方「游戏难度」对血量的影响反编译源里看不到（工厂方法的状态机没解出来），
 表上只写代码里查得到的倍率。
 
+## 4.13 配图、表格与列表的渲染期处理（figures.mts）
+
+都只改 HTML，生成的 `.md` 一个字节不变：
+
+- 构建时读 WebP 文件头，把真实宽高写到 `<img>` 上，懒加载时版面不跳；
+- 单张小图（`.brs-icon`）和小节里的单张场景图挪到本节标题正下方，宽屏上靠右、文字绕着排；
+  导语里的大图留在原处，机制图放到能看清字的宽度；
+- 横图画廊按图的比例定格子（`--tile`），图标画廊按张数挑列数（`--cols`），每行尽量排满；
+- 表格的列按内容长短标 `is-short` / `is-medium` / `is-wordy`（`theme/composables/tableColumns.ts`，
+  对比表用同一份规则），窄屏上整张表横着滚，不会压成三四个字一行；
+- 「- 1. …」换成编号列表，`**「朝阳」**出来` 这类挨着中文标点的加粗照常生效。
+
+图放在哪一节写在 `WikiContent/illustrations.json`，游戏内那本书也读它。`at` 是小节序号（从 0 数），
+`section` 是那一节的中文标题，两个都要写而且对得上：正文加一节、挪一节，后面的序号就整体错位，
+图会静默跑到别的小节去（2026-12-25 三页查出 7 处），`WikiImageAssetGuard` 因此拿标题核对序号。
+
 ## 5. 图标
 
 `structure.mts` 与 `infobox.mts` 的 `icon` 字段写的是
@@ -344,8 +377,8 @@ python tests/WikiEnemyStatsGuard.py                      # 没有快照也能跑
 「有些图太糊」这条反馈就是这么来的：`.brs-icon` 在正文里按 205px 显示，
 而图标产物一度只有 128px，一直在被拉伸。`tools/build_wiki_images.py` 顶部三个常量
 （`PORTRAIT_MAX` / `POSTER_MAX` / `ICON_MAX`）就是这条纪律的落点，
-`WikiSiteThemeWiringGuard` 把它们和 `css/content.css` 里 `.brs-icon` / `.brs-figure`
-的 `max-width` 绑在一起核对（那两条规则必须顶格单独成块，guard 的正则认这个写法）。
+`WikiSiteThemeWiringGuard` 把它们和 `css/content.css` 里 `.brs-icon` / `.brs-figure` /
+`.brs-figure--diagram` 的 `max-width` 绑在一起核对（这几条规则必须顶格单独成块，guard 的正则认这个写法）。
 改展示宽度或改产物尺寸时，两边一起想。
 
 顺带：正文 markdown 图片由 `config.mts` 统一补 `loading="lazy" decoding="async"`。
@@ -357,6 +390,7 @@ python tests/WikiEnemyStatsGuard.py                      # 没有快照也能跑
 | --- | --- | --- |
 | 图鉴立绘、战役海报、建筑物品图标 | `tools/build_wiki_images.py` | `Assets/`（local-only） |
 | 正文实体链接的物品图标（`items` 组） | `tools/build_wiki_images.py --only items` | `Assets/Items/`，清单在 `scripts/wiki-entities.json` |
+| 地图卡片的实机截图（`covers` 组） | `tools/build_wiki_images.py --only covers` | `Assets/preview/`，游戏里「快速出发」用的预览图（local-only） |
 | 站点导航小图标（`ui` 组） | `tools/gen_wiki_icons.py` | `Assets/wiki_icons/`（local-only） |
 
 `items` 组用的就是游戏里的物品图标，和原版画风一致，不另画。行内小图标出 64px（`ITEM_ICON_MAX`），
@@ -388,20 +422,23 @@ npm --prefix wiki-site run preview           # 看构建产物（版式改动要
 版式改动的目视清单（预览时逐档过）：网络顶栏 35px 固定、Logo 带 140px（背景图，
 字标是无障碍隐藏的文本）、第一枚门户框顶上的草皮条、门户框与标签行的木纹/冰霜贴图、
 页面底图的天空、当前类目默认展开、选中标签与内容面板连成一体、`h1` / `h2` 的双线不穿过
-右浮的速查框、目录框在导语之后第一个 `h2` 之前、页尾 navbox → 分类栏 → 页脚三段齐全。
+右浮的速查框、宽屏右栏的目录跟着滚动并标出读到哪一节、窄屏的目录收成一条、宽表格在框里横着滚而不撑破版心、
+页尾 navbox → 分类栏 → 页脚三段齐全。
 浅色皮肤在 URL 后加 `?skin-theme=Snow` 就能直接看，不用点菜单。
+截整页图前先滚到底、等图都出来再拍：图片全是懒加载，直接拍会得到空框和偏小的页高，前后对比就不公平。
 
 ## 7. 相关 guard
 
 | Guard | 管什么 |
 | --- | --- |
-| `WikiSiteStructureGuard.py` | 结构 / 页面 / 图标 key 三方一致 |
-| `WikiSiteThemeWiringGuard.py` | 速查框 / 位置提示 / 目录框三套渲染期注入的接线、灯箱与悬停预览挂载、zoom-in 光标、`markdown.headers`、正文图片懒加载、配图产物不小于展示尺寸、搜索弹层 fork 的直接 import 与上游版本、`cjkTokenize` 自包含、没有继承默认主题也没有引网络字体 |
+| `WikiSiteStructureGuard.py` | 结构 / 页面 / 图标 key 三方一致，条目都归得进组，`cover` 在图片清单里 |
+| `WikiChangelogTimelineGuard.py` | 每个版本中英都有日期与改动，每个大版本在更新日志总览里有一句话 |
+| `WikiSiteThemeWiringGuard.py` | 速查框 / 位置提示 / 目录框三套渲染期注入的接线、灯箱与悬停预览挂载、zoom-in 光标、`markdown.headers`、正文图片懒加载、配图产物不小于展示尺寸、插进正文的组件都全局注册且插件先后正确、搜索弹层 fork 的直接 import 与上游版本、`cjkTokenize` 自包含、没有继承默认主题也没有引网络字体 |
 | `WikiThemeTokensGuard.py` | 皮肤令牌的契约：引用的令牌都有定义、浅色皮肤覆盖齐全、`--brs-*` 已退场、`--vp-*` 只在桥接文件里赋值、稀有度规则没被搬进组件、`useWiki.ts` 不 import 组件 |
 | `WikiThemeSwitchGuard.py` | 换肤的三方对齐（内联脚本 / `themes.mts` / `tokens.css`）与页脚的版式归属声明 |
 | `WikiThemeAssetGuard.py` | 版式贴图的在场 / 归属 / 字节数 / 每套皮肤的下载预算，外加「没有网络字体」，以及三个生图脚本的角色风格串逐字一致 |
 | `WikiA11yLandmarkGuard.py` | 每个 `<nav>` / `role="navigation"` 都有名字、`role="banner"` 唯一、aria 用到的词表键中英两份都在（见 §8.5） |
-| `WikiImageAssetGuard.py` | 图片清单、产物、引用三者对得上 |
+| `WikiImageAssetGuard.py` | 图片清单、产物、引用三者对得上；配图的小节序号与小节标题一致 |
 | `WikiEntityRegistryGuard.py` | `wiki-entities.json` 每条的页面、图标、中英落点都在，名字不重复 |
 | `WikiEnemyStatsGuard.py` | `enemy-stats.json` 的每个数仍等于代码常量、Boss 页生成行与产物一致、抗性表的目标小节中英都在、接线齐全 |
 | `WikiCalloutSingleLineGuard.py` | `WikiContent` 的 callout 必须单行 |
@@ -432,10 +469,10 @@ DOM 的 id 与 class 一律沿用 MediaWiki 的原名（`#mw-panel` / `#mw-head`
 | `css/icons.css` | Tabler 口径的图标，`--icon-*` + `.tw-icon--*`，用 CSS mask 上色，所以自动跟着皮肤走 |
 | `css/vp-bridge.css` | **唯一**允许给 `--vp-*` 赋值的地方，只服务搜索弹层那个 fork |
 | `css/layout.css` | 网格骨架与外壳：网络顶栏 / Logo 带 / 门户栏 / 标签行 / 内容面板 / 分类栏 / 页脚 |
-| `css/content.css` | `.mw-parser-output` 里的一切：标题、目录框、提示框、表格、配图块、代码 |
-| `css/widgets.css` | 稀有度、信息框、导航盒、条目卡、对比表表头、悬停预览、灯箱、搜索联想 |
+| `css/content.css` | `.mw-parser-output` 里的一切：两栏、标题、目录框、提示框、表格、配图块、代码 |
+| `css/widgets.css` | 稀有度、信息框、导航盒、条目卡、对比表表头、抗性表、更新日志时间线、悬停预览、灯箱、搜索联想 |
 | `css/mainpage.css` | 首页 `#mainpage-wrapper` |
-| `css/responsive.css` | 全部媒体查询集中在这里：≥2472 / ≤1800 / ≤1366 / ≤900 / ≤720 / ≤640 / ≤600 |
+| `css/responsive.css` | 全部媒体查询集中在这里：≤1366 / ≤1100 / ≥1000 / ≤900 / ≤720 / ≤640 / ≤600 |
 | `css/print.css` | 打印 |
 
 **颜色一律走令牌，不写字面值。** 加一套皮肤三步，构件一个字不用改：
@@ -537,7 +574,8 @@ Vite 会打哈希并自动补 `base` 前缀，根部署和子路径部署都不�
   于是和 Logo 带凑成两个 banner；把 banner 摘给顶栏又会让 Logo 带变成
   「不属于任何地标的内容」。两头都错过，现在的分工是对的。
 - **对比度按 4.5 算，且要按「等效底色」算。** 提示框的底是半透明色调罩在内容底上，
-  20% 时黄色只有 4.19；降到 14% 才够。稀有度色同理，改这些值前先算一遍。
+  20% 时黄色只有 4.19；降到 14% 才够。稀有度色同理，改这些值前先算一遍；
+  粉和紫在提示框里仍然不够，那里换用更亮的 `--theme-rarity-5-tinted` / `-6-tinted`。
 - **可点目标至少 24×24（WCAG 2.2）**，相邻的两个还要留得开——搜索框和它右边
   那枚放大镜就是这么一对，行高抬到 26（总高 28）才过。
 
@@ -558,9 +596,8 @@ axe 直接在页面里跑：把 `axe.min.js` 用 `<script src>` 注进去（跨�
 
 换皮之后这几样按目标站的做法**取消**了，不是漏做：
 
-- VitePress 的顶栏 / 侧边栏 / 右侧悬浮目录（改成门户框栏 + 标签行 + 正文里的 `.toc` 方框）；
-- 正文底部的「上一篇 / 下一篇」（同类导航由页尾的 navbox 承担）；
-- 面包屑（改成 `#siteSub` + `#contentSub` 两行小字，占的高度只有一半）；
+- VitePress 自带的顶栏 / 侧边栏 / 目录（改成门户框栏 + 标签行 + 右栏里自绘的 `.toc`）；
+- 正文底部的「上一篇 / 下一篇」（同类导航由页尾的 navbox 承担；只有版本页留着上一版 / 下一版）；
 - 首页那个大搜索框（搜索入口统一在标签行右侧）；
 - Google Fonts 三族（正文 Helvetica、标题 Verdana，中文交给系统字体，与目标站中文版
   的实际渲染同一口径）。这一项加上不再打包默认主题，产物少了 14 个 woff2、

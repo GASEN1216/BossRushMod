@@ -11,6 +11,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -27,6 +28,8 @@ namespace BossRush
         internal const string ChunkDir = "Assets/Bestiary/Hollow", LayoutFile = "BeastHollow.json";
         internal static readonly Vector3 Origin = new Vector3(2048f, 0f, 2048f);
         private const float Yaw = -48f;
+        private const string WallFile = "Solid_boxes", SheetFile = "Solid_wall";
+        private const int WallsPerFrame = 240;
 
         internal readonly GameObject Root;
         internal readonly Dictionary<string, HollowStand> Stands = new Dictionary<string, HollowStand>(StringComparer.Ordinal);
@@ -44,6 +47,7 @@ namespace BossRush
         private readonly MaterialPropertyBlock groveLight = new MaterialPropertyBlock();
         private bool groveLit;
         private float nextGrove;
+        private Feed feed;
         private readonly int groundLayer;
         internal readonly int WallLayer;
         private readonly Shader shader;
@@ -75,41 +79,17 @@ namespace BossRush
                 Stands[row.Items[0].AsString(null)] = new HollowStand { At = Point(v, 1), Facing = new Vector3(Mathf.Sin(yaw), 0f, -Mathf.Cos(yaw)) };
                 if (v[5] > 0.1f) Pad(Point(v, 1));
             }
-            foreach (BossRushJsonValue chunk in Layout.GetArray("chunks"))
+            // 挡墙有一万多个盒子，趁一帧一块读布景的工夫跟着搭，不另外占时间。
+            IEnumerator walls = Walls(Layout.GetInt("walls", 0)), pieces = Pieces();
+            bool building = true;
+            while (pieces.MoveNext())
             {
-                Material material = null;
-                foreach (BossRushJsonValue file in chunk.GetArray("files"))
-                {
-                    string name = file.AsString(null);
-                    Mesh mesh;
-                    Texture2D texture;
-                    Read(name, false, out mesh, out texture);
-                    // 一张贴图管几份网格：第一份带贴图，后面的跟着用。
-                    if (material == null) material = Lit(name, texture, chunk.GetString("glow", null));
-                    Piece(name, Root.transform, mesh, material);
-                    yield return null;
-                }
+                building = building && walls.MoveNext();
+                yield return null;
             }
-            var caps = Layout.GetArray("grove");
-            if (caps.Count > 0)
-            {
-                Mesh whole;
-                Texture2D unused;
-                Read("Grove", true, out whole, out unused);
-                var source = new SliceSource(whole);
-                Material wing = Material("Wing");
-                foreach (BossRushJsonValue row in caps)
-                {
-                    float[] v = Numbers(row);
-                    GameObject go = Piece("Grove", Root.transform, Cut(source, (int)v[3], (int)v[4]), wing);
-                    go.transform.localPosition = Point(v);
-                    grove.Add(go.GetComponent<MeshRenderer>());
-                    if (grove.Count % 8 == 0) yield return null;
-                }
-            }
+            while (building && walls.MoveNext()) yield return null;
+            Solid(SheetFile, WallLayer);
             Solid("Solid_ground", groundLayer);
-            yield return null;
-            Solid("Solid_wall", WallLayer);
             yield return null;
             if (MoonwatchRaidScene.Enabled)
             {
@@ -121,6 +101,55 @@ namespace BossRush
             Lighting.Apply(Root, arrival);
             Lamps();
             Physics.SyncTransforms();
+        }
+
+        private IEnumerator Pieces()
+        {
+            List<BossRushJsonValue> chunks = Layout.GetArray("chunks");
+            using (feed = new Feed(FileAt(ChunkDir), chunks))
+            {
+                foreach (BossRushJsonValue chunk in chunks)
+                {
+                    Material material = null;
+                    foreach (BossRushJsonValue file in chunk.GetArray("files"))
+                    {
+                        string name = file.AsString(null);
+                        Mesh mesh;
+                        Texture2D texture;
+                        while (!feed.Ready) yield return null;
+                        Upload(name, feed.Take(name), out mesh, out texture, false, true);
+                        // 一张贴图管几份网格：第一份带贴图，后面的跟着用。
+                        if (material == null)
+                        {
+                            material = Lit(name, texture, null);
+                            for (int k = 0; k < Feed.Extras.Length; k++)
+                            {
+                                string extra = Feed.Extra(chunk, name, k);
+                                if (extra == null) continue;
+                                while (!feed.Ready) yield return null;
+                                Dress(material, k, extra, feed.Take(extra));
+                            }
+                        }
+                        Piece(name, Root.transform, mesh, material);
+                        yield return null;
+                    }
+                }
+            }
+            var caps = Layout.GetArray("grove");
+            if (caps.Count > 0)
+            {
+                Texture2D unused;
+                var source = ReadSlices("Grove", out unused, true);
+                Material wing = Material("Wing");
+                foreach (BossRushJsonValue row in caps)
+                {
+                    float[] v = Numbers(row);
+                    GameObject go = Piece("Grove", Root.transform, Cut(source, (int)v[3], (int)v[4]), wing);
+                    go.transform.localPosition = Point(v);
+                    grove.Add(go.GetComponent<MeshRenderer>());
+                    if (grove.Count % 8 == 0) yield return null;
+                }
+            }
         }
 
         internal Vector3 World(Vector3 local) { return Root.transform.TransformPoint(local); }
@@ -148,6 +177,8 @@ namespace BossRush
 
         public void Dispose()
         {
+            // 布景读到一半就收场时，读文件的后台线程靠这一句退出。
+            if (feed != null) feed.Dispose();
             Lighting.Dispose();
             if (Root != null)
             {
@@ -167,18 +198,99 @@ namespace BossRush
             return v;
         }
 
+        /// <summary>厅里要的文件只从这一个口子找，别处不拼 Mod 根目录：拆分版把厅的资源放在别的包里，只改这一行（BeastHollowGuard 守着）。</summary>
+        internal static string FileAt(params string[] parts) { return BossRushPacks.AssetPath(parts); }
+
         internal static Vector3 Point(float[] v, int at = 0) { return new Vector3(v[at], v[at + 1], v[at + 2]); }
 
-        internal void Read(string name, bool readable, out Mesh mesh, out Texture2D texture, string folder = ChunkDir)
+        internal void Read(string name, bool readable, out Mesh mesh, out Texture2D texture, string folder = ChunkDir, bool tangents = false)
         {
-            string path = Path.Combine(ModBehaviour.GetModPath(), folder, name + ".brcm");
-            bool ok = CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), "BeastHollow_" + name, out mesh, out texture, readable);
-            if (mesh != null) owned.Add(mesh);
-            if (texture != null) owned.Add(texture);
-            if (!ok) throw new InvalidDataException("地景块格式不对：" + name);
+            string path = FileAt(folder, name + ".brcm");
+            Upload(name, CollectibleShowcaseModels.Decode(File.ReadAllBytes(path)), out mesh, out texture, readable, tangents);
         }
 
-        internal Material Lit(string name, Texture texture, string glow)
+        /// <summary>地景块在后台按顺序解码，主线程一帧收一份。最多提前四份，内存有上限；中途退出就停。</summary>
+        private sealed class Feed : IDisposable
+        {
+            /// <summary>一块地景除底色外的三张：自发光、法线、金属度与光滑度。</summary>
+            internal static readonly string[] Extras = { "_glow", "_nrm", "_msk" };
+            private readonly string folder;
+            private readonly List<string> names = new List<string>();
+            private readonly CollectibleShowcaseModels.DecodedModel[] made;
+            private readonly SemaphoreSlim room = new SemaphoreSlim(4);
+            private volatile int done;
+            private volatile bool stop;
+            private volatile Exception error;
+            private int taken;
+
+            internal static string Extra(BossRushJsonValue chunk, string first, int k)
+            {
+                bool has = k == 0 ? chunk.GetString("glow", null) != null : chunk.GetBool("detail", false);
+                return has ? first + Extras[k] : null;
+            }
+
+            internal Feed(string folder, List<BossRushJsonValue> chunks)
+            {
+                this.folder = folder;
+                foreach (BossRushJsonValue chunk in chunks)
+                {
+                    bool first = true;
+                    foreach (BossRushJsonValue file in chunk.GetArray("files"))
+                    {
+                        string name = file.AsString(null);
+                        names.Add(name);
+                        for (int k = 0; first && k < Extras.Length; k++) if (Extra(chunk, name, k) != null) names.Add(name + Extras[k]);
+                        first = false;
+                    }
+                }
+                made = new CollectibleShowcaseModels.DecodedModel[names.Count];
+                if (!ThreadPool.QueueUserWorkItem(Run)) throw new InvalidOperationException("无法安排地景读取");
+            }
+
+            internal bool Ready { get { return done > taken || error != null; } }
+
+            internal CollectibleShowcaseModels.DecodedModel Take(string name)
+            {
+                if (done <= taken) throw new InvalidDataException("地景块读不出来：" + name, error);
+                if (names[taken] != name) throw new InvalidOperationException("地景块次序乱了：" + name + " / " + names[taken]);
+                CollectibleShowcaseModels.DecodedModel model = made[taken];
+                made[taken++] = null;
+                room.Release();
+                return model;
+            }
+
+            private void Run(object state)
+            {
+                try
+                {
+                    for (int i = 0; i < names.Count; i++)
+                    {
+                        room.Wait();
+                        if (stop) return;
+                        made[i] = CollectibleShowcaseModels.Decode(File.ReadAllBytes(Path.Combine(folder, names[i] + ".brcm")));
+                        if (made[i] == null) throw new InvalidDataException(names[i]);
+                        done = i + 1;
+                    }
+                }
+                catch (Exception e) { error = e; }
+            }
+
+            public void Dispose()
+            {
+                stop = true;
+                room.Release();
+            }
+        }
+
+        internal void Upload(string name, CollectibleShowcaseModels.DecodedModel model, out Mesh mesh, out Texture2D texture, bool readable = false, bool tangents = false)
+        {
+            if (model == null) throw new InvalidDataException("地景块格式不对：" + name);
+            CollectibleShowcaseModels.Upload(model, "BeastHollow_" + name, out mesh, out texture, readable, tangents);
+            if (mesh != null) owned.Add(mesh);
+            if (texture != null) owned.Add(texture);
+        }
+
+        internal Material Lit(string name, Texture texture, string glow, CollectibleShowcaseModels.DecodedModel glowModel = null)
         {
             var material = new Material(shader) { name = "BossRush_BeastHollow_" + name };
             owned.Add(material);
@@ -190,11 +302,44 @@ namespace BossRush
             {
                 Mesh carrier;
                 Texture2D light;
-                Read(glow, false, out carrier, out light);
+                if (glowModel != null) Upload(glow, glowModel, out carrier, out light);
+                else Read(glow, false, out carrier, out light);
                 material.SetTexture("_EmissionMap", light);
                 material.SetColor("_EmissionColor", Color.white * 0.8f);
             }
             return material;
+        }
+
+        /// <summary>给一块地景补上自发光、法线、金属度与光滑度里的一张（次序同 Feed.Extras）。</summary>
+        internal void Dress(Material material, int kind, string name, CollectibleShowcaseModels.DecodedModel model)
+        {
+            Mesh carrier;
+            Texture2D texture;
+            Upload(name, model, out carrier, out texture);
+            if (kind == 0)
+            {
+                material.SetTexture("_EmissionMap", texture);
+                material.SetColor("_EmissionColor", Color.white * 0.8f);
+            }
+            else if (kind == 1)
+            {
+                material.SetTexture("_NormalMap", texture);
+                material.SetFloat("_NormalScale", 1f);
+            }
+            else
+            {
+                // 贴图里 R 是金属度、A 是光滑度，下面两个数是乘数。
+                material.SetTexture("_MetallicSmoothness", texture);
+                material.SetFloat("_Smoothness", 1f);
+                material.SetFloat("_Metallic", 1f);
+            }
+        }
+
+        /// <summary>同步版：不走后台队列的那几件（会动的件）补法线和光滑度。</summary>
+        internal void Dress(Material material, string name)
+        {
+            for (int k = 1; k < Feed.Extras.Length; k++)
+                Dress(material, k, name + Feed.Extras[k], CollectibleShowcaseModels.Decode(File.ReadAllBytes(FileAt(ChunkDir, name + Feed.Extras[k] + ".brcm"))));
         }
 
         internal GameObject Piece(string name, Transform parent, Mesh mesh, Material material)
@@ -209,10 +354,22 @@ namespace BossRush
             return go;
         }
 
+        /// <summary>只供随后按段切开的网格。SliceSource 复制了顶点、索引和名称，子网格不再依赖原件。</summary>
+        internal SliceSource ReadSlices(string name, out Texture2D texture, bool tangents = false)
+        {
+            Mesh whole;
+            Read(name, true, out whole, out texture, ChunkDir, tangents);
+            var source = new SliceSource(whole);
+            owned.Remove(whole);
+            UnityEngine.Object.Destroy(whole);
+            return source;
+        }
+
         internal sealed class SliceSource
         {
             internal readonly int[] Triangles;
             internal readonly Vector3[] Vertices, Normals;
+            internal readonly Vector4[] Tangents;
             internal readonly Vector2[] UV;
             internal readonly string Name;
             internal SliceSource(Mesh mesh)
@@ -220,6 +377,7 @@ namespace BossRush
                 Triangles = mesh.triangles;
                 Vertices = mesh.vertices;
                 Normals = mesh.normals;
+                Tangents = mesh.tangents;
                 UV = mesh.uv;
                 Name = mesh.name;
             }
@@ -244,6 +402,7 @@ namespace BossRush
             owned.Add(mesh);
             mesh.SetVertices(whole.Vertices, low, count);
             mesh.SetNormals(whole.Normals, low, count);
+            if (whole.Tangents.Length > 0) mesh.SetTangents(whole.Tangents, low, count);
             mesh.SetUVs(0, whole.UV, low, count);
             mesh.triangles = indices;
             mesh.RecalculateBounds();
@@ -283,6 +442,48 @@ namespace BossRush
             var go = new GameObject(name) { layer = layer };
             go.transform.SetParent(Root.transform, false);
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        // 盒子的每三个顶点直接描述一个碰撞体。只留下顶点供分帧搭建，不创建不会显示的网格和贴图。
+        private static Vector3[] WallVertices()
+        {
+            var model = CollectibleShowcaseModels.Decode(File.ReadAllBytes(FileAt(ChunkDir, WallFile + ".brcm")));
+            if (model == null) throw new InvalidDataException("地景块格式不对：" + WallFile);
+            return model.Vertices;
+        }
+
+        /// <summary>
+        /// 挡墙是一个个实心盒子，网格里每三个点说一个：正面一角的底、另一角的顶、第一角往实物里退到底的那点。
+        /// 不能整圈用一张网格：官方移动组件贴着其中一段时查不到它的其余部分，每秒十几帧时一步就迈到厅外去了。
+        /// 盒子只到膝上：官方迷雾每帧朝四周打几百条离地一米的射线，盒子再高，每条都要逐个跳过沿途几十个，一帧多花一毫秒。
+        /// 上半截挡子弹、投掷物的是 Solid_wall 那一张整网格，立在盒子正面往里 6 厘米，人贴不到它。
+        /// </summary>
+        private IEnumerator Walls(int boxes)
+        {
+            Vector3[] v = WallVertices();
+            // 布局和挡墙不是同一版（拆分版的核心和内容包分开更新，真会一新一旧）：当场停下、不开厅，不能让人走进墙是坏的厅里。
+            if (boxes <= 0 || v.Length != boxes * 3) throw new InvalidDataException(string.Format("{0} 里有 {1} 个点，{2} 写的是 {3} 个盒子，两份不是同一版", WallFile, v.Length, LayoutFile, boxes));
+            for (int i = 0; i < v.Length; i += 3)
+                if (!(v[i + 1].y > v[i].y) || Mathf.Abs(v[i + 2].y - v[i].y) > 0.01f) throw new InvalidDataException(WallFile + " 不是三个点一个盒子的写法");
+            var all = new GameObject(WallFile).transform;
+            all.SetParent(Root.transform, false);
+            for (int i = 0; i < v.Length; i += 3)
+            {
+                Vector3 face = v[i + 1] - v[i];
+                float high = face.y;
+                face.y = 0f;
+                Vector3 deep = v[i + 2] - v[i];
+                deep.y = 0f;
+                // 朝向按两边里长的那条定，短边上的取整误差不会把盒子带歪。
+                Vector3 square = Vector3.Cross(face, Vector3.up);
+                Vector3 inward = deep.sqrMagnitude > face.sqrMagnitude ? deep : square * Mathf.Sign(Vector3.Dot(square, deep));
+                var go = new GameObject("Wall") { layer = WallLayer };
+                go.transform.SetParent(all, false);
+                go.transform.localPosition = v[i] + (face + deep + Vector3.up * high) * 0.5f;
+                go.transform.localRotation = Quaternion.LookRotation(inward);
+                go.AddComponent<BoxCollider>().size = new Vector3(face.magnitude, high, deep.magnitude);
+                if (i % (3 * WallsPerFrame) == 3 * (WallsPerFrame - 1)) yield return null;
+            }
         }
 
         // 营地入口左上，避开巨鸭头骨和低矮灯串。绳子向上隐入俯视镜头切掉的洞顶。
@@ -371,6 +572,18 @@ namespace BossRush
             Mix(result, Sky, Smooth(-50f, -57f, z));
             float grove = new Vector2((local.x + 17f) / 12f, (z - 29f) / 8f).magnitude;
             result.Exposure += 0.19f * Smooth(1f, 0.25f, grove);
+        }
+
+        /// <summary>站在哪一处：从南到北、先西后东 0–7，天空岛 8，走道和营地 −1。和布局里 bays 的顺序一致。</summary>
+        internal static int Room(Vector3 local)
+        {
+            float z = -local.z;
+            if (z < -57f) return 8;
+            float x = local.x - 2.6f * Mathf.Sin((z + 6f) / 17f) * Smooth(44f, 30f, z), side = Mathf.Abs(x);
+            if (side < 5f || side > 28.5f) return -1;
+            float from = 20f - z - 6f * Mathf.Pow(Mathf.Clamp((side - 3f) / 26f, 0f, 1.2f), 1.45f);
+            int row = Mathf.FloorToInt(from / 17f);
+            return row < 0 || row > 3 ? -1 : row * 2 + (x > 0f ? 1 : 0);
         }
 
         internal static void Mix(ArenaLightLook into, ArenaLightLook target, float weight)

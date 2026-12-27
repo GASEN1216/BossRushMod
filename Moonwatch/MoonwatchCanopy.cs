@@ -248,7 +248,7 @@ namespace BossRush
                 sounds.Play("pounce_land", leaper.Actor.transform);
                 show?.Cue("zuodihu_feimao", 2, contact);
                 if (!player.Dashing && (player.transform.position - contact).sqrMagnitude < 4)
-                    Impact(playerHealth, .14f, contact);
+                    Strike(playerHealth, .14f, contact);
             }
             if (leapTime >= .9f) EndPounce();
         }

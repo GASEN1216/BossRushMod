@@ -52,6 +52,8 @@ namespace BossRush
         internal BestiaryLootDeath LootDeath;
         /// <summary>岚染 / 岚化变种（BestiaryRaid.Spawn 经 StormSurgeVariants 置位）：百兽志击杀合计进本体 id，另记一份岚染数与岚染的「第一次打倒」。</summary>
         internal bool Storm;
+        /// <summary>招式按岚潮后的装备算几成（0–1，刷出那一刻的「岚潮强度」；风痕恒为 1，别的怪 0）。</summary>
+        internal float StormMight;
         /// <summary>岚染词条（StormSurgeRules.Affixes 的下标，-1 表示没有）与它的冷却（游戏时间；0 表示还没起算）。只由 BestiaryEcology 的岚染词条分部读写。</summary>
         internal int StormAffix = -1;
         internal float StormAffixReadyAt;
@@ -89,6 +91,8 @@ namespace BossRush
         /// <summary>主角或伙伴打中过它（击杀口径：打伤过的，最后被谁打倒都记账）；FirstPlayerHitAt 是第一下的游戏时间（RAID_CLOSE 的击杀秒数）。</summary>
         internal bool PlayerTouched;
         internal float FirstPlayerHitAt;
+        /// <summary>联机房主：打中过它的各位玩家的 id（只由 CoopBestiaryKills 读写；单机恒为 null）。倒下时每人各记一只。</summary>
+        internal List<string> Touchers;
 
         // ---- 专属招式状态（只由 BestiaryEcologyAbilities 读写） ----
         internal BestiaryAbility Ability;
@@ -125,6 +129,8 @@ namespace BossRush
         internal IBestiaryHitBody Body;
         /// <summary>货堆长虫：这一下算不算数（同一刀碰到几节只算一次）；别的都是 null。</summary>
         internal System.Func<DamageInfo, float> LairCut;
+        /// <summary>岚化巢穴主挨了一下（断招累计，StormBossPilot 挂上）；别的都是 null。</summary>
+        internal System.Action<DamageInfo> StormStruck;
         internal CharacterMainControl LairTarget;
         /// <summary>培养舱下一次能从地里冒出来的时刻。</summary>
         internal float SurgeReadyAt;
@@ -182,8 +188,26 @@ namespace BossRush
 
         private float ScaleIncoming(DamageInfo info)
         {
+            if (TeammateDirectHit(info)) return 1f; // 留给 Health 层（BestiaryCoopGuard）算，免得一下折两次
             BestiaryEcology owner = Ecology;
             return owner != null ? owner.GuardMultiplier(this, info) : 1f;
+        }
+
+        /// <summary>
+        /// 联机房主：这一下是不是队友直接打出来的。联机模组替队友直调 Health.Hurt，不经受击体，减伤要在 Health 层补。
+        /// 持续伤害与效果伤害不算：灼烧、中毒的每一跳本来就不吃正面减伤，也不该打断缩壳。单机与客机恒为假。
+        /// </summary>
+        internal static bool TeammateDirectHit(DamageInfo info)
+        {
+            return BossRushCoop.IsHost && !info.isFromBuffOrEffect && info.fromCharacter != null
+                && !info.fromCharacter.IsMainCharacter && BossRushCoop.IsPlayer(info.fromCharacter);
+        }
+
+        /// <summary>队友那一下的减伤倍率；没登记减伤就是 1。只由 BestiaryCoopGuard 调，每一下一次（护盾闪光、打断缩壳都在里面）。</summary>
+        internal float CoopGuardScale(DamageInfo info)
+        {
+            BestiaryEcology eco = Ecology;
+            return eco != null && !ReferenceEquals(GuardReceiver, null) ? eco.GuardMultiplier(this, info) : 1f;
         }
 
         internal bool Alive

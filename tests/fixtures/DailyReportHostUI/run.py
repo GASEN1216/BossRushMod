@@ -24,7 +24,7 @@ def member(source, signature):
 
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
-    production=['Integration/DailyReport/DailyReportRuntimeModule.cs',
+    production=['Integration/DailyReport/DailyReportRuntimeModule.cs','Common/Packs/BossRushPackAttributes.cs','Common/Packs/BossRushPacks.cs','Common/Packs/BossRushPackOwnership.cs','Common/Packs/BossRushPackNotices.cs',
                 'Integration/DailyReport/DailyReportRuntimeModule_UI.cs','Utilities/SafeRuntime.cs']
     host=materialize_host(ROOT,OUT/'HostUI.cs','DailyReportUIBridge')
     registration=(ROOT/'ModBehaviourRuntimeModules.cs').read_text(encoding='utf-8-sig')

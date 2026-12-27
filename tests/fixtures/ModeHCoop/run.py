@@ -1,7 +1,7 @@
 """Compile current H room coordination methods and the complete personal ledger."""
 from pathlib import Path
 import hashlib
-import subprocess
+import runpy
 import sys
 from xml.sax.saxutils import escape
 
@@ -33,7 +33,28 @@ def other(path,signature):
         if depth==0:return text[start:i+1]
     raise AssertionError(signature)
 
-code = "using System; using System.Collections.Generic; using System.Threading.Tasks; using UnityEngine; namespace BossRush {\n"
+# 与 ModeHItemBetLedger 共用同一套生产账本提取，钱包和物理落盘由测试接管。
+ledger = runpy.run_path(str(HERE.parent / "ModeHItemBetLedger" / "run.py"))
+member, constant = ledger["member"], ledger["const_line"]
+(OUT / "Journal.cs").write_text(ledger["production_code"](), encoding="utf-8")
+config = (ROOT / "ModeH/ModeHConfig.cs").read_text(encoding="utf-8-sig")
+roster = (ROOT / "ModeH/ModeHGroupRoster.cs").read_text(encoding="utf-8-sig")
+chips = (ROOT / "ModeH/ModeHCashBetService_Chips.cs").read_text(encoding="utf-8-sig")
+cash = (ROOT / "ModeH/ModeHCashBetService.cs").read_text(encoding="utf-8-sig")
+code = "using System; using System.Collections.Generic; using System.Globalization; using System.Threading.Tasks; using UnityEngine; namespace BossRush {\n"
+code += "internal static partial class ModeHConfig {"
+for name in ("SeasonMatchCount", "FirstMatchIndex", "CurrentSchemaVersion", "CashBetWalletPercents"):
+    code += constant(config, rf"public (?:const int|static readonly int\[\]) {name} = [^;]+;")
+code += "} internal static class ModeHGroupConfig {"
+for name in ("MinWinPermille", "MaxWinPermille", "WinModelExponent"):
+    code += constant(roster, rf"internal const (?:int|double) {name} = [^;]+;")
+code += "}" + member(roster, "internal static class ModeHGroupOdds")
+code += "internal static partial class ModeHCashBetService {"
+for signature in ("internal static long ChipsFor(", "internal static long StandingChipsFor(",
+                  "internal static bool TryGetSeasonCashOut(", "internal static void SelectCustomStandingChips("):
+    code += member(chips, signature)
+code += member(cash, "internal static ModeHCashBetRecord ReservedFor(")
+code += "internal sealed partial class CashBetJournal {" + member(chips, "internal bool TryPayPendingChips(") + "}}"
 code += "[Serializable] " + block("internal sealed class ModeHCoopResult")
 code += block("internal sealed class ModeHCoopFighter") + block("internal sealed class ModeHCoopWorld")
 code += "partial class ModeHRuntimeModule {\n"
@@ -44,6 +65,10 @@ for signature in ("private bool IsCoopSkipped(", "private string[] CaptureCoopSk
                   "private string FundedAsset(", "private bool IsCoopFunded(", "private void RefreshCoopParticipantAssets(", "private static bool Contains("):
     code += block(signature) + "\n"
 code += block("private void TryPrepareCoopBet(") + "\n"
+for signature in ("private int GroupMatchIndex", "private int ResolveGroupWinPermille("):
+    code += other("ModeH/ModeHRuntimeModule_GroupFlow.cs", signature) + "\n"
+for signature in ("private int LockedGroupBetSide()", "private ModeHCashBetRecord CarriedGroupBet()"):
+    code += other("ModeH/ModeHRuntimeModule_BetFlow.cs", signature) + "\n"
 for signature in ("private bool IsCoopProjectionSceneCurrent", "private void ReleaseCoopProjection()", "private void BindCoopWorldAsset()", "private bool IsCoopWorldAuthorityCurrent", "private bool CheckCoopWorldAuthority()", "private bool IsCoopWorldPersonalAssetCurrent", "private bool CanUseCoopNativePersonalSeason", "private bool RetainCoopWorldOnSlotChange()", "private bool ApplyCoopResult(", "private void EnsureCoopHostSpectator()"):
     code += block(signature) + "\n"
 code += other("ModeH/ModeHRuntimeModule_GroupFlow.cs", "private void StartGroupMatch()").replace("private void StartGroupMatch()", "private void ActualStartGroupMatch()") + "\n"
@@ -65,11 +90,11 @@ code += other("ModeH/ModeHRuntimeModule.cs", "private void RestoreForSlotChange(
 code += other("ModeH/ModeHRuntimeModule_UiFlow.cs", "private bool TryPersistSeason(string reasonId, bool requireDurable)") + "\n"
 code += "}}"
 (OUT / "Production.cs").write_text(code, encoding="utf-8")
-sources = [HERE / "Program.cs", HERE / "WorldOwner.cs", HERE / "CachedScene.cs", OUT / "Production.cs", ROOT / "ModeH/ModeHCoopLedger.cs", ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs"]
+sources = [HERE / "Program.cs", HERE / "Chips.cs", OUT / "Journal.cs", ROOT / "ModeH/ModeHGroupHallOfFame.cs", HERE / "WorldOwner.cs", HERE / "CachedScene.cs", OUT / "Production.cs", ROOT / "ModeH/ModeHCoopLedger.cs", ROOT / "Common/Coop/BossRushCoopJson.cs", ROOT / "Common/Data/BossRushJsonValue.cs", ROOT / "Utilities/SimpleJsonHelper.cs"]
 project = OUT / "Regression.csproj"
 includes = "".join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in sources)
 project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0414</NoWarn></PropertyGroup><ItemGroup>' + includes + '</ItemGroup></Project>', encoding="utf-8")
-(OUT / "source-hashes.txt").write_text("\n".join(str(p) + " " + hashlib.sha256(p.read_bytes()).hexdigest() for p in [source, ROOT / "ModeH/ModeHCoopLedger.cs", ROOT / "ModeH/ModeHRuntimeModule.cs", ROOT / "ModeH/ModeHRuntimeModule_SceneFlow.cs", ROOT / "ModeH/ModeHRuntimeModule_Recovery.cs", ROOT / "ModeH/ModeHRuntimeModule_GroupFlow.cs"]), encoding="utf-8")
+(OUT / "source-hashes.txt").write_text("\n".join(str(p) + " " + hashlib.sha256(p.read_bytes()).hexdigest() for p in [source, ROOT / "ModeH/ModeHConfig.cs", ROOT / "ModeH/ModeHCashBetService.cs", ROOT / "ModeH/ModeHCashBetService_Chips.cs", ROOT / "ModeH/ModeHGroupRoster.cs", ROOT / "ModeH/ModeHGroupHallOfFame.cs", ROOT / "ModeH/ModeHRuntimeModule_BetFlow.cs", ROOT / "ModeH/ModeHCoopLedger.cs", ROOT / "ModeH/ModeHRuntimeModule.cs", ROOT / "ModeH/ModeHRuntimeModule_SceneFlow.cs", ROOT / "ModeH/ModeHRuntimeModule_Recovery.cs", ROOT / "ModeH/ModeHRuntimeModule_GroupFlow.cs"]), encoding="utf-8")
 sys.path.insert(0, str(ROOT / "tools"))
 from run_runtime_regressions import run_project_fixture
 code, output = run_project_fixture(project, OUT / "runs", ROOT)

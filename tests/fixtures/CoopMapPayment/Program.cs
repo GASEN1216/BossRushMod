@@ -19,8 +19,10 @@ internal static class Probe
 {
     internal static bool FailCreate,RejectDrop,ThrowAfterDrop,ThrowMessage,RejectMoney,OtherMap;
     internal static int Created,Dropped,Messages,TicketMaxStack=99;
+    internal static string LastMessage;
     internal static MapSelectionEntry Entry;
     internal static BossRushCoopMapPaymentCompatibility Owner;
+    private static string Explained() { LastMessage=null;BossRushCoopMapPaymentCompatibility.ExplainBlockedOpen();return LastMessage??""; }
     private static int checks;
     internal static void Check(bool condition,string text) { checks++;if(!condition){Console.Error.WriteLine("FAIL CoopMapPayment assertion: "+text);throw new Exception(text);} }
     internal static int TicketCount { get { return ItemUtilities.GetItemCount(500001)+Dropped; } }
@@ -38,6 +40,9 @@ internal static class Probe
         CharacterMainControl.Main=new CharacterMainControl{CharacterItem=root};
         var ticket=new Item{TypeID=500001,MaxStackCount=99};ticket.StackCount=3;root.Inventory.AddItem(ticket);
         MultiSceneCore.Instance=new MultiSceneCore();MultiSceneCore.Instance.gameObject.scene=new Scene{handle=101,isLoaded=true};
+#if NATIVE_MULTISCENE
+        MultiSceneCore.Instance.AddSubScene("other");
+#endif
         NetService.Instance=new NetService();SceneNet.Instance=new SceneNet();
 #if NATIVE_TELEPORTER
         TeleporterTravel.Begun = TeleporterTravel.Ready = 0;
@@ -107,6 +112,7 @@ internal static class Probe
         SceneNet.Instance.Server_BroadcastBeginSceneLoad();Check(EconomyManager.Attempts==1&&CoopTool.Begins==1,"duplicate Broadcast cannot pay or send twice");
         ActualLoad();SceneNet.Instance.Host_PerformSceneLoad();Check(CoopTool.Loads==1,"paid host load permission is consumed once");
         Check(!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection(),"same source blocks another bill until actual source retirement");
+        Check(Explained().Contains("still being processed"),"a blocked map after departure tells the host to wait");
         var source=MultiSceneCore.Instance.gameObject.scene;SceneManager.Unload(source);UnityEngine.Object.Destroy(MultiSceneCore.Instance.gameObject);
         MultiSceneCore.Instance=new MultiSceneCore();MultiSceneCore.Instance.gameObject.scene=new Scene{handle=102,isLoaded=true};
 #if NATIVE_TELEPORTER
@@ -129,6 +135,7 @@ internal static class Probe
         try{Commit();}finally{ItemUtilities.OnPlayerItemOperation-=fail;}
         Check(EconomyManager.Attempts==1&&TicketCount==2&&CoopTool.Begins==0,"throw after real consumption stays Unknown and blocks all peers");
         Check(!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection(),"Unknown cannot create another bill for the original asset");
+        Check(Explained().Contains("Restart the game")&&!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection(),"an unconfirmed payment explains the lock without releasing it");
         Rebind();SceneNet.Instance.sceneVoteActive=true;SceneNet.Instance.Server_BroadcastBeginSceneLoad();
         Check(EconomyManager.Attempts==1&&CoopTool.Begins==0,"transport rebind cannot erase Unknown and replay old native pending Begin");
         Reset();StartVote();Action<Cost> late=cost=>{throw new Exception("later cost listener");};EconomyManager.OnCostPaid+=late;
@@ -143,6 +150,8 @@ internal static class Probe
         Check(EconomyManager.Attempts==1&&TicketCount==2,"ambiguous send never auto-refunds or charges again");
         Reset();StartVote();RejectMoney=true;Commit();
         Check(EconomyManager.Attempts==1&&TicketCount==3&&CoopTool.Begins==0&&!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection(),"false Pay retains unknown outcome without automatic second attempt");
+        Reset();StartVote();
+        Check(!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection()&&Explained().Contains("ready vote is still open")&&BossRushCoopMapPaymentCompatibility.HoldsMapVote(),"an open ready vote explains itself and stays open");
     }
     private static void LeaseCases()
     {
@@ -168,6 +177,9 @@ internal static class Probe
         try
         {
             NativeScene.Install(args);
+#if NATIVE_MULTISCENE
+            MultiSceneCases();
+#endif
             RetryUnboundSelection();Normal();Failures();LeaseCases();ClickCases();RetryCases();ReceiptCases.Run();
 #if NATIVE_TELEPORTER
             NativeTeleporterCases();
@@ -181,6 +193,45 @@ internal static class Probe
             Environment.ExitCode = 1;
         }
     }
+#if NATIVE_MULTISCENE
+    private static void MultiSceneCases()
+    {
+        Reset();
+        OtherMap = true;
+        SceneNet.Instance.Host_BeginSceneVote_Simple("unrelated", null, false, false, false, "DoTeleport");
+        Check(CoopTool.VoteStarts == 0 && !SceneNet.Instance.sceneVoteActive && EconomyManager.Attempts == 0,
+            "native DoTeleport refuses destinations outside the current subscene list");
+
+        Reset();
+        MultiSceneCore.Instance.IsLoading = true;
+        NativeScene.ClickHarmony(true, () =>
+        {
+            Entry.OnPointerClick(new UnityEngine.EventSystems.PointerEventData());
+            Check(CoopTool.VoteStarts == 0 && EconomyManager.Attempts == 0 && TicketCount == 3,
+                "busy subscene does not start or bill a new host vote");
+            Check(Messages == 1 && BossRushCoopMapPaymentCompatibility.CanOpenMapSelection(),
+                "busy host gets a reason and no stale receipt locks the map");
+            MultiSceneCore.Instance.IsLoading = false;
+            Entry.OnPointerClick(new UnityEngine.EventSystems.PointerEventData());
+        });
+        Check(CoopVote(), "host click retries immediately when subscene is ready");
+        MultiSceneCore.Instance.IsLoading = true;
+        Commit();
+        Check(EconomyManager.Attempts == 0 && CoopTool.Begins == 0 && BossRushCoopMapPaymentCompatibility.HoldsMapVote(),
+            "real native pending begin waits for a busy subscene with its unpaid vote intact");
+        MultiSceneCore.Instance.IsLoading = false;
+        SceneNet.Instance.Server_TryExecutePendingBeginLoad();
+        Check(EconomyManager.Attempts == 1 && TicketCount == 2 && CoopTool.Begins == 1,
+            "deferred native begin charges the same receipt exactly once");
+        MultiSceneCore.Instance.IsLoading = true;
+        ActualLoad();
+        Check(CoopTool.Loads == 0, "host does not load on top of a busy subscene");
+        MultiSceneCore.Instance.IsLoading = false;
+        ActualLoad();
+        Check(CoopTool.Loads == 1 && EconomyManager.Attempts == 1 && TicketCount == 2,
+            "deferred host travel resumes without a second charge");
+    }
+#endif
 #if NATIVE_TELEPORTER
     private static void NativeTeleporterCases()
     {

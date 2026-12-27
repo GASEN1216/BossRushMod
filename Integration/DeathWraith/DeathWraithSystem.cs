@@ -122,6 +122,7 @@ namespace BossRush
     /// <summary>
     /// 死亡亡魂系统运行模块。
     /// </summary>
+    [BossRushPack(BossRushPackIds.DeathWraith)]
     internal sealed partial class DeathWraithRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;

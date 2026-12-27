@@ -52,13 +52,14 @@ namespace UnityEngine
 namespace UnityEngine.SceneManagement
 { public struct Scene {public int handle;public string name;public bool isLoaded;public bool IsValid(){return handle!=0;}}public static class SceneManager{public static readonly Dictionary<string,Scene> Scenes = new Dictionary<string,Scene>();public static event Action<Scene> sceneUnloaded;public static void Unload(Scene value){sceneUnloaded?.Invoke(value);}public static Scene GetSceneByName(string name){Scene scene;return Scenes.TryGetValue(name,out scene)?scene:new Scene();}public static void MoveGameObjectToScene(UnityEngine.GameObject value,Scene scene){value.scene=scene;}} }
 namespace ItemStatsSystem {public class Inventory:UnityEngine.Object {public int Capacity;public bool NeedInspection;public void SetCapacity(int value){Capacity=value;}}}
+namespace Duckov.UI {public class LootView:UnityEngine.Object {public static LootView Instance;public bool open;public ItemStatsSystem.Inventory TargetInventory;public void Close(){open=false;}}}
 public class LootBoxLoader:UnityEngine.Object{}
 public static class GameplayDataSettings {public static PrefabSet Prefabs;public class PrefabSet{public InteractableLootbox LootBoxPrefab;}}
 public class InteractableLootbox:UnityEngine.Object
 {
     public ItemStatsSystem.Inventory Inventory=new ItemStatsSystem.Inventory();
     public readonly Transform transform=new Transform();public readonly GameObject gameObject=new GameObject();
-    public string name;public bool needInspect;public int RendererScans;
+    public string name;public bool needInspect,Interacting;public int RendererScans;public void StopInteract(){Interacting=false;}
     public T GetComponent<T>() where T:UnityEngine.Object{return gameObject.Components.OfType<T>().FirstOrDefault(component => component != null);}
     public T[] GetComponentsInChildren<T>(bool includeInactive) where T:UnityEngine.Object
     {if(typeof(T)==typeof(Renderer))RendererScans++;return gameObject.Components.OfType<T>().Where(component => component != null).ToArray();}
@@ -96,9 +97,9 @@ namespace BossRush
         public static bool IsClient {get{return IsConnected&&!IsHost;}}
         public static bool IsConnected=true,IsHost=true,SessionReady=true,HasBoundScene;public static string LocalPlayerId="host",LocalAssetId="asset-A",RunId="room";public static int SceneGeneration=1;
         public static List<BossRushCoopPlayer> Players=new List<BossRushCoopPlayer>();public static Dictionary<string,CharacterMainControl> Entities=new Dictionary<string,CharacterMainControl>();
-        public static event Action<string> PlayerDisconnected;public static int StatesSent;public static object LastState;public static bool DropStates;
+        public static event Action<string> PlayerDisconnected;public static int StatesSent;public static object LastState;public static bool DropStates,DropWorld;
         public static readonly List<string> WorldPackets=new List<string>();
-        public static bool Broadcast<T>(string topic,T value){WorldPackets.Add(System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(BossRushCoopJson.ToJson(value))));return true;}
+        public static bool Broadcast<T>(string topic,T value){WorldPackets.Add(System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(BossRushCoopJson.ToJson(value))));return !DropWorld;}
         static readonly Dictionary<string,List<Action<BossRushCoopMessage>>> handlers=new Dictionary<string,List<Action<BossRushCoopMessage>>>();
         public static IDisposable Register(string topic,Action<BossRushCoopMessage> callback){List<Action<BossRushCoopMessage>> list;if(!handlers.TryGetValue(topic,out list))handlers[topic]=list=new List<Action<BossRushCoopMessage>>();list.Add(callback);return new Token(()=>list.Remove(callback));}
         public static bool SendToPlayer<T>(string player,string topic,T value)
@@ -154,7 +155,7 @@ namespace BossRush
         Duckov.Scenes.MultiSceneCore generationSceneCore;
         string generationSceneToken;bool generationScenePending;int pendingGeneration;
         public bool Host=true;public int Generation;public HashSet<string> localReadyKeys=new HashSet<string>();public readonly BossRushCoopSceneBarrier barrier=new BossRushCoopSceneBarrier();
-        public Dictionary<int,CharacterMainControl> aiCharacters=new Dictionary<int,CharacterMainControl>();readonly BossRushCoopControl control;readonly BossRushCoopWorldLoot worldLoot;
+        public Dictionary<int,CharacterMainControl> aiCharacters=new Dictionary<int,CharacterMainControl>();public Dictionary<CharacterMainControl,int> aiIds=new Dictionary<CharacterMainControl,int>();readonly BossRushCoopControl control;readonly BossRushCoopWorldLoot worldLoot;
         public SceneOwner(BossRushCoopControl c,BossRushCoopWorldLoot w){control=c;worldLoot=w;transport.SceneIdentity=new BossRushCoopSceneIdentity(()=>true,()=>Host,()=>transport,()=>null,()=>"00112233445566778899aabbccddeeff");transport.SceneIdentity.Install();}public void Refresh(){RefreshSceneIdentity();}
         public void BeginLoad(string id){transport.SceneIdentity.ApproveHost(new BossRushCoopSceneMarker{session="00112233445566778899aabbccddeeff",serial=Generation+1,token=Guid.NewGuid().ToString("N"),sceneId=id});Duckov.Scenes.SceneLoader.Begin(id);}
         public void Dispose(){transport.SceneIdentity.Dispose();}

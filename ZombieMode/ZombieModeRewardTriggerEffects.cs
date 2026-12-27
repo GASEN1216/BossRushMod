@@ -149,14 +149,16 @@ namespace BossRush
             // 吸血在这里补判一次，打死敌人的那一下也能回血（玩家反馈 2026-10-16）。
             TryApplyZombieModeTriggerLifesteal(player, options);
 
-            if (options.TriggerPurificationSiphonStacks > 0)
+            // 客机：汲取、二次呼吸、厄运脉冲已由房主按他记下的层数代为结算（ZombieModeCoopKillRewards），这里不再来一遍。
+            bool settledByHost = BossRushCoop.IsClient;
+            if (!settledByHost && options.TriggerPurificationSiphonStacks > 0)
             {
                 int stacks = Mathf.Min(2, options.TriggerPurificationSiphonStacks);
                 int bonus = Mathf.Max(1, Mathf.FloorToInt(Mathf.Max(1, marker.PurificationPointValue) * 0.20f * stacks));
                 SpawnZombieModeDeathStars(runId, victim.transform.position, bonus, 1);
             }
 
-            if (options.TriggerSecondWindStacks > 0)
+            if (!settledByHost && options.TriggerSecondWindStacks > 0)
             {
                 if (player != null && player.Health != null)
                 {
@@ -164,7 +166,7 @@ namespace BossRush
                 }
             }
 
-            if (options.TriggerDoomPulseStacks > 0)
+            if (!settledByHost && options.TriggerDoomPulseStacks > 0)
             {
                 int stacks = Mathf.Min(3, options.TriggerDoomPulseStacks);
                 options.DoomPulseKillCounter++;
@@ -355,6 +357,13 @@ namespace BossRush
 
         private void TryApplyZombieModeEnemyStasis(CharacterMainControl enemy, ZombieModeEnemyRuntimeMarker marker, float slowPercent, float duration)
         {
+            // 客机改不动敌人的移速，交给房主施加。
+            if (BossRushCoop.IsClient)
+            {
+                RequestCoopZombieStasis(enemy, marker, slowPercent, duration);
+                return;
+            }
+
             if (enemy == null || marker == null || marker.IsBoss || enemy.CharacterItem == null)
             {
                 return;

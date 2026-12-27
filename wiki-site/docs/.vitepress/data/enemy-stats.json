@@ -177,6 +177,8 @@
     "tidegate-regular",
     "tidegate-sturdy",
     "tidegate-hound",
+    "tidegate-drone",
+    "tidegate-hauler",
     "tidegate-boss"
    ]
   },
@@ -188,6 +190,8 @@
     "lastshift-regular",
     "lastshift-escort",
     "lastshift-leader",
+    "lastshift-crawler",
+    "lastshift-spiker",
     "lastshift-chief"
    ]
   },
@@ -245,8 +249,8 @@
     "moonwatch-turf-prison-boss"
    ],
    "note": {
-    "zh": "具名头目不足 1000 血的抬到 1000；守备与头目手下的底模和天空岛小兵一样从上面那张官方 Boss 表里按岗位抽，数值同样 ×1.5。",
-    "en": "Named chiefs below 1000 HP are raised to 1000. Guards and henchmen draw their body from the same vanilla boss pool as the island patrols, with the same ×1.5."
+    "zh": "有名字的头目至少 1000 血。守备和头目手下是随机的官方 Boss，和天空岛小兵抽的是同一批，数值同样 ×1.5。",
+    "en": "Named chiefs have at least 1000 HP. Guards and henchmen are random vanilla bosses from the same pool as the island patrols, with the same ×1.5."
    }
   },
   {
@@ -459,8 +463,8 @@
     "en": "Original boss"
    },
    "note": {
-    "zh": "底模是官方幽灵：原版灵伤 ×6.5，女巫改回 ×1",
-    "en": "built on the vanilla ghost, which takes ×6.5 Psionic; the witch is set back to ×1"
+    "zh": "官方幽灵吃 ×6.5 灵伤，女巫只吃 ×1",
+    "en": "vanilla ghosts take ×6.5 Psionic; the witch only takes ×1"
    },
    "summary": {
     "zh": {
@@ -3367,6 +3371,145 @@
    ]
   },
   {
+   "id": "tidegate-drone",
+   "group": "tidegate",
+   "zh": "巡检无人机",
+   "en": "Patrol Drone",
+   "page": "/maps/tidegate",
+   "health": 81,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 0,
+    "electricity": 2,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Bleeding",
+    "Poison"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Drone_Rifle",
+    "zh": "无人机",
+    "nameKey": "Cname_Drone"
+   },
+   "refs": [
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "巡检无人机"
+    },
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "Patrol Drone"
+    },
+    {
+     "file": "Tidegate/TidegateDrone.cs",
+     "symbol": "DroneHealth",
+     "value": 45
+    },
+    {
+     "file": "Tidegate/TidegateCombatTuning.cs",
+     "symbol": "GuardHealthFactor",
+     "value": 1.8
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Drone_Rifle"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 45 血 ×1.8",
+    "en": "base 45 HP ×1.8"
+   },
+   "note": {
+    "zh": "官方四旋翼的机身，血和枪都比原版弱；打爆后往前栽，会砸到人",
+    "en": "a vanilla quadcopter body with less health and a weaker gun; it crashes forward when destroyed"
+   },
+   "summary": {
+    "zh": {
+     "resist": "毒 ×0（完全免疫）",
+     "weak": "电 ×2",
+     "status": "出血、中毒"
+    },
+    "en": {
+     "resist": "Poison ×0 (immune)",
+     "weak": "Electric ×2",
+     "status": "Bleed, Poison"
+    }
+   }
+  },
+  {
+   "id": "tidegate-hauler",
+   "group": "tidegate",
+   "zh": "扛砂工",
+   "en": "Sand Hauler",
+   "page": "/maps/tidegate",
+   "health": 150,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Scav_Melee",
+    "zh": "暴走拾荒者",
+    "nameKey": "Cname_ScavRage"
+   },
+   "refs": [
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "扛砂工"
+    },
+    {
+     "file": "Tidegate/TidegateEnemyIdentity.cs",
+     "literal": "Sand Hauler"
+    },
+    {
+     "file": "Tidegate/TidegateHauler.cs",
+     "symbol": "HaulerHealth",
+     "value": 100
+    },
+    {
+     "file": "Tidegate/TidegateCombatTuning.cs",
+     "symbol": "HealthFactor",
+     "value": 1.5
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Scav_Melee"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 100 血 ×1.5",
+    "en": "base 100 HP ×1.5"
+   },
+   "note": {
+    "zh": "壮汉身体，背着沙袋走得慢，看见你换弹就甩掉沙袋冲上来",
+    "en": "a big body, slowed by a sandbag until he sees you reload; then he throws it off and charges"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   }
+  },
+  {
    "id": "tidegate-boss",
    "group": "tidegate",
    "zh": "沙老大·铅锤",
@@ -3412,8 +3555,8 @@
     "en": "Map boss"
    },
    "note": {
-    "zh": "底模是官方拾荒者，只把血量定成 1500",
-    "en": "a vanilla scavenger body with health set to 1500"
+    "zh": "抗性和官方拾荒者一样",
+    "en": "same resistances as a vanilla scavenger"
    },
    "summary": {
     "zh": {
@@ -3669,6 +3812,145 @@
    ]
   },
   {
+   "id": "lastshift-crawler",
+   "group": "last-shift",
+   "zh": "轨检机",
+   "en": "Track Crawler",
+   "page": "/maps/last-shift-yard",
+   "health": 90,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 0,
+    "electricity": 2,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Bleeding",
+    "Poison"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Spider_Rifle_Strong",
+    "zh": "机械蜘蛛",
+    "nameKey": "Cname_RobSpider"
+   },
+   "refs": [
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "轨检机"
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "Track Crawler"
+    },
+    {
+     "file": "LastShiftYard/LastShiftCrew.cs",
+     "symbol": "CrawlerHealth",
+     "value": 60
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "symbol": "HealthFactor",
+     "value": 1.5
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Spider_Rifle_Strong"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 60 血 ×1.5",
+    "en": "base 60 HP ×1.5"
+   },
+   "note": {
+    "zh": "官方机器蛛的机身，血和枪都比原版弱；血掉到六成以下会短路，见谁打谁",
+    "en": "a vanilla spider robot body with less health and a weaker gun; below 60% health it shorts out and attacks anyone"
+   },
+   "summary": {
+    "zh": {
+     "resist": "毒 ×0（完全免疫）",
+     "weak": "电 ×2",
+     "status": "出血、中毒"
+    },
+    "en": {
+     "resist": "Poison ×0 (immune)",
+     "weak": "Electric ×2",
+     "status": "Bleed, Poison"
+    }
+   }
+  },
+  {
+   "id": "lastshift-spiker",
+   "group": "last-shift",
+   "zh": "道钉工",
+   "en": "Spike Driver",
+   "page": "/maps/last-shift-yard",
+   "health": 150,
+   "elements": {
+    "physics": 1,
+    "fire": 1,
+    "ice": 1,
+    "poison": 1,
+    "electricity": 1,
+    "space": 1,
+    "ghost": 1
+   },
+   "status": [
+    "Pain"
+   ],
+   "base": {
+    "preset": "EnemyPreset_Scav_Melee",
+    "zh": "暴走拾荒者",
+    "nameKey": "Cname_ScavRage"
+   },
+   "refs": [
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "道钉工"
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "literal": "Spike Driver"
+    },
+    {
+     "file": "LastShiftYard/LastShiftCrew.cs",
+     "symbol": "SpikerHealth",
+     "value": 100
+    },
+    {
+     "file": "LastShiftYard/LastShiftEnemyIdentity.cs",
+     "symbol": "HealthFactor",
+     "value": 1.5
+    },
+    {
+     "file": "Utilities/EnemyBodyKit.cs",
+     "literal": "EnemyPreset_Scav_Melee"
+    }
+   ],
+   "healthNote": {
+    "zh": "底数 100 血 ×1.5",
+    "en": "base 100 HP ×1.5"
+   },
+   "note": {
+    "zh": "壮汉身体，把大锤沿一条直线甩过来，甩完要自己跑去捡",
+    "en": "a big body; hurls his sledgehammer down a straight line, then has to run and fetch it"
+   },
+   "summary": {
+    "zh": {
+     "resist": "无",
+     "weak": "无",
+     "status": "疼痛"
+    },
+    "en": {
+     "resist": "none",
+     "weak": "none",
+     "status": "Pain"
+    }
+   }
+  },
+  {
    "id": "lastshift-chief",
    "group": "last-shift",
    "zh": "押运长",
@@ -3714,8 +3996,8 @@
     "en": "Map boss"
    },
    "note": {
-    "zh": "底模是官方「路障」",
-    "en": "built on the vanilla Roadblock boss"
+    "zh": "抗性和官方「路障」一样",
+    "en": "same resistances as the vanilla Roadblock boss"
    },
    "summary": {
     "zh": {
@@ -3778,8 +4060,8 @@
    ],
    "icon": "bossrush_moonwatch_captain",
    "role": {
-    "zh": "六大头目之一（底模为官方 PMC 队长，仅重设生命）",
-    "en": "Major chief (built on vanilla PMC Leader with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -3840,8 +4122,8 @@
    ],
    "icon": "bossrush_moonwatch_baitouweng",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -3902,8 +4184,8 @@
    ],
    "icon": "bossrush_moonwatch_lasso",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -3964,8 +4246,8 @@
    ],
    "icon": "bossrush_moonwatch_zuodihu",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -4026,8 +4308,8 @@
    ],
    "icon": "bossrush_moonwatch_jinlaba",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -4088,8 +4370,8 @@
    ],
    "icon": "bossrush_moonwatch_wangshu",
    "role": {
-    "zh": "六大头目之一（底模为官方拾荒者，重设生命）",
-    "en": "Major chief (built on vanilla Scavenger with fixed HP)"
+    "zh": "大头目",
+    "en": "Major chief"
    },
    "summary": {
     "zh": {
@@ -4150,8 +4432,8 @@
    ],
    "icon": "bossrush_moonwatch_tailer",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4212,8 +4494,8 @@
    ],
    "icon": "bossrush_moonwatch_blaster",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4274,8 +4556,8 @@
    ],
    "icon": "bossrush_moonwatch_sawyer",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4336,8 +4618,8 @@
    ],
    "icon": "bossrush_moonwatch_whistler",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4398,8 +4680,8 @@
    ],
    "icon": "bossrush_moonwatch_roofcat",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4460,8 +4742,8 @@
    ],
    "icon": "bossrush_moonwatch_pawnbroker",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4522,8 +4804,8 @@
    ],
    "icon": "bossrush_moonwatch_wirer",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4584,8 +4866,8 @@
    ],
    "icon": "bossrush_moonwatch_busdriver",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4646,8 +4928,8 @@
    ],
    "icon": "bossrush_moonwatch_towerscope",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4708,8 +4990,8 @@
    ],
    "icon": "bossrush_moonwatch_signalman",
    "role": {
-    "zh": "小头目（底模为官方拾荒者）",
-    "en": "Minor chief (vanilla Scavenger body)"
+    "zh": "小头目",
+    "en": "Minor chief"
    },
    "summary": {
     "zh": {
@@ -4761,8 +5043,8 @@
     }
    ],
    "note": {
-    "zh": "底模为官方仓储 USEC，与守备队互为敌对",
-    "en": "vanilla Warehouse USEC body; fights Dam Guards and player"
+    "zh": "和守备队也是敌人，碰上就打",
+    "en": "Fights the Dam Guards as well as you"
    },
    "summary": {
     "zh": {
@@ -6247,8 +6529,8 @@
     }
    ],
    "note": {
-    "zh": "普通、特殊、精英和五种 Boss 共用这一底模；毒伤倍率随游戏载入的丧尸变体在 0.1–1 之间",
-    "en": "normal, special, elite zombies and all five bosses share this body; poison varies 0.1–1 with the zombie variant the game loads"
+    "zh": "普通、特殊、精英和五种 Boss 抗性都一样；毒伤倍率看这一只的变体，在 0.1–1 之间",
+    "en": "the same for normal, special and elite zombies and all five bosses; poison varies 0.1–1 by zombie variant"
    },
    "summary": {
     "zh": {

@@ -152,7 +152,9 @@ namespace BossRush
                 for (int i = 0; i < data.chapters.Length; i++)
                 {
                     CampaignChapterRecord record = data.chapters[i];
-                    if (record == null) continue;
+                    // 拆分版：玩法包没生效的章节不算「进行中」（它不登记、玩家看不到也交不了），免得挡住别的章；
+                    // 存档里的状态原样留着，装回包后接着做
+                    if (record == null || !ChapterPackOn(record.chapterId)) continue;
                     if (record.state == (int)CampaignChapterState.ReadyToDeliver)
                     {
                         _readyToDeliverChapterId = record.chapterId;
@@ -198,6 +200,12 @@ namespace BossRush
             }
         }
 
+        private static bool ChapterPackOn(string chapterId)
+        {
+            CampaignChapterDef def = CampaignContentCatalog.GetChapter(chapterId);
+            return def == null || BossRushPacks.IsOn(CampaignContentCatalog.PackOfMode(def.Mode));
+        }
+
         private static bool IsUnlockedByPrerequisite(CampaignChapterDef def)
         {
             if (def == null) return false;
@@ -205,7 +213,10 @@ namespace BossRush
 
             CampaignChapterDef previous = CampaignContentCatalog.GetChapterByOrder(def.Order - 1);
             if (previous == null) return false;
-            return ReadStoredState(previous.ChapterId) == (int)CampaignChapterState.Completed;
+            if (ReadStoredState(previous.ChapterId) == (int)CampaignChapterState.Completed) return true;
+            // 拆分版：前一章的玩法包没生效时跳过它（不发奖、不给设施 token），它自己的前一章过了就算过；
+            // 装回包后那一章照常可接、可补做
+            return !BossRushPacks.IsOn(CampaignContentCatalog.PackOfMode(previous.Mode)) && IsUnlockedByPrerequisite(previous);
         }
 
         private static int ReadStoredState(string chapterId)

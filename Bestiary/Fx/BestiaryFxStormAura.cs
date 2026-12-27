@@ -45,7 +45,48 @@ namespace BossRush
         private ParticleSystem mist, arcs, embers;
         private ParticleSystemRenderer mistRenderer, arcsRenderer, embersRenderer;
         private bool bound, shown;
-        private float drainUntil = -1f;
+        private float drainUntil = -1f, size;
+
+        /// <summary>
+        /// 联机房主记的「这只该有光环」。和特效还在不在分开记：离房主远的官方角色会被停用，特效随即自己收掉，
+        /// 可它走到客机跟前时照样该有。倒下、被销毁、调用方主动收回才划掉。
+        /// </summary>
+        private sealed class Mark { internal Transform Target; internal float Size; internal Func<bool> Gone; }
+        private static readonly List<Mark> marks = new List<Mark>(4);
+        private Mark mark;
+
+        private static Mark Remember(Transform t, float s, Func<bool> isGone)
+        {
+            for (int i = marks.Count - 1; i >= 0; i--)
+                if (marks[i].Target == null || ReferenceEquals(marks[i].Target, t)) marks.RemoveAt(i);
+            Mark made = new Mark { Target = t, Size = s, Gone = isGone };
+            marks.Add(made);
+            return made;
+        }
+
+        private static bool Over(Mark m)
+        {
+            if (m.Target == null) return true;
+            if (m.Gone == null) return false;
+            try { return m.Gone(); }
+            catch (Exception) { return true; }
+        }
+
+        /// <summary>这个 Transform 该戴多大的光环，不该戴返回 0；停用着的也算（联机房主照着告诉客机，见 CoopEnemyExp）。</summary>
+        internal static float SizeOn(Transform t)
+        {
+            for (int i = marks.Count - 1; i >= 0; i--)
+            {
+                Mark m = marks[i];
+                if (m.Target != null && !ReferenceEquals(m.Target, t)) continue;
+                if (!Over(m)) return m.Size;
+                marks.RemoveAt(i);
+            }
+            // 开房之前就挂上的没有记录，照场上那一份算。
+            for (int i = 0; i < live.Count; i++)
+                if (live[i] != null && ReferenceEquals(live[i].target, t) && !live[i].Draining) return live[i].size;
+            return 0f;
+        }
 
         internal Transform Target { get { return target; } }
         internal bool Shown { get { return shown; } }
@@ -86,7 +127,9 @@ namespace BossRush
                 BestiaryFxStormAura fx = Build(Mathf.Clamp(scale, 0.8f, 3f));
                 if (fx == null) return null;
                 Built++;
+                fx.size = Mathf.Clamp(scale, 0.8f, 3f);
                 fx.Bind(target, ear, gone);
+                if (BossRushCoop.IsHost) fx.mark = Remember(target, fx.size, gone);
                 return fx;
             }
             catch (Exception e)
@@ -192,6 +235,13 @@ namespace BossRush
         /// <summary>玩法侧收回（倒下、巢穴主被收回）：停发射，已发出的走完寿命再销毁（幂等）。</summary>
         internal void Release()
         {
+            if (mark != null) { marks.Remove(mark); mark = null; }
+            Drain();
+        }
+
+        /// <summary>只收特效，不划掉房主的记录（停用时走这里）。</summary>
+        private void Drain()
+        {
             if (this == null || !bound || drainUntil >= 0f) return;
             target = null;
             gone = null;
@@ -252,7 +302,7 @@ namespace BossRush
             if (t == null || down || !t.gameObject.activeInHierarchy)
             {
                 // Boss 倒下、被销毁、停用或换了图：走完余韵后自己销毁。
-                Release();
+                Drain();
                 return;
             }
             Vector3 at = t.position;
@@ -275,6 +325,7 @@ namespace BossRush
                 if (fx != null) Destroy(fx.gameObject);
             }
             live.Clear();
+            marks.Clear();
             Built = 0;
             BossAuras = 0;
         }

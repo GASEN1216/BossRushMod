@@ -14,7 +14,7 @@ namespace BossRush
     /// COMPAT / WIRE+：末班编组站独立出击的 owner。生命周期照潮闸镇会话（`TidegateSession`），差别只在出发地：
     /// 入口在官方仓库区（一趟正在进行的出击）里，不在基地。租约照常以「不通知撤离、存档」请求官方切图，官方
     /// `LevelManager.HandleRaidInitialization` 见上一趟没结束就继续同一趟（与仓库区 → 农场的官方转场同一路径）：背包随身、
-    /// 中途不结算，只在编组站撤离（或阵亡）时结束这一趟。天气副本从仓库区的户外配置克隆。
+    /// 中途不结算，只在编组站撤离（或阵亡）时结束这一趟。天气副本从出发地克隆，晴天的光由 <see cref="LastShiftDaylight"/> 统一。
     /// 第一期（2026-11-11）：装配、光照、导航、室内屋顶、HUD、北公路撤离。第二期：列车（<see cref="LastShiftTrains"/>）、
     /// 搜刮（<see cref="LastShiftLoot"/>）、押运队（<see cref="LastShiftEnemies"/>）。第三期：一趟里的剧情进度（<see cref="LastShiftRun"/>），撤离时写进本槽剧情存档。
     /// </summary>
@@ -34,9 +34,12 @@ namespace BossRush
         private Seeker probe;
         private SkyIslandHud hud;
         private RaidOfficialLighting lighting;
+        private LastShiftDaylight daylight;
         private LastShiftWorld world;
         private LastShiftLighting lights;
+        private LastShiftMap map;
         private LastShiftExtraction extraction;
+        private LastShiftYardFx yard;
         private LastShiftTrains trains;
         private LastShiftLoot loot;
         private LastShiftEnemies enemies;
@@ -48,7 +51,7 @@ namespace BossRush
         private Transform regionPoi;
         private string assemblyError, firstReturnReason;
         private bool subscribed, closed, ready, moved, navigationReady, returning, returnRequested, deathPending, loadStarted;
-        private bool pathCompleted, pathValid;
+        private bool pathCompleted, pathValid, kitsHeld;
         internal bool IsClosed { get { return closed; } }
         private int groundMask;
         private float enteredAt, nextHud, nextGroundCheck;
@@ -73,8 +76,7 @@ namespace BossRush
                 reason = L10n.T("少了末班编组站的出击场景包，先更新 Mod 资源", "The Last Shift Yard raid scene bundle is missing. Update the mod's assets");
                 return false;
             }
-            if (owner.GetComponent<LastShiftSession>() != null || owner.GetComponent<TidegateSession>() != null
-                || owner.GetComponent<SkyIslandSession>() != null || owner.GetComponent<ArenaPrototypeSession>() != null)
+            if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("先结束当前的场景旅程，等它收拾完", "End the current scene journey and wait for it to clean up");
                 return false;
@@ -286,6 +288,8 @@ namespace BossRush
                 warm = new TidegateLoot.PrizeCatalog().Prewarm();
                 while (warm.MoveNext()) yield return warm.Current;
             }
+            // 新岗位的随身件和几招的第一遍要趁黑幕还没揭开：放到装配敌人时再做，画面刚亮就顿一下。模型的租约归会话，离图还。
+            Safe("crew_prewarm", delegate { BestiaryBodyAssets.Hold(); kitsHeld = true; LastShiftEnemies.PreloadCrew(world.Root.transform); });
             navigationReady = true;
             deadline = Time.realtimeSinceStartup + 120;
             while ((!lease.LoadFinished || !LevelManager.AfterInit) && lease.Error == null && Time.realtimeSinceStartup < deadline) yield return null;
@@ -321,13 +325,14 @@ namespace BossRush
             if (hud != null && !ReturnVisit())
                 Safe("landing_hint", delegate
                 {
-                    hud.SetLandingHint(L10n.T("首班车要等你站到南护栏后面才进站。看它过了岔，再上悬车楼司机室扳道岔。",
+                    hud.SetLandingHint(L10n.T("首班车要等你站到南护栏后面才进站。看它开进来，再上悬车楼司机室扳道岔。",
                         "The first train waits until you stand behind the south rail. Watch it, then climb to the suspended cab to throw the switch."));
                 });
             safePosition = world.PlayerSpawn.position + Vector3.up * 0.15f;
             moved = ready = true;
             enteredAt = Time.unscaledTime;
             Safe("extraction", delegate { extraction = new LastShiftExtraction(world); });
+            Safe("yard_fx", delegate { yard = new LastShiftYardFx(world); });
             // 一趟一个种子：班次事件、加价台、班单、搜刮都从它派生的独立流里抽（顺序无关）。
             int seed = travel == null ? Guid.NewGuid().GetHashCode() : travel.Seed;
             Safe("trains", delegate
@@ -335,7 +340,7 @@ namespace BossRush
                 var timetable = new LastShiftTimetable(seed, ReturnVisit());
                 string manifest = ManifestFor(timetable, seed);
                 trains = new LastShiftTrains(world, timetable, navigation, extraction, manifest, Status, IsSessionValid,
-                    networked ? (Action<string, int>)RequestDevice : null, networked ? (Action<CharacterMainControl>)TrainImpact : null);
+                    networked ? (Action<string, int>)RequestDevice : null, networked ? (Action<CharacterMainControl>)TrainImpact : null) { Yard = yard, Lights = lights };
                 trains.ManifestExtra = delegate { return LastShiftStory.RecordsLine(run == null ? 0 : run.Records); };
                 // 故事收尾后余响替你打听加价签：运单牌上写着下一班的加价台（2026-11-13 起加价台逐班抽、进站才揭晓）。
                 trains.KnowsPremium = delegate { return LastShiftStory.Journal; };
@@ -352,14 +357,16 @@ namespace BossRush
             {
                 if (trains == null) return;
                 enemies = new LastShiftEnemies(world, trains.Timetable, navigation, seed, ReturnVisit(), IsWorldSessionValid, unreachable, Status,
-                    networked ? (Action<string>)RequestDevice : null, IsSessionValid, networked ? travel.TravelId : null);
+                    networked ? (Action<string>)RequestDevice : null, IsSessionValid, networked ? travel.TravelId : null) { Yard = yard };
                 // 押运警戒：签得越多，押运车厢放下的人越多、补员越快（签收 owner 是唯一事实源）。
                 enemies.Heat = delegate { return loot == null ? 0 : loot.Signatures; };
             });
             Safe("story", delegate { run = new LastShiftRun(world, Status, IsSessionValid); });
+            Safe("map", delegate { map = new LastShiftMap(world, delegate { return trains == null ? null : trains.Chip(); }); });
             if (networked && !deathPending && player != null)
                 Safe("boarding_bandage", delegate { if (LastShiftRuntimeModule.Current != null) LastShiftRuntimeModule.Current.GiveBoardingBandage(player); });
             Safe("boarding_tip", ArrivalTip);
+            ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);
             if (networked) TickCoop();
             Debug.Log(LastShiftRaidScene.LogTag + " ENTER_PASS scene=" + entryScene.path + " nodes=" + navigation.CountWalkableNodes() +
                 " loot=" + world.LootMarkers.Count + " spawns=" + world.SpawnMarkers.Count + " unreachable=" + unreachable.Count +
@@ -377,6 +384,8 @@ namespace BossRush
             TimeOfDayConfig template = LevelConfig.Instance == null ? null : LevelConfig.Instance.timeOfDayConfig;
             if (!synchronous && template == null) throw new InvalidOperationException("官方天气配置缺失，无法创建完整关卡");
             profile = LastShiftRaidScene.CreateProfile();
+            daylight = new LastShiftDaylight();
+            profile.AdjustTimeOfDay = daylight.Apply;
             lease = new ModRaidLease(profile);
             if (synchronous) lease.Prepare(ModBehaviour.GetModPath(), template);
             else lease.BeginPrepare(ModBehaviour.GetModPath(), template);
@@ -512,6 +521,8 @@ namespace BossRush
             try { if (networked) TickCoop(); } catch (Exception e) { TickFault("coop", e); }
             try { if (trains != null && trains.Tick(player, advance)) return; }
             catch (Exception e) { TickFault("trains", e); }
+            try { if (yard != null && trains != null) yard.Tick(trains.Timetable.LineUsed, trains.Timetable.YardClosed, lights); }
+            catch (Exception e) { TickFault("yard_fx", e); }
             try { if (loot != null) loot.Tick(player); } catch (Exception e) { TickFault("loot", e); }
             try
             {
@@ -588,7 +599,7 @@ namespace BossRush
                         : L10n.T("搜刮后从开着的出口撤离：北公路常开", "Loot, then leave through an open exit. The north road is always open"));
                     string counter = run == null ? null : run.Counter();
                     string signed = signatures == 0 ? "" : L10n.T("已签 " + signatures + " 柜 · ", signatures + " signed · ");
-                    if (extraction != null) hud.SetChips((trains != null ? trains.Chip() + " · " : "") + signed + (counter == null ? "" : counter + " · ") + extraction.Describe());
+                    if (extraction != null) hud.SetChips((trains != null ? trains.Chip() + "\n" : "") + signed + (counter == null ? "" : counter + " · ") + extraction.Describe());
                 }
             }
         }
@@ -724,10 +735,16 @@ namespace BossRush
             run = null;
             Safe("enemies", delegate { if (enemies != null) enemies.Dispose(); });
             enemies = null;
+            Safe("crew_kits", delegate { if (kitsHeld) BestiaryBodyAssets.Release(); });
+            kitsHeld = false;
             Safe("loot", delegate { if (loot != null) { loot.Opened -= OnLootOpened; loot.Dispose(); } });
             loot = null;
             Safe("trains", delegate { if (trains != null) trains.Dispose(); });
             trains = null;
+            Safe("yard_fx", delegate { if (yard != null) yard.Dispose(); });
+            yard = null;
+            Safe("map", delegate { if (map != null) map.Dispose(); });
+            map = null;
             Safe("extraction", delegate { if (extraction != null) extraction.Dispose(); });
             extraction = null;
             Safe("path", delegate { if (probe != null) probe.CancelCurrentPathRequest(); });
@@ -741,6 +758,8 @@ namespace BossRush
             lighting = null;
             Safe("world", delegate { if (world != null) world.Dispose(); });
             world = null;
+            Safe("daylight", delegate { if (daylight != null) daylight.Dispose(); });
+            daylight = null;
             Safe("hud", delegate { if (hud != null) hud.Dispose(); });
             hud = null;
             if (returnInputBlock != null) Destroy(returnInputBlock);

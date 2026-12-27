@@ -11,11 +11,12 @@
 // 开火与挥砍不订阅官方静态事件（计划 13.4 新的全局订阅只许 AIMainBrain.OnSoundSpawned）：枪看弹匣数变少、近战看官方攻击动作
 //   CA_Attack.Running 的上升沿，只在手里是百兽志武器时看。
 // 拉近与击退经官方 SetForceMoveVelocity（官方 Movement 每帧用一次就清掉，所以在推动的那几帧里每帧写；到点写一次零速收住）。
-//   Boss（官方 isBoss、地图版 Boss、巢穴主）不吃拉近 / 钉住 / 击退，减速减半；巢穴主的身体本来就由 BestiaryLairs 每帧推着走，这里不碰。
+//   Boss（认法只有 IsBoss 一份：官方 isBoss（三种跟班除外）、地图版 Boss、标记为假的那几位、巢穴主）不吃拉近 / 钉住 / 击退，减速减半；巢穴主的身体本来就由 BestiaryLairs 每帧推着走，这里不碰。
 // 减速与钉住挂在被打者的 WalkSpeed / RunSpeed 上（PercentageMultiply，钉住是 −1），经 RuntimeStatModifierTracker 记账，到点、
 //   目标倒下、换图、模块卸载都摘掉。合并照习性层的 BestiaryAbilityRules.MergeSlow（取更强的比例与更晚的截止）。
 // 岚染那一档电走官方「触电」状态（Health.AddBuff → CharacterMainControl.AddBuff，官方按 buffResist 拦），不借百兽志招式结算
 //   （BestiaryAbility 的落雷会被 PC1 的避雷桩认成雷）。连锁与溅射的伤害是主角打出的效果伤害（isFromBuffOrEffect，不再触发特性）。
+// 联机：客机挂的减速对复刻没有作用，由房主在结算队友那一下时经 TeammateHit 挂到真身上（Integration/Coop/CoopEnemyStatus.cs 调）。
 // 打击感与特效只调 BestiaryHitFeel.PlayWeapon 与特效库（Bestiary/Fx/）。
 // ============================================================================
 
@@ -30,7 +31,7 @@ namespace BossRush
     internal static class BestiaryWeaponTraits
     {
         private const string ModifierContext = "Bestiary weapon trait";
-        private const int PendingSlots = 32, SlowSlots = 12, MarkSlots = 16, ShoveSlots = 8, RecentSlots = 16, ShockSlots = 16, OverlapSlots = 32;
+        private const int PendingSlots = 32, SlowSlots = 12, MarkSlots = 16, ShoveSlots = 24, RecentSlots = 16, ShockSlots = 16, OverlapSlots = 32;
         /// <summary>打中后这么久内倒下算这把武器的击杀（秒）。</summary>
         private const float KillWindow = 0.6f;
         /// <summary>开火反馈之间至少隔这么久（秒）：钉枪一秒 8 发也只出 8 次小枪口烟，不会糊成一团。</summary>
@@ -46,6 +47,8 @@ namespace BossRush
             internal int Weapon;
             internal int Trait;
             internal bool Storm, Ignited, Knock;
+            /// <summary>联机客机：触电已在受击那一刻掷过；掷中的已挂在那一下伤害上交给房主。</summary>
+            internal bool ShockRolled, Shocked;
         }
 
         private sealed class Slowed
@@ -162,11 +165,17 @@ namespace BossRush
                         TraitProcs[trait]++;
                         break;
                 }
+                bool storm = trait >= 0 && BestiaryItemCatalog.IsStormGear(weapon);
+                // 联机客机：触电会跳伤害，事后直调 AddBuff 会和房主那份叠成两份，所以当场挂在这一下上（独立联机版）
+                bool shockRolled = storm && BossRushCoop.IsClient && (info.buff == null || !(info.buffChance > 0f));
+                bool shocked = shockRolled && BestiaryItemCatalog.StormShocks(Roll(), LastShockAt(health), Time.time)
+                    && CoopCombat.CarryBuff(ref info, GameplayDataSettings.Buffs.Electric);
+                if (shocked) NoteShock(health, Time.time);
                 if (pendingCount >= PendingSlots) return;
                 pending[pendingCount++] = new Pending
                 {
                     Victim = victim, Health = health, Point = info.damagePoint, Damage = info.damageValue, Weapon = weapon, Trait = trait,
-                    Storm = trait >= 0 && BestiaryItemCatalog.IsStormGear(weapon), Ignited = ignited, Knock = knock,
+                    Storm = storm, Ignited = ignited, Knock = knock, ShockRolled = shockRolled, Shocked = shocked,
                 };
             }
             catch (Exception e)
@@ -300,15 +309,7 @@ namespace BossRush
                     TraitProcs[p.Trait]++;
                     break;
                 case BestiaryItemCatalog.TraitFrost:
-                    if (!dead)
-                    {
-                        Slowed s = SlotFor(victim);
-                        if (s != null)
-                        {
-                            MergeSlow(s, BestiaryItemCatalog.ScaledSlow(BestiaryItemCatalog.FrostSlow, boss), now + BestiaryItemCatalog.FrostSlowSeconds, now);
-                            TraitProcs[p.Trait]++;
-                        }
-                    }
+                    if (!dead) FrostHit(victim, boss, now);
                     break;
                 case BestiaryItemCatalog.TraitChain:
                     Chain(p, main, now);
@@ -317,12 +318,13 @@ namespace BossRush
                     Burst(p, main);
                     break;
             }
-            if (p.Storm && !dead && BestiaryItemCatalog.StormShocks(Roll(), LastShockAt(h), now))
+            if (p.Storm && !dead && (p.ShockRolled ? p.Shocked : BestiaryItemCatalog.StormShocks(Roll(), LastShockAt(h), now)))
             {
                 Duckov.Buffs.Buff electric = GameplayDataSettings.Buffs.Electric;
                 if (electric != null)
                 {
-                    h.AddBuff(electric, main, p.Weapon);
+                    // 客机上那一下已经带着别的状态、挂不上时才走到这里：来源留空，本机那份不会再上报一遍跳伤
+                    if (!p.Shocked) h.AddBuff(electric, BossRushCoop.IsClient ? null : main, p.Weapon);
                     NoteShock(h, now);
                     StormShocks++;
                     BestiaryAbilityFx.HitPuff(p.Point, BestiaryFxStyle.Lightning);
@@ -337,18 +339,104 @@ namespace BossRush
             NoteRecent(h, victim, p.Trait, p.Point, now);
         }
 
-        /// <summary>Boss：官方 isBoss、地图版 Boss、巢穴主（家族 slot = lair）。</summary>
-        private static bool IsBoss(CharacterMainControl c)
+        /// <summary>
+        /// 玩家武器「认谁是 Boss」只有这一份（owner 2026-12-25 定统一）：官方首领标记（三种跟班除外，IsFlaggedMinion）、地图版 Boss、标记为假的那几位（IsUnflaggedBoss）、
+        /// 巢穴主（家族 slot = lair）。百兽志武器的拉近 / 钉住 / 减速打折、套装击退、岚式武器的推拉直接问它；
+        /// 断界戟、龙王枪奇点、望月川水枪和闸刀经 ImmuneToPlayerDisplacement 问它。调用方只有玩家武器这一类，掉落、图鉴、任务不读它。
+        /// 不看血条的 Boss 图标：天空岛和望月川的普通守备借官方首领的身子刷出来，标记关了、图标还在，看图标会把小兵也算进来。
+        /// </summary>
+        internal static bool IsBoss(CharacterMainControl c)
         {
-            if (c.characterPreset != null && c.characterPreset.isBoss) return true;
+            if (c.characterPreset != null && c.characterPreset.isBoss && !IsFlaggedMinion(c.characterPreset.nameKey)) return true;
             if (BestiaryMapBossLoot.Owns(c)) return true;
+            if (IsUnflaggedBoss(c.characterPreset)) return true;
+            return IsLairLord(c);
+        }
+
+        /// <summary>巢穴主（家族 slot = lair）。它克隆官方熊预设，不带 Boss 标记也不带 Boss 图标，只能按家族认；星阙、折月的击退和龙王枪奇点的拽靠这个跳过它。</summary>
+        internal static bool IsLairLord(CharacterMainControl c)
+        {
             BestiaryMember m = c.GetComponent<BestiaryMember>();
             if (m == null || m.Ecology == null) return false;
             BestiaryFamily family = m.Ecology.FamilyOf(m);
             return family != null && family.Slot == BestiarySlot.Lair;
         }
 
+        /// <summary>
+        /// 官方给三种跟班也挂了首领标记：矮鸭的雇佣兵（60 血）、噗咙噗咙的噗咙（84）、落单的蝇蝇队员（85）。它们按小怪算（owner 2026-12-25 选）。
+        /// 按名字键认：Mode E / F 克隆预设会改资源名，名字键不变；挂着标记又用这三个键的官方预设各只有一个。
+        /// </summary>
+        private static bool IsFlaggedMinion(string key)
+        {
+            return key == "Cname_Usec" || key == "Cname_StormBoss1_Child" || key == "Cname_Boss_Fly_Alone";
+        }
+
+        // 官方 156 个预设里，带 Boss 图标却没有首领标记的只有两个（2026-12-25 从游戏文件读的）。
+        // 观测者（EnemyPreset_Snow_Raider）按名字键认：Mode E / F 会把预设克隆一份挂回去，资源名多出 (Clone)，名字键不变。
+        // 另一个的名字键是空的，只能按预设资源名认；键空着的进不了 Mode E / F 的池子，遇不到克隆。
+        private const string OfficialObserverKey = "Cname_RaiderIce";
+        private const string OfficialLittleBossPreset = "EnemyPreset_LittleBoss";
+        // 丧尸模式 Boss 展示预设的名字键前缀（ZombieModeBossVisuals.Initialize 里拼的那一个）；普通丧尸和精英没有展示预设。
+        // 两边的字面量由 BossDisplacementImmunityGuard 对齐。
+        private const string ZombieBossKeyPrefix = "BossRush_ZombieMode_Boss_";
+
+        /// <summary>
+        /// 首领标记可能是假的那几位 Boss：Mod 里的幽灵女巫、龙裔遗族、焚天龙皇、丧尸模式 Boss 和官方的观测者按各自的名字键认；
+        /// 官方 LittleBoss 没有名字键，按预设资源名认。
+        /// </summary>
+        private static bool IsUnflaggedBoss(CharacterRandomPreset preset)
+        {
+            if (preset == null) return false;
+            string key = preset.nameKey;
+            // 键空着才读资源名：preset.name 每读一次就分配一个字符串，望月和锚链炮每帧对每个目标都问。
+            if (string.IsNullOrEmpty(key)) return preset.name == OfficialLittleBossPreset;
+            return key == OfficialObserverKey || key == PhantomWitchConfig.BossNameKey || key == DragonDescendantConfig.BOSS_NAME_KEY
+                || key == DragonKingConfig.BossNameKey || key.StartsWith(ZombieBossKeyPrefix, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 玩家武器搬不动、也定不住的目标：Boss 和巢穴主（owner 2026-12-25 定）。断界戟的挑飞和拉扯、龙王枪奇点的拽、
+        /// 望月川水枪的冲退和定住、闸刀的电击硬直都问这一个函数。名字叫 Displacement，定住和硬直也归它管，别处不要另写一份。
+        /// 认谁是 Boss 只有 IsBoss 一份，这里只多一道空判断。伤害、灼烧不归它管；减速由各武器自己按 IsBoss 打折。
+        /// </summary>
+        internal static bool ImmuneToPlayerDisplacement(CharacterMainControl c)
+        {
+            return c != null && IsBoss(c);
+        }
+
         // ---------------- 钉枪与冰霜狙：减速、钉住 ----------------
+
+        /// <summary>这把武器打中会减速或钉住（钉枪、冰霜狙）。</summary>
+        internal static bool Hampers(int weaponTypeId)
+        {
+            int trait = BestiaryItemCatalog.TraitOf(weaponTypeId);
+            return trait == BestiaryItemCatalog.TraitPin || trait == BestiaryItemCatalog.TraitFrost;
+        }
+
+        /// <summary>联机房主：队友用钉枪 / 冰霜狙打中了 victim。叠层、冷却、Boss 折扣照单机算，到点由 FrameSlows 摘（独立联机版）。</summary>
+        internal static void TeammateHit(CharacterMainControl victim, int weaponTypeId, Vector3 point)
+        {
+            try
+            {
+                int trait = BestiaryItemCatalog.TraitOf(weaponTypeId);
+                bool boss = IsBoss(victim);
+                float now = Time.time;
+                if (trait == BestiaryItemCatalog.TraitPin) PinHit(victim, boss, now, point);
+                else if (trait == BestiaryItemCatalog.TraitFrost) FrostHit(victim, boss, now);
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog(BestiaryItems.LogPrefix + "[WARNING] 队友的减速没挂上: " + e.Message);
+            }
+        }
+
+        private static void FrostHit(CharacterMainControl victim, bool boss, float now)
+        {
+            Slowed s = SlotFor(victim);
+            if (s == null) return;
+            MergeSlow(s, BestiaryItemCatalog.ScaledSlow(BestiaryItemCatalog.FrostSlow, boss), now + BestiaryItemCatalog.FrostSlowSeconds, now);
+            TraitProcs[BestiaryItemCatalog.TraitFrost]++;
+        }
 
         private static void PinHit(CharacterMainControl victim, bool boss, float now, Vector3 point)
         {
@@ -432,6 +520,8 @@ namespace BossRush
         {
             if (who == null) return;
             velocity.y = 0f;
+            // 联机客机：敌人的位置归房主，本地推了当帧就被同步盖掉，交给房主推（独立联机版）
+            if (CoopEnemyShove.Relay(who, velocity, until - Time.time, false)) return;
             for (int i = 0; i < shoveCount; i++)
             {
                 if (!ReferenceEquals(shoves[i].Who, who)) continue;

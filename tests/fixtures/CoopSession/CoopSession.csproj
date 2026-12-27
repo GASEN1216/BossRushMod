@@ -4,6 +4,7 @@
     <Compile Include="Program.cs"/><Compile Include="Stubs.cs"/><Compile Include="PacketFrames.cs"/><Compile Include="ReadyAssetIdentity.cs"/><Compile Include="SceneGeneration.cs"/><Compile Include="Compatibility.cs"/>
     <Compile Include="$(IntermediateOutputPath)ProductionPlayer.g.cs"/>
     <Compile Include="../../../Common/Coop/BossRushCoopRuntimeModule.cs"/>
+    <Compile Include="../../../Common/Coop/BossRushCoopFileHash.cs"/>
     <Compile Include="../../../Common/Coop/BossRushCoopSceneIdentity.cs"/>
     <Compile Include="../../../Common/Coop/BossRushCoopPacketFrames.cs"/>
     <Compile Include="../../../Common/Coop/BossRushCoopProtocol.cs"/>

@@ -466,9 +466,9 @@ namespace BossRush
 
         /// <summary>
         /// 玩家死亡保护（BossRush期间）- 参考keep_items_on_death实现（LootAndRewards 分部实现）
-        /// 不干预游戏死亡流程，只阻止物品掉落
+        /// 不干预游戏死亡流程，只阻止物品掉落；联机时房主先倒、队友后倒，由 TickCoopArenaTeamDeath 补调
         /// </summary>
-        private void OnPlayerDeathInBossRush_LootAndRewards(Health deadHealth, DamageInfo damageInfo)
+        internal void OnPlayerDeathInBossRush_LootAndRewards(Health deadHealth, DamageInfo damageInfo)
         {
             try
             {

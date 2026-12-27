@@ -18,7 +18,7 @@ namespace BossRush
     {
         private sealed class CoopZombieKillOptions
         {
-            internal int Siphon, SecondWind, DoomPulse, Kills;
+            internal int Siphon, SecondWind, DoomPulse, Kills, Blast;
         }
         private readonly Dictionary<string, CoopZombieKillOptions> coopZombieKillOptions
             = new Dictionary<string, CoopZombieKillOptions>(StringComparer.Ordinal);
@@ -53,19 +53,35 @@ namespace BossRush
         {
             if (!BossRushCoop.IsHost || player == null || player.IsLocal || !IsCoopZombieParticipant(player)) return;
             if (reward != ZombieModeRewardType.TriggerPurificationSiphon
-                && reward != ZombieModeRewardType.TriggerSecondWind && reward != ZombieModeRewardType.TriggerDoomPulse) return;
+                && reward != ZombieModeRewardType.TriggerSecondWind && reward != ZombieModeRewardType.TriggerDoomPulse
+                && reward != ZombieModeRewardType.DemoBlastRadius) return;
             string key = CoopZombieParticipantKey(player);
             CoopZombieKillOptions options;
             if (!coopZombieKillOptions.TryGetValue(key, out options))
                 coopZombieKillOptions.Add(key, options = new CoopZombieKillOptions());
             if (reward == ZombieModeRewardType.TriggerPurificationSiphon) options.Siphon = Math.Min(2, options.Siphon + 1);
             else if (reward == ZombieModeRewardType.TriggerSecondWind) options.SecondWind = Math.Min(5, options.SecondWind + 1);
+            else if (reward == ZombieModeRewardType.DemoBlastRadius) options.Blast = Math.Min(3, options.Blast + 1);
             else options.DoomPulse = Math.Min(3, options.DoomPulse + 1);
+        }
+
+        /// <summary>房主：队友扔的雷按他本人的「破片扩爆」层数放大。那张卡只发给爆破手，记到层数就是爆破手。</summary>
+        private float GetCoopZombieRemoteExplosionScale(CharacterMainControl thrower)
+        {
+            if (!BossRushCoop.IsHost || coopZombieKillOptions.Count == 0) return 1f;
+            BossRushCoopPlayer player = BossRushCoop.FindPlayer(BossRushCoop.GetPlayerId(thrower));
+            CoopZombieKillOptions options;
+            if (player == null || player.IsLocal || !IsCoopZombieParticipant(player)
+                || !coopZombieKillOptions.TryGetValue(CoopZombieParticipantKey(player), out options)) return 1f;
+            return 1f + 0.25f * options.Blast;
         }
 
         private void HandleCoopZombieRemoteKillRewards(int runId, DamageInfo damageInfo,
             CharacterMainControl victim, ZombieModeEnemyRuntimeMarker marker)
         {
+            // 精英击杀的额外支援令不分谁打的：房主自己那份在死亡结算里加，队友的从这里发。
+            if (BossRushCoop.IsHost && marker != null && !marker.IsBoss && marker.RunId == runId
+                && marker.EnemyKind == ZombieModeEnemyKind.Elite && IsZombieModeRunValid(runId)) ShareCoopZombieRequisition(1);
             if (!BossRushCoop.IsHost || !IsZombieModeRunValid(runId) || damageInfo.isFromBuffOrEffect
                 || victim == null || marker == null || marker.RunId != runId || damageInfo.fromCharacter == null) return;
             string playerId = BossRushCoop.GetPlayerId(damageInfo.fromCharacter);

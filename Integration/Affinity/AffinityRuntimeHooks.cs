@@ -3,6 +3,7 @@ using System;
 namespace BossRush
 {
     /// <summary>好感度系统的运行时状态与生命周期 owner。</summary>
+    [BossRushAlwaysOn("好感被各包的常驻居民共用")]
     internal sealed class AffinityRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour _owner;

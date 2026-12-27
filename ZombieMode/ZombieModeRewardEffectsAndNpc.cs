@@ -425,7 +425,8 @@ namespace BossRush
             interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Requisition(
                 ZombieModeTuning.FieldRequisitionCostPerService,
                 price => CanAffordZombieModeRequisitionForRealNpc(npc.transform, price),
-                price => TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"));
+                price => TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"),
+                price => RefundZombieModeRequisitionForRealNpc(npc.transform, price, true));
 
             return npc;
         }
@@ -934,7 +935,11 @@ namespace BossRush
                 try
                 {
                     health.SetInvincible(true);
-                    health.SetHealth(health.MaxHealth);
+                    float maxHealth = health.MaxHealth;
+                    if (health.CurrentHealth != maxHealth)
+                    {
+                        health.SetHealth(maxHealth);
+                    }
                 }
                 catch (System.Exception e)
                 {
@@ -987,6 +992,9 @@ namespace BossRush
 
         private void ClearZombieModeTemporaryNpcThreatTargets()
         {
+            // 大批丧尸通常盯着同一个玩家，父级标记只查一次。仅在本次巡检内复用。
+            DamageReceiver previousReceiver = null;
+            bool previousIsNpc = false;
             for (int i = 0; i < runState.RunOnlyObjects.Count; i++)
             {
                 ZombieModeRunOnlyRecord record = runState.RunOnlyObjects[i];
@@ -1008,10 +1016,14 @@ namespace BossRush
                 }
 
                 AICharacterController ai = GetZombieModeEnemyAI(record.GameObject, marker);
-                if (ai == null || !IsZombieModeTemporaryNpcDamageReceiver(ai.searchedEnemy))
+                if (ai == null || ai.searchedEnemy == null) continue;
+                DamageReceiver receiver = ai.searchedEnemy;
+                if (!ReferenceEquals(previousReceiver, receiver))
                 {
-                    continue;
+                    previousReceiver = receiver;
+                    previousIsNpc = IsZombieModeTemporaryNpcDamageReceiver(receiver);
                 }
+                if (!previousIsNpc) continue;
 
                 ai.searchedEnemy = null;
                 ai.noticed = false;

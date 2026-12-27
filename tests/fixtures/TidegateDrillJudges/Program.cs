@@ -145,6 +145,7 @@ namespace BossRush
             Check(!Runner.TidegateDrillLevelOk(double.NaN, 0.45, 0.03)
                 && !Runner.TidegateDrillLevelOk(0.45, double.PositiveInfinity, 0.03), "shader_levels_require_finite_values");
             foreach (string failure in TidegateEnemies.CheckLateSpawnCancellation()) Check(false, failure);
+            DroneWarningRegression.Run(Check);
             foreach (string failure in TidegateEnemies.CheckRaidVariety()) Check(false, failure);
             foreach (string failure in TidegateEnemies.CheckSquadPatrol()) Check(false, failure);
             // 三轮真实吊装曲线，极长帧也不能跳过落区预告。死亡边沿与物体接地只重合一帧。

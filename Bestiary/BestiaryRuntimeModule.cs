@@ -22,6 +22,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal sealed class BestiaryRuntimeModule : BossRushRuntimeModuleBase
     {
         internal static BestiaryRuntimeModule Current { get; private set; }
@@ -219,7 +220,7 @@ namespace BossRush
             return TryGetRaidNow(out player, out scene, out modScene);
         }
 
-        /// <summary>普通官方出击（不含三张 Mod 图）：岚潮的翻转判据与官方杂兵加强用（P6），和刷怪走同一个判据入口。</summary>
+        /// <summary>普通官方出击（不含三张 Mod 图）：岚潮的翻转判据、岚眼与岚化首领用（P6），和刷怪走同一个判据入口。</summary>
         internal bool OfficialRaidNow()
         {
             CharacterMainControl player;
@@ -228,7 +229,7 @@ namespace BossRush
             return TryGetRaidNow(out player, out scene, out modScene) && modScene == null;
         }
 
-        /// <summary>三张 Mod 图（潮闸镇、末班编组站、天空岛）的正常出击：Mod 图守备队与 Boss 的岚潮加强用（P10），和刷怪走同一个判据入口。</summary>
+        /// <summary>三张 Mod 图（潮闸镇、末班编组站、天空岛）的正常出击：Mod 图 Boss 的岚潮加强用（P10），和刷怪走同一个判据入口。</summary>
         internal bool ModRaidNow()
         {
             CharacterMainControl player;
@@ -284,6 +285,7 @@ namespace BossRush
         {
             // 切图时先关掉上一趟（OnUpdate 受游戏场景门控，加载画面里不跑）。子场景加载时关卡还在，不关。
             if (raid != null && raid.Level == null) CloseRaid();
+            critters.CloseIfLevelGone();
         }
 
         public override void OnDestroy()
@@ -312,6 +314,7 @@ namespace BossRush
             StormSurgeVariants.ResetStaticCaches();
             BestiaryFxStormTaint.ResetStaticCaches();
             BestiaryFxAtlas.ResetStaticCaches();
+            StormLordPaints.ResetStaticCaches();
             BestiaryFxShared.ResetStaticCaches();
             BestiaryAbilityFx.ResetFxB2Caches();
             rejectedLevel = null;

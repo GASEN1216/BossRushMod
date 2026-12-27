@@ -83,7 +83,15 @@ def check(sources):
     need(build, "if (F3GameplayValidationRunner.IsRunning) return null;", "F3 自动验收在跑时不弹模态总结（会挡住后续用例）")
     need(build, "if (!ModeHSessionSummary.HasFacts && openMatch < 0) return null;", "这一趟什么都没发生时不弹")
     need(build, "DescribeSummaryBet(page, ModeHSessionSummary.FindBet(key)", "每场的押注结果取自抄下的账本快照")
-    need(build, "record.status == ModeHCashBetService.StatusRefunded", "原样退回单列")
+    need(build, "if (IsReturnedStake(record)) refunded.Add(DescribeRecordStake(record));", "原样退回单列")
+    returned = body("bet", "private static bool IsReturnedStake(ModeHCashBetRecord record)")
+    need(returned, "record.status == ModeHCashBetService.StatusRefunded", "原样退回只认退回状态")
+    need(returned, "record.kind != ModeHCashBetService.KindChips", "筹码退回筹码、赛季不打了就作废，不当成退回的钱列出来")
+    ordered(build, ['L10n.T("押注输赢：", "Bet result: ")', "string chipLine = DescribeSummaryChips(runId);",
+                    "if (chipLine != null) page.Lines.Add(chipLine);"],
+            "这一季押过筹码时总结要写手上筹码 / 换到多少钱")
+    need(body("bet", "private static string DescribeSummaryChips(string runId)"),
+         "ModeHCashBetService.TryGetSeasonCashOut(runId, out paid)", "换没换过钱以账本为准")
     need(build, "operation.selectedRewardKitId", "赛季奖励（解锁的整备）取自奖励 operation")
 
     observe = body("ui_flow", "private void ObserveLifecycleForSummary(ModeHLifecycle lifecycle)")
@@ -127,6 +135,12 @@ PROBES = [
     ("ui_flow", "            ObserveLifecycleForSummary(lifecycle);\n", ""),
     ("ui_flow", "                        ModeHSessionSummary.NoteInterrupted(_runState.RunId, _runState.MatchIndex);\n", ""),
     ("bet", "            ModeHSessionSummary.NoteBet(ModeHCashBetService.Current); // 本场总结的「原样退回」\n", ""),
+    ("bet", "            return record != null && record.status == ModeHCashBetService.StatusRefunded\n                && record.kind != ModeHCashBetService.KindChips;",
+     "            return record != null && record.status == ModeHCashBetService.StatusRefunded;"),
+    ("bet", "            return record != null && record.status == ModeHCashBetService.StatusRefunded\n                && record.kind != ModeHCashBetService.KindChips;",
+     "            return record != null\n                && record.kind != ModeHCashBetService.KindChips;"),
+    ("ui_flow", "            if (chipLine != null) page.Lines.Add(chipLine);\n", ""),
+    ("bet", "            return ModeHCashBetService.TryGetSeasonCashOut(runId, out paid)\n", "            return (paid = 0L) < 0L\n"),
     ("summary", "                    IsCancel = true, // ESC = 返回基地 / 关闭：这一页只有这一个去处\n", ""),
     ("summary", "            _onClosed = null;\n            Close();\n        }\n\n        private static void Close()",
      "            Close();\n        }\n\n        private static void Close()"),

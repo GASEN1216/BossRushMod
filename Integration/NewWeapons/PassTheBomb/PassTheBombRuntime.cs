@@ -98,6 +98,9 @@ namespace BossRush
                 if (!hurtSubscribed)
                 {
                     Health.OnHurt += OnHurt;
+                    // 联机客机：打中敌人走房主回执（挂弹、甩出去）；挨打时原生那一声不带攻击者，敌人把炸弹还回来听 Struck
+                    CoopCombat.Hit += OnHurt;
+                    CoopCombat.Struck += OnHurt;
                     hurtSubscribed = true;
                 }
             }
@@ -113,6 +116,8 @@ namespace BossRush
             if (hurtSubscribed)
             {
                 Health.OnHurt -= OnHurt;
+                CoopCombat.Hit -= OnHurt;
+                CoopCombat.Struck -= OnHurt;
                 hurtSubscribed = false;
             }
             generation++;

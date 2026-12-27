@@ -205,13 +205,13 @@ namespace BossRush
             if (guarded)
             {
                 Burst(center + outward.normalized * GetCoreRadius(),
-                    BossRushFxKit.Shockwave(new Color(1f, 0.92f, 0.7f, 0.55f), GetCoreRadius() * 1.4f, 1.25f, 0.18f, false));
+                    BossRushFxKit.Shockwave(new Color(1f, 0.92f, 0.7f, 0.55f), GetCoreRadius() * 1.4f, 1.25f, 0.18f, false), true);
             }
             BossRushFxBurst chips = BossRushFxKit.Sparks(guarded ? new Color(1f, 0.95f, 0.8f) : EclipseBloomVisuals.PaleGold, guarded ? 3 : 7);
             chips.Cone = 40f; chips.Direction = outward;
             chips.SpeedMin = 3f; chips.SpeedMax = 6.5f; chips.Gravity = 0.8f;
             chips.LifeMin = 0.2f; chips.LifeMax = 0.4f;
-            Burst(center + outward.normalized * GetCoreRadius(), chips);
+            Burst(center + outward.normalized * GetCoreRadius(), chips, true);
         }
 
         /// <summary>花瓣中弹：该瓣短暂提亮、微微一缩，掉几点熔金。</summary>
@@ -224,7 +224,7 @@ namespace BossRush
             BossRushFxBurst chips = BossRushFxKit.Sparks(EclipseBloomVisuals.Sun, 5);
             chips.SpeedMin = 2f; chips.SpeedMax = 4.5f; chips.Gravity = 1.1f;
             chips.LifeMin = 0.25f; chips.LifeMax = 0.45f;
-            Burst(point.sqrMagnitude > 0.0001f ? point : _petals[index].position, chips);
+            Burst(point.sqrMagnitude > 0.0001f ? point : _petals[index].position, chips, true);
         }
 
         internal void PlayPetalBreak(int index)
@@ -573,10 +573,21 @@ namespace BossRush
             }
         }
 
-        private void Burst(Vector3 position, BossRushFxBurst spec)
+        /// <summary>
+        /// 联机时每台机器都有一具完整的花冠，出场、喷发、破瓣各放各的：直接建粒子，不走会被投影转发的 PlayBurst，免得叠好几遍。
+        /// 中弹火花由打中的那台机器触发，别人那边没有，shared 传 true 走投影。
+        /// 死亡段只由房主放并投影：打死它的客机上复制体血量不清零就被销毁，等不到自己演；客机身体还在时也不再放，免得叠两遍。
+        /// </summary>
+        private void Burst(Vector3 position, BossRushFxBurst spec, bool shared = false)
         {
-            ParticleSystem ps = BossRushFxKit.PlayBurst(position, spec);
+            if (_released)
+            {
+                if (BossRushCoop.IsClient) return;
+                shared = true;
+            }
+            ParticleSystem ps = shared ? BossRushFxKit.PlayBurst(position, spec) : BossRushFxKit.CreateInactiveBurst(spec);
             if (ps == null) return;
+            if (!shared) BossRushFxKit.StartBurst(ps, position);
             ps.transform.SetParent(transform, true);
             ModEntityFogVisibility.Attach(ps.gameObject, _boss != null ? _boss.transform : transform);
         }

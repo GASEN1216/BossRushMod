@@ -16,7 +16,8 @@ C. 每帧成本（§4.12）：Frame 只在池子有活的、或有成员在冲�
    池子与招式下标表（构造时）和成员加成记录（第一次挂加成时）。池子按 MaxCasts / MaxFields / MaxSlows 定长。
    落招占用直到伤害回调结束才释放，落招与区域按分配 / 释放计数，帧内新增的亡语继续参与后续结算。
 D. 公平与范围：只有离玩家 ActiveRadius 内的成员放招；伤害只经 BestiaryAbilityRules.DamageFor 算、只在 Hurt 里写进官方
-   DamageInfo（无视护甲、标成效果伤害），应用共享防护减伤后只调一次官方 Health.Hurt；可躲的招翻滚中不吃；打到谁只看 Tick 交来的玩家与登记成员，
+   DamageInfo（无视护甲、标成效果伤害），应用共享防护减伤后只调一次官方 Health.Hurt（联机队友是代理角色，改经它的受击体转给本人）；
+   可躲的招翻滚中不吃；打到谁只看 Tick 交来的玩家与登记成员（联机房主再加圈里的队友，按打玩家的口径算），
    按官方 Team.IsEnemy、伏击潜伏中的不挨打。落招一律先建预警（BestiaryFxTelegraph），结算只在 ResolveCast、区域结算、
    冲撞贴身与警报减速四处。
 E. 还原：减速经 MergeSlow 合并、比例变了先摘再挂，到点 / 对象没了摘掉；加成同理；正面减伤 / 护盾只经 RegisterGuard 登记、
@@ -231,7 +232,7 @@ def main():
     )
     for m in re.finditer(r"\bnew\s+([\w.]+)", abil):
         line = abil[abil.rfind("\n", 0, m.start()) + 1:abil.find("\n", m.end())].strip()
-        if m.group(1) in ("Vector3", "BestiaryTriggerInput", "DamageInfo", "ElementFactor"):
+        if m.group(1) in ("Vector3", "BestiaryMight", "BestiaryTriggerInput", "DamageInfo", "ElementFactor"):
             continue
         if line in allowed_lines or re.match(r"private readonly \w+\[\] \w+ = NewPool<", line):
             continue
@@ -244,21 +245,32 @@ def main():
     if "bool near = hasPlayer && HorizontalD2(pos, at) <= BestiaryAbilityRules.ActiveRadius * BestiaryAbilityRules.ActiveRadius;" not in tick_ability \
             or "if (!near) return false;" not in tick_ability:
         errors.append("D 只有离玩家 ActiveRadius 内的成员放招")
-    if len(re.findall(r"BestiaryAbilityRules\.DamageFor\(", abil)) != 1 or \
-            "float damage = BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, familyDamage, isPlayer);" not in compact(method_body(abil, "private bool HitOne(")):
-        errors.append("D 伤害只在 HitOne 里经 BestiaryAbilityRules.DamageFor 算一次")
+    if len(re.findall(r"BestiaryAbilityRules\.(?:DamageFor|DamageToPlayer)\(", abil)) != 2 or \
+            "float damage = isPlayer ? BestiaryAbilityRules.DamageToPlayer(a, tier, might) : BestiaryAbilityRules.DamageFor(a, h.MaxHealth, tier, might.Family, false);" \
+            not in compact(method_body(abil, "private bool HitOne(")):
+        errors.append("D 伤害只在 HitOne 里算一次：玩家按固定伤害（DamageToPlayer）、怪按生命上限比例（DamageFor）")
     hit_one = compact(method_body(abil, "private bool HitOne("))
     in_order(hit_one, ["if (h == null || h.IsDead) return false;", "if (dodgeable && victim.Dashing) return false;",
-                       "if (damage > 0f) Hurt(h, victim, damage, a, source, from);",
+                       "if (damage > 0f) Hurt(h, victim, damage, isPlayer, a, source, from);",
                        "if (a.Slow > 0f) ApplySlow(victim, a.Slow, now + a.SlowSeconds, now);"], "D HitOne（翻滚躲得过、伤害、减速）", errors)
     hurt = compact(method_body(abil, "private static void Hurt("))
-    in_order(hurt, ["info.damageValue = damage;", "info.ignoreArmor = true;", "info.isFromBuffOrEffect = true;",
-                    "if (ReceiverDamageScaling.IsArmed) ReceiverDamageScaling.Apply(victim.mainDamageReceiver, ref info);", "h.Hurt(info);"],
-              "D Hurt（无视护甲、标成效果伤害、共用防护减伤、一次官方 Health.Hurt）", errors)
+    in_order(hurt, ["info.damageValue = damage;", "info.ignoreArmor = !armored;", "info.isFromBuffOrEffect = true;",
+                    "if (ReceiverDamageScaling.IsArmed) ReceiverDamageScaling.Apply(victim.mainDamageReceiver, ref info);",
+                    "if (Teammate(victim)) { DamageReceiver body = victim.mainDamageReceiver; if (body != null) body.Hurt(info); return; }", "h.Hurt(info);"],
+              "D Hurt（打玩家吃护甲、标成效果伤害、共用防护减伤；联机队友经受击体转给本人，其余一次官方 Health.Hurt）", errors)
     if len(re.findall(r"\bReceiverDamageScaling\.Apply\(", abil)) != 1:
         errors.append("D 主动招式只在官方 Health.Hurt 之前结算一次减伤")
-    if len(re.findall(r"\.damageValue\s*=(?!=)", abil)) != 1 or len(re.findall(r"\.Hurt\(", abil)) != 1:
-        errors.append("D 招式文件只许在 Hurt 里写一次 damageValue、调一次官方 Hurt")
+    # 2026-12-25 联机：队友在房主这头是代理角色，直进它的 Health 会被联机模组吞掉，所以 Hurt 里多一处经受击体的；别处仍不许调。
+    if len(re.findall(r"\.damageValue\s*=(?!=)", abil)) != 1 or len(re.findall(r"\.Hurt\(", abil)) != 2 \
+            or len(re.findall(r"\.Hurt\(", method_body(abil, "private static void Hurt("))) != 2:
+        errors.append("D 招式文件只许在 Hurt 里写一次 damageValue、调官方 Hurt（本机直进 Health 一处、联机队友经受击体一处）")
+    in_order(hit_one, ["bool mate = Teammate(victim);", "bool local = isPlayer && !mate;", "isPlayer = isPlayer || mate;",
+                       "float damage = isPlayer ? BestiaryAbilityRules.DamageToPlayer(a, tier, might)",
+                       "if (local && damage > 0f) PlayerHitFeel("],
+             "D HitOne（联机队友按打玩家的口径算；受击手感只给本机主角）", errors)
+    teammate = compact(method_body(abil, "private static bool Teammate("))
+    if "return BossRushCoop.IsHost && c != null && !c.IsMainCharacter && BossRushCoop.IsPlayer(c);" not in teammate:
+        errors.append("D Teammate 只认联机房主眼里别的玩家的代理角色（单机恒为假）")
     hittable = compact(method_body(abil, "private static bool Hittable("))
     if "if (h == null || h.IsDead || !Team.IsEnemy(team, c.Team)) return false;" not in hittable or "Mathf.Abs(at.y - center.y) <= VerticalReach" not in hittable:
         errors.append("D Hittable 按官方 Team.IsEnemy 判敌我、不隔层打")
@@ -267,9 +279,18 @@ def main():
                         "if (o == null || o.Down || o.Dormant) continue;", "ReferenceEquals(c, source)"],
              "D HitArea（只打 Tick 交来的玩家与登记成员、伏击潜伏中的不挨打、不打自己）", errors)
     hit_sites = sorted(set(callers(abil, "HitArea", sigs) + callers(abil, "HitOne", sigs)))
-    expect_sites = sorted(["private void ResolveCast(", "private void FrameAreas(", "private void FrameRush(", "private bool Alarm(", "private int HitArea("])
+    expect_sites = sorted(["private void ResolveCast(", "private void FrameAreas(", "private void FrameRush(", "private bool Alarm(", "private int HitArea(",
+                           "private int HitTeammates("])
     if hit_sites != expect_sites:
-        errors.append("D 结算只在 ResolveCast、区域结算、冲撞贴身与警报减速四处（外加 HitArea 自己），实际 %s" % hit_sites)
+        errors.append("D 结算只在 ResolveCast、区域结算、冲撞贴身与警报减速四处（外加 HitArea 自己和它在联机房主上补的 HitTeammates），实际 %s" % hit_sites)
+    # 2026-12-25 联机：圈里的队友只由 HitArea 在房主上补结算一次，跳过已经算过的那一位、施放者和巢穴主锁定的目标。
+    if callers(abil, "HitTeammates", sigs) != ["private int HitArea("] \
+            or "if (teammates && BossRushCoop.IsHost) hits += HitTeammates(a, team, source, might, center, r2, dodgeable, now, lairVictim);" not in hit_area:
+        errors.append("D HitTeammates 只由 HitArea 在联机房主上调一次")
+    in_order(compact(method_body(abil, "private int HitTeammates(")),
+             ["if (all[i].IsLocal || c == null || ReferenceEquals(c, player) || ReferenceEquals(c, source) || ReferenceEquals(c, lairVictim)",
+              "if (Hittable(c, team, center, r2) && HitOne(a, c, false, source, might, center, dodgeable, now)) hits++;"],
+             "D HitTeammates（不打本机、不重复打已结算的、照样过 Hittable）", errors)
     start_strike = compact(method_body(abil, "private bool StartStrike("))
     if "c.Telegraph = BestiaryFxTelegraph.Create(center, BestiaryAbilityRules.CastRadius(a), a.Style);" not in start_strike or "c.End = now + Mathf.Max(0.05f, warn);" not in start_strike:
         errors.append("D 落招一律先建地面预警、到 now + warn 才结算")

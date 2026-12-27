@@ -49,6 +49,14 @@ internal static partial class Program
         Eq(1, horn.Count, "兽潮读条期间开始，保留最后一个号角");
         Eq(0, module.Raid.HornApplications, "兽潮已经开始时不重复开");
 
+        // 联机客机：说明里写明只有房主能用；单机不多这一句。
+        string note = BestiaryCheckedUsage.HostOnlyNote();
+        Check(!horn.GetComponent<BestiaryBeastTideHornUsage>().DisplaySettings.description.Contains(note), "单机号角说明不提联机");
+        BossRushCoop.IsClient = true;
+        Check(horn.GetComponent<BestiaryBeastTideHornUsage>().DisplaySettings.description.EndsWith("\n" + note), "客机号角说明写明只有房主能用");
+        BossRushCoop.IsClient = false;
+        Check(BestiaryConsumableUsage.Describe(BestiaryConsumable.Neutralizer, BestiaryUseVerdict.HostOnly).EndsWith("\n" + note), "客机消耗品说明写明只有房主能用");
+
         module.Raid.TapeAllowed = module.Raid.CanStartHorde = true;
         module.Consumables.VerdictValue = BestiaryUseVerdict.Use;
         foreach (Item item in new[] { tape, lure, horn })

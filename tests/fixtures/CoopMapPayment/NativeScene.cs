@@ -1,3 +1,7 @@
+#if NATIVE_MULTISCENE
+extern alias Game;
+using SubSceneEntry = Game::Duckov.Scenes.SubSceneEntry;
+#endif
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,7 +29,16 @@ namespace UnityEngine.SceneManagement
 }
 namespace Duckov.Scenes
 {
-    public sealed class MultiSceneCore : UnityEngine.Component { public static MultiSceneCore Instance { get; set; } }
+    public sealed class MultiSceneCore : UnityEngine.Component
+    {
+        public static MultiSceneCore Instance { get; set; }
+        public bool IsLoading { get; set; }
+#if NATIVE_MULTISCENE
+        // 保留原生投票方法的 Any 谓词和官方条目类型，只有当前地图的子场景列表来自夹具。
+        public List<SubSceneEntry> SubScenes { get; } = new List<SubSceneEntry>();
+        public void AddSubScene(string id) { SubScenes.Add(new SubSceneEntry { sceneID = id }); }
+#endif
+    }
     public struct MultiSceneLocation { public string LocationName { get; set; } }
 }
 namespace Eflatun.SceneReference { public sealed class SceneReference { } }

@@ -484,7 +484,8 @@ namespace BossRush
 
                 if (CurrentEnemyIndex < presetCount)
                 {
-                    if (owner.ArenaUsesInteractBetweenWaves)
+                    // 联机时不等路牌：只有房主按得到，他倒下后全队就卡在波间
+                    if (owner.ArenaUsesInteractBetweenWaves && !BossRushCoop.IsConnected)
                     {
                         try
                         {

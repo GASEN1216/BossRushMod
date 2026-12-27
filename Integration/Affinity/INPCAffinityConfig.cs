@@ -55,7 +55,7 @@ namespace BossRush
         // ============================================================================
         
         /// <summary>
-        /// 礼物好感度增益字典（物品类型 -> 好感度增益）
+        /// 礼物好感度增益字典：Liked（喜欢）、Disliked（不喜欢）、Default（其余）三档
         /// </summary>
         Dictionary<string, int> GiftValues { get; }
         

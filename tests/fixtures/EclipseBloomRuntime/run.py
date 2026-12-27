@@ -20,6 +20,7 @@ PRODUCTION = (
     "Integration/EclipseBloom/EclipseBloomPetal.cs",
     "Integration/EclipseBloom/EclipseBloomBoss.cs",
     "Integration/EclipseBloom/EclipseBloomRuntimeModule.cs",
+    "Common/Packs/BossRushPackAttributes.cs",
     "Integration/EclipseBloom/EclipseBloomEncounterPlacement.cs",
     "Bestiary/BossEncounters/BossEncounterRules.cs",
     "Bestiary/BossEncounters/BossEncounterPlacement.cs",
@@ -30,6 +31,7 @@ PRODUCTION = (
 )
 INTRO_PRODUCTION = (
     "Integration/EclipseBloom/EclipseBloomIntroduction.cs",
+    "Common/Packs/BossRushPackAttributes.cs",
     "Integration/EclipseBloom/EclipseBloomIntroductionPersistence.cs",
     "Common/Lifecycle/BossRushSlotJsonStore.cs",
     "Common/Lifecycle/BossRushSaveCoordinatorEngine.cs",

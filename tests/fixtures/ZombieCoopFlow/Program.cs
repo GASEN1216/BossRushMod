@@ -20,7 +20,7 @@ namespace UnityEngine
     internal struct RaycastHit {internal Vector3 point;}
     internal static class Physics {internal static bool Raycast(Vector3 origin,Vector3 direction,out RaycastHit hit,float distance){hit=new RaycastHit();return false;}}
     public struct Quaternion {private float angle;public static Quaternion Euler(float x,float y,float z){return new Quaternion {angle=y*(float)Math.PI/180f};}public static Quaternion LookRotation(Vector3 direction){return new Quaternion();}public static Vector3 operator *(Quaternion q,Vector3 v){return new Vector3(v.x*(float)Math.Cos(q.angle)+v.z*(float)Math.Sin(q.angle),v.y,v.z*(float)Math.Cos(q.angle)-v.x*(float)Math.Sin(q.angle));}}
-    public static class Mathf { public static int RoundToInt(float value){return (int)Math.Round(value);} public static int Max(int a, int b) { return Math.Max(a,b); } public static float Min(float a, float b) { return Math.Min(a, b); } public static float Clamp01(float value) { return Math.Max(0f, Math.Min(1f, value)); } }
+    public static class Mathf { public static int RoundToInt(float value){return (int)Math.Round(value);} public static int Max(int a, int b) { return Math.Max(a,b); } public static int Min(int a, int b) { return Math.Min(a,b); }public static float Min(float a, float b) { return Math.Min(a, b); } public static float Clamp01(float value) { return Math.Max(0f, Math.Min(1f, value)); } }
     internal sealed class WaitForSeconds {internal WaitForSeconds(float seconds){}}
     public static class Time { public static float unscaledTime; public static float unscaledDeltaTime=1; }
 }
@@ -86,6 +86,17 @@ namespace BossRush
         internal static string T(string key){string[] value;return Text.TryGetValue(key,out value)?value[Chinese?0:1]:"{0}";}
         internal static string T(string a,string b) { return b; }
     }
+    internal sealed partial class SceneLoader
+    {
+        internal static int LocalLoads;
+        internal Request LoadBaseScene(object curtain, bool saveToFile)
+        {
+            if (curtain != null || !saveToFile) throw new Exception("Unexpected solo return parameters");
+            LocalLoads++;
+            return new Request();
+        }
+    }
+    internal static class UniTaskExtensions { internal static void Forget(SceneLoader.Request request) { } }
     internal sealed class BossRushCoopPlayer
     {
         internal string Id, AssetId = "slot-A";
@@ -95,7 +106,7 @@ namespace BossRush
     internal static class BossRushCoop
     {
         internal static bool IsConnected = true;
-        internal static bool HasBoundScene=true; internal static bool IsHost=true;internal static bool HasWorldAuthority {get{return !IsConnected||IsHost;}set{IsHost=value;}}internal static bool IsClient {get {return IsConnected&&!IsHost;}}internal static string RunId="z-room",SceneToken="z-token";
+        internal static int SceneGeneration=1; internal static bool SessionReady=true, HasBoundScene=true; internal static bool IsHost=true;internal static bool HasWorldAuthority {get{return !IsConnected||IsHost;}set{IsHost=value;}}internal static bool IsClient {get {return IsConnected&&!IsHost;}}internal static string RunId="z-room",SceneToken="z-token";
         internal static string LocalAssetId = "slot-A"; internal static string LocalPlayerId = "p0";
         internal static BossRushCoopPlayer FindPlayer(string id) {return Players.Find(x=>x.Id==id);}
         internal static CharacterMainControl FindEntity(string id){return null;}internal static CharacterMainControl GetCombatTarget(UnityEngine.Vector3 origin){return CharacterMainControl.Main;}
@@ -104,6 +115,7 @@ namespace BossRush
     }
     internal static class BossRushUILayers { internal const int ZombieModal=300; }
     internal static class BossRushConfirmDialog {
+        internal static bool IsOpen;
         internal sealed class Options {internal string Title,Body,ConfirmLabel,CancelLabel;internal bool Danger;internal int SortingOrder;internal UnityEngine.GameObject Anchor;internal Action OnConfirm;}
         internal static Options Last;internal static int Shows;internal static void Show(Options options) {Last=options;Shows++;}
     }
@@ -116,12 +128,12 @@ namespace BossRush
         internal void BuildForTest(Action start) {startCoop=start;choicePanel=new UnityEngine.GameObject();BuildCoopHostWaiting();}
         internal bool ChoiceHidden {get{return !choicePanel.active&&waitingPanel!=null;}}
     }
-    internal static class ZombieModeTuning { internal const float NavMeshLiftOffset=.1f,NavMeshSafeZoneRadius=3;internal const float ExtractionAreaTriggerRadius = 3f;internal const long CashToPurificationRatio=1; }
-    internal enum ZombieModeCombatPhase { InitialPreparation,Combat, SuccessExit,RewardSelection,ExtractionOpportunity,None }
+    internal static class ZombieModeTuning { internal const float NavMeshLiftOffset=.1f,NavMeshSafeZoneRadius=3;internal const float ExtractionAreaTriggerRadius = 3f;internal const long CashToPurificationRatio=1;internal const int BaseWaveRequisitionGrant=2,MaxFieldRequisitionCharges=9,CorruptionRerollMaxAllowed=100; }
+    internal enum ZombieModeCombatPhase { FailedExit,InitialPreparation,Combat, SuccessExit,RewardSelection,ExtractionOpportunity,None,Preparation }
     internal enum ZombieModeLifecyclePhase { None,WaitingStarterChoice,Active,Exiting,SelectingMap,InitializingRun,LoadingMap }
-    internal enum ZombieModeFailureReason { SuccessfulExtraction,Unknown,StarterLoadoutFailed,InitializationFailed,InvitationMissing,AnotherBossRushLikeModeActive,None }
+    internal enum ZombieModeFailureReason { PlayerDeath,SuccessfulExtraction,Unknown,StarterLoadoutFailed,InitializationFailed,InvitationMissing,AnotherBossRushLikeModeActive,None }
     internal enum ZombieModeStarterLoadout {Melee,Gunner,Engineer,Demolitionist}
-    internal sealed class ModBehaviour { internal Action Admit;internal static int EntryWarnings;internal static void CriticalLog(string key,string message){EntryWarnings++;} internal bool CampaignEnabled;internal bool IsCampaignConfiguredEnabled() { return CampaignEnabled; }internal int Extracts,Selections,ContinueClicks,ExtractClicks,ProjectileImpacts;internal UnityEngine.Vector3 ImpactPosition;internal void TryExecuteZombieModeHarasserProjectileImpact(int run,CharacterMainControl source,UnityEngine.Vector3 point,float damage,float slowRadius,float slowPercent,float slowDuration){ProjectileImpacts++;ImpactPosition=point;}internal int ExtractsUnused;internal void ContinueZombieModeAfterExtractionOpportunity(int run){ContinueClicks++;}internal string StartZombieModeExtractionFromUi(int run){ExtractClicks++;return null;}internal void SelectZombieModeReward(int run,ZombieModeRewardType reward){Selections++;}internal static BossRushMapConfig[] GetAllMapConfigs(){return new BossRushMapConfig[0];}internal bool IsAnyBossRushLikeModeActive(){return false;}internal int GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(int wave){return 2;}internal void ShowBigBanner(string text) { } internal void NotifyCampaignZombieExtracted() { Extracts++; } internal static void DevLog(string value) { }internal bool EventInitializationThrows;internal Action<int> CreateHud;internal void RegisterZombieModeEventListenersForRuntimeModule(int run){if(EventInitializationThrows)throw new InvalidOperationException("event initialization fault");}internal void CreateZombieModeHudForRuntimeModule(int run){CreateHud(run);}internal ZombieModeFailureReason LastCleanupReason;internal int Cleanups,WorldTicks;internal void CleanupZombieModeForRuntimeModule(ZombieModeFailureReason reason) {Cleanups++;LastCleanupReason=reason;}internal void TickZombieModeWaveControllerForRuntimeModule(float dt){WorldTicks++;}internal void TickZombieModeBossControllerForRuntimeModule(float dt){}internal void UpdateModeFFortificationHighlightsForRuntimeModule(){}internal void UpdateFortPlacementMode(){}internal void UpdateModeFRepairSelection(){}internal bool ReadSceneLoaderDoneWithWarningForRuntimeModule(string reason){return true;}internal bool ReadLevelInitedWithWarningForRuntimeModule(string reason){return true;} }
+    internal sealed class ModBehaviour { internal int Refreshes;internal void RefreshZombieModeRewardSelection(int run,bool corrupt){Refreshes++;}internal Action Admit;internal static int EntryWarnings;internal static void CriticalLog(string key,string message){EntryWarnings++;} internal bool CampaignEnabled;internal bool IsCampaignConfiguredEnabled() { return CampaignEnabled; }internal int Extracts,Selections,ContinueClicks,ExtractClicks,ProjectileImpacts;internal UnityEngine.Vector3 ImpactPosition;internal void TryExecuteZombieModeHarasserProjectileImpact(int run,CharacterMainControl source,UnityEngine.Vector3 point,float damage,float slowRadius,float slowPercent,float slowDuration){ProjectileImpacts++;ImpactPosition=point;}internal int ExtractsUnused;internal void ContinueZombieModeAfterExtractionOpportunity(int run){ContinueClicks++;}internal string StartZombieModeExtractionFromUi(int run){ExtractClicks++;return null;}internal void SelectZombieModeReward(int run,ZombieModeRewardType reward){Selections++;}internal static BossRushMapConfig[] GetAllMapConfigs(){return new BossRushMapConfig[0];}internal bool IsAnyBossRushLikeModeActive(){return false;}internal int GetZombieModeBossRewardSelectionCountForRewardRuntimeModule(int wave){return 2;}internal void ShowBigBanner(string text) { } internal void NotifyCampaignZombieExtracted() { Extracts++; } internal static void DevLog(string value) { }internal bool EventInitializationThrows;internal Action<int> CreateHud;internal void RegisterZombieModeEventListenersForRuntimeModule(int run){if(EventInitializationThrows)throw new InvalidOperationException("event initialization fault");}internal void CreateZombieModeHudForRuntimeModule(int run){CreateHud(run);}internal ZombieModeFailureReason LastCleanupReason;internal int Cleanups,WorldTicks;internal void CleanupZombieModeForRuntimeModule(ZombieModeFailureReason reason) {Cleanups++;LastCleanupReason=reason;}internal void TickZombieModeWaveControllerForRuntimeModule(float dt){WorldTicks++;}internal void TickZombieModeBossControllerForRuntimeModule(float dt){}internal void UpdateModeFFortificationHighlightsForRuntimeModule(){}internal void UpdateFortPlacementMode(){}internal void UpdateModeFRepairSelection(){}internal bool ReadSceneLoaderDoneWithWarningForRuntimeModule(string reason){return true;}internal bool ReadLevelInitedWithWarningForRuntimeModule(string reason){return true;} }
     internal sealed class ZombieModeRunState { internal int RemainingInvestedPoints,EarnedPurificationPoints,LastSpendFromInvestedPoints,RemainingBansThisRun;internal long InvestedCashRemainder;internal CountDownArea ActiveExtractionArea=new CountDownArea();internal bool ZombieModeResourcesCommitted,EntryResourcesFinalized;internal ZombieModeStarterLoadout StarterLoadout;internal bool ExtractionChanneling,BeaconChanneling;internal int SceneBuildIndex=-1;internal bool IsCleaningUp;internal int RunId = 11, CurrentWave = 5, PurificationPoints; internal bool ExtractionSuccessHandled; internal ZombieModeCombatPhase CombatPhase;internal ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.Active;
         internal readonly List<object> TemporaryNpcs=new List<object>(),TemporaryRealNpcs=new List<object>();internal long PendingCashInvestment,ConfirmedCashInvested;internal object MapProfile;internal ZombieModeRewardNode CurrentRewardNode;internal int CurrentWaveKills,CurrentWaveKillTarget,CurrentWaveBossesRemaining,LivingZombieCount,LivingNormalZombieCount,PollutionFromNatural,PollutionFromContracts,PendingEliteSquadCount;internal float PreparationTimer,ActiveSafeZoneRadius,PortableSafeZoneRadius;internal UnityEngine.Vector3 ActiveSafeZoneCenter,PortableSafeZoneCenter;internal bool ActiveSafeZoneActive,PortableSafeZoneActive;internal UnityEngine.GameObject ActiveSafeZoneVisual,PortableSafeZoneVisual;internal void ResetForNewRun(int run,int index,string name){RunId=run;CurrentWave=0;}}
     internal sealed class ZombieModeEntryTransaction { internal bool EntryResourcesFinalized; internal bool CashTemporarilyHeld=true, InvitationTemporarilyHeld=true; internal long CashWithheldAmount=250;internal void Reset(){EntryResourcesFinalized=CashTemporarilyHeld=InvitationTemporarilyHeld=false;CashWithheldAmount=0;} }
@@ -141,11 +153,17 @@ namespace BossRush
         private void FailZombieModeBeforeActive(ZombieModeFailureReason why) {}
         private void RollbackZombieModeInventoryTransfer(){RolledBack++;}
         private void RefundZombieModeInvitationIfNeeded(){} private void RefundZombieModeCashIfNeeded(){}
+        private readonly CoopExtractionReturn coopReturn = new CoopExtractionReturn();
         private void TryNotifyZombieModeExtraction() { }private void TryLoadBaseSceneAfterZombieModeExtraction() { }
         private void SettleZombieModeFailureInsuranceShell(int run) { }private void RemoveZombieModeAttributeModifiers() { }private void RemoveZombieModeOptionRuntimeEffects() { }
+        internal int RewardShellClears; private void ClearZombieModeRewardShell() { RewardShellClears++; }
+        private UnityEngine.GameObject zombieModeRewardUiRoot;
+        internal static int GetUiCorruptionLevel(int run) { return 0; }
+        private void ReportZombieModeRewardIssue(string message, int pending) { throw new Exception("Unexpected reward warning: " + message); }
+        private void FinishZombieModeRewardSelection(int run, ZombieModeRewardNode node) { throw new Exception("Unexpected reward completion"); }
         private void UnlockZombieModeContainersForActiveRun(int run) { }
         private void BeginZombieModePreparation(int run,bool first,bool keep) { Preparations++;runState.CombatPhase=ZombieModeCombatPhase.Combat; }
-        private void BeginZombieModeExtractionOpportunity(int run) { }private void FailZombieModeActive(int run) { }
+        private void BeginZombieModeExtractionOpportunity(int run) { }
         private readonly Dictionary<string,CoopZombieExtractionEligibility> coopZombieExtractionEligibility=new Dictionary<string,CoopZombieExtractionEligibility>();
         private readonly HashSet<string> coopZombieStarterReady = new HashSet<string>();
         private readonly Dictionary<string,int> coopZombieRewardReady = new Dictionary<string,int>();
@@ -157,13 +175,13 @@ namespace BossRush
         private readonly Dictionary<string,object> coopZombieTerminals=new Dictionary<string,object>(),coopZombieRealNpcs=new Dictionary<string,object>();
         private readonly Dictionary<string,CoopZombieWallet> coopZombieWallets = new Dictionary<string,CoopZombieWallet>();
         private readonly Dictionary<string,int> coopZombiePointsIssued=new Dictionary<string,int>();private long coopZombieReceiptSequence;
-        private readonly HashSet<string> coopZombieWorldSelections=new HashSet<string>();private int coopZombieLocalRun,coopZombieDeclinedRun,coopZombieLocalRewardWave;
+        private readonly HashSet<string> coopZombieWorldSelections=new HashSet<string>();private int coopZombieLocalRun,coopZombieDeclinedRunValue,coopZombieLocalRewardWave;private string coopZombieDeclinedRoom;
         private string coopZombieLocalAsset="slot-A";
         private readonly ZombieModeEntryTransaction entryTransaction = new ZombieModeEntryTransaction();
         private bool ShouldRollbackZombieModeEntryResources() { return true; }
         private readonly ZombieModeRunState runState = new ZombieModeRunState();
         private static ZombieModeRuntimeModule coopZombieOwner;private object zombieModeRewardUiToken;private int coopZombieExtractionUiWave=-1;private CharacterMainControl coopZombieCommandPlayer;
-        private int KillRewardRecords;private void ResetCoopZombieKillRewards(){}private void TickCoopZombieKillRewards(float dt){}private void ResetCoopZombieZoneEffects(){}private void TickCoopZombieZoneEffects(float dt){}private void ResetCoopZombieDropClaims(int run){}private void TickCoopZombieDropClaims(float dt){}private void RecordCoopZombieKillRewardSelection(BossRushCoopPlayer player,ZombieModeRewardType reward){KillRewardRecords++;}
+        private int ObjectiveMirrors;private void MirrorCoopZombieObjective(CoopZombieWorld state){ObjectiveMirrors++;}private int KillRewardRecords;private void ResetCoopZombieKillRewards(){}private void TickCoopZombieKillRewards(float dt){}private void ResetCoopZombieZoneEffects(){}private void TickCoopZombieZoneEffects(float dt){}private void ResetCoopZombieDropClaims(int run){}private void TickCoopZombieDropClaims(float dt){}private void RecordCoopZombieKillRewardSelection(BossRushCoopPlayer player,ZombieModeRewardType reward){KillRewardRecords++;}
         private readonly ModBehaviour owner = new ModBehaviour();private readonly Dictionary<int,ZombieModeHudRuntimeState> zombieModeHudStates=new Dictionary<int,ZombieModeHudRuntimeState>();private int HudRegistrations;internal ZombieModeRuntimeModule(){owner.CreateHud=CreateZombieModeHud;}
         private bool IsPlayerInsideZombieModeExtractionArea(CountDownArea area) { return true; }
         private bool TryDispatchZombieModeExtractionSuccess(CountDownArea area) { return true; }private void TryReleaseZombieModeExtractionCountdownUi() { }private int ExtractionShows,ExtractionClears;private void ShowZombieModeExtractionOpportunityUi(int run) { ExtractionShows++; }
@@ -254,6 +272,13 @@ namespace BossRush
             start.coopZombieStarterReady.Remove("p0:slot-A");start.OnUpdate(1,1);
             Check(start.runState.LifecyclePhase==ZombieModeLifecyclePhase.Active && start.Preparations==1,"dead host who never chose starter does not block 15 prepared guests");
             start.OnUpdate(1,1);Check(start.Preparations==1,"starter barrier advances only once");
+            // 选卡面板开着时本机阵亡：阵亡分支要关面板并归还输入，而且只做一次。
+            var fallen=new ZombieModeRuntimeModule();fallen.runState.RunId=31;fallen.runState.LifecyclePhase=ZombieModeLifecyclePhase.Active;fallen.runState.CombatPhase=ZombieModeCombatPhase.RewardSelection;
+            fallen.runState.CurrentRewardNode = new ZombieModeRewardNode { Wave = fallen.runState.CurrentWave };
+            foreach(var player in BossRushCoop.Players) fallen.coopZombieParticipants[player.Id]="slot-A";
+            fallen.OnUpdate(1,1);fallen.OnUpdate(1,1);
+            fallen.TickZombieMode(1);
+            Check(fallen.coopZombiePersonalDeath && fallen.RewardShellClears==1,"Z local death closes the open reward panel exactly once");
             var across=new ZombieModeRuntimeModule();across.runState.RunId=21;
             Check(across.ApplyCoopZombiePersonal(new CoopZombiePersonal {Run=21,Kind="points",Amount=10}),"old wallet first points applied");
             across.runState.PurificationPoints-=4;
@@ -323,7 +348,7 @@ namespace BossRush
             mayStart=false;ZombieModeUIHelper.Last.Click();Check(startClicks==1,"Z actual waiting delegate rechecks eligibility before invoking start");
             L10n.Chinese=true;ZombieModeRuntimeModule.NotifyCoopZombieSkippedEntry(true,true);
             Check(Duckov.UI.NotificationText.Last.Contains("退款处理中"),"Z actual injected co-op text resolves current language at notification use");L10n.Chinese=false;
-            RunCommandAndMirrorChecks();RunEntryRecoveryChecks();RunEnemyTargetChecks();RunLeaseChecks();RunNpcAnchorChecks();
+            RunPersonalSupplyChecks();RunCommandAndMirrorChecks();RunEntryRecoveryChecks();RunEnemyTargetChecks();RunLeaseChecks();RunNpcAnchorChecks();
             Console.WriteLine("ZombieCoopFlow: PASS "+assertions+" source-linked assertions (16 participants)");
         }
     }
@@ -338,7 +363,7 @@ namespace BossRush
 {
     internal sealed class BossRushMapConfig {}
     internal enum ZombieModeRewardCategory {Economy}
-    internal sealed class ZombieModeRewardNode {internal int Wave,RemainingSelections=1;internal bool BossNode;internal readonly List<ZombieModeRewardType> Options=new List<ZombieModeRewardType>();}
+    internal sealed class ZombieModeRewardNode {internal int Wave,RemainingSelections=1;internal bool BossNode,RewardPanelRestored;internal readonly List<ZombieModeRewardType> Options=new List<ZombieModeRewardType>();}
     internal sealed class ZombieModeRewardCatalogEntry {internal ZombieModeRewardCategory Category;internal ZombieModeRewardType RewardType;}
     internal static class ZombieModeMapSelectionHelper
     {
@@ -361,7 +386,14 @@ namespace BossRush
     internal sealed partial class ZombieModeRewardSelectionView
     {
         private int runId;private ModBehaviour owner;private bool selecting,closing;private UnityEngine.GameObject panel;
-        internal void Bind(int run,ModBehaviour host){runId=run;owner=host;}
+        private sealed class Preview { internal UnityEngine.Color color; internal string text; }
+        private Preview previewBar;
+        private object rewardUiToken;
+        private int page;
+        internal bool HasActivePanel { get { return panel != null && !closing; } }
+        internal void Bind(int run,ModBehaviour host){runId=run;owner=host;panel=new UnityEngine.GameObject();NextPage();}
+        internal void NextPage() { page++; rewardUiToken = ZombieModeRuntimeModule.CaptureZombieModeRewardUiToken(runId); }
+        internal Action RefreshButton() { return CreateRefreshButton(panel.transform, "FreeRefresh", "Refresh", false, 0, 150).Click; }
         internal void Choose(ZombieModeRewardType type,object token){Select(type,null,token);}
     }
 }
@@ -450,6 +482,7 @@ namespace BossRush
             string asset;Check(projected.TryGetCoopCampaignParticipantAsset("82","p1",out asset)&&asset=="slot-B","Z actual next-run projection admits confirmed new asset rather than retaining previous run slot");
             projected.ApplyCoopZombieWorld(state);projected.ApplyCoopZombieWorld(state);
             Check(projected.ExtractionShows==1,"Z repeated world snapshots open extraction choice once");
+            Check(projected.ObjectiveMirrors>0,"Z admitted client mirrors the host wave objective from every world snapshot");
             Check(projected.runState.ActiveExtractionArea.transform.position.x==50,"Z late client without safe zone uses actual host extraction center");
             state.Extracting=true;projected.ApplyCoopZombieWorld(state);int clears=projected.ExtractionClears;projected.ApplyCoopZombieWorld(state);
             Check(projected.ExtractionShows==1&&clears>0,"Z ongoing extraction never reopens choice over client movement");
@@ -465,9 +498,16 @@ namespace BossRush
 
             coopZombieOwner=projected;projected.runState.CombatPhase=ZombieModeCombatPhase.RewardSelection;projected.runState.CurrentRewardNode=new ZombieModeRewardNode {Wave=6};projected.RollZombieModeRewardOptions();
             object firstToken=CaptureZombieModeRewardUiToken(82);var view=new ZombieModeRewardSelectionView();view.Bind(82,projected.owner);view.Choose(ZombieModeRewardType.Heal,firstToken);
+            Action refresh = view.RefreshButton();
             Check(projected.owner.Selections==1,"Z real reward view Select accepts current production roll token");
-            projected.RollZombieModeRewardOptions();view.Choose(ZombieModeRewardType.Heal,firstToken);
+            projected.RollZombieModeRewardOptions();view.NextPage();view.Choose(ZombieModeRewardType.Heal,firstToken);
             Check(projected.owner.Selections==1,"Z old card callback cannot select same enum after actual reward reroll");
+            refresh();
+            Check(projected.owner.Refreshes == 1, "Z reused panel refresh button follows the next actual roll");
+            BossRushCoop.LocalAssetId = "slot-B"; refresh(); BossRushCoop.LocalAssetId = "slot-A";
+            BossRushConfirmDialog.IsOpen = true; refresh(); BossRushConfirmDialog.IsOpen = false;
+            view.Bind(82,projected.owner); refresh();
+            Check(projected.owner.Refreshes == 1, "Z switched slot, confirmation and detached panel reject old refresh");
             object secondToken=CaptureZombieModeRewardUiToken(82);view.Choose(ZombieModeRewardType.Heal,secondToken);
             Check(projected.owner.Selections==2,"Z rebuilt current card remains selectable");
             BossRushCoop.LocalAssetId="slot-B";view.Choose(ZombieModeRewardType.Heal,secondToken);BossRushCoop.LocalAssetId="slot-A";projected.runState.CombatPhase=ZombieModeCombatPhase.Combat;view.Choose(ZombieModeRewardType.Heal,secondToken);
@@ -802,7 +842,7 @@ namespace BossRush
 namespace BossRush
 {
     // 主线 v2.8.x 尸潮局外勋章、腐化、尸团与水墨横幅（2026-12-17 合并）：本夹具只验联机队伍、钱包与撤离，这些入口只记次数。
-    internal static class ZombieModeMetaService {internal static int Ticks,BanSlots;internal static bool EngineerUnlocked,DemolitionistUnlocked;internal static void Tick(){Ticks++;}internal static int GetBanSlotCount(){return BanSlots;}internal static bool IsEngineerUnlocked(){return EngineerUnlocked;}internal static bool IsDemolitionistUnlocked(){return DemolitionistUnlocked;}}
+    internal static class ZombieModeMetaService {internal static int Ticks,BanSlots;internal static bool EngineerUnlocked,DemolitionistUnlocked;internal static void Tick(){Ticks++;}internal static int GetBanSlotCount(){return BanSlots;}internal static int GetBonusWaveRequisitions(){return 1;}internal static bool IsEngineerUnlocked(){return EngineerUnlocked;}internal static bool IsDemolitionistUnlocked(){return DemolitionistUnlocked;}}
     internal enum ZombieModeInkBannerTone {Info,Alert}
     internal static class ZombieModeInkBanner {internal static int Shows;internal static void Show(string text,ZombieModeInkBannerTone tone){Shows++;}}
     internal enum BossRushCurtainTheme {Zombie}
@@ -811,6 +851,47 @@ namespace BossRush
     {
         private int OptionTicks,HordeTicks,MetaBonuses,CorruptionPacts,MedalSettlements;
         private void TickZombieModeOptionRuntime(){OptionTicks++;}
+        // 客机个人强化与支援令（ZombieModeCoopPersonalCombat）：补令与回执取自生产，涌动、里程碑、按帧强化只记次数。
+        private int PersonalTicks,Requisitions,Surge,Milestones,coopZombieSupplyRun,coopZombieSupplyWave;private string coopZombieSupplyRoom;
+        private void TickCoopZombiePersonalEffects(){PersonalTicks++;}
+        private void GrantZombieModeFieldRequisitionCharges(int count,string reason){Requisitions+=count;}
+        private void AddZombieModeSurgeEssence(int rawAmount,bool playVfx=true){Surge+=rawAmount;}
+        private void CheckZombieModeWaveMilestone(int runId){Milestones++;}
+        private static void RunPersonalSupplyChecks()
+        {
+            bool host=BossRushCoop.IsHost,connected=BossRushCoop.IsConnected;string room=BossRushCoop.RunId,asset=BossRushCoop.LocalAssetId;
+            BossRushCoop.IsConnected=true;BossRushCoop.IsHost=false;BossRushCoop.RunId="z-room";BossRushCoop.LocalAssetId="slot-A";
+            var guest=new ZombieModeRuntimeModule();guest.runState.RunId=41;guest.runState.CurrentWave=0;guest.runState.CombatPhase=ZombieModeCombatPhase.InitialPreparation;
+            guest.SettleCoopZombieWaveSupply();Check(guest.Requisitions==0,"Z opening preparation grants no wave supply");
+            guest.runState.CurrentWave=1;guest.runState.CombatPhase=ZombieModeCombatPhase.RewardSelection;
+            guest.SettleCoopZombieWaveSupply();Check(guest.Requisitions==0&&guest.Milestones==1,"Z reward selection checks the milestone before wave supply is due");
+            guest.runState.CombatPhase=ZombieModeCombatPhase.Preparation;guest.SettleCoopZombieWaveSupply();guest.SettleCoopZombieWaveSupply();
+            Check(guest.Requisitions==3,"Z guest receives its own medal-adjusted wave supply once per wave");
+            guest.runState.CurrentWave=3;guest.runState.CombatPhase=ZombieModeCombatPhase.Combat;guest.SettleCoopZombieWaveSupply();
+            Check(guest.Requisitions==6,"Z missed preparation snapshot still settles the completed wave");
+            guest.runState.RunId=42;guest.runState.CurrentWave=0;guest.runState.CombatPhase=ZombieModeCombatPhase.InitialPreparation;guest.SettleCoopZombieWaveSupply();
+            guest.runState.CurrentWave=1;guest.runState.CombatPhase=ZombieModeCombatPhase.Preparation;guest.SettleCoopZombieWaveSupply();
+            Check(guest.Requisitions==9,"Z next run starts its own supply count");
+            guest.coopZombiePersonalDeath=true;guest.runState.CurrentWave=2;guest.SettleCoopZombieWaveSupply();Check(guest.Requisitions==9,"Z dead guest receives no supply");
+            var late=new ZombieModeRuntimeModule();late.runState.RunId=43;late.runState.CurrentWave=5;late.runState.CombatPhase=ZombieModeCombatPhase.Combat;
+            late.SettleCoopZombieWaveSupply();Check(late.Requisitions==0,"Z late guest is not paid for waves finished before joining");
+            late.runState.CombatPhase=ZombieModeCombatPhase.Preparation;late.SettleCoopZombieWaveSupply();
+            Check(late.Requisitions==3,"Z late guest earns supply for the wave it finished");
+            late.ResetCoopZombieRun(43);late.runState.CurrentWave=8;late.SettleCoopZombieWaveSupply();
+            Check(late.Requisitions==3,"Z rejoining the same run does not pay for absent waves");
+            guest.coopZombieWalletRoom="z-room";
+            Check(guest.ApplyCoopZombiePersonal(new CoopZombiePersonal {Run=42,Kind="requisition",Amount=1})&&guest.Requisitions==10,"Z shared requisition receipt reaches its owner");
+            Check(guest.ApplyCoopZombiePersonal(new CoopZombiePersonal {Run=41,Kind="requisition",Amount=1})&&guest.Requisitions==10,"Z old run requisition is acknowledged without granting");
+            Check(guest.ApplyCoopZombiePersonal(new CoopZombiePersonal {Run=42,Kind="points",Amount=5,Surge=5})&&guest.Surge==5,"Z collected star carries surge in the same receipt");
+            Check(guest.ApplyCoopZombiePersonal(new CoopZombiePersonal {Run=42,Kind="points",Amount=5})&&guest.Surge==5,"Z fallback points carry no surge");
+            guest.coopZombieDeclinedRun=1;Check(guest.coopZombieDeclinedRun==1,"Z declined run is remembered inside its room");
+            BossRushCoop.RunId="z-other-room";Check(guest.coopZombieDeclinedRun==0,"Z same run number in another room is not declined");
+            BossRushCoop.RunId="z-room";guest.runState.LifecyclePhase=ZombieModeLifecyclePhase.Active;guest.TickZombieMode(1);
+            Check(guest.PersonalTicks==1&&guest.owner.WorldTicks==0&&guest.OptionTicks==0,"Z guest tick runs personal effects without driving the world");
+            BossRushCoop.IsHost=host;BossRushCoop.RunId=room;BossRushCoop.LocalAssetId=asset;
+            var authority=new ZombieModeRuntimeModule();authority.runState.CurrentWave=2;authority.runState.CombatPhase=ZombieModeCombatPhase.Preparation;
+            BossRushCoop.IsHost=true;authority.SettleCoopZombieWaveSupply();Check(authority.Requisitions==0,"Z host keeps its existing wave supply path");BossRushCoop.IsHost=host;BossRushCoop.IsConnected=connected;
+        }
         private void TickZombieModeHorde(float deltaTime){HordeTicks++;}
         private void ApplyZombieModeMetaRunStartBonuses(int runId){MetaBonuses++;}
         internal void ApplyInitialCorruptionPactForRunStart(int runId){CorruptionPacts++;}

@@ -6,7 +6,7 @@ Moonwatch Vale features 16 named chiefs (6 major and 10 minor) plus 30 turf chie
 
 - **Same strength as the Sky Islands**: every enemy here has ×1.5 health, damage and accuracy, reacts faster, aims steadier and sees farther. Guards carry tier 3–6 guns and chiefs tier 5–7; some even carry an official Boss's signature gun.
 - **Up to 16 enemies are active at once**, and a run holds over 40% more enemies than in v2.8.1.
-- Major chiefs trigger a signature move every 8 s, dropping to every 5 s below 50% HP; move damage scales with max HP and ignores armor.
+- Major chiefs trigger a signature move every 8 s, dropping to every 5 s below 50% HP; percentages below assume level 4 armor. Anything a chief lands by hand is reduced by armor, so better gear hurts less; rotors, water jets, fire and collapses ignore it.
 - Moves tagged "roll to dodge" miss cleanly if you dodge roll at impact.
 - **Old Greyhead**, **Golden Horn**, and **Wangshu** sense behind them within 2.5 m—avoid close backstabs.
 - Each major chief rolls a 10% signature drop (guaranteed on the 8th kill after 7 misses); minor chiefs roll a 10% chance at a grade 5 item.
@@ -164,7 +164,7 @@ Every patch of ground has a chief holding it, marked on the M map (only on its o
 - **Underground floors**: Goofy Goose in the Powerhouse (only when Captain Breaker is away), Warden in the Diversion Tunnel, Security Captain on the turbine floor, Killa in the civil defense tunnel, Snowman in the Dam Museum storeroom, Man of Light in the Lunar Station observatory, Hunter in the conveyor gallery, Rampaging Arcade in the studio basement
 - The **Closure Crew** are the old work gang that dammed the river; each foreman still holds an old work site. The rest are official Bosses. Patches already held by the 16 named chiefs get no extra turf chief.
 
-All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a ring fills in around them, then they slam and send a shockwave rolling along the ground. If it catches you, you lose 16% of your max HP and get knocked back a step. Dodge-rolling through it or standing a step above their feet (aggregate piles, stairs, platforms) avoids it. After the slam they're stuck for 1.6 s—that's your opening.
+All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a ring fills in around them, then they slam and send a shockwave rolling along the ground. If it catches you, you lose 16% HP (at level 4 armor) and get knocked back a step. Dodge-rolling through it or standing a step above their feet (aggregate piles, stairs, platforms) avoids it. After the slam they're stuck for 1.6 s—that's your opening.
 
 - **Closure Crew · Rammer** (Batching Plant): the slowest, widest wave, 11 m. Below half HP he rams twice. Once his hard hat is shot through, his wind-up gets slower.
 - **Closure Crew · Closer** (Workers' Village): the wave starts 9 m out and closes in on him, stopping 1.8 m away—hugging him is the safe spot. Below half HP he pushes a second wave back out right after. Once his coveralls are worn out, the safe circle grows to 3 m.
@@ -172,6 +172,10 @@ All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a 
 - All three wear the same hard hat, coveralls and tool bag; each has a 40% chance to drop his own piece, and joins the Codex once defeated.
 
 ## Vale Enemies and Chiefs
+
+The full health, resistance and immunity table is on the online wiki.
+
+## Keys, Tools & Film (8)
 
 <div class="brs-gallery">
 
@@ -202,9 +206,18 @@ All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a 
 </div>
 
 
-(The online wiki automatically renders the full Moonwatch Vale chief and enemy resistance table here.)
+Found only in Moonwatch Vale and excluded from random reward pools:
 
-## Keys, Tools & Film (8)
+- **Dam Access Card** (grade 4, 2,000, 0.02 kg): unlocks the Central Control 1F vault room once after power is on. Drops from Captain Breaker (100%) and rarely in duty desk or Barracks 2 lockers.
+- **Armory Key** (grade 3, 800, 0.05 kg): opens the Guard Camp armory once. Carried by the West Bridge Tower Sentry (50%) or Barracks 1 north bunk locker (15%).
+- **Freight Lift Crank** (grade 5, 0, 1.2 kg): never breaks; cranks the freight lift loudly without power. Given by **Auntie Bell** for the **Uncut Final Reel**.
+- **Duty Armband** (totem, grade 4, 4,800, 0.1 kg): Moonwatch Vale only; resting posts ignore you past 12 m unless you shoot, open crates in sight, sprint close, or enter 6 m (Captain and Plant Guards ignore it). Found in Barracks 1 north locker (12%) or Dam Patrollers.
+- **Sealed Film Canister** (grade 4, 4,500, 0.6 kg): spawns 60% of runs (100% on Moonlit Set); sell sealed or open for a **Location Claim Slip**.
+- **Location Claim Slip** (grade 2, 0, 0.01 kg): matches one of four Location Equipment Lockers by its back photo.
+- **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
+- **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
+
+## Signature Gear (12)
 
 <div class="brs-gallery">
 
@@ -238,29 +251,16 @@ All three Closure Crew foremen can **Ram the Ground**: they plant their feet, a 
 </div>
 
 
-Found only in Moonwatch Vale and excluded from random reward pools:
-
-- **Dam Access Card** (grade 4, 2,000, 0.02 kg): unlocks the Central Control 1F vault room once after power is on. Drops from Captain Breaker (100%) and rarely in duty desk or Barracks 2 lockers.
-- **Armory Key** (grade 3, 800, 0.05 kg): opens the Guard Camp armory once. Carried by the West Bridge Tower Sentry (50%) or Barracks 1 north bunk locker (15%).
-- **Freight Lift Crank** (grade 5, 0, 1.2 kg): never breaks; cranks the freight lift loudly without power. Given by **Auntie Bell** for the **Uncut Final Reel**.
-- **Duty Armband** (totem, grade 4, 4,800, 0.1 kg): Moonwatch Vale only; resting posts ignore you past 12 m unless you shoot, open crates in sight, sprint close, or enter 6 m (Captain and Plant Guards ignore it). Found in Barracks 1 north locker (12%) or Dam Patrollers.
-- **Sealed Film Canister** (grade 4, 4,500, 0.6 kg): spawns 60% of runs (100% on Moonlit Set); sell sealed or open for a **Location Claim Slip**.
-- **Location Claim Slip** (grade 2, 0, 0.01 kg): matches one of four Location Equipment Lockers by its back photo.
-- **Master Negative Reel** (grade 5, 13,000, 0.9 kg): claimed from the matching equipment locker.
-- **Uncut Final Reel** (grade 5, 0, 0.5 kg): from the bottom of the Central Control 1F archives cabinet; extract alive to **Auntie Bell** once all three film clues are found.
-
-## Signature Gear (12)
-
 Except where noted for Vale-specific mechanics, all twelve pieces work across every raid map and combat zone and never appear in random pools:
 
-- **Breaker Blade** (melee, grade 6, 18,000, 2.5 kg): works anywhere. Hold right-click 0.8 s to release a ~100° forward arc up to 3 m (65 electric dmg, 0.6 s stagger) chaining 4 m; vs soaked enemies chains 8 m to one extra target for +40% dmg. Source: 10% from Captain Breaker.
-- **Pressure Lance** (tool weapon, grade 6, 16,000, 3.0 kg): works anywhere, no ammo needed. Hold to spray an 8 m jet pushing back rushes and soaking targets for 4 s (-15% speed, +40% electric dmg taken, extinguishes fire); 6 s tank, refills 3 s after release. Source: **Old Zha**'s Flush the Silt and shop.
+- **Breaker Blade** (melee, grade 6, 18,000, 2.5 kg): works anywhere. Hold the aim key (right-click by default) 0.8 s to release a ~100° forward arc up to 3 m (65 electric dmg, 0.6 s stagger; bosses and lair lords take the damage but don't stagger) chaining 4 m; vs soaked enemies chains 8 m to one extra target for +40% dmg. Source: 10% from Captain Breaker.
+- **Pressure Lance** (tool weapon, grade 6, 16,000, 3.0 kg): works anywhere, no ammo needed. Hold to spray an 8 m jet pushing back rushes (bosses and lair lords can't be pushed or held in place) and soaking targets for 4 s (-15% speed, +40% electric dmg taken, extinguishes fire); 6 s tank, refills 3 s after release. Source: **Old Zha**'s Flush the Silt and shop.
 - **Arrival Bell** (totem, grade 6, 12,000, 0.2 kg): all raid maps (silent at base). Counts living enemies within 25 m every 12 s and chimes once per target (peals at 5+); tells count, never direction. Source: **Auntie Bell** at 6 duty log entries.
 - **Flood Life Vest** (armor, grade 2, 3,000, 1.2 kg): works in all water hazards (Vale rapids, Tidegate high tide); halves water/tide damage; light armor. Source: **Old Zha**'s shop after Flush the Silt.
 - **Ash Treads** (totem, grade 5, 6,000, 0.65 kg): works everywhere—leaves zero footprints in Moonwatch Vale, and cuts walk/run noise range by 20% on all other maps. Source: 10% from Old Greyhead.
-- **Bear Trap** (single-use raid item, grade 4, 2,000, 1.0 kg): usable on any raid map; places a jaw on level ground holding the first enemy for 2 s. Source: 10% from Lasso.
+- **Bear Trap** (single-use raid item, grade 4, 2,000, 1.0 kg): usable on any raid map; places a jaw on level ground holding the first enemy for 2 s; no effect on bosses. Source: 10% from Lasso.
 - **Bamboo Pack Basket** (backpack, grade 5, 7,500, 1.5 kg): works everywhere; +27 inventory slots, -5% walk and run speed. Source: 10% from Racketeer.
-- **Guide's Bullhorn** (reusable raid item, grade 4, 4,800, 0.9 kg): usable on any raid map (60 s CD); stuns enemies within 5 m for 1 s. Source: 10% from Golden Horn.
+- **Guide's Bullhorn** (reusable raid item, grade 4, 4,800, 0.9 kg): usable on any raid map (60 s CD); stuns enemies within 5 m for 1 s; no effect on bosses. Source: 10% from Golden Horn.
 - **Lunar Surveyor's Goggles** (face mask, grade 5, 7,200, 0.3 kg): works everywhere; +20% view distance at night. Source: 10% from Wangshu.
 - **Closure Crew Hard Hat** (helmet, grade 4, 4,200, 0.8 kg): head armor 3, repairable. Source: 40% from Closure Crew · Rammer.
 - **Closure Crew Coveralls** (armor, grade 4, 5,600, 3.5 kg): body armor 3, +4 inventory slots, repairable. Source: 40% from Closure Crew · Closer.

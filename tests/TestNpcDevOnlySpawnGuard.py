@@ -4,7 +4,8 @@ owner 2026-11-25：小满是 Dev 专用测试 NPC，只能经 F3 刷出。`testN
 永久 NPC 刷新与配偶恢复都不看它，正式版玩家进基地就会刷出她。现在三处自动出现的路径都经
 `PermanentDuckNpcRegistry.AllowsAutoSpawn`：
 
-1. 判据本身：`blueprint != null && (!blueprint.testNpc || ModBehaviour.DevModeEnabled)`；
+1. 判据本身：`blueprint != null && (!blueprint.testNpc || ModBehaviour.DevModeEnabled)`，
+   再与 `BossRushPacks.IsOn(BossRushPacks.PackOfDuckNpc(blueprint.id))` 相与（创意工坊拆分版：居民所在包没生效也不出现）；
 2. `PermanentDuckNpcModule.ShouldSpawnInScene` 与 `SpawnForSceneAsync` 的蓝图循环跳过不允许的蓝图；
 3. `WeddingRuntimeModule.RequestPermanentSpouseRestore` 开头挡住（已婚也不例外，存档不删不改）；
 4. `DuckNpcs.json` 里小满仍标着 `testNpc: true`（数据不改，门控靠代码）。
@@ -54,8 +55,10 @@ def main():
     gate = body(registry, "internal static bool AllowsAutoSpawn(DuckNpcBlueprint blueprint)")
     if gate is None:
         errors.append("[Registry] 缺少 PermanentDuckNpcRegistry.AllowsAutoSpawn")
-    elif compact(gate) != "{returnblueprint!=null&&(!blueprint.testNpc||ModBehaviour.DevModeEnabled);}":
-        errors.append("[Registry] AllowsAutoSpawn 判据被改了：应为 blueprint != null && (!blueprint.testNpc || ModBehaviour.DevModeEnabled)")
+    elif compact(gate) != ("{returnblueprint!=null&&(!blueprint.testNpc||ModBehaviour.DevModeEnabled)"
+                           "&&BossRushPacks.IsOn(BossRushPacks.PackOfDuckNpc(blueprint.id));}"):
+        errors.append("[Registry] AllowsAutoSpawn 判据被改了：应为 blueprint != null && (!blueprint.testNpc || ModBehaviour.DevModeEnabled)"
+                      " && BossRushPacks.IsOn(BossRushPacks.PackOfDuckNpc(blueprint.id))")
 
     module = read(MODULE)
     for marker, scene in (("public bool ShouldSpawnInScene(ModBehaviour mod, string sceneName)", "sceneName"),

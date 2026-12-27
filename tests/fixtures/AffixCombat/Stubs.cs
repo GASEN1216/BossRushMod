@@ -243,9 +243,18 @@ namespace BossRush
     {
         internal static bool IsConnected, IsHost;
         internal static string RunId, SceneToken;
-        internal static CharacterMainControl Guest;
+        internal static CharacterMainControl Guest, Replica;
+        internal static bool IsClient { get { return IsConnected && !IsHost; } }
+        internal static int GetAiId(CharacterMainControl character) { return character != null && character == Replica ? 7 : 0; }
         internal static bool IsPlayer(CharacterMainControl character)
         { return character != null && (character == CharacterMainControl.Main || character == Guest); }
+    }
+    internal static class CoopCombat
+    {
+        internal static event Action<Health, DamageInfo> Hit, Struck;
+        internal static bool Listening { get { return Hit != null || Struck != null; } }
+        internal static void RaiseHit(Health health, DamageInfo info) { if (Hit != null) Hit(health, info); }
+        internal static void RaiseStruck(Health health, DamageInfo info) { if (Struck != null) Struck(health, info); }
     }
     // 本夹具只执行既有离线路径；联机词条执行另见 MutatorCoop。
     internal static class MutatorCoopRuntimeModule { internal static bool TryHandleEnemyKilled(Health h, DamageInfo d) { return false; } }

@@ -34,7 +34,7 @@ namespace BossRush
 
         internal static bool IsBundleDeployed()
         {
-            return File.Exists(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath));
+            return File.Exists(BossRushPacks.AssetPath(BundleRelativePath));
         }
 
         internal static GameObject Create(Scene scene, ModBehaviour owner, Action<RaidOfficialLighting> prepareLighting)
@@ -51,7 +51,7 @@ namespace BossRush
                     throw new InvalidOperationException("基地站牌脚下未找到活动地坪");
                 root.transform.SetPositionAndRotation(ground.point, Quaternion.Euler(0f, 270f, 0f));
                 var lease = root.AddComponent<MoonwatchEntryBundleLease>();
-                GameObject prefab = lease.Load(Path.Combine(ModBehaviour.GetModPath(), BundleRelativePath));
+                GameObject prefab = lease.Load(BossRushPacks.AssetPath(BundleRelativePath));
                 GameObject model = UnityEngine.Object.Instantiate(prefab, root.transform, false);
                 model.name = "Bus_Model";
                 CheckShaders(model);

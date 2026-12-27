@@ -19,6 +19,7 @@ partial class Program
   host.OnDestroy();host=Start(true);native=BossRushCoopTransport.Current;
   Scene(501);host.OnUpdate(0,0);host.MarkSceneReady("bound");Check(host.AllPlayersSceneReady("bound"),"actual bound host can mark its scene ready");
   var actualCore=Duckov.Scenes.MultiSceneCore.Instance;Duckov.Scenes.MultiSceneCore.Instance=null;native.Sent.Clear();host.MarkSceneReady("gap");Check(ReadyPackets(native)==0&&!host.AllPlayersSceneReady("bound")&&!host.ArePlayersSceneReady("bound",new[]{host.LocalId}),"host Core gap invalidates both existing barrier queries and new readiness");Duckov.Scenes.MultiSceneCore.Instance=actualCore;
+  host.MarkSceneReady("gap");Check(host.AllPlayersSceneReady("gap"),"host retries a readiness fact first reported before its Core was bound");
   object peer=new object();BossRushCoopTransport.NativePeers.Add(peer);string a=Id(),b=Id(),key="GroundZero:G:paid-A:wave:1";
   native.Packet(peer,"$hello",new BossRushCoopHello{sequence=1,manifest="same",assetId=a,assetRevision=1});var guest=host.Players.Single(x=>!x.IsLocal);string token=guest.ReconnectToken,epochA=guest.ReadyEpoch;
   var welcome=native.Sent.Select(BossRushCoopJson.FromJson<BossRushCoopEnvelope>).Where(x=>x.topic=="$welcome").Select(x=>BossRushCoopJson.FromJson<BossRushCoopWelcome>(x.json)).Last();

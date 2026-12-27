@@ -291,7 +291,8 @@ namespace BossRush
         {
             const string label = "p3_recipes";
             List<CraftingRecipe> all = CraftingRecipeRegistry.All;
-            if (all.Count != 1 + BestiaryRecipeRules.TotalRecipes || all[0].Id != ZhurongBlueprint.FormulaId)
+            // 祝融 1 + 百兽志 + NPC 委托 + 转枪模组 1
+            if (all.Count != 1 + BestiaryRecipeRules.TotalRecipes + NpcQuestCatalog.Blueprints.Length + 1 || all[0].Id != ZhurongBlueprint.FormulaId)
             {
                 record.Assertions.Add(AutotestAssertion(label, "FAIL", "registry_shape", "count=" + all.Count + ",first=" + (all.Count > 0 ? all[0].Id : "none")));
                 return;

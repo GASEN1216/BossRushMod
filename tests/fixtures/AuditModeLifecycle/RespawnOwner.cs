@@ -6,7 +6,7 @@ namespace BossRush {
  public class EnemyPresetInfo {public string displayName="dragon";}
  public class EnemySpawnContext {}
  public class EnemySpawnCoreResult {public bool success; public string failureReason="controlled failure";}
- public class ModeEFSpawnProfiler {public ModeEFSpawnProfiler(string a,string b){}public void Mark(string s){}public void Complete(string s){}}
+ public class ModeEFSpawnProfiler {public static ModeEFSpawnProfiler Start(string a,string b){return new ModeEFSpawnProfiler();}public void Mark(string s){}public void Complete(string s){}}
  public class ModeFState {public int RuntimeSessionToken; public readonly System.Collections.Generic.List<object> ActiveBosses=new System.Collections.Generic.List<object>();}
  public class ModBehaviour {
   public TaskCompletionSource<EnemySpawnCoreResult> Pending;
@@ -29,7 +29,7 @@ namespace BossRush {
   public int Completions;
   internal bool PointAvailable=true,Requeued;
   private int modeFPendingRespawnCount,modeFRespawnInFlightCount;
-  private bool TryFindModeFRespawnPosition(out UnityEngine.Vector3 point){point=new UnityEngine.Vector3();return PointAvailable;}
+  private bool TryResolveModeFRespawnPosition(out UnityEngine.Vector3 point){point=new UnityEngine.Vector3();return PointAvailable;}
   public int CheckPopulation(int expected,int resolved,int live,int pending,int inFlight,bool active){
    spawnRuntime.TotalSpawnExpected=expected;spawnRuntime.SpawnResolved=resolved;modeFActive=active;
    modeFState.ActiveBosses.Clear();for(int i=0;i<live;i++)modeFState.ActiveBosses.Add(new object());

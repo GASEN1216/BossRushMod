@@ -67,7 +67,7 @@ def audit(bundle):
             if material:
                 mat = material.read()
                 shader_name = mat.m_Shader.read().m_ParsedForm.m_Name
-                if shader_name in ('BossRush/Tidegate/Water', 'BossRush/Tidegate/Beam'):
+                if shader_name in ('BossRush/Tidegate/Water', 'BossRush/Tidegate/Beam', 'BossRush/Tidegate/Spill'):
                     dynamic_surfaces.append(dict(path=path, material=mat.m_Name, shader=shader_name))
                     continue
                 visuals.append((path, mat.m_Name, world[indices]))

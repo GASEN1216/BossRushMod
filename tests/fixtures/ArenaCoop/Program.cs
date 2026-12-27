@@ -148,6 +148,77 @@ internal static partial class Program
         BossRushCoop.Current=host;owners[0].IsModeDActive=true;var modeDBoss=new CharacterMainControl();modeDBoss.Health.IsDead=true;sweeping.CurrentBoss=modeDBoss;sweeping.BossesPerWave=1;sweeping.SweepSilentWaveBossDeaths(1);
         Check(sweeping.DefeatedEnemies==2,"standard sweep cannot consume Mode D world deaths");
         foreach(var world in worlds)world.Dispose();
+        ExpeditionOrderAndSign();
+        TeamDeathWithoutNativeEvent();
+        RoomOpenedMidRun();
         Console.WriteLine("ArenaCoop: "+checks+" PASS; real Arena/D personal channels and frozen reward cohorts, fake engine materialization.");
+    }
+    // 单机开打后才开房间：开局那次登记被跳过（这里不调 Begin），成了房主后由每帧的团灭检查补登记。
+    private static void RoomOpenedMidRun()
+    {
+        Room();var host=BossRushCoop.Current;var worlds=new List<WavesArenaRuntimeModule>();var owners=new List<ModBehaviour>();
+        foreach(var peer in BossRushCoop.Peers){BossRushCoop.Current=peer;var o=new ModBehaviour();owners.Add(o);worlds.Add(new WavesArenaRuntimeModule(o));}
+        BossRushCoop.Current=host;
+        Check(string.IsNullOrEmpty(worlds[0].Epoch),"a run that started offline has no co-op epoch yet");
+        worlds[0].TeamDeathTick();BossRushCoop.Flush();
+        Check(!string.IsNullOrEmpty(worlds[0].Epoch)&&worlds[0].Copies==16,"becoming host registers the running arena and freezes its participants");
+        Check(owners[0].Begins==0,"late registration keeps the host's running achievement session");
+        for(int i=1;i<16;i++)Check(owners[i].Begins==1,"late registration starts each guest's own achievement session once");
+        string epoch=worlds[0].Epoch;worlds[0].TeamDeathTick();BossRushCoop.Flush();
+        Check(worlds[0].Epoch==epoch&&owners[1].Begins==1,"late registration happens once");
+        Check(worlds[0].Victory()&&!worlds[0].Victory(),"victory is not blocked for a run that started before the room opened");
+        foreach(var world in worlds)world.Dispose();
+        // 清场与开房间落在同一帧：没来得及走每帧检查，通关前兜一次。
+        Room();var sameFrameOwner=new ModBehaviour();var sameFrame=new WavesArenaRuntimeModule(sameFrameOwner);
+        Check(sameFrame.Victory()&&!string.IsNullOrEmpty(sameFrame.Epoch),"victory in the same frame as the room opening registers the run first");
+        sameFrame.Dispose();
+        // 已经收局的不补登记；白手起家有自己的联机登记，不走这条。
+        Room();var ended=new ModBehaviour();ended.IsActive=false;var endedArena=new WavesArenaRuntimeModule(ended);
+        Check(!endedArena.Victory()&&string.IsNullOrEmpty(endedArena.Epoch),"an arena that is not running is never registered late");
+        endedArena.Dispose();
+        Room();var modeD=new ModBehaviour();modeD.IsModeDActive=true;var modeDArena=new WavesArenaRuntimeModule(modeD);
+        Check(!modeDArena.Victory()&&string.IsNullOrEmpty(modeDArena.Epoch),"Mode D keeps its own co-op registration");
+        modeDArena.Dispose();
+    }
+    // 原生 1.4.8.1：队友倒下只销毁代理，房主端没有死亡事件；房主先倒时靠轮询收局。
+    private static void TeamDeathWithoutNativeEvent()
+    {
+        Room();var host=BossRushCoop.Current;var owner=new ModBehaviour();var arena=new WavesArenaRuntimeModule(owner);arena.Begin();
+        var saved=new List<CharacterMainControl>();foreach(var peer in BossRushCoop.Peers)saved.Add(peer.Character);
+        for(int i=1;i<16;i++)BossRushCoop.Peers[i].Character=null;
+        arena.TeamDeathTick();Time.unscaledTime+=5;arena.TeamDeathTick();Check(owner.IsActive,"missing guest proxies never end the run while the host lives");
+        for(int i=1;i<16;i++)BossRushCoop.Peers[i].Character=saved[i];
+        host.Character.Health.IsDead=true;owner.PlayerDied(host.Character.Health);
+        arena.TeamDeathTick();Time.unscaledTime+=5;arena.TeamDeathTick();Check(owner.IsActive,"host death keeps the run for living guests");
+        for(int i=1;i<16;i++)BossRushCoop.Peers[i].Character=null;
+        arena.TeamDeathTick();Time.unscaledTime+=.5f;arena.TeamDeathTick();Check(owner.IsActive,"a short proxy gap is not a team death");
+        BossRushCoop.Peers[1].Character=saved[1];arena.TeamDeathTick();BossRushCoop.Peers[1].Character=null;Time.unscaledTime+=5;
+        arena.TeamDeathTick();Check(owner.IsActive,"a returning proxy restarts the full confirmation window");
+        BossRushCoop.Current=BossRushCoop.Peers[1];arena.TeamDeathTick();BossRushCoop.Current=host;arena.TeamDeathTick();
+        Time.unscaledTime+=1.1f;arena.TeamDeathTick();Check(!owner.IsActive,"last guest falling after the host ends the run without a native death event");
+        arena.TeamDeathTick();arena.Dispose();
+    }
+    // 出征令的选择随「配置」请求到房主；客机路牌按本局补一次战斗态；噩梦通关逐人投递。
+    private static void ExpeditionOrderAndSign()
+    {
+        Room();var host=BossRushCoop.Current;var worlds=new List<WavesArenaRuntimeModule>();var owners=new List<ModBehaviour>();
+        foreach(var peer in BossRushCoop.Peers){BossRushCoop.Current=peer;var o=new ModBehaviour();owners.Add(o);worlds.Add(new WavesArenaRuntimeModule(o));}
+        owners[0].IsActive=false;ArenaExpeditionState.Pending=null;
+        string chosen=new ArenaExpeditionOrder(ArenaExpeditionLineup.Triple,ArenaExpeditionTier.Hard,ArenaExpeditionLength.Short,4).ToWire();
+        BossRushCoop.Current=BossRushCoop.Peers[1];Check(worlds[1].RequestCoopArena("configure",3,false,chosen),"guest expedition order is forwarded to the host");BossRushCoop.Flush();
+        var got=ArenaExpeditionState.Pending;
+        Check(got!=null&&got.Lineup==ArenaExpeditionLineup.Triple&&got.Tier==ArenaExpeditionTier.Hard&&got.Length==ArenaExpeditionLength.Short&&got.Raise==4,"host restores the guest's exact expedition order");
+        BossRushCoop.Current=BossRushCoop.Peers[1];worlds[1].RequestCoopArena("configure",3,false,"9,9,9,9");BossRushCoop.Flush();
+        Check(ArenaExpeditionState.Pending==null,"invalid guest order clears the stale pending order");
+        Check(ArenaExpeditionOrder.FromWire("2,1,2,0",false)==null&&ArenaExpeditionOrder.FromWire("0,1,2",false)==null&&ArenaExpeditionOrder.FromWire(null,false)==null,"order must match the requested mode and shape");
+        BossRushCoop.Current=host;worlds[0].Begin();worlds[0].Fact("nightmare");BossRushCoop.Flush();
+        Check(worlds.TrueForAll(x=>x.Nightmares==1),"nightmare clear is delivered to every participant");
+        BossRushCoop.Current=BossRushCoop.Peers[1];var sign=owners[1].ArenaRewardSignInteract;sign.Ready=false;worlds[1].IsActive=false;
+        var state=new CoopArenaState {Active=true,Infinite=true,CashPool=5,RulesTrimmed=true,RunSequence=worlds[1].RunSequence,Epoch=worlds[1].Epoch};
+        worlds[1].World(state);Check(sign.Combats==0&&worlds[1].Notices==1,"sign without injected options waits, trimmed rules are announced once");
+        sign.Ready=true;worlds[1].World(state);worlds[1].World(state);Check(sign.Combats==1&&sign.Cash==5&&worlds[1].Notices==1,"guest sign enters combat once per run");
+        state.CashPool=9;worlds[1].World(state);Check(sign.Combats==1&&sign.Cash==9,"guest sign follows the shared cash pool");
+        BossRushCoop.Current=BossRushCoop.Peers[2];state.ModeD=true;worlds[2].World(state);Check(owners[2].ArenaRewardSignInteract.Combats==0,"Mode D keeps its own sign layout");
+        foreach(var world in worlds)world.Dispose();
     }
 }

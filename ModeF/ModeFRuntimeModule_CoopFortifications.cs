@@ -271,6 +271,7 @@ namespace BossRush
         }
     }
 
+    [BossRushPack(BossRushPackIds.Challenge)]
     [HarmonyPatch(typeof(Health), "Hurt")]
     internal static class CoopFortificationReplicaHurtPatch
     {

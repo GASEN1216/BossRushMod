@@ -61,10 +61,15 @@ namespace BossRush
         public virtual void OnDestroy() { }
     }
     internal sealed class SceneRuntimeContext { internal LoadSceneMode LoadMode; }
+    internal sealed class StormLord { internal static StormLord Active; }
     internal sealed class GreedyMimicInteractable : InteractableBase { internal void Bind(GreedyMimicEncounter encounter, int action) { } internal void RefreshName() { } }
     internal static class FieldAdventureSupport
     {
         internal static readonly List<string> Notices = new List<string>();
+        internal static bool TryGetTeamRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
+        { return TryGetRaid(owner, out player, out scene, true); }
+        internal static bool TryGetRaidThisFrame(ModBehaviour owner, out CharacterMainControl player, out Scene scene)
+        { return TryGetRaid(owner, out player, out scene); }
         internal static bool TryGetRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene, bool shared = false)
         { player = CharacterMainControl.Main; scene = SceneManager.GetActiveScene(); return player != null && player.Health != null && !player.Health.IsDead; }
         internal static void Notify(string cn, string en) { Notices.Add(en); }

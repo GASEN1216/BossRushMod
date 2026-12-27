@@ -25,6 +25,8 @@ namespace BossRush
         internal static string GetModPath() { return EclipseBloomParticleRegression.Configuration.modRoot; }
         internal static void DevLog(string message) { Debug.Log(message); }
     }
+    // 夹具按单机跑：死亡段粒子必须在本机放出来。
+    internal static class BossRushCoop { internal static bool IsClient { get { return false; } } }
     internal static class BossRushUI
     {
         internal static bool IsGamePaused() { return false; }

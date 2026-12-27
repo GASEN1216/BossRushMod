@@ -319,6 +319,7 @@ namespace BossRush
     }
 
     /// <summary>只按值读取真实 MoveNext 前后状态；不改状态机、awaiter、返回任务或异常。</summary>
+    [BossRushPack(BossRushPackIds.Arena)]
     [HarmonyPatch]
     internal static class NativeArenaFactoryLifecyclePatch
     {

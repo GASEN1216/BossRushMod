@@ -59,8 +59,10 @@ namespace BossRush
             UnlockExpeditionNightmareClear();
             RecordExpeditionRaiseCleared();
 
-            // 通知快递员 BossRush 通关
-            if (!BossRushCoop.IsConnected) owner.NotifyCourierBossRushCompleted();
+            // 通知快递员 BossRush 通关。联机时也直接通知：短征、长征、轻松档不发 clear 收据；重复通知只是再置一次位
+            owner.NotifyCourierBossRushCompleted();
+            // 客机的快递员副本靠这份 courier 收据切到通关状态（只影响表现）。
+            if (BossRushCoop.IsConnected) DeliverCoopArenaFact("courier");
 
             // 通知战役契约（未启用时零成本早返）
             owner.NotifyCampaignStandardCleared();

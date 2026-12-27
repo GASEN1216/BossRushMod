@@ -26,7 +26,7 @@
    岸上落点（2026-12-01）：冠军之影与赤月夜家族共用 BestiaryMapChampion.TryRiseAt，候选只取 BestiaryFishingRules.RiseCandidate
    （高度取主角脚下；落钩点在水面，农场镇比岸低约 3.5 m，按水面高度吸导航面超出 2 m 高差、全部落空）；
    TrySpawnFished 不再按落钩点直接吸附。候选几何由执行回归 BestiaryRules（FishingTests.cs）实跑。
-6. 冠菌蚓：Bestiary/ 里唯一一处 SetHiddenMember 在 BestiaryCrownwormPickup.Bind，写 "interactTime" 后读回 InteractTime 核对；
+6. 冠菌蚓：Bestiary/ 里 SetHiddenMember 只有两处（冠菌蚓读条、2026-12-22 的岚晶簇读条），冠菌蚓那处在 BestiaryCrownwormPickup.Bind，写 "interactTime" 后读回 InteractTime 核对；
    出没只经 BestiaryCritterRules.CrownwormRolls（岚潮外溢、农场镇、夜里、掷骰），坐标取 CrownwormX/Y/Z；打死不掉东西
    （冠菌蚓文件里没有 BestiaryDrops）。
 7. 小动物：掉落只经 BestiaryDrops.OnCritterDown（Bestiary/ 里一处，在 BestiaryCritters.Down）；Critters/ 与 Fishing/ 不造官方角色
@@ -52,6 +52,7 @@ EVENTS = "Bestiary/Events/BestiaryRaidEvents.cs"
 RULES = "Bestiary/Fishing/BestiaryFishingRules.cs"
 CRITTERS = "Bestiary/Critters/BestiaryCritters.cs"
 CROWNWORM = "Bestiary/Critters/BestiaryCrownworm.cs"
+STORM_CLUSTER = "Bestiary/StormSurge/StormSurgeCluster.cs"
 FACTORY = "Integration/SandstormChampion/SandstormChampionBoss.cs"
 CONTROLLER = "Integration/SandstormChampion/SandstormChampionAbilityController.cs"
 FINAL = "Campaign/CampaignFinalBoss.cs"
@@ -184,8 +185,10 @@ def check(texts, raws):
         miss = in_order(before, ["cast = null;", gate, "cast = new Cast", "Rewritten++;", "return false;"])
         if miss:
             err("2 BeforeOfficialSpawn 顺序不对（清上一竿 → 放行第 3 档 → 建这一竿 → 返回 false），缺: " + miss)
-    # 联机客机按官方钓鱼走（不改写），冠军之影与赤月夜只在单机或房主那边出。
-    raid_gate = "if (owner == null || action == null || bait == null || module == null || !BossRushCoop.HasWorldAuthority || !module.OfficialRaidNow() || (activeSubScene.HasValue && action.gameObject.scene.handle != activeSubScene.Value.handle)) { LastTier = BestiaryFishingTier.Official; return true; }"
+    # 联机客机按官方钓鱼走（不改写），冠军之影与赤月夜只在单机或房主那边出；客机挂冠菌蚓照样判档，但前提恒不满足（空竿，不刷、不扣）。
+    if "bool championReady = BossRushCoop.HasWorldAuthority && farmSpot && resolving == null && !champion.Busy" not in before:
+        err("2 冠军之影只在单机或房主那边出：championReady 要先看 BossRushCoop.HasWorldAuthority")
+    raid_gate = "if (owner == null || action == null || bait == null || module == null || (!BossRushCoop.HasWorldAuthority && bait.TypeID != BestiaryItemIds.CrowncapWorm) || !module.OfficialRaidNow() || (activeSubScene.HasValue && action.gameObject.scene.handle != activeSubScene.Value.handle)) { LastTier = BestiaryFishingTier.Official; return true; }"
     roll_gate = "double roll = !crownworm && !string.IsNullOrEmpty(redMoonFamily) ? RollRedMoon() : 1.0;"
     decide = "BestiaryFishingRules.Decide(crownworm, farmSpot, championReady, redMoon, redMoonFamily, roll)"
     miss = in_order(before, [raid_gate, roll_gate, decide])
@@ -307,12 +310,13 @@ def check(texts, raws):
     for token, label in (("bool map = enrageRadius > 0f;", "地图版只认 enrageRadius > 0"),
                          ("map ? ownerScene.buildIndex : SceneManager.GetActiveScene().buildIndex", "子场景按 map 分支"),
                          ("if (!map) { BossRushDynamicItemRegistry.EnsureRegistered(BossRushItemIds.AstralStaff);", "星阙只在征程备"),
+                         ("if (!map) BossKillPace.Enroll(boss, 1f, BossKillPaceRules.ArenaChampionSeconds);", "竞技场和终章定二十二秒，地图版按血量算"),
                          ("controller.Initialize(boss, runtimePreset, reward, baseline, ai, isCurrent, sceneHandle, owner, ownerScene, arenaCenter, enrageRadius);",
                           "三个参数原样交给控制器")):
         if token not in spawn_body:
             err("5 工厂缺「%s」: %s" % (label, token))
-    if len(re.findall(r"\bmap\b", spawn_body)) != 4:
-        err("5 工厂里 map 只许在定义、子场景、星阙、日志四处出现")
+    if len(re.findall(r"\bmap\b", spawn_body)) != 5:
+        err("5 工厂里 map 只许在定义、子场景、星阙、最快时长、日志五处出现")
     if not re.search(r"internal\s+void\s+Initialize\s*\([^)]*ModBehaviour\s+owner\s*,\s*UnityEngine\.SceneManagement\.Scene\s+ownerScene\s*=\s*"
                      r"default\(UnityEngine\.SceneManagement\.Scene\)\s*,\s*Vector3\?\s+arenaCenter\s*=\s*null\s*,\s*float\s+enrageRadius\s*=\s*0f\s*\)",
                      controller):
@@ -343,7 +347,10 @@ def check(texts, raws):
                               "bool touched = member != null && member.PlayerTouched;", "if (!byPlayerSide && !touched) return;",
                               "string bossId = member == null ? BestiaryMapChampion.KillIdOf(victim) : null;",
                               "if (!Team.IsEnemy(byPlayerSide ? killer.Team : Teams.player, victim.Team)) return;", "if (IsBaseLevel()) return;",
-                              "countedInstances.Add(victimId)", "if (bossId != null) { RecordKill(bossId, false, BestiarySlot.Common); return; }"])
+                              "countedInstances.Add(victimId)",
+                              # 联机：记给谁由 CoopBestiaryKills.Settle 分（单机恒为记本机），冠军之影与家族同一道
+                              "if (bossId != null) { if (CoopBestiaryKills.Settle(null, killer, bossId, false)) RecordKill(bossId, false, BestiarySlot.Common); return; }",
+                              "if (!CoopBestiaryKills.Settle(member, killer, member.FamilyId, member.Storm)) return;"])
     if miss:
         err("5 冠军之影击杀只经 CollectKill、过滤与家族同一套（主角或伙伴打倒、敌对、非基地、实例去重）后记 BossId，缺: " + miss)
     if collect.count("RecordKill(") != 2:
@@ -363,8 +370,11 @@ def check(texts, raws):
 
     # ---- 6. 冠菌蚓 ----
     hidden = [(rel, m.start()) for rel, src in bestiary.items() for m in re.finditer(r"\bSetHiddenMember\s*\(", src)]
-    if [r for r, _ in hidden] != [CROWNWORM]:
-        err("6 Bestiary/ 里 SetHiddenMember 只许冠菌蚓读条一处，实际 %s" % hidden)
+    if sorted(r for r, _ in hidden) != sorted([CROWNWORM, STORM_CLUSTER]):
+        err("6 Bestiary/ 里 SetHiddenMember 只许冠菌蚓与岚晶簇的读条各一处，实际 %s" % hidden)
+    cluster = compact(body_after(bestiary.get(STORM_CLUSTER, ""), r"internal\s+void\s+Bind\s*\(\s*StormSurgeCluster\s+owner\s*\)") or "")
+    if in_order(cluster, ['ModeFItemConfigHelper.SetHiddenMember(this, "interactTime", StormSurgeCluster.StrikeSeconds);', "if (Mathf.Abs(InteractTime - StormSurgeCluster.StrikeSeconds) > 0.01f)"]):
+        err("6 岚晶簇读条写 interactTime 后要读回 InteractTime 核对")
     bind = compact(body_after(crownworm, r"internal\s+void\s+Bind\s*\(\s*BestiaryCrownworm\s+owner\s*,\s*float\s+seconds\s*\)"))
     if in_order(bind, ['ModeFItemConfigHelper.SetHiddenMember(this, "interactTime", seconds);', "if (Mathf.Abs(InteractTime - seconds) > 0.01f)"]):
         err("6 冠菌蚓读条写 interactTime 后要读回 InteractTime 核对")
@@ -436,6 +446,8 @@ PROBES = [
     ("掷点 Dev 覆盖漏进正式", "raw:" + FISHING, "#if BOSSRUSH_DEV\n            if (DevRedMoonRoll >= 0.0) return DevRedMoonRoll;\n#endif",
      "            if (DevRedMoonRoll >= 0.0) return DevRedMoonRoll;"),
     ("未确认普通出击就判档", FISHING, "!module.OfficialRaidNow()", "false"),
+    ("联机客机把冠菌蚓当普通鱼饵用掉", FISHING, "(!BossRushCoop.HasWorldAuthority && bait.TypeID != BestiaryItemIds.CrowncapWorm)", "!BossRushCoop.HasWorldAuthority"),
+    ("联机客机也钓出冠军之影", FISHING, "bool championReady = BossRushCoop.HasWorldAuthority && farmSpot", "bool championReady = farmSpot"),
     ("无饵也判档", FISHING, "action == null || bait == null ||", "action == null ||"),
     ("落钩钓点不核对场景", FISHING, "action.gameObject.scene.handle != activeSubScene.Value.handle", "false"),
     ("所有竿都掷点", FISHING, "!crownworm && !string.IsNullOrEmpty(redMoonFamily) ? RollRedMoon() : 1.0", "RollRedMoon()"),
@@ -454,7 +466,8 @@ PROBES = [
      "if (BestiaryMapChampion.KillIdOf(target.TryGetCharacter()) != null) RecordKill(BestiaryMapChampion.BossId, false, BestiarySlot.Common); "
      "CharacterMainControl killer = info.fromCharacter;"),
     ("地图版不传暴怒半径", CHAMPION, "center, BestiaryFishingRules.ChampionEnrageRadius);", "center);"),
-    ("征程也不备星阙", FACTORY, "if (!map)", "if (map || !map)"),
+    ("征程也不备星阙", FACTORY, "if (!map)\n", "if (map || !map)\n"),
+    ("水边那只也定成二十二秒", FACTORY, "if (!map) BossKillPace.Enroll(", "BossKillPace.Enroll("),
     ("暴怒圈征程也换值", CONTROLLER, "float outer = _enrageRadius > 0f ? _enrageRadius : SandstormChampionConfig.ArenaRadius;",
      "float outer = _enrageRadius;"),
     ("岸上候选按水面高度", CHAMPION, "RiseCandidate(bobber.x, bobber.z, player.x, player.y, player.z, k, out x, out y, out z);",

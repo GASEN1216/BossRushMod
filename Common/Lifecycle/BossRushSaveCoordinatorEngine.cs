@@ -23,7 +23,8 @@
 //   - 快照义务（现金 / 实物）与 typed pending 同批：物理写失败或被节流后仍保留义务，
 //     只有 SaveFile 成功后才经 OnPhysicalSaveSucceeded 由数据源清掉；
 //   - 单向故障（IsStoreFaulted）后不再物理落盘：typed 数据已在 ES3 缓存，官方任一次存盘会带走；
-//   - 每批至多一次 SaveFile，且经 BossRushSaveFileThrottle 的跨子系统每帧闸；
+//   - 每批至多一次 SaveFile，且经 BossRushSaveFileThrottle 的跨子系统每帧闸。
+//     同槽整档写入成功时，之前已进入官方缓存的普通进度一并落盘，回基地时其他模块不用逐帧再写一遍；
 //   - SaveFile(false) 不触发 OnCollectSaveData，因此不能拿它当「采集已完成」的证明。
 //
 // 接入本引擎的内容子系统（最初是上面四个，此后天空岛、潮闸镇、末班编组站、成就奖励、鸭王杯押注等也陆续接入，
@@ -91,6 +92,34 @@ namespace BossRush
         /// </summary>
         private bool _saveFilePending;
 
+        // 主线程串行调用。SaveFile(false) 保存整个当前槽的 ES3 缓存，只能确认调用前已交给缓存的写入。
+        // 不持有其他模块的引用，也不依赖帧号（百兽志等模块每秒才重试一次）。
+        private static long cacheSequence, savedThrough;
+        private static int savedSlot = -1;
+        private long pendingSequence;
+        private int pendingSlot;
+
+        // 官方撤离和加载前都会先采集、再 SaveFile。采集事件本身不保证写盘，
+        // 只确认 SaveFile 开始前已在该槽缓存中、且随该次调用成功写出的普通进度。
+        internal struct SaveBoundary
+        {
+            internal int Slot;
+            internal long Sequence;
+        }
+
+        internal static SaveBoundary BeforeSave()
+        {
+            return new SaveBoundary { Slot = SavesSystem.CurrentSlot, Sequence = cacheSequence };
+        }
+
+        internal static void AfterSave(SaveBoundary boundary, bool ranOriginal)
+        {
+            if (!ranOriginal || boundary.Sequence <= 0 || boundary.Slot < 0 ||
+                boundary.Slot != SavesSystem.CurrentSlot || SavesSystem.IsSaving) return;
+            savedSlot = boundary.Slot;
+            savedThrough = boundary.Sequence;
+        }
+
         private string _lastError;
 
         /// <param name="source">子系统数据源。</param>
@@ -126,10 +155,17 @@ namespace BossRush
         {
             lock (_lock)
             {
+                MarkCacheWrite();
                 _saveFilePending = true;
                 _deferredFlushPending = true;
                 _deferredRetryCount = 0;
             }
+        }
+
+        private void MarkCacheWrite()
+        {
+            pendingSlot = SavesSystem.CurrentSlot;
+            pendingSequence = ++cacheSequence;
         }
 
         /// <summary>
@@ -198,6 +234,7 @@ namespace BossRush
                 _deferredFlushPending = false;
                 _deferredRetryCount = 0;
                 _saveFilePending = false;
+                pendingSequence = 0;
                 _lastError = null;
             }
         }
@@ -262,6 +299,8 @@ namespace BossRush
                     // 直到 SaveFile 真的成功才清掉。
                     lock (_lock)
                     {
+                        // 部分存储没有 AfterPendingWriteFlushed 回调，不能沿用早一笔的序号。
+                        MarkCacheWrite();
                         _saveFilePending = true;
                     }
                 }
@@ -274,20 +313,28 @@ namespace BossRush
                     return false;
                 }
 
-                // 跨子系统的每帧闸：回基地首帧极易多个协调器挤在同一帧。
-                // 被拒时沿用 deferred + Tick 重试链在后续帧补写，与 IsSaving 分支同语义。
-                if (!BossRushSaveFileThrottle.TryBeginSaveFile(bypassGates))
+                // 快照刚采集、强制提交或本次刚写入的新内容仍须亲自写盘。失败的 SaveFile 不推进确认位置。
+                int slot = SavesSystem.CurrentSlot;
+                bool alreadySaved = !bypassGates && _deferOutsideBaseScene && !_source.HasSnapshotObligation
+                    && slot >= 0 && slot == pendingSlot && slot == savedSlot
+                    && pendingSequence > 0 && pendingSequence <= savedThrough;
+                if (!alreadySaved)
                 {
-                    return Defer("flush_deferred_savefile_frame_busy", out error);
-                }
+                    if (!BossRushSaveFileThrottle.TryBeginSaveFile(bypassGates))
+                        return Defer("flush_deferred_savefile_frame_busy", out error);
 
-                BossRushSaveFileThrottle.RunSaveFile(() => { SavesSystem.SaveFile(false); });
+                    SaveBoundary boundary = BeforeSave();
+                    BossRushSaveFileThrottle.RunSaveFile(() => { SavesSystem.SaveFile(false); });
+                    // 兼容未安装观察补丁的宿主。
+                    AfterSave(boundary, true);
+                }
 
                 lock (_lock)
                 {
                     _deferredFlushPending = false;
                     _deferredRetryCount = 0;
                     _saveFilePending = false;
+                    pendingSequence = 0;
                     _lastError = null;
                 }
                 _source.OnPhysicalSaveSucceeded();

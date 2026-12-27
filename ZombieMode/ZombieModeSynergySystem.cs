@@ -574,7 +574,7 @@ namespace BossRush
             {
                 try
                 {
-                    victim.AddBuff(buff, player, weaponItemId);
+                    AddZombieModePlayerBuff(victim, player, buff, weaponItemId);
                 }
                 catch (System.Exception e)
                 {
@@ -845,7 +845,7 @@ namespace BossRush
                 {
                     try
                     {
-                        enemy.AddBuff(buff, player, 0);
+                        AddZombieModePlayerBuff(enemy, player, buff, 0);
                         applied++;
                     }
                     catch { }

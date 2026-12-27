@@ -28,7 +28,7 @@ namespace BossRush
     internal sealed class BestiaryCritterRuntime
     {
         internal const string LogPrefix = "[Bestiary][Critter] ";
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), TintId = Shader.PropertyToID("_Tint");
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), MaskTintId = Shader.PropertyToID("_MaskTint");
         /// <summary>金色版的主颜色倍率（鎏金，计划 6.13 色板）。</summary>
         internal static readonly Color GildTint = new Color(1f, 0.78f, 0.34f, 1f);
         private const float GroundProbe = 4f, WallProbe = 1.2f;
@@ -41,6 +41,8 @@ namespace BossRush
             internal GameObject Root, Receiver;
             internal Transform Body;
             internal HealthSimpleBase Health;
+            /// <summary>只有联机客机有：本机记的血量。</summary>
+            internal BestiaryClientVitality Vitality;
             internal Vector3 Home, Target, FleeDir;
             internal float NextThink, FleeSince, FlownAt, NextWander, Phase, GroundY, Lift;
         }
@@ -103,7 +105,8 @@ namespace BossRush
         internal void Tick(LevelManager current, bool modeTookMap, float now)
         {
             if (owner == null || current == null) { Close(); return; }
-            if (level != null && !ReferenceEquals(level, current)) Close();
+            // 按引用比：上一关的 LevelManager 随场景销毁以后，用 Unity 的 != 去比已经等于 null，这里就永远收不到尾。
+            if (!ReferenceEquals(level, null) && !ReferenceEquals(level, current)) Close();
             CharacterMainControl player;
             Scene scene;
             string modScene;
@@ -153,7 +156,7 @@ namespace BossRush
             for (int i = critters.Count - 1; i >= 0; i--) Despawn(critters[i]);
             critters.Clear();
             crownworm.Close();
-            if (level != null) Debug.Log(LogPrefix + "CLOSE spawned=" + Spawned + " downed=" + Downed + " fled=" + Fled + " golden=" + GoldenSpawned);
+            if (!ReferenceEquals(level, null)) Debug.Log(LogPrefix + "CLOSE spawned=" + Spawned + " downed=" + Downed + " fled=" + Fled + " golden=" + GoldenSpawned);
             level = null;
             rejected = null;
             biome = null;
@@ -161,6 +164,15 @@ namespace BossRush
             quota = released = attempts = 0;
             playerCollider = null;
             colliderOwner = null;
+        }
+
+        /// <summary>
+        /// 切图时（BestiaryRuntimeModule.OnSceneLoaded，和刷怪那一趟同一个时机）：上一关已经拆掉就收尾。子场景加载时关卡还在，不收。
+        /// 要赶在读条里收：基地公交站的铃也占一份模型租约，等它先借走再还，租约归不了零，上一张图的模板就整库留在基地里。
+        /// </summary>
+        internal void CloseIfLevelGone()
+        {
+            if (!ReferenceEquals(level, null) && level == null) Close();
         }
 
         internal void Shutdown()
@@ -255,7 +267,7 @@ namespace BossRush
                 body.transform.localRotation = Quaternion.identity;
                 c.Body = body.transform;
                 if (golden) Gild(c.Body);
-                c.Receiver = BuildReceiver(root.transform, kind, out c.Health);
+                c.Receiver = BuildReceiver(root.transform, kind, out c.Health, out c.Vitality);
                 root.SetActive(true);
                 c.Receiver.SetActive(true);
                 if (golden) BestiaryFxCritterGleam.Attach(root.transform, player != null ? player.transform : null);
@@ -279,7 +291,7 @@ namespace BossRush
         }
 
         /// <summary>官方轻量血量的受击体：先停用再挂组件（HealthSimpleBase.Awake 要先有 dmgReceiver），最后由调用方启用。</summary>
-        private static GameObject BuildReceiver(Transform parent, BestiaryCritter kind, out HealthSimpleBase health)
+        private static GameObject BuildReceiver(Transform parent, BestiaryCritter kind, out HealthSimpleBase health, out BestiaryClientVitality vitality)
         {
             int layer = LayerMask.NameToLayer("DamageReceiver");
             if (layer < 0) throw new InvalidOperationException("damage_receiver_layer_missing");
@@ -298,13 +310,15 @@ namespace BossRush
             receiver.useSimpleHealth = true;
             if (receiver.OnHurtEvent == null) receiver.OnHurtEvent = new UnityEvent<DamageInfo>();
             if (receiver.OnDeadEvent == null) receiver.OnDeadEvent = new UnityEvent<DamageInfo>();
-            health = go.AddComponent<HealthSimpleBase>();
+            health = BestiaryClientVitality.HealthHost(go).AddComponent<HealthSimpleBase>();
             health.team = Teams.wolf;
             health.maxHealthValue = kind.Health;
             // 只认主角：怪打怪、环境伤害对小动物是 0（被打到也不掉血，不会被别的怪打死）。
             health.damageMultiplierIfNotMainCharacter = 0f;
             health.dmgReceiver = receiver;
             receiver.simpleHealth = health;
+            // 联机客机：官方这份血量会被联机模组拦下，另挂一份本机的（BestiaryCrownworm.cs 文件尾）；单机与房主为 null。
+            vitality = BestiaryClientVitality.Attach(go, receiver, kind.Health);
             return go;
         }
 
@@ -332,7 +346,7 @@ namespace BossRush
             Renderer r = body.GetChild(0).GetComponent<Renderer>();
             Material m = r != null ? r.sharedMaterial : null;
             if (m == null) return;
-            int id = m.HasProperty(BaseColorId) ? BaseColorId : m.HasProperty(ColorId) ? ColorId : m.HasProperty(TintId) ? TintId : ColorId;
+            int id = m.HasProperty(BaseColorId) ? BaseColorId : m.HasProperty(ColorId) ? ColorId : MaskTintId;
             Color baseColor = m.HasProperty(id) ? m.GetColor(id) : Color.white;
             r.GetPropertyBlock(block);
             block.SetColor(id, new Color(baseColor.r * GildTint.r, baseColor.g * GildTint.g, baseColor.b * GildTint.b, baseColor.a));
@@ -381,7 +395,7 @@ namespace BossRush
                 c.Seen = true;
                 BestiaryLedger.MarkCritterSeen(c.Kind.Id);
             }
-            bool hurt = c.Health != null && c.Health.HealthValue < c.Kind.Health - 0.01f;
+            bool hurt = (c.Health != null && c.Health.HealthValue < c.Kind.Health - 0.01f) || (c.Vitality != null && c.Vitality.Wounded);
             if (c.Fleeing)
             {
                 if (BestiaryCritterRules.FleeDone(distSqr, now - c.FleeSince))

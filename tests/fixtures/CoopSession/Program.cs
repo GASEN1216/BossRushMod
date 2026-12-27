@@ -112,6 +112,17 @@ partial class Program {
   native.Packet(upstream,"$roster",new BossRushCoopRoster{generation=2,sceneId="GroundZero",revision=3,ready=true,players=new[]{new BossRushCoopRosterEntry{id="me",connected=true}}},"retry-room");
   Check(ReadyPackets(native)==1&&!native.Sent.Any(x=>x.Contains("old-scene")),"actual new scene binding sends only its own preserved readiness");client.OnDestroy();
  }
+ static void AiIdentity(BossRushCoopRuntimeModule host){
+  var spawned=typeof(BossRushCoopRuntimeModule).GetMethod("OnAiSpawned",BindingFlags.Instance|BindingFlags.NonPublic);
+  Action<int,CharacterMainControl> spawn=(id,body)=>spawned.Invoke(host,new object[]{id,body});
+  var one=new CharacterMainControl();var two=new CharacterMainControl();
+  Check(host.GetAiId(one)==0&&host.GetAiId(null)==0,"unregistered body has no entity id");
+  spawn(41,one);spawn(42,one);Check(host.GetAiId(one)==41&&host.FindAi(42)==one,"first registered id stays authoritative for one body");
+  spawn(41,two);Check(host.GetAiId(two)==41&&host.GetAiId(one)==42,"reused id moves to its new body without stale reverse lookup");
+  UnityEngine.Object.Destroy(two);Time.unscaledTime+=1;host.OnUpdate(1,1);
+  Check(host.GetAiId(two)==0&&host.FindAi(41)==null&&host.GetAiId(one)==42,"destroyed body leaves both lookup directions");
+  spawn(41,two=new CharacterMainControl());Check(host.GetAiId(two)==41,"retired id can be registered again");
+ }
  static void Main(){BindingFailure();CompatibilityNotice();SceneGenerationBinding();ReadyAssetIdentity();PacketFrames();DelayedSceneArrival();AliveFacts();ReadyTraffic();
   var host=Start(true);var peer=new object();BossRushCoopTransport.NativePeers.Add(peer);var native=BossRushCoopTransport.Current;
   native.Packet(peer,"$hello",new BossRushCoopHello{assetRevision=1,sequence=1,manifest="same",assetId=Guid.NewGuid().ToString("N")});
@@ -129,7 +140,14 @@ partial class Program {
   Check(guest.IsConnected&&guest.Peer==next&&host.Players.Count==2,"reconnect preserves participant identity");
   BossRushCoopTransport.NativePeers.Clear();var fast=new object();BossRushCoopTransport.NativePeers.Add(fast);
   native.Packet(fast,"$hello",new BossRushCoopHello{assetRevision=guest.AssetRevision,sequence=1,manifest="same",assetId=guest.AssetId,reconnectToken=token});
-  Check(guest.IsConnected&&guest.Peer==fast&&host.Players.Count==2,"reconnect before polling also preserves participant identity");host.OnDestroy();
+  Check(guest.IsConnected&&guest.Peer==fast&&host.Players.Count==2,"reconnect before polling also preserves participant identity");
+  var overlap=new object();BossRushCoopTransport.NativePeers.Add(overlap); // 旧连接还没超时，新端口已连上
+  native.Packet(overlap,"$hello",new BossRushCoopHello{assetRevision=guest.AssetRevision,sequence=1,manifest="same",assetId=guest.AssetId,reconnectToken=token});
+  Check(host.Players.Count==2&&guest.Peer==fast&&!host.Ready,"overlapping reconnect cannot create a third member");
+  BossRushCoopTransport.NativePeers.Remove(fast);
+  native.Packet(overlap,"$hello",new BossRushCoopHello{assetRevision=guest.AssetRevision,sequence=2,manifest="same",assetId=guest.AssetId,reconnectToken=token});
+  Check(host.Players.Count==2&&guest.Id==id&&guest.IsConnected&&guest.Peer==overlap&&host.Ready,"next periodic hello takes over the original member once the old link is gone");
+  AiIdentity(host);host.OnDestroy();
   var client=Start(false);var upstream=new object();BossRushCoopTransport.NativePeers.Add(upstream);BossRushCoopTransport.NativeHost=upstream;native=BossRushCoopTransport.Current;Scene(701);
   native.Packet(upstream,"$welcome",Welcome(new BossRushCoopWelcome{helloSequence=1,session="old",playerId="me",generation=8}));
   native.Packet(upstream,"$roster",new BossRushCoopRoster{generation=8,sceneId="GroundZero",revision=900,ready=true,players=new[]{new BossRushCoopRosterEntry{id="me",connected=true},new BossRushCoopRosterEntry{id="former",connected=true}}},"old");

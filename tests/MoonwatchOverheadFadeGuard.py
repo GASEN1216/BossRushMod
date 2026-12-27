@@ -59,7 +59,7 @@ def check_wiring():
          WORLD + ": Dispose 须先还原屋顶（会撤剖切）再清开圈")
     bat = (ROOT / "compile_official.bat").read_text(encoding="utf-8", errors="ignore")
     need(len(re.findall(r"^echo\(Moonwatch\\MoonwatchOverheadFade\.cs\s*$", bat, re.M)) == 1, "compile_official.bat 须登记 MoonwatchOverheadFade.cs")
-    need(bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade) do (") == 1, "compile_official.bat 须部署 moonwatch_fade")
+    need(bat.count("for %%F in (moonwatch_fx moonwatch_anim moonwatch_fade moonwatch_surface moonwatch_greens.bytes) do (") == 1, "compile_official.bat 须部署 moonwatch_fade")
     manifest = json.loads((ROOT / "tools/resource_release_manifest.json").read_text(encoding="utf-8-sig"))
     need(manifest["bundles"].count("Assets/Moonwatch/moonwatch_fade") == 1, "tools/resource_release_manifest.json 须登记 Assets/Moonwatch/moonwatch_fade")
 
@@ -148,9 +148,11 @@ def check_shader():
         need(text.count(glob) == 1, "EnvironmentFade 须读官方全局量 " + glob)
     shadow = text[text.find('Name "ShadowCaster"'):text.find('Name "DepthOnly"')]
     depth = text[text.find('Name "DepthOnly"'):]
-    need("MoonwatchFadeClip(" not in shadow, "EnvironmentFade 阴影 pass 不切（与官方 ShadowOnly 一致）")
-    need("MoonwatchFadeClip(input.positionWS, input.positionCS);" in depth, "EnvironmentFade 深度 pass 须与 GBuffer 同样切")
-    need(text.count("MoonwatchFadeClip(input.positionWS, input.positionCS);") == 2, "EnvironmentFade 着色 pass 与深度 pass 各切一次")
+    cut = "MW_CUT(input.positionWS, input.positionCS);"
+    need(text.count("#define MW_CUT(positionWS, positionCS) MoonwatchFadeClip(positionWS, positionCS)") == 1, "EnvironmentFade 的切口须接到开圈 / 剖切上")
+    need(cut not in shadow and "MoonwatchFadeClip(" not in shadow, "EnvironmentFade 阴影 pass 不切（与官方 ShadowOnly 一致）")
+    need(cut in depth, "EnvironmentFade 深度 pass 须与 GBuffer 同样切")
+    need(text.count(cut) == 3, "EnvironmentFade 前向、GBuffer、深度各切一次")
 
 
 def main():

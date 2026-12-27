@@ -14,6 +14,7 @@ namespace BossRush
     /// - 每个实例持有 runOwnerToken / runId / sceneGeneration，所有延迟回调先比较三者；
     /// - host 的 OnUpdate 受 gameplay gate 限制，不能假设加载期持续收到 tick。
     /// </summary>
+    [BossRushPack(BossRushPackIds.Challenge)]
     internal sealed partial class ModeHRuntimeModule : BossRushRuntimeModuleBase
     {
         #region 状态

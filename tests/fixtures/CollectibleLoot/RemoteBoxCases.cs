@@ -85,6 +85,16 @@ namespace BossRush
         internal List<Point> points=new List<Point>();
         private bool closed;
     }
+    internal static class RaidTierLootRuntime
+    {
+        internal static int Official, Island;
+        internal static void NotifyRemoteCrateOpened(InteractableLootbox b) { Official++; }
+        internal static void NotifyModBoxFirstOpened(InteractableLootbox b,int cap)
+        {
+            if (cap!=CollectibleTuning.SkyIslandQualityCap) throw new Exception("Island raid-tier cap must come from host content");
+            Island++;
+        }
+    }
     internal sealed partial class CollectibleLootRuntime
     {
         private ModBehaviour owner=new ModBehaviour();

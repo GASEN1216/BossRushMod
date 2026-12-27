@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Common/Packs/BossRushPacks.cs" Link="Production/BossRushPacks.cs" />
+    <Compile Include="../../../Common/Packs/BossRushPackAttributes.cs" Link="Production/BossRushPackAttributes.cs" />
+    <Compile Include="../../../ModMapTravel/ModMapTravelRuntimeModule.cs" Link="Production/ModMapTravelRuntimeModule.cs" />
+    <Compile Include="../../../ModMapTravel/ModMapTravelCatalog.cs" Link="Production/ModMapTravelCatalog.cs" />
+    <Compile Include="../../../Common/Infrastructure/BossRushMoneyTransfer.cs" Link="Production/BossRushMoneyTransfer.cs" />
+    <Compile Include="$(EntrySource)" Link="Production/Gates.cs" />
+  </ItemGroup>
+</Project>

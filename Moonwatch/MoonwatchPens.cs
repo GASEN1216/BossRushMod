@@ -111,7 +111,8 @@ namespace BossRush
             states?.Switch("outer.cold", "open", FloodPhase == "peak", Wet, closedDoors);
             coldOpen = true;
             sounds.Play("cold_unlock", coldDoor);
-            show?.Cue("breaker_cages", 3, coldDoor.position, 3.2f);
+            // 门朝南，冷气往门外涌
+            show?.Cue("breaker_cages", 3, coldDoor.position, Quaternion.Euler(0, 180, 0), 3.2f);
         }
 
         private void OpenPen(Pen pen)
@@ -125,24 +126,18 @@ namespace BossRush
 
         private void TickVan()
         {
-            if (pens.Length < 7 || elapsed < 900 || states.Current("outer.van") != "van_in") return;
-            if (!vanLeaving)
+            if (vanLeaving || pens.Length < 7 || elapsed < 900 || states.Current("outer.van") != "van_in") return;
+            vanLeaving = true;
+            if (!pens[6].Open) pens[6].Finished = true;
+            foreach (var box in cabinets)
             {
-                vanLeaving = true;
-                if (!pens[6].Open) pens[6].Finished = true;
-                foreach (var box in cabinets)
-                {
-                    if (!VanCabinet(box.Id)) continue;
-                    box.Sealed = true;
-                    if (box.Loot) box.Loot.gameObject.SetActive(false);
-                }
-                states.StartMotion("outer.van", "van");
+                if (!VanCabinet(box.Id)) continue;
+                box.Sealed = true;
+                if (box.Loot) box.Loot.gameObject.SetActive(false);
             }
-            float t = (elapsed - 900) / 4;
-            states.Move("van", t);
-            if (t < 1) return;
-            ChangeField("outer.van", "van_out");
-            states.EndMotion("outer.van", "van");
+            states.StartMotion("outer.van", "van");
+            vanRide = new MoonwatchDrive(states.Mover("van"), VanWay, -53.86f, 1.15f, 2.1f, 1.1f, 7.5f);
+            if (Watching(vanRide.Body.position, 60)) sounds.Play("coach_leave", vanRide.Body);
         }
 
         private static bool VanCabinet(string id)

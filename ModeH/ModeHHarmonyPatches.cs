@@ -31,6 +31,7 @@ namespace BossRush
 {
     /// <summary>ERROR 互换期间解冻看台身体的移动能力（§17.6.5 部件二）。</summary>
     [HarmonyPatch(typeof(CA_ControlOtherCharacter), "CanMove")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeHStandInCanMovePatch
     {
         /// <summary>只在本场已登记的玩家身体上把 false 改为 true。</summary>
@@ -44,6 +45,7 @@ namespace BossRush
 
     /// <summary>同上，允许“莽攻”类底色在看台表现出快步（§17.6.5 部件二）。</summary>
     [HarmonyPatch(typeof(CA_ControlOtherCharacter), "CanRun")]
+    [BossRushPack(BossRushPackIds.Challenge)]
     public static class ModeHStandInCanRunPatch
     {
         /// <summary>只在本场已登记的玩家身体上把 false 改为 true。</summary>

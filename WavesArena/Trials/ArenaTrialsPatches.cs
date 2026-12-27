@@ -28,6 +28,7 @@ using UnityEngine.UI;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CA_UseItem), "OnStart")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsUseItemSealPatch
     {
         private static float lastNoticeAt = -10f;
@@ -49,6 +50,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(CA_UseItem), "OnUpdateAction")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsUseItemSlowPatch
     {
         [HarmonyPrefix]
@@ -62,6 +64,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(HealthBar), "Refresh")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsBlindHealthBarPatch
     {
         [HarmonyPrefix]
@@ -83,6 +86,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(HealthBar), "ShowDamageBar")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsBlindDamageBarPatch
     {
         [HarmonyPrefix]
@@ -94,6 +98,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(HealthBar), "RefreshCharacterIcon")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsAffixNamePatch
     {
         [HarmonyPostfix]
@@ -129,6 +134,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(Health), "AddHealth")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsBloodDebtHealPatch
     {
         [HarmonyPrefix]
@@ -140,6 +146,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(Drug), "CanBeUsed")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsBloodDebtDrugPatch
     {
         [HarmonyPrefix]
@@ -154,6 +161,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(CharacterMainControl), "UseItem")]
+    [BossRushPack(BossRushPackIds.Arena)]
     internal static class ArenaTrialsBloodDebtUseNoticePatch
     {
         private static float lastNoticeAt = -10f;

@@ -78,6 +78,10 @@ namespace BossRush
                     marker = DragonDescendantRocketMarker.Create(lockedPos, DragonDescendantConfig.RocketExplosionRadius,
                         DragonDescendantConfig.RocketTelegraphSeconds, this, level, sceneHandle);
                     PlayDragonCue(DragonKingConfig.Sound_LanceWarning);
+                    // 上面那圈预警绑在房主这边的控制器上，队友本机没有：借百兽志的落点预警给队友投一圈同半径、同时长的（房主本机这句不画），
+                    // 被锁定的队友才看得见该往哪躲，不会凭空掉血。
+                    if (BossRushCoop.IsHost)
+                        BestiaryFxTelegraph.PlayTimed(lockedPos, DragonDescendantConfig.RocketExplosionRadius, (int)BestiaryFxStyle.Fire, DragonDescendantConfig.RocketTelegraphSeconds);
                 }
                 catch (Exception e)
                 {
@@ -130,7 +134,8 @@ namespace BossRush
         {
             return HasCombatAuthority && isActiveAndEnabled && bossCharacter != null && bossHealth != null && !bossHealth.IsDead &&
                 playerCharacter != null && playerCharacter.Health != null && !playerCharacter.Health.IsDead &&
-                (UsesArenaOpponent() || BossRushCoop.IsPlayer(playerCharacter)) && !isResurrecting &&
+                // 未联机时只认主角本人（与主线一致）：单机的划地为营 / 鸭王杯里不对别的 Boss 放火箭弹；联机的阵营战照旧放行。
+                (BossRushCoop.IsPlayer(playerCharacter) || (BossRushCoop.IsConnected && UsesArenaOpponent())) && !isResurrecting &&
                 !SceneLoader.IsSceneLoading && level != null && ReferenceEquals(level, LevelManager.Instance) &&
                 SceneManager.GetActiveScene().handle == sceneHandle && !IsPlayerAlly() && !IsPlayerOutOfLeashRange();
         }
@@ -146,17 +151,15 @@ namespace BossRush
             while (HasCombatAuthority)
             {
                 // 根据状态选择间隔
-                float interval = isEnraged
-                    ? DragonDescendantConfig.EnragedGrenadeInterval
-                    : DragonDescendantConfig.NormalGrenadeInterval;
+                float interval = GrenadeInterval();
 
                 // [性能优化] 使用缓存的WaitForSeconds
                 yield return GetCachedWaitForSeconds(interval);
 
                 if (!HasCombatAuthority) yield break;
 
-                // 复活期间不投掷
-                if (isResurrecting) continue;
+                // 复活期间、放归烬时不投掷
+                if (isResurrecting || signatureHold) continue;
 
                 // 投掷燃烧弹
                 ThrowIncendiaryGrenade();

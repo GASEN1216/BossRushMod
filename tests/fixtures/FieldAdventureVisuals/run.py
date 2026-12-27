@@ -22,6 +22,7 @@ SOURCES = (
     "Integration/FieldAdventures/Mimic/GreedyMimicVisual.cs",
     "Integration/FieldAdventures/Mimic/GreedyMimicRuntimeModule.cs",
     "Integration/FieldAdventures/Mimic/GreedyMimicCoop.cs",
+    "Common/Packs/BossRushPackAttributes.cs",
     "Integration/FieldAdventures/Mimic/GreedyMimicTerrain.cs",
     "Utilities/ReceiverDamageScaling.cs",
     "鸭科夫源码/TeamSoda.Duckov.Core/HealthSimpleBase.cs",
@@ -90,6 +91,8 @@ def mimic_negative_probes(editor, invocation, baseline_project):
     encounter = (ROOT / "Integration/FieldAdventures/Mimic/GreedyMimicEncounter.cs").read_bytes()
     bounds = method_anchor(visual, b"internal void GetDamageBounds(out Bounds bodyBounds, out Bounds lidBounds)")
     visual_newline = b"\r\n" if b"\r\n" in visual else b"\n"
+    coop = (ROOT / "Integration/FieldAdventures/Mimic/GreedyMimicCoop.cs").read_bytes()
+    coop_newline = b"\r\n" if b"\r\n" in coop else b"\n"
     encounter_newline = b"\r\n" if b"\r\n" in encounter else b"\n"
     growth = b"scale = rules.Scale; swallow = 1.4f;" + visual_newline + b"            ApplyBodyPose(false, 0f);"
     frame = b"visual.Tick(dt, player.transform.position, fighting, health != null ? health.HealthValue / Rules.MaximumHealth : 1, warningLeft, attack);" + encounter_newline + b"            SyncReceiverGeometry();"
@@ -99,7 +102,7 @@ def mimic_negative_probes(editor, invocation, baseline_project):
          ("swallow upper face ray must reach damage receiver", "swallow lower face ray must reach damage receiver")),
         ("missing-grow-pose", "GreedyMimicVisual.cs", growth, b"scale = rules.Scale; swallow = 1.4f;",
          ("growth callback must fully apply visible pose before any visual Tick",)),
-        ("stale-grow-geometry", "GreedyMimicCoop.cs", b"visual.Grow(Rules);\n            CreateReceiver();", b"CreateReceiver();\n            visual.Grow(Rules);",
+        ("stale-grow-geometry", "GreedyMimicCoop.cs", b"visual.Grow(Rules);" + coop_newline + b"            CreateReceiver();", b"CreateReceiver();" + coop_newline + b"            visual.Grow(Rules);",
          ("visible mesh coverage phase=growth callback before Tick",)),
         ("missing-frame-geometry", "GreedyMimicEncounter.cs", frame, frame.replace(encounter_newline + b"            SyncReceiverGeometry();", b""),
          ("visible mesh coverage phase=swallow",)),

@@ -19,6 +19,7 @@ namespace BossRush {
  class DragonDescendantAbilityController { }
  enum ZombieModeBossKind { Titan,Hunter,Splitter,Shielder,Corruptor }
     internal static class MoonwatchRaidScene { internal static bool Enabled { get { return false; } } }
+    internal static class StormEnvoyHost { internal static bool OwnKey(string key) { return false; } internal static string DisplayName(string key) { return ""; } }
     internal static class MoonwatchCombatTuning
     {
         internal sealed class Identity
@@ -36,6 +37,9 @@ namespace BossRush {
  static class DragonDescendantConfig { internal const string BOSS_NAME_KEY="descendant",BOSS_NAME_CN="descendant",BOSS_NAME_EN="descendant"; }
  static class DragonKingConfig {internal const string BossNameKey="king",BossNameCN="king",BossNameEN="king";}
  static class PhantomWitchConfig {internal const string BossNameKey="witch",BossNameCN="witch",BossNameEN="witch",DefeatedMessageCN="defeated",DefeatedMessageEN="defeated";}
+ static class SandstormChampionBoss {internal const string NameKey="champion";}
+ // 拆分版包判定替身：默认全开（= 合集），用例往 Off 里放包 id 模拟没生效的包。
+ static class BossRushPacks {internal static readonly HashSet<string> Off=new HashSet<string>();internal static bool IsOn(string id){return string.IsNullOrEmpty(id) || !Off.Contains(id);}}
  enum PhantomWitchDeathPresentation { Standard, CampaignFinal }
  class PhantomWitchAbilityController {public void OnBossDeath(){}}
  class BossRushAudioManager {internal static BossRushAudioManager Instance;internal void StopBossBGM(string key,CharacterMainControl boss){}internal void PlayStinger(string key){}internal void ResetDragonKingBGMState(){}}
@@ -54,7 +58,8 @@ namespace BossRush {
   readonly Dictionary<CharacterMainControl,Action<DamageInfo>> dragonKingLootEventHandlers=new Dictionary<CharacterMainControl,Action<DamageInfo>>();
   readonly Dictionary<CharacterMainControl,UnityEngine.Events.UnityAction<DamageInfo>> dragonKingDeathEventHandlers=new Dictionary<CharacterMainControl,UnityEngine.Events.UnityAction<DamageInfo>>();
   static void DevLog(string message){}static void ShowMessage(string message){}static void UnregisterDragonKingSetBonus(CharacterMainControl boss){}static void ReleaseDragonKingInstance(){}
-  static bool CheckBossKillAchievementsOnce(CharacterMainControl boss,string key){return true;}
+  internal ModBehaviour owner=new ModBehaviour();internal readonly HashSet<CharacterMainControl> receiptCountedKings=new HashSet<CharacterMainControl>();internal int DirectCounts;
+  bool CheckBossKillAchievementsOnce(CharacterMainControl boss,string key){DirectCounts++;return true;}
   internal void DieForTest(CharacterMainControl boss,DamageInfo hit){
    dragonKingInstances[boss]=boss.Component as DragonKingAbilityController;
    OnDragonKingDeath(boss,hit);
@@ -125,6 +130,8 @@ namespace BossRush {
  static class NpcQuestRuntimeModule {internal static int Reported;internal static CharacterMainControl Source;internal static void OnBossDead(Health target,DamageInfo info,NpcQuestBoss boss){Reported++;Source=info.fromCharacter;}}
  static class BossRushAchievementManager {internal static HashSet<string> Unlocked=new HashSet<string>();internal static void Initialize(){}internal static bool TryUnlock(string id){return Unlocked.Add(id);}}
  static class CodexPortraitCache { internal static CharacterRandomPreset FindPreset(string nameKey) { var presets = ObjectCache.GetCharacterPresets(); if (presets == null || string.IsNullOrEmpty(nameKey)) return null; foreach (var p in presets) if (p != null && p.nameKey == nameKey) return p; return null; } }
+ static class ModeHRuntimeGates { internal static bool IsModeHRunOwnerActive { get { return ModBehaviour.ModeHRunning; } } }
+ static class BossSignatureTell { internal static void Say(CharacterMainControl who, string line) {} }
 }
 
 // Offline facade: this fixture exercises single-player production paths only.

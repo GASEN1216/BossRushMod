@@ -32,6 +32,7 @@ internal static class Program
         BossRushCoop.RunId = string.Empty;
         BossRushCoop.LocalAssetId = "fixture-asset";
         BossRushCoop.RemotePlayer = null;
+        BossRushCoop.Players.Clear();
         Health.Reset();
         Debug.Warnings.Clear();
         Duckov.UI.NotificationText.Messages.Clear();
@@ -602,7 +603,53 @@ internal static class Program
         BeaconGatesAndOwnership();
         DestroyAndCleanupBoundary();
         CoopOwnershipBoundaries();
+        CoopObjectives();
         Console.WriteLine("ZombieModeWaveRuntime PASS: " + scenarios + " scenarios, " + assertions + " assertions (production-linked wave/death/beacon)");
+    }
+
+    private static void CoopObjectives()
+    {
+        // 房主倒下、队友站圈也要推进；圈外、阵亡或没入场的人不算。
+        foreach (string guest in new[] { "holding", "outside", "dead", "observer" })
+        {
+            World world = New(wave: 3);
+            BossRushCoop.IsConnected = BossRushCoop.IsHost = true;
+            BossRushCoop.RunId = "fixture-room";
+            world.Runtime.BindCoopRun();
+            world.State.CurrentWaveKillTarget = 0;
+            world.State.CurrentWaveObjective = ZombieModeWaveObjectiveType.DefendPurificationTower;
+            world.State.ObjectiveActive = true;
+            world.State.ObjectiveDurationSeconds = world.State.ObjectiveTargetCount = 5;
+            world.State.ObjectiveTimeoutSeconds = 60f;
+            CharacterMainControl.Main.Health.IsDead = true;
+            var teammate = new CharacterMainControl("teammate");
+            teammate.transform.position = new Vector3(guest == "outside" ? 7f : 5f, 20f, 0f);
+            BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = CharacterMainControl.Main, IsAlive = false });
+            BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = teammate, IsAlive = guest != "dead", Participant = guest != "observer" });
+            world.Runtime.TickZombieModeWaveController(1f);
+            world.Runtime.TickZombieModeWaveController(1f);
+            Check(world.State.ObjectiveProgressCount == (guest == "holding" ? 2 : 0), "co-op tower hold progress: " + guest);
+        }
+
+        World client = New(wave: 3);
+        BossRushCoop.IsConnected = true;
+        var state = new CoopZombieWorld
+        {
+            Run = 7, Wave = 3, ObjectiveOn = true, Objective = (int)ZombieModeWaveObjectiveType.GrabAirdrop,
+            NextObjective = (int)ZombieModeWaveObjectiveType.HuntEliteSquad, ObjectiveTarget = 1, ObjectiveSeconds = 80f,
+            ObjectiveCenter = new Vector3(4f, 0f, 2f)
+        };
+        client.Runtime.MirrorObjectiveForTest(state);
+        state.ObjectiveSeconds = 79f;
+        client.Runtime.MirrorObjectiveForTest(state);
+        Check(client.Runtime.ObjectiveMarkers == 1 && client.Host.Count("objective-announce") == 1, "repeated snapshots draw and announce an objective once");
+        Check(client.State.ObjectiveActive && client.State.CurrentWaveObjective == ZombieModeWaveObjectiveType.GrabAirdrop
+              && client.State.ObjectiveTimeoutSeconds - client.State.ObjectiveElapsedSeconds == 79f && client.State.ObjectiveCenter.x == 4f,
+              "guest HUD and compass read the host objective");
+        state.ObjectiveOn = false;
+        client.Runtime.MirrorObjectiveForTest(state);
+        Check(!client.State.ObjectiveActive && client.State.CurrentWaveObjective == ZombieModeWaveObjectiveType.KillCount
+              && client.State.NextWaveObjective == ZombieModeWaveObjectiveType.HuntEliteSquad, "a finished objective is retired while the next preview stays");
     }
 
     private static void CoopOwnershipBoundaries()

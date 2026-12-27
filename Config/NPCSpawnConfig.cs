@@ -117,7 +117,8 @@ namespace BossRush
             new Vector3(679.47f, 6.03f, 404.00f),
             new Vector3(602.69f, 0.02f, 512.19f),
             new Vector3(670.46f, 0.02f, 646.76f),
-            new Vector3(665.98f, 0.02f, 843.02f),
+            // 2026-12-22：旧点 (665.98, 843.02) 在空气墙外，NPC 刷过去玩家走不到
+            new Vector3(737f, 0.02f, 171f),
             new Vector3(392.26f, 0.02f, 652.96f)
         };
 

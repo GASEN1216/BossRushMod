@@ -68,6 +68,7 @@ namespace BossRush
             Arm(character, family);
             BestiaryAppearance.Apply(character.characterModel, family);
             BestiaryProps.Attach(character, family);
+            BestiaryFxThrown.Keep(character.transform, family.Ability);
         }
 
         private static void Dress(CharacterMainControl character, BestiaryFamily family)

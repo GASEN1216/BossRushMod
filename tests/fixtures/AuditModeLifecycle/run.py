@@ -56,6 +56,22 @@ def execute(name, files, generated=''):
     print(output)
     if code: raise SystemExit(code)
 
+phase = ROOT / 'ModeF/ModeFPhases.cs'
+fort = ROOT / 'ModeF/ModeFFortifications_RepairRewardsCleanup.cs'
+tip = ROOT / 'ModeF/ModeFUI_KillRewardBubble.cs'
+mode_f_rewards = '\n'.join([
+    member(ROOT / 'ModeF/ModeFExtraction.cs', 'internal void OnModeFExtractionSuccess()'),
+    member(ROOT / 'ModeF/ModeFExtraction.cs', 'private static bool TryStoreModeFExtractionReward('),
+    member(fort, 'private int GetModeFPendingUtilityRewardCount('),
+    member(fort, 'private int DeliverModeFPendingUtilityRewardsToStorage()'),
+    member(phase, 'private (float healAmount, float maxHealthGain,'),
+    member(tip, 'private string BuildModeFKillRewardBubbleText('),
+    member(tip, 'private static string JoinModeFRewardPart('),
+] + [line for line in phase.read_text(encoding='utf-8-sig').splitlines()
+     if line.strip().startswith(('private const float MODEF_HEAL', 'private const float MODEF_MAX_HP_GROWTH'))])
+execute('mode_f_rewards', [HERE / 'ModeFRewards.cs'],
+        'using System; using ItemStatsSystem; partial class ModeFRuntimeModule {\n' + mode_f_rewards + '\n}')
+
 transfer_module=ROOT/'ZombieMode/ZombieModeRuntimeModule.cs'
 transfer_inventory_module=ROOT/'ZombieMode/ZombieModeRuntimeModule_InventoryTransfer.cs'
 transfer_host=ROOT/'ZombieMode/ZombieModeEntryHostBridge.cs'
@@ -124,6 +140,8 @@ public enum ZombieModeEnemyKind { Normal, Elite, Special }
 public enum ZombieModeSpecialKind { None }
 public enum ZombieModeEliteAffix { Commander, Swift }
 internal static class ZombieModePhaseGuards { internal static bool IsActive(ZombieModeLifecyclePhase phase) { return phase == ZombieModeLifecyclePhase.Active; } }
+internal static class BossKillPaceRules { internal const float Horde = 0.6f; }
+internal static class BossKillPace { internal static void Enroll(CharacterMainControl boss, float strength = 1f, float seconds = 0f) { if (strength == BossKillPaceRules.Horde) TransferTrace.Add("kill-pace"); } }
 internal sealed class ZombieModeRunState { internal int RunId; internal int SceneBuildIndex = -1; internal bool IsCleaningUp; internal ZombieModeLifecyclePhase LifecyclePhase = ZombieModeLifecyclePhase.Active; }
 public sealed class ZombieModeEntryTransaction {
  public bool InventoryTransferStarted;
@@ -446,6 +464,8 @@ public partial class ModBehaviour {
 internal sealed partial class ZombieModeRuntimeModule {
  private bool IsCoopZombieLocalAssetCurrent() { return true; }
  private readonly ModBehaviour owner; private readonly ZombieModeRunState runState;
+ private sealed class OfflineReturn { internal bool TryArm() { throw new System.InvalidOperationException("Unexpected online return in offline fixture"); } }
+ private readonly OfflineReturn coopReturn = new OfflineReturn();
  private bool coopZombieExtractionPending; private CoopPersonalDelivery<CoopZombiePersonal> coopZombiePersonal;
  private readonly Dictionary<string,string> coopZombieParticipants = new Dictionary<string,string>();
  private readonly Dictionary<string,int> coopZombiePointsIssued = new Dictionary<string,int>();
@@ -553,7 +573,7 @@ execute('wave_ordering', [HERE/'WaveOrdering.cs'],
         'using System; using System.Collections.Generic; using System.Linq; using UnityEngine; namespace BossRush {'
         'partial class WavesArenaRuntimeModule {' + wave_ordering + '}'
         'partial class BossFilterRuntimeModule {' + filter_ordering + '}}')
-execute('wave_owner',[ROOT/'tests/fixtures/CoopOfflineStubs.cs',HERE/'WaveOwner.cs',ROOT/'WavesArena/WavesArenaRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule_WaveResolution.cs'], 'using System; namespace BossRush { internal sealed partial class ModeDRuntimeModule {'+mode_d_destroy+'}}')
+execute('wave_owner',[ROOT/'tests/fixtures/CoopOfflineStubs.cs',HERE/'WaveOwner.cs',ROOT/'Common/Packs/BossRushPackAttributes.cs',ROOT/'WavesArena/WavesArenaRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule.cs',ROOT/'ModeD/ModeDRuntimeModule_WaveResolution.cs'], 'using System; namespace BossRush { internal sealed partial class ModeDRuntimeModule {'+mode_d_destroy+'}}')
 execute('milestone',[HERE/'Milestone.cs',ROOT/'LootAndRewards/InfiniteHellMilestoneDelivery.cs'])
 f3=ROOT/'DebugAndTools/F3GameplayValidationAutotestStory.cs'
 # Actual ownership/custody methods replace the obsolete count-only restore adapter.

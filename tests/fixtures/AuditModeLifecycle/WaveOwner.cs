@@ -80,6 +80,13 @@ namespace BossRush {
    var noPlayerD=ModeDRuntimeModule.CaptureValidity(host,false);
    CharacterMainControl.Main=new CharacterMainControl();
    Check(!noPlayerD(),"Mode D work captured without a player cannot adopt a later player");
+   BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;ModeDRuntimeModule.LivingCoopParticipant=true;
+   var coopD=ModeDRuntimeModule.CaptureValidity(host,true);CharacterMainControl.Main.Health.IsDead=true;
+   Check(coopD(),"Mode D co-op wave continues after the host falls while a participant lives");
+   Check(ModeDRuntimeModule.CaptureValidity(host,false)(),"Mode D co-op work captured after the host falls is still accepted");
+   ModeDRuntimeModule.LivingCoopParticipant=false;Check(!coopD(),"Mode D co-op wave stops once every participant is dead");
+   ModeDRuntimeModule.LivingCoopParticipant=true;modeD.modeDWaveIndex++;Check(!coopD(),"Mode D co-op work still cannot cross a wave boundary");modeD.modeDWaveIndex--;
+   BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;ModeDRuntimeModule.LivingCoopParticipant=false;CharacterMainControl.Main=new CharacterMainControl();
    oldD=ModeDRuntimeModule.CaptureValidity(host,true);
    ModeDRuntimeModule.Invalidate(host);modeD.modeDActive=false;Check(!oldD(),"Mode D ended queue rejected before next dispatch");
    modeD.modeDActive=true;modeD.modeDWaveIndex=1;var nextD=ModeDRuntimeModule.CaptureValidity(host,true);
@@ -103,7 +110,7 @@ namespace BossRush {
 namespace BossRush {
  // Offline generation-owner tests leave optional room state absent.
  internal sealed partial class WavesArenaRuntimeModule { internal bool HasLivingCoopArenaParticipant() { return BossRushCoop.AnyPlayerAlive; } private CoopGameplayChannel<object> coopChannel; private CoopPersonalDelivery<object> coopPersonal; private int CoopEntryMode; private int CoopArenaRewardCopies { get { return 1; } } private void TickCoopArenaVictoryCopies() { } private void InitializeCoopArena() { } }
- internal sealed partial class ModeDRuntimeModule { private bool coopProjectionRetiring; private CoopGameplayChannel<object> coopChannel; private CoopPersonalDelivery<object> coopPersonal; private void InitializeCoopModeD() { } private void TickCoopModeD(float delta) { } }
+ internal sealed partial class ModeDRuntimeModule { internal static bool LivingCoopParticipant; internal static bool HasLivingCoopParticipant(ModBehaviour expectedOwner) { return LivingCoopParticipant; } private bool coopProjectionRetiring;private CoopGameplayChannel<object> coopChannel; private CoopPersonalDelivery<object> coopPersonal; private void InitializeCoopModeD() { } private void TickCoopModeD(float delta) { } }
 }
 
 namespace BossRush

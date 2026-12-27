@@ -12,10 +12,14 @@ namespace BossRush
         private static readonly HashSet<int> _blacklist = new HashSet<int>();
         private static bool _initialized = false;
 
+        /// <summary>
+        /// 不进随机奖池的物品。拆分版里来路所在包未生效的 Mod 物品也算在内，于是所有走这道判断的
+        /// 随机奖池（品质池、竞技场掉落、天空岛物资池、险境档位等）都不会出没装的包的东西；合集布局不受影响。
+        /// </summary>
         public static bool Contains(int itemId)
         {
             EnsureInitialized();
-            return _blacklist.Contains(itemId);
+            return _blacklist.Contains(itemId) || !BossRushPacks.IsItemOn(itemId);
         }
 
         public static void EnsureInitialized()
@@ -129,6 +133,14 @@ namespace BossRush
                 BossRushItemIds.SilenceBell,
                 BossRushItemIds.ZhurongFlamethrower,
                 BossRushItemIds.ZhurongBlueprint,
+                BossRushItemIds.DeagleSpinModule,
+                // 折月与一截龙脊：只从岚君背脊和叮当手里出
+                BossRushItemIds.Zheyue,
+                BossRushItemIds.DragonSpine,
+                // 岚君与三只岚使的专属掉落、信物、召岚铃：只从它们身上和工作台出
+                BossRushItemIds.Moonwatcher, BossRushItemIds.MoonsquallHelm, BossRushItemIds.MoonsquallArmor, BossRushItemIds.StormBell,
+                BossRushItemIds.EnvoyTokenTide, BossRushItemIds.EnvoyTokenIron, BossRushItemIds.EnvoyTokenCloud,
+                BossRushItemIds.AnchorChainCannon, BossRushItemIds.SpikeRepeater, BossRushItemIds.Sailblade,
                 500053, 500054, 500055, 500056,
 
                 FactionFlagConfig.RANDOM_FLAG_TYPE_ID,

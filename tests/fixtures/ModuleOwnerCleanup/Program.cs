@@ -119,6 +119,8 @@ namespace BossRush
         private ArenaExpeditionTier LiveExpeditionTier() { return ArenaExpeditionTier.Standard; }
         private int LiveExpeditionRaise() { return 0; }
     }
+    // 烽烟圈入口读联机状态（联机时失明停用）；本夹具只跑单机，替身只求编译。
+    internal static class BossRushCoop { internal static bool IsConnected { get { return false; } } }
     internal enum ArenaExpeditionTier { Easy, Standard, Hard, Nightmare }
     internal static class ArenaExpeditionTuning
     {
@@ -201,8 +203,10 @@ namespace BossRush
     internal sealed class NurseNPCController : MonoBehaviour { }
     internal sealed class CourierNPCController : MonoBehaviour { }
     internal static class CourierPaidLootSweepService { internal static int Releases; public static void ReleasePendingSweepResultToPlayer(bool release, bool message) { Releases++; } }
+    internal static class CoopCombat { internal static Action<Health, DamageInfo> Hit, Struck; }
     internal sealed class SetEyeLightState { }
     internal sealed class BestiaryGearSetEffects { internal int Clears; internal void Clear() { Clears++; } }
+    internal sealed class MoonsquallSet { internal int Clears; internal void Clear() { Clears++; } }
     internal partial class SetBonusRuntimeModule
     {
         internal int CallbackCalls, EffectCleanups, LateEffects;
@@ -212,6 +216,8 @@ namespace BossRush
         private void OnLevelInitializedCheckSetBonus() { CallbackCalls++; }
         private void OnDragonSetHurt(Health h, DamageInfo d) { CallbackCalls++; }
         private void OnFrostSetHurt(Health h, DamageInfo d) { CallbackCalls++; }
+        private void OnFrostSetStruck(Health h, DamageInfo d) { CallbackCalls++; }
+        private void OnThunderSetStruck(Health h, DamageInfo d) { CallbackCalls++; }
         private void OnFrostSetAnyDead(Health h, DamageInfo d) { CallbackCalls++; }
         private void OnThunderSetHurt(Health h, DamageInfo d) { CallbackCalls++; }
         private void OnThunderSetAnyDead(Health h, DamageInfo d) { CallbackCalls++; }
@@ -250,11 +256,14 @@ internal static class Program
         var host = new ModBehaviour(); var module = new SetBonusRuntimeModule(); module.OnAwake(host); module.Arm(); module.RegisterDragonSetEvents(); module.RegisterSetBonusEvents();
         Check(Count(CharacterMainControl.OnMainCharacterSlotContentChangedEvent) == 2 && Count(LevelManager.OnAfterLevelInitialized) == 2, "real registration must install exactly one delegate per owner");
         Check(Count(Health.OnHurt) == 3 && Count(Health.OnDead) == 2, "real effect subscriptions must be armed before destroy");
+        Check(Count(CoopCombat.Hit) == 2 && Count(CoopCombat.Struck) == 2, "client hit and struck receipts must be armed with the set");
         module.OnDestroy();
+        Check(Count(CoopCombat.Hit) == 0 && Count(CoopCombat.Struck) == 0, "direct SetBonus OnDestroy must release client receipts");
         Check(Count(CharacterMainControl.OnMainCharacterSlotContentChangedEvent) == 0 && Count(LevelManager.OnAfterLevelInitialized) == 0 && Count(Health.OnHurt) == 0 && Count(Health.OnDead) == 0, "direct SetBonus OnDestroy must execute real unsubscribe chain");
         Check(module.ReferencesCleared && host.Coroutines.All(c => c.Stopped), "direct SetBonus OnDestroy must release coroutine and reflection owners");
         Check(CharacterMainControl.Main.Force.x == 0f, "direct SetBonus OnDestroy must release dash velocity");
         Check(((BestiaryGearSetEffects)Get(module, "bestiarySetEffects")).Clears > 0, "direct SetBonus OnDestroy must strip Bestiary set stats");
+        Check(((MoonsquallSet)Get(module, "moonsquall")).Clears > 0, "direct SetBonus OnDestroy must drop the Moonsquall set");
         foreach (Coroutine c in host.Coroutines) c.MoveNext();
         Check(module.LateEffects == 0, "destroyed set must not apply delayed effects");
         int cleaned = module.EffectCleanups; module.OnDestroy(); Check(cleaned == module.EffectCleanups, "repeated SetBonus OnDestroy must be idempotent");

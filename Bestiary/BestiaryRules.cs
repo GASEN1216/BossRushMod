@@ -261,11 +261,11 @@ namespace BossRush
         // ---------------- 收回 ----------------
 
         /// <summary>这一刻算不算「跑远了」：不在玩家所在子场景、超过官方休眠距离、或满血且超过收回距离。</summary>
-        internal static bool FarNow(BestiaryBiome b, float distSqr, bool fullHealth, bool sameScene)
+        internal static bool FarNow(BestiaryBiome b, float distSqr, bool fullHealth, bool sameScene, bool nearLair = false)
         {
             if (!sameScene) return true;
             if (distSqr > SleepDistance * SleepDistance) return true;
-            return fullHealth && distSqr > b.RecallDistance * b.RecallDistance;
+            return fullHealth && !nearLair && distSqr > b.RecallDistance * b.RecallDistance;
         }
 
         /// <summary>连续跑远 RecallHoldSeconds 秒才收回；farSince 小于 0 表示现在不远。</summary>

@@ -5,11 +5,14 @@ using ItemStatsSystem;
 using ItemStatsSystem.Stats;
 using UnityEngine;
 namespace BossRush {
-public class CharacterBuffManager { public bool cursed; public bool HasBuff(int id)=>cursed; }
+public class CharacterBuffManager {
+ public readonly List<Buff> Buffs = new List<Buff>();
+ public bool cursed => Buffs.Contains(PhantomWitchAssetManager.curse);
+}
 public class GameObject { }
-public class CharacterMainControl { public static CharacterMainControl Main; public GameObject gameObject=new GameObject(); public CharacterBuffManager manager=new CharacterBuffManager(); public CharacterBuffManager GetBuffManager()=>manager; public void AddBuff(Buff b,CharacterMainControl a,int id){manager.cursed=true;} }
+public class CharacterMainControl { public static CharacterMainControl Main; public GameObject gameObject=new GameObject(); public CharacterBuffManager manager=new CharacterBuffManager(); public CharacterBuffManager GetBuffManager()=>manager; public void AddBuff(Buff b,CharacterMainControl a,int id){manager.Buffs.Add(b);} }
 public class Health { public CharacterMainControl target=new CharacterMainControl(); public CharacterMainControl TryGetCharacter()=>target; public void AddBuff(Buff b,CharacterMainControl a,int id)=>target.AddBuff(b,a,id); }
-public class Buff { public int ID=500043; }
+public class Buff { public int ID=500043; public int CurrentLayers; }
 public struct DamageInfo { public int fromWeaponItemID;public bool isFromBuffOrEffect;public CharacterMainControl fromCharacter;public Buff buff;public float buffChance; }
 public static class PhantomWitchScytheIds {public const int WeaponTypeId=500044;}
 public static class PhantomWitchConfig {public const int CurseBuffID=500043;}
@@ -17,10 +20,39 @@ public static class PhantomWitchAssetManager {public static Buff curse=new Buff(
 public static class ModBehaviour {public static void DevLog(string t){} }
 public static class ProbeRandom {public static float Value;}
 public class ProductionHookProbe {
- private static void TryAttach(GameObject obj){}
+ private static GameObject attached;
+ private static void TryAttach(GameObject obj){attached=obj;}
+ private CharacterMainControl cachedCharacter;
+ private GameObject gameObject;
+ private CharacterMainControl ResolveCharacter(GameObject obj)=>throw new Exception("unexpected character lookup");
  private static void EnqueueRetry(Health h,CharacterMainControl c,int i,Buff b,bool apply){throw new Exception("unexpected retry fixture path");}
 /* CURSE_METHODS */
+ private static void CheckCurseObservation(){
+  var health=new Health();
+  var probe=new ProductionHookProbe{cachedCharacter=health.target};
+  var buffs=health.target.manager.Buffs;
+  void Check(bool present,int layers){
+   attached=null;
+   OnGlobalHurt(health,default);
+   if(attached!=(present?health.target.gameObject:null))throw new Exception("unexpected curse attachment");
+   int seen=probe.GetCurseLayers(out bool found);
+   if(found!=present || seen!=layers)throw new Exception("curse presence and layer count diverged");
+  }
+  Check(false,0);
+  buffs.Add(null);
+  buffs.Add(new Buff{ID=123,CurrentLayers=3});
+  Check(false,0);
+  var first=new Buff{CurrentLayers=0};
+  buffs.Add(first);
+  buffs.Add(new Buff{CurrentLayers=2});
+  Check(true,0);
+  buffs.Remove(first);
+  Check(true,2);
+  buffs.Clear();
+  Check(false,0);
+ }
  public static void Main(){
+  CheckCurseObservation();
   foreach(float baseSpeed in new[]{2f,3f,8f})foreach(int layers in new[]{1,2,3}){
    var speed=new Stat{BaseValue=baseSpeed};speed.AddModifier(new Modifier(/* CURSE_MODIFIER */,/* CURSE_SLOW */*layers,new object()));
    if(Math.Abs(speed.Value-baseSpeed*(1f-0.3f*layers))>0.00001f)throw new Exception("curse percentage mismatch");

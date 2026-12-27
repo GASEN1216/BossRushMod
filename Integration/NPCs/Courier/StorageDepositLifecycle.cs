@@ -234,6 +234,11 @@ namespace BossRush
             CloseService();
         }
 
+        internal static bool IsActiveOwnedBy(Transform npcTransform)
+        {
+            return isServiceActive && IsServiceOwnedBy(npcTransform);
+        }
+
         private static bool IsServiceOwnedBy(Transform npcTransform)
         {
             if (npcTransform == null || courierNPCTransform == null)

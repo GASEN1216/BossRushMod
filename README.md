@@ -10,8 +10,8 @@
 [![Game](https://img.shields.io/badge/Game-Escape%20from%20Duckov-orange)](https://store.steampowered.com/app/3167020)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**异象 · Anomaly（独立联机版）**（原名 **BossRush · 晴岚群岛**）是《逃离鸭科夫》的大型独立地图与玩法扩展 Mod 的联机版。本分支的加载身份为 `BossRushCoop`，通过独立入口加载保留 `BossRush` 身份的核心（为兼容旧档与插件，内部 Mod 标识、DLL、命名空间与仓库名仍保留 `BossRush` / `BossRushMod`；**BossRush** 今后仅指其中的竞技场玩法）。内容与单机版同步：四张独立出击地图、鸭科夫百兽志、每图 12 档险境、七种 BossRush 竞技场玩法、末日丧尸模式、原创 Boss 与装备、NPC 关系线、剧情战役与基地收集养成。
-需要逃离鸭科夫联机 Mod 及其前置依赖（LiteNetLibLoader）、HarmonyLoadMod；本次适配目标为联机 Mod 1.4.8.1，主客机须统一版本。模组列表里 LiteNetLibLoader 排在 EscapeFromDuckovCoopMod 前面，两者都排在本模组前面。与单机版二选一启用，切换或重新启用后须完全退出并重启游戏。独立目录不代表存档隔离，先完成未结领取与退款。
+**异象 · Anomaly（独立联机版）**（原名 **BossRush · 晴岚群岛**）是《逃离鸭科夫》的大型独立地图与玩法扩展 Mod 的联机版。本分支的加载身份为 `BossRushCoop`，通过独立入口加载保留 `BossRush` 身份的核心（为兼容旧档与插件，内部 Mod 标识、DLL、命名空间与仓库名仍保留 `BossRush` / `BossRushMod`；**BossRush** 今后仅指其中的竞技场玩法）。联机版 1.4.2 同步单机 2.9.1。望月川、岚使、岚君和三只自定义 Boss 的招牌招式仅限单人。内容包括四张独立出击地图、鸭科夫百兽志、每图 12 档险境、七种 BossRush 竞技场玩法、末日丧尸模式、原创 Boss 与装备、NPC 关系线、剧情战役与基地收集养成。
+需要逃离鸭科夫联机 Mod 及其前置依赖（LiteNetLibLoader）、HarmonyLoadMod；本次适配目标为联机 Mod 1.5.2 Fix1，主客机须统一版本。模组列表里 LiteNetLibLoader 排在 EscapeFromDuckovCoopMod 前面，两者都排在本模组前面。与单机版二选一启用，切换或重新启用后须完全退出并重启游戏。独立目录不代表存档隔离，先完成未结领取与退款。
 
 - **玩家文档**：[在线 Wiki](https://bossrushmod.pages.dev/)（与游戏内百科同一份正文，中英双语）
 - **联机版条目**：[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3822961339)（当前源码是否已发布，以页面实际版本为准）
@@ -19,7 +19,7 @@
 
 **v2.8.0** 正式改名「异象」（Anomaly），加入农场镇大小的新出击地图**望月川**（坝区与河谷五区、七张副图、十个撤离口与泄洪 / 押运 / 假月亮事件）、**鸭科夫百兽志**（野生怪物食物链、图鉴旗帜、群系装备、考古学家与岚潮外溢）、**每图 0–12 档险境**、遗种巢伙伴改造、NPC 委托与图纸，以及零通货腐化尸潮与尸团；并同步将全项目界面重做为浅纸风与新版重铸界面。详见 [v2.8.0 更新说明](WikiContent/zh/changelog__v2_8_0.md)。
 
-**当前候选版本为独立联机版 1.2.0**，基于单机正式版 2.7.4（`3e06bdb4`）。本轮更新修复了标准和黑市选图重试，调整了天空岛入场同步及副机敌人快照的处理。
+**联机版 1.4.2** 修复房间里自带音效播放报错和两龙零伤害触发受击的问题。龙皇套装支持中英文界面，穿齐后由穿戴者结算火伤回血。末日丧尸和血猎追击完成结算后，全队通过联机投票回到基地。返程重试不会重复发奖。末日丧尸全队阵亡时，房主可以正常看完死亡结算。快速折返天空岛瀑布和筒车附近时能再次听到水声。百兽厅减少了地景占用的内存。本版还重新选择了九张竞技场的首领落点，补全队友看到的攻击预警，修复子场景加载时提前扣票、返航重试重复结算和末日丧尸连续选卡不刷新的问题。[工坊更新日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3822961339)
 
 ## 内容一览
 

@@ -55,7 +55,7 @@ namespace BossRush
         private Vector3 scoutLastAt;
         private readonly List<BestiaryMember> hunters = new List<BestiaryMember>();
         // ---- 兽潮 ----
-        private bool horde, hordeAnchored;
+        private bool horde, hordeAnchored, hordeWon;
         private int hordeKilled, hordeIndex, hordeCount, hordeBatchLeft, hordeSpawned, hordeAnchors, hordePin, hordeScene, hordeRewards, hordeRoomYields;
         private float hordeBatchAt = float.NegativeInfinity;
         private Vector3 hordeAnchor;
@@ -159,13 +159,39 @@ namespace BossRush
             if (BestiaryEventRules.Crossed(lastClock, clock, BestiaryEventRules.DawnHour))
             {
                 int dawn = dawns++;
-                if (!horde && BestiaryEventRules.HordeDawnRolled(Seed, lairKilled, dawn)) StartHorde(player, playerScene, now, false);
+                if (!horde && StormLord.Active == null && BestiaryEventRules.HordeDawnRolled(Seed, lairKilled, dawn)) StartHorde(player, playerScene, now, false);
             }
             lastClock = clock;
             if (redMoon && !redMoonForced && !AtNight()) EndRedMoon();
             if (redMoon) SweepDoors(player);
+            if (StormLord.Active != null) HushScout();
             if (scoutPhase != BestiaryScoutPhase.None) TickScout(player, now);
             if (horde) TickHorde(player);
+        }
+
+        /// <summary>岚君在场：还没到的斥候这一趟不来了；到了没惊动的，等它出了画面再收回。</summary>
+        private void HushScout()
+        {
+            if (scoutPhase == BestiaryScoutPhase.Pending) { scoutPhase = BestiaryScoutPhase.Gone; return; }
+            if (scoutPhase != BestiaryScoutPhase.Out || scoutAlerted || scout == null || !scout.Alive || scout.Mode == BestiaryEcoMode.Flee) return;
+            Camera camera = GameCamera.Instance == null ? null : GameCamera.Instance.renderCamera;
+            if (camera == null) return;
+            Vector3 view = camera.WorldToViewportPoint(scout.Character.transform.position + Vector3.up);
+            if (view.z > 0f && view.x >= -0.1f && view.x <= 1.1f && view.y >= -0.1f && view.y <= 1.1f) return;
+            scoutPhase = BestiaryScoutPhase.Gone;
+            RecallScout();
+        }
+
+        private void RecallScout()
+        {
+            BestiaryMember gone = scout;
+            scout = null;
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                if (!ReferenceEquals(live[i].Member, gone)) continue;
+                Recall(i, live[i]);
+                break;
+            }
         }
 
         /// <summary>官方时钟（0–24 时）；读不到为 NaN（Crossed 对 NaN 不算走过）。</summary>
@@ -203,7 +229,7 @@ namespace BossRush
                     if (scout == null || !scout.Alive) return;   // 打下了：FrameEvents 当帧就判
                     if (scout.Mode == BestiaryEcoMode.Flee) scoutAlerted = true;
                     scoutLastAt = scout.Character.transform.position;
-                    if (BestiaryEventRules.ScoutEscaped(scoutAlerted, (scoutLastAt - player.transform.position).sqrMagnitude)) EscapeScout(now);
+                    if (BestiaryEventRules.ScoutEscaped(scoutAlerted, (scoutLastAt - NearestPlayer(scoutLastAt, player).transform.position).sqrMagnitude)) EscapeScout(now);
                     return;
                 case BestiaryScoutPhase.Escaped:
                     if (now - scoutEscapedAt > BestiaryEventRules.HuntersDelay + HunterGiveUpSeconds) scoutPhase = BestiaryScoutPhase.Gone;
@@ -213,7 +239,7 @@ namespace BossRush
                     {
                         BestiaryMember h = hunters[i];
                         if (h == null || !h.Alive) { hunters.RemoveAt(i); continue; }
-                        ecology.Engage(h, player);
+                        EngagePlayers(h, player);
                     }
                     if (hunters.Count == 0 && !(packLeft > 0 && ReferenceEquals(packLeader, hunterLeader)))
                     {
@@ -231,15 +257,44 @@ namespace BossRush
             scoutEscapedAt = now;
             BestiaryAbilityFx.ScoutEscape(scoutLastAt, CharacterMainControl.Main != null ? CharacterMainControl.Main.transform.position : scoutLastAt);
             Banner(BestiaryLocalization.EventScoutEscaped);
-            BestiaryMember gone = scout;
-            scout = null;
-            for (int i = live.Count - 1; i >= 0; i--)
-            {
-                if (!ReferenceEquals(live[i].Member, gone)) continue;
-                Recall(i, live[i]);
-                break;
-            }
+            RecallScout();
             Debug.Log(BestiaryData.LogPrefix + "SCOUT_ESCAPED biome=" + Biome.Id + " hunters=" + (scoutPhase == BestiaryScoutPhase.Escaped));
+        }
+
+        /// <summary>离 at 最近的活着的玩家；单机就是 player 本人，联机时找不到也用他。</summary>
+        private static CharacterMainControl NearestPlayer(Vector3 at, CharacterMainControl player)
+        {
+            if (!BossRushCoop.IsConnected) return player;
+            CharacterMainControl near = BossRushCoop.GetCombatTarget(at);
+            return near != null && near.gameObject.activeInHierarchy ? near : player;
+        }
+
+        /// <summary>猎杀队与兽潮盯人：单机盯 player；联机盯离它最近的玩家，已经追着某个玩家的不改，免得每秒把队友拉走的仇恨拨回来。</summary>
+        private void EngagePlayers(BestiaryMember m, CharacterMainControl player)
+        {
+            if (BossRushCoop.IsConnected && ecology.ChasingAnyPlayer(m)) return;
+            ecology.Engage(m, NearestPlayer(m.Character.transform.position, player));
+        }
+
+        /// <summary>
+        /// 联机房主倒下、队友还在打（DriveForTeammates 每秒调）：只收尾，不补怪（造怪要按房主的位置核对）。天亮收赤月夜；
+        /// 兽潮照常清点，场上那几只打完就收场，打倒过至少一只就照发巢穴核（号角已经用掉了），落在 mate 脚下。
+        /// </summary>
+        private void SettleEventsForTeammates(CharacterMainControl mate)
+        {
+            if (redMoon && !redMoonForced && !AtNight()) EndRedMoon();
+            if (!horde) return;
+            TickHorde(mate);
+            if (horde && hordeMembers.Count == 0 && inFlight == 0) EndHorde(hordeKilled > 0, mate);
+        }
+
+        /// <summary>给联机队友看的事件现态（Integration/Coop/BestiaryEventCoop.cs 每秒读一次）。</summary>
+        internal void ReadEvents(out bool moon, out bool tide, out int killed, out bool won)
+        {
+            moon = redMoon;
+            tide = horde;
+            killed = hordeKilled;
+            won = hordeWon;
         }
 
         private void TickHorde(CharacterMainControl player)
@@ -247,7 +302,7 @@ namespace BossRush
             for (int i = hordeMembers.Count - 1; i >= 0; i--)
             {
                 BestiaryMember m = hordeMembers[i];
-                if (m != null && m.Alive) { ecology.Engage(m, player); continue; }
+                if (m != null && m.Alive) { EngagePlayers(m, player); continue; }
                 hordeMembers.RemoveAt(i);
                 // 官方死亡先写结算，再停用并延迟销毁。Unity 对已销毁组件返回 == null，托管字段仍保留这次结算。
                 if (!ReferenceEquals(m, null)) hordeKilled = BestiaryEventRules.HordeKillsAfterExit(hordeKilled, m.LootDeath);
@@ -397,7 +452,7 @@ namespace BossRush
             hordeRoomYields++;
         }
 
-        /// <summary>兽潮来向的落脚点：按种子取方向、刷怪环中间的距离，吸到导航面并与玩家连通；不行就用刷怪环的选点。图钉与扬尘跟着换。</summary>
+        /// <summary>兽潮来向的落脚点：按种子取方向、刷怪环中间的距离，吸到导航面、从玩家那里真走得到；不行就用刷怪环的选点。图钉与扬尘跟着换。</summary>
         private bool EnsureHordeAnchor(Vector3 at, int playerScene, float now)
         {
             if (hordeAnchored && BestiaryEventRules.ReuseHordeAnchor(SameScene(hordeScene, playerScene), (hordeAnchor - at).sqrMagnitude)) return true;
@@ -408,7 +463,8 @@ namespace BossRush
             Vector3 raw = at + new Vector3(Mathf.Sin(side), 0f, Mathf.Cos(side)) * r, p = Vector3.zero;
             int scene = playerScene;
             // 天空岛只认固定出没点（计划 6.7、6.9）：兽潮的来向也落在出没点上，不按环带方向取点。
-            bool onRing = haunts == null && SpawnPositionHelper.TryResolveReachableFrom(raw, at, HordeAnchorSnap, 0f, out p);
+            bool onRing = haunts == null && SpawnPositionHelper.TryResolveReachableFrom(raw, at, HordeAnchorSnap, 0f, out p)
+                && FieldAdventureRoute.IsWalkable(at, p);
             BestiaryPointSource ignored;
             if (!onRing && !TryPickPoint(at, playerScene, now, out p, out scene, out ignored))
                 return false;
@@ -582,6 +638,7 @@ namespace BossRush
             InitEvents();
             if (hordeWeightTotal <= 0) return false;
             horde = true;
+            hordeWon = false;
             hordeCount++;
             hordeKilled = 0;
             hordeSpawned = 0;
@@ -606,6 +663,7 @@ namespace BossRush
         {
             if (!horde) return;
             horde = false;
+            hordeWon = reward;
             hordeBatchLeft = 0;
             hordeAnchored = false;
             if (hordePin != 0) pins.Remove(hordePin);

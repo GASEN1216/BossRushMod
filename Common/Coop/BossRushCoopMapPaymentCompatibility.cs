@@ -171,6 +171,24 @@ namespace BossRush
             var owner = active;
             return owner == null || owner.selection == null || owner.selection.State == Phase.Cancelled;
         }
+        /// <summary>CanOpenMapSelection 拦下开图后说明原因与解法；只提示，不改任何付款或投票状态。</summary>
+        internal static void ExplainBlockedOpen()
+        {
+            if (HoldsMapVote())
+            {
+                Say(L10n.T("上一张图的出发准备还没结束。请先按准备键出发，或取消投票，再选新地图。", "The last map's ready vote is still open. Ready up or cancel the vote, then pick a new map."));
+                return;
+            }
+            var owner = active;
+            bool unknown = owner != null && owner.selection != null && owner.selection.State == Phase.Unknown;
+            foreach (Payment value in unresolved)
+                if (value.State == Phase.Unknown && value.Receipt.Slot == Saves.SavesSystem.CurrentSlot
+                    && value.Receipt.Asset == BossRushCoop.LocalAssetId) unknown = true;
+            if (unknown)
+                Say(L10n.T("上一次船票扣款没有确认结果，为免重复扣票，暂时不能选图。请重启游戏后再选。", "The last ticket payment was never confirmed. Map selection is locked so you aren't charged twice. Restart the game, then pick a map."));
+            else
+                Say(L10n.T("上一次 BossRush 出发还在处理，请稍后再选地图。", "The last BossRush departure is still being processed. Try picking a map again shortly."));
+        }
         private static bool SourceRetired(Payment value)
         { return value.SourceRetired || value.Core == null || !ReferenceEquals(value.Core, MultiSceneCore.Instance); }
         private void RetireCompleted()
@@ -200,8 +218,10 @@ namespace BossRush
             if (!CanOpenMapSelection()) return;
             var receipt = BossRushMapSelectionHelper.CaptureCoopMapPaymentReceipt(entry, index);
             var body = CharacterMainControl.Main; var core = MultiSceneCore.Instance;
+            // 原生 COOP 在子场景加载期间拒绝开票。此时不占用收据，让同帧的 BeforeVote 提示房主重选。
+            // 已开出的投票留给原生延后广播，不能在等待期间撤销它。
             if (receipt == null || body == null || body.CharacterItem == null || body.Health == null || body.Health.IsDead
-                || core == null || SceneLoader.IsSceneLoading || string.IsNullOrEmpty(BossRushCoop.RunId)
+                || core == null || core.IsLoading || SceneLoader.IsSceneLoading || string.IsNullOrEmpty(BossRushCoop.RunId)
                 || string.IsNullOrEmpty(BossRushCoop.SceneToken) || string.IsNullOrEmpty(receipt.Asset)) return;
             Scene scene = core.gameObject.scene;
             if (!scene.IsValid() || !scene.isLoaded) return;

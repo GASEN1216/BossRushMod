@@ -57,6 +57,8 @@ namespace BossRush
             if (!BossRushCoop.SessionReady || !BossRushCoop.HasBoundScene) { status(L10n.T("正在等待同行者准备完成", "Waiting for your party to be ready"), false); return; }
             string reason;
             if (!SkyIslandSession.CanEnter(owner, out reason)) { status(reason, true); return; }
+            // BossRush 的准备投票还开着：原生只认一张票，两边同时出发会互相顶掉。先不广播，免得各端白准备。
+            if (BossRushCoopMapPaymentCompatibility.HoldsMapVote()) { status(L10n.T("请先完成或取消当前的 BossRush 准备投票，再起航。", "Finish or cancel the current BossRush ready vote before setting sail."), false); return; }
             Seed = unchecked(Environment.TickCount ^ (int)(Time.realtimeSinceStartup * 1000f));
             TravelId = Guid.NewGuid().ToString("N");
             DepartureGeneration = BossRushCoop.SceneGeneration;

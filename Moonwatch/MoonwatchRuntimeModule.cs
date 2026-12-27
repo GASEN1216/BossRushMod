@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.Moonwatch)]
     internal sealed class MoonwatchRuntimeModule : BossRushRuntimeModuleBase
     {
         private const string BaseOutdoorScene = "Base_SceneV2";
@@ -32,6 +33,7 @@ namespace BossRush
             if (Visits == null) Visits = new MoonwatchVisits();
             ModRaidSceneBridge.Register(MoonwatchRaidScene.Identity);
             ModMapTravelRuntimeModule.RegisterDeparture(MoonwatchRaidScene.SceneId, report => MoonwatchSession.Enter(owner, report, PrepareRaidLighting));
+            LastShiftYuXiang.ExtraMoonwatchLine = TryYuXiangMoonwatchEcho;
             if (!subscribed)
             {
                 SceneLoader.onStartedLoadingScene += OnStartedLoading;
@@ -341,8 +343,14 @@ namespace BossRush
             stop = null;
         }
 
+        private static string[] TryYuXiangMoonwatchEcho()
+        {
+            return MoonwatchEntry.Unlocked ? LastShiftText.YuXiangMoonwatchEcho : null;
+        }
+
         public override void OnDestroy()
         {
+            LastShiftYuXiang.ExtraMoonwatchLine = null;
             ModMapTravelRuntimeModule.UnregisterDeparture(MoonwatchRaidScene.SceneId);
             if (subscribed)
             {
@@ -401,8 +409,7 @@ namespace BossRush
             if (BossRushCoop.IsConnected)
             {
                 // 望月川还没有联机适配：房间里每个人会各刷一套守备、各开一份箱子和委托。联机时挡在班车前，单人照常。
-                Report(L10n.T("望月川暂不支持联机。退出联机房间后可以单人前往。",
-                    "Moonwatch Vale doesn't support co-op yet. Leave the co-op room to go there solo."), false);
+                Report(MoonwatchSession.CoopRefusal, false);
                 return;
             }
             RaidTierSelectionUI.ShowModal(

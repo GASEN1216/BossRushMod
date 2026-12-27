@@ -48,7 +48,8 @@ def main():
         source += member(runtime, signature) + "\n"
     source += member(drops, "internal void ReleaseZombieModeOwnedDropCandidates()") + "\n"
     source += member(drops, "internal void CleanupZombieModeExpiredDropCandidates(bool forceWaveCleanup)") + "\n"
-    source += "private float zombieModeLastDropPickupScanTime;\n"
+    for field in ("private float zombieModeLastDropPickupScanTime;", "private int zombieModeProtectedDropCount;"):
+        source += next(line for line in drops.splitlines() if field in line) + "\n"
     coop = read("ZombieMode/ZombieModeRuntimeModule_Coop.cs")
     for signature in ("private bool CoopZombieAnyParticipantAlive()", "private bool CoopZombieAllPlayersInsideSafeZone()"):
         source += member(coop, signature) + "\n"
@@ -62,7 +63,9 @@ def main():
     for field in ("private readonly HashSet<int> zombieModeEnemyInstanceIds", "private readonly Dictionary<int, ZombieModeEnemyRuntimeMarker> zombieModeEnemyMarkersByInstanceId", "private readonly List<ZombieModeEnemyRuntimeMarker> zombieModeEnemyMarkerScratch"):
         start = spatial.index(field)
         source += spatial[start:spatial.index(";", start) + 1] + "\n"
-    for signature in ("private float GetZombieModeNearestParticipantHorizontalDistanceSquared(", "internal bool IsZombieModeKnownEnemy(",
+    for signature in ("private float GetZombieModeNearestParticipantHorizontalDistanceSquared(",
+                      "internal bool IsZombieModeKnownEnemy(",
+                      "internal bool TryGetZombieModeKnownEnemyMarker(",
                       "internal void RegisterZombieModeEnemyInstanceId(CharacterMainControl character, ZombieModeEnemyRuntimeMarker marker)",
                       "internal void UnregisterZombieModeEnemyInstanceId(",
                       "internal int CollectZombieModeRuntimeEnemyMarkers(",

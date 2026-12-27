@@ -145,7 +145,13 @@ namespace BossRush
             PrepareVisitors();
             PrepareTurfs();
             PlanMarches();
+            // 十位具名头目的行头整趟都要用：占一份引用，读条时读好，ReleaseRoster 还。
+            BestiaryBodyAssets.Hold();
+            chiefKitsHeld = true;
+            MoonwatchChiefLook.Preload();
         }
+
+        private bool chiefKitsHeld;
 
         private void RestoreMarketGuards()
         {
@@ -302,11 +308,15 @@ namespace BossRush
                 if (p.Boss == null && p.Turf == null && p.Role != Role.TaskForce)
                 {
                     bool heavy = p.Role == Role.Plant || p.Role == Role.Escort || p.Role == Role.Warden || p.Role == Role.Observatory;
-                    Uniform(actor, "Helmat", heavy ? 43 : p.Role == Role.Patrol ? 138 : 1144);
+                    Uniform(actor, "Helmat", UniformHelmet(p, heavy));
                     Uniform(actor, "Armor", heavy ? 2 : p.Role == Role.Patrol ? 32 : 33);
                 }
                 SkyIslandEnemyArmory.Arm(actor, MoonwatchCombatTuning.Tier(p.Boss, p.Role));
-                if (p.Boss != null) MoonwatchModels.Dress(actor, p.Boss.Marker);
+                if (p.Boss != null)
+                {
+                    MoonwatchModels.Dress(actor, p.Boss.Marker);
+                    MoonwatchChiefLook.Apply(actor, p.Boss.Marker);
+                }
                 p.Actor = actor;
                 p.AI = ai;
                 if (mixing && (p.Number == 25 || p.Number == 26))
@@ -431,7 +441,7 @@ namespace BossRush
 
         // 底模：守备从官方 Boss 池按岗位固定抽一位（同天空岛小兵）；具名头目与行动队照旧；地盘头目用表里那位官方 Boss（合龙班用档案里的数值参照底模），
         // 资源里没有或不在 Boss 池口径内时按点位从池里抽一位顶上。全是缓存查表，不扫资源。
-        private static CharacterRandomPreset GuardSource(Post p, MoonwatchCrewRules.Profile crew)
+        private CharacterRandomPreset GuardSource(Post p, MoonwatchCrewRules.Profile crew)
         {
             if (p.Turf != null)
             {
@@ -439,7 +449,52 @@ namespace BossRush
                 return named && SkyIslandEnemySources.IsPoolBoss(named) ? named : SkyIslandEnemySources.ForMinion("MoonwatchTurf#" + p.Id);
             }
             if (p.Boss != null || p.Role == Role.TaskForce) return BestiaryData.OfficialPreset(MoonwatchCombatTuning.Source(p.Boss, p.Role));
-            return SkyIslandEnemySources.ForMinion("Moonwatch#" + p.Id);
+            string seat = "Moonwatch#" + p.Id + new string('+', Redraws(p.Id));
+            CharacterRandomPreset own = SkyIslandEnemySources.ForMinion(seat);
+            // 手下和队员的编号是「领头_几」：抽到和领头同一位时换个号再抽，头目身边不站自己的双胞胎。
+            int cut = p.Id.LastIndexOf('_');
+            string leader = cut > 0 ? p.Id.Substring(0, cut) : null;
+            Post lead = leader == null ? null : posts.Find(q => q.Id == leader);
+            if (lead == null) return own;
+            // 合龙班的领头要照档案找底模，地盘表里写的是班组代号，官方总表里没有。
+            var crewLead = lead.Turf != null ? MoonwatchCrewRules.Find(lead.Turf.Preset) : null;
+            return GuardSource(lead, crewLead) != own ? own : SkyIslandEnemySources.ForMinion(seat + "+");
+        }
+
+        // 官方有好几位 Boss 共用一张脸。离线按「身体 + 脸」把同队的、八米内的逐对比过，这 16 位原来和身边的人是双胞胎：
+        // 编号后面多加几个「+」重抽，个数挑的是不再撞脸、打法一样（近战换近战、开枪换开枪）、血量抗性伤害都接近的。
+        private static int Redraws(string id)
+        {
+            switch (id)
+            {
+                case "field-122": return 3;
+                case "field-33": case "field-60_2": return 5;
+                case "watch-20": case "watch-50": return 7;
+                case "watch-51": return 8;
+                case "turf_crest_east_2": return 9;
+                case "field-144_3": return 12;
+                case "watch-29": return 13;
+                case "field-33_1": return 16;
+                case "field-60_1": return 17;
+                case "field-122_2": return 19;
+                case "museum_1_0": return 20;
+                case "turf_sw_tower_1": return 21;
+                case "field-144_4": case "field-148_4": return 22;
+                default: return 0;
+            }
+        }
+
+        // 相邻的人一人一顶同档帽盔（2026-12-25）：以前补的全是 1144，俯视下来一屋子橙脑袋，底下换过的脸看不见。
+        // 二级 2.0 / 2.2（锅只给灰场、猎户、老街帮、修理工和头目手下），三级 3.0 / 3.2；头灯是巡逻队夜里的记号，不轮换。
+        private static readonly int[] YardHelmets = { 1144, 42, 1313, 59 }, PlantHelmets = { 43, 1145, 1314 };
+
+        private int UniformHelmet(Post p, bool heavy)
+        {
+            if (p.Role == Role.Patrol) return 138;
+            int seat = Mathf.Max(0, posts.IndexOf(p));
+            if (heavy) return PlantHelmets[seat % PlantHelmets.Length];
+            bool rough = p.Role == Role.Ash || p.Role == Role.Poacher || p.Role == Role.Gang || p.Role == Role.Repair || p.Role == Role.Retinue;
+            return YardHelmets[seat % (rough ? YardHelmets.Length : YardHelmets.Length - 1)];
         }
 
         // 岗位制服只补空槽或换掉更差的：底模是官方 Boss，原装常比制服好，不往下换。
@@ -491,6 +546,7 @@ namespace BossRush
             if (herdOwner != null) herdOwner.EndCrossing();
             ReleaseVisitors();
             posts.Clear();
+            if (chiefKitsHeld) { chiefKitsHeld = false; BestiaryBodyAssets.Release(); }
         }
     }
 }

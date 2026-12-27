@@ -10,16 +10,9 @@
 //   修复前这两处都把返回值丢掉、还在 `finally` 里清掉事务状态，于是玩家花掉的
 //   入场费和邀请函**永久蒸发**，而且没有任何地方记得欠了他。
 //
-// 口径：
-//   - **落存档**。只靠当前对象重试不够：对象随切图一起销毁，玩家也可能直接退出游戏。
-//     账本写在两个独立的原始类型 key 上（`SavesSystem` 天然按槽位隔离）。
-//   - **SCHEMA+**。老档没有这两个 key 就是「不欠」，读出 0；不动任何既有 key。
-//   - **不缓存**。只在入场回滚、经济加载与关卡就绪等低频点读写，因此不需要缓存，
-//     也就没有「缓存跨槽位串台」这类问题（对照 `BossRushSlotJsonStore` 的槽位烙印）。
-//   - **先送达再销账**（与 `SkyIslandBounty.TryClaim`、日报里程碑同一条纪律）：
-//     钱/物先真的到手，回读核对通过才把账销掉。极端情况下宁可重发，也不吞玩家的东西。
-//   - **全程 no-throw**。存档与经济路径的异常一律吞掉并记日志，不拖崩宿主。
-//
+// 原欠账键仍按槽位使用 long / int。支付前核对账本可写，支付后先采集资产快照、
+// 再登记已交付回执、最后扣减旧键。销账失败或写后回读失败只重试账务，不再发钱物。
+// 暂时读不到旧账时，在内存中按暂扣前核验过的存档身份保留增量，绝不按空账覆盖。
 // 何时结账：
 //   1. 官方 `EconomyManager.OnEconomyManagerLoaded`（`Awake` 与切换存档文件时都会触发，
 //      此刻 `Instance` 已经赋值）——这是「经济回来了」最准确的信号；
@@ -31,6 +24,7 @@
 // ============================================================================
 
 using System;
+using System.Collections.Generic;
 using Duckov.Economy;
 using Duckov.UI;
 using ItemStatsSystem;
@@ -38,7 +32,7 @@ using Saves;
 
 namespace BossRush
 {
-    /// <summary>入场回滚欠下的现金与邀请函。发布后两个 key 冻结。</summary>
+    /// <summary>入场回滚欠下的现金与邀请函。兼容旧档的两个原始欠账键。</summary>
     internal static class ZombieModeEntryDebt
     {
         /// <summary>欠玩家的现金总额（long）。</summary>
@@ -62,6 +56,8 @@ namespace BossRush
             {
                 EconomyManager.OnEconomyManagerLoaded += OnEconomyLoaded;
                 LevelManager.OnAfterLevelInitialized += OnLevelReady;
+                SavesSystem.OnCollectSaveData += FlushPending;
+                SavesSystem.OnSetFile += ForgetCurrentOwner;
                 subscribed = true;
             }
             catch (Exception e)
@@ -78,6 +74,8 @@ namespace BossRush
             {
                 EconomyManager.OnEconomyManagerLoaded -= OnEconomyLoaded;
                 LevelManager.OnAfterLevelInitialized -= OnLevelReady;
+                SavesSystem.OnCollectSaveData -= FlushPending;
+                SavesSystem.OnSetFile -= ForgetCurrentOwner;
             }
             catch (Exception e)
             {
@@ -103,135 +101,315 @@ namespace BossRush
 
         #endregion
 
-        #region 读写
+        #region 分槽欠账与回执
 
-        /// <summary>读欠下的现金；读不到、负数或异常一律按 0。</summary>
-        internal static long ReadCash()
+        internal const string OwnerKey = "BossRush_ZombieMode_RefundDebt_Owner_v1";
+        internal const string CashReceiptKey = "BossRush_ZombieMode_RefundDebt_CashReceipt_v1";
+        internal const string InvitationReceiptKey = "BossRush_ZombieMode_RefundDebt_InvitationReceipt_v1";
+
+        private static readonly Account Cash = new Account(true);
+        private static readonly Account Invitations = new Account(false);
+        private static string currentOwner;
+        private static int currentSlot = -1;
+
+        // 每次真正读写都核对 GUID。删档新建即使槽号相同也不能继承内存中的旧义务。
+        internal static string PrepareOwner()
         {
             try
             {
-                if (!SavesSystem.KeyExisits(CashKey)) return 0L;
-                long value = SavesSystem.Load<long>(CashKey);
-                return value > 0L ? value : 0L;
+                if (SavesSystem.CurrentSlot < 0 || SavesSystem.IsSaving) return null;
+                if (!SavesSystem.KeyExisits(OwnerKey))
+                {
+                    string created = Guid.NewGuid().ToString("N");
+                    SavesSystem.Save(OwnerKey, created);
+                    if (SavesSystem.Load<string>(OwnerKey) != created) return null;
+                }
+                return ReadOwner();
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog(LogPrefix + "[WARNING] 读现金欠账失败: " + e.Message);
-                return 0L;
+                ModBehaviour.DevLog(LogPrefix + "[WARNING] 退款凭据不可用: " + e.Message);
+                return null;
             }
         }
 
-        /// <summary>读欠下的邀请函张数；读不到、负数或异常一律按 0。</summary>
-        internal static int ReadInvitations()
+        private static string ReadOwner()
         {
-            try
-            {
-                if (!SavesSystem.KeyExisits(InvitationKey)) return 0;
-                int value = SavesSystem.Load<int>(InvitationKey);
-                return value > 0 ? value : 0;
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(LogPrefix + "[WARNING] 读邀请函欠账失败: " + e.Message);
-                return 0;
-            }
+            string id = SavesSystem.Load<string>(OwnerKey);
+            Guid parsed;
+            if (!Guid.TryParseExact(id, "N", out parsed)) return null;
+            currentSlot = SavesSystem.CurrentSlot;
+            currentOwner = currentSlot + "/" + id;
+            return currentOwner;
         }
 
-        /// <summary>
-        /// 写入并**回读核对**。`SavesSystem.Save` 在没有当前存档文件时只打一行日志就返回，
-        /// 不回读就会把「写失败」当成「已记账」，那正是这条 finding 要杜绝的情形。
-        /// </summary>
-        private static bool WriteCash(long amount)
+        private static void ForgetCurrentOwner()
         {
-            try
-            {
-                SavesSystem.Save<long>(CashKey, amount);
-                return SavesSystem.Load<long>(CashKey) == amount;
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(LogPrefix + "[WARNING] 写现金欠账失败: " + e.Message);
-                return false;
-            }
+            currentSlot = -1;
+            currentOwner = null;
         }
 
-        private static bool WriteInvitations(int count)
+        private static void FlushPending()
         {
-            try
-            {
-                SavesSystem.Save<int>(InvitationKey, count);
-                return SavesSystem.Load<int>(InvitationKey) == count;
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(LogPrefix + "[WARNING] 写邀请函欠账失败: " + e.Message);
-                return false;
-            }
+            Cash.FlushPending();
+            Invitations.FlushPending();
         }
 
-        #endregion
-
-        #region 记账
-
-        /// <summary>
-        /// 记下一笔退不出去的现金。返回 false 表示**连账都没记下**，
-        /// 调用方必须保留自己的事务状态，等下一次清理路径再试。
-        /// </summary>
-        internal static bool OweCash(long amount)
+        // 同一笔写入可能先改缓存、再在回读时失败。保存目标值和本次增量，
+        // 恢复时分别识别“已写入”和“尚未写入”，不能再盲加一次。
+        private sealed class Pending
         {
-            if (amount <= 0L) return true;
-            long total = ReadCash() + amount;
-            if (!WriteCash(total)) return false;
-            ModBehaviour.DevLog(LogPrefix + "入场现金退款失败，已记入欠账: +" + amount + "，合计 " + total);
-            return true;
+            internal long Extra;
+            internal long Submitted;
+            internal long Target;
+            internal long DeliveredAgainst;
+            internal Action Capture;
         }
 
-        /// <summary>记下一张退不出去的邀请函。返回 false 表示连账都没记下。</summary>
-        internal static bool OweInvitation(int count)
+        private sealed class Account
         {
-            if (count <= 0) return true;
-            int total = ReadInvitations() + count;
-            if (!WriteInvitations(total)) return false;
-            ModBehaviour.DevLog(LogPrefix + "入场邀请函返还失败，已记入欠账: +" + count + "，合计 " + total);
-            return true;
+            private readonly bool cash;
+            private readonly string receiptKey;
+            private readonly Dictionary<string, Pending> pending = new Dictionary<string, Pending>();
+            private bool busy;
+
+            internal Account(bool cash)
+            {
+                this.cash = cash;
+                receiptKey = cash ? CashReceiptKey : InvitationReceiptKey;
+            }
+
+            // 缺键表示旧档无债。读取异常交给最外层处理，任何读错都不能进入覆盖写。
+            private long LoadDebt()
+            {
+                if (cash)
+                    return SavesSystem.KeyExisits(CashKey) ? Math.Max(0L, SavesSystem.Load<long>(CashKey)) : 0L;
+                return SavesSystem.KeyExisits(InvitationKey) ? Math.Max(0, SavesSystem.Load<int>(InvitationKey)) : 0;
+            }
+
+            private bool WriteDebt(long amount)
+            {
+                if (cash) SavesSystem.Save<long>(CashKey, amount);
+                else SavesSystem.Save<int>(InvitationKey, checked((int)amount));
+                return LoadDebt() == amount;
+            }
+
+            private bool WriteReceipt(long value)
+            {
+                SavesSystem.Save<long>(receiptKey, value);
+                return SavesSystem.KeyExisits(receiptKey) && SavesSystem.Load<long>(receiptKey) == value;
+            }
+
+            private Pending GetPending(string owner)
+            {
+                Pending state;
+                if (!pending.TryGetValue(owner, out state)) pending.Add(owner, state = new Pending());
+                return state;
+            }
+
+            private bool Defer(string owner, long amount)
+            {
+                if (owner == null) return false;
+                Pending state = GetPending(owner);
+                if (amount > (cash ? long.MaxValue : int.MaxValue) - state.Extra) return false;
+                state.Extra += amount;
+                return true;
+            }
+
+            // 正数回执为本次发放之前的旧键值。现金一次结完，邀请函每张单独提交。
+            // 回执存在时只补销账，不再触发游戏的 Add / SendToPlayer。
+            private bool Reconcile(string owner, ref long owed)
+            {
+                Pending state = GetPending(owner);
+                long receipt = SavesSystem.Load<long>(receiptKey);
+                if (receipt < 0 || (!cash && receipt > int.MaxValue)) return false;
+                if (state.DeliveredAgainst > 0)
+                {
+                    if (receipt != 0 && receipt != state.DeliveredAgainst) return false;
+                    if (receipt == 0)
+                    {
+                        state.Capture();
+                        if (ReadOwner() != owner) return false;
+                        receipt = state.DeliveredAgainst;
+                        // 快照已进入缓存。若仅回执键不可写，仍用手里的交付凭据尝试扣减原键，
+                        // 否则下一次保存会写出新资产和旧债。两处都失败时继续保留内存回执。
+                        try
+                        {
+                            if (!WriteReceipt(receipt)) ModBehaviour.DevLog(LogPrefix + "[WARNING] 交付回执未写入，直接核销原键");
+                        }
+                        catch (Exception e)
+                        {
+                            ModBehaviour.DevLog(LogPrefix + "[WARNING] 交付回执异常，直接核销原键: " + e.Message);
+                        }
+                    }
+                }
+                if (receipt > 0)
+                {
+                    long remaining = cash ? 0L : receipt - 1;
+                    if (owed == receipt)
+                    {
+                        if (!WriteDebt(remaining)) return false;
+                        owed = remaining;
+                    }
+                    if (owed != remaining || !WriteReceipt(0L)) return false;
+                    state.DeliveredAgainst = 0;
+                    state.Capture = null;
+                }
+                while (state.Extra > 0)
+                {
+                    if (state.Submitted == 0)
+                    {
+                        if (state.Extra > (cash ? long.MaxValue : int.MaxValue) - owed) return false;
+                        state.Target = owed + state.Extra;
+                        state.Submitted = state.Extra;
+                    }
+                    if (owed != state.Target)
+                    {
+                        if (owed != state.Target - state.Submitted || !WriteDebt(state.Target)) return false;
+                        owed = state.Target;
+                    }
+                    state.Extra -= state.Submitted;
+                    state.Submitted = 0;
+                }
+                pending.Remove(owner);
+                return true;
+            }
+
+            // 退费入口一旦把义务交给已验证的原档，就由账本负责重试，避免宿主清理二次退款。
+            internal bool Book(long amount, string boundOwner)
+            {
+                if (amount <= 0) return true;
+                string owner = boundOwner ?? PrepareOwner();
+                if (owner == null && currentSlot == SavesSystem.CurrentSlot) owner = currentOwner;
+                if (!Defer(owner, amount)) return false;
+                FlushPending();
+                return true;
+            }
+
+            internal void FlushPending()
+            {
+                if (busy || pending.Count == 0) return;
+                busy = true;
+                try
+                {
+                    if (SavesSystem.IsSaving) return;
+                    string owner = ReadOwner();
+                    if (owner == null || !pending.ContainsKey(owner)) return;
+                    long owed = LoadDebt();
+                    Reconcile(owner, ref owed);
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog(LogPrefix + "[WARNING] 退款增量或回执待重试: " + e.Message);
+                }
+                finally { busy = false; }
+            }
+
+            internal long Read()
+            {
+                try
+                {
+                    FlushPending();
+                    return LoadDebt();
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog(LogPrefix + "[WARNING] 欠账读取失败: " + e.Message);
+                    return 0;
+                }
+            }
+
+            internal bool Settle()
+            {
+                if (busy) return false;
+                busy = true;
+                try
+                {
+                    if (SavesSystem.IsSaving) return false;
+                    long owed = LoadDebt();
+                    if (owed == 0 && pending.Count == 0 && !SavesSystem.KeyExisits(receiptKey)) return true;
+                    string owner = PrepareOwner();
+                    if (owner == null || !Reconcile(owner, ref owed)) return false;
+                    bool paid = false;
+                    while (owed > 0)
+                    {
+                        // 先验证收据可写。未写入就不动资产，旧账仍可在下次就绪事件重试。
+                        if (!WriteReceipt(0L)) return false;
+                        Action capture;
+                        if (cash)
+                        {
+                            if (!TryAddCash(owed)) return false;
+                            capture = CaptureCash;
+                        }
+                        else if (!TryDeliverInvitation(out capture)) return false;
+                        Pending state = GetPending(owner);
+                        state.DeliveredAgainst = owed;
+                        state.Capture = capture;
+                        if (ReadOwner() != owner || !Reconcile(owner, ref owed)) return false;
+                        paid = true;
+                    }
+                    if (paid) Notify(cash);
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog(LogPrefix + "[WARNING] 结账未完成，保留回执: " + e.Message);
+                    return false;
+                }
+                finally { busy = false; }
+            }
         }
+
+        internal static long ReadCash() { return Cash.Read(); }
+        internal static int ReadInvitations() { return (int)Invitations.Read(); }
+        internal static bool OweCash(long amount) { return Cash.Book(amount, null); }
+        internal static bool OweInvitation(int count) { return Invitations.Book(count, null); }
 
         #endregion
 
         #region 入场回滚
 
-        /// <summary>
-        /// 入场回滚：退还已扣的入场现金。
-        ///
-        /// 返回 true 表示这笔账已经了结——钱退到玩家手上，或者退不出去但已经落进存档账本；
-        /// 两种情况调用方都该清掉自己的事务状态（留着会和账本重复退款）。
-        /// 返回 false 表示**钱没退出去、账也没记下**，调用方必须保留事务状态等下一次重试。
-        /// </summary>
-        internal static bool RefundCash(long amount)
+        private static void Notify(bool cash)
         {
-            if (amount <= 0L) return true;
-            bool paid = false;
             try
             {
-                paid = EconomyManager.Add(amount);
+                NotificationText.Push(cash ? L10n.T("BossRush_ZombieMode_Notify_RefundedCash")
+                    : L10n.T("BossRush_ZombieMode_Notify_RefundedInvitation"));
             }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(LogPrefix + "[WARNING] 退还入场现金异常: " + e.Message);
-            }
-            if (paid)
-            {
-                NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RefundedCash"));
-                return true;
-            }
-            return OweCash(amount);
+            catch (Exception e) { ModBehaviour.DevLog(LogPrefix + "[WARNING] 退款提示失败: " + e.Message); }
         }
 
-        /// <summary>返还一张邀请函：确认送达才算完成，未送达转入现有欠账。返回语义同 RefundCash。</summary>
-        internal static bool RefundInvitation()
+        private static bool TryAddCash(long amount)
         {
-            if (!TryDeliverInvitation()) return OweInvitation(1);
-            NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RefundedInvitation"));
+            return EconomyManager.Money <= long.MaxValue - amount && BossRushMoneyTransfer.TryAdd(amount, "ZombieMode");
+        }
+
+        private static void CaptureCash()
+        {
+            if (EconomyManager.Instance == null) throw new InvalidOperationException("Economy unavailable");
+            SavesSystem.Save<EconomyManager.SaveData>("EconomyData", (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData());
+        }
+
+        private static bool CanRefundToCurrentSlot(string boundOwner)
+        {
+            if (boundOwner == null) return true;
+            try { return ReadOwner() == boundOwner; }
+            catch (Exception) { return false; }
+        }
+
+        internal static bool RefundCash(long amount, string boundOwner = null)
+        {
+            if (amount <= 0L) return true;
+            if (!CanRefundToCurrentSlot(boundOwner) || !TryAddCash(amount)) return Cash.Book(amount, boundOwner);
+            Notify(true);
+            return true;
+        }
+
+        internal static bool RefundInvitation(string boundOwner = null)
+        {
+            Action capture;
+            if (!CanRefundToCurrentSlot(boundOwner) || !TryDeliverInvitation(out capture)) return Invitations.Book(1, boundOwner);
+            Notify(false);
             return true;
         }
 
@@ -242,10 +420,12 @@ namespace BossRush
         }
 
         /// <summary>先检查接收方；实例不等于交付，失败且仍无人持有的临时物品由本方法清理。</summary>
-        private static bool TryDeliverInvitation()
+        private static bool TryDeliverInvitation(out Action capture)
         {
+            capture = null;
             Item refund = null;
             int instanceId = 0;
+            int firstNewTree = 0;
             try
             {
                 CharacterMainControl player = CharacterMainControl.Main;
@@ -256,13 +436,14 @@ namespace BossRush
                 refund = ItemAssetsCollection.InstantiateSync(BossRushItemIds.ZombieTideInvitation);
                 if (refund == null) return false;
                 instanceId = refund.GetInstanceID();
+                firstNewTree = PlayerStorageBuffer.Buffer.Count;
                 ItemUtilities.SendToPlayer(refund, true, StorageReady());
             }
             catch (Exception e)
             {
                 ModBehaviour.DevLog(LogPrefix + "[WARNING] 邀请函送达异常，核对交付结果: " + e.Message);
             }
-            if (HasDeliveryReceipt(refund, instanceId)) return true;
+            if (HasDeliveryReceipt(refund, instanceId, firstNewTree, out capture)) return true;
             try
             {
                 if (refund != null) refund.DestroyTree();
@@ -275,8 +456,9 @@ namespace BossRush
         }
 
         /// <summary>核对入包、入仓、缓冲区或可拾取落地物，覆盖交付之后通知回调才抛异常的情况。</summary>
-        private static bool HasDeliveryReceipt(Item refund, int instanceId)
+        private static bool HasDeliveryReceipt(Item refund, int instanceId, int firstNewTree, out Action capture)
         {
+            capture = null;
             if (instanceId == 0) return false;
             try
             {
@@ -284,22 +466,38 @@ namespace BossRush
                 {
                     CharacterMainControl player = CharacterMainControl.Main;
                     if (player != null && player.CharacterItem != null
-                        && ReferenceEquals(refund.GetCharacterItem(), player.CharacterItem)) return true;
-                    if (PlayerStorage.Inventory != null && ReferenceEquals(refund.InInventory, PlayerStorage.Inventory)) return true;
+                        && ReferenceEquals(refund.GetCharacterItem(), player.CharacterItem))
+                    {
+                        capture = () => CharacterMainControl.Main.CharacterItem.Save("MainCharacterItemData");
+                        return true;
+                    }
+                    if (PlayerStorage.Inventory != null && ReferenceEquals(refund.InInventory, PlayerStorage.Inventory))
+                    {
+                        capture = () => PlayerStorage.Inventory.Save("PlayerStorage");
+                        return true;
+                    }
                     ItemAgent agent = refund.ActiveAgent;
                     if (agent != null && agent.AgentType == ItemAgent.AgentTypes.pickUp
                         && ReferenceEquals(agent.Item, refund) && agent.gameObject.activeInHierarchy
-                        && agent.GetComponent<InteractablePickup>() != null) return true;
+                        && agent.GetComponent<InteractablePickup>() != null)
+                    {
+                        capture = () => { }; // 与直接退款一致，官方可交互落地物即交付。
+                        return true;
+                    }
                 }
                 // 官方 Push 先把树放进 Buffer，再销毁实例，最后才通知；不能把 Unity 的假 null 当失败。
                 if (PlayerStorageBuffer.Instance != null)
                 {
                     var buffer = PlayerStorage.IncomingItemBuffer;
-                    for (int i = 0; buffer != null && i < buffer.Count; i++)
+                    for (int i = firstNewTree; buffer != null && i < buffer.Count; i++)
                     {
                         var tree = buffer[i];
                         if (tree != null && tree.rootInstanceID == instanceId
-                            && tree.RootTypeID == BossRushItemIds.ZombieTideInvitation) return true;
+                            && tree.RootTypeID == BossRushItemIds.ZombieTideInvitation)
+                        {
+                            capture = PlayerStorageBuffer.SaveBuffer;
+                            return true;
+                        }
                     }
                 }
             }
@@ -321,68 +519,16 @@ namespace BossRush
             TrySettleInvitations();
         }
 
-        /// <summary>还现金。**先到账再销账**：`Add` 返回 true 且销账回读通过才算了结。</summary>
-        internal static bool TrySettleCash()
-        {
-            long owed = ReadCash();
-            if (owed <= 0L) return true;
-            try
-            {
-                if (!EconomyManager.Add(owed))
-                {
-                    ModBehaviour.DevLog(LogPrefix + "经济实例暂不可用，现金欠账继续保留: " + owed);
-                    return false;
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog(LogPrefix + "[WARNING] 结清现金欠账异常，账目保留: " + e.Message);
-                return false;
-            }
-
-            // 钱已经到账。销账写失败只会导致极端情况下重发一次，绝不会吞掉玩家的钱。
-            if (!WriteCash(0L))
-            {
-                ModBehaviour.DevLog(LogPrefix + "[WARNING] 现金欠账已发放但销账失败，可能重复发放: " + owed);
-                return true;
-            }
-            NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RefundedCash"));
-            ModBehaviour.DevLog(LogPrefix + "现金欠账已结清: " + owed);
-            return true;
-        }
-
-        /// <summary>
-        /// 还邀请函。一次只还一张并立即销一张：官方 `ItemUtilities.SendToPlayer` 没有返回值，
-        /// 逐张推进才能保证中途失败时剩下的张数还留在账上。
-        /// </summary>
-        internal static bool TrySettleInvitations()
-        {
-            int owed = ReadInvitations();
-            if (owed <= 0) return true;
-            while (owed > 0)
-            {
-                if (!TryDeliverInvitation())
-                {
-                    ModBehaviour.DevLog(LogPrefix + "邀请函尚未送达，欠账继续保留: " + owed);
-                    return false;
-                }
-                owed--;
-                if (!WriteInvitations(owed))
-                {
-                    ModBehaviour.DevLog(LogPrefix + "[WARNING] 邀请函欠账已发放但销账失败，可能重复发放");
-                    return true;
-                }
-            }
-            NotificationText.Push(L10n.T("BossRush_ZombieMode_Notify_RefundedInvitation"));
-            ModBehaviour.DevLog(LogPrefix + "邀请函欠账已结清");
-            return true;
-        }
+        internal static bool TrySettleCash() { return Cash.Settle(); }
+        internal static bool TrySettleInvitations() { return Invitations.Settle(); }
 
         #endregion
 
-        /// <summary>静态缓存复位（宿主销毁路径）。账本本身在存档里，这里只清订阅标志。</summary>
+        /// <summary>销毁前只补账务，不再交付。仍未写入的增量只允许原档在本进程内接回。</summary>
         internal static void ResetStaticCaches()
         {
+            FlushPending();
+            ForgetCurrentOwner();
             Detach();
         }
     }

@@ -8,6 +8,7 @@ partial class Cases
     private const float CoreGuardPerPetal = 0.18f;
     private float mainHurtAt = -1f;
     private static class Time { internal const float time = 5f; }
+    private static class BossRushCoop { internal static bool IsClient; }
     private sealed class CharacterMainControl { internal static readonly CharacterMainControl Main = new CharacterMainControl(); }
     private enum ElementTypes { electricity }
     private struct Vector3
@@ -88,6 +89,19 @@ partial class Cases
         hit.finalDamage = 10;
         set.OnMainHurt(hit);
         Check(set.mainHurtAt == Time.time, "confirmed damage starts acceleration");
+
+        // The host forwards damage to a client without an attacker; solo play still requires one.
+        set = new Cases();
+        var forwarded = new DamageInfo(null) { finalDamage = 10 };
+        set.OnMainHurt(forwarded);
+        Check(set.mainHurtAt == -1, "sourceless damage outside a client does not start acceleration");
+        BossRushCoop.IsClient = true;
+        set.OnMainHurt(new DamageInfo(CharacterMainControl.Main) { finalDamage = 10 });
+        set.OnMainHurt(new DamageInfo(null) { finalDamage = 10, isFromBuffOrEffect = true });
+        Check(set.mainHurtAt == -1, "own and effect damage on a client do not start acceleration");
+        set.OnMainHurt(forwarded);
+        Check(set.mainHurtAt == Time.time, "forwarded damage without an attacker starts acceleration on a client");
+        BossRushCoop.IsClient = false;
     }
 
     private static void Trades()

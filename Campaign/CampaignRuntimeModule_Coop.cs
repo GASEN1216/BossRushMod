@@ -34,6 +34,8 @@ namespace BossRush
         private CoopPersonalDelivery<CoopCampaignFact> coopFacts;
         private CoopGameplayChannel<CoopCampaignWorld> coopWorld;
         private bool coopRemoteFinalAdmission;
+        /// <summary>按下召唤石的队友在房主上的代理；只在处理那条命令的同步调用栈里有值。</summary>
+        private CharacterMainControl coopFinalRequester;
         private string coopCampaignRoom, coopCampaignToken, coopCampaignMode, coopCampaignScope;
         private string coopCampaignTrackedKey;
         private readonly Dictionary<string, string> coopCampaignSourceScopes = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -263,8 +265,9 @@ namespace BossRush
                 || _owner == null || !_owner.CampaignArenaActiveForRuntime || campaignFinalBossActive || IsAnyGameplayModeActiveForCampaign()) return;
             // 章节资格在请求者自己的本地入口判定；服务器只接管已通过资格入口的共享召唤。
             coopRemoteFinalAdmission = true;
+            coopFinalRequester = player.Character;
             try { StartCampaignFinalBoss(); }
-            finally { coopRemoteFinalAdmission = false; }
+            finally { coopRemoteFinalAdmission = false; coopFinalRequester = null; }
         }
 
         internal static bool ReportCoopCampaignKill(CharacterMainControl killer, CharacterMainControl victim, bool melee, bool boss, bool bounty)

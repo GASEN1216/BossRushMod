@@ -11,7 +11,7 @@ using Saves;
 /// 生产文件原样链接执行，只替身官方存档/经济/物品/通知。覆盖三条纪律：
 ///   1. **不吞**：经济暂不可用或资源未就绪时，钱与邀请函一定记进存档账本；
 ///      连账都记不下时 Refund* 返回 false，调用方据此保留自己的事务状态；
-///   2. **不重复**：结账先到账再销账，销账失败只会重发、不会吞；已送达的不再欠；
+///   2. **不重复**：结账先到账再销账，销账失败只补账务；已送达的不再欠；
 ///   3. **接得回来**：订阅官方「经济加载完成」幂等、成对退订，一广播就结清。
 /// </summary>
 internal static class Program
@@ -124,18 +124,160 @@ internal static class Program
         EconomyManager.ThrowOnAdd = false;
     }
 
-    // ---- 6. 现金：先到账再销账；销账失败只重发、不吞 ----
+    // ---- 6. 入场退款和结账时的现金、通知、存档及重入故障 ----
     private static void CashPayBeforeClearing()
     {
         ResetAll();
-        EconomyManager.Available = false;
-        ZombieModeEntryDebt.RefundCash(700L);
-        EconomyManager.Available = true;
+        ZombieModeEntryDebt.OweCash(700L);
         SavesSystem.ThrowOnSave = true;
-        Check(ZombieModeEntryDebt.TrySettleCash(), "money reaching the player counts as settled even if clearing fails");
-        Check(EconomyManager.Money == 700L, "the player was paid before the ledger write");
+        Check(!ZombieModeEntryDebt.TrySettleCash() && EconomyManager.Money == 0 &&
+            ZombieModeEntryDebt.ReadCash() == 700L, "no payout when even the receipt cannot be prepared");
         SavesSystem.ThrowOnSave = false;
-        Check(ZombieModeEntryDebt.ReadCash() == 700L, "a failed clear leaves the debt (re-pay beats swallowing)");
+        Check(ZombieModeEntryDebt.TrySettleCash() && EconomyManager.Money == 700, "receipt storage recovers");
+
+        ResetAll();
+        EconomyManager.ThrowAfterAdd = NotificationText.Throws = true;
+        Check(ZombieModeEntryDebt.RefundCash(2500) && ZombieModeEntryDebt.RefundInvitation(), "post-transfer notification cannot fail refunds");
+        ZombieModeEntryDebt.TrySettleAll();
+        Check(EconomyManager.Money == 2500 && ItemUtilities.Delivered.Count == 1,
+            "no second payment after throwing money or UI observer");
+
+        ResetAll();
+        ZombieModeEntryDebt.OweCash(350);
+        ZombieModeEntryDebt.OweInvitation(2);
+        SavesSystem.RejectPositive = ZombieModeEntryDebt.CashReceiptKey;
+        Check(ZombieModeEntryDebt.TrySettleCash() && SavesSystem.Load<long>(ZombieModeEntryDebt.CashKey)==0 &&
+            SavesSystem.Load<EconomyManager.SaveData>("EconomyData").money==350, "receipt-only fault cannot leave a new balance with old debt");
+        SavesSystem.RejectPositive = ZombieModeEntryDebt.InvitationReceiptKey;
+        Check(ZombieModeEntryDebt.TrySettleInvitations() && SavesSystem.Load<int>(ZombieModeEntryDebt.InvitationKey)==0 &&
+            SavesSystem.Load<int>("MainCharacterItemData")==2, "receipt-only fault cannot persist inventory while still owing the item");
+        SavesSystem.RejectPositive = null;
+        ZombieModeEntryDebt.TrySettleAll();
+        Check(EconomyManager.Money==350 && ItemUtilities.Delivered.Count==2, "recovered receipt writer does not cause replay");
+
+        foreach (bool reload in new[]{false,true})
+        {
+            ResetAll();
+            ZombieModeEntryDebt.OweCash(2500L);
+            ZombieModeEntryDebt.OweInvitation(2);
+            ItemUtilities.Target = ItemUtilities.Destination.Buffer;
+            ItemUtilities.ThrowAfterSend = EconomyManager.ThrowAfterAdd = NotificationText.Throws = true;
+            EconomyManager.InsideAdd = delegate { Check(!ZombieModeEntryDebt.TrySettleCash(), "recursive settlement must not pay twice"); };
+            SavesSystem.RejectClear = ZombieModeEntryDebt.CashKey;
+            Check(!ZombieModeEntryDebt.TrySettleCash() && EconomyManager.Money == 2500,
+                "a failed debt clear reports pending after paying exactly once");
+            Check(SavesSystem.Load<long>(ZombieModeEntryDebt.CashReceiptKey) == 2500 &&
+                SavesSystem.Load<EconomyManager.SaveData>("EconomyData").money == 2500, "receipt travels with the wallet snapshot");
+            SavesSystem.ThrowAfterSaving = ZombieModeEntryDebt.InvitationReceiptKey;
+            Check(!ZombieModeEntryDebt.TrySettleInvitations() && ItemUtilities.Delivered.Count == 0, "preflight exception leaves all tickets");
+            SavesSystem.ThrowAfterSaving = null;
+            SavesSystem.RejectClear = ZombieModeEntryDebt.InvitationKey;
+            Check(!ZombieModeEntryDebt.TrySettleInvitations() && ItemUtilities.Delivered.Count == 2 &&
+                SavesSystem.Load<int>("PlayerStorage_Buffer") == 2, "invitation settlement persists the buffer before clearing");
+            if (reload)
+            {
+                ZombieModeEntryDebt.ResetStaticCaches();
+                EconomyManager.Reset();
+                EconomyManager.Money = SavesSystem.Load<EconomyManager.SaveData>("EconomyData").money;
+                ItemUtilities.Reset();
+                int loaded = SavesSystem.Load<int>("PlayerStorage_Buffer");
+                PlayerStorage.IncomingItemBuffer.Clear();
+                for (int i = 0; i < loaded; i++) PlayerStorage.IncomingItemBuffer.Add(new BufferedTree());
+                ItemUtilities.Target = ItemUtilities.Destination.Buffer;
+                ZombieModeEntryDebt.Attach();
+            }
+            SavesSystem.RejectClear = null;
+            ZombieModeEntryDebt.TrySettleAll();
+            EconomyManager.RaiseLoaded();
+            Check(EconomyManager.Money == 2500 && PlayerStorage.IncomingItemBuffer.Count == 2 &&
+                ZombieModeEntryDebt.ReadCash() == 0 && ZombieModeEntryDebt.ReadInvitations() == 0,
+                "paid receipts survive retry / reload without issuing another unit");
+            Console.WriteLine("clear failure " + (reload ? "reload" : "immediate retry") +
+                ": wallet=" + EconomyManager.Money + " invitations=" + PlayerStorage.IncomingItemBuffer.Count + " debts=0/0");
+        }
+    }
+
+    private static void RecoveryAndSlotOwnership()
+    {
+        ResetAll();
+        ZombieModeEntryDebt.OweCash(2500);
+        ZombieModeEntryDebt.OweInvitation(2);
+        SavesSystem.ThrowOnLoad = true;
+        ZombieModeEntryDebt.OweCash(500);
+        ZombieModeEntryDebt.OweInvitation(1);
+        Check((long)SavesSystem.Store[ZombieModeEntryDebt.CashKey] == 2500 &&
+            (int)SavesSystem.Store[ZombieModeEntryDebt.InvitationKey] == 2, "read fault cannot overwrite old debt even if storage is writable");
+        SavesSystem.ThrowOnLoad = false;
+        Check(ZombieModeEntryDebt.ReadCash() == 3000 && ZombieModeEntryDebt.ReadInvitations() == 3,
+            "read recovery merges both saved and deferred increments exactly once");
+        Console.WriteLine("read failure recovered: " + ZombieModeEntryDebt.ReadCash() + " cash, " + ZombieModeEntryDebt.ReadInvitations() + " invitations");
+        SavesSystem.ThrowAfterSaving = ZombieModeEntryDebt.CashKey;
+        ZombieModeEntryDebt.OweCash(50);
+        SavesSystem.ThrowAfterSaving = null;
+        Check(ZombieModeEntryDebt.ReadCash()==3050, "write then throw must not add the same debt twice");
+        SavesSystem.RejectRead = ZombieModeEntryDebt.CashKey;
+        ZombieModeEntryDebt.OweCash(20);
+        Check((long)SavesSystem.Store[ZombieModeEntryDebt.CashKey]==3050, "debt load failure after successful KeyExists cannot overwrite");
+        SavesSystem.RejectRead = null;
+        Check(ZombieModeEntryDebt.ReadCash()==3070, "recovered second debit retained");
+
+        ResetAll();
+        ZombieModeEntryDebt.Attach();
+        string owner = ZombieModeEntryDebt.PrepareOwner();
+        var original = new System.Collections.Generic.Dictionary<string,object>(SavesSystem.Store);
+        SavesSystem.ThrowOnSave = true;
+        EconomyManager.Available = ItemAssetsCollection.Available = false;
+        Check(ZombieModeEntryDebt.RefundCash(800,owner) && ZombieModeEntryDebt.RefundInvitation(owner),
+            "own interrupted refunds even after a double failure");
+        ZombieModeEntryDebt.ResetStaticCaches();
+        SavesSystem.ThrowOnSave = false;
+        EconomyManager.Available = ItemAssetsCollection.Available = true;
+        SavesSystem.Store.Clear(); SavesSystem.SetFile(2);
+        ZombieModeEntryDebt.Attach();
+        EconomyManager.RaiseLoaded();
+        SavesSystem.Store.Clear(); SavesSystem.SetFile(1);
+        LevelManager.RaiseReady();
+        Check(EconomyManager.Money == 0 && ItemUtilities.Delivered.Count == 0,"other slots / rebuilt slot do not inherit old obligations");
+        SavesSystem.Store.Clear();
+        foreach (var pair in original) SavesSystem.Store.Add(pair.Key,pair.Value);
+        SavesSystem.SetFile(1);
+        SavesSystem.OnCollectSaveData?.Invoke();
+        Check(ZombieModeEntryDebt.ReadCash()==800 && ZombieModeEntryDebt.ReadInvitations()==1,
+            "collection before first readiness event rebinds pending obligations only to the original save");
+        EconomyManager.RaiseLoaded(); LevelManager.RaiseReady();
+        Check(EconomyManager.Money==800 && ItemUtilities.Delivered.Count==1, "recovered after host reset, once");
+    }
+
+    private static void PaymentNotifications()
+    {
+        foreach (var fault in new[] { "before-item", "after-item", "before-cash", "after-money", "after-cash", "normal" })
+        foreach (long account in new long[]{ 2500, 600, 0 })
+        {
+            ResetAll();
+            ItemUtilities.Invitations = 1;
+            EconomyManager.Money = account; EconomyManager.Cash = 2500 - account;
+            EconomyManager.ThrowAt = fault;
+            var runtime = new ZombieModeRuntimeModule();
+            runtime.runState.EntryResourcesFinalized = false;
+            runtime.runState.PendingCashInvestment = 2500;
+            ZombieModeFailureReason reason;
+            bool ok = runtime.CommitZombieModeEntryResourcesShell(out reason);
+            bool complete = fault != "before-item" && fault != "before-cash" && (fault != "after-money" || account == 2500);
+            Check(ok == complete && runtime.runState.ConfirmedCashInvested == (complete ? 2500 : 0),
+                "credit investment only on full payment " + fault);
+            Check(runtime.entryTransaction.CashWithheldAmount == 2500 - EconomyManager.Money - EconomyManager.Cash,
+                "no invented full or partial payment " + fault);
+            NotificationText.Throws = EconomyManager.ThrowAfterAdd = ItemUtilities.ThrowAfterSend = true;
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                runtime.RefundZombieModeInvitationIfNeeded();
+                runtime.RefundZombieModeCashIfNeeded();
+                ZombieModeEntryDebt.TrySettleAll();
+            }
+            Check(EconomyManager.Money + EconomyManager.Cash == 2500 && ItemUtilities.Invitations == 1,
+                "cancelled entry restores actual debit and item exactly once " + fault);
+            Console.WriteLine("payment " + fault + " account=" + account + " committed=" + ok + " recovered=2500/1");
+        }
     }
 
     // ---- 7. 邀请函：资源就绪 / 未就绪 ----
@@ -279,6 +421,29 @@ internal static class Program
             && ZombieModeEntryDebt.ReadInvitations() == 0, "remaining invitations recover after delivery becomes available");
     }
 
+    private static void DifferentOwner()
+    {
+        ResetAll();
+        BossRushCoop.LocalAssetId = "B";
+        ItemUtilities.Invitations = 1;
+        EconomyManager.Money = 2500;
+        var runtime = new ZombieModeRuntimeModule { coopZombieLocalAsset = "A", coopZombieEntrySequence = 3 };
+        runtime.runState.EntryResourcesFinalized = false;
+        runtime.runState.PendingCashInvestment = 2500;
+        Check(!runtime.CommitZombieModeEntryResourcesShell(out var reason) &&
+            reason == ZombieModeFailureReason.Unknown, "a different player cannot authorize the old entry");
+        Check(EconomyManager.Money == 2500 && ItemUtilities.Invitations == 1, "a wrong-owner attempt cannot spend");
+        runtime.entryTransaction.CashTemporarilyHeld = true;
+        runtime.entryTransaction.CashWithheldAmount = 350;
+        runtime.entryTransaction.InvitationTemporarilyHeld = true;
+        runtime.RefundZombieModeCashIfNeeded();
+        runtime.RefundZombieModeInvitationIfNeeded();
+        runtime.RefundZombieModeCashIfNeeded();
+        Check(runtime.HasOnlyRefund("A:3", 350), "repeated rollback queues exactly one credit for the original owner");
+        Check(EconomyManager.Money == 2500 && ItemUtilities.Delivered.Count == 0, "another player's credit must not cross owners");
+        BossRushCoop.LocalAssetId = null;
+    }
+
     private static int Main()
     {
         try
@@ -294,6 +459,9 @@ internal static class Program
             DebtsAreIndependent();
             SubscriptionLifecycle();
             InvitationDeliveryReceipts();
+            RecoveryAndSlotOwnership();
+            PaymentNotifications();
+            DifferentOwner();
         }
         catch (Exception e)
         {

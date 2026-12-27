@@ -79,7 +79,9 @@ namespace UnityEngine
     public enum KeyCode { Space }
     public static class Input
     {
-        public static bool GetKey(KeyCode key) { return false; }
+        /// <summary>备用键（空格）按没按住，由用例设定。</summary>
+        public static bool KeyHeld;
+        public static bool GetKey(KeyCode key) { return KeyHeld; }
         public static bool GetKeyDown(KeyCode key) { return false; }
     }
     public static class Time { public static int frameCount; public static float deltaTime = 0.02f; public static float timeScale = 1f; }
@@ -136,16 +138,6 @@ namespace BossRush.Common.Equipment
         public void ResetState() { Running = false; }
         public void StopAction() { Running = false; }
         public bool IsReady() { return true; }
-    }
-}
-namespace BossRush.Common.Utils
-{
-    public static class ReflectionCache
-    {
-        public static Type GetType(string name, string assembly) { return null; }
-        public static FieldInfo GetField(Type type, string name, BindingFlags flags) { return type.GetField(name, flags); }
-        public static MethodInfo GetMethod(Type type, string name, BindingFlags flags) { return type.GetMethod(name, flags); }
-        public static PropertyInfo GetProperty(Type type, string name, BindingFlags flags) { return type.GetProperty(name, flags); }
     }
 }
 namespace BossRush

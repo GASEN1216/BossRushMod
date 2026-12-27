@@ -2,7 +2,8 @@
 """末班编组站守货岗的站位与覆盖（LastShiftYard/LastShiftSquads.cs 的 SquadDefs；2026-11-12 围圈小队，2026-11-13 改为守货岗）。
 
 每处营地的每个站位用作者布局的真实数据复算（three.js 坐标，Unity = (x, y, -z)）：
-- 落在发布导航（ArtSource/LastShiftYard/navigation.json）的三角形里、所在三角形不受列车占线影响（train 掩码 0）、离导航边界 ≥ 0.25 m；
+- 落在发布导航（ArtSource/LastShiftYard/navigation.json）的三角形里、而且是脚下地面那一层、所在三角形不受列车占线影响（train 掩码 0）、离导航边界 ≥ 0.25 m。
+  运行时从 y=0 吸附：北跨线桥底下的导航只有 5.4 m 高的桥面一层，只比平面会把桥面当成合格的落脚点（北公路卡口两个站位因此一直站不住、整队从没开过，2026-12-24 查出）；
 - 逻辑网格（export/grid_flag.u8）格心可走、不带列车包络标记；离两股道中心线 ≥ 4 m（车体半宽 1.65 + 推挤 + 余量）；
 - 离任何实体碰撞盒（collision_boxes.json，底面低于 2.2 m 的）水平 ≥ 0.4 m（角色胶囊 0.25 m + 余量）；
 - 同一营地站位两两 ≥ 1.2 m、离圈心 0.8–3 m；离搜刮 / 交互的站位点 ≥ 1.5 m（不堵官方交互）；圈心离出生点 ≥ 25 m、离撤离点 ≥ 10 m。
@@ -24,6 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'LastShiftYard/LastShiftSquads.cs'
 ART = ROOT / 'ArtSource/LastShiftYard'
 SQUAD_MIN = 3
+# 运行时从 y=0 往最近的导航吸，水平差超过 0.6 m 就算站不住（LastShiftSquads.BuildSquads）；站场地面统一在 0
+GROUND_SNAP = 0.3
 
 
 LEADERS = ('Lamp', 'Shunt', 'Sarge')
@@ -109,7 +112,9 @@ class Evidence:
         return 0
 
     def triangle(self, x, z):
+        """这个平面位置上离地面最近的那一层导航：(三角形序号, 高度)；一层都没有就是 (None, None)。"""
         ux, uz = x, -z
+        best = (None, None)
         for k, t in enumerate(self.T):
             a, b, c = ((self.V[t[n]][0], self.V[t[n]][2]) for n in range(3))
 
@@ -117,9 +122,14 @@ class Evidence:
                 return (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1])
             p = (ux, uz)
             d1, d2, d3 = side(p, a, b), side(p, b, c), side(p, c, a)
-            if not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0)):
-                return k
-        return None
+            area = d1 + d2 + d3
+            if area == 0 or ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0)):
+                continue
+            # d1 对着顶点 c，d2 对着 a，d3 对着 b
+            height = (d2 * self.V[t[0]][1] + d3 * self.V[t[1]][1] + d1 * self.V[t[2]][1]) / area
+            if best[0] is None or abs(height) < abs(best[1]):
+                best = (k, height)
+        return best
 
     def edge_distance(self, x, z):
         ux, uz = x, -z
@@ -190,9 +200,11 @@ def check(defs, ev):
         for n, (x, z) in enumerate(d['slots']):
             tag = '%s[%d] (%.1f, %.1f)' % (d['id'], n, x, z)
             problems = []
-            k = ev.triangle(x, z)
+            k, height = ev.triangle(x, z)
             if k is None:
                 problems.append('不在导航上')
+            elif abs(height) > GROUND_SNAP:
+                problems.append('脚下地面没有导航，只有 %.1f m 高的那一层' % height)
             elif ev.TM[k] != 0:
                 problems.append('所在导航三角形受列车占线')
             elif ev.edge_distance(x, z) < 0.25:
@@ -238,6 +250,8 @@ def self_check(defs, ev):
         ('crowd', [{'id': 'probe', 'focus': defs[1]['focus'], 'slots': defs[1]['slots'] + [defs[1]['slots'][0]], 'posts': [], 'odd': 0}], '挨得太近'),
         # 2026-11-13 实机出过的那一处：北公路卡口原站位压在北跨线桥中间楼梯上。
         ('stairs', [{'id': 'probe', 'focus': (0.0, -45.0), 'slots': [(1.5, -45.0), (0.0, -43.5), (-1.5, -45.0)], 'posts': [], 'odd': 0}], '楼梯'),
+        # 2026-12-24 实机出过的那一处：卡口改过一次以后，后两个站位在桥底，头顶只有桥面那层导航。
+        ('underBridge', [{'id': 'probe', 'focus': (4.5, -46.0), 'slots': [(5.8, -45.2), (3.7, -47.3), (5.5, -47.7)], 'posts': [], 'odd': 0}], '脚下地面没有导航'),
     )
     for name, bad, word in probes:
         if not any(word in e for e in check(bad, ev)):

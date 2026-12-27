@@ -12,7 +12,8 @@ namespace BossRush
     /// 车厢从场景包 `Templates/VIS_vehicles` 克隆、逐帧摆位；车体是会动的墙层碰撞（挡人挡枪），擦到人只往外推；
     /// 车头正面撞人走 <see cref="TidegateHazards.ResolveLethalImpact"/>（一次官方 Hurt，保留墓碑与结算）；首班撞飞示范推车；
     /// 行车时按股道包络封导航，停车时按各节实体车厢封导航；条件出口按班次开关；司机室道岔、轨道车铃、班次运单牌三个交互。
-    /// 第七轮 owner 采纳的反馈都在这里：首班等玩家站到南护栏、看完演示才给道岔、扳岔站场广播 + 8 秒地面箭头、锁着的出口说明条件。
+    /// 第七轮 owner 采纳的反馈都在这里：首班等玩家站到南护栏、看完演示才给道岔、扳岔站场广播 + 沿股道亮 8 秒、锁着的出口说明条件。
+    /// 看得见的那一层（车轮、烟、灯、火花、贴轨流光）在 <see cref="LastShiftTrainFx"/> 与 <see cref="LastShiftYardFx"/>，坏了不影响行车。
     /// </summary>
     internal sealed partial class LastShiftTrains : IDisposable
     {
@@ -20,8 +21,7 @@ namespace BossRush
         /// <summary>按班次开关的出口（北公路恒开不在内）；`last` 是末班车押运车厢的尾梯。</summary>
         internal static readonly string[] ConditionalExits = { "west", "east", "bell", "last" };
         private const string CartBody = "Teaching cart";
-        private const float BodyHeight = 3.6f, NoticeSeconds = 8f;
-        private static readonly Color ArrowColor = new Color(1f, 0.79f, 0.36f, 0.9f);
+        private const float BodyHeight = 3.6f;
 
         private readonly LastShiftWorld world;
         private readonly LastShiftTimetable timetable;
@@ -35,12 +35,15 @@ namespace BossRush
         private readonly GameObject[] cars = new GameObject[5];
         private readonly Quaternion[] baseRotation = new Quaternion[5];
         private readonly BoxCollider[] bodies = new BoxCollider[5];
+        private readonly bool[] used = new bool[5];
         private GameObject cart;
         private Quaternion cartRotation;
-        private readonly List<GameObject> arrows = new List<GameObject>();
         private readonly List<GameObject> interactables = new List<GameObject>();
+        private const float NoticeSeconds = 8f;
         private float noticeUntil = -1f, nextExits;
         private char noticeLine;
+        private LastShiftTrainFx fx;
+        private bool fxFaulted;
         private string navState = "";
         private bool railReminded, demoForcedAnnounced, dispatchWaitAnnounced, disposed;
         private readonly int wallLayer;
@@ -49,6 +52,10 @@ namespace BossRush
         /// <summary>尾梯离押运车厢中心线的横向距离、离车尾的纵向距离（米）。</summary>
         internal const float VanStepAcross = 1.45f, VanStepBack = 1.2f;
         private static readonly Vector3 VanStepParking = new Vector3(0f, 0f, 105f);
+
+        /// <summary>站场表现（信号臂、贴轨流光）与灯数组，会话装好后接上；没有就只少那一层。</summary>
+        internal LastShiftYardFx Yard { get; set; }
+        internal LastShiftLighting Lights { get; set; }
 
         internal LastShiftTimetable Timetable { get { return timetable; } }
         internal string Manifest { get; private set; }
@@ -85,7 +92,9 @@ namespace BossRush
             AddInteract("bell", 0.6f, delegate { return L10n.T("拉轨道车铃", "Ring the railcar bell"); }, delegate { return valid() && timetable.BellAt < 0 && !timetable.YardClosed; },
                 delegate { if (request == null) RingBell(); else request("bell", 0); });
             AddInteract("manifest", 0.4f, delegate { return L10n.T("看班次运单牌", "Read the shift manifest"); }, delegate { return valid(); }, ReadManifest);
-            Place(0f);
+            try { fx = new LastShiftTrainFx(world, cars, baseRotation); }
+            catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 列车表现没建起来，行车照常：" + e); }
+            Place();
             RefreshNavigation();
         }
 
@@ -138,7 +147,7 @@ namespace BossRush
             string reason;
             if (!timetable.TrySwitch(target, out reason))
             {
-                status(reason == "demo" ? L10n.T("道岔还锁着。先回南护栏后面，看首班车过岔。", "The switch is still locked. Go back behind the south rail and watch the first train through.")
+                status(reason == "demo" ? L10n.T("道岔还锁着。先回南护栏后面，看首班车开进来。", "The switch is still locked. Go back behind the south rail and watch the first train come in.")
                     : reason == "closed" ? L10n.T("手柄用铁丝绑死了。末班车走了，今晚不会再有车。", "The lever's been wired down. The last train's gone; nothing else is coming tonight.")
                     : L10n.T("这一班已经锁了线，等车出站再扳。", "This train has the route locked. Wait for it to leave."), true);
                 return;
@@ -151,7 +160,7 @@ namespace BossRush
         {
             bool changed = noticeUntil < 0f || noticeLine != target;
             noticeLine = target; noticeUntil = Time.time + remaining;
-            if (changed) ShowArrows(target);
+            if (changed && Yard != null) Yard.ShowRoute(target);
             if (!announce) return;
             LastShiftSounds.PlayAtPlayer(LastShiftSounds.TannoyChime);
             status(target == 'W'
@@ -196,7 +205,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 故事收尾后余响「跟调度打过招呼」：开局把道岔放到指定一侧（不播广播、不出箭头，只重刷导航）。
+        /// 故事收尾后余响「跟调度打过招呼」：开局把道岔放到指定一侧（不播广播、不亮股道，只重刷导航）。
         /// 只在班次表允许扳岔时生效（回访开局总在预告或净空），返回是否改了。
         /// </summary>
         internal bool PresetLine(char line)
@@ -227,6 +236,9 @@ namespace BossRush
         internal Func<string> ManifestExtra { get; set; }
 
         // ---------------- 每帧 ----------------
+        /// <summary>每推进一步叫一次，给时刻表和车头原来的位置（岚使「脱轨」站在股道上会被撞趴）。谁订谁退。</summary>
+        internal static event Action<LastShiftTimetable, double> Rolled;
+
         /// <summary>推进班次并落到场景；返回 true 表示玩家被车撞死（会话停止本帧其余推进）。</summary>
         internal bool Tick(CharacterMainControl player, float advance)
         {
@@ -240,6 +252,7 @@ namespace BossRush
                 Vector3 watcher = Watcher(p);
                 oldLead = timetable.Tick(advance, watcher.x, -watcher.z);
                 TickTutorialNotes(watcher.x, -watcher.z);
+                if (Rolled != null) Rolled(timetable, oldLead);
                 if (timetable.Training && !timetable.CartHit && timetable.FrontHit(oldLead, LastShiftTimetable.CartX, LastShiftTimetable.CartZ, 0))
                 {
                     timetable.MarkCartHit();
@@ -247,13 +260,14 @@ namespace BossRush
                 }
             }
             else timetable.ProjectMotion(advance);
-            Place(advance);
+            Place();
+            TickFx(advance, player);
             if (Time.unscaledTime >= nextExits)
             {
                 nextExits = Time.unscaledTime + 0.5f;
                 RefreshExits();
             }
-            if (noticeUntil >= 0f && Time.time > noticeUntil) { noticeUntil = -1f; HideArrows(); }
+            if (noticeUntil >= 0f && Time.time > noticeUntil) noticeUntil = -1f;
             if (advance <= 0f) return false;
             if (valid()) PushOut(player, px, pz, ground);
             if (impact != null)
@@ -298,9 +312,8 @@ namespace BossRush
 
         private void RefreshExits()
         {
-            extraction.SetOpen("west", timetable.ExitOpen("west"));
-            extraction.SetOpen("east", timetable.ExitOpen("east"));
-            extraction.SetOpen("bell", timetable.ExitOpen("bell"));
+            // 四个按班次开关的出口都在这里开关，含末班车的尾梯 last；漏掉哪个，哪个就永远不开。
+            foreach (string id in ConditionalExits) extraction.SetOpen(id, timetable.ExitOpen(id));
         }
 
         private void TickTutorialNotes(double px, double pz)
@@ -377,14 +390,33 @@ namespace BossRush
         }
 
         // ---------------- 场景落位 ----------------
-        private void Place(float advance)
+        /// <summary>表现层跟在落位后面；出一次错就整层停掉，行车、碰撞、撤离不受影响。</summary>
+        private void TickFx(float advance, CharacterMainControl player)
+        {
+            if (fx == null || fxFaulted) return;
+            try { fx.Tick(timetable, advance, Lights, player); }
+            catch (Exception e)
+            {
+                fxFaulted = true;
+                Debug.LogWarning(LastShiftRaidScene.LogTag + " 列车表现出错，本趟停用：" + e);
+            }
+        }
+
+        /// <summary>此刻场上看得见的车：在线的整列；股道刚算空的那几秒是还没进棚的尾车。</summary>
+        private List<LastShiftCar> OnTrack()
         {
             List<LastShiftCar> list = timetable.Cars();
-            var used = new bool[cars.Length];
+            return list.Count > 0 ? list : timetable.LeavingCars();
+        }
+
+        private void Place()
+        {
+            List<LastShiftCar> list = OnTrack();
+            Array.Clear(used, 0, used.Length);
             foreach (LastShiftCar c in list)
             {
                 int m = c.Model;
-                bool show = c.Z >= -81 && c.Z <= 84;
+                bool show = c.Z >= LastShiftTimetable.ShedZ && c.Z <= 84;
                 used[m] = show;
                 if (!show) continue;
                 Quaternion yaw = Quaternion.Euler(0f, -(float)(c.Yaw * Mathf.Rad2Deg), 0f);
@@ -436,7 +468,7 @@ namespace BossRush
         private void PushOut(CharacterMainControl player, double px, double pz, float y)
         {
             if (y > 3.6f) return;
-            foreach (LastShiftCar c in timetable.Cars())
+            foreach (LastShiftCar c in OnTrack())
             {
                 double dx = px - c.X, dz = pz - c.Z, co = Math.Cos(c.Yaw), sn = Math.Sin(c.Yaw);
                 double across = co * dx - sn * dz, along = sn * dx + co * dz;
@@ -471,37 +503,6 @@ namespace BossRush
             return LastShiftTimetable.TrainBlocksTriangle(a.x, a.y, -a.z, b.x, b.y, -b.z, c.x, c.y, -c.z, line, parked);
         }
 
-        // ---------------- 扳岔后的地面箭头（8 秒） ----------------
-        private void ShowArrows(char line)
-        {
-            HideArrows();
-            Vector3 from = new Vector3(line == 'W' ? -3f : 3f, 0f, 1f), to = new Vector3(line == 'W' ? -28f : 28f, 0f, 27f);
-            Vector3 dir = (to - from).normalized;
-            float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
-            for (int i = 0; i < 9; i++)
-            {
-                Vector3 at = Vector3.Lerp(from, to, (i + 0.5f) / 9f);
-                float ground;
-                if (world.TryGroundAt(at, out ground)) at.y = ground;
-                var pivot = new GameObject("LastShiftDispatchArrow_" + i);
-                pivot.transform.SetParent(holder, false);
-                pivot.transform.SetPositionAndRotation(at + Vector3.up * SkyIslandGroundRing.GroundLift, Quaternion.Euler(0f, yaw, 0f));
-                LineRenderer chevron = SkyIslandGroundRing.Create(pivot.transform, Vector3.zero);
-                chevron.loop = false;
-                chevron.positionCount = 3;
-                chevron.SetPositions(new[] { new Vector3(-0.9f, -0.55f, 0f), new Vector3(0f, 0.55f, 0f), new Vector3(0.9f, -0.55f, 0f) });
-                chevron.widthMultiplier = 0.32f;
-                chevron.startColor = chevron.endColor = ArrowColor;
-                arrows.Add(pivot);
-            }
-        }
-
-        private void HideArrows()
-        {
-            foreach (GameObject a in arrows) if (a != null) UnityEngine.Object.Destroy(a);
-            arrows.Clear();
-        }
-
         /// <summary>HUD 小标行：哪台进车、到哪一步、还剩几秒、班次事件。</summary>
         internal string Chip()
         {
@@ -534,7 +535,11 @@ namespace BossRush
             if (timetable.Training && !timetable.CartHit)
                 return L10n.T("站到南护栏后面，看首班车进站", "Stand behind the south rail and watch the first train come in");
             if (timetable.Training && !timetable.DispatchChosen)
-                return L10n.T("沿坡道上悬车楼司机室，扳道岔选西台或东台", "Climb the ramp to the suspended cab and throw the switch: west or east platform");
+                return L10n.T("沿坡道上悬车楼司机室，扳道岔，把首班车放进东台", "Climb the ramp to the suspended cab and throw the switch to send the first train to the east platform");
+            if (timetable.Training && timetable.Phase == LastShiftPhase.Arrival)   // 岔扳好了，车还没停稳：这时道岔已经锁住，不能再叫人去扳
+                return timetable.LineUsed == 'W'
+                    ? L10n.T("下楼去西台，等首班车停稳", "Head down to the west platform and wait for the first train to stop")
+                    : L10n.T("下楼去东台，等首班车停稳", "Head down to the east platform and wait for the first train to stop");
             if (timetable.YardClosed)
                 return L10n.T("封站了：闯过北公路的路障撤离", "The yard is closed: fight through the north road barricade");
             bool docked = timetable.Phase == LastShiftPhase.Dwell;
@@ -556,7 +561,10 @@ namespace BossRush
             if (disposed) return;
             disposed = true;
             timetable.PhaseChanged -= OnPhase;
-            HideArrows();
+            if (fx != null) { try { fx.Dispose(); } catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 列车表现收尾失败：" + e.Message); } }
+            fx = null;
+            Yard = null;
+            Lights = null;
             if (navigation != null) { try { navigation.SetWalkable(delegate { return true; }); } catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 收尾恢复导航可走性失败：" + e.Message); } }
             foreach (GameObject g in interactables) if (g != null) UnityEngine.Object.Destroy(g);
             interactables.Clear();

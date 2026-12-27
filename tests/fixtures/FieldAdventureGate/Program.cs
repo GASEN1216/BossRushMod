@@ -43,6 +43,25 @@ internal static class Program
         CharacterMainControl player; Scene scene; string id;
         Check(!FieldAdventureSupport.TryGetModRaid(owner,out player,out scene,out id) && id==null,label);
     }
+    /// <summary>按帧共享版：同一帧只判一次、下一帧重判、换宿主重判；实时判据不受它影响。</summary>
+    private static void FrameShared()
+    {
+        Reset(); CharacterMainControl player; Scene scene;
+        Time.frameCount=100; BossRushMapSelectionHelper.Reads=0;
+        for (int i=0;i<3;i++)
+            Check(FieldAdventureSupport.TryGetRaidThisFrame(owner,out player,out scene) && player==CharacterMainControl.Main && scene.handle==1,"shared gate returns the same raid to every caller");
+        Check(BossRushMapSelectionHelper.Reads==1,"three callers in one frame evaluate the gate once");
+        CharacterMainControl.Main.Health.IsDead=true;
+        Check(!FieldAdventureSupport.TryGetRaid(owner,out player,out scene),"live gate still sees a change inside the frame");
+        Time.frameCount=101;
+        CharacterMainControl livePlayer; Scene liveScene; bool live=FieldAdventureSupport.TryGetRaid(owner,out livePlayer,out liveScene);
+        Check(!FieldAdventureSupport.TryGetRaidThisFrame(owner,out player,out scene) && !live && player==livePlayer && scene.handle==liveScene.handle,"next frame re-evaluates and matches the live gate");
+        CharacterMainControl.Main.Health.IsDead=false; Time.frameCount=102;
+        MultiSceneCore.Instance=new MultiSceneCore(); MultiSceneCore.Instance.gameObject.scene=Scene("Raid_Main",10); MultiSceneCore.ActiveSubScene=Scene("Raid_Interior",11);
+        Check(FieldAdventureSupport.TryGetRaidThisFrame(owner,out player,out scene) && scene.handle==11,"next frame follows the new subscene");
+        Check(!FieldAdventureSupport.TryGetRaidThisFrame(new ModBehaviour { IsActive=true },out player,out scene),"another host in the same frame is judged on its own");
+        Check(FieldAdventureSupport.TryGetRaidThisFrame(owner,out player,out scene),"switching back to the first host is judged again");
+    }
     private static void Main()
     {
         Reset();
@@ -81,6 +100,7 @@ internal static class Program
             "world objects belong to visible subscene while raid quota belongs to level owner");
         MultiSceneCore.ActiveSubScene=new Scene { name="OldInterior",handle=12,isLoaded=false };
         Check(FieldAdventureSupport.TryGetRaid(owner,out actual,out actualScene) && actualScene.handle==10,"unloaded child never receives objects");
+        FrameShared();
         // 百兽志 P7（计划 6.7）：三张 Mod 图的并列判据和 TryGetRaid 走同一道门槛，场景按各图身份认，认出来时给身份的 sceneID。
         Reset(); string modId;
         Check(!FieldAdventureSupport.TryGetModRaid(owner,out actual,out actualScene,out modId) && modId==null && actual==null,"ordinary raid is not a Mod raid");

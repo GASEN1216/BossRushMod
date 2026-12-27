@@ -162,8 +162,11 @@ namespace BossRush
                 ObjectName = CampaignQuestTable.ObjectName(questId),
                 NameKey = CampaignQuestTable.NameKey(chapterId),
                 DescriptionKey = CampaignQuestTable.DescriptionKey(chapterId),
+                // 拆分版：这一章的玩法包（白手起家 / 划地为营 / 血猎 → 挑战模式，尸潮 → 末日丧尸）没生效时不登记；
+                // 解锁链跳过它（CampaignProgressService.IsUnlockedByPrerequisite），装回包后可补做
+                Packs = new[] { BossRushPackIds.Campaign, CampaignContentCatalog.PackOfMode(def.Mode) },
                 RewardMoney = def.RewardCash,
-                RewardItems = CampaignRewardTable.ChapterItems(def.Order),
+                RewardItems = CampaignPackRewards.Substitute(CampaignRewardTable.ChapterItems(def.Order)),
                 Submissions = CampaignRewardTable.ChapterSubmissions(def.Order),
                 CanOffer = () => CampaignQuestTable.CanOffer(State(chapterId), CanWrite(), AnotherActive(chapterId)),
                 CanDeliver = () => CampaignQuestTable.CanDeliver(State(chapterId), CanWrite(), CampaignBaseObjectives.AllDone(def)),
@@ -209,7 +212,7 @@ namespace BossRush
                 NameKey = guide.NameKey,
                 DescriptionKey = guide.DescriptionKey,
                 RewardMoney = cash,
-                RewardItems = grant.Items,
+                RewardItems = CampaignPackRewards.Substitute(grant.Items),
                 Submissions = grant.Submissions,
                 // 一条接一条：只有排到的那一条挂在杰夫的可接取页上（CampaignGuideTable.NextOfferableId）
                 CanOffer = () => CanWrite() && CampaignGuideTable.InBase()
@@ -275,6 +278,9 @@ namespace BossRush
         /// </summary>
         private static bool GuidePrerequisiteMet(string guideId)
         {
+            // 拆分版：引导所在包没生效就排到后面（不登记，也不挡后面的引导）
+            CampaignGuideTable.Definition guide = CampaignGuideTable.Find(guideId);
+            if (guide != null && !BossRushPacks.IsOn(BossRushPacks.PackOfQuest(guide.QuestId))) return false;
             if (string.Equals(guideId, CampaignGuideTable.Garden, StringComparison.Ordinal))
                 return CampaignFacilityUnlocks.IsTokenGranted(CampaignFacilityUnlocks.BuildTokenForChapter(1));
             if (string.Equals(guideId, CampaignGuideTable.Trophy, StringComparison.Ordinal))

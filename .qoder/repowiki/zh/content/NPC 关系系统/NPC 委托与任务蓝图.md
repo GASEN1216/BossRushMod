@@ -47,8 +47,11 @@
 ## 接线
 
 - **给予者**：叮当、羽织、阿稳整理交互组时（`EnsureGroupedInteractionOptions` 末尾）调 `NpcQuestRuntimeModule.RegisterGiverHost(链, this, 组)`；闸伯、晴禾、眠苔、折翎经 `PermanentDuckNpcInteractable.EnsureGroupedInteractionOptions` 末尾的 `RegisterPermanentNpc(npcId, …)`（别的永久 NPC 直接返回）；余响的对话点在 `LastShiftYuXiang.AddTalk` 里改成交互组再报到；苇白 / 浮舟 / 无声钟守不另挂，任务的 `GiverId` 用岛上原有的 5901–5903，出现在「航路任务」里，门槛读岛上剧情旗标（`SkyIslandOfficialQuestStory.Resolve`）。模块在关卡就绪、当前场景有官方 `QuestGiverView` 时往组里加一个官方 `QuestGiver`（交互名「任务」，`finishWhenTimeOut = false`，同天空岛 / 考古学家）。
-- **地点**：大多数人不住基地（叮当、羽织在普通出击图，阿稳还跑竞技场与阵营模式，余响在末班编组站，岛上的人在岛上，闸伯在地堡下水道，结婚的那位在婚礼教堂），所以不限基地——人在哪儿就在哪儿接、交。出击中交付时 `RewardsToInbox` 为真，蓝图寄往官方待领取区（回基地在仓库领），也不为发奖提前保存整趟背包。本槽的保存引擎只在基地物理落盘，出击中交的那笔采集要挂到回基地；`NpcQuestPersistence.BeginDelivery` 允许在挂着的采集上接着交（两个采集器串起来，同一批回基地采），这一笔没成就退回上一笔挂着的那个。不能照祝融 / 考古学家那样「挂着就拒绝」，否则一趟出击里只能交一条（2026-12-10 隔离副本实机发现，一趟连交三条已复验）。
+- 玩家可以在遇到 NPC 的地方接、交任务。叮当、羽织在普通出击图，阿稳还跑竞技场与阵营模式，余响在末班编组站，岛上的人在岛上，闸伯在地堡下水道，结婚的那位在婚礼教堂。出击中交付时 `RewardsToInbox` 为真，蓝图寄往官方待领取区，回基地在仓库领，避免为发奖提前保存整趟背包。
+- 同一局可以连续交付。每笔分别处理奖励和完成记录，`NpcQuestPersistence.BeginDelivery` 为同槽未落盘的交付只保留一份采集器。回基地时 `OfficialQuestItems.AssetCollector` 读取当时的全部待领取物品。基地交付的采集还包含背包和仓库，后续仅寄存的交付会沿用这份完整采集。交付失败回退到上一份，写盘失败时下次重采，切槽清空。执行回归 `ContentTransactions` 检查连续三次交付只采一次待领取区，混合交付重试还会核对背包和仓库。
 - **投影**由 `OnAwake` 登记到共享 `OfficialQuestProjection`。接取、任务日志和交付按钮走官方 UI。核心只过滤自己拥有的任务，卸 Mod 后官方快照里不会留下这些任务。
+- 共享核心每 0.25 秒同步一次。`QuestBatch` 在本次调用首次需要时读取官方 `ActiveQuests`，后续定义复用原列表。接取和完成会原地增删，当前轮就能看到变化。下一轮、即时进度通知和准备给予者分别重新取表，避免切图后保留旧管理器。逐条重复取表会反复排序，比较时还可能扫描背包。`JeffQuestFlow` 用现装 DLL 核对这条路径，并统计多条委托共存时的排序次数。
+- 官方任务给予者在 `InteractableBase.Start` 后由 `Patches/BaseHub/BaseHubBoatPatch.cs` 登记进 `OfficialQuestGiverLocator`。Mod 迟加载时首次未命中可补查场景内的全部给予者，成功补查后也记住未找到的结果。小明等角色随后出现时由登记补上。切图后清空缓存，原实例销毁或检索异常时保留有上限的重试。
 - 官方 `ActiveQuests` 在读取时按目标完成情况排序，保存前也要读取每个目标和奖励。单条投影判据异常时，该目标本帧按未完成处理，暂停交付并保留上次通知状态，下帧可重试。说明和提示有独立回退。首个异常在玩家日志中记录 `[OfficialQuest]`、任务号、目标号与出错字段。排查时先区分列表渲染失败和实际存档缺失。
 - **经验行**：共享核心新增 `OfficialQuestBinding.RewardExp` 与 `OfficialQuestProjectionExpReward`（照官方 `Reward_Exp` 格式串显示），只负责展示；客户端在 `PayReward` 里调 `EXPManager.AddExp`。官方 `SaveFile(false)` 不触发采集，交付时由 `NpcQuestPersistence.CollectSnapshot` 将官方经验和金钱快照与完成记录同批保存。完成面板的展示态同金钱 / 物品行一样先挂起（`HoldRewardsForCompletePanel`）。
 - **金钱**：同 `SkyIslandStoryService`：先 `BossRushMoneyTransfer.TryAdd`，再写交付事实，写不进就 `TryDebit` 收回；收不回时按委托号分别记下「这条已付过」，下次交不再给钱。付过钱的那次落盘随本槽快照一起写 `EconomyData`。
@@ -85,4 +88,4 @@
 
 ### 外区委托
 
-[MoonwatchContracts](file://Moonwatch/MoonwatchContracts.cs) 追加 590300–590316。原十一串在前，外区十二串尾接，分别使用 5920–5931。旧数组缺尾项按零，未启用新串的槽写出时省去尾零。接取和交付走 NPC 投影，目标进度读 [MoonwatchZones](file://Moonwatch/MoonwatchZones.cs)。正式构建的地图门控关闭时跳过注册。外区的 GiftTypeId 不参与蓝图补寄。
+[MoonwatchContracts](file://Moonwatch/MoonwatchContracts.cs) 追加 590300–590319（590317–590319 是 2026-12-22 补的第二条，尾接在山货郎、灰鼠、老板娘三串）。原十一串在前，外区十二串尾接，分别使用 5920–5931。旧数组缺尾项按零，未启用新串的槽写出时省去尾零。接取和交付走 NPC 投影，目标进度读 [MoonwatchZones](file://Moonwatch/MoonwatchZones.cs)。正式构建的地图门控关闭时跳过注册。外区的 GiftTypeId 不参与蓝图补寄。

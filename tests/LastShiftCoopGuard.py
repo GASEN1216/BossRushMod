@@ -57,6 +57,21 @@ require("LastShiftEnemies.cs", "Spawn", "BossRushCoop.RequestAiRegistration(crea
 require("LastShiftLoot.cs", "ApplyWorld", "Build(box)", "box.Unlocked = entry.Open")
 require("LastShiftLoot.cs", "Tick", "if (!BossRushCoop.HasWorldAuthority) return;")
 
+# 付过钢印的客机倒下也要开柜：付款处理必须排在存活检查之前。
+execute = body(clean_source((ROOT / "LastShiftSessionCoop.cs").read_text(encoding="utf-8-sig")), "ExecuteCommand")
+if not 0 <= execute.find("CompleteRemoteCabinet(requester, command)") < execute.find("!requester.IsAlive"):
+    errors.append("LastShiftSessionCoop.cs ExecuteCommand 的 stamp_paid 必须先于存活检查")
+require("LastShiftLeaders.cs", "HurtFrom", "else CoopCombat.HurtPlayer(victim, info);")
+require("LastShiftLeaders.cs", "TickCart", "CartHitsPlayer(g, st, peers[i].Character, at)")
+# 灯挂在复刻模型下，复刻销毁后关灯不能抛；副本先出列再释放，收尾出错不打断世界快照。
+require("LastShiftChiefFx.cs", "Lamp", "if (was && lamp != null) lamp.enabled = false;",
+        "if (was && lampGlow != null) lampGlow.enabled = false;")
+require("LastShiftLeaders.cs", "ReleaseReplica", "try { if (chiefFx != null) chiefFx.Dispose(); }")
+apply_leaders = body(clean_source((ROOT / "LastShiftLeaders.cs").read_text(encoding="utf-8-sig")), "ApplyLeaders")
+if not 0 <= apply_leaders.find("leaderReplicas.RemoveAt(i)") < apply_leaders.find("ReleaseReplica(gone)"):
+    errors.append("LastShiftLeaders.cs ApplyLeaders 必须先移出副本再释放")
+require("LastShiftSessionCoop.cs", "ApplyWorld", "enemies.ApplyLeaders(value.Leaders)", "enemies.ApplyTrolleys(value.Trolleys)")
+
 if errors:
     print("\n".join(errors))
 print("LastShiftCoopGuard: " + ("FAIL" if errors else "PASS"))

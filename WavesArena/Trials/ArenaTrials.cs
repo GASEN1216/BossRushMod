@@ -240,6 +240,7 @@ namespace BossRush
             Run = run;
             Tier = run.Order.Tier;
             Profile = ArenaTrialsTuning.ProfileFor(Tier, run.Order.Raise);
+            if (BossRushCoop.IsConnected) Profile = ArenaTrialsTuning.CoopProfile(Profile);
             Sky = new ArenaTrialsSky(this);
             Curses = new ArenaTrialsCurses(this);
             Hazards = new ArenaTrialsHazards(this);

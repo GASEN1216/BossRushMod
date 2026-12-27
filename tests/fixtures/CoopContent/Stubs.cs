@@ -101,7 +101,7 @@ namespace BossRush
         internal void Count(BossRushCoopMessage message) { OnSummonCount(message); }
     }
     internal sealed class PetNestCompanionHandle { internal bool CleanedUp; internal float ModelScale; internal CharacterMainControl Character; internal PetNestCompanionAgent Agent; internal Health Health; }
-    internal sealed class PetNestCompanionAgent { internal CharacterMainControl Master; internal int BindCalls; internal void SetBehaviour(int state) { } internal void Bind(CharacterMainControl character,CharacterMainControl master,bool combat) { Master=master;BindCalls++; } }
+    internal sealed class PetNestCompanionAgent { internal CharacterMainControl Master; internal int BindCalls,ReplicaRest; internal void SetReplicaRest(int seconds) { ReplicaRest=seconds; } internal void SetBehaviour(int state) { } internal void Bind(CharacterMainControl character,CharacterMainControl master,bool combat) { Master=master;BindCalls++; } }
     [Serializable] internal sealed class PetNestPetRecord { public string id,lineageKey,backpackJson;public long lastFeedUtcTicks; public int level=1,exp,state; public List<string> talents,scars;internal PetNestPetRecord Clone() {return (PetNestPetRecord)MemberwiseClone();} }
     internal enum PetNestPetState { Downed=1,OnExpedition=2 }
     internal static class PetNestTuning { internal const int PetMaxLevel=30,PetExpPerLevel=100,MaxScarsPerPet=16; internal const float FeedHealRatio=.1f; }

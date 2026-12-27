@@ -33,6 +33,7 @@ def generate():
     distance_method = member(enemies, "private float GetZombieModeNearestParticipantHorizontalDistanceSquared(")
     grants = (ROOT / "ZombieMode/ZombieModeRewardItemGrants.cs").read_text(encoding="utf-8-sig")
     drop_methods = [
+        *re.findall(r"^        private int zombieModeProtectedDropCount;", drops, re.M),
         member(drops, "internal void CleanupZombieModeExpiredDropCandidates(bool forceWaveCleanup)"),
         member(drops, "private void EnforceZombieModeEliteLootboxCap("),
         member(drops, "private void ConvertZombieModeEliteLootboxToStars("),

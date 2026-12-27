@@ -19,6 +19,7 @@ namespace BossRush
         private bool RequestCoopLease(DangerousPrototypeKind kind) { throw new InvalidOperationException(); }
         private void ShowBeam(Vector3 from, Vector3 to, bool jet, int bounce) { if (visuals != null) visuals.Beam(from, to, jet, bounce); }
         private void ShowImpact(Vector3 point, Vector3 normal, int bounce) { if (visuals != null) visuals.Impact(point, normal, bounce); }
+        private void ShareFinale(Vector3 from, Vector3 to) { }
     }
 }
 
@@ -292,6 +293,8 @@ namespace BossRush
         internal static bool Allowed = true;
         internal static bool TryGetRaid(object owner, out CharacterMainControl player, out UnityEngine.SceneManagement.Scene scene)
         { player = Player; scene = new UnityEngine.SceneManagement.Scene { handle = 1 }; return Allowed; }
+        internal static bool TryGetRaidThisFrame(object owner, out CharacterMainControl player, out UnityEngine.SceneManagement.Scene scene)
+        { return TryGetRaid(owner, out player, out scene); }
         internal static readonly List<string> Messages = new List<string>(); internal static void Notify(string cn, string en) { Messages.Add(en); }
     }
     internal static class BossRushUI { internal static bool Paused; internal static bool IsGamePaused() { return Paused; } }

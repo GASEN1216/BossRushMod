@@ -190,7 +190,8 @@ namespace BossRush
         {
             switch (style)
             {
-                case BestiaryFxStyle.Ink: return BestiaryFxTex.InkDrops2x2;
+                case BestiaryFxStyle.Ink:
+                case BestiaryFxStyle.Water: return BestiaryFxTex.InkDrops2x2;
                 case BestiaryFxStyle.Mud: return BestiaryFxTex.MudSplash;
                 case BestiaryFxStyle.Spark:
                 case BestiaryFxStyle.Lightning: return BestiaryFxTex.ArcSpark;
@@ -293,12 +294,96 @@ namespace BossRush
             return f;
         }
 
+        /// <summary>笔刷环的笔触比程序细环粗得多，压一档浓度，不然落地那一下是一圈白漆。</summary>
+        private const float BrushWaveAlpha = 0.55f;
+
         /// <summary>冲击环：程序细环换成笔刷画的环（计划 6.13 手绘图集），外径按 BrushRingScale 换算成和原来一样。</summary>
         internal static BossRushFxBurst Wave(Color color, float startSize, float growTo, float life, bool flat)
         {
-            BossRushFxBurst w = BossRushFxKit.Shockwave(color, startSize, growTo, life, flat);
+            BossRushFxBurst w = BossRushFxKit.Shockwave(A(color, color.a * BrushWaveAlpha), startSize, growTo, life, flat);
+            w.Core = A(Color.Lerp(w.Core, color, 0.6f), w.Core.a * BrushWaveAlpha);
+            w.Spin = 14f;   // 笔触有起笔和收笔：每次换个朝向，慢慢转
             Hand(ref w, BestiaryFxTex.BrushRing, BrushRingScale);
             return w;
+        }
+
+        /// <summary>
+        /// 落地那一圈，各种材质各有各的走法，不是同一个圈换颜色：电不画圈，电弧贴着地爬开；土石、风、雪、极光是贴地滚出去的一环尘或雾；
+        /// 墨自己有浓墨圈，不再叠；水是一圈圈细波纹；其余是一道笔触。
+        /// 都从判定圈的边上接着往外走——预警的笔触刚推到那里，是同一口气，不从圆心重来一遍。
+        /// </summary>
+        private static BossRushFxBurst Skirt(BestiaryFxStyle style, float r)
+        {
+            Color glow = Glow(style);
+            switch (style)
+            {
+                case BestiaryFxStyle.Ink: return new BossRushFxBurst();
+                case BestiaryFxStyle.Water: return Ripples(A(glow, 0.45f), r * 0.85f * FlatFix, 2.4f, 0.8f);
+                case BestiaryFxStyle.Lightning:
+                case BestiaryFxStyle.Spark: return Crawl(glow, r);
+                case BestiaryFxStyle.Frost:
+                case BestiaryFxStyle.Aurora: return Roll(A(glow, 0.42f), r, true);
+                case BestiaryFxStyle.Slam:
+                case BestiaryFxStyle.Dust:
+                case BestiaryFxStyle.Mud:
+                case BestiaryFxStyle.Tape:
+                case BestiaryFxStyle.Grain:
+                case BestiaryFxStyle.Wind: return Roll(A(HazeColor(style), 0.7f), r, false);
+                default: return Wave(A(glow, WaveAlpha(style)), r * WaveFrom, WaveGrow, 0.42f, true);
+            }
+        }
+
+        /// <summary>
+        /// 平躺在地上的粒子（HorizontalBillboard）引擎只画到名义尺寸的 0.707 倍（2026-12-25 进游戏 BakeMesh 量过：尺寸 2.85，半边 1.01）。
+        /// 凡是要和判定半径对上的都乘这个补回来；写死尺寸的那些是照眼睛调好的，不乘。
+        /// </summary>
+        internal const float FlatFix = 1.4142f;
+
+        /// <summary>冲击环从判定圈的八成半处起步，往外多走两成就淡尽（环的外径约为粒子尺寸的 0.47）。</summary>
+        internal const float WaveFrom = 1.8f * FlatFix, WaveGrow = 1.45f;
+
+        /// <summary>水面一圈圈的细波纹（程序贴图：笔刷环太粗，像漂着一圈墨）。</summary>
+        private static BossRushFxBurst Ripples(Color color, float startSize, float growTo, float life)
+        {
+            BossRushFxBurst w = BossRushFxKit.Shockwave(color, startSize, growTo, life, true);
+            w.Shape = BossRushParticleShape.Ripple;
+            w.Gain = BossRushFxKit.GainSoft;
+            return w;
+        }
+
+        /// <summary>电弧贴着地往外爬：两张放射电弧错着角度亮一下就灭。弧只占图面一半，尺寸照这个放大。</summary>
+        private static BossRushFxBurst Crawl(Color color, float r)
+        {
+            var c = new BossRushFxBurst();
+            c.Blend = BossRushFxBlend.Additive;
+            c.Gain = BossRushFxKit.GainHot;
+            c.Count = 2;
+            c.SizeMin = r * 3.1f * FlatFix;
+            c.SizeMax = r * 4.3f * FlatFix;
+            c.LifeMin = 0.14f;
+            c.LifeMax = 0.32f;
+            c.GrowTo = 1.12f;
+            c.ShapeRadius = 0.001f;
+            c.FlatOnGround = true;
+            c.Spin = 8f;
+            c.Core = A(Color.Lerp(color, Color.white, 0.5f), 0.95f);
+            c.Main = A(color, 0.75f);
+            c.End = A(color, 0f);
+            BestiaryFxAtlas.Use(ref c, BestiaryFxTex.ArcSpark);
+            return c;
+        }
+
+        /// <summary>贴地滚出去的一环尘或雾（画师的雾环）：先快后慢，将散未散时已经淡了。</summary>
+        private static BossRushFxBurst Roll(Color color, float r, bool glowing)
+        {
+            BossRushFxBurst f = BossRushFxKit.Shockwave(color, r * 1.75f * FlatFix, 1.6f, 0.95f, true);
+            f.Blend = glowing ? BossRushFxBlend.Additive : BossRushFxBlend.Alpha;
+            f.Gain = BossRushFxKit.GainSoft;
+            f.Core = A(color, color.a * 0.75f);
+            f.FadeIn = 0.06f;
+            f.Spin = 16f;
+            BestiaryFxAtlas.Use(ref f, BestiaryFxTex.GroundFogRing);
+            return f;
         }
 
         /// <summary>一圈贴地的墨晕：半透明墨色细环撑开（重击、墨、落雷的「分量」）。</summary>
@@ -309,6 +394,7 @@ namespace BossRush
             ring.Blend = BossRushFxBlend.Alpha;
             ring.Gain = BossRushFxKit.GainSoft;
             ring.Core = A(ink, alpha);
+            ring.Spin = 10f;
             Hand(ref ring, BestiaryFxTex.BrushRing, BrushRingScale); // 笔刷环外径占图面 0.84
             return ring;
         }
@@ -349,6 +435,20 @@ namespace BossRush
             s.Height = ArenaTrialsFx.GroundLift + 0.05f;
             return s;
         }
+
+        /// <summary>
+        /// 雾、烟、尘这一层改用手绘的雾团：笔触占图面七成、又比程序雾淡，尺寸与浓度按 HazeScale、MistDensity 补回来。
+        /// </summary>
+        internal static void Misty(ref BestiaryFxEmitSpec s)
+        {
+            s.Tex = BestiaryFxTex.MistPuff;
+            s.SizeMin *= HazeScale;
+            s.SizeMax *= HazeScale;
+            s.Core.a = Mathf.Min(1f, s.Core.a * MistDensity);
+            s.Main.a = Mathf.Min(1f, s.Main.a * MistDensity);
+        }
+
+        private const float MistDensity = 1.35f;
 
         /// <summary>按参数建一个挂在 parent 下的常驻发射器并开始播放。材质不可用时返回 null（不画）。</summary>
         internal static ParticleSystem Emitter(Transform parent, string name, BestiaryFxEmitSpec s)
@@ -460,9 +560,21 @@ namespace BossRush
         internal static ParticleSystem Blob(Transform parent, string name, BossRushParticleShape shape, BossRushFxBlend blend, float gain,
             Color color, float size)
         {
-            Material material = BossRushFxKit.GetShapeMaterial(shape, blend, gain);
-            ParticleSystem ps = BossRushFxKit.CreateEmitter(name, parent, Vector3.zero, material, 1, false);
+            return Blob(parent, name, BossRushFxKit.GetShapeMaterial(shape, blend, gain), 1, color, size, 0f);
+        }
+
+        /// <summary>同上，本体用手绘图（液体团、云絮）：随机起始角、慢慢自转；图取不到返回 null（不画）。</summary>
+        internal static ParticleSystem Blob(Transform parent, string name, BestiaryFxTex tex, BossRushFxBlend blend, float gain, Color color, float size)
+        {
+            return Blob(parent, name, BestiaryFxAtlas.MaterialOf(tex, blend, gain), BestiaryFxAtlas.TilesOf(tex), color, size, 70f);
+        }
+
+        private static ParticleSystem Blob(Transform parent, string name, Material material, int tiles, Color color, float size, float spin)
+        {
+            ParticleSystem ps = material != null ? BossRushFxKit.CreateEmitter(name, parent, Vector3.zero, material, 1, false) : null;
             if (ps == null) return null;
+            BossRushFxKit.ApplyTileSheet(ps, tiles);
+            if (spin > 0f) BossSignatureFx.Turn(ps, spin);
             ParticleSystem.MainModule main = ps.main;
             main.startLifetime = 60f;
             main.startSize = Mathf.Max(0.02f, size);

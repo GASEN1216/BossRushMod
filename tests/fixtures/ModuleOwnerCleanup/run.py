@@ -57,7 +57,7 @@ def main():
     for file, fields, methods in (
         ("DragonSetBonus.cs", ("dragonSetActive", "dragonKingSetActive", "dragonSetEventRegistered", "dragonLevelEventRegistered", "dragonHurtEventRegistered", "cachedSlotChangedEventField", "slotChangedEventFieldCached", "cachedHeadTransform"),
          ("internal void RegisterDragonSetEvents()", "internal void UnregisterDragonSetEvents()", "private static FieldInfo GetCachedSlotChangedEventField()", "private static void ResetSetBonusReflectionCaches()", "private void RegisterDragonHurtEvent()", "private void UnregisterDragonHurtEvent()", "private void DeactivateDragonSetBonus()")),
-        ("SetBonusManager.cs", ("setBonusEventRegistered", "setBonusLevelEventRegistered", "bestiarySetEffects"),
+        ("SetBonusManager.cs", ("setBonusEventRegistered", "setBonusLevelEventRegistered", "bestiarySetEffects", "moonsquall"),
          ("internal void RegisterSetBonusEvents()", "internal void UnregisterSetBonusEvents()")),
         ("FrostSetBonus.cs", ("frostSetActive", "frostSetHurtRegistered", "frostSetIceResistModifier", "frostSetIceResistStat", "frostSetEyeLights"),
          ("private void RegisterFrostSetHurtEvent()", "private void UnregisterFrostSetHurtEvent()", "private void DeactivateFrostSetBonus()")),
@@ -109,7 +109,7 @@ def main():
     generated.append("public partial class ModBehaviour {" + "\n".join(bridge_methods) + "}")
     output = OUT / "Production.cs"
     output.write_text("using System; using System.Collections; using System.Collections.Generic; using System.Reflection; using UnityEngine; using UnityEngine.SceneManagement; using ItemStatsSystem.Stats; using ItemStatsSystem.Items; namespace BossRush {\n" + "\n".join(generated) + "\n}", encoding="utf-8")
-    linked = [ROOT / p for p in ("Integration/Bonus/SetBonusRuntimeHostBridge.cs", "Integration/FlightTotem/FlightTotemBootstrap.cs", "Integration/ReverseScale/ReverseScaleBootstrap.cs", "Common/Equipment/AbilitySystemHelper.cs", "WavesArena/WavesArenaRuntimeModule_BossAccess.cs", "Utilities/ModBossPresetLookup.cs")]
+    linked = [ROOT / p for p in ("Integration/Bonus/SetBonusRuntimeHostBridge.cs", "Integration/FlightTotem/FlightTotemBootstrap.cs", "Integration/ReverseScale/ReverseScaleBootstrap.cs", "Common/Packs/BossRushPackAttributes.cs", "Common/Equipment/AbilitySystemHelper.cs", "WavesArena/WavesArenaRuntimeModule_BossAccess.cs", "Utilities/ModBossPresetLookup.cs")]
     for p in linked:
         evidence[p.relative_to(ROOT).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
     sources = linked + [output, HERE / "Program.cs"]

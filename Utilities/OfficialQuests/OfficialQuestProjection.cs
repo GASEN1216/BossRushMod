@@ -68,6 +68,25 @@ namespace BossRush
             internal int LastSlot = int.MinValue;
         }
 
+        // 官方 ActiveQuests 每读一次就排序，比较时会检查两边的任务目标（可能遍历背包）。
+        // 按调用惰性读取一次原表。官方接取、交付原地增删，同一轮内立即可见，跨轮不留引用。
+        private struct QuestBatch
+        {
+            internal readonly QuestManager Manager;
+            private List<Quest> activeQuests;
+
+            internal QuestBatch(QuestManager manager)
+            {
+                Manager = manager;
+                activeQuests = null;
+            }
+
+            internal List<Quest> ActiveQuests
+            {
+                get { return activeQuests ?? (activeQuests = Manager.ActiveQuests); }
+            }
+        }
+
         private readonly ModBehaviour host;
         private readonly List<Entry> entries = new List<Entry>();
         private readonly Dictionary<int, Entry> byId = new Dictionary<int, Entry>();
@@ -93,12 +112,44 @@ namespace BossRush
                     "[OfficialQuest] [ERROR] 任务定义不完整（缺客户端或委托），拒绝登记: " + binding.QuestId);
                 return;
             }
+            if (!PacksOn(binding))
+            {
+                ModBehaviour.DevLog(binding.Client.LogTag + " 所需工坊包未生效，不登记任务 " + binding.QuestId);
+                return;
+            }
             AppendSubmissionTasks(binding);
             var entry = new Entry { Binding = binding };
             entries.Add(entry);
             byId[binding.QuestId] = entry;
             if (FindClient(binding.Client) == null) clients.Add(new ClientState { Client = binding.Client });
             EnsureRegistered(entry);
+        }
+
+        /// <summary>
+        /// 拆分版：任务所需的包都生效，且每条交付物至少有一种拿得到，才登记。不登记的任务不进官方列表、
+        /// 不进快照过滤，Mod 自己的任务存档原样不动，装回包后照常重建。合集布局恒为真。
+        /// </summary>
+        internal static bool PacksOn(OfficialQuestBinding binding)
+        {
+            if (binding == null) return false;
+            if (!BossRushPacks.IsSplitEdition) return true;
+            if (binding.Packs != null && binding.Packs.Length > 0)
+            {
+                if (!BossRushPacks.AllOn(binding.Packs)) return false;
+            }
+            else if (!BossRushPacks.IsOn(BossRushPacks.PackOfQuest(binding.QuestId))) return false;
+            if (binding.RequiredItemId > 0 && !BossRushPacks.IsItemOn(binding.RequiredItemId)) return false;
+            if (binding.Submissions == null) return true;
+            for (int i = 0; i < binding.Submissions.Length; i++)
+            {
+                OfficialQuestSubmission submission = binding.Submissions[i];
+                if (submission == null || submission.TypeIds == null || submission.TypeIds.Length == 0) continue;
+                bool any = false;
+                for (int j = 0; j < submission.TypeIds.Length && !any; j++)
+                    any = BossRushPacks.IsItemOn(submission.TypeIds[j]);
+                if (!any) return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -140,7 +191,8 @@ namespace BossRush
         {
             Entry entry;
             if (!byId.TryGetValue(questId, out entry)) return;
-            Release(entry, Owns(entry));
+            var batch = new QuestBatch(QuestManager.Instance);
+            Release(entry, Owns(entry), ref batch);
             entries.Remove(entry);
             byId.Remove(questId);
         }
@@ -157,9 +209,10 @@ namespace BossRush
                 owned.Add(entries[i]);
                 flags.Add(Owns(entries[i]));
             }
+            var batch = new QuestBatch(QuestManager.Instance);
             for (int i = 0; i < owned.Count; i++)
             {
-                Release(owned[i], flags[i]);
+                Release(owned[i], flags[i], ref batch);
                 entries.Remove(owned[i]);
                 byId.Remove(owned[i].Binding.QuestId);
             }
@@ -483,8 +536,8 @@ namespace BossRush
                     EnsureRegistered(entry);
                 }
             }
-            QuestManager manager = QuestManager.Instance;
-            if (manager == null) return;
+            var batch = new QuestBatch(QuestManager.Instance);
+            if (batch.Manager == null) return;
             for (int c = 0; c < clients.Count; c++)
             {
                 ClientState state = clients[c];
@@ -501,9 +554,9 @@ namespace BossRush
                 {
                     Entry entry = entries[i];
                     if (!ReferenceEquals(entry.Binding.Client, client) || !Owns(entry)) continue;
-                    if (slotChanged) { ClearProjection(entry, manager); entry.CleanedFreshManager = null; }
-                    Synchronize(entry, manager, slot);
-                    RefreshActiveTask(entry, manager);
+                    if (slotChanged) { ClearProjection(entry, ref batch); entry.CleanedFreshManager = null; }
+                    Synchronize(entry, ref batch, slot);
+                    RefreshActiveTask(entry, batch.ActiveQuests);
                     int stamp = entry.Binding.StateStamp != null ? entry.Binding.StateStamp() : 0;
                     if (entry.LastStamp != stamp) { entry.LastStamp = stamp; dirty = true; }
                 }
@@ -516,8 +569,8 @@ namespace BossRush
         {
             if (disposed || giver == null) return;
             for (int i = 0; i < entries.Count; i++) EnsureRegistered(entries[i]);
-            QuestManager manager = QuestManager.Instance;
-            if (manager != null)
+            var batch = new QuestBatch(QuestManager.Instance);
+            if (batch.Manager != null)
             {
                 for (int c = 0; c < clients.Count; c++)
                 {
@@ -525,7 +578,7 @@ namespace BossRush
                     if (!client.Ready) continue;
                     int slot = client.Slot;
                     for (int i = 0; i < entries.Count; i++)
-                        if (ReferenceEquals(entries[i].Binding.Client, client) && Owns(entries[i])) Synchronize(entries[i], manager, slot);
+                        if (ReferenceEquals(entries[i].Binding.Client, client) && Owns(entries[i])) Synchronize(entries[i], ref batch, slot);
                 }
             }
             OfficialQuestGiverLocator.RefreshMarker(giver);
@@ -535,10 +588,10 @@ namespace BossRush
         internal void NotifyProgressChanged(IOfficialQuestClient client)
         {
             if (disposed || client == null) return;
-            QuestManager manager = QuestManager.Instance;
-            if (manager == null) return;
+            var batch = new QuestBatch(QuestManager.Instance);
+            if (batch.Manager == null) return;
             for (int i = 0; i < entries.Count; i++)
-                if (ReferenceEquals(entries[i].Binding.Client, client) && Owns(entries[i])) RefreshActiveTask(entries[i], manager);
+                if (ReferenceEquals(entries[i].Binding.Client, client) && Owns(entries[i])) RefreshActiveTask(entries[i], batch.ActiveQuests);
             client.RefreshMarkers();
         }
 
@@ -620,10 +673,11 @@ namespace BossRush
             }
         }
 
-        private void Synchronize(Entry entry, QuestManager manager, int slot)
+        private void Synchronize(Entry entry, ref QuestBatch batch, int slot)
         {
+            QuestManager manager = batch.Manager;
             int id = entry.Binding.QuestId;
-            Quest activeQuest = Find(manager.ActiveQuests, id);
+            Quest activeQuest = Find(batch.ActiveQuests, id);
             Quest historyQuest = Find(manager.HistoryQuests, id);
 
             if (entry.Binding.IsDelivered())
@@ -631,12 +685,12 @@ namespace BossRush
                 entry.CleanedFreshManager = null;
                 if (historyQuest != null)
                 {
-                    RemoveAllQuests(manager.ActiveQuests, id, null);
+                    RemoveAllQuests(batch.ActiveQuests, id, null);
                     RemoveAllQuests(manager.HistoryQuests, id, historyQuest);
                     return;
                 }
-                if (activeQuest == null) activeQuest = ActivateProjectedQuest(entry, manager);
-                else RemoveAllQuests(manager.ActiveQuests, id, activeQuest);
+                if (activeQuest == null) activeQuest = ActivateProjectedQuest(entry, manager, batch.ActiveQuests);
+                else RemoveAllQuests(batch.ActiveQuests, id, activeQuest);
                 if (activeQuest != null && !activeQuest.Complete) activeQuest.ForceComplete();
                 return;
             }
@@ -649,31 +703,32 @@ namespace BossRush
                     RemoveAllQuests(manager.HistoryQuests, id, null);
                     RemoveCompletedId(manager, id);
                 }
-                if (activeQuest == null) ActivateProjectedQuest(entry, manager);
-                else RemoveAllQuests(manager.ActiveQuests, id, activeQuest);
+                if (activeQuest == null) ActivateProjectedQuest(entry, manager, batch.ActiveQuests);
+                else RemoveAllQuests(batch.ActiveQuests, id, activeQuest);
                 return;
             }
 
             // Mod 事实是权威。若旧实验版本或外部修改留下了同 ID 的运行时对象，空白槽要把它收掉。
             if (ReferenceEquals(entry.CleanedFreshManager, manager) && entry.CleanedFreshSlot == slot &&
                 activeQuest == null && historyQuest == null) return;
-            ClearProjection(entry, manager);
+            ClearProjection(entry, ref batch);
             entry.CleanedFreshManager = manager;
             entry.CleanedFreshSlot = slot;
         }
 
-        private static void ClearProjection(Entry entry, QuestManager manager)
+        private static void ClearProjection(Entry entry, ref QuestBatch batch)
         {
+            QuestManager manager = batch.Manager;
             int id = entry.Binding.QuestId;
-            RemoveAllQuests(manager.ActiveQuests, id, null);
+            RemoveAllQuests(batch.ActiveQuests, id, null);
             RemoveAllQuests(manager.HistoryQuests, id, null);
             RemoveCompletedId(manager, id);
             manager.EverInspectedQuest.Remove(id);
         }
 
-        private static void RefreshActiveTask(Entry entry, QuestManager manager)
+        private static void RefreshActiveTask(Entry entry, List<Quest> activeQuests)
         {
-            Quest quest = Find(manager.ActiveQuests, entry.Binding.QuestId);
+            Quest quest = Find(activeQuests, entry.Binding.QuestId);
             if (quest == null) return;
             foreach (Duckov.Quests.Task task in quest.Tasks)
             {
@@ -715,11 +770,11 @@ namespace BossRush
             return null;
         }
 
-        private static Quest ActivateProjectedQuest(Entry entry, QuestManager manager)
+        private static Quest ActivateProjectedQuest(Entry entry, QuestManager manager, List<Quest> activeQuests)
         {
             if (manager == null || !Owns(entry)) return null;
             manager.ActivateQuest(entry.Binding.QuestId, (QuestGiverID)entry.Binding.GiverId);
-            return Find(manager.ActiveQuests, entry.Binding.QuestId);
+            return Find(activeQuests, entry.Binding.QuestId);
         }
 
         private static void RemoveAllQuests(IList<Quest> list, int id, Quest keep)
@@ -770,10 +825,9 @@ namespace BossRush
             }
         }
 
-        private static void Release(Entry entry, bool ownsQuest)
+        private static void Release(Entry entry, bool ownsQuest, ref QuestBatch batch)
         {
-            QuestManager manager = QuestManager.Instance;
-            if (ownsQuest && manager != null) ClearProjection(entry, manager);
+            if (ownsQuest && batch.Manager != null) ClearProjection(entry, ref batch);
             try
             {
                 QuestCollection collection = GameplayDataSettings.QuestCollection;
@@ -798,7 +852,8 @@ namespace BossRush
                 Quest.onQuestCompleted -= OnQuestCompleted;
                 subscribed = false;
             }
-            for (int i = 0; i < entries.Count; i++) Release(entries[i], owned[i]);
+            var batch = new QuestBatch(QuestManager.Instance);
+            for (int i = 0; i < entries.Count; i++) Release(entries[i], owned[i], ref batch);
             entries.Clear();
             byId.Clear();
             clients.Clear();

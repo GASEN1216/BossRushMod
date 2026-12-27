@@ -3,8 +3,11 @@ using BossRush;
 
 internal enum Teams { player, wolf }
 internal static class Team { internal static bool IsEnemy(Teams a, Teams b) { return a != b; } }
+// F3 的验收伤害按真实伤害结算（不吃护甲与元素减免），替身只要有这个字段。
+internal enum DamageTypes { normal, realDamage }
 internal struct DamageInfo
 {
+    internal DamageTypes damageType;
     internal CharacterMainControl fromCharacter;
     internal float damageValue;
     internal bool ignoreArmor, isFromBuffOrEffect;
@@ -48,7 +51,8 @@ internal static class GChildProtection
             "G helper retries normal Hurt only on the exact live child reference and never edits the parent's phase or health");
         DamageInfo damage = child.Health.LastDamage;
         check(damage.fromCharacter == CharacterMainControl.Main && damage.toDamageReceiver == child.mainDamageReceiver
-            && damage.damagePoint == child.transform.position && damage.ignoreArmor && damage.damageValue == child.Health.MaxHealth * 10,
+            && damage.damagePoint == child.transform.position && damage.damageType == DamageTypes.realDamage && !damage.ignoreArmor
+            && !damage.isFromBuffOrEffect && damage.damageValue == child.Health.MaxHealth * 10,
             "G helper executes the production official DamageInfo constructor, attacker, receiver and settled hit path");
         assist.Run(original);
         check(child.Health.HurtCalls == 2 && assist.Logs.Count == 2,

@@ -215,6 +215,17 @@ namespace BossRush
                         return;
                     }
                     int last = Story.ArrivalLine;
+                    int stormBeaten = StormEnvoyHost.Beaten();
+                    if (last == 0 && (stormBeaten & StormEnvoyRules.LordBeaten) != 0 && UnityEngine.Random.value < .45f)
+                    {
+                        await request.Show(new[] { new[] { "坝顶乌云散开了，昨晚水面上照着的，可算不是山腰那盏灯喽。", "The storm clouds broke over the dam. Last night's moon on the water wasn't East Hill's lamp at last." } }, "_StormClear");
+                        return;
+                    }
+                    if (last == 0 && (stormBeaten & StormEnvoyRules.AllBeaten) == StormEnvoyRules.AllBeaten && UnityEngine.Random.value < .45f)
+                    {
+                        await request.Show(new[] { new[] { "大坝水面立起一根直通云里的风柱，进谷的客人都压低了嗓子，你多留神。", "A wind column stands straight from the dam water into the clouds. Even the bus riders keep their voices down—watch yourself." } }, "_StormGate");
+                        return;
+                    }
                     bool readMoon = ((MoonwatchRuntimeModule.Zones?.Current.Notes ?? 0) & 32) != 0;
                     bool readLog = (data.Pages & 16) != 0;
                     int line = last > 0 ? last : data.Delivered ?

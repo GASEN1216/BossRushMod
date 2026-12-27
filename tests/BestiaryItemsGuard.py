@@ -14,19 +14,19 @@ BestiaryItemIdsGuard 核号段本身；本守卫核 225 件「接得上」与配
    各归各表）；ModelBaseName = "Bestiary" + 本体键 + _Helmet / _Armor / _Melee / _Gun，岚染版取本体；ConfigureGear 头甲走
    TryBindLoadedEquipmentModel、草叉走 TryBindLoadedMeleeModel、枪走 TryBindLoadedGunModel（强制换掉克隆源的官方图形）；
    注册计划先载 GearBundleName；包登记在发布清单、物品包清单（27 个 _Model 加弹弓 BestiarySlingshot_Gun_Model、无 Item；弹弓 2026-12-02 进包，导入脚本 SLINGS 表只有它）；
-   头盔校准表恰好 9 条 bestiary_gear。
+   头盔校准表恰好 10 条 bestiary_gear（含月岚盔）；岚潮六件（StormArmsConfig.Pieces 带 Model 的）与它们同包。
 5. 迁移后不留第二份：
    - 配方：官方配方表的 list 字段只有 CraftingRecipeRegistry 反射（编译清单里别处不许 AccessTools.Field(typeof(CraftingFormulaCollection)）。
    - 冰霜 / 雷霆：SetBonusManager 不再有 FROST_/THUNDER_*_TYPE_ID 常量，成套只经 GearSetRegistry.IsWorn；GearSetRegistry 的号取
      FrostThunderSetConfig 常量，不写字面量。
-   - 龙套 / 龙王套：DragonSetBonus 不再有 DRAGON_*_NAME 常量与 .Contains(DRAGON_ 判式，头甲只经 GearSetRegistry.DragonHelmKind / DragonArmorKind。
+   - 龙裔 / 龙皇：成套只经 GearSetRegistry.IsWorn 按 TypeID 认，编号取 DragonDescendantConfig / DragonKingConfig 常量。GearSetRegistry 与
+     DragonSetBonus.CheckDragonSetStatus 都不碰显示名：2026-12-09 改名后，按名字认的龙皇套穿齐也不激活（2026-12-24 修）。
 6. 运行时接线：官方 OnDead 前缀委托给本趟死亡结算（代刷的经 IsBrood 挡掉、
    爆头经机制库同一条 IsHeadshotKill 判据给）、每秒 BestiaryRecipes.Tick、
    owner 销毁两处 ResetStaticCaches、本地化注入、ItemContentRegistry 注册配置器、SetBonusManager 刷新 / 清百兽志套装效果。
    BestiaryItemFacts 是 P1 存档门面 BestiaryLedger 的读写口（2026-12-01 合并 P1 后）：没有委托钩子与静态字段，
    写经 MarkMaterialSeen / MarkBlueprintRecorded，岚潮读 StormSurgeState.AfterFlip（开图快照），不原地改缓存的集合。
-7. 夹具替身与生产逐字一致：祝融配方号、日志前缀、两句缺字段告警、百兽志日志前缀、冰霜雷霆四个号；旧实现副本 LegacySets 的
-   名字片段与 GearSetRegistry 的一致。
+7. 夹具替身与生产逐字一致：祝融配方号、日志前缀、两句缺字段告警、百兽志日志前缀、冰霜雷霆与龙裔龙皇八个号。
 """
 
 from pathlib import Path
@@ -259,15 +259,21 @@ def main():
             return []
         return re.findall(r"^    '(\w+)':\s*\('[^']*',\s*'?([A-Za-z]*)", m.group(1), re.M)
 
+    # 岚潮六件（望月、月岚盔甲、三把岚使武器）和百兽志装备同包：键取自 StormArmsConfig.Pieces 的 Model
+    storm_models = re.findall(r'\bModel\s*=\s*"Bestiary(\w+)_(Helmet|Armor|Gun|Melee)"', read("Integration/NewWeapons/StormArms/StormArmsConfig.cs"))
+    storm = {kind: [k for k, t in storm_models if t == kind] for kind in ("Helmet", "Armor", "Gun", "Melee")}
+    if len(storm_models) != 6 or len(set(storm_models)) != 6:
+        err("StormArmsConfig.Pieces 要正好 6 件带模型的（Bestiary<键>_<类型>），解析到 %r" % storm_models)
+
     wearables = py_table("WEARABLES")
-    if sorted(k for k, slot in wearables if slot == "Helmat") != sorted(heads):
-        err("导入脚本 WEARABLES 的 Helmat 件要正好是 9 个头的键")
-    if sorted(k for k, slot in wearables if slot == "Armor") != sorted(armors):
-        err("导入脚本 WEARABLES 的 Armor 件要正好是 9 件甲的键")
-    if sorted(k for k, _ in py_table("GUNS")) != sorted(gun_keys):
-        err("导入脚本 GUNS 要正好是 8 把远程武器的键")
-    if sorted(k for k, _ in py_table("MELEE")) != sorted(melee_keys):
-        err("导入脚本 MELEE 要正好是近战群系（MeleeWeaponBiome）那一件")
+    if sorted(k for k, slot in wearables if slot == "Helmat") != sorted(heads + storm["Helmet"]):
+        err("导入脚本 WEARABLES 的 Helmat 件要正好是 9 个头的键加月岚盔")
+    if sorted(k for k, slot in wearables if slot == "Armor") != sorted(armors + storm["Armor"]):
+        err("导入脚本 WEARABLES 的 Armor 件要正好是 9 件甲的键加月岚甲")
+    if sorted(k for k, _ in py_table("GUNS") + py_table("AXIS_GUNS")) != sorted(gun_keys + storm["Gun"]):
+        err("导入脚本 GUNS、AXIS_GUNS 合起来要正好是 8 把远程武器的键加锚链炮、道钉连弩、望月")
+    if sorted(k for k, _ in py_table("MELEE") + py_table("AXIS_MELEE")) != sorted(melee_keys + storm["Melee"]):
+        err("导入脚本 MELEE、AXIS_MELEE 合起来要正好是近战群系（MeleeWeaponBiome）那一件加帆刃")
     # 弹弓 500448（号段外的单件）同进 bestiary_gear：导入脚本 SLINGS 只有它，基础名与 BestiarySlingshot.ModelBaseName 一致
     if [k for k, _ in py_table("SLINGS")] != ["Slingshot"]:
         err("导入脚本 SLINGS 要正好是 Slingshot 一件")
@@ -306,20 +312,20 @@ def main():
         err("发布清单解析失败：%s" % e)
     want_models = sorted(["Bestiary%s_Helmet_Model" % k for k in heads] + ["Bestiary%s_Armor_Model" % k for k in armors]
                          + ["Bestiary%s_Gun_Model" % k for k in gun_keys] + ["Bestiary%s_Melee_Model" % k for k in melee_keys]
-                         + ["BestiarySlingshot_Gun_Model"])
+                         + ["BestiarySlingshot_Gun_Model"] + ["Bestiary%s_%s_Model" % (k, t) for k, t in storm_models])
     try:
         entry = json.loads(read("tools/item_bundle_inventory.json") or "{}").get("bundles", {}).get(bundle_key)
         if entry is None:
             err("物品包清单 item_bundle_inventory.json 没登记 " + bundle_key)
         elif entry.get("items") != [] or entry.get("models") != want_models:
-            err("物品包清单里 %s 要无 Item、正好 27 个 Bestiary<键>_<类型>_Model 加弹弓 BestiarySlingshot_Gun_Model" % bundle_key)
+            err("物品包清单里 %s 要无 Item、正好 27 个 Bestiary<键>_<类型>_Model 加弹弓 BestiarySlingshot_Gun_Model 与岚潮六件" % bundle_key)
     except ValueError as e:
         err("物品包清单解析失败：%s" % e)
     try:
         profiles = json.loads(read("tools/helmet_fit_profiles.json") or "{}").get("profiles", [])
         ours = [x for x in profiles if x.get("bundle") == "bestiary_gear"]
-        if sorted(x.get("baseName") for x in ours) != sorted("Bestiary%s_Helmet" % k for k in heads):
-            err("头盔校准表里 bestiary_gear 要正好 9 条 Bestiary<头键>_Helmet")
+        if sorted(x.get("baseName") for x in ours) != sorted("Bestiary%s_Helmet" % k for k in heads + storm["Helmet"]):
+            err("头盔校准表里 bestiary_gear 要正好 10 条 Bestiary<头键>_Helmet（9 个头加月岚盔）")
         for x in ours:
             if x.get("referenceOnly") or x.get("prefab") != "Assets/BestiaryGear/Prefabs/%s_Model.prefab" % x.get("baseName"):
                 err("头盔校准表 %s 要 referenceOnly=false、prefab 在 Assets/BestiaryGear/Prefabs" % x.get("baseName"))
@@ -346,18 +352,29 @@ def main():
             err("SetBonusManager 缺 " + token)
     gsr = clean_source(read(B + "GearSetRegistry.cs"))
     if re.search(r"\b500\d{3}\b", gsr):
-        err("GearSetRegistry 不写 500xxx 字面量（冰霜雷霆取 FrostThunderSetConfig 常量）")
+        err("GearSetRegistry 不写 500xxx 字面量（编号取各套自己的 Config 常量）")
     for name in ("FROST_HELMET_ID", "FROST_ARMOR_ID", "THUNDER_HELMET_ID", "THUNDER_ARMOR_ID"):
         if "FrostThunderSetConfig." + name not in gsr:
             err("GearSetRegistry 要用 FrostThunderSetConfig." + name)
+    if re.search(r"(?i)displayname|nameraw|\.(?:Contains|IndexOf|StartsWith|EndsWith)\s*\(", gsr):
+        err("GearSetRegistry 不按名字认套装：显示名会改、会随语言变，只比 TypeID")
+    # 三个数组同下标：龙裔、龙皇排在最后两格，头甲各取自己 Config 的常量
+    gsr_c = compact(gsr)
+    for token in ("TypeIdSetIds={Frost,Thunder,Moonsquall,Dragon,DragonKing};",
+                  "BossRushItemIds.MoonsquallHelm,DragonDescendantConfig.DRAGON_HELM_TYPE_ID,DragonKingConfig.DRAGON_KING_HELM_TYPE_ID,};",
+                  "BossRushItemIds.MoonsquallArmor,DragonDescendantConfig.DRAGON_ARMOR_TYPE_ID,DragonKingConfig.DRAGON_KING_ARMOR_TYPE_ID,};"):
+        if token not in gsr_c:
+            err("GearSetRegistry 缺 " + token)
     dragon_rel = "Integration/Bonus/DragonSetBonus.cs"
-    dragon = clean_source(read(dragon_rel))
-    if re.search(r"const\s+string\s+DRAGON_(?:KING_)?(?:HELM|ARMOR)_NAME", dragon) or ".Contains(DRAGON_" in dragon:
-        err("DragonSetBonus 还留着名字片段常量或 .Contains 判式：只在 GearSetRegistry")
-    for token in ("inthelmKind=GearSetRegistry.DragonHelmKind(helmNameRaw,helmName);",
-                  "intarmorKind=GearSetRegistry.DragonArmorKind(armorNameRaw,armorName);"):
-        if token not in compact(dragon):
-            err("DragonSetBonus 缺 " + token)
+    check = need_body(dragon_rel, clean_source(read(dragon_rel)), "private void CheckDragonSetStatus(")
+    if re.search(r"(?i)displayname|nameraw|\.(?:Contains|IndexOf|StartsWith|EndsWith)\(", check):
+        err("DragonSetBonus.CheckDragonSetStatus 不按名字认套装，只比 TypeID")
+    for token in ("inthelmetId=helmetItem!=null?helmetItem.TypeID:0;", "intarmorId=armorItem!=null?armorItem.TypeID:0;",
+                  "boolhasFullDragonSet=GearSetRegistry.IsWorn(GearSetRegistry.Dragon,helmetId,armorId);",
+                  "boolhasFullDragonKingSet=GearSetRegistry.IsWorn(GearSetRegistry.DragonKing,helmetId,armorId);",
+                  "boolshouldBeActive=hasFullDragonSet||hasFullDragonKingSet;"):
+        if token not in check:
+            err("DragonSetBonus.CheckDragonSetStatus 缺 " + token)
 
     # 5b. 物品事实只是 P1 存档门面的读写口：不留委托钩子与第二份状态，写只经 BestiaryLedger 的写入口（复制 → 改 → Store），不原地改缓存
     facts = clean_source(read(B + "BestiaryItemFacts.cs"))
@@ -432,12 +449,13 @@ def main():
         prod = int_const(ftc, name)
         if prod is None or int_const(stubs, name) != prod or int_const(legacy, legacy_name) != prod:
             err("冰霜雷霆 %s：生产 %r、替身 %r、旧实现副本 %r 要一致" % (name, prod, int_const(stubs, name), int_const(legacy, legacy_name)))
-    for token, legacy_name in (("DragonHelmToken", "DRAGON_HELM_NAME"), ("DragonArmorToken", "DRAGON_ARMOR_NAME"),
-                               ("DragonKingHelmToken", "DRAGON_KING_HELM_NAME"), ("DragonKingArmorToken", "DRAGON_KING_ARMOR_NAME")):
-        a = string_literal(gsr, r'const\s+string\s+' + token + r'\s*=\s*"([^"]+)"', "GearSetRegistry." + token)
-        b = string_literal(legacy, r'const\s+string\s+' + legacy_name + r'\s*=\s*"([^"]+)"', "LegacySets." + legacy_name)
-        if a is not None and b is not None and a != b:
-            err("龙套名字片段 %s 与旧实现副本不一致：%r vs %r" % (token, a, b))
+    for rel, name in (("Integration/DragonDescendant/DragonDescendantConfig.cs", "DRAGON_HELM_TYPE_ID"),
+                      ("Integration/DragonDescendant/DragonDescendantConfig.cs", "DRAGON_ARMOR_TYPE_ID"),
+                      ("Integration/DragonKing/DragonKingConfig.cs", "DRAGON_KING_HELM_TYPE_ID"),
+                      ("Integration/DragonKing/DragonKingConfig.cs", "DRAGON_KING_ARMOR_TYPE_ID")):
+        prod = int_const(clean_source(read(rel)), name)
+        if prod is None or int_const(stubs, name) != prod:
+            err("龙裔龙皇 %s：生产 %r、替身 %r 要一致" % (name, prod, int_const(stubs, name)))
 
     if errors:
         for e in errors:

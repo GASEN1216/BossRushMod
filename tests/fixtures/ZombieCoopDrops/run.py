@@ -38,6 +38,7 @@ def main():
         generated += member(models, name) + '\n'
     generated += member(coop, 'internal sealed class CoopZombiePersonal') + '\n'
     generated += 'internal sealed partial class ZombieModeRuntimeModule {\n'
+    generated += next(line for line in drops.splitlines() if 'private int zombieModeProtectedDropCount;' in line) + '\n'
     for signature in ('internal void TrySpawnZombieModeEnemyDrop(',
                       'private float GetZombieModeEnemyDropChance(',
                       'private void RegisterZombieModeDropCandidate('):

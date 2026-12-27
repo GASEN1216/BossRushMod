@@ -35,10 +35,14 @@ const ui = useUiText()
 
 type Shot = { src: string; alt: string; caption: string; w: number; h: number }
 
-/** 哪些图可以点开。选择器写在一处，enhance 与点击判定共用。 */
+/**
+ * 哪些图可以点开。选择器写在一处，enhance 与点击判定共用。
+ * 图注里名字前面那枚小图标不算：它在链接里，点了该去那一页。
+ */
 const SELECTOR =
-  '.mw-parser-output .brs-gallery img, .mw-parser-output .brs-figure img, ' +
-  '.mw-parser-output .brs-icon img, .infobox .section.images img'
+  ['.brs-gallery', '.brs-figure', '.brs-icon']
+    .map((box) => `.mw-parser-output ${box} img:not(.brs-eref__icon)`)
+    .join(', ') + ', .infobox .section.images img'
 
 const shots = ref<Shot[]>([])
 const index = ref(0)

@@ -33,6 +33,7 @@ namespace BossRush
             int boltCount = DragonKingConfig.PrismaticBoltCount;
             float angleStep = 360f / boltCount;
             float scale = DragonKingConfig.PrismaticBoltScale;
+            if (BossRushCoop.IsHost) CoopShowBolts(bossCharacter, playerCharacter, IsFactionTargetMode(), bossPos);
 
             // 生成弹幕 - 使用Unity预制体
             // 预分配List容量
@@ -180,7 +181,8 @@ namespace BossRush
                 // 添加火元素伤害，让原版受伤系统显示伤害数字
                 dmgInfo.AddElementFactor(ElementTypes.fire, 1f);
                 StormSurgeMapBuff.ApplySkill(target.Team, ref dmgInfo);
-                target.Health.Hurt(dmgInfo);
+                // 联机：队友的代理要走受击体才转得到他本人；岚潮倍率上一行已乘，受击体前缀对队友不会再乘
+                CoopCombat.HurtPlayer(target, dmgInfo);
 
                 // 检测目标是否被这次伤害杀死
                 if (target.Health.IsDead)
@@ -284,6 +286,7 @@ namespace BossRush
 
             float currentAngle = 0f;
             float startTime = Time.time;
+            if (BossRushCoop.IsHost) CoopShowSpiral(bossCharacter, playerCharacter, IsFactionTargetMode(), lockedPosition);
 
             while (Time.time - startTime < duration && bossCharacter != null)
             {
@@ -511,6 +514,7 @@ namespace BossRush
 
                 Vector3 newPos = Vector3.Lerp(startDashPos, finalTargetPos, easedT);
                 bossCharacter.transform.position = newPos;
+                MuteContact();
 
                 // 生成残影特效
                 if (Time.time - lastTrailTime >= trailInterval)
@@ -522,7 +526,7 @@ namespace BossRush
                 // 检测碰撞
                 if (CheckDashCollision())
                 {
-                    ApplyDamageToPlayer(DragonKingConfig.DashDamage);
+                    ApplyDamageToPlayer(HeavyFor(DragonKingConfig.DashDamage));
                     hitPlayer = true;
                     ModBehaviour.DevLog("[DragonKing] 第一段冲刺命中玩家！");
                 }
@@ -601,6 +605,7 @@ namespace BossRush
                         // 使用原版SetForceMoveVelocity进行冲刺
                         float speedMultiplier = 1f - (secondDashElapsed / secondDashDuration) * 0.5f; // 速度从 1.0 衰减到 0.5
                         bossCharacter.SetForceMoveVelocity(dashSpeed * speedMultiplier * secondDashDir);
+                        MuteContact();
 
                         // 生成残影特效
                         if (Time.time - lastTrailTime >= trailInterval)
@@ -612,7 +617,7 @@ namespace BossRush
                         // 检测碰撞
                         if (CheckDashCollision())
                         {
-                            ApplyDamageToPlayer(DragonKingConfig.DashDamage);
+                            ApplyDamageToPlayer(HeavyFor(DragonKingConfig.DashDamage));
                             ModBehaviour.DevLog("[DragonKing] 第二段冲刺命中玩家！");
                             break;
                         }
@@ -632,6 +637,9 @@ namespace BossRush
                     ModBehaviour.DevLog("[DragonKing] 第二段冲刺距离太近，跳过");
                 }
             }
+
+            // ========== 第三段冲刺：半血后只对玩家 ==========
+            yield return StartCoroutine(ExecuteThirdDash());
 
             // ========== 冲刺结束 ==========
 
@@ -697,6 +705,7 @@ namespace BossRush
             if (effect != null)
             {
                 TrackActiveEffect(effect);
+                if (BossRushCoop.IsHost) CoopShowLava(bossCharacter, position, effect.transform.rotation);
 
                 // 添加岩浆伤害区域组件
                 var lavaZone = effect.GetComponent<DragonKingLavaZone>();
@@ -860,6 +869,7 @@ namespace BossRush
             {
                 TrackActiveEffect(warningCircle);
             }
+            if (BossRushCoop.IsHost) CoopShowSunWarning(bossCharacter, targetPos, chargeTime);
 
             // 播放太阳舞警告音效
             ModBehaviour.Instance?.PlaySoundEffect(DragonKingConfig.Sound_SunWarning);
@@ -907,6 +917,7 @@ namespace BossRush
 
                 // 给所有 Edge 子对象配置伤害触发器
                 SetupSunBeamDamageTriggers(beamGroup);
+                if (BossRushCoop.IsHost) CoopShowSunBeam(bossCharacter, beamPos);
             }
 
             // 启动旋转弹幕发射协程

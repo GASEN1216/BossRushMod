@@ -194,12 +194,12 @@ def ink_frame_coverage():
             corner = 1 - min(1.0, max(0.0, (max(min(x, size - 1 - x), min(y, size - 1 - y)) - 6) / 22.0))
             width *= 1 + 0.9 * corner
             t = (d - center) / width
+            if t * t > 7 or d > border - 2:
+                continue
             a = math.exp(-t * t)
             gap = _ink_fbm(along * 0.11, edge * 7.9 + d * 0.35, INK_SEED + 8, 2)
             a *= 0.18 + 0.82 * _ink_smooth((gap - 0.28) / 0.18)
             a *= 0.72 + 0.28 * _ink_fbm(along * 0.6, d * 1.9, INK_SEED + 9, 1)
-            if d > border - 2:
-                a = 0.0
             alpha[y][x] = min(1.0, max(0.0, a * 1.15))
     edges = (lambda a, d: alpha[d][a], lambda a, d: alpha[size - 1 - d][a],
              lambda a, d: alpha[a][d], lambda a, d: alpha[a][size - 1 - d])
@@ -215,14 +215,17 @@ INK_FORMULA_TOKENS = (
     "uint h = (uint)(x * 374761393 + y * 668265263 + seed * 1442695041);",
     "h = (h ^ (h >> 13)) * 1274126177u;",
     "x *= 2.03f;",
-    "float center = 10f + 2.4f * (Fbm(along * 0.03f, edge * 5.1f + 11f, Seed + 6, 2) - 0.5f);",
-    "float width = 1.3f + 1.7f * Fbm(along * 0.05f, edge * 3.3f, Seed + 7, 2);",
+    "centers[edge * size + i] = 10f + 2.4f * (Fbm(i * 0.03f, edge * 5.1f + 11f, Seed + 6, 2) - 0.5f);",
+    "widths[edge * size + i] = 1.3f + 1.7f * Fbm(i * 0.05f, edge * 3.3f, Seed + 7, 2);",
     "float corner = 1f - Mathf.Clamp01((Mathf.Max(cornerX, cornerY) - 6f) / 22f);",
     "width *= 1f + 0.9f * corner;",
     "float gap = Fbm(along * 0.11f, edge * 7.9f + d * 0.35f, Seed + 8, 2);",
     "alpha *= 0.18f + 0.82f * Smooth01((gap - 0.28f) / 0.18f);",
     "alpha *= 0.72f + 0.28f * Fbm(along * 0.6f, d * 1.9f, Seed + 9, 1);",
-    "if (d > border - 2) alpha = 0f;",
+    "int index = edge * size + (int)along;",
+    "float center = centers[index];",
+    "float width = widths[index];",
+    "if (t * t > 7f || d > border - 2)",
     "pixels[y * size + x] = ToPixel(1f, Mathf.Clamp01(alpha * 1.15f));",
     "const int border = 40;",
 )
@@ -593,6 +596,8 @@ def main():
              "Color TextPrimary = new Color(0.945f, 0.915f, 0.840f, 1f)"),      # 纸上写了浅字
         (HUDCOLORS, "Color TextPrimary = new Color(0.945f, 0.915f, 0.840f, 1f)",
                     "Color TextPrimary = new Color(0.185f, 0.120f, 0.085f, 1f)"),   # 战斗画面上写了墨字
+        (INK, "int index = edge * size + (int)along;", "int index = (int)along;"),
+        (INK, "t * t > 7f || d > border - 2", "t * t > 0.1f || d > border - 2"),
         (INK, "alpha *= 0.18f + 0.82f * Smooth01((gap - 0.28f) / 0.18f);",
               "alpha *= 0.05f + 0.95f * Smooth01((gap - 0.28f) / 0.18f);"),     # 飞白断口改了，移植对不上
         (UI, "stroke.sprite = BossRushInkTheme.TryApplyFrame(stroke, radius, part) ? stroke.sprite : ",

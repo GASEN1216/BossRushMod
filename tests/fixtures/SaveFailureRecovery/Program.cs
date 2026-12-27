@@ -10,6 +10,130 @@ class Program
     const string BetKey = "BossRush_ModeHCashBet_v1";
     const string ItemKey = "Item/MainCharacterItemData";
     static int checks;
+    sealed class Progress : IBossRushSaveBatchSource
+    {
+        public readonly BossRushSaveCoordinatorEngine Engine;
+        public readonly BossRushSlotJsonStore<string> Store;
+        public int Confirmed;
+        public bool HasSnapshotObligation { get; set; }
+        public string LogPrefix { get { return "progress"; } }
+        public bool HasPendingWrite { get { return Store.HasPendingWrite; } }
+        public bool IsStoreFaulted { get { return Store.IsStoreFaulted; } }
+        public string LastError { get { return Store.LastError; } }
+        public Progress(string key)
+        {
+            Engine = new BossRushSaveCoordinatorEngine(this, true);
+            Store = new BossRushSlotJsonStore<string>(new BossRushSlotJsonStoreSpec<string>
+            {
+                StorageKey = key, SchemaVersion = 1, LogPrefix = key, DisplayName = key,
+                Encode = v => v, Decode = v => v, ReadSchemaVersion = v => 1, CreateDefault = () => "",
+                NotifySlotChanged = Engine.NotifySlotChanged, AfterPendingWriteFlushed = Engine.NotifyPendingWriteFlushed
+            });
+            Store.EnsureSubscribed();
+        }
+        public bool CollectSnapshot(out string error)
+        {
+            error = null;
+            if (HasSnapshotObligation) SavesSystem.Save("reward", "delivered");
+            return true;
+        }
+        public bool FlushPending() { return Store.FlushPending(); }
+        public void OnPhysicalSaveSucceeded() { Confirmed++; HasSnapshotObligation = false; }
+    }
+
+    static void ReturnToBase()
+    {
+        Reset();
+        LevelManager.Instance.IsBaseLevel = false;
+        var book = new Progress("book");
+        var quest = new Progress("quest");
+        var tier = new Progress("tier");
+        Check(book.Store.Store("kill") && quest.Store.Store("accepted") && tier.Store.Store("cleared"),
+            "three systems have independent raid progress");
+        SavesSystem.Collect();
+        for (int i = 0; i < 2000; i++) { book.Engine.Tick(); quest.Engine.Tick(); tier.Engine.Tick(); }
+        Check(SavesSystem.Attempts == 0 && tier.Engine.HasDeferredFlush, "no raid disk writes or lost retries");
+        LevelManager.Instance.IsBaseLevel = true;
+        SavesSystem.FailAt = 1;
+        book.Engine.Tick(); quest.Engine.Tick();
+        Check(book.Confirmed == 0 && quest.Confirmed == 0 && quest.Engine.HasDeferredFlush,
+            "failed whole-file write cannot acknowledge another system");
+        SavesSystem.FailAt = 0;
+        UnityEngine.Time.frameCount++;
+        book.Engine.Tick();
+        UnityEngine.Time.frameCount++;
+        quest.Engine.Tick(); tier.Engine.Tick();
+        Check(SavesSystem.Writes == 1 && (string)SavesSystem.Disk["book"] == "kill"
+            && (string)SavesSystem.Disk["quest"] == "accepted" && (string)SavesSystem.Disk["tier"] == "cleared"
+            && book.Confirmed == 1 && quest.Confirmed == 1 && tier.Confirmed == 1,
+            "one successful save persists all previously collected keys on return");
+
+        book.Store.Store("next"); quest.Store.Store("updated"); tier.Store.Store("earned");
+        SavesSystem.Collect();
+        book.Engine.Tick();
+        quest.Store.Store("newer");
+        tier.HasSnapshotObligation = true;
+        UnityEngine.Time.frameCount++;
+        quest.Engine.Tick();
+        Check((string)SavesSystem.Disk["quest"] == "newer", "changes after shared save require a new write");
+        UnityEngine.Time.frameCount++;
+        tier.Engine.Tick();
+        Check((string)SavesSystem.Disk["reward"] == "delivered" && !tier.HasSnapshotObligation,
+            "old progress acknowledgement cannot consume an outstanding reward");
+        book.Store.Store("previous slot"); SavesSystem.Collect(); SavesSystem.ChangeSlot(2);
+        UnityEngine.Time.frameCount++;
+        book.Engine.Tick();
+        Check(!book.Engine.HasDeferredFlush && !SavesSystem.Disk.ContainsKey("book"), "slot change drops old confirmations");
+        book.Store.ResetAll(); quest.Store.ResetAll(); tier.Store.ResetAll();
+    }
+    static void EvacuationSave()
+    {
+        Reset();
+        LevelManager.Instance.IsBaseLevel = false;
+        var journal = new Progress("journal");
+        var reward = new Progress("badge");
+        var late = new Progress("late");
+        journal.Store.Store("seen");
+        reward.Store.Store("earned");
+        reward.HasSnapshotObligation = true;
+        SavesSystem.Collect();
+        var boundary = BossRushSaveCoordinatorEngine.BeforeSave();
+        SavesSystem.SaveFile(true);
+        late.Store.Store("after evacuation");
+        SavesSystem.Collect();
+        BossRushSaveCoordinatorEngine.AfterSave(boundary, true);
+        LevelManager.Instance.IsBaseLevel = true;
+        journal.Engine.Tick();
+        Check(SavesSystem.Writes == 1 && journal.Confirmed == 1 && (string)SavesSystem.Disk["journal"] == "seen",
+            "official evacuation save already covered ordinary progress");
+        UnityEngine.Time.frameCount++;
+        late.Engine.Tick();
+        Check(SavesSystem.Writes == 2 && (string)SavesSystem.Disk["late"] == "after evacuation",
+            "official save cannot acknowledge progress collected after it began");
+        UnityEngine.Time.frameCount++;
+        reward.Engine.Tick();
+        Check(SavesSystem.Writes == 3 && (string)SavesSystem.Disk["reward"] == "delivered",
+            "official save cannot replace an uncollected inventory snapshot");
+        journal.Store.Store("retry");
+        SavesSystem.Collect();
+        BossRushSaveCoordinatorEngine.AfterSave(BossRushSaveCoordinatorEngine.BeforeSave(), false);
+        UnityEngine.Time.frameCount++;
+        journal.Engine.Tick();
+        Check(SavesSystem.Writes == 4 && (string)SavesSystem.Disk["journal"] == "retry",
+            "skipped native save must not suppress retry");
+        journal.Store.Store("same slot");
+        SavesSystem.Collect();
+        boundary = BossRushSaveCoordinatorEngine.BeforeSave();
+        SavesSystem.CurrentSlot = 2;
+        BossRushSaveCoordinatorEngine.AfterSave(boundary, true);
+        SavesSystem.CurrentSlot = 1;
+        UnityEngine.Time.frameCount++;
+        journal.Engine.Tick();
+        Check(SavesSystem.Writes == 5 && (string)SavesSystem.Disk["journal"] == "same slot",
+            "slot mismatch during native save is not an acknowledgement");
+        journal.Store.ResetAll(); reward.Store.ResetAll(); late.Store.ResetAll();
+    }
+
     static void InterruptedSlotNotification()
     {
         foreach (bool flush in new[] { true, false })
@@ -135,6 +259,24 @@ class Program
         ItemUtilities.ThrowBefore = ItemUtilities.ThrowAfter = false; ItemUtilities.FailAfter = -1;
         BossRushSaveFileThrottle.ResetStaticCaches();
         var loaded = ModeHCashBetService.Current;
+    }
+
+    static void DailyCollectOnly()
+    {
+        Reset();
+        DailyReportPersistence.EnsureSubscribed();
+        LevelManager.Instance.IsBaseLevel = false;
+        var report = DailyReportCodec.CreateDefault();
+        report.DayIndex = 8;
+        Check(DailyReportPersistence.Store(report), "daily progress accepted");
+        SavesSystem.Collect();
+        Check(SavesSystem.Cache.ContainsKey(DailyReportTuning.StorageKey) && SavesSystem.Writes == 0,
+            "collect-only save stages the current report without writing it");
+        LevelManager.Instance.IsBaseLevel = true;
+        DailyReportSaveCoordinator.Tick();
+        Check(SavesSystem.Writes == 1
+            && DailyReportCodec.Decode((string)SavesSystem.Disk[DailyReportTuning.StorageKey]).DayIndex == 8,
+            "return retries an officially collected report even without a prior flush request");
     }
 
     static void DailyRollover()
@@ -572,6 +714,266 @@ class Program
             "legacy ledger defaults the new optional fields");
     }
 
+    static ModeHSeasonDto ChipSeasonDto(string runId, params int[] finishedMatches)
+    {
+        var season = new ModeHSeasonDto { runState = new ModeHRunStateDto { runId = runId },
+            matchReports = new List<ModeHMatchReportDto>() };
+        foreach (int match in finishedMatches)
+            season.matchReports.Add(new ModeHMatchReportDto { matchIndex = match, winner = (int)ModeHMatchOutcome.PlayerVictory });
+        return season;
+    }
+
+    static void ChipSeason()
+    {
+        // 2026-12-25 局内筹码：押注输赢只动筹码（真账本、真 Commit）；打完六场才换钱，只换超过开局数的部分，封顶，每季一次
+        Reset(); string reason; long payout, cashed;
+        long start = ModeHConfig.SeasonStartingChips, cap = ModeHConfig.SeasonCashOutCap, wallet = EconomyManager.Money;
+        long stake = ModeHCashBetService.MaximumChipStake(start, 5, 500);
+        Check(!ModeHCashBetService.TryReserveChips("season", 1, 5, stake + 1, out reason, ModeHCashBetService.BetSideBlue, 500)
+            && reason == "cash_bet_limit_changed" && ModeHCashBetService.Current.status == ModeHCashBetService.StatusNone,
+            "chip stake above the match limit is refused");
+        Check(ModeHCashBetService.TryReserveChips("season", 1, 5, stake, out reason, ModeHCashBetService.BetSideBlue, 500)
+            && EconomyManager.Money == wallet && EconomyManager.PayCalls == 0 && EconomyManager.AddCalls == 0
+            && ModeHCashBetService.ChipsFor("season") == start - stake && ModeHCashBetService.Current.fee == 0,
+            "chip stake moves chips and never touches the wallet");
+        Tick(); Check(SavedBet().GetInt("kind", -1) == ModeHCashBetService.KindChips
+            && SavedBet().GetString("chips", "") == (start - stake).ToString(), "chip stake is flushed to the ledger");
+        ModeHCashBetService.ResetStaticCaches();
+        Check(ModeHCashBetService.ReservedFor("season", 1) != null && ModeHCashBetService.ChipsFor("season") == start - stake
+            && ModeHCashBetService.ReservedFor("season", 1).betSide == ModeHCashBetService.BetSideBlue,
+            "chip stake survives the journal round trip");
+        Check(ModeHCashBetService.TrySettle("season", 1, true, 0L, 0L, string.Empty, out payout)
+            && payout == ModeHCashBetService.ComputePayout(stake, 5, 500) && EconomyManager.Money == wallet
+            && ModeHCashBetService.ChipsFor("season") == start - stake + payout && ModeHCashBetService.Current.runNet == 0,
+            "chip win pays chips only");
+        long held = ModeHCashBetService.ChipsFor("season");
+        Check(held > start && ModeHCashBetService.SeasonCashOutAmount(held) == held - start, "fixture season is ahead after one win");
+
+        // 没打完：对账、放弃、换档都不换钱
+        var runtime = new ModeHRuntimeModule(42); runtime.Configure(ChipSeasonDto("season", 1));
+        runtime.Reconcile(); runtime.LevelReady = true; runtime.OnReady();
+        Check(EconomyManager.Money == wallet && !ModeHCashBetService.TryGetSeasonCashOut("season", out cashed),
+            "an unfinished season never cashes out chips");
+        Check(runtime.ResolveBeforeAbandon() && EconomyManager.Money == wallet, "abandoning with chips in hand pays nothing");
+
+        // 挂着的一笔这一季不打了：筹码退回筹码，不退成钱
+        Check(ModeHCashBetService.TryReserveChips("season", 2, 5, 1000, out reason, ModeHCashBetService.BetSideRed, 900)
+            && ModeHCashBetService.ChipsFor("season") == held - 1000, "second chip stake reserved");
+        ModeHProfilePersistence.Saved = null;
+        var stranger = new ModeHRuntimeModule(42); stranger.Configure(null); stranger.LevelReady = true; stranger.OnReady();
+        Check(ModeHCashBetService.Current.status == ModeHCashBetService.StatusRefunded && EconomyManager.Money == wallet
+            && ModeHCashBetService.ChipsFor("season") == held, "an undecided chip bet of a dropped season returns chips, not money");
+
+        // 第六场有战报：结清之后换钱，一次
+        Check(ModeHCashBetService.TryReserveChips("season", ModeHConfig.SeasonMatchCount, 5, 1000, out reason, ModeHCashBetService.BetSideRed, 900),
+            "final match chip stake reserved");
+        var finished = ChipSeasonDto("season", 1, ModeHConfig.SeasonMatchCount);
+        runtime = new ModeHRuntimeModule(42); runtime.Configure(finished);
+        EconomyManager.Instance = null; runtime.Reconcile();
+        Check(ModeHCashBetService.Current.status == ModeHCashBetService.StatusReserved && EconomyManager.Money == wallet,
+            "menu restore waits for the real wallet before settling or cashing out chips");
+        EconomyManager.Instance = new EconomyManager(); EconomyManager.Reject = true; ModBehaviour.LastMessage = null;
+        runtime.Reconcile();
+        long final = ModeHCashBetService.ChipsFor("season");
+        long expected = ModeHCashBetService.SeasonCashOutAmount(final);
+        Check(ModeHCashBetService.Current.status == ModeHCashBetService.StatusSettled && final > held && expected > 0 && expected < cap
+            && EconomyManager.Money == wallet && !ModeHCashBetService.TryGetSeasonCashOut("season", out cashed)
+            && ModBehaviour.LastMessage == null,
+            "a rejected deposit leaves the season uncashed so it can be retried");
+        EconomyManager.Reject = false; runtime.Reconcile();
+        Check(EconomyManager.Money == wallet + expected && ModeHCashBetService.TryGetSeasonCashOut("season", out cashed) && cashed == expected
+            && ModBehaviour.LastMessage != null && ModBehaviour.LastMessage.Contains(ModeHRuntimeModule.FormatMoney(expected)),
+            "a finished season cashes out the chips above the starting stack");
+        Tick(); Check(DiskMoney() == wallet + expected, "cash-out money and ledger are flushed together");
+        ModBehaviour.LastMessage = null; runtime.Reconcile(); runtime.OnReady(); ReloadCashJournal(); Tick();
+        var again = new ModeHRuntimeModule(42); again.Configure(null); ModeHProfilePersistence.Saved = finished;
+        again.LevelReady = true; again.OnReady();
+        Check(EconomyManager.Money == wallet + expected && ModBehaviour.LastMessage == null
+            && ModeHCashBetService.TryGetSeasonCashOut("season", out cashed) && cashed == expected,
+            "chips are cashed out at most once across reconciles and restarts");
+        Check(ModeHCashBetService.TryReserveChips("next", 1, 5, 500, out reason, ModeHCashBetService.BetSideBlue, 900)
+            && ModeHCashBetService.ChipsFor("next") == start - 500 && !ModeHCashBetService.TryGetSeasonCashOut("next", out cashed),
+            "the next season starts from the starting stack");
+
+        // 封顶：一路押冷门全中，筹码远超上限，也只换到 cap
+        Reset(); wallet = EconomyManager.Money;
+        for (int match = 1; match <= ModeHConfig.SeasonMatchCount; match++)
+        {
+            long all = ModeHCashBetService.MaximumChipStake(ModeHCashBetService.ChipsFor("lucky"), 5, 80);
+            Check(ModeHCashBetService.TryReserveChips("lucky", match, 5, all, out reason, ModeHCashBetService.BetSideRed, 80)
+                && ModeHCashBetService.TrySettle("lucky", match, true, 0L, 0L, string.Empty, out payout),
+                "long-shot chip bet won, match " + match);
+        }
+        Check(ModeHCashBetService.ChipsFor("lucky") > start + cap * 5 && EconomyManager.Money == wallet,
+            "six long-shot wins pile up chips without paying any money yet");
+        runtime = new ModeHRuntimeModule(42); runtime.Configure(ChipSeasonDto("lucky", 1, 2, 3, 4, 5, ModeHConfig.SeasonMatchCount));
+        runtime.Reconcile(); runtime.Reconcile();
+        Check(EconomyManager.Money == wallet + cap && ModeHCashBetService.TryGetSeasonCashOut("lucky", out cashed) && cashed == cap,
+            "the luckiest season still pays no more than the cap");
+
+        // 账本属于别的赛季时不换
+        Reset(); wallet = EconomyManager.Money;
+        Check(ModeHCashBetService.TryReserveChips("old", 1, 5, 500, out reason, ModeHCashBetService.BetSideRed, 80)
+            && ModeHCashBetService.TrySettle("old", 1, true, 0L, 0L, string.Empty, out payout), "old season chip win");
+        runtime = new ModeHRuntimeModule(42); runtime.Configure(ChipSeasonDto("new", 1, 2, 3, 4, 5, ModeHConfig.SeasonMatchCount));
+        runtime.Reconcile();
+        Check(EconomyManager.Money == wallet && !ModeHCashBetService.TryGetSeasonCashOut("old", out cashed),
+            "another season's final report never cashes out these chips");
+    }
+
+    static ModeHRuntimeModule CompleteChipSeason(string runId)
+    {
+        string reason; long ignored;
+        Check(ModeHCashBetService.TryReserveChips(runId, 1, 5, 5434, out reason, ModeHCashBetService.BetSideBlue, 500)
+            && ModeHCashBetService.TrySettle(runId, 1, true, 0L, 0L, "", out ignored)
+            && ModeHCashBetService.ChipsFor(runId) == 14556, "first-match win, no bet in final match");
+        var runtime = new ModeHRuntimeModule(42);
+        runtime.Configure(ChipSeasonDto(runId, 1, 2, 3, 4, 5, 6));
+        return runtime;
+    }
+
+    static void ChipCashOutRecovery()
+    {
+        foreach (string fault in new[] { "write", "readback", "repeated", "wallet", "file" })
+        {
+            Reset(); LevelManager.Instance.IsBaseLevel = false;
+            SavesSystem.Save("EconomyData", (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData());
+            var runtime = CompleteChipSeason("final");
+            if (fault == "write") SavesSystem.FailWrite = BetKey;
+            if (fault == "readback") SavesSystem.FailReadback = BetKey;
+            if (fault == "repeated") SavesSystem.FailWritesUntilCleared = BetKey;
+            if (fault == "wallet") SavesSystem.FailWrite = "EconomyData";
+            if (fault == "file") SavesSystem.FailAt = SavesSystem.Attempts + 1;
+            runtime.Reconcile();
+            Check(EconomyManager.Money == 104556 && EconomyManager.AddCalls == 1, "accepted payout once " + fault);
+            SavesSystem.FailAt = 0;
+            // 中场存档可早于账本 Tick。这里刻意跳过宿主采集，直接把共享缓存写出。
+            UnityEngine.Time.frameCount++;
+            SavesSystem.SaveFile(false);
+            string id = SavedBet().GetString("cashedRunId", "");
+            Check((id == "final" && DiskMoney() == 104556) || (id == "" && DiskMoney() == 100000),
+                "independent intermission save sees both or neither " + fault);
+            SavesSystem.FailWritesUntilCleared = null;
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                ReloadCashJournal(); runtime.Reconcile(); Tick();
+                Check(EconomyManager.Money == 104556 && DiskMoney() == 104556 && SavedBet().GetString("cashedRunId", "") == "final",
+                    "reload preserves a single payout " + fault + " " + cycle);
+            }
+        }
+
+        Reset(); LevelManager.Instance.IsBaseLevel = false;
+        var delayed = CompleteChipSeason("delayed");
+        SavesSystem.FailWritesUntilCleared = BetKey;
+        delayed.Reconcile();
+        Check(!delayed.CanReplace(), "failed cache repair prevents replacement of the only final report");
+        SavesSystem.FailWritesUntilCleared = null;
+        Tick();
+        Check(delayed.CanReplace() && DiskMoney() == 104556 && EconomyManager.AddCalls == 1,
+            "recovery outside base retries only the paired snapshot");
+
+        Reset(); EconomyManager.Money = long.MaxValue;
+        SavesSystem.Save("EconomyData", (EconomyManager.SaveData)EconomyManager.Instance.GenerateSaveData());
+        for (int i = 1; i <= 2; i++)
+        {
+            var full = CompleteChipSeason("full" + i);
+            full.Reconcile(); full.Reconcile();
+            Check(full.CanReplace() && EconomyManager.Money == long.MaxValue, "full wallet can start another season");
+            ReloadCashJournal(); full.Reconcile();
+            Check(ModeHCashBetService.Current.pendingChipTotal == i * 4556L
+                && ModeHCashBetService.Current.pendingChipRunId == "full" + i, "unpaid seasons add once across reloads " + i);
+        }
+        string failure;
+        Check(ModeHCashBetService.TryReserveChips("next", 1, 5, 500, out failure, ModeHCashBetService.BetSideBlue, 500),
+            "new bet accepted while old seasons await payment");
+        ReloadCashJournal();
+        var next = new ModeHRuntimeModule(42); next.Configure(ChipSeasonDto("next"));
+        EconomyManager.Money = 100000;
+        SavesSystem.FailWrite = BetKey;
+        next.Reconcile(); SavesSystem.SaveFile(false); ReloadCashJournal(); next.Reconcile();
+        var ledger = ModeHCashBetService.Current;
+        Check(EconomyManager.Money == 109112 && ledger.pendingChipTotal == 0 && ledger.cashedRunId == "full2"
+            && ledger.cashedAmount == 4556 && ledger.chipRunId == "next" && ledger.chips == 9500
+            && ledger.status == ModeHCashBetService.StatusReserved, "pay both old seasons once without consuming new bet");
+    }
+
+    static void AbandonPreviews()
+    {
+        foreach (bool items in new[] { false, true })
+        foreach (int state in new[] { 0, 1, 2 })
+        {
+            Reset();
+            string reason;
+            if (items) Reserve(Add());
+            else Check(ModeHCashBetService.TryReserve("run", 1, 5, 1000, out reason), "legacy cash bet");
+            if (state != 0) Check(ModeHCashBetService.TryMarkCombatStarted("run", 1), "legacy fight started");
+            var runtime = new ModeHRuntimeModule(42);
+            runtime.Configure(state == 2 ? ChipSeasonDto("run", 1) : ChipSeasonDto("run"));
+            long wallet = EconomyManager.Money; int count = Bag.Count; int writes = SavesSystem.Writes;
+            L10n.Chinese = true; string chinese = runtime.AbandonPreview();
+            L10n.Chinese = false; string english = runtime.AbandonPreview();
+            Check(chinese.Contains(state == 0 ? "原样退回" : state == 2 ? "已记录的胜负" : items ? "物品会被收走" : "押金不退")
+                && english.Contains(state == 0 ? "will be returned" : state == 2 ? "recorded result" : items ? "items will be taken" : "not be refunded")
+                && !chinese.Contains("托管") && !english.Contains("escrow") && chinese.Contains("未完赛的筹码作废"),
+                "bilingual abandon preview matches bet and result " + items + "/" + state);
+            runtime.HasEscrow = true;
+            Check(runtime.AbandonPreview().Contains("separate escrow"), "warehouse escrow only appears when present");
+            runtime.HasEscrow = false;
+            Check(EconomyManager.Money == wallet && Bag.Count == count && SavesSystem.Writes == writes
+                && ModeHCashBetService.Current.status == ModeHCashBetService.StatusReserved, "preview and cancel do not settle");
+            Check(runtime.ResolveBeforeAbandon() && (state == 0
+                ? EconomyManager.Money == 100000 && Bag.Count == count
+                : state == 1 ? EconomyManager.Money == wallet && Bag.Count == (items ? 0 : count)
+                : ModeHCashBetService.IsWinningRecord(ModeHCashBetService.Current)), "confirmed abandonment follows preview");
+        }
+    }
+
+    static void HallOfFameScore()
+    {
+        // 2026-12-25 owner「只改名人堂」：筹码赛季入堂记这一季最后的筹码，不封顶；旧档里押过真钱的那一季仍记净赚、不带筹码记号
+        Reset(); string reason, tag; long payout, cashed;
+        var runtime = new ModeHRuntimeModule(42); runtime.Configure(ChipSeasonDto("quiet"));
+        Check(runtime.SeasonScore(out tag) == ModeHConfig.SeasonStartingChips && tag == ModeHGroupHallOfFame.ChipTag,
+            "a season without a single bet enters the hall with the starting chips");
+        for (int match = 1; match <= ModeHConfig.SeasonMatchCount; match++)
+        {
+            long all = ModeHCashBetService.MaximumChipStake(ModeHCashBetService.ChipsFor("lucky"), 5, 80);
+            Check(ModeHCashBetService.TryReserveChips("lucky", match, 5, all, out reason, ModeHCashBetService.BetSideRed, 80)
+                && ModeHCashBetService.TrySettle("lucky", match, true, 0L, 0L, string.Empty, out payout), "hall score: long-shot chip win " + match);
+        }
+        long chips = ModeHCashBetService.ChipsFor("lucky");
+        runtime = new ModeHRuntimeModule(42); runtime.Configure(ChipSeasonDto("lucky", 1, 2, 3, 4, 5, ModeHConfig.SeasonMatchCount));
+        Check(chips > ModeHConfig.SeasonStartingChips + ModeHConfig.SeasonCashOutCap
+            && runtime.SeasonScore(out tag) == chips && tag == ModeHGroupHallOfFame.ChipTag,
+            "a chip season enters the hall with its final chips, past the cash-out cap");
+        runtime.Reconcile(); // 换钱
+        Check(ModeHCashBetService.TryGetSeasonCashOut("lucky", out cashed) && cashed == ModeHConfig.SeasonCashOutCap
+            && runtime.SeasonScore(out tag) == chips && tag == ModeHGroupHallOfFame.ChipTag, "cashing out does not change the hall score");
+
+        // 输掉大半：净赚 0、能换的钱也是 0，仍是筹码赛季
+        Reset();
+        long stake = ModeHCashBetService.MaximumChipStake(ModeHCashBetService.ChipsFor("broke"), 1, 900);
+        Check(stake > 0 && ModeHCashBetService.TryReserveChips("broke", 1, 1, stake, out reason, ModeHCashBetService.BetSideRed, 900)
+            && ModeHCashBetService.TrySettle("broke", 1, false, 0L, 0L, string.Empty, out payout), "favourite chip bet lost");
+        runtime = new ModeHRuntimeModule(42); runtime.Configure(ChipSeasonDto("broke", 1));
+        Check(runtime.SeasonScore(out tag) == ModeHConfig.SeasonStartingChips - stake && tag == ModeHGroupHallOfFame.ChipTag,
+            "a losing chip season still enters the hall as chips");
+
+        // 旧档这一季押过真钱：仍按钱记，筹码换的钱加在净赚里
+        Reset();
+        Check(ModeHCashBetService.TryReserve("mixed", 1, 5, 1000, out reason, ModeHCashBetService.BetSideRed)
+            && ModeHCashBetService.TrySettle("mixed", 1, true, 0L, 0L, string.Empty, out payout), "legacy real-money win");
+        long moneyNet = ModeHCashBetService.Current.runNet;
+        runtime = new ModeHRuntimeModule(42); runtime.Configure(ChipSeasonDto("mixed", 1));
+        Check(moneyNet > 0 && runtime.SeasonScore(out tag) == moneyNet && tag == string.Empty,
+            "a season with real-money bets keeps its money net and carries no chip tag");
+        Check(ModeHCashBetService.TryReserveChips("mixed", 2, 5, 500, out reason, ModeHCashBetService.BetSideRed, 80)
+            && ModeHCashBetService.TrySettle("mixed", 2, true, 0L, 0L, string.Empty, out payout), "chip win in the same legacy season");
+        long worth = ModeHCashBetService.SeasonCashOutAmount(ModeHCashBetService.ChipsFor("mixed"));
+        Check(worth > 0 && runtime.SeasonScore(out tag) == moneyNet + worth && tag == string.Empty,
+            "the mixed season counts money: its money net plus what the chips cash out for");
+    }
+
     static void CustomCashAmount()
     {
         Reset();
@@ -949,7 +1351,12 @@ class Program
             OfficialEconomyContract.Verify(args[0]);
             InterruptedSlotNotification();
             FirstStoreBindsSlot();
-            DailyRollover(); WinAndRetries(); CrashBoundaries(); LossAndIdentity(); NestedStakeOwnership(); WarehouseNotifications(); CashRestoreReadiness(); CashBetSurvivesSpectatorExit(); StartedBetForfeit(); AbandonBetResolution(); BetSideAndSeasonNet(); CustomCashAmount(); LargeCashBets(); SmallBetsAndFrozenRecovery(); OfficialCashPrecheckOverflow(); Schema(); CashJournalFaultRecovery(); OfficialPayOverflowRecovery();
+            ChipCashOutRecovery();
+            AbandonPreviews();
+            ReturnToBase();
+            EvacuationSave();
+            DailyCollectOnly();
+            DailyRollover(); WinAndRetries(); CrashBoundaries(); LossAndIdentity(); NestedStakeOwnership(); WarehouseNotifications(); CashRestoreReadiness(); CashBetSurvivesSpectatorExit(); StartedBetForfeit(); AbandonBetResolution(); BetSideAndSeasonNet(); ChipSeason(); HallOfFameScore(); CustomCashAmount(); LargeCashBets(); SmallBetsAndFrozenRecovery(); OfficialCashPrecheckOverflow(); Schema(); CashJournalFaultRecovery(); OfficialPayOverflowRecovery();
             Console.WriteLine("SaveFailureRecovery: PASS " + checks + " assertions (real services, stores and coordinators; in-memory host)");
             return 0;
         }

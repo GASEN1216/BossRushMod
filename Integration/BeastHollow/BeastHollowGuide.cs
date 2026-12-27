@@ -18,7 +18,11 @@ namespace BossRush
         private readonly CharacterMainControl guide, player;
         private readonly BeastHollowScenery scenery;
         private readonly BeastHollowExhibits exhibits;
+        private readonly BeastHollowStorm storm;
         private readonly DuckNpcMovement movement;
+        private readonly HollowVoice voice;
+        /// <summary>地名正挂着、或者马上要挂，他先不开口。</summary>
+        private readonly Func<Vector3, bool> hush;
         private readonly int wallMask;
         private readonly HashSet<string> told = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<Vector3> trail = new List<Vector3>();
@@ -26,8 +30,12 @@ namespace BossRush
         private bool walking, closed;
         private float nextRemark, nextLook, nextGoal;
 
-        internal BeastHollowGuide(CharacterMainControl guide, CharacterMainControl player, BeastHollowScenery scenery, BeastHollowExhibits exhibits)
+        internal BeastHollowGuide(CharacterMainControl guide, CharacterMainControl player, BeastHollowScenery scenery, BeastHollowExhibits exhibits, BeastHollowStorm storm,
+            HollowVoice voice, Func<Vector3, bool> hush)
         {
+            this.voice = voice;
+            this.hush = hush;
+            this.storm = storm;
             this.guide = guide;
             this.player = player;
             this.scenery = scenery;
@@ -87,7 +95,7 @@ namespace BossRush
             if (now >= nextLook && now >= nextRemark)
             {
                 nextLook = now + 0.4f;
-                Remark(now);
+                if (voice.Quiet(now) && !hush(here)) Remark(now);
             }
         }
 
@@ -116,6 +124,13 @@ namespace BossRush
 
         private void Remark(float now)
         {
+            int guest = storm.Beside(player.transform.position, RemarkWithin + 1f);
+            if (guest >= 0 && told.Add("storm" + guest))
+            {
+                nextRemark = now + RemarkGap;
+                Say(ArchaeologistText.StormRemark(guest, storm.Knows(guest)));
+                return;
+            }
             HollowSpot near = null;
             float best = RemarkWithin;
             foreach (HollowSpot spot in exhibits.Spots)
@@ -127,7 +142,17 @@ namespace BossRush
             if (near == null) return;
             told.Add(near.Family.Id);
             nextRemark = now + RemarkGap;
-            DialogueBubblesManager.Show(ArchaeologistText.Remark(near.Family, near.Known, L10n.IsChinese, told.Count), guide.transform, -1f, false, false, -1f, 4f).Forget();
+            Say(ArchaeologistText.Remark(near.Family, near.Known, L10n.IsChinese, told.Count));
+        }
+
+        private void Say(string line) { Say(voice, line, guide.transform, -1f, 4f).Forget(); }
+
+        /// <summary>他说一句，从开口到气泡收掉都占着声道。speed 是一秒几个字，-1 用官方的；hold 是蹦完停几秒。</summary>
+        internal static async UniTask Say(HollowVoice voice, string line, Transform who, float speed, float hold)
+        {
+            voice.Begin();
+            try { await DialogueBubblesManager.Show(line, who, -1f, false, false, speed, hold); }
+            finally { voice.End(Time.time); }
         }
 
         public void Dispose()

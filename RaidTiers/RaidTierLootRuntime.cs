@@ -115,6 +115,12 @@ namespace BossRush
             }
         }
 
+        /// <summary>客机先开的官方场景箱：客机自己不加奖，由房主核对过是哪只箱子后按房主的档位补这一次（每箱仍只一次）。</summary>
+        internal static void NotifyRemoteCrateOpened(InteractableLootbox box)
+        {
+            if (BossRushCoop.IsHost) OnOfficialCrateLootStart(box);
+        }
+
         internal static void NotifyModBoxFirstOpened(InteractableLootbox box, int qualityCap)
         {
             try

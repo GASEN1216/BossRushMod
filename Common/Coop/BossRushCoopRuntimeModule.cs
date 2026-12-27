@@ -17,6 +17,9 @@ namespace BossRush
         private readonly List<BossRushCoopPlayer> players = new List<BossRushCoopPlayer>();
         private readonly Dictionary<string, List<Action<BossRushCoopMessage>>> handlers = new Dictionary<string, List<Action<BossRushCoopMessage>>>(StringComparer.Ordinal);
         private readonly Dictionary<int, CharacterMainControl> aiCharacters = new Dictionary<int, CharacterMainControl>();
+        // 反向表：命中路径每次都要由角色查编号，不能逐个扫描登记表。与 aiCharacters 同增同清。
+        private readonly Dictionary<CharacterMainControl, int> aiIds = new Dictionary<CharacterMainControl, int>();
+        private readonly List<int> destroyedAiIds = new List<int>();
         private readonly BossRushCoopReplayWindow replay = new BossRushCoopReplayWindow();
         private readonly BossRushCoopSceneBarrier barrier = new BossRushCoopSceneBarrier();
         private readonly BossRushCoopAssetIdentity assetIdentities = new BossRushCoopAssetIdentity();
@@ -56,6 +59,7 @@ namespace BossRush
         private long appliedWelcomeSequence;
         private bool roomReady;
         private bool manifestFailed;
+        private float nextManifestRetry;
         private string lastError;
         private string lastCompatibilityStatus;
         private readonly Dictionary<object, float> peerFirstSeen = new Dictionary<object, float>();
@@ -175,10 +179,11 @@ namespace BossRush
                 SendRoster();
                 PublishCompatibilityStatus(now);
             }
-            if (!Host && now >= nextHello && manifest != null)
+            // 指纹还在算时也报到（带空指纹）：房主据此知道这位装了 Mod、正在校验，不会满 10 秒就通报「没装」。
+            if (!Host && now >= nextHello && (manifest != null || manifestTask != null))
             {
                 SendHello();
-                foreach (string key in localReadyKeys) SendReady(key);
+                if (manifest != null) foreach (string key in localReadyKeys) SendReady(key);
             }
             if (now >= nextRefresh)
             {
@@ -191,6 +196,7 @@ namespace BossRush
                 transport.RefreshCharacters(OnNativePlayerSpawned);
                 // 生成事件负责常态接线；周期扫描只遍历联机自己的已登记表，覆盖先于绑定出生的角色。
                 transport.RefreshAi(OnAiSpawned);
+                PruneDestroyedAi();
             }
             worldLoot.Tick();
             control.Tick();
@@ -198,7 +204,9 @@ namespace BossRush
 
         private void StartManifest()
         {
-            if (manifest != null || manifestTask != null || manifestFailed) return;
+            if (manifest != null || manifestTask != null) return;
+            // 读文件失败多半是一时被占用（工坊更新、杀毒扫描）：隔 10 秒再算一次，不用关房重开。提示按文本去重，不会刷屏。
+            if (manifestFailed) { if (Time.unscaledTime < nextManifestRetry) return; manifestFailed = false; }
             string assemblyPath = typeof(ModBehaviour).Assembly.Location;
             string root = ModBehaviour.GetModPath();
             manifestCancellation = new CancellationTokenSource();
@@ -215,6 +223,7 @@ namespace BossRush
             if (Directory.Exists(assets)) files.AddRange(Directory.GetFiles(assets, "*", SearchOption.AllDirectories));
             files.Sort(StringComparer.Ordinal);
             using (var total = SHA256.Create())
+            using (var fileHash = new BossRushCoopFileHash(Environment.OSVersion.Platform == PlatformID.Win32NT))
             {
                 byte[] buffer = new byte[65536];
                 foreach (string file in files)
@@ -224,17 +233,9 @@ namespace BossRush
                     string relative = file == assemblyPath ? "BossRush.dll" : file.Substring(assets.Length).Replace('\\', '/');
                     byte[] label = Encoding.UTF8.GetBytes(relative + "\n");
                     total.TransformBlock(label, 0, label.Length, label, 0);
-                    using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    using (var content = SHA256.Create())
+                    using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan))
                     {
-                        int read;
-                        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            content.TransformBlock(buffer, 0, read, buffer, 0);
-                        }
-                        content.TransformFinalBlock(new byte[0], 0, 0);
-                        byte[] digest = content.Hash;
+                        byte[] digest = fileHash.Compute(stream, buffer, token);
                         total.TransformBlock(digest, 0, digest.Length, digest, 0);
                     }
                 }
@@ -249,6 +250,7 @@ namespace BossRush
             else if (manifestTask.IsFaulted)
             {
                 manifestFailed = true;
+                nextManifestRetry = Time.unscaledTime + 10f;
                 string error = manifestTask.Exception.GetBaseException().Message;
                 ModBehaviour.CriticalLog("coop-content-manifest", "[BossRush Coop] Content fingerprint failed: " + error);
                 ShowError(L10n.T("联机内容校验失败，请检查 Mod 文件。", "Co-op content validation failed. Check the Mod files."));
@@ -284,16 +286,31 @@ namespace BossRush
             if (NetworkBlocked || !Connected || !Host || !ValidTopic(topic) || topic[0] == '$') return false;
             // 不在房主重放自身事件；生产状态已由房主提交，避免二次发奖/施法。
             bool sent = true;
+            byte[] encoded = null;
             foreach (var player in players)
-                if (player.IsConnected && !player.IsLocal) sent &= SendRaw(player.Peer, topic, json);
+                if (player.IsConnected && !player.IsLocal)
+                {
+                    if (encoded == null) encoded = EncodeShared(topic, json);
+                    sent &= SendRaw(player.Peer, topic, json, encoded);
+                }
             return sent;
         }
-        private bool SendRaw(object peer, string topic, string json)
+        private byte[] Encode(string topic, string json)
+        {
+            var envelope = new BossRushCoopEnvelope { session = SessionId, topic = topic, json = json, messageId = Guid.NewGuid().ToString("N") };
+            return Encoding.UTF8.GetBytes(BossRushCoopJson.ToJson(envelope));
+        }
+        /// <summary>群发只编码一次（防重放按「发送者＋消息号」在各端各自记账，共用消息号不会误拒）；失败回 null，由 SendRaw 自己重编并记日志。</summary>
+        private byte[] EncodeShared(string topic, string json)
+        {
+            try { return Encode(topic, json); }
+            catch (Exception) { return null; }
+        }
+        private bool SendRaw(object peer, string topic, string json, byte[] encoded = null)
         {
             try
             {
-                var envelope = new BossRushCoopEnvelope { session = SessionId, topic = topic, json = json, messageId = Guid.NewGuid().ToString("N") };
-                byte[] bytes = Encoding.UTF8.GetBytes(BossRushCoopJson.ToJson(envelope));
+                byte[] bytes = encoded ?? Encode(topic, json);
                 if (bytes.Length > MaxPacketBytes) return false;
                 return BossRushCoopPacketFrames.Send(bytes, frame => transport.Send(peer, frame));
             }
@@ -340,7 +357,10 @@ namespace BossRush
         }
         private void OnHello(object peer, BossRushCoopHello hello)
         {
-            if (peer == null || hello == null || manifest == null || hello.sequence <= 0) return;
+            if (peer == null || hello == null || hello.sequence <= 0) return;
+            // 空指纹表示对方装了 Mod、指纹还在算：只把「没握手」的 10 秒计时往后推，不建成员、不算不一致，Ready 仍为 false。
+            if (string.IsNullOrEmpty(hello.manifest)) { peerFirstSeen[peer] = Time.unscaledTime; return; }
+            if (manifest == null) return;
             Guid asset;
             if (!Guid.TryParseExact(hello.assetId, "N", out asset) || hello.assetRevision <= 0) return;
             if (!string.Equals(hello.manifest, manifest, StringComparison.Ordinal))
@@ -354,8 +374,13 @@ namespace BossRush
             if (player != null && hello.sequence <= player.HelloSequence) return;
             if (player == null && !string.IsNullOrEmpty(hello.reconnectToken))
                 foreach (var previous in players)
-                    if (previous.ReconnectToken == hello.reconnectToken && !transport.IsPeerConnected(previous.Peer))
-                    { if (previous.IsConnected) OnPeerDisconnected(previous.Peer); player = previous; break; }
+                {
+                    if (previous.ReconnectToken != hello.reconnectToken) continue;
+                    // 同一名玩家的旧连接还没退场：此时新建成员会多出一个「第三人」，准备与存档身份都会错位。客机 2 秒后会再报到，等旧连接退场再接回原成员。
+                    if (transport.IsPeerConnected(previous.Peer)) return;
+                    if (previous.IsConnected) OnPeerDisconnected(previous.Peer);
+                    player = previous; break;
+                }
             if (player == null)
             {
                 if (players.Count >= 256) return;
@@ -380,14 +405,14 @@ namespace BossRush
         }
         private void SendHello()
         {
-            if (!Connected || Host || manifest == null) return;
+            if (!Connected || Host || (manifest == null && manifestTask == null)) return;
             if (!ReferenceEquals(helloHostPeer, transport.HostPeer))
             {
                 InvalidateReadyHandshake();
                 helloHostPeer = transport.HostPeer;
             }
             nextHello = Time.unscaledTime + 2f;
-            SendRaw(null, "$hello", BossRushCoopJson.ToJson(new BossRushCoopHello { sequence = ++helloSequence, manifest = manifest, reconnectToken = reconnectToken, nativeId = transport.SelfId(), assetId = localAssetId, assetRevision = localAssetRevision }));
+            SendRaw(null, "$hello", BossRushCoopJson.ToJson(new BossRushCoopHello { sequence = ++helloSequence, manifest = manifest ?? string.Empty, reconnectToken = reconnectToken, nativeId = transport.SelfId(), assetId = localAssetId, assetRevision = localAssetRevision }));
         }
         private void OnWelcome(BossRushCoopWelcome welcome)
         {
@@ -401,6 +426,8 @@ namespace BossRush
             if (welcome.assetId != GetLocalAssetId() || welcome.assetRevision != localAssetRevision || string.IsNullOrEmpty(welcome.readyEpoch)) return;
             appliedWelcomeSequence = welcome.helloSequence;
             bool changed = SessionId != welcome.session || LocalId != welcome.playerId;
+            // 发 hello 的同一帧已周期重报过准备；欢迎包只在身份、连接或准备纪元变了时补报，避免每 2 秒重复两遍。
+            bool resend = changed || localReadyEpoch != welcome.readyEpoch;
             if (changed && !string.IsNullOrEmpty(SessionId))
             {
                 // 原生 client service 可不断网切换房主；新房间不能沿用旧 roster 序号、成员或世界对象。
@@ -414,6 +441,7 @@ namespace BossRush
                 // The native scene identity belongs to the transport context. A
                 // same-room reconnect must prove its Core again even if the host
                 // has not advanced the generation.
+                resend = true;
                 roomReady = false;
                 reconnectScenePending = generationScenePending = true;
                 pendingGeneration = Math.Max(Generation, pendingGeneration);
@@ -431,7 +459,7 @@ namespace BossRush
             foreach (var player in players) if (player.IsLocal) { player.AssetRevision = localAssetRevision; player.ReadyEpoch = localReadyEpoch; }
             SetGeneration(welcome.generation);
             if (changed) { replay.Clear(); BossRushCoop.RaiseSessionChanged(); }
-            foreach (string key in localReadyKeys) SendReady(key);
+            if (resend) foreach (string key in localReadyKeys) SendReady(key);
         }
         private void SendRoster()
         {
@@ -439,7 +467,13 @@ namespace BossRush
             var entries = new BossRushCoopRosterEntry[players.Count];
             for (int i = 0; i < players.Count; i++) entries[i] = new BossRushCoopRosterEntry { id = players[i].Id, nativeId = players[i].NativeId, assetId = players[i].AssetId, assetRevision = players[i].AssetRevision, readyEpoch = players[i].ReadyEpoch, connected = players[i].IsConnected, alive = players[i].IsAlive };
             string json = BossRushCoopJson.ToJson(new BossRushCoopRoster { generation = Generation, sceneId = officialSceneId, sceneToken = generationSceneToken, revision = ++rosterRevision, ready = Ready, players = entries });
-            foreach (var player in players) if (player.IsConnected && !player.IsLocal) SendRaw(player.Peer, "$roster", json);
+            byte[] encoded = null;
+            foreach (var player in players)
+                if (player.IsConnected && !player.IsLocal)
+                {
+                    if (encoded == null) encoded = EncodeShared("$roster", json);
+                    SendRaw(player.Peer, "$roster", json, encoded);
+                }
         }
         private void OnRoster(BossRushCoopRoster roster)
         {
@@ -512,7 +546,7 @@ namespace BossRush
                 generationSceneCore = Duckov.Scenes.MultiSceneCore.Instance;
                 generationSceneToken = sceneToken;
                 reconnectScenePending = generationScenePending = false;
-                barrier.Clear(); appliedReadyRevisions.Clear(); aiCharacters.Clear();
+                barrier.Clear(); appliedReadyRevisions.Clear(); aiCharacters.Clear(); aiIds.Clear();
                 control.Reset(); worldLoot.ChangeGeneration();
                 foreach (string key in localReadyKeys) SendReady(key);
                 // 仅绑定场景，不复用绑定时在途的存活事实；下一份完整名单再绑定身体。
@@ -561,13 +595,38 @@ namespace BossRush
             if (id == 0 || character == null) return;
             CharacterMainControl previous;
             if (aiCharacters.TryGetValue(id, out previous) && previous == character) return;
-            aiCharacters[id] = character; BossRushCoop.RaiseAiSpawned(id, character);
+            aiCharacters[id] = character;
+            // 编号换了角色：旧角色的反查随之失效；它若还占着别的编号就改指那一个。
+            if (!ReferenceEquals(previous, null)) ReleaseAiId(id, previous);
+            // 同一角色登记过多个编号时以先登记的为准，与原先按登记次序扫描一致。
+            if (!aiIds.ContainsKey(character)) aiIds.Add(character, id);
+            BossRushCoop.RaiseAiSpawned(id, character);
+        }
+        private void ReleaseAiId(int id, CharacterMainControl character)
+        {
+            int mapped;
+            if (!aiIds.TryGetValue(character, out mapped) || mapped != id) return;
+            aiIds.Remove(character);
+            foreach (var entry in aiCharacters)
+                if (entry.Key != id && ReferenceEquals(entry.Value, character)) { aiIds.Add(character, entry.Key); return; }
+        }
+        private void PruneDestroyedAi()
+        {
+            foreach (var entry in aiCharacters) if (entry.Value == null) destroyedAiIds.Add(entry.Key);
+            if (destroyedAiIds.Count == 0) return;
+            foreach (int id in destroyedAiIds)
+            {
+                CharacterMainControl destroyed = aiCharacters[id];
+                aiCharacters.Remove(id);
+                if (!ReferenceEquals(destroyed, null)) aiIds.Remove(destroyed);
+            }
+            destroyedAiIds.Clear();
         }
         internal int GetAiId(CharacterMainControl character)
         {
             if (character == null) return 0;
-            foreach (var entry in aiCharacters) if (entry.Value == character) return entry.Key;
-            return 0;
+            int id;
+            return aiIds.TryGetValue(character, out id) ? id : 0;
         }
         internal CharacterMainControl FindAi(int id) { CharacterMainControl value; return aiCharacters.TryGetValue(id, out value) ? value : null; }
         internal bool RegisterAi(CharacterMainControl character)
@@ -591,8 +650,10 @@ namespace BossRush
         {
             if (!Connected || string.IsNullOrEmpty(key) || key.Length > 256) return;
             RefreshSceneIdentity();
-            // 同一准备事实会被玩法每帧确认；仅首次立即发送，丢包仍由 hello 周期重报。
-            if (localReadyKeys.Add(key)) SendReady(key);
+            // 同一准备事实会被玩法每帧确认；客机仅首次立即发送，丢包仍由 hello 周期重报。
+            // 房主没有 hello 周期：首次确认若早于场景绑定会被 SendReady 丢掉，所以每次都重试，屏障已有就不再广播。
+            bool added = localReadyKeys.Add(key);
+            if (added || Host) SendReady(key);
         }
         private void SendReady(string key)
         {
@@ -634,7 +695,13 @@ namespace BossRush
                 if (player != null && player.IsConnected && !string.IsNullOrEmpty(player.ReadyEpoch)) members.Add(new BossRushCoopReadyMember { id = id, assetId = player.AssetId, assetRevision = player.AssetRevision, readyEpoch = player.ReadyEpoch });
             }
             string json = BossRushCoopJson.ToJson(new BossRushCoopReady { generation = Generation, key = key, revision = ++readyRevision, members = members.ToArray() });
-            foreach (var player in players) if (player.IsConnected && !player.IsLocal && (targetPeer == null || ReferenceEquals(targetPeer, player.Peer))) SendRaw(player.Peer, "$ready", json);
+            byte[] encoded = null;
+            foreach (var player in players)
+                if (player.IsConnected && !player.IsLocal && (targetPeer == null || ReferenceEquals(targetPeer, player.Peer)))
+                {
+                    if (encoded == null) encoded = EncodeShared("$ready", json);
+                    SendRaw(player.Peer, "$ready", json, encoded);
+                }
             BossRushCoop.RaiseSceneReadyChanged(key);
         }
         internal bool AllPlayersSceneReady(string key)
@@ -701,7 +768,7 @@ namespace BossRush
             generationSceneCore = core;
             generationSceneToken = token;
             generationScenePending = false; pendingGeneration = 0;
-            barrier.Clear(); appliedReadyRevisions.Clear(); aiCharacters.Clear();
+            barrier.Clear(); appliedReadyRevisions.Clear(); aiCharacters.Clear(); aiIds.Clear();
             control.Reset(); worldLoot.ChangeGeneration();
             nextRoster = 0f;
         }
@@ -735,6 +802,8 @@ namespace BossRush
             {
                 float seen;
                 if (!peerFirstSeen.TryGetValue(peer, out seen)) peerFirstSeen.Add(peer, seen = now);
+                // 房主自己的指纹还没算好（或算失败正在重试）时收不了任何握手，不是队友的问题：这段时间不数那 10 秒。
+                if (manifest == null) { peerFirstSeen[peer] = now; seen = now; }
                 BossRushCoopPlayer player = FindPeer(peer);
                 string reason = incompatiblePeers.Contains(peer) ? "content_mismatch"
                     : (player == null || !player.IsConnected) && now - seen >= 10f ? "handshake_missing" : null;
@@ -817,7 +886,7 @@ namespace BossRush
             if (worldLoot != null) worldLoot.Reset();
             rosterRevision = 0; roomReady = false; manifestFailed = false; lastError = null;
             lastCompatibilityStatus = null; peerFirstSeen.Clear(); incompatiblePeers.Clear(); nextCompatibilityStatus = 0f;
-            players.Clear(); aiCharacters.Clear(); replay.Clear(); barrier.Clear(); localReadyKeys.Clear();
+            players.Clear(); aiCharacters.Clear(); aiIds.Clear(); replay.Clear(); barrier.Clear(); localReadyKeys.Clear();
             localReadyEpoch = null; welcomeHostPeer = helloHostPeer = null; minimumWelcomeSequence = 0; readyRevision = 0; appliedReadyRevisions.Clear();
             sessionHostPeer = sessionNativeService = null;
             packetFrames.Clear();

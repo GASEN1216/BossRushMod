@@ -199,8 +199,16 @@ namespace BossRush
                     {
                         PortableSafeZoneDeviceConfig.EnsureRuntimeFallbackRegistrationShell();
                         TryGiveZombieModeItemToPlayerOrDrop(BossRushItemIds.PortableSafeZoneDevice);
-                        TryGiveZombieModeItemToPlayerOrDrop(BarbedWirePackConfig.TYPE_ID);
-                        TryGiveZombieModeItemToPlayerOrDrop(FoldableCoverPackConfig.TYPE_ID);
+                        if (BossRushCoop.IsClient)
+                        {
+                            // 联机尸潮只有房主能部署工事：客机的两件工事包换成两份医疗品。
+                            TryGiveRandomItemByTagsTimes(ZombieModeRuntimeModule.ZombieModeRewardTagsMedicMedicalHealing, 1, 3, 2);
+                        }
+                        else
+                        {
+                            TryGiveZombieModeItemToPlayerOrDrop(BarbedWirePackConfig.TYPE_ID);
+                            TryGiveZombieModeItemToPlayerOrDrop(FoldableCoverPackConfig.TYPE_ID);
+                        }
                     }
                     else
                     {
@@ -460,7 +468,8 @@ namespace BossRush
                 {
                     CardName = "EngineerCard",
                     TitleKey = "BossRush_ZombieMode_Starter_Engineer",
-                    DescKey = "BossRush_ZombieMode_Starter_Engineer_Desc",
+                    // 联机客机部署不了工事，开局改发两份医疗品，卡面说明跟着换。
+                    DescKey = BossRushCoop.IsClient ? "BossRush_ZombieMode_Starter_Engineer_CoopClientDesc" : "BossRush_ZombieMode_Starter_Engineer_Desc",
                     SealKey = "BossRush_ZombieMode_Starter_Seal_Engineer",
                     Accent = new Color(0.14f, 0.48f, 0.36f, 1f),
                     Loadout = ZombieModeStarterLoadout.Engineer,

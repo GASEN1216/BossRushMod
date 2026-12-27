@@ -6,6 +6,7 @@
   结算延后到协程，并有内置冷却与重入门控；击杀不再触发任何套装技能；
 - 两套装各只保留一个 Health.OnDead 订阅点（同文件 += / -= 配对）；
 - 停用时销毁眼光 / 霜雾 / 电弧池；场景重载先停用再重查（官方每图重建 CharacterItem）；
+- 眼光按头盔取位置：四套以前共用头骨前 (±0.08, 0.15, 0.2)，全埋在头盔和鸭头里看不见（2026-12-24）；
 - 获取路径：专属掉落格已接进特殊掉落协程，叮当商店四件齐全，Config 设了售价与天气防护。
 """
 
@@ -21,6 +22,7 @@ FROST_NOVA = Path("Integration/Bonus/FrostSetBonus_Nova.cs")
 THUNDER = Path("Integration/Bonus/ThunderSetBonus.cs")
 THUNDER_STORM = Path("Integration/Bonus/ThunderSetBonus_Storm.cs")
 VISUALS = Path("Integration/Bonus/SetBonusVisuals.cs")
+EYE_GLOW = Path("Integration/Bonus/SetBonusFx.cs")
 MANAGER = Path("Integration/Bonus/SetBonusManager.cs")
 BRIDGE = Path("Integration/Bonus/SetBonusRuntimeHostBridge.cs")
 REGISTRATION = Path("ModBehaviourRuntimeModules.cs")
@@ -45,6 +47,29 @@ def require(text: str, snippets, label: str) -> int:
         if snippet not in text:
             return fail(label + " missing snippet -> " + snippet)
     return 0
+
+
+def eye_glow_problem(source: str) -> str:
+    """每顶带眼光的头盔都要有自己的位置，且落在那顶头盔看得见的地方（头骨坐标，隔离副本里量的）。"""
+    text = clean_source(source)
+    eyes = {name: tuple(float(v) for v in xyz) for name, *xyz in re.findall(
+        r"Vector3 (\w+Eye) = new Vector3\(([\d.]+)f, ([\d.]+)f, ([\d.]+)f\);", text)}
+    find = compact(body(text, "private static void FindEyes("))
+    for helmet, eye in (("DragonKingConfig.DRAGON_KING_HELM_TYPE_ID", "DragonKingEye"),
+                        ("DragonDescendantConfig.DRAGON_HELM_TYPE_ID", "DragonEye"),
+                        ("FrostThunderSetConfig.THUNDER_HELMET_ID", "ThunderEye")):
+        if "id==" + helmet + "?" + eye not in find:
+            return "眼光没有给这顶头盔单独的位置 -> " + helmet
+    if "id!=FrostThunderSetConfig.FROST_HELMET_ID" not in find or "face.eyePart" not in find:
+        return "霜冠露着脸，眼光要跟着玩家捏脸的眼睛走"
+    # 盔面和鸭脸在这些点上的深度：再往里就又埋进去了
+    for eye, x, z in (("DragonKingEye", 0.12, 0.27), ("DragonEye", 0.15, 0.19), ("ThunderEye", 0.06, 0.24), ("DuckEye", 0.15, 0.15)):
+        if eye not in eyes or eyes[eye][0] < x or eyes[eye][2] < z:
+            return "眼光又埋回头盔或脸里 -> " + eye + " " + str(eyes.get(eye))
+    create = compact(body(text, "internal static GameObject Create("))
+    if "FindEyes(character,head,outleft,outright);glow.Build(left-LightAt,right-LightAt," not in create:
+        return "亮点要用 FindEyes 算出来的位置"
+    return ""
 
 
 def main() -> int:
@@ -137,6 +162,49 @@ def main() -> int:
     ):
         if snippet not in dragon:
             return fail("dragon event cleanup missing paired independent subscription -> " + snippet)
+    # 龙皇冲刺的熔浆轨迹取自龙皇特效包：穿齐才异步载入，没载好不摆红色占位；包清掉后按「包在不在」补载（2026-12-24）。
+    dash = clean_source(Path("Integration/Bonus/DragonSetBonus_Dash.cs").read_text(encoding="utf-8"))
+    assets = clean_source(Path("Integration/DragonKing/DragonKingAssetManager.cs").read_text(encoding="utf-8"))
+    for source, signature, tokens, why in (
+        (dash, "internal void UpdateDragonDash()", ("if(!dragonSetActive)return;", "if(dragonKingSetActive)EnsureDashTrailLoaded();"),
+         "only the worn Dragon King set may request the dash trail bundle"),
+        (dash, "internal void UpdateDragonDash()", ("if(isDragonDashing&&dragonDashCharacter==null)CancelDragonDash();", "if(!InputManager.InputActived)return;",
+         "if(!(dragonKingSetActive&&isInChainDashWindow)&&Time.time-lastDashTime<currentCooldown)return;", "if(isDragonDashing)return;", "CheckChainDashInput();", "CheckDoubleTapDash();"),
+         "a dash cut short by a map change must not lock dashing, direction keys pressed while a panel, text box or pause is open must not dash, and a leftover Dragon King chain window must not lift the cooldown of another set"),
+        (dash, "private void CheckDoubleTapDash()", ("if(isForwardPressed&&!wasForwardPressed)", "lastBackPressTime=-999f;",
+         "if(isBackPressed&&!wasBackPressed)", "lastForwardPressTime=-999f;", "if(isLeftPressed&&!wasLeftPressed)", "lastRightPressTime=-999f;",
+         "if(isRightPressed&&!wasRightPressed)", "lastLeftPressTime=-999f;"),
+         "pressing the opposite direction must cancel the first tap, so dodging left-right-left never dashes"),
+        (dash, "private void EnsureDashTrailLoaded()", ("if(dashTrailLoading||DragonKingAssetManager.IsLoaded||DragonKingAssetManager.LoadFailedThisScene)return;",
+         "IsDashTrailLoadCancelled(main))return;", "dashTrailLoading=true;", "LoadDashTrail(modPath,main).Forget();"),
+         "the dash trail request must stay single-flight and O(1) once loaded"),
+        (dash, "private bool IsDashTrailLoadCancelled(CharacterMainControl main)", ("return!dragonKingSetActive||main==null||main!=CharacterMainControl.Main",
+         "main.Health.IsDead", "SceneLoader.IsSceneLoading"),
+         "taking the set off, death and map changes must cancel the dash trail request"),
+        (dash, "private async UniTaskVoid LoadDashTrail(string modPath, CharacterMainControl main)", (
+         "PrepareForHeldWeapon(modPath,()=>IsDashTrailLoadCancelled(main),false);", "finally{dashTrailLoading=false;}"),
+         "the dash trail request must be cancellable, skip pool warm-up and always release its flag"),
+        (dash, "private void CreateLavaZone(Vector3 position)", ("GameObjecteffect=!DragonKingAssetManager.IsLoaded?null:DragonKingAssetManager.InstantiateEffect(",),
+         "lava must not draw the red placeholder while the bundle is not loaded"),
+        (assets, "private static bool LoadAssetBundleSync(string modBasePath, bool warmPools)", ("assetBundleRefCount++;", "if(warmPools)WarmEffectPools();", "returntrue;", "if(loadAttempted)returnloadSucceeded;"),
+         "a Dragon King spawning after the set loaded the bundle must still warm its effect pools"),
+        (assets, "internal static async UniTask<bool> PrepareForHeldWeapon(", ("LoadAssetBundleSync(modBasePath,false),alreadyLoaded:()=>loadedBundle!=null);", "if(!warmPools)returntrue;", "foreach(varpairininitialPoolSizes)"),
+         "the dash trail request must return before pool warm-up"),
+    ):
+        if source.count(signature) != 1:
+            return fail("dragon dash trail method missing or duplicated -> " + signature)
+        text = compact(source.split(signature, 1)[1].split("\n        }", 1)[0])
+        at = -1
+        for token in tokens:
+            at = text.find(token, at + 1)
+            if at < 0:
+                return fail(why + " -> " + token)
+
+    # 说明写的是玩家真冲出去的距离（60 帧量的：龙裔 2.36 米；龙皇 4.56 米再接 2.27 米），不写设计时的 3 / 6 / 3（2026-12-25）。
+    gear_text = Path("Localization/EquipmentLocalization.cs").read_text(encoding="utf-8")
+    for stale in ("冲刺3米", "冲刺6米", "接一次3米", "dash 3m", "dash 6m", "a 3m dash"):
+        if stale in gear_text:
+            return fail("dragon set descriptions must state the distance a player really dashes -> " + stale)
 
     rc = require(frost, (
         "private const float FROST_SET_CLOSE_RANGE",
@@ -434,6 +502,10 @@ def main() -> int:
     for type_id in ("FROST_HELMET_ID", "FROST_ARMOR_ID", "THUNDER_HELMET_ID", "THUNDER_ARMOR_ID"):
         if "FrostThunderSetConfig." + type_id not in shop_body:
             return fail("goblin shop missing set piece -> " + type_id)
+
+    problem = eye_glow_problem(EYE_GLOW.read_text(encoding="utf-8"))
+    if problem:
+        return fail(problem)
 
     print("SetBonusLifecycleGuard: PASS")
     return 0

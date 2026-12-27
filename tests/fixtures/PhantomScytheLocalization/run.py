@@ -71,7 +71,7 @@ def main():
         "using System; using System.Collections.Generic; using ItemStatsSystem; using UnityEngine; using SodaCraft.Localizations;\nnamespace BossRush {\n"
         + "public static partial class EquipmentFactory {" + policy
         + "public static void Apply(Item item, string name) { ApplyRegisteredConfigurators(equipmentConfigurators, item, name); }}\n"
-        + "internal sealed class IntegrationRuntimeModule { private ModBehaviour _owner = new ModBehaviour(); private void InjectModeFItemLocalization() {} " + hook + "}\n"
+        + "internal sealed class IntegrationRuntimeModule { private ModBehaviour _owner = new ModBehaviour(); private void InjectModeFItemLocalization() {} private const int BossRushTicketTypeId = 0; private void InjectBossRushTicketLocalization_Integration(int typeId) {} private void InjectBirthdayCakeLocalization() {} private void InjectWikiBookLocalization() {} " + hook + "}\n"
         + "public static partial class PhantomWitchScytheWeaponConfig { private const string SCYTHE_BASE_NAME = \"PhantomScythe\"; " + entry_members + "}\n"
         + "static class L10n {" + language + "}\n" + noops + "\n}", encoding="utf-8")
     links = [

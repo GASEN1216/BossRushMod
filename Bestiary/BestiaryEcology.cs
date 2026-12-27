@@ -235,8 +235,9 @@ namespace BossRush
                 if (!m.Alive) return;
                 ReactToHurt(m, info.fromCharacter, info.isFromBuffOrEffect, Time.time);
                 AbilityStruck(m, info, Time.time);
+                if (m.StormStruck != null) m.StormStruck(info);
                 // 自制身体（巢穴主）不是官方模型，官方受击闪对它不起作用：按「玩家打中普通怪」那一档自己闪、自己抖（6.14）。
-                if (m.Body != null)
+                if (m.Body != null && (info.toDamageReceiver != null || !info.isFromBuffOrEffect)) // 灼烧那几跳不闪也不抖
                     BestiaryHitFeel.Play(BestiaryHitScene.PlayerHitsMinion, BestiaryHitTier.Light, info.damagePoint, -info.damageNormal,
                         BestiaryHitMaterial.Flesh, info.fromCharacter, m.Character, m.Body);
                 else if (info.fromCharacter != null && info.fromCharacter != player && !info.isFromBuffOrEffect)
@@ -307,7 +308,8 @@ namespace BossRush
         /// </summary>
         private void KillFeel(BestiaryMember m, DamageInfo info, Vector3 at)
         {
-            if (player == null || info.fromCharacter != player) return;
+            // 顿帧与受击闪是本机镜头上的事：房主倒下后「玩家」是队友的代理角色，他打倒的不在房主屏幕上演。
+            if (player == null || info.fromCharacter != player || !player.IsMainCharacter) return;
             BestiarySlot slot = families[m.FamilyIndex].Slot;
             if (slot == BestiarySlot.Lair) return;
             Vector3 dir = -info.damageNormal;
@@ -328,6 +330,7 @@ namespace BossRush
                 m.PlayerTouched = true;
                 m.FirstPlayerHitAt = now;
             }
+            CoopBestiaryKills.Touch(m, attacker);   // 联机房主另记是谁打的（每位都记，不只第一下）；单机一次判断就返回
             if (IsUnhatchedEgg(m)) return;
             BestiaryFamily family = families[m.FamilyIndex];
             bool real = !fromEffect;
@@ -655,6 +658,14 @@ namespace BossRush
             if (disposed || m == null || m.Down || !m.Alive || m.Mode == BestiaryEcoMode.Flee) return false;
             AICharacterController ai = AiOf(m);
             return ai != null && ai.searchedEnemy != null;
+        }
+
+        /// <summary>只读（联机的兽潮、猎杀队）：这只已经盯着某个活着的玩家（不一定是房主）。</summary>
+        internal bool ChasingAnyPlayer(BestiaryMember m)
+        {
+            if (!Chasing(m)) return false;
+            Health health = AiOf(m).searchedEnemy.health;
+            return health != null && !health.IsDead && BossRushCoop.IsPlayer(health.TryGetCharacter());
         }
 
         /// <summary>捕猎：没目标、冷却过了，找捕猎半径内最近的、活着、醒着、阵营不同的猎物家族成员。</summary>

@@ -12,7 +12,7 @@ namespace BossRush
     /// 带守货岗、或从签过两柜起随押运车厢下来。不是 Boss（没有 Boss 血条、不掉专属物），血比押运员厚，各有一招只有他会的：
     /// - 信号工长「红灯点名」（找人的）：看得见玩家时举手提红灯，一道红光照向玩家，1.4 秒内一直照着就点上名——
     ///   附近 40 m 内围坐、站岗的守货岗全醒，附近没交火的押运直扑玩家，玩家脚下跟一圈红光 6 秒。躲到墙、车厢或检修蒸汽后面红光就断。先打他。
-    /// - 调车长「溜放」（封路的）：站定举红旗、轮缘一声尖啸，从脚下朝玩家铺一条黄黑预警带，1.1 秒后放出一辆溜放推车顺着带子冲过去，
+    /// - 调车长「溜放」（封路的）：站定举红旗、轮缘一声尖啸，从脚下朝玩家铺一条压着金斜杠的朱砂预警带，1.1 秒后放出一辆溜放推车顺着带子冲过去，
     ///   撞到谁算谁——玩家掉一截血，押运员（包括他自己手下）掉得更多。墙、掩体和进站的车厢都能把车拦下。侧移出带；或者站到他手下身后让车替你打。
     /// - 押运班长「车挡 / 压上来」（推进的）：看得见玩家时把一辆轨道检查车推到身前当掩体（挡子弹，22 秒后撤走，玩家也能借它躲）；
     ///   玩家躲在掩体后 2.5 秒不露头，他吼一声，周围的押运从两边包抄、直扑玩家。打掉他，手下就不会包抄。
@@ -27,7 +27,7 @@ namespace BossRush
         internal const float LampReach = 30f, LampCharge = 1.4f, LampCooldown = 16f, LampFizzleCooldown = 5f, CallRadius = 40f, CallSeconds = 12f, MarkSeconds = 6f;
         // 调车长
         internal const float ShuntMin = 6f, ShuntReach = 28f, ShuntTelegraph = 1.1f, ShuntMaxLength = 34f, ShuntCooldown = 8f;
-        internal const float CartSpeed = 15f, CartLead = 1.2f, CartHitRadius = 1.15f, CartDamagePlayer = 35f, CartDamageEnemy = 60f, CartHalf = .75f;
+        internal const float CartSpeed = 15f, CartLead = 1.2f, CartHitRadius = 1.05f, CartDamagePlayer = 35f, CartDamageEnemy = 60f, CartHalf = .75f;
         // 押运班长
         internal const float TrolleyMin = 7f, TrolleyMax = 28f, ShoveWindup = .7f, TrolleyLife = 22f, TrolleyCooldown = 14f, TrolleyAhead = 2.4f;
         internal const float PushAfter = 2.5f, PushCooldown = 12f, PushRadius = 25f, PushSide = 6f;
@@ -47,9 +47,13 @@ namespace BossRush
             internal float Start, Cooldown, NextLook, HiddenSince = -1f, MarkUntil = -1f, PushReady;
             internal Vector3 Origin, Dir;
             internal float Length, Shown;
-            internal bool Planted, Visible, HitPlayer;
+            internal bool Planted, Visible, LampOn;
             internal readonly List<Guard> Hit = new List<Guard>(4);
+            /// <summary>这一趟溜放已经撞过的玩家（联机时逐人判，一人一次）。</summary>
+            internal readonly List<CharacterMainControl> HitPlayers = new List<CharacterMainControl>(2);
             internal GameObject Cart;
+            /// <summary>信号工长此刻照着 / 点着名的那个人（只给联机快照用）。</summary>
+            internal CharacterMainControl Target;
         }
 
         private sealed class Trolley
@@ -57,12 +61,48 @@ namespace BossRush
             internal Guard Owner;
             internal GameObject Root;
             internal float Expire;
+            internal int Id;
+            internal Vector3 Dir;
+        }
+
+        /// <summary>联机快照：正在出招、亮灯或点着名的小队长（空闲的不发）。</summary>
+        [Serializable]
+        internal sealed class LeaderCoopState
+        {
+            public int Ai, Move;
+            public bool Lamp;
+            public float Age, MarkLeft, Length;
+            public Vector3 Origin, Dir;
+            public string Target;
+        }
+
+        /// <summary>联机快照：此刻立着的车挡。</summary>
+        [Serializable]
+        internal sealed class TrolleyCoopState
+        {
+            public int Id;
+            public Vector3 At, Dir;
+            public float Left;
+        }
+
+        /// <summary>客机上一名小队长的招式表现（只画，不判定）。</summary>
+        private sealed class LeaderReplica
+        {
+            internal int Ai;
+            internal LeaderCoopState State;
+            internal float StateAt, MoveAt = -100f, MarkUntil = -1f;
+            internal bool Seen, Whistled, Rolled, Stopped;
+            internal CharacterMainControl Character;
+            internal LastShiftChiefFx Chief;
+            internal LastShiftLeaderFx Fx;
+            internal GameObject Cart;
         }
 
         private readonly List<Guard> leaders = new List<Guard>(4);
         private readonly List<Trolley> trolleys = new List<Trolley>(2);
         private Transform cartTemplate, trolleyTemplate;
-        private int leaderWallLayer;
+        private readonly List<LeaderReplica> leaderReplicas = new List<LeaderReplica>(2);
+        private int leaderWallLayer, trolleySerial;
         private float nextCallLine;
 
         internal static bool IsLeaderPost(LastShiftPost post)
@@ -137,6 +177,8 @@ namespace BossRush
         {
             foreach (Guard g in leaders.ToArray()) DisposeLeader(g);
             leaders.Clear();
+            foreach (LeaderReplica r in leaderReplicas) ReleaseReplica(r);
+            leaderReplicas.Clear();
             foreach (Trolley t in trolleys) if (t.Root != null) UnityEngine.Object.Destroy(t.Root);
             trolleys.Clear();
         }
@@ -157,6 +199,12 @@ namespace BossRush
                     Debug.LogWarning(LastShiftRaidScene.LogTag + " 小队长招式取消 " + g.Id + "：" + e.Message);
                 }
             }
+            TickTrolleys(now);
+        }
+
+        /// <summary>到时的车挡撤走（客机上由房主快照续期，房主那边撤了这边跟着撤）。</summary>
+        private void TickTrolleys(float now)
+        {
             for (int i = trolleys.Count - 1; i >= 0; i--)
             {
                 Trolley t = trolleys[i];
@@ -182,6 +230,7 @@ namespace BossRush
             {
                 if (st.Move != LeaderMove.None) Interrupt(st, now);
                 if (st.Chief != null) st.Chief.Lamp(false, 0f);
+                st.LampOn = false;
                 // 点名红圈只跟着看得见的点名走：小队长挂起、睡着或玩家跑远，红圈当场收起，不留在原地。
                 if (st.Fx != null && st.MarkUntil >= 0f) { st.Fx.HideMark(); st.MarkUntil = -1f; }
                 return;
@@ -200,16 +249,18 @@ namespace BossRush
         {
             LastShiftChiefFx chiefFx = ChiefFxOf(g, st);
             LastShiftLeaderFx fx = FxOf(st);
-            if (chiefFx != null) chiefFx.Lamp(engaged || st.Move == LeaderMove.Charge, now);
+            st.LampOn = engaged || st.Move == LeaderMove.Charge;
+            st.Target = player;
+            if (chiefFx != null) chiefFx.Lamp(st.LampOn, now);
             if (st.MarkUntil >= 0f)
             {
-                if (now < st.MarkUntil) fx.Mark(player.transform.position, (st.MarkUntil - now) / MarkSeconds, now);
+                if (now < st.MarkUntil) fx.Mark(player.transform.position, (st.MarkUntil - now) / MarkSeconds);
                 else { fx.HideMark(); st.MarkUntil = -1f; }
             }
             if (st.Move == LeaderMove.Charge)
             {
                 float charge = (now - st.Start) / LampCharge;
-                fx.Beam(LampPoint(g), Chest(player.transform.position), Mathf.Clamp01(charge), now);
+                fx.Beam(LampPoint(g.Character), Chest(player.transform.position), Mathf.Clamp01(charge));
                 if (now >= st.NextLook)
                 {
                     st.NextLook = now + .1f;
@@ -246,23 +297,26 @@ namespace BossRush
             int woke = SquadsHearCall(at, CallRadius), sent = 0;
             foreach (Guard other in guards)
             {
-                if (other == g || !IsAlive(other) || other.Boss || other.Squad != null || other.Ai == null || other.Suspended) continue;
+                if (other == g || !IsAlive(other) || other.Boss || other.Squad != null || other.Ai == null || other.Suspended || OffLeash(other)) continue;
                 if (FlatDistance(other.Character.transform.position, at) > CallRadius + 5f) continue;
                 PointAtPlayer(other.Ai);
                 Lure(other, Snap(at + new Vector3((other.Index % 3 - 1) * 3f, 0f, (other.Index % 2) * 3f - 1.5f)), now + CallSeconds);
                 sent++;
             }
-            if (now >= nextCallLine)
-            {
-                nextCallLine = now + 20f;
-                status(L10n.T("红灯照住了你。四下里有人在往这边跑。", "A red lamp has you pinned. People are running this way from all sides."), true);
-            }
+            // 联机时点的可能是队友：那句提示只在他自己的机器上弹。
+            if (!BossRushCoop.IsHost || player == CharacterMainControl.Main) CallNotice(now);
             Debug.Log(LastShiftRaidScene.LogTag + " LEADER_CALL id=" + g.Id + " squads=" + woke + " guards=" + sent);
         }
 
-        private static Vector3 LampPoint(Guard g)
+        private void CallNotice(float now)
         {
-            CharacterMainControl c = g.Character;
+            if (now < nextCallLine) return;
+            nextCallLine = now + 20f;
+            status(L10n.T("红灯照住了你。四下里有人在往这边跑。", "A red lamp has you pinned. People are running this way from all sides."), true);
+        }
+
+        private static Vector3 LampPoint(CharacterMainControl c)
+        {
             Transform model = c.characterModel != null ? c.characterModel.transform : c.transform;
             // 与押运长红灯同一个挂点（LastShiftChiefFx 把灯挂在模型本地 (-.38, 1.05, .18)）。
             return model.TransformPoint(new Vector3(-.38f, 1.05f, .18f));
@@ -276,7 +330,7 @@ namespace BossRush
             {
                 float age = now - st.Start;
                 if (now >= st.NextLook) { st.NextLook = now + .1f; st.Shown = CartRun(st.Origin, st.Dir, st.Length); }
-                chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * (st.Shown * Mathf.Clamp01(age / .35f)), CartHalf, Mathf.Clamp01(age / ShuntTelegraph), false, 1f, now);
+                chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * st.Shown, CartHalf, Mathf.Clamp01(age / ShuntTelegraph), false, 1f);
                 chiefFx.Flag(true, now);
                 chiefFx.Tick(now);
                 if (age >= ShuntTelegraph) ReleaseCart(g, st, now);
@@ -323,18 +377,26 @@ namespace BossRush
             st.Move = LeaderMove.Roll;
             st.Start = now;
             st.Hit.Clear();
-            st.HitPlayer = false;
+            st.HitPlayers.Clear();
             st.Cart.SetActive(true);
             LastShiftSounds.Play(LastShiftSounds.CartScreech, st.Cart);
-            PlaceCart(st, CartLead);
+            PlaceCart(st.Cart, st.Origin, st.Dir, CartLead);
         }
 
-        private void PlaceCart(LeaderState st, float travelled)
+        private void PlaceCart(GameObject cart, Vector3 origin, Vector3 dir, float travelled)
         {
-            Vector3 p = st.Origin + st.Dir * travelled;
+            Vector3 p = origin + dir * travelled;
             float ground;
             if (world.TryGroundAt(p, out ground)) p.y = ground;
-            st.Cart.transform.SetPositionAndRotation(p + Vector3.up * .06f, Quaternion.LookRotation(st.Dir, Vector3.up) * cartTemplate.rotation);
+            cart.transform.SetPositionAndRotation(p + Vector3.up * .06f, Quaternion.LookRotation(dir, Vector3.up) * cartTemplate.rotation);
+        }
+
+        /// <summary>推车撞停：扬尘、火星、一下震屏（房主与客机同一份表现）。</summary>
+        private void CartStopFx(Vector3 stop)
+        {
+            SkyIslandImpactFx.Puff(world.Root.transform, stop, .9f, 10);
+            SkyIslandImpactFx.Sparks(world.Root.transform, stop + Vector3.up * .5f, LastShiftChiefFx.Amber, 8);
+            SkyIslandImpactFx.Shake(stop, .3f);
         }
 
         private void TickCart(Guard g, CharacterMainControl player, LeaderState st, float now, LastShiftChiefFx chiefFx)
@@ -342,35 +404,42 @@ namespace BossRush
             float travelled = CartLead + CartSpeed * (now - st.Start);
             if (now >= st.NextLook) { st.NextLook = now + .1f; st.Shown = Mathf.Min(st.Shown, CartRun(st.Origin, st.Dir, st.Length)); }
             float fade = Mathf.Clamp01((st.Shown - travelled) / 4f + .3f);
-            if (chiefFx != null) { chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * st.Shown, CartHalf, 1f, true, fade, now); chiefFx.Flag(false, now); }
+            if (chiefFx != null) { chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * st.Shown, CartHalf, 1f, true, fade); chiefFx.Flag(false, now); }
             if (travelled >= st.Shown)
             {
-                Vector3 stop = st.Origin + st.Dir * st.Shown;
-                SkyIslandImpactFx.Puff(world.Root.transform, stop, .9f, 10);
-                SkyIslandImpactFx.Sparks(world.Root.transform, stop + Vector3.up * .5f, LastShiftChiefFx.Amber, 8);
-                SkyIslandImpactFx.Shake(stop, .3f);
-                if (st.Cart != null) st.Cart.SetActive(false);
+                CartStopFx(st.Origin + st.Dir * st.Shown);
                 Interrupt(st, now);
                 st.Cooldown = now + ShuntCooldown;
                 return;
             }
-            PlaceCart(st, travelled);
+            PlaceCart(st.Cart, st.Origin, st.Dir, travelled);
             Vector3 at = st.Cart.transform.position;
-            if (!st.HitPlayer && player != null && player.Health != null && !player.Health.IsDead && Near(at, player.transform.position))
+            if (BossRushCoop.IsHost)
             {
-                st.HitPlayer = true;
-                HurtFrom(g.Character, player.Health, CartDamagePlayer, at, st.Dir, false);
-                SkyIslandImpactFx.Shake(at, .45f);
-                SkyIslandImpactFx.Puff(world.Root.transform, player.transform.position, .6f, 6);
+                // 车道上有谁撞谁，不只看离调车长最近的那一个。
+                IReadOnlyList<BossRushCoopPlayer> peers = BossRushCoop.Players;
+                for (int i = 0; i < peers.Count; i++) if (peers[i].IsAlive) CartHitsPlayer(g, st, peers[i].Character, at);
             }
+            else CartHitsPlayer(g, st, player, at);
             foreach (Guard other in guards)
             {
                 if (other == g || st.Hit.Contains(other) || !IsAlive(other) || other.Suspended || !Near(at, other.Character.transform.position)) continue;
                 st.Hit.Add(other);
-                HurtFrom(null, other.Character.Health, CartDamageEnemy, at, st.Dir, true);
+                HurtFrom(null, other.Character, CartDamageEnemy, at, st.Dir, true);
                 SkyIslandImpactFx.Puff(world.Root.transform, other.Character.transform.position, .6f, 6);
                 Debug.Log(LastShiftRaidScene.LogTag + " CART_FRIENDLY_FIRE leader=" + g.Id + " hit=" + other.Id);
             }
+        }
+
+        private void CartHitsPlayer(Guard g, LeaderState st, CharacterMainControl player, Vector3 at)
+        {
+            if (player == null || player.Health == null || player.Health.IsDead || st.HitPlayers.Contains(player)) return;
+            bool exposed = !player.Dashing && Near(at, player.transform.position);
+            if (!exposed) return;
+            st.HitPlayers.Add(player);
+            HurtFrom(g.Character, player, CartDamagePlayer, at, st.Dir, false);
+            SkyIslandImpactFx.Shake(at, .45f);
+            SkyIslandImpactFx.Puff(world.Root.transform, player.transform.position, .6f, 6);
         }
 
         private static bool Near(Vector3 cart, Vector3 who)
@@ -429,7 +498,36 @@ namespace BossRush
             center.y = ground;
             if (LastShiftTimetable.InEnvelope(center.x, -center.z, 'W') || LastShiftTimetable.InEnvelope(center.x, -center.z, 'E')) return;
             if (player != null && FlatDistance(center, player.transform.position) < 1.8f) return;
-            var root = new GameObject("LastShiftTrolley_" + g.Id);
+            if (BossRushCoop.IsHost)
+                foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+                    if (peer.IsAlive && FlatDistance(center, peer.Character.transform.position) < 1.8f) return;
+            BoxCollider box;
+            GameObject root = BuildTrolleyBody("LastShiftTrolley_" + g.Id, center, st.Dir, out box);
+            if (root == null) return;
+            if (OverlapsOtherWall(box) || Crowds(box))
+            {
+                UnityEngine.Object.Destroy(root);
+                return;
+            }
+            StandTrolley(new Trolley { Owner = g, Root = root, Expire = now + TrolleyLife, Id = ++trolleySerial, Dir = st.Dir });
+            Debug.Log(LastShiftRaidScene.LogTag + " LEADER_TROLLEY id=" + g.Id + " at=" + center + " size=" + box.size);
+        }
+
+        /// <summary>车挡立住：登记半掩体、记账、响一声闷撞（房主与客机同一份）。</summary>
+        private void StandTrolley(Trolley t)
+        {
+            try { RaidHalfCover.Register(t.Root.transform, leaderWallLayer, world.TryGroundAt); }
+            catch (Exception e) { ModBehaviour.DevLog(LastShiftRaidScene.LogTag + " 车挡半掩体登记失败：" + e.Message); }
+            trolleys.Add(t);
+            LastShiftSounds.Play(LastShiftSounds.TrolleyShove, t.Root);
+            SkyIslandImpactFx.Puff(world.Root.transform, t.Root.transform.position, .8f, 8);
+        }
+
+        /// <summary>照场景模板摆一辆横在 <paramref name="dir"/> 上的检查车，带墙层碰撞盒；模型量不出来就不摆，返回 null。</summary>
+        private GameObject BuildTrolleyBody(string name, Vector3 center, Vector3 dir, out BoxCollider box)
+        {
+            box = null;
+            var root = new GameObject(name);
             root.transform.SetParent(world.Root.transform, false);
             root.transform.position = center;
             GameObject model = UnityEngine.Object.Instantiate(trolleyTemplate.gameObject, root.transform, false);
@@ -443,7 +541,7 @@ namespace BossRush
             {
                 if (!any) { bounds = r.bounds; any = true; } else bounds.Encapsulate(r.bounds);
             }
-            if (!any || bounds.size.x < .3f || bounds.size.z < .3f || bounds.size.y < .4f) { UnityEngine.Object.Destroy(root); return; }
+            if (!any || bounds.size.x < .3f || bounds.size.z < .3f || bounds.size.y < .4f) { UnityEngine.Object.Destroy(root); return null; }
             // 模型原点不一定在车身正中：水平挪回来，让车身和碰撞盒都正好压在推出去的那一点上。
             Vector3 offset = bounds.center - center;
             offset.y = 0f;
@@ -452,22 +550,29 @@ namespace BossRush
             var col = new GameObject("COL_Trolley");
             col.layer = leaderWallLayer;
             col.transform.SetParent(root.transform, false);
-            BoxCollider box = col.AddComponent<BoxCollider>();
+            box = col.AddComponent<BoxCollider>();
             box.center = root.transform.InverseTransformPoint(bounds.center);
             box.size = bounds.size;
             bool longZ = bounds.size.z > bounds.size.x;
-            root.transform.rotation = Quaternion.LookRotation(st.Dir, Vector3.up) * Quaternion.Euler(0f, longZ ? 90f : 0f, 0f);
-            if (OverlapsOtherWall(box))
-            {
-                UnityEngine.Object.Destroy(root);
-                return;
-            }
-            try { RaidHalfCover.Register(root.transform, leaderWallLayer, world.TryGroundAt); }
-            catch (Exception e) { ModBehaviour.DevLog(LastShiftRaidScene.LogTag + " 车挡半掩体登记失败：" + e.Message); }
-            trolleys.Add(new Trolley { Owner = g, Root = root, Expire = now + TrolleyLife });
-            LastShiftSounds.Play(LastShiftSounds.TrolleyShove, root);
-            SkyIslandImpactFx.Puff(world.Root.transform, center, .8f, 8);
-            Debug.Log(LastShiftRaidScene.LogTag + " LEADER_TROLLEY id=" + g.Id + " at=" + center + " size=" + bounds.size);
+            root.transform.rotation = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(0f, longZ ? 90f : 0f, 0f);
+            return root;
+        }
+
+        /// <summary>车挡会不会压着玩家：车身近四米长、横着摆，站在侧面的人离车心两米也在车身底下，要按盒子的边量。</summary>
+        private bool Crowds(BoxCollider box)
+        {
+            if (!BossRushCoop.IsHost) return Crowds(box, CharacterMainControl.Main);
+            foreach (BossRushCoopPlayer peer in BossRushCoop.Players)
+                if (peer.IsAlive && Crowds(box, peer.Character)) return true;
+            return false;
+        }
+
+        private static bool Crowds(BoxCollider box, CharacterMainControl player)
+        {
+            if (player == null) return false;
+            Vector3 at = box.transform.InverseTransformPoint(player.transform.position) - box.center;
+            float x = Mathf.Max(0f, Mathf.Abs(at.x) - box.size.x * .5f), z = Mathf.Max(0f, Mathf.Abs(at.z) - box.size.z * .5f);
+            return x * x + z * z < .5f * .5f;
         }
 
         /// <summary>车挡的碰撞盒有没有压进别的墙层碰撞（自己那只除外）。</summary>
@@ -495,7 +600,7 @@ namespace BossRush
             foreach (Guard other in guards)
             {
                 if (sent >= PushCount) break;
-                if (other == g || !IsAlive(other) || other.Boss || other.Ai == null || other.Suspended) continue;
+                if (other == g || !IsAlive(other) || other.Boss || other.Ai == null || other.Suspended || OffLeash(other)) continue;
                 if (FlatDistance(other.Character.transform.position, me) > PushRadius) continue;
                 if (other.Squad != null && other.Squad.State != SquadState.Alert) AlertSquad(other.Squad, now, true, other, "leader_push");
                 if (other.Frozen) continue; // 同队其余人按位次错开醒，醒了自己追
@@ -550,7 +655,11 @@ namespace BossRush
             }
             if (st.Chief != null) st.Chief.Clear();
             if (st.Fx != null) st.Fx.HideBeam();
-            if (st.Cart != null && st.Cart.activeSelf) st.Cart.SetActive(false);
+            if (st.Cart != null && st.Cart.activeSelf)
+            {
+                LastShiftSounds.Stop(st.Cart);
+                st.Cart.SetActive(false);
+            }
             st.Cooldown = Mathf.Max(st.Cooldown, now + 1.5f);
         }
 
@@ -564,8 +673,9 @@ namespace BossRush
         }
 
         /// <summary>一次招式伤害：<paramref name="real"/> 为真时是真实伤害（推车撞押运，不吃护甲），否则照官方护甲结算。</summary>
-        private static void HurtFrom(CharacterMainControl from, Health health, float damage, Vector3 at, Vector3 dir, bool real)
+        private static void HurtFrom(CharacterMainControl from, CharacterMainControl victim, float damage, Vector3 at, Vector3 dir, bool real)
         {
+            Health health = victim == null ? null : victim.Health;
             if (health == null || health.IsDead) return;
             var info = new DamageInfo(from);
             info.damageValue = damage;
@@ -573,77 +683,211 @@ namespace BossRush
             info.damagePoint = at + Vector3.up;
             info.damageNormal = -dir;
             if (real) { info.damageType = DamageTypes.realDamage; info.ignoreArmor = true; }
-            health.Hurt(info);
+            // 撞押运照旧直进 Health；撞玩家时队友的代理要经受击体才会转到他本人那边。
+            if (real) health.Hurt(info);
+            else CoopCombat.HurtPlayer(victim, info);
         }
-    }
 
-    /// <summary>
-    /// 小队长招式的表现层（§4.15 表现写独立类型；判定全在 <see cref="LastShiftEnemies"/>）：信号工长的红光（从红灯射向玩家胸口，蓄力越满越粗越亮）
-    /// 与点名后玩家脚下跟着走的一圈红光。材质走共享工厂（<see cref="SkyIslandBossForge.StraightLine"/> / 贴地预警圈），懒建、复用，画不出来就报不可用。
-    /// </summary>
-    internal sealed class LastShiftLeaderFx : IDisposable
-    {
-        private static readonly Color BeamTint = new Color(1f, .16f, .1f, 1f);
-        private readonly Transform root;
-        private LineRenderer beam, mark;
-        private bool broken, disposed;
-        private readonly Vector3[] two = new Vector3[2];
-
-        internal LastShiftLeaderFx(Transform worldRoot) { root = worldRoot; }
-
-        internal bool Available
+        // ---------------- 联机：房主发现态，客机照着画（只有车挡带实体，判定全在房主） ----------------
+        internal LeaderCoopState[] CaptureLeaders()
         {
-            get
+            List<LeaderCoopState> list = null;
+            float now = Time.time;
+            foreach (Guard g in leaders)
             {
-                if (disposed || broken) return false;
-                if (beam != null) return true;
-                try { beam = SkyIslandBossForge.StraightLine(root, "LastShiftSignalBeam", .08f, BeamTint); beam.enabled = false; return true; }
-                catch (Exception e) { broken = true; Debug.LogWarning(LastShiftRaidScene.LogTag + " 信号工长红光不可用（不出这一招）：" + e.Message); return false; }
+                LeaderState st = g.Lead;
+                if (st == null || g.Suspended || !IsAlive(g)) continue;
+                // 押运班长没有预警件，他推出来的车挡另发。
+                bool casting = st.Move != LeaderMove.None && st.Kind != LeaderKind.Sergeant, marking = st.MarkUntil > now;
+                if (!casting && !marking && !st.LampOn) continue;
+                int ai = BossRushCoop.GetAiId(g.Character);
+                if (ai == 0) continue;
+                if (list == null) list = new List<LeaderCoopState>(2);
+                list.Add(new LeaderCoopState
+                {
+                    Ai = ai, Move = casting ? (int)st.Move : 0, Lamp = st.LampOn, Age = casting ? Mathf.Max(0f, now - st.Start) : 0f,
+                    MarkLeft = marking ? st.MarkUntil - now : 0f, Length = st.Shown, Origin = st.Origin, Dir = st.Dir,
+                    Target = st.Kind == LeaderKind.Signal ? BossRushCoop.GetPlayerId(st.Target) : null,
+                });
+            }
+            return list == null ? null : list.ToArray();
+        }
+
+        internal TrolleyCoopState[] CaptureTrolleys()
+        {
+            if (trolleys.Count == 0) return null;
+            var list = new List<TrolleyCoopState>(trolleys.Count);
+            float now = Time.time;
+            foreach (Trolley t in trolleys)
+                if (t.Root != null && t.Expire > now)
+                    list.Add(new TrolleyCoopState { Id = t.Id, At = t.Root.transform.position, Dir = t.Dir, Left = t.Expire - now });
+            return list.ToArray();
+        }
+
+        internal void ApplyLeaders(LeaderCoopState[] values)
+        {
+            if (closed || !BossRushCoop.IsClient) return;
+            float now = Time.time;
+            foreach (LeaderReplica r in leaderReplicas) r.Seen = false;
+            for (int i = 0; values != null && i < values.Length; i++)
+            {
+                LeaderCoopState value = values[i];
+                if (value == null || value.Ai == 0) continue;
+                LeaderReplica r = null;
+                foreach (LeaderReplica known in leaderReplicas) if (known.Ai == value.Ai) { r = known; break; }
+                if (r == null) leaderReplicas.Add(r = new LeaderReplica { Ai = value.Ai });
+                r.Seen = true;
+                r.State = value;
+                r.StateAt = now;
+                NoteShunt(r, value, now);
+                NoteMark(r, value, now);
+            }
+            for (int i = leaderReplicas.Count - 1; i >= 0; i--)
+            {
+                LeaderReplica gone = leaderReplicas[i];
+                if (gone.Seen) continue;
+                leaderReplicas.RemoveAt(i);
+                ReleaseReplica(gone);
             }
         }
 
-        internal void Beam(Vector3 from, Vector3 to, float charge, float now)
+        /// <summary>预警与放车折成同一个起点：下一份快照到之前，客机自己从预警接到放车。</summary>
+        private static void NoteShunt(LeaderReplica r, LeaderCoopState value, float now)
         {
-            if (!Available) return;
-            two[0] = from; two[1] = to;
-            beam.SetPositions(two);
-            float pulse = .75f + .25f * Mathf.Sin(now * (8f + 14f * charge));
-            beam.widthMultiplier = Mathf.Lerp(.05f, .16f, charge);
-            Color c = new Color(BeamTint.r, BeamTint.g, BeamTint.b, Mathf.Lerp(.3f, .95f, charge) * pulse);
-            beam.startColor = c;
-            beam.endColor = new Color(c.r, c.g, c.b, c.a * .7f);
-            beam.enabled = true;
+            if (value.Move != (int)LeaderMove.Telegraph && value.Move != (int)LeaderMove.Roll) return;
+            float started = now - value.Age - (value.Move == (int)LeaderMove.Roll ? ShuntTelegraph : 0f);
+            if (started > r.MoveAt + 1f) { r.MoveAt = started; r.Whistled = r.Rolled = r.Stopped = false; }
+            else r.MoveAt = Mathf.Min(r.MoveAt, started); // 同一招取最早的估计：网络抖动不让车前后跳
         }
 
-        internal void HideBeam() { if (beam != null) beam.enabled = false; }
-
-        /// <summary>点名后的红圈：跟着玩家脚下走，<paramref name="remaining"/>（1→0）越少闪得越慢。</summary>
-        internal void Mark(Vector3 feet, float remaining, float now)
+        private void NoteMark(LeaderReplica r, LeaderCoopState value, float now)
         {
-            if (disposed || broken) return;
-            try
+            if (value.MarkLeft <= 0f) { r.MarkUntil = -1f; return; }
+            float until = now + Mathf.Min(value.MarkLeft, MarkSeconds);
+            bool fresh = until > r.MarkUntil + 1f;
+            r.MarkUntil = until;
+            if (!fresh) return;
+            CharacterMainControl leader = BossRushCoop.FindAi(value.Ai);
+            if (leader != null) LastShiftSounds.Play(LastShiftSounds.SignalBell, leader.gameObject);
+            if (!string.IsNullOrEmpty(value.Target) && value.Target == BossRushCoop.LocalPlayerId) CallNotice(now);
+        }
+
+        /// <summary>车挡挡子弹，两边要一样：房主立着的客机照位姿立一块，快照里没有了就当场撤。</summary>
+        internal void ApplyTrolleys(TrolleyCoopState[] values)
+        {
+            if (closed || !BossRushCoop.IsClient || trolleyTemplate == null) return;
+            float now = Time.time;
+            foreach (Trolley t in trolleys) t.Expire = now;
+            for (int i = 0; values != null && i < values.Length; i++)
             {
-                if (mark == null) mark = SkyIslandBossForge.CreateGroundRing(root, feet);
-                SkyIslandBossForge.PlaceRing(mark, root, feet);
-                SkyIslandBossForge.SetRing(mark, 1.3f, .55f + .45f * Mathf.Abs(Mathf.Sin(now * 5f)) * Mathf.Clamp01(remaining), BeamTint);
+                TrolleyCoopState value = values[i];
+                if (value == null || value.Left <= 0f || value.Dir.sqrMagnitude < .01f) continue;
+                Trolley t = null;
+                foreach (Trolley known in trolleys) if (known.Id == value.Id) { t = known; break; }
+                float expire = now + Mathf.Min(value.Left, TrolleyLife);
+                if (t != null) { t.Expire = expire; continue; }
+                BoxCollider box;
+                GameObject root = BuildTrolleyBody("LastShiftTrolley_" + value.Id, value.At, value.Dir, out box);
+                if (root != null) StandTrolley(new Trolley { Root = root, Expire = expire, Id = value.Id, Dir = value.Dir });
             }
-            catch (Exception e) { broken = true; Debug.LogWarning(LastShiftRaidScene.LogTag + " 点名红圈不可用：" + e.Message); }
         }
 
-        internal void HideMark()
+        internal void TickLeaderReplicas()
         {
-            if (mark == null) return;
-            SkyIslandBossForge.ReleaseRing(mark);
-            mark = null;
+            if (closed || !BossRushCoop.IsClient) return;
+            float now = Time.time;
+            if (trolleys.Count > 0) TickTrolleys(now);
+            for (int i = leaderReplicas.Count - 1; i >= 0; i--)
+            {
+                LeaderReplica r = leaderReplicas[i];
+                try { TickLeaderReplica(r, now); }
+                catch (Exception e)
+                {
+                    leaderReplicas.RemoveAt(i);
+                    ReleaseReplica(r);
+                    ModBehaviour.DevLog(LastShiftRaidScene.LogTag + " 小队长招式投影失败：" + e.Message);
+                }
+            }
         }
 
-        public void Dispose()
+        private void TickLeaderReplica(LeaderReplica r, float now)
         {
-            if (disposed) return;
-            disposed = true;
-            HideMark();
-            if (beam != null) UnityEngine.Object.Destroy(beam.gameObject);
-            beam = null;
+            CharacterMainControl who = BossRushCoop.FindAi(r.Ai);
+            if (who == null || (who.Health != null && who.Health.IsDead)) { ReleaseReplica(r); return; }
+            if (who != r.Character || r.Chief == null)
+            {
+                ReleaseReplica(r);
+                r.Character = who;
+                r.Chief = new LastShiftChiefFx(world.Root.transform, who.transform, who.characterModel != null ? who.characterModel.transform : who.transform);
+                r.Fx = new LastShiftLeaderFx(world.Root.transform);
+            }
+            LeaderCoopState state = r.State;
+            r.Chief.Lamp(state.Lamp, now);
+
+            BossRushCoopPlayer peer = string.IsNullOrEmpty(state.Target) ? null : BossRushCoop.FindPlayer(state.Target);
+            CharacterMainControl target = peer == null ? null : peer.Character;
+            float charge = (state.Age + now - r.StateAt) / LampCharge;
+            if (target != null && state.Move == (int)LeaderMove.Charge && charge < 1.6f)
+                r.Fx.Beam(LampPoint(who), Chest(target.transform.position), Mathf.Clamp01(charge));
+            else r.Fx.HideBeam();
+            if (target != null && now < r.MarkUntil) r.Fx.Mark(target.transform.position, (r.MarkUntil - now) / MarkSeconds);
+            else r.Fx.HideMark();
+
+            if ((state.Move == (int)LeaderMove.Telegraph || state.Move == (int)LeaderMove.Roll) && !r.Stopped) DrawShunt(r, state, now);
+            else
+            {
+                r.Chief.Clear();
+                if (r.Cart != null && r.Cart.activeSelf) { LastShiftSounds.Stop(r.Cart); r.Cart.SetActive(false); }
+            }
+        }
+
+        private void DrawShunt(LeaderReplica r, LeaderCoopState state, float now)
+        {
+            float age = now - r.MoveAt;
+            if (age < ShuntTelegraph)
+            {
+                if (!r.Whistled) { r.Whistled = true; LastShiftSounds.Play(LastShiftSounds.ChiefWhistleLong, r.Character.gameObject); }
+                r.Chief.Lane(0, state.Origin, state.Origin + state.Dir * state.Length, CartHalf,
+                    Mathf.Clamp01(age / ShuntTelegraph), false, 1f);
+                r.Chief.Flag(true, now);
+                r.Chief.Tick(now);
+                return;
+            }
+            float travelled = CartLead + CartSpeed * (age - ShuntTelegraph);
+            if (travelled >= state.Length)
+            {
+                r.Stopped = true;
+                r.Chief.Clear();
+                if (r.Cart != null) { LastShiftSounds.Stop(r.Cart); r.Cart.SetActive(false); }
+                CartStopFx(state.Origin + state.Dir * state.Length);
+                return;
+            }
+            r.Chief.Lane(0, state.Origin, state.Origin + state.Dir * state.Length, CartHalf, 1f, true,
+                Mathf.Clamp01((state.Length - travelled) / 4f + .3f));
+            r.Chief.Flag(false, now);
+            if (cartTemplate == null) return;
+            if (r.Cart == null)
+            {
+                r.Cart = UnityEngine.Object.Instantiate(cartTemplate.gameObject, world.Root.transform, true);
+                r.Cart.name = "LastShiftRunawayCart_Coop" + r.Ai;
+            }
+            if (!r.Cart.activeSelf) r.Cart.SetActive(true);
+            PlaceCart(r.Cart, state.Origin, state.Dir, travelled);
+            if (!r.Rolled) { r.Rolled = true; LastShiftSounds.Play(LastShiftSounds.CartScreech, r.Cart); }
+        }
+
+        /// <summary>先摘引用再逐件释放：一件表现收不掉，不能打断世界快照，也不能下一帧再抛一次。</summary>
+        private static void ReleaseReplica(LeaderReplica r)
+        {
+            LastShiftChiefFx chiefFx = r.Chief;
+            LastShiftLeaderFx fx = r.Fx;
+            GameObject cart = r.Cart;
+            r.Chief = null; r.Fx = null; r.Cart = null; r.Character = null;
+            if (cart != null) { LastShiftSounds.Stop(cart); UnityEngine.Object.Destroy(cart); }
+            try { if (chiefFx != null) chiefFx.Dispose(); }
+            catch (Exception e) { ModBehaviour.DevLog(LastShiftRaidScene.LogTag + " 小队长投影收尾失败：" + e.Message); }
+            try { if (fx != null) fx.Dispose(); }
+            catch (Exception e) { ModBehaviour.DevLog(LastShiftRaidScene.LogTag + " 小队长红光收尾失败：" + e.Message); }
         }
     }
 }

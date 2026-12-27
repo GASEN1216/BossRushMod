@@ -68,7 +68,7 @@ def main():
         "AffinityManager.cs", "AffinityManagerPersistenceAndDecay.cs", "AffinityManagerStaticCacheReset.cs",
         "AffinityManagerGiftJournal.cs", "AffinityJsonSerializer.cs", "AffinityData.cs", "AffinityConfig.cs", "INPCAffinityConfig.cs", "NPCShopStockLedger.cs")]
     affinity += ["Utilities/SimpleJsonHelper.cs", "Common/Data/BossRushJsonValue.cs",
-                 "Common/Lifecycle/BossRushSaveFileThrottle.cs"]
+                 "Common/Lifecycle/BossRushSlotJsonStore.cs", "Common/Lifecycle/BossRushSaveFileThrottle.cs"]
     daily = ["Integration/DailyReport/" + file for file in (
         "DailyReportService.cs", "DailyReportModels.cs", "DailyReportTuning.cs", "DailyReportCodec.cs",
         "DailyReportBounty.cs", "DailyReportPersistence.cs", "DailyReportSaveCoordinator.cs")]
@@ -76,7 +76,7 @@ def main():
               "Common/Lifecycle/BossRushSaveFileThrottle.cs", "Common/Data/BossRushJsonValue.cs",
               "Utilities/SimpleJsonHelper.cs", "ModeH/ModeHSeedStream.cs"]
     presentation = ["Integration/Affinity/INPCAffinityConfig.cs"] + ["Integration/Affinity/Core/" + file for file in (
-        "INPCGiftConfig.cs", "INPCDialogueConfig.cs", "INPCShopConfig.cs", "INPCGiftContainerConfig.cs", "INPCRelationshipDialogueConfig.cs")] + ["Integration/Affinity/NPCShopStockLedger.cs"]
+        "INPCGiftConfig.cs", "INPCDialogueConfig.cs", "INPCShopConfig.cs", "INPCGiftContainerConfig.cs", "INPCRelationshipDialogueConfig.cs", "DialogueLinePicker.cs")] + ["Integration/Affinity/NPCShopStockLedger.cs"]
     presentation += ["Integration/Affinity/NPCs/GoblinAffinityConfig.cs", "Integration/Affinity/NPCs/GoblinAffinityConfig_LanguageCache.cs", "Integration/Affinity/NPCs/GoblinAffinityConfig_Persona.cs", "Integration/Affinity/NPCs/NurseAffinityConfig.cs", "Integration/Dialogue/DialogueActorFactory.cs"]
     wedding = "Integration/Wedding/NPCMarriageSystem.cs"
     generated = "using System; using UnityEngine; namespace BossRush {\n" + extract(wedding, "internal static class WeddingBuildingRequirementsPatch") + "\n" + extract(wedding, "internal static class WeddingBuildingRuntimePolicy") + "\n}"
@@ -97,7 +97,7 @@ def main():
     mail = "\n".join(extract(courier + "CourierService_CloseAndCleanup.cs", sig) for sig in ["internal static bool CanBufferItemsSilently", "internal static int BufferItemsSilently"])
     generated += "\nnamespace BossRush {using UnityEngine; using ItemStatsSystem; public static partial class CourierService {" + mail + "}}"
     generated += "\nnamespace BossRush {using UnityEngine; using ItemStatsSystem; public static partial class NPCGiftContainerService {" + extract("Integration/Affinity/Services/NPCGiftContainerService.cs", "private static void DropItemOnGround") + "}}"
-    results["Transactions"] = build("Transactions", [courier + "DepositDataManager.cs", courier + "StorageDepositSingleRetrieve.cs"], generated)
+    results["Transactions"] = build("Transactions", [courier + "DepositDataManager.cs", courier + "StorageDepositSingleRetrieve.cs", "Common/Packs/BossRushPackAttributes.cs"], generated)
     if (HERE / "Reforge.cs").exists():
         generated = "using System; using UnityEngine; using Duckov.Economy; using Duckov.UI; using ItemStatsSystem; namespace BossRush { public static partial class ReforgeSystem {\n" + extract("Integration/Reforge/ReforgeSystem.cs", "public static bool CanExecuteReforge") + "\n} public sealed partial class ReforgeUIManager {\n" + extract("Integration/Reforge/ReforgeUIManager_Reforge.cs", "private int GetReforgePrice()") + "\n" + extract("Integration/Reforge/ReforgeUIManager_Reforge.cs", "private void OnReforgeButtonClick()") + "\n}}"
         results["Reforge"] = build("Reforge", [], generated)

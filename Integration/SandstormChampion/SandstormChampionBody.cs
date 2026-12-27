@@ -149,6 +149,16 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 退场的爆发只在本机放：联机时每台机器都有自己这具砂身，倒下时各演各的，
+        /// 所以直接建粒子，不走会被投影转发的 PlayBurst。画面与 PlayBurst 相同。
+        /// </summary>
+        private static void LocalBurst(Vector3 position, BossRushFxBurst spec)
+        {
+            ParticleSystem ps = BossRushFxKit.CreateInactiveBurst(spec);
+            if (ps != null) BossRushFxKit.StartBurst(ps, position);
+        }
+
+        /// <summary>
         /// 冠军之影倒下：沙身向四周塌成一圈厚砂环，身体高度处的砂团往下泻，贴地冲击环推开，
         /// 两眼最后一闪；中心一束细而高的金色光流缓缓升起——星阙就立在这束光里。
         /// </summary>
@@ -168,7 +178,7 @@ namespace BossRush
             collapse.GrowTo = 2.2f;
             collapse.FastGrow = true;
             collapse.ShapeRadius = 1f * s;
-            BossRushFxKit.PlayBurst(at + Vector3.up * 0.15f, collapse);
+            LocalBurst(at + Vector3.up * 0.15f, collapse);
 
             BossRushFxBurst pour = BossRushFxKit.Dust(SandstormChampionConfig.SandDark, 26);
             pour.Radial = false;
@@ -183,14 +193,14 @@ namespace BossRush
             pour.LifeMin = 1f;
             pour.LifeMax = 1.6f;
             pour.GrowTo = 1.6f;
-            BossRushFxKit.PlayBurst(at + Vector3.up * (2.2f * s), pour);
+            LocalBurst(at + Vector3.up * (2.2f * s), pour);
 
             Color ring = SandstormChampionConfig.EyeColor;
             ring.a = 0.7f;
-            BossRushFxKit.PlayBurst(at + Vector3.up * 0.08f, BossRushFxKit.Shockwave(ring, 2f * s, 7.5f, 0.85f, true));
+            LocalBurst(at + Vector3.up * 0.08f, BossRushFxKit.Shockwave(ring, 2f * s, 7.5f, 0.85f, true));
 
             Vector3 eyes = at + Vector3.up * (2.25f * s);
-            BossRushFxKit.PlayBurst(eyes, BossRushFxKit.Glint(SandstormChampionConfig.EyeColor, 2.6f * s, 0.28f));
+            LocalBurst(eyes, BossRushFxKit.Glint(SandstormChampionConfig.EyeColor, 2.6f * s, 0.28f));
 
             BossRushFxBurst soul = BossRushFxKit.Sparks(SandstormChampionConfig.EyeColor, 48);
             soul.Cone = 7f;
@@ -207,14 +217,14 @@ namespace BossRush
             soul.Stretch = 0.05f;
             soul.GrowTo = 0.35f;
             soul.FadeIn = 0.05f;
-            BossRushFxKit.PlayBurst(at + Vector3.up * 0.2f, soul);
+            LocalBurst(at + Vector3.up * 0.2f, soul);
 
             BossRushFxBurst sparks = BossRushFxKit.Sparks(SandstormChampionConfig.Ember, 30);
             sparks.Upward = true;
             sparks.SpeedMin = 6f;
             sparks.SpeedMax = 11f;
             sparks.Gravity = 0.6f;
-            BossRushFxKit.PlayBurst(at + Vector3.up * 1.5f, sparks);
+            LocalBurst(at + Vector3.up * 1.5f, sparks);
 
             SandstormChampionAssetManager.ShakeNear(at, 0.45f, 30f);
         }
@@ -229,10 +239,10 @@ namespace BossRush
             dust.SizeMin = 0.7f * _scale;
             dust.SizeMax = 1.2f * _scale;
             dust.FastGrow = true;
-            BossRushFxKit.PlayBurst(at + Vector3.up * 0.1f, dust);
+            LocalBurst(at + Vector3.up * 0.1f, dust);
             BossRushFxBurst sparks = BossRushFxKit.Sparks(SandstormChampionConfig.Ember, 10);
             sparks.Upward = true;
-            BossRushFxKit.PlayBurst(at + Vector3.up * (1.2f * _scale), sparks);
+            LocalBurst(at + Vector3.up * (1.2f * _scale), sparks);
         }
 
         private void HideBaseRenderers()

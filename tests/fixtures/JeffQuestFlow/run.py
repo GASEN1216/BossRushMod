@@ -26,10 +26,22 @@ def main():
         depth += (source[end] == '{') - (source[end] == '}')
         end += 1
     extracted = OUT / 'ModeHCompletion.cs'
+    # 缺包换现金按各入场物配置里写死的价值算；配置类本身连着 Unity，只把常量原样抄进替身，数不会漂。
+    def const(path, name):
+        found = re.findall(r'public const int ' + name + r' = (\d+);', (ROOT / path).read_text(encoding='utf-8-sig'))
+        assert len(found) == 1, (path, name)
+        return found[0]
+    entry_values = OUT / 'EntryItemValues.cs'
+    entry_values.write_text('namespace BossRush {\n'
+        + ' static class RelicEggConfig { public const int VALUE = ' + const('Integration/Items/RelicEggConfig.cs', 'VALUE') + '; }\n'
+        + ' static class ZombieTideInvitationConfig { public const int DEFAULT_PRICE = ' + const('Integration/Items/ZombieTideInvitationConfig.cs', 'DEFAULT_PRICE') + '; }\n'
+        + ' static class PortableSafeZoneDeviceConfig { public const int VALUE = ' + const('Integration/Items/PortableSafeZoneDeviceConfig.cs', 'VALUE') + '; }\n'
+        + '}\nnamespace Duckov.Economy { public static class EconomyManager { public const int CashItemID = 451; } }\n', encoding='utf-8')
     extracted.write_text('namespace BossRush { internal sealed partial class ModeHRuntimeModule {\n'
                          + source[start:end] + '\n}}', encoding='utf-8')
     paths = [ROOT / name for name in (
         'Utilities/OfficialQuests/OfficialQuestProjection.cs',
+        'Utilities/OfficialQuests/OfficialQuestGiverLocator.cs', 'Patches/BaseHub/BaseHubBoatPatch.cs',
         'Utilities/OfficialQuests/OfficialQuestBinding.cs',
         'Utilities/OfficialQuests/OfficialQuestComponents.cs',
         'Utilities/OfficialQuests/OfficialQuestItemRules.cs', 'Campaign/CampaignRewardTable.cs',
@@ -39,7 +51,8 @@ def main():
         'Campaign/CampaignModels.cs', 'Campaign/CampaignTuning.cs',
         'Common/Data/BossRushJsonValue.cs', 'Utilities/SimpleJsonHelper.cs',
         'ModeH/ModeHCanonicalDigest.cs', 'ModeH/ModeHSeedStream.cs',
-    )] + [HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'OfficialAssemblyContract.cs', extracted]
+        'Common/Packs/BossRushPacks.cs', 'Common/Packs/BossRushPackOwnership.cs', 'Common/Packs/BossRushPackAttributes.cs', 'Campaign/CampaignPackRewards.cs',
+    )] + [HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'OfficialAssemblyContract.cs', extracted, entry_values]
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0067;0414</NoWarn></PropertyGroup><ItemGroup>'
     project += ''.join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in paths)
     project += '</ItemGroup></Project>'

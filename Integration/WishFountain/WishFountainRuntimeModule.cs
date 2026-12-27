@@ -6,6 +6,7 @@ using UnityEngine;
 namespace BossRush
 {
     /// <summary>许愿台建筑运行时状态与宿主生命周期归属。</summary>
+    [BossRushPack(BossRushPackIds.WishFountain)]
     internal sealed partial class WishFountainRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour _owner;

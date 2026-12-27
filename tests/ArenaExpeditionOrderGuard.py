@@ -240,7 +240,7 @@ def check_run_wiring(errors):
             "[Rules] Tick 里的波间间隔也必须乘战帖休整倍率")
     beacon = compact(body_of(read("WavesArena", module + "BossAccess.cs"),
                              "internal void CopyMapBeaconBossesTo(ICollection<CharacterMainControl> destination)"))
-    require(errors, beacon.startswith("if(ArenaExpeditionTuning.HidesMapBeacons(LiveExpeditionTier(),LiveExpeditionRaise()))return;"),
+    require(errors, beacon.startswith("if(!BossRushCoop.IsConnected&&ArenaExpeditionTuning.HidesMapBeacons(LiveExpeditionTier(),LiveExpeditionRaise()))return;"),
             "[Rules] 失明必须挡在烽烟圈竞技场来源的入口（CopyMapBeaconBossesTo 第一句）")
 
     arena_host = compact(read("WavesArena", "WavesArena.cs"))

@@ -581,6 +581,40 @@ internal static class Program
             BossRushCoop.IsConnected=false;BossRushCoop.RunId="";BossRushCoop.LocalAssetId="offline";
             using(var battle=new Battle()){var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);runtime.FreezeAsset();Check(!runtime.CoopRunWasClient&&runtime.CoopRunHasWorldAuthority&&runtime.CanContinueWorld,"无COOP原单机仍有完整世界权限和续行");}
         });
+        Case("客机本机阵亡不等房主收据就记一次败北，准入前不结算",()=>{
+            BossRushCoop.IsConnected=true;BossRushCoop.IsHost=false;ModeGDeathRouting.PlayerDefeats=0;ModeGEntryRuntime.PublishedPlayerDeaths=0;
+            try {
+                using(var battle=new Battle()) {
+                    var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);runtime.FreezeAsset();
+                    runtime.AuditPlayerDead(battle.player.Health);
+                    Check(ModeGDeathRouting.PlayerDefeats==0,"未取得资格前不记败北");
+                    Check(runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=1,Admission=true,Sequence=9000,Order=0}),"阵亡回归真实准入");
+                    runtime.AuditPlayerDead(battle.player.Health);runtime.AuditPlayerDead(battle.player.Health);
+                    Check(ModeGDeathRouting.PlayerDefeats==1&&battle.state.battleResult==ModeGBattleResult.Defeat
+                        &&battle.state.exitReason==ModeGExitReason.PlayerDeath,"没有收据也记且只记一次败北");
+                    Check(ModeGEntryRuntime.PublishedPlayerDeaths==0,"客机不发布世界死亡事实");
+                    Check(ReferenceEquals(ModeGDeathRouting.LastKiller,battle.boss),"房主转来的伤害不带攻击者：场上只有一只 Boss 时按它补击杀者");
+                }
+                using(var battle=new Battle()) {
+                    var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);runtime.FreezeAsset();
+                    var second=Character(100f);battle.state.RegisterTrackedBoss(second.Health,second);
+                    Check(runtime.ApplyCoopCombat(new ModeGCoopCombat{Run=1,Admission=true,Sequence=9000,Order=0}),"多 Boss 用例取得资格");
+                    ModeGDeathRouting.LastKiller=battle.boss;runtime.AuditPlayerDead(battle.player.Health);
+                    Check(ModeGDeathRouting.LastKiller==null,"多只 Boss 同场认不出是谁，不猜击杀者");
+                }
+            } finally {BossRushCoop.IsConnected=false;BossRushCoop.IsHost=false;}
+        });
+        Case("客机同一条弹药禁令只计一次，未公布过的照计",()=>{
+            var plan=ModeGWavePlan.Build(1,ModeGRunFormat.RematchMix,new[]{"managed_a","managed_b","managed_c"},new List<string>{"boss_0","boss_1"},0,null,1,null);
+            foreach(bool published in new[]{true,false}) using(var battle=new Battle()) {
+                var runtime=new ModeGRuntimeModule(battle.state,battle.telemetry,battle.adaptive);
+                Shoot(Gun(published?410:411));
+                runtime.AuditGuestWave(plan,2,published);
+                var progress=runtime.BuildContractProgress();
+                Check(battle.telemetry.ArmedBanAmmoTypeId==(published?410:411),"本波禁令已武装");
+                Check(progress.ammoBanCount==1&&progress.ammoBanAvailableOnNemesisWaves==1,"一条禁令计一次: "+progress.ammoBanCount);
+            }
+        });
         Console.WriteLine("ModeGCombat: "+passed+" PASS / "+failed+" FAIL");
         return failed==0 ? 0 : 1;
     }

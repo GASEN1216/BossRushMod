@@ -193,11 +193,13 @@ namespace BossRush
                 damageInfo.damagePoint = player.transform.position;
                 damageInfo.AddElementFactor(ElementTypes.fire, 1f);
 
-                // 造成伤害
-                player.Health.Hurt(damageInfo);
+                // 造成伤害；联机时队友的点燃随这一下伤害带到他本人那边，对代理 AddBuff 到不了他
+                bool teammate = CoopCombat.IsTeammate(player);
+                if (teammate && cachedBurnBuff != null) { damageInfo.buff = cachedBurnBuff; damageInfo.buffChance = 1f; }
+                CoopCombat.HurtPlayer(player, damageInfo);
 
                 // 施加点燃Buff
-                if (cachedBurnBuff != null)
+                if (!teammate && cachedBurnBuff != null)
                 {
                     player.AddBuff(cachedBurnBuff, bossCharacter, 0);
                 }

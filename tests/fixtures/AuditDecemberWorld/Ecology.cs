@@ -124,33 +124,38 @@ namespace BossRush
         public CharacterMainControl Character;public bool Down,Dormant,Alive=true;
     }
     class Fx {public void Cancel(){} public void Land(){} public void Fire(){} public void Pulse(){} public void SetPosition(Vector3 p){}}
+    struct BestiaryMight {}
     class BestiaryAbilityCast
     {
         public BestiaryAbility A; public bool FromDeath,TravelBreach;
         public BestiaryMember Owner; public CharacterMainControl Source,Target;
-        public Teams Team; public float FamilyDamage; public Vector3 To;
+        public Teams Team; public BestiaryMight Might; public Vector3 To;
         public Fx Lob,Telegraph;
     }
     class BestiaryAbilityArea
     {
-        public bool Live,Effects; public float NextTick,Until,Radius,FamilyDamage;
+        public bool Live,Effects; public float NextTick,Until,Radius; public BestiaryMight Might;
         public BestiaryMember Follow;public CharacterMainControl LairVictim,Source;public Teams Team;
-        public Vector3 Center;public Fx Fx;public BestiaryAbility A;
+        public Vector3 Center;public Fx Fx;public BestiaryAbility A;public bool Shown=true;
     }
     static class BestiaryAbilityRules {public static float CastRadius(BestiaryAbility a){return a.Radius;} public const int FlareRally=1;}
-    static class BestiaryAbilityFx {public static void Impact(Vector3 p,int s,float r){}}
+    static class BestiaryFxTelegraph {public static void Landed(Vector3 p,float r,int s){}}
     static class BestiaryMechanicJudge {public static BestiaryAbility ExplodeStrike;}
     enum BestiaryHitScene {SplitExplodeDeath} enum BestiaryHitTier {Medium} enum BestiaryHitMaterial {Flesh}
     static class BestiaryHitFeel {public static void Play(params object[] p){}}
+    // 联机版给范围招式加了队友结算；这份夹具是单机口径：没有队友，也不是房主。
+    static class BossRushCoop { public static bool IsHost { get { return false; } } }
     partial class TapeProbe
     {
+        private static bool Teammate(CharacterMainControl p) { return false; }
+        private int HitTeammates(BestiaryAbility a,Teams team,CharacterMainControl source,BestiaryMight might,Vector3 center,float r2,bool dodgeable,float now,CharacterMainControl lairVictim) { return 0; }
         private CharacterMainControl player=new CharacterMainControl();
         private List<BestiaryMember> members=new List<BestiaryMember>();
         private BestiaryAbilityArea[] areas=new BestiaryAbilityArea[1];
-        private BestiaryAbilityArea CreateArea(BestiaryAbility a,Teams team,CharacterMainControl src,float dmg,Vector3 p,float r,BestiaryMember follow,float until,bool quiet,float now)
+        private BestiaryAbilityArea CreateArea(BestiaryAbility a,Teams team,CharacterMainControl src,BestiaryMight dmg,Vector3 p,float r,BestiaryMember follow,float until,bool quiet,float now)
         { return areas[0]=new BestiaryAbilityArea{A=a,Source=src,Team=team,Center=p,Radius=r,Live=true,Effects=true,Until=until}; }
         private bool Hittable(CharacterMainControl c,Teams team,Vector3 p,float r2) {return (c.transform.position-p).sqrMagnitude<=r2;}
-        private bool HitOne(BestiaryAbility a,CharacterMainControl c,bool main,CharacterMainControl src,float dmg,Vector3 p,bool dodge,float now) {c.Hits++;return true;}
+        private bool HitOne(BestiaryAbility a,CharacterMainControl c,bool main,CharacterMainControl src,BestiaryMight dmg,Vector3 p,bool dodge,float now) {c.Hits++;return true;}
         private void RetireArea(BestiaryAbilityArea a,float fade) {a.Live=false;}
         private void BigBodyStrike(BestiaryAbilityCast c,bool impact,float now){}
         private void Rally(params object[] args){}

@@ -20,7 +20,7 @@ Three regular companions with their own services and affinity stories, plus the 
   - **Zheling** (Mirrorwater Temple) — rests for the rest of the raid after a challenge
 - **Tidegate · Old Zha** — chat, gifts, Lv.10 affinity, marriage (see Tidegate)
 - **Last Shift Yard · Yu Xiang** — Hidden Warehouse ticket inspector who drives the yard's story (see Last Shift Yard)
-- **Moonwatch Vale · Auntie Bell & 12 Valley Residents** — **Auntie Bell** at the base commuter bus handles boarding and the duty log, while twelve residents across the five districts offer stalls, services and 17 errands (see Moonwatch Vale)
+- **Moonwatch Vale · Auntie Bell & 12 Valley Residents** — **Auntie Bell** at the base commuter bus handles boarding and the duty log, while twelve residents across the five districts offer stalls, services and 20 errands (see Moonwatch Vale)
 
 ### Affinity System
 

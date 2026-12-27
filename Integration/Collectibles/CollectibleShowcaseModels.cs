@@ -115,8 +115,7 @@ namespace BossRush
 
         private static string ModelPath(string key)
         {
-            string modPath = ModBehaviour.GetModPath();
-            return string.IsNullOrEmpty(modPath) || string.IsNullOrEmpty(key) ? null : Path.Combine(modPath, ModelFolder + key + ".brcm");
+            return string.IsNullOrEmpty(key) ? null : BossRushPacks.AssetPath(ModelFolder + key + ".brcm");
         }
 
         private static ItemGraphicInfo GetTemplate(CollectibleDefinition def, Item item, string extra)
@@ -159,7 +158,7 @@ namespace BossRush
 
         private static ItemGraphicInfo LoadModel(string key, Action<GameObject> attach, string folder = ModelFolder)
         {
-            string path = folder == ModelFolder ? ModelPath(key) : Path.Combine(ModBehaviour.GetModPath(), folder + key + ".brcm");
+            string path = folder == ModelFolder ? ModelPath(key) : BossRushPacks.AssetPath(folder + key + ".brcm");
             if (path == null || !File.Exists(path)) return null;
             if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) return null;
             Mesh mesh = null;
@@ -228,96 +227,154 @@ namespace BossRush
             return cachedMaterialTemplate;
         }
 
-        /// <summary>解析 .brcm（布局见 tools/collectible_showcase_pack.py）；任何一处不自洽都返回 false。</summary>
+        /// <summary>单个模型的托管数据。后台解码不访问场景，也不持有需要主线程销毁的资源。</summary>
+        internal sealed class DecodedModel
+        {
+            internal Vector3[] Vertices, Normals;
+            internal Vector2[] UV;
+            internal int[] Indices;
+            internal int Size, MipCount;
+            /// <summary>1 DXT1（底色）、2 DXT5（金属度与光滑度）、3 BC5（法线）。后两种只有百兽厅的地景在用。</summary>
+            internal int Format;
+            /// <summary>贴图字节就留在读进来的文件缓冲里，不另拷一份；上传时按偏移直接喂给贴图。</summary>
+            internal byte[] TextureSource;
+            internal int TextureOffset, TextureLength;
+        }
+
+        /// <summary>单件物品仍可同步创建。百兽厅批量加载会分开调 Decode 和 Upload。</summary>
         internal static bool Parse(byte[] data, string name, out Mesh mesh, out Texture2D texture, bool readable = false)
         {
             mesh = null;
             texture = null;
-            if (data == null || data.Length < 64) return false;
+            DecodedModel model = Decode(data);
+            if (model == null) return false;
+            Upload(model, name, out mesh, out texture, readable);
+            return true;
+        }
+
+        private static int UInt16At(byte[] data, int offset)
+        {
+            return data[offset] | (data[offset + 1] << 8);
+        }
+
+        /// <summary>
+        /// 解析 .brcm（布局见 tools/collectible_showcase_pack.py）。只用托管数组与向量值类型。
+        /// 返回的模型一直引用 <paramref name="data"/>（贴图字节不再另拷），上传前调用方不能改写或复用这块缓冲。
+        /// </summary>
+        internal static DecodedModel Decode(byte[] data)
+        {
+            if (data == null || data.Length < 64) return null;
             Vector3[] vertices;
             Vector3[] normals;
             Vector2[] uvs;
             int[] indices;
-            int width, height, mipCount;
-            byte[] textureData;
+            int width, height, mipCount, format;
+            int textureOffset, textureLength;
             using (MemoryStream stream = new MemoryStream(data, false))
             using (BinaryReader reader = new BinaryReader(stream))
             {
-                if (reader.ReadUInt32() != BrcmMagic || reader.ReadInt32() != 1) return false;
+                if (reader.ReadUInt32() != BrcmMagic || reader.ReadInt32() != 1) return null;
                 int vertexCount = reader.ReadInt32();
                 int indexCount = reader.ReadInt32();
                 int indexBits = reader.ReadInt32();
-                if (vertexCount < 3 || vertexCount > MaxVertices || indexCount < 3 || indexCount % 3 != 0) return false;
-                if (indexBits != 16 && indexBits != 32) return false;
+                if (vertexCount < 3 || vertexCount > MaxVertices || indexCount < 3 || indexCount % 3 != 0) return null;
+                if (indexBits != 16 && indexBits != 32) return null;
                 Vector3 min = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
                 Vector3 max = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
                 Vector3 span = max - min;
                 long needed = (long)vertexCount * 14 + (long)indexCount * (indexBits / 8);
-                if (stream.Length - stream.Position < needed) return false;
+                int padding = indexBits == 16 && indexCount % 2 == 1 ? 2 : 0;
+                if (stream.Length - stream.Position < needed + padding + 20) return null;
 
+                // 一次核对全部长度，直接读小端顶点和索引，避免每个分量都调用 BinaryReader。
+                int offset = (int)stream.Position;
                 vertices = new Vector3[vertexCount];
-                for (int i = 0; i < vertexCount; i++)
+                for (int i = 0; i < vertexCount; i++, offset += 6)
                 {
                     vertices[i] = new Vector3(
-                        min.x + reader.ReadUInt16() / 65535f * span.x,
-                        min.y + reader.ReadUInt16() / 65535f * span.y,
-                        min.z + reader.ReadUInt16() / 65535f * span.z);
+                        min.x + UInt16At(data, offset) / 65535f * span.x,
+                        min.y + UInt16At(data, offset + 2) / 65535f * span.y,
+                        min.z + UInt16At(data, offset + 4) / 65535f * span.z);
                 }
                 normals = new Vector3[vertexCount];
-                for (int i = 0; i < vertexCount; i++)
+                for (int i = 0; i < vertexCount; i++, offset += 4)
                 {
-                    Vector3 n = new Vector3(reader.ReadSByte() / 127f, reader.ReadSByte() / 127f, reader.ReadSByte() / 127f);
-                    reader.ReadSByte();
+                    Vector3 n = new Vector3(unchecked((sbyte)data[offset]) / 127f,
+                        unchecked((sbyte)data[offset + 1]) / 127f, unchecked((sbyte)data[offset + 2]) / 127f);
                     normals[i] = n.sqrMagnitude > 1e-6f ? n.normalized : Vector3.up;
                 }
                 uvs = new Vector2[vertexCount];
-                for (int i = 0; i < vertexCount; i++) uvs[i] = new Vector2(reader.ReadUInt16() / 65535f, reader.ReadUInt16() / 65535f);
+                for (int i = 0; i < vertexCount; i++, offset += 4)
+                    uvs[i] = new Vector2(UInt16At(data, offset) / 65535f, UInt16At(data, offset + 2) / 65535f);
                 indices = new int[indexCount];
-                for (int i = 0; i < indexCount; i++)
+                int stride = indexBits / 8;
+                for (int i = 0; i < indexCount; i++, offset += stride)
                 {
-                    int index = indexBits == 32 ? reader.ReadInt32() : reader.ReadUInt16();
-                    if (index < 0 || index >= vertexCount) return false;
+                    int index = UInt16At(data, offset);
+                    if (indexBits == 32) index |= UInt16At(data, offset + 2) << 16;
+                    if (index < 0 || index >= vertexCount) return null;
                     indices[i] = index;
                 }
-                if (indexBits == 16 && indexCount % 2 == 1) reader.ReadUInt16();
+                stream.Position = offset + padding;
 
                 width = reader.ReadInt32();
                 height = reader.ReadInt32();
                 mipCount = reader.ReadInt32();
-                int format = reader.ReadInt32();
+                format = reader.ReadInt32();
                 int textureBytes = reader.ReadInt32();
-                if (format != 1 || width < 4 || width > 2048 || height != width || mipCount < 1 || mipCount > 12) return false;
-                if (textureBytes != Dxt1Bytes(width, height, mipCount) || stream.Length - stream.Position != textureBytes) return false;
-                textureData = reader.ReadBytes(textureBytes);
+                if (format < 1 || format > 3 || width < 4 || width > 2048 || height != width || mipCount < 1 || mipCount > 12) return null;
+                if (textureBytes != BlockBytes(width, height, mipCount, format == 1 ? 8 : 16) || stream.Length - stream.Position != textureBytes) return null;
+                // 上面已核对贴图块正好占到文件末尾：记下位置就够了，不用 ReadBytes 再拷一份。
+                textureOffset = (int)stream.Position;
+                textureLength = textureBytes;
             }
+            return new DecodedModel
+            {
+                Vertices = vertices, Normals = normals, UV = uvs, Indices = indices,
+                Size = width, MipCount = mipCount, Format = format,
+                TextureSource = data, TextureOffset = textureOffset, TextureLength = textureLength
+            };
+        }
 
+        /// <summary>在 Unity 主线程创建网格与贴图，由调用方管理资源寿命。</summary>
+        internal static void Upload(DecodedModel model, string name, out Mesh mesh, out Texture2D texture, bool readable = false, bool tangents = false)
+        {
+            // 贴图是按指针喂的，原生层不认数组边界：先核对贴图块整个落在缓冲里，再建任何 Unity 对象。
+            // Decode 出来的模型一定对得上；对不上说明模型被别处改过，抛托管异常，不让它越界读。
+            byte[] source = model.TextureSource;
+            if (source == null || model.TextureOffset < 0 || model.TextureLength <= 0 || model.TextureOffset > source.Length - model.TextureLength)
+                throw new InvalidDataException("模型贴图块不在文件缓冲里：" + name);
             mesh = new Mesh();
             mesh.name = "BossRush_Collectible_" + name;
-            if (vertices.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            mesh.vertices = vertices;
-            mesh.normals = normals;
-            mesh.uv = uvs;
-            mesh.triangles = indices;
-            mesh.RecalculateBounds();
+            if (model.Vertices.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.vertices = model.Vertices;
+            mesh.normals = model.Normals;
+            mesh.uv = model.UV;
+            mesh.triangles = model.Indices;    // 赋值时 Unity 同时重算 bounds
+            if (tangents) mesh.RecalculateTangents();   // 要读法线贴图的才算
             mesh.UploadMeshData(!readable);   // 当碰撞用或还要切开的网格得留着可读
 
-            texture = new Texture2D(width, height, TextureFormat.DXT1, mipCount, false);
+            TextureFormat packed = model.Format == 2 ? TextureFormat.DXT5 : model.Format == 3 ? TextureFormat.BC5 : TextureFormat.DXT1;
+            texture = new Texture2D(model.Size, model.Size, packed, model.MipCount, model.Format != 1);   // 底色是 sRGB，另两种是数据
             texture.name = "BossRush_Collectible_" + name;
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Trilinear;
             texture.anisoLevel = 2;
-            texture.LoadRawTextureData(textureData);
+            // 钉住文件缓冲，从贴图块的位置直接喂给贴图；LoadRawTextureData 当场拷进贴图，钉住只需盖住这一次调用。
+            System.Runtime.InteropServices.GCHandle pinned = System.Runtime.InteropServices.GCHandle.Alloc(
+                source, System.Runtime.InteropServices.GCHandleType.Pinned);
+            try { texture.LoadRawTextureData(IntPtr.Add(pinned.AddrOfPinnedObject(), model.TextureOffset), model.TextureLength); }
+            finally { pinned.Free(); }
             texture.Apply(false, true);
-            return true;
         }
 
-        private static int Dxt1Bytes(int width, int height, int mipCount)
+        private static int BlockBytes(int width, int height, int mipCount, int block)
         {
             int total = 0;
             for (int i = 0; i < mipCount; i++)
             {
                 int w = Math.Max(1, width >> i), h = Math.Max(1, height >> i);
-                total += Math.Max(1, (w + 3) / 4) * Math.Max(1, (h + 3) / 4) * 8;
+                total += Math.Max(1, (w + 3) / 4) * Math.Max(1, (h + 3) / 4) * block;
             }
             return total;
         }

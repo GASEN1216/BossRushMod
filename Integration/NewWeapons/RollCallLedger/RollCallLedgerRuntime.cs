@@ -96,6 +96,7 @@ namespace BossRush
                 if (!hurtSubscribed)
                 {
                     Health.OnHurt += OnHurt;
+                    CoopCombat.Hit += OnHurt; // 联机客机打敌人只从房主回执这里来
                     hurtSubscribed = true;
                 }
             }
@@ -111,6 +112,7 @@ namespace BossRush
             if (hurtSubscribed)
             {
                 Health.OnHurt -= OnHurt;
+                CoopCombat.Hit -= OnHurt;
                 hurtSubscribed = false;
             }
             owner = null;

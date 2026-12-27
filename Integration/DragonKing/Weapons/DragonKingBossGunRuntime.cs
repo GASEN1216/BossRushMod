@@ -12,6 +12,7 @@ using UnityEngine;
 
 namespace BossRush
 {
+    [BossRushAlwaysOn("龙皇武器的行为跟着物品走")]
     public static partial class DragonKingBossGunRuntime
     {
         private const int ShotMarkerBase = 1000000;
@@ -129,6 +130,7 @@ namespace BossRush
             }
 
             Health.OnHurt += OnDragonKingBossGunHurt;
+            CoopCombat.Hit += OnDragonKingBossGunConfirmed;
             CharacterMainControl.OnMainCharacterChangeHoldItemAgentEvent += OnWarmupOwnerHoldChanged;
             hurtEventSubscribed = true;
             WarmupProjectileCache();
@@ -150,6 +152,7 @@ namespace BossRush
             if (hurtEventSubscribed)
             {
                 Health.OnHurt -= OnDragonKingBossGunHurt;
+                CoopCombat.Hit -= OnDragonKingBossGunConfirmed;
                 CharacterMainControl.OnMainCharacterChangeHoldItemAgentEvent -= OnWarmupOwnerHoldChanged;
                 hurtEventSubscribed = false;
             }
@@ -167,6 +170,7 @@ namespace BossRush
             processedHitPairs.Clear();
             processedGroundZoneShots.Clear();
             processedHitKeysToRemove.Clear();
+            DragonWeaponPendingHits.Clear();
             cachedDragonProjectile = null;
             cachedExplosionFx = null;
             cachedNativeRocketProjectile = null;
@@ -401,6 +405,26 @@ namespace BossRush
             return true;
         }
 
+        /// <summary>联机客机：房主确认打中后才响。回执不带弹丸标记，领回出手时记下的那个再走同一套印记规则。</summary>
+        private static void OnDragonKingBossGunConfirmed(Health health, DamageInfo damageInfo)
+        {
+            if (damageInfo.fromWeaponItemID != DragonKingBossGunConfig.WeaponTypeId ||
+                damageInfo.isFromBuffOrEffect ||
+                damageInfo.isExplosion)
+            {
+                return;
+            }
+
+            float marker;
+            if (!DragonWeaponPendingHits.TryTake(health, DragonKingBossGunConfig.WeaponTypeId, out marker))
+            {
+                return;
+            }
+
+            damageInfo.buffChance = marker;
+            OnDragonKingBossGunHurt(health, damageInfo);
+        }
+
         private static void OnDragonKingBossGunHurt(Health health, DamageInfo damageInfo)
         {
             if (health == null)
@@ -411,6 +435,12 @@ namespace BossRush
             if (damageInfo.fromWeaponItemID != DragonKingBossGunConfig.WeaponTypeId ||
                 damageInfo.isFromBuffOrEffect ||
                 damageInfo.isExplosion)
+            {
+                return;
+            }
+
+            // 印记各记各的：队友打出来的由他自己的机器记（凭回执），房主这里不替他记，免得同一层印记两头各爆一次
+            if (CoopCombat.IsTeammate(damageInfo.fromCharacter))
             {
                 return;
             }

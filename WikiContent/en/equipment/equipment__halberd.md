@@ -15,23 +15,25 @@ The most mechanically rich melee weapon in the mod: three-hit combo, Dragon Flam
 
 Combo window 0.75s; miss it and the chain resets.
 
-1. **Flame Sweep** — 2.8m, 150°, 55 dmg
-2. **Dragon Flame Uppercut** — 2.2m, 90°, 65 dmg, **launches enemies 1.5m**
-3. **Realm Cleave** — 3.3m, 120°, 85 dmg, **pulls enemies 1m toward you**
+1. **Flame Sweep** — 2.8m front half-circle, 55 dmg
+2. **Dragon Flame Uppercut** — 2.2m front half-circle, ~72 dmg, **launches enemies 1.5m**
+3. **Realm Cleave** — 3.3m front half-circle, 99 dmg, **pulls enemies 1m toward you**
 
 Every hit: +15 fire bonus, 2s burn, +1 Dragon Flame Mark.
+
+Bosses and lair lords are not launched or pulled; they still take the damage, burn and marks.
 
 ### Dragon Flame Mark
 
 - Max 5 stacks / 6s duration (refreshed on hit)
 - **Detonated by Dragon Lord Fissure** — 30 dmg/stack (5 stacks = 150 bonus damage)
 
-### Dragon Lord Fissure (Right Click)
+### Dragon Lord Fissure (Aim Key, Right-Click by Default)
 
 - **Cooldown**: 5s / **Stamina**: 20
 - Hold to show the jump arc (orange = clear, red = blocked), release to leap
 - **Landing**: 80 dmg in 3.5m radius
-- **Fire Pillars**: 6 in a ring (1.8m), 45 dmg each, 1.2m radius, 2s
+- **Fire Pillars**: one at the landing spot and five around it (1.8m out); each burns 2s, 45 dmg every 0.5s within 1.2m
 - **Auto-detonates** all Dragon Flame Marks on enemies in range
 
 ### Combat Loop

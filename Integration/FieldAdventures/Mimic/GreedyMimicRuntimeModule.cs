@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace BossRush
 {
+    [BossRushPack(BossRushPackIds.FieldAdventures)]
     internal sealed partial class GreedyMimicRuntimeModule : BossRushRuntimeModuleBase
     {
         private ModBehaviour owner;
@@ -38,11 +39,13 @@ namespace BossRush
                 Scene scene;
                 if (encounter != null)
                 {
-                    if (!FieldAdventureSupport.TryGetRaid(owner, out player, out scene, true) || scene.handle != encounter.Scene.handle)
+                    // 平时用按帧共享的结果；房主倒下、队友还在打时它不通过，再按联机口径补问一次，遭遇不被清掉。
+                    if (!(FieldAdventureSupport.TryGetRaidThisFrame(owner, out player, out scene) || BossRushCoop.IsHost && FieldAdventureSupport.TryGetTeamRaid(owner, out player, out scene)) || scene.handle != encounter.Scene.handle)
                     { Cleanup(); return; }
                     if (BossRushCoop.IsHost) player = BossRushCoop.GetCombatTarget(encounter.Position);
                     encounter.SyncHudVisibility();
                     if (BossRushUI.IsGamePaused()) return;
+                    if (StormLord.Active != null) encounter.Leave();
                     encounter.Tick(Mathf.Clamp(deltaTime, 0f, 0.1f), player);
                     if (encounter.Finished) Cleanup();
                     return;
@@ -60,6 +63,8 @@ namespace BossRush
                     spawned = SpawnRoll() >= GreedyMimicRules.SpawnChance;
                     readyTime = UnityEngine.Random.Range(30f, 150f);
                 }
+                // 打岚君的时候不冒，打完这一趟也不冒了。
+                if (StormLord.Active != null) spawned = true;
                 if (spawned) return;
                 readyTime -= 1f;
                 if (readyTime > 0f) return;

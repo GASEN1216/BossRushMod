@@ -24,9 +24,16 @@ internal static partial class Program
         DialogueManager.Choice=0; DialogueManager.PendingChoice=null;
         L10n.English=false; InputManager.InputActived=true;
         SetupHost();
-        runtime=new OddParcelRuntimeModule(); runtime.OnAwake(new ModBehaviour());
-        if (lateAttachment) runtime.OnUpdate(2.1f,2.1f);
+        var owner=new ModBehaviour();
+        runtime=new OddParcelRuntimeModule(); runtime.OnAwake(owner);
+        if (lateAttachment)
+        {
+            runtime.OnUpdate(2.1f,2.1f);
+            for (int i=0;i<12;i++) runtime.OnUpdate(3.1f,3.1f);
+            Check(Probe.Get<OddParcelInteractable>(runtime,"dispatchInteract")!=null,"dispatch remains available without Awen");
+        }
         courier=new GameObject("Awen").AddComponent<CourierInteractable>();
+        owner.GoblinCourierNpcInstanceForRuntime=courier.gameObject;
         courier.transform.position=new Vector3(10,0,0);
         courier.interactableGroup=true;
         var collider=courier.gameObject.AddComponent<SphereCollider>();
@@ -45,7 +52,12 @@ internal static partial class Program
             Select(serviceAfter);
             int events=SelectedEvents;
             if (hiddenAttachment) Probe.Hud.transform.parent.gameObject.SetActive(false);
-            Probe.Call(runtime,"TryAttachCourier",new Scene{handle=1,isLoaded=true});
+            courier.gameObject.scene=new Scene{handle=2,isLoaded=true};
+            runtime.OnUpdate(3.1f,3.1f);
+            Check(Probe.Get<OddParcelInteractable>(runtime,"courierOption")==null,"ignore Awen in another subscene");
+            courier.gameObject.scene=new Scene{handle=1,isLoaded=true};
+            runtime.OnUpdate(3.1f,3.1f);
+            Check(UnityEngine.Object.CourierScans==0,"no scene-wide lookup for Awen, including delayed arrival");
             offer=Probe.Get<OddParcelInteractable>(runtime,"courierOption");
             Check(player.interactAction.MasterInteractableAround==courier,"late attachment keeps official master");
             Check(player.interactAction.InteractTarget==serviceAfter,"late attachment preserves selected service object");

@@ -5,7 +5,7 @@ namespace Saves { static class SavesSystem { internal static int CurrentSlot = 1
 
 namespace BossRush
 {
-    class SceneRuntimeContext { }
+    class SceneRuntimeContext { public bool NoLevelManager; }
     abstract class BossRushRuntimeModuleBase
     {
         public virtual void OnSceneLoaded(SceneRuntimeContext context) { }

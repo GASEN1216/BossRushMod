@@ -152,6 +152,11 @@ namespace BossRush
         private Health bossHealth;
         private ModBehaviour.OriginalWeaponData originalWeaponData;
         private UnityEngine.Coroutine grenadeTimerCoroutine;
+        // 2.9.0 招牌打法的成员：这份夹具只验生成与清理，招牌打法按停用算（不起前期压迫协程），计时器启动次数只数燃烧弹计时器。
+        private bool signatureDisabled = true, signatureHold = false;
+        internal void DisableSignature() { signatureDisabled = true; }
+        private float GrenadeInterval() { return 5f; }
+        private System.Collections.IEnumerator EarlyPressureCoroutine() { yield break; }
         internal int PrefabPreparations, ShootSubscriptions;
         internal CharacterMainControl ArenaOpponent;
         internal bool? LastAllowMainCharacter;
@@ -201,5 +206,14 @@ namespace BossRush
         internal static void MarkReplica(CharacterMainControl c) { Replicas.Add(c); }
         internal static void TrackAuthority(CharacterMainControl c) { if (BossRushCoop.IsConnected && BossRushCoop.IsHost && !Owners.ContainsKey(c)) Owners[c]=BossRushCoop.RunId; }
         internal static bool HasEntityAuthority(CharacterMainControl c) { string room;return c!=null && !Replicas.Contains(c) && (Owners.TryGetValue(c,out room) ? BossRushCoop.IsConnected && BossRushCoop.IsHost && room==BossRushCoop.RunId : !BossRushCoop.IsConnected || BossRushCoop.IsHost); }
+    }
+}
+
+namespace BossRush
+{
+    // 这里验证创建、回收与招式启停，游戏内的角色气泡由宿主展示。
+    internal static class BossSignatureTell
+    {
+        internal static void Say(CharacterMainControl character, string text) { }
     }
 }

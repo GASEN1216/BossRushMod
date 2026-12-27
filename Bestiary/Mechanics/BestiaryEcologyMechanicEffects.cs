@@ -128,6 +128,8 @@ namespace BossRush
         private void ShowVeil(BestiaryAffix latch)
         {
             CloseVeil();
+            // 墨糊的是本机屏幕：房主倒下后「玩家」是队友的代理角色，咬住他不糊房主的屏。
+            if (player == null || !player.IsMainCharacter) return;
             latchVeil = BestiaryFxLatchVeil.Show(BestiaryMechanicJudge.VeilFraction(latch), ((seed ^ ++mechSalt) & 1) == 0);
         }
 
@@ -250,7 +252,7 @@ namespace BossRush
                 }
                 if (now < latchNext) return;
                 latchNext = now + BestiaryMechanicJudge.LatchBite.Tick;
-                if (HitOne(BestiaryMechanicJudge.LatchBite, v, ReferenceEquals(v, player), by.Character, families[by.FamilyIndex].Damage,
+                if (HitOne(BestiaryMechanicJudge.LatchBite, v, ReferenceEquals(v, player), by.Character, MightOf(by),
                         by.Character.transform.position, false, now))
                     BestiaryAbilityFx.HitPuff(v.transform.position + Vector3.up, BestiaryFxStyle.Aurora);
             }

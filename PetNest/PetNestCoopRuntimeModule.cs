@@ -23,9 +23,11 @@ namespace BossRush
         public string place;
         public string killer;
         public string rewardId;
+        public int restSeconds;
     }
 
     /// <summary>一位玩家一只出战崽。房主维护全部实体，个人背包与成长只在主人自己的服务事务中提交。</summary>
+    [BossRushPack(BossRushPackIds.PetNest)]
     internal sealed class PetNestCoopRuntimeModule : BossRushRuntimeModuleBase
     {
         private sealed class Entry
@@ -233,6 +235,7 @@ namespace BossRush
             packet.stateSequence = ++nextStateSequence;
             packet.atBase = entry.Base;
             packet.scale = entry.Handle.ModelScale;
+            if (entry.Handle.Agent != null) packet.restSeconds = entry.Handle.Agent.RestSecondsLeft;
             BossRushCoop.Broadcast(StateTopic, packet);
         }
         private void OnState(BossRushCoopMessage message)
@@ -262,6 +265,7 @@ namespace BossRush
                 previous.Pet = packet.pet;
                 previous.Handle.ModelScale = packet.scale;
                 if (character.modelRoot != null) character.modelRoot.localScale = Vector3.one * packet.scale;
+                previous.Handle.Agent.SetReplicaRest(packet.restSeconds);
                 previous.Handle.Agent.SetBehaviour(PetNestCareService.Resolve(packet.pet));
                 if (previous.Handle.Agent.Master != player.Character) previous.Handle.Agent.Bind(character, player.Character, false);
                 pending.Remove(packet.owner);
@@ -274,6 +278,7 @@ namespace BossRush
             var entry = new Entry { Owner = packet.owner, Asset = packet.asset, SceneToken = packet.sceneToken, Pet = packet.pet, Ai = packet.ai, Base = packet.atBase,
                 Handle = PetNestCompanionSpawner.AttachNetworkReplica(character, player.Character, pet, packet.scale, personal), Owned = true };
             entries[entry.Owner] = entry;
+            if (entry.Handle != null && entry.Handle.Agent != null) entry.Handle.Agent.SetReplicaRest(packet.restSeconds);
             if (personal && !entry.Base) PetNestCompanionRuntime.BindNetworkReplica(entry.Handle, pet.id);
             pending.Remove(packet.owner);
         }

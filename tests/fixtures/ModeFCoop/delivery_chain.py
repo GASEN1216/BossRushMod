@@ -16,7 +16,6 @@ def run(root, here, out, generated, zombie=False):
         text = text.replace("internal readonly CharacterMainControl Character", "internal bool IsLocal {get{return Id==BossRushCoop.LocalPlayerId;}}\n        internal readonly CharacterMainControl Character")
         text = text.replace("public static int Max(int a, int b)", "public static float Max(float a,float b){return Math.Max(a,b);} public static int Max(int a, int b)")
         text = text.replace("private readonly FakeChannel coopZombieWorld=new FakeChannel(),coopZombiePersonal=new FakeChannel();", "private readonly FakeChannel coopZombieWorld=new FakeChannel(); private readonly RealPersonal coopZombiePersonal=new RealPersonal();")
-        text = text.replace("private void TryLoadBaseSceneAfterZombieModeExtraction() { }", "private void TryLoadBaseSceneAfterZombieModeExtraction() { NativeReturns++; }")
         text = text.replace("ZombieModeRuntimeModule.Run();", "ZombieModeRuntimeModule.RunDeliveryChain();")
         kind, field, dto = "RealPersonal", "Receipt", "CoopZombiePersonal"
     else:
@@ -43,7 +42,7 @@ internal sealed class KIND {
 '''.replace("KIND", kind).replace("DTO", dto).replace("FIELD", field)
     (folder / "Adapters.cs").write_text(text + wrapper, encoding="utf-8")
     common = root / "tests/fixtures/ModeFCoop"
-    sources = [generated, folder / "Adapters.cs", common / "DeliveryWire.cs", here / "DeliveryChain.cs", root / "Utilities/CoopPersonalDelivery.cs", root / "Common/Coop/BossRushCoopJson.cs", root / "Common/Data/BossRushJsonValue.cs", root / "Utilities/SimpleJsonHelper.cs"]
+    sources = [generated, root / "Common/Coop/CoopExtractionReturn.cs", common / "ExtractionScenes.cs", folder / "Adapters.cs", common / "DeliveryWire.cs", here / "DeliveryChain.cs", root / "Utilities/CoopPersonalDelivery.cs", root / "Common/Coop/BossRushCoopJson.cs", root / "Common/Data/BossRushJsonValue.cs", root / "Utilities/SimpleJsonHelper.cs"]
     if zombie:
         sources += [out / "Extraction.cs", out / "WaitingUi.cs", out / "Localization.cs", here / "WaitingUiBoundaries.cs"]
     includes = "".join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in sources)

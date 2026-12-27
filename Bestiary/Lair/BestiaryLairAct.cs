@@ -46,6 +46,8 @@ namespace BossRush
         internal int Shed { get { return body.ShedCount; } }
         internal int Scatters { get { return scatters; } }
         internal bool Scattered { get { return gatherAt > 0f; } }
+        /// <summary>会打散换地方的那种（雷云）：岚化时正放新招就先不散，放完再说。</summary>
+        internal bool Drifts { get { return cloud; } }
         internal Vector3 Refuge { get { return refuge; } }
 
         private BestiaryLairAct(BestiaryMember member, BestiaryBody body, bool cloud)
@@ -79,23 +81,42 @@ namespace BossRush
             }
             member.LairCut = OneCut;
             BestiaryEcology.RegisterGuard(member);
-            foreach (SphereCollider link in links) wormLinks.Add(link);
+            Track(receiver, links);
+        }
+
+        /// <summary>一个受击体挂着一串球的大家伙（长虫、岚君）都登记在这里：近战按球心判，一挥只算一次。</summary>
+        internal static void Track(DamageReceiver receiver, SphereCollider[] balls)
+        {
             wormReceivers.Add(receiver);
+            for (int i = 0; i < balls.Length; i++) wormLinks.Add(balls[i]);
+        }
+
+        /// <summary>收的时候摘掉登记；东西已经销毁也摘得干净。幂等。</summary>
+        internal static void Untrack(DamageReceiver receiver, SphereCollider[] balls)
+        {
+            if (!ReferenceEquals(receiver, null)) wormReceivers.Remove(receiver);
+            for (int i = 0; i < balls.Length; i++) if (!ReferenceEquals(balls[i], null)) wormLinks.Remove(balls[i]);
+        }
+
+        /// <summary>这一下是不是手里那把刀砍出来的。</summary>
+        internal static bool ByBlade(DamageInfo info, out ItemAgent_MeleeWeapon blade)
+        {
+            blade = null;
+            if (info.fromCharacter == null || info.isFromBuffOrEffect || info.isExplosion) return false;
+            blade = info.fromCharacter.GetMeleeWeapon();
+            return blade != null && blade.Item != null && blade.Item.TypeID == info.fromWeaponItemID;
         }
 
         /// <summary>记弹着点（断哪一节）；近战补丁失配时退回按帧过滤重复伤害。</summary>
         private float OneCut(DamageInfo info)
         {
             CharacterMainControl from = info.fromCharacter;
-            if (!MeleeColliderContactPatch.RewritesContacts && from != null && !info.isFromBuffOrEffect && !info.isExplosion)
+            ItemAgent_MeleeWeapon blade;
+            if (!MeleeColliderContactPatch.RewritesContacts && ByBlade(info, out blade))
             {
-                ItemAgent_MeleeWeapon blade = from.GetMeleeWeapon();
-                if (blade != null && blade.Item != null && blade.Item.TypeID == info.fromWeaponItemID)
-                {
-                    if (slashFrame == Time.frameCount && ReferenceEquals(slasher, from)) return 0f;
-                    slashFrame = Time.frameCount;
-                    slasher = from;
-                }
+                if (slashFrame == Time.frameCount && ReferenceEquals(slasher, from)) return 0f;
+                slashFrame = Time.frameCount;
+                slasher = from;
             }
             lastHit = info.damagePoint;
             return 1f;
@@ -179,19 +200,18 @@ namespace BossRush
         internal void End()
         {
             if (!ReferenceEquals(member, null)) member.LairCut = null;
-            wormReceivers.Remove(receiver);
-            receiver = null;
             if (links != null)
             {
+                Untrack(receiver, links);
                 foreach (SphereCollider link in links)
                 {
-                    wormLinks.Remove(link);
                     if (link == null) continue;
                     link.enabled = false;
                     UnityEngine.Object.Destroy(link);
                 }
             }
             links = null;
+            receiver = null;
             if (!Scattered) return;
             gatherAt = 0f;
             CharacterMainControl c = member != null ? member.Character : null;

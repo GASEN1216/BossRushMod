@@ -15,6 +15,7 @@ internal static class Probe
 }
 namespace UnityEngine
 {
+    public static class Debug {public static void LogWarning(object message){}}
     public class Object
     {
         internal bool Destroyed;
@@ -61,6 +62,7 @@ namespace UnityEngine
 }
 namespace Duckov.UI
 {
+    public static class NotificationText {public static void Push(string message){}}
     public class GameplayUIManager:Component
     {
         internal static GameplayUIManager Current;
@@ -88,6 +90,7 @@ namespace BossRush
     }
     public partial class ModBehaviour:UnityEngine.Object
     {
+        public static string GetModPath(){return null;}
         private DailyReportRuntimeModule dailyReportRuntime;
         private readonly Registry runtimeModuleHost=new Registry();
         internal bool Enabled;

@@ -17,6 +17,7 @@ using UnityEngine;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CharacterSpawnerRoot), nameof(CharacterSpawnerRoot.AddCreatedCharacter))]
+    [BossRushPack(BossRushPackIds.RaidTiers)]
     internal static class RaidTierOfficialBuffPatch
     {
         [HarmonyPostfix, HarmonyPriority(Priority.Low)]
@@ -30,6 +31,7 @@ namespace BossRush
     {
         internal int TierApplied;
         internal bool IsBoss;
+        internal float HealthMultiplier = 1f;
         internal readonly List<BossRushStatModifierRecord> DamageRecords = new List<BossRushStatModifierRecord>(2);
     }
 
@@ -197,11 +199,8 @@ namespace BossRush
                 ? RaidTierConfig.BossHealthMultiplier(tier)
                 : RaidTierConfig.GruntHealthMultiplier(tier);
 
-            if (actualBoss && StormSurgeState.AfterFlip)
-            {
-                // 岚潮后官方/Mod Boss 已被大幅乘血：折算并封顶，防止 30×60 百万血撕裂。
-                hpMul = Mathf.Min(16f, 1f + (hpMul - 1f) * 0.25f);
-            }
+            // 只给岚潮加过血的部分折算倍率。强度为零的岚化巢穴主沿用原倍率。
+            if (actualBoss) hpMul = StormSurgeBuff.RaidHealthMultiplier(c, hpMul);
 
             try
             {
@@ -209,13 +208,11 @@ namespace BossRush
                 float prevMax = health != null ? health.MaxHealth : 0f;
                 float prevCur = health != null ? health.CurrentHealth : 0f;
 
-                if (hpMul > 1.001f)
-                {
-                    RuntimeStatModifierTracker.TryAdd(c, ZombieModeStatNames.MaxHealth, hpMul - 1f, c,
-                        new List<BossRushStatModifierRecord>(1), "RaidTiers", ModifierType.PercentageMultiply);
-                }
+                bool healthApplied = hpMul > 1.001f && RuntimeStatModifierTracker.TryAdd(c, ZombieModeStatNames.MaxHealth, hpMul - 1f, c,
+                    new List<BossRushStatModifierRecord>(1), "RaidTiers", ModifierType.PercentageMultiply);
 
                 if (mark == null) mark = c.gameObject.AddComponent<RaidTierScaledMark>();
+                mark.HealthMultiplier = healthApplied ? hpMul : 1f;
                 ApplyDamage(c, mark, tier, RaidTierTrialHost.OvertimeSteps);
                 if (tier >= 9 && !overtimeTargets.Contains(mark)) overtimeTargets.Add(mark);
 

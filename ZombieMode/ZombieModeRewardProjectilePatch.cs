@@ -3,6 +3,7 @@ using HarmonyLib;
 namespace BossRush
 {
     [HarmonyPatch(typeof(Projectile), "Init", new System.Type[] { typeof(ProjectileContext) })]
+    [BossRushPack(BossRushPackIds.Zombie)]
     internal static class ZombieModeRewardProjectileInitPatch
     {
         [HarmonyPostfix]

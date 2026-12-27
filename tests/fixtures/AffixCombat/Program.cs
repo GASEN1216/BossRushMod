@@ -20,7 +20,7 @@ internal static class Program
     {
         AffixRuntimeService.ResetStaticCaches();
         BossRushCoop.IsConnected = BossRushCoop.IsHost = false;
-        BossRushCoop.RunId = BossRushCoop.SceneToken = null; BossRushCoop.Guest = null;
+        BossRushCoop.RunId = BossRushCoop.SceneToken = null; BossRushCoop.Guest = BossRushCoop.Replica = null;
         BossRushUI.Paused = false;
         ModBehaviour.Instance = new ModBehaviour(); LevelManager.Instance = new LevelManager(); Time.time = 10f;
         CharacterMainControl.Main = new CharacterMainControl();
@@ -124,6 +124,7 @@ internal static class Program
         Check(explosions.Calls == 1, "held affixed weapon remains playable");
 
         CheckTriggerFeedback();
+        CheckCoopClient();
 
         player = Reset(AffixDefinitions.Id_Thorns, AffixDefinitions.Id_Bulwark, AffixDefinitions.Id_DeathPact);
         CharacterMainControl attacker = Enemy(); int thornsShown = AffixTriggerFeedback.ThornsHits;
@@ -277,6 +278,11 @@ internal static class Program
         player.Hold(Affixed(AffixDefinitions.Id_Lifesteal, AffixDefinitions.Id_Overcharge));
         player.Health.CurrentHealth = 50f;
         int lifesteals = AffixTriggerFeedback.Lifesteals, overcharges = AffixTriggerFeedback.Overcharges;
+        // 同一发射击结算前，拿同型号武器的敌人先击中另一名敌人。
+        ItemAgent_Gun.Shoot();
+        Enemy().Health.Hurt(Hit(Enemy()));
+        Check(player.Health.CurrentHealth == 50f && AffixTriggerFeedback.Lifesteals == lifesteals
+            && AffixTriggerFeedback.Overcharges == overcharges, "NPC crossfire must not proc the player's weapon affixes");
         CharacterMainControl target = Enemy();
         target.Health.Hurt(Hit(player));
         Check(AffixTriggerFeedback.Lifesteals == lifesteals + 1 && AffixTriggerFeedback.LastHealed > 0f
@@ -298,6 +304,63 @@ internal static class Program
         Check(AffixTriggerFeedback.Overcharges == overcharges + 2 && doomed.Health.Hits.Count == 1,
             "overcharge still skips the killing blow");
         AffixRuntimeService.ShutdownRuntime();
+    }
+
+    // 客机：命中走 CoopCombat.Hit，击杀走原生补发的 Health.OnDead（血没清零、finalDamage 为 0），挨打分两路到。
+    private static void CheckCoopClient()
+    {
+        CharacterMainControl player = Reset();
+        BossRushCoop.IsConnected = true;
+        player.Hold(Affixed(AffixDefinitions.Id_Lifesteal, AffixDefinitions.Id_Overcharge, AffixDefinitions.Id_DeathBurst));
+        CharacterMainControl replica = Enemy();
+        BossRushCoop.Replica = replica;
+        replica.transform.position = new Vector3(5, 0, 0);
+        player.Health.CurrentHealth = 50f;
+        DamageInfo hit = Hit(player); hit.finalDamage = 10f;
+        CoopCombat.RaiseHit(replica.Health, hit);
+        Check(player.Health.CurrentHealth > 50f, "client lifesteal heals on the host's hit receipt");
+        Check(replica.Health.Hits.Count == 1 && replica.Health.Hits[0].isFromBuffOrEffect
+            && replica.Health.Hits[0].Element == ElementTypes.electricity, "client overcharge reports one extra effect hit");
+        float healed = player.Health.CurrentHealth;
+        ExplosionManager explosions = LevelManager.Instance.ExplosionManager;
+        replica.Health.ReportDead(Hit(player));
+        Check(player.Health.CurrentHealth == healed, "a receipt and its kill notice share one lifesteal cooldown");
+        ModBehaviour.Instance.Advance();
+        Check(explosions.Calls == 1, "client death burst follows the native kill notice");
+        Time.time += 1f;
+        CharacterMainControl temporary = Enemy();
+        temporary.Health.ReportDead(Hit(player)); ModBehaviour.Instance.Advance();
+        Check(player.Health.CurrentHealth > healed, "killing blow without a receipt still heals on the client");
+        Check(explosions.Calls == 1, "death burst is skipped when the kill has no real position");
+        Time.time += 1f;
+        DamageInfo placed = Hit(player); placed.damagePoint = new Vector3(9, 0, 0);
+        temporary.Health.ReportDead(placed); ModBehaviour.Instance.Advance();
+        Check(explosions.Calls == 2 && explosions.Last.damagePoint.x == 9f, "unknown replica bursts at the host's hit point");
+
+        foreach (bool hurtFirst in new[] { true, false })
+        {
+            player = Reset(AffixDefinitions.Id_Thorns);
+            BossRushCoop.IsConnected = true;
+            player.Health.MaxHealth = player.Health.CurrentHealth = 1000f;
+            player.Health.DamageReceivedFactor = 0.4f;
+            CharacterMainControl attacker = Enemy();
+            DamageInfo nameless = Hit(null, 100f), named = Hit(attacker, 100f);
+            nameless.damagePoint = named.damagePoint = new Vector3(3, 1, 0);
+            named.finalDamage = 100f;
+            if (hurtFirst) player.Health.Hurt(nameless); else CoopCombat.RaiseStruck(player.Health, named);
+            Check(attacker.Health.Hits.Count == 0, "client thorns waits for both halves of the blow");
+            if (hurtFirst) CoopCombat.RaiseStruck(player.Health, named); else player.Health.Hurt(nameless);
+            Check(attacker.Health.Hits.Count == 1 && Math.Abs(attacker.Health.Hits[0].damageValue - 4f) < 0.0001f,
+                "client thorns reflects the damage actually received");
+            Time.time += 1f;
+            CoopCombat.RaiseStruck(player.Health, named);
+            Time.time += 2f;
+            player.Health.Hurt(nameless);
+            Check(attacker.Health.Hits.Count == 1, "an avoided blow expires without reflecting");
+        }
+        AffixRuntimeService.ShutdownRuntime();
+        Check(!CoopCombat.Listening, "shutdown releases client combat events");
+        BossRushCoop.IsConnected = false;
     }
 
     private static void CheckMutators()

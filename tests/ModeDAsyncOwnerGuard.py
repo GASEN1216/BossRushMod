@@ -57,6 +57,8 @@ def main():
     require(capture, 'int wave = runtime.modeDWaveIndex;', 'Mode D captured wave must come from the module owner')
     require(capture, 'runtime.generation == capturedGeneration && runtime.modeDActive', 'Mode D activity must come from the module owner')
     require(capture, 'runtime.modeDWaveIndex == wave', 'Mode D wave validation must read module state')
+    require(capture, '&& (BossRushCoop.IsConnected ? HasLivingCoopParticipant(expectedOwner) : player != null && CharacterMainControl.Main == player && player.Health != null && !player.Health.IsDead);',
+            'co-op wave work must survive the host death while a participant lives; single player must stay bound to its captured living player')
     if 'expectedOwner.IsModeDActive' in capture or 'expectedOwner.ModeDWaveIndex' in capture:
         raise AssertionError('Mode D validity still reads host state')
     for method in ('public override void OnSceneLoaded(', 'public override void OnDestroy('):

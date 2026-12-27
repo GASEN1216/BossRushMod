@@ -472,6 +472,16 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 取走本次入场预扣的船票标记：有就清掉并返回 true。只动这一个标记，入场失败要退票时用，同一张票不会退两次。
+        /// </summary>
+        internal static bool TakePendingPrepaidTicket()
+        {
+            if (!HasPendingPrepaidTicket()) return false;
+            pendingPrepaidTicketForCurrentEntry = false;
+            return true;
+        }
+
+        /// <summary>
         /// 清理当前 BossRush 入场的预扣票状态，避免串到下一次。
         /// </summary>
         public static void ClearPendingEntryFlowState()
@@ -515,7 +525,11 @@ namespace BossRush
         /// </summary>
         public static void ShowBossRushMapSelection(BossRushPendingEntryKind kind)
         {
-            if (!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection()) return;
+            if (!BossRushCoopMapPaymentCompatibility.CanOpenMapSelection())
+            {
+                BossRushCoopMapPaymentCompatibility.ExplainBlockedOpen();
+                return;
+            }
             try
             {
                 MarkEntryFlowFromMapSelectionUi(kind);

@@ -109,6 +109,12 @@ namespace BossRush
         {
             return character != null && (character.IsMainCharacter || character == RemotePlayer);
         }
+        internal static readonly List<BossRushCoopPlayer> Players = new List<BossRushCoopPlayer>();
+    }
+    internal sealed class BossRushCoopPlayer
+    {
+        internal CharacterMainControl Character;
+        internal bool Participant = true, IsAlive = true;
     }
 
     public static class L10n
@@ -172,7 +178,7 @@ namespace BossRush
         public Vector3 ObjectiveCenter;
         public bool IsCleaningUp, BeaconChanneling, ExtractionChanneling, ObjectiveActive, NextWaveRiftOverdrivePending;
         public bool ActiveSafeZoneActive, PortableSafeZoneActive, PlayerInsideSafeZone;
-        public ZombieModeWaveObjectiveType CurrentWaveObjective;
+        public ZombieModeWaveObjectiveType CurrentWaveObjective, NextWaveObjective;
         public Vector3 ActiveSafeZoneCenter;
         public float ActiveSafeZoneRadius, PreparationTimer, PeriodicSpawnTimer;
         public float BeaconChannelStartTime, BeaconChannelDuration;
@@ -281,6 +287,8 @@ namespace BossRush
             coopZombieLocalAsset = BossRushCoop.LocalAssetId;
         }
         private void SendCoopZombieCommand(string action) { owner.Stage("coop-command:" + action); }
+        // 队友的额外支援令回执由 ZombieCoopFlow 验证应用端。
+        private void ShareCoopZombieRequisition(int count) { }
         // Personal kill effects are executed end-to-end by ZombieCoopKillRewards.
         private void HandleCoopZombieRemoteKillRewards(int id, DamageInfo damage, CharacterMainControl victim, ZombieModeEnemyRuntimeMarker marker)
         {
@@ -375,7 +383,13 @@ namespace BossRush
         private void TickHuntEliteSquadObjective() { }
         private void TickGrabAirdropObjective(int runId, float deltaTime) { }
         private void InitializeZombieModeWaveObjective(int runId) { }
-        private void CleanupZombieModeWaveObjectiveState(bool destroyVisuals) { }
+        // 与生产一致：收尾会清 ObjectiveActive，镜像必须在收尾之后再写状态。
+        private void CleanupZombieModeWaveObjectiveState(bool destroyVisuals) { runState.ObjectiveActive = false; }
+        private bool IsCoopZombieParticipant(BossRushCoopPlayer player) { return player != null && player.Participant; }
+        internal int ObjectiveMarkers;
+        private void CreateCoopZombieObjectiveMarker(int runId, ZombieModeWaveObjectiveType objective, Vector3 center) { ObjectiveMarkers++; }
+        private void PushZombieModeObjectiveAnnouncement(ZombieModeWaveObjectiveType objective) { owner.Stage("objective-announce"); }
+        private void NotifyCoopZombieHordeOff() { owner.Stage("horde-off-notice"); }
         private void RollNextZombieModeWaveObjective(int completedWave) { }
         private void ShowZombieModeRewardSelection(int id, bool boss)
         { owner.Stage("reward-selection"); runState.CombatPhase = ZombieModeCombatPhase.RewardSelection; }

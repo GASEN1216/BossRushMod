@@ -20,6 +20,8 @@ namespace BossRush
 
         internal static void Register(ModBehaviour owner)
         {
+            // 拆分版：冠军之影与它的星阙是鸭王征程的内容，征程包没生效时不进竞技场 Boss 池（交集：竞技场 + 征程）
+            if (!BossRushPacks.IsOn(BossRushPackIds.Campaign)) return;
             if (owner == null || !owner.HasArenaEnemyPresetCatalog
                 || owner.FindArenaEnemyPreset(SandstormChampionBoss.NameKey) != null) return;
             owner.AddArenaEnemyPreset(new EnemyPresetInfo

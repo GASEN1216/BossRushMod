@@ -11,6 +11,7 @@
     <Compile Include="$(MutatorProductionRoot)/Integration/Mutators/MutatorDefinitions.cs"/>
     <Compile Include="$(MutatorProductionRoot)/Integration/Mutators/MutatorManager.cs"/>
     <Compile Include="$(MutatorProductionRoot)/Integration/Mutators/MutatorManager_Coop.cs"/>
+    <Compile Include="../../../../Common/Packs/BossRushPackAttributes.cs"/>
     <Compile Include="$(MutatorProductionRoot)/Integration/Mutators/MutatorCoopRuntimeModule.cs"/>
     <Compile Include="$(MutatorProductionRoot)/Integration/Mutators/MutatorModeFlow.cs"/>
     <Compile Include="$(MutatorProductionRoot)/Utilities/CoopPersonalDelivery.cs"/>

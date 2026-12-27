@@ -480,7 +480,8 @@ namespace BossRush
         }
 
         internal bool DevUnavailable { get { return warned; } }
-        internal string DevDirectory { get { return directory; } }
+        // 与正式播放同一个寻址：拆分版里音效可能在潮闸镇包目录，不在核心目录。
+        internal static string DevFilePath(string file) { return BossRushPacks.AssetPath("Assets", "Sounds", "Tidegate", file); }
         internal static string DevBellFile { get { return BellFile; } }
 
         internal static List<string> DevAllFiles()
@@ -496,7 +497,7 @@ namespace BossRush
     {
         internal int DevExitPointCount
         {
-            get { int count = 0; foreach (GameObject point in points) if (point != null) count++; return count; }
+            get { int count = 0; foreach (ExitPin pin in exitPins) if (pin.Poi != null) count++; return count; }
         }
 
         internal bool DevOfficialInstance { get { return settings != null && MiniMapSettings.Instance == settings; } }

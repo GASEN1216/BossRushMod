@@ -110,6 +110,15 @@ internal static class Program
         BossRushCoop.IsConnected=false;
         var descendant=new DragonDescendantAbilityController();var victim=new CharacterMainControl();descendant.CollideForTest(victim);
         Check(victim.Health.Hits==1,"fresh solo descendant retains actual collision Hurt endpoint");
+        // 岚潮倍率：受击体前缀管单机与本机主角，这里不得先乘；联机队友的代理走不到前缀，恰好先乘一次。
+        BossRushCoop.IsConnected=true;BossRushCoop.IsHost=true;BossRushCoop.Players.Clear();
+        var self=new CharacterMainControl { IsMainCharacter=true };var mate=new CharacterMainControl();CharacterMainControl.Main=self;
+        BossRushCoop.Players.Add(new BossRushCoopPlayer { Id="host",Character=self });BossRushCoop.Players.Add(new BossRushCoopPlayer { Id="mate",Character=mate });
+        int scaled=StormSurgeMapBuff.Calls;descendant.CollideForTest(self);
+        Check(self.Health.Hits==1 && StormSurgeMapBuff.Calls==scaled,"host body contact leaves storm scaling to the receiver prefix");
+        descendant.CollideForTest(mate);Check(mate.Health.Hits==1 && StormSurgeMapBuff.Calls==scaled+1,"teammate contact is scaled exactly once before native forwarding");
+        mate.Health.Hurt(new DamageInfo { damageValue=5 });mate.AddBuff(new Duckov.Buffs.Buff(),null,0);
+        Check(mate.Health.Hits==1 && mate.Buffs==0,"control: direct Health damage and AddBuff on a teammate proxy are lost");
         CoopAiPredictionHealthProtection.Denied.Add(descendant.BossForTest);descendant.CollideForTest(victim);
         Check(victim.Health.Hits==1,"old descendant cannot promote to offline collision damage after Stop");
         Console.WriteLine("PASS DragonKingCoopWorld: "+checks+" checks, 16-player contacts/beam/lava, ownership, per-player cooldown, authority, collider cache cleanup and 40 AI targets");return 0;

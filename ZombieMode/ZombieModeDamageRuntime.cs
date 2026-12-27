@@ -9,7 +9,9 @@ namespace BossRush
 {
     // 独立补丁类：InjectBeforeHealthLoss 在官方 IL 变化时抛出拒绝安装，逐类安装器只让本类失效，
     // 不牵连 BossRushHealthHurtContextPatch 的 Mode G 屏障、逆鳞无敌与 Boss 致死钳制。
+    // 拆分版不随丧尸包开关：残日盾片与止语钟罩的护盾吸收也走这个注入点，丧尸部分在模式没开时直接返回。
     [HarmonyPatch(typeof(Health), nameof(Health.Hurt))]
+    [BossRushAlwaysOn("残日盾片与止语钟罩的护盾吸收跟着物品走")]
     internal static class ZombieModeHealthHurtDamagePatch
     {
         [HarmonyTranspiler]
@@ -45,6 +47,8 @@ namespace BossRush
             ResidualSunShieldRuntime.ModifyFinalDamage(health, ref info);
             // 止语钟罩吃残日盾片挡剩下的那部分（两件可以同戴）；未佩戴时首行返回。
             SilenceBellRuntime.ModifyFinalDamage(health, ref info);
+            // 百兽志的正面减伤、护盾与缩壳：队友的攻击不经受击体，在这里补算；没有登记时首行返回。
+            BestiaryCoopGuard.ModifyFinalDamage(health, ref info);
             ModBehaviour owner = ModBehaviour.Instance;
             if (owner == null || !owner.IsZombieModeActive || health == null || health.IsDead
                 || info.fromCharacter == null
@@ -112,6 +116,28 @@ namespace BossRush
                 new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ZombieModeDamageRuntime), nameof(ReduceFinalDamage)))
             });
             return codes;
+        }
+    }
+
+    /// <summary>
+    /// 联机房主：百兽志减伤对队友的攻击补算。房主本人的攻击在受击体前缀（ReceiverDamageScaling）里已经折过，
+    /// 队友的由联机模组直调 Health.Hurt，到不了那里；BestiaryMember 在受击体层放过队友，所以每一下只折一次。
+    /// </summary>
+    internal static class BestiaryCoopGuard
+    {
+        internal static void ModifyFinalDamage(Health health, ref DamageInfo info)
+        {
+            if (!ReceiverDamageScaling.IsArmed || !BestiaryMember.TeammateDirectHit(info)) return;
+            if (health == null || !(info.finalDamage > 0f)) return;
+            try
+            {
+                CharacterMainControl target = health.TryGetCharacter();
+                BestiaryMember member = target != null ? target.GetComponent<BestiaryMember>() : null;
+                if (member == null) return;
+                float scale = member.CoopGuardScale(info);
+                if (scale >= 0f && scale < 1f) info.finalDamage *= scale;
+            }
+            catch (Exception e) { ModBehaviour.DevLog("[Bestiary] 队友攻击的减伤补算失败，按原伤害处理: " + e.Message); }
         }
     }
 }

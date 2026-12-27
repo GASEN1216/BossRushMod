@@ -18,7 +18,7 @@ namespace BossRush
             public bool Active;
             public bool Following;
         }
-        private sealed class Actor { internal GameObject Object; internal string Kind, Owner, Asset, NpcId; internal bool MovementSuppressed, Following, PresentationInitialized; }
+        private sealed class Actor { internal GameObject Object; internal string Kind, Owner, Asset, NpcId; internal bool MovementSuppressed, Following, PresentationInitialized; internal MonoBehaviour HoldProbe; }
         private readonly Dictionary<string, Actor> actors = new Dictionary<string, Actor>(StringComparer.Ordinal);
         private readonly HashSet<string> pending = new HashSet<string>(StringComparer.Ordinal);
         private readonly ModBehaviour owner;
@@ -39,6 +39,7 @@ namespace BossRush
             owner = mod; Current = this;
             subscription = BossRushCoop.Register("npc.world", OnState);
             SubscribeFollow();
+            SubscribeHolds();
         }
         internal static void Track(string id, string kind, GameObject value)
         {
@@ -97,6 +98,8 @@ namespace BossRush
             TickLocalSpouse();
             if (latest == null || latest.Npcs == null || latest.Npcs.Length > 4096
                 || latest.RunId != runId || latest.Generation != sceneGeneration || latest.Token != BossRushCoop.SceneToken) return;
+            string held = null;
+            bool heldOpen = false;
             foreach (Entry entry in latest.Npcs)
             {
                 if (entry == null || string.IsNullOrEmpty(entry.Id)) continue;
@@ -107,10 +110,13 @@ namespace BossRush
                     continue;
                 }
                 if (!actor.MovementSuppressed) { StopReplicaMovement(actor.Object); actor.MovementSuppressed = true; }
+                if (actor.HoldProbe == null) actor.HoldProbe = FindHoldProbe(actor.Object);
+                ProbeHold(entry.Id, actor, ref held, ref heldOpen);
                 if (!string.IsNullOrEmpty(entry.Owner)) UpdateSpousePresentation(actor, entry);
                 actor.Object.transform.SetPositionAndRotation(entry.Position, entry.Rotation);
                 if (actor.Object.activeSelf != entry.Active) actor.Object.SetActive(entry.Active);
             }
+            ReportHold(held, heldOpen);
             var gone = new List<string>();
             foreach (var pair in actors)
             {
@@ -167,6 +173,7 @@ namespace BossRush
         internal void ClearScene()
         {
             ClearSpouses();
+            ClearHolds();
             generation++; latest = null; pending.Clear();
             var gone = new List<string>();
             foreach (var pair in actors) if (pair.Value.Object == null) gone.Add(pair.Key);
@@ -186,7 +193,7 @@ namespace BossRush
         public void Dispose()
         {
             if (disposed) return;
-            disposed = true; subscription.Dispose(); DisposeFollow(); ClearScene(); actors.Clear();
+            disposed = true; subscription.Dispose(); DisposeFollow(); DisposeHolds(); ClearScene(); actors.Clear();
             if (ReferenceEquals(Current, this)) Current = null;
         }
     }

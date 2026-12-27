@@ -27,7 +27,11 @@ namespace BossRush
     {
         private void TickZombieModeDropsAndPerformance(float deltaTime) { owner.TickZombieModeDropsAndPerformanceForRuntimeModule(deltaTime); }
         private void TickZombieModeTemporaryNpcProtection() { owner.TickZombieModeTemporaryNpcProtectionForRuntimeModule(); }
+        private bool TryRecoverZombieModeRewardPanel() { return false; }
         private void TickZombieModeOptionRuntime() { }
+        private bool coopZombiePersonalDeath = false; // 联机阵亡标志；本夹具只走单机，恒为 false
+        // 客机分支由 ZombieCoopFlow 执行，本夹具只走单机。
+        private void TickCoopZombiePersonalEffects() { throw new InvalidOperationException("Offline fixture"); }
         // 尸团与组合技（ZombieModeRuntimeModule_Horde.cs）：排在 Boss 之后，只记顺序与 deltaTime。
         private void TickZombieModeHorde(float deltaTime) { owner.RecordHordeTick(deltaTime); }
     }

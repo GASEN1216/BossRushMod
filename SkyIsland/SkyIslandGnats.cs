@@ -326,7 +326,8 @@ namespace BossRush
             bite.ignoreDifficulty = true;
             bite.damagePoint = neck;
             bite.damageNormal = Vector3.up;
-            health.Hurt(bite);
+            // 被叮的可能是队友在房主这边的代理：直调他的 Health 打不动，得经受击体转到他本人的机器。
+            CoopCombat.HurtPlayer(player, bite);
             ReportCoopBite(player);
         }
 

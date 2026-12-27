@@ -90,6 +90,7 @@ namespace BossRush
 
             CharacterMainControl target;
             TryResolveCombatTarget(out target);
+            EndSignature();
             RestoreVisibleState();
             ResumeAI(target);
 
@@ -499,6 +500,8 @@ namespace BossRush
             {
                 return;
             }
+            // 谢幕放到一半不换阶段：放完的下一轮再查
+            if (ultimateHold) return;
 
             float healthPercent = bossHealth.CurrentHealth / bossHealth.MaxHealth;
             if (CurrentPhase == PhantomWitchPhase.Phase1 && healthPercent <= PhantomWitchConfig.Phase2HealthThreshold)

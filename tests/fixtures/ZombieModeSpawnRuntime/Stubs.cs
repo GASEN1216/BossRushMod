@@ -10,7 +10,8 @@ internal static class Probe
     internal static readonly Queue<TaskCompletionSource<bool>> Yields = new Queue<TaskCompletionSource<bool>>();
     internal static readonly List<Task> Background = new List<Task>();
     internal static Task NextFrame() { var completion = new TaskCompletionSource<bool>(); Yields.Enqueue(completion); return completion.Task; }
-    internal static void Frame() { var current = Yields.Dequeue(); current.SetResult(true); }
+    internal static void Pump() { int count=Yields.Count; while(count-->0) Yields.Dequeue().SetResult(true); }
+    internal static void Frame() { Time.frameCount++; Pump(); }
 }
 
 namespace Cysharp.Threading.Tasks
@@ -21,7 +22,7 @@ namespace Cysharp.Threading.Tasks
         internal Task Inner;
         public TaskAwaiter GetAwaiter() { return Inner.GetAwaiter(); }
         public static Task Yield() { return Probe.NextFrame(); }
-        public void Forget() { Probe.Background.Add(Inner); }
+        public void Forget() { if (Inner.IsFaulted) throw Inner.Exception; Probe.Background.Add(Inner); }
     }
     public struct AsyncUniTaskMethodBuilder
     {

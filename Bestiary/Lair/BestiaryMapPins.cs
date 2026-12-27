@@ -23,6 +23,8 @@ namespace BossRush
     {
         private static readonly Color WarmGray = new Color(0.66f, 0.61f, 0.54f, 1f);
         private static readonly Color FadedGray = new Color(0.66f, 0.61f, 0.54f, 0.42f);
+        /// <summary>岚潮占住的地方：压暗的灰青，和暖灰的兽窝一眼分开。</summary>
+        private static readonly Color StormSlate = new Color(0.36f, 0.58f, 0.60f, 1f);
 
         private sealed class Pin
         {
@@ -60,6 +62,7 @@ namespace BossRush
                 case BestiaryPinStyle.Head: return BossRushInkColors.Cinnabar;
                 case BestiaryPinStyle.Rare: return BossRushInkColors.Gold;
                 case BestiaryPinStyle.Faded: return FadedGray;
+                case BestiaryPinStyle.Storm: return StormSlate;
                 default: return WarmGray;
             }
         }
@@ -109,6 +112,15 @@ namespace BossRush
         {
             Pin pin = Find(id);
             return pin != null && pin.Root != null;
+        }
+
+        /// <summary>借用官方地图窗口时，只放行本次出击仍在管理的图钉。</summary>
+        internal bool OwnsPoint(MonoBehaviour point)
+        {
+            if (disposed || !point) return false;
+            for (int i = 0; i < pins.Count; i++)
+                if (pins[i].Poi == point) return true;
+            return false;
         }
 
         /// <summary>挂在这个角色身上的图钉编号（没有为 0；只读，不会新建）。</summary>
@@ -228,12 +240,14 @@ namespace BossRush
                     Style = style,
                     Follows = target != null,
                 };
+                // Setup 会同步通知已打开的地图，回调查询归属时必须已经能找到这枚图钉。
+                pins.Add(pin);
                 if (!Apply(pin))
                 {
+                    pins.Remove(pin);
                     UnityEngine.Object.Destroy(root);
                     return 0;
                 }
-                pins.Add(pin);
                 return pin.Id;
             }
             catch (Exception e)

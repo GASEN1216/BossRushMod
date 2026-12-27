@@ -49,6 +49,27 @@ namespace BossRush
             return new ArenaExpeditionOrder(lineup, ArenaExpeditionTier.Standard, ArenaExpeditionLength.Full);
         }
 
+        /// <summary>客机立誓后随「配置」请求发给房主的短串：阵容,战帖,征程,加码。</summary>
+        internal string ToWire()
+        {
+            return (int)Lineup + "," + (int)Tier + "," + (int)Length + "," + Raise;
+        }
+
+        /// <summary>房主还原客机的选择；越界、解析不了或与请求的模式对不上都返回 null（按「标准 · 全征」开）。</summary>
+        internal static ArenaExpeditionOrder FromWire(string text, bool infiniteHell)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length > 32) return null;
+            string[] parts = text.Split(',');
+            if (parts.Length != 4) return null;
+            int lineup, tier, length, raise;
+            if (!int.TryParse(parts[0], out lineup) || !int.TryParse(parts[1], out tier)
+                || !int.TryParse(parts[2], out length) || !int.TryParse(parts[3], out raise)) return null;
+            if (lineup < 0 || lineup > 2 || tier < 0 || tier > 3 || length < 0 || length > 2) return null;
+            ArenaExpeditionOrder order = new ArenaExpeditionOrder((ArenaExpeditionLineup)lineup, (ArenaExpeditionTier)tier,
+                (ArenaExpeditionLength)length, raise);
+            return order.IsHell == infiniteHell ? order : null;
+        }
+
         /// <summary>面板打开时：上次怎么选的（本地偏好，丢了就是「弹指可灭 · 标准 · 全征」）。</summary>
         internal static ArenaExpeditionOrder LoadRemembered()
         {
@@ -200,6 +221,13 @@ namespace BossRush
             ArenaExpeditionOrder order = pending;
             pending = null;
             return order;
+        }
+
+        /// <summary>客机转发用：取走本机放下的选择并编成短串；没走面板时返回 null。</summary>
+        internal static string TakePendingWire()
+        {
+            ArenaExpeditionOrder order = TakePending();
+            return order != null ? order.ToWire() : null;
         }
 
         internal static void Begin(ArenaExpeditionRun run)

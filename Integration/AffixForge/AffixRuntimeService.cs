@@ -15,6 +15,7 @@
 //          ItemUIUtilities.OnSelectionChanged（只更新选中物品的显示名，不激活效果）
 //        战斗事件（按 context 动态增删）
 //          Health.OnHurt / Health.OnDead / ItemAgent_Gun.OnMainCharacterShootEvent
+//          CoopCombat.Hit / CoopCombat.Struck（客机专用：命中回执、「谁打了我」；单机与房主不会响）
 //      全部用【命名静态方法】订阅，禁止 lambda，每组配一个私有 bool 幂等守卫。
 //   2. context 只由主角自身的 4 个位置重建（手持 + 护甲 + 头盔 + 面罩）。
 //      NPC 手持同款武器、仓库/背包里的闲置装备一律不进 context —— 因此
@@ -544,12 +545,17 @@ namespace BossRush
                 {
                     Health.OnHurt += OnGlobalHurt;
                     Health.OnDead += OnGlobalDead;
+                    CoopCombat.Hit += OnGlobalHurt;
+                    CoopCombat.Struck += OnCoopStruck;
                     _combatSubscribed = true;
                 }
                 else if (!needCombat && _combatSubscribed)
                 {
                     Health.OnHurt -= OnGlobalHurt;
                     Health.OnDead -= OnGlobalDead;
+                    CoopCombat.Hit -= OnGlobalHurt;
+                    CoopCombat.Struck -= OnCoopStruck;
+                    _coopBlows.Clear();
                     _combatSubscribed = false;
                 }
             }
@@ -636,8 +642,16 @@ namespace BossRush
                 }
 
                 bool victimIsPlayer = health.IsMainCharacterHealth;
+                // 受击词缀只看主角受伤，命中词缀只认主角本人。敌人互攻时无需逐条检查装备。
+                if (!victimIsPlayer && !ReferenceEquals(info.fromCharacter, main))
+                {
+                    return;
+                }
+
                 bool gateWasOpen = _shotGateOpen;
                 bool gateConsumed = false;
+                // 客机挨的打由原生转来，不带攻击者：荆棘等 CoopCombat.Struck 说出是谁再结，这里不白扣冷却
+                bool nameless = victimIsPlayer && info.fromCharacter == null && BossRushCoop.IsClient;
 
                 _dispatching = true;
                 try
@@ -655,6 +669,11 @@ namespace BossRush
                         if (victimIsPlayer)
                         {
                             if ((hooks & AffixHookMask.OnPlayerHurt) == 0)
+                            {
+                                continue;
+                            }
+
+                            if (nameless && active.Def.Id == AffixDefinitions.Id_Thorns)
                             {
                                 continue;
                             }
@@ -716,6 +735,11 @@ namespace BossRush
                         _shotGateOpen = false;
                     }
                 }
+
+                if (nameless && !info.isFromBuffOrEffect && PairCoopBlow(false, ref info))
+                {
+                    DispatchCoopThorns(ref info, main);
+                }
             }
             catch
             {
@@ -769,6 +793,16 @@ namespace BossRush
                     ? dead.transform.position
                     : info.damagePoint;
 
+                // 客机这一声由原生补发，敌人离得远时传来的是没有真实位置的临时对象：
+                // 认不出复刻就用房主那一下的落点，连落点也没有就只跳过殉爆，回血与增益照给。
+                bool client = BossRushCoop.IsClient;
+                bool located = true;
+                if (client && (dead == null || BossRushCoop.GetAiId(dead) == 0))
+                {
+                    position = info.damagePoint;
+                    located = position.sqrMagnitude > 0.0001f;
+                }
+
                 _dispatching = true;
                 try
                 {
@@ -780,7 +814,22 @@ namespace BossRush
                             continue;
                         }
 
+                        // 客机：致死那一下的命中回执到时复刻多半已销毁，汲血在这里补结；
+                        // 万一回执也到了，两边共用同一份冷却，不会回两次。
+                        if (client && active.Def.ProcsOnLethalHit
+                            && (active.Def.Hooks & AffixHookMask.OnPlayerHitEnemy) != 0
+                            && IsPlayerHitOnEnemy(health, ref info, active, main) && CanProc(active))
+                        {
+                            CommitProc(active);
+                            DispatchPlayerHitEnemy(active, health, ref info, main);
+                        }
+
                         if ((active.Def.Hooks & AffixHookMask.OnPlayerKill) == 0)
+                        {
+                            continue;
+                        }
+
+                        if (!located && active.Def.Id == AffixDefinitions.Id_DeathBurst)
                         {
                             continue;
                         }
@@ -807,6 +856,123 @@ namespace BossRush
             catch
             {
                 // 同 OnGlobalHurt：热路径静默
+            }
+        }
+
+        // ====================================================================
+        // 客机的荆棘：伤害和攻击者分两路到，对上同一下才反弹
+        // ====================================================================
+
+        /// <summary>等另一半的一下：Named = 已知是谁打的、等实伤；否则是已知实伤、等攻击者。</summary>
+        private struct CoopBlow
+        {
+            internal bool Named;
+            internal CharacterMainControl Attacker;
+            internal float Final, Until;
+            internal int Weapon;
+            internal Vector3 Point;
+        }
+
+        private const float CoopBlowWaitSeconds = 1f;
+        private const int MostCoopBlows = 16;
+        private static readonly List<CoopBlow> _coopBlows = new List<CoopBlow>();
+
+        /// <summary>
+        /// 客机专用：房主说出是谁打了本机主角。那边的数没算护甲，要和本机真正挨到的那一下对上再结；
+        /// 本机闪开了、没挨到，就不会对上，也就不反弹（与单机一致）。
+        /// </summary>
+        private static void OnCoopStruck(Health health, DamageInfo info)
+        {
+            try
+            {
+                if (_dispatching || _active.Count == 0 || info.fromCharacter == null)
+                {
+                    return;
+                }
+
+                CharacterMainControl main = CharacterMainControl.Main;
+                if (main == null || main.Health == null || main.Health.IsDead)
+                {
+                    return;
+                }
+
+                if (PairCoopBlow(true, ref info))
+                {
+                    DispatchCoopThorns(ref info, main);
+                }
+            }
+            catch
+            {
+                // 同 OnGlobalHurt：热路径静默
+            }
+        }
+
+        /// <summary>两路先后不定：找得到另一半就补全 info 并返回 true，找不到就记下来等。没带荆棘时什么都不记。</summary>
+        private static bool PairCoopBlow(bool named, ref DamageInfo info)
+        {
+            bool wanted = false;
+            for (int i = 0; i < _active.Count && !wanted; i++)
+            {
+                wanted = _active[i] != null && _active[i].Def != null && _active[i].Def.Id == AffixDefinitions.Id_Thorns;
+            }
+            if (!wanted)
+            {
+                return false;
+            }
+
+            float now = Time.time;
+            for (int i = _coopBlows.Count - 1; i >= 0; i--)
+            {
+                if (_coopBlows[i].Until < now) _coopBlows.RemoveAt(i);
+            }
+
+            for (int i = 0; i < _coopBlows.Count; i++)
+            {
+                CoopBlow other = _coopBlows[i];
+                if (other.Named == named || other.Weapon != info.fromWeaponItemID
+                    || (other.Point - info.damagePoint).sqrMagnitude > 0.0025f)
+                {
+                    continue;
+                }
+
+                _coopBlows.RemoveAt(i);
+                if (named) info.finalDamage = other.Final;
+                else info.fromCharacter = other.Attacker;
+                return true;
+            }
+
+            if (_coopBlows.Count >= MostCoopBlows) _coopBlows.RemoveAt(0);
+            CoopBlow blow = new CoopBlow();
+            blow.Named = named;
+            blow.Attacker = named ? info.fromCharacter : null;
+            blow.Final = info.finalDamage;
+            blow.Weapon = info.fromWeaponItemID;
+            blow.Point = info.damagePoint;
+            blow.Until = now + CoopBlowWaitSeconds;
+            _coopBlows.Add(blow);
+            return false;
+        }
+
+        private static void DispatchCoopThorns(ref DamageInfo info, CharacterMainControl main)
+        {
+            _dispatching = true;
+            try
+            {
+                for (int i = 0; i < _active.Count; i++)
+                {
+                    ActiveAffix active = _active[i];
+                    if (active == null || active.Def == null || active.Def.Id != AffixDefinitions.Id_Thorns || !CanProc(active))
+                    {
+                        continue;
+                    }
+
+                    CommitProc(active);
+                    DispatchPlayerHurt(active, ref info, main);
+                }
+            }
+            finally
+            {
+                _dispatching = false;
             }
         }
 

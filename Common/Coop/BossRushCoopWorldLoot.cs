@@ -48,6 +48,10 @@ namespace BossRush
         private Snapshot pending;
         private long revision;
         private float nextTick;
+        private const float UnchangedResendSeconds = 2f;
+        private string publishedContent;
+        private float publishedAt;
+        private bool publishDelivered;
 
         internal BossRushCoopWorldLoot(BossRushCoopTransport transport)
         {
@@ -128,9 +132,25 @@ namespace BossRush
                         hideRenderers = pair.Value.HideRenderers.Value });
                 }
                 foreach (int key in removed) boxes.Remove(key);
-                PublishSnapshot(values.ToArray());
+                PublishIfNeeded(values.ToArray());
             }
             else ApplyPending();
+        }
+        /// <summary>内容变了马上发；没变只按固定周期补发，给刚绑定场景或丢过分片的客机兜底。没有同行者时不编码。</summary>
+        private void PublishIfNeeded(BoxState[] values)
+        {
+            if (!HasRemotePlayer()) { publishedContent = null; return; }
+            string content = BossRushCoopJson.ToJson(new Snapshot { generation = BossRushCoop.SceneGeneration, boxes = values });
+            if (content == publishedContent && Time.unscaledTime - publishedAt < UnchangedResendSeconds) return;
+            PublishSnapshot(values);
+            // 有人没发到就不记账，下一拍照旧重发。
+            publishedContent = publishDelivered ? content : null;
+            publishedAt = Time.unscaledTime;
+        }
+        private static bool HasRemotePlayer()
+        {
+            foreach (BossRushCoopPlayer player in BossRushCoop.Players) if (player.IsConnected && !player.IsLocal) return true;
+            return false;
         }
         private void PublishSnapshot(BoxState[] values)
         {
@@ -144,9 +164,11 @@ namespace BossRush
                     && char.IsLowSurrogate(json[offset + length])) length--;
                 parts.Add(json.Substring(offset, length)); offset += length;
             }
+            bool delivered = true;
             for (int i = 0; i < parts.Count; i++)
-                BossRushCoop.Broadcast("world-loot", new SnapshotPart { generation = BossRushCoop.SceneGeneration,
+                delivered &= BossRushCoop.Broadcast("world-loot", new SnapshotPart { generation = BossRushCoop.SceneGeneration,
                     revision = version, part = i, count = parts.Count, data = parts[i] });
+            publishDelivered = delivered;
         }
         private void OnSnapshot(BossRushCoopMessage message)
         {
@@ -222,20 +244,36 @@ namespace BossRush
             var obsolete = new List<int>();
             foreach (var pair in boxes)
                 if (!live.Contains(pair.Key) && pair.Value.Owned)
-                { if (pair.Value.Value != null) UnityEngine.Object.Destroy(pair.Value.Value.gameObject); obsolete.Add(pair.Key); }
+                {
+                    if (pair.Value.Value != null) { CloseLootView(pair.Value.Value); UnityEngine.Object.Destroy(pair.Value.Value.gameObject); }
+                    obsolete.Add(pair.Key);
+                }
             foreach (int key in obsolete) boxes.Remove(key);
+        }
+        /// <summary>房主那边的箱子没了，本机正开着它的副本：先关界面再销毁，免得界面指着已销毁的箱子。只关开在这一箱上的界面。</summary>
+        private static void CloseLootView(InteractableLootbox box)
+        {
+            try
+            {
+                // 官方路径：StopInteract -> OnStopLoot -> LootView.Close。界面打开后官方会先结束交互，所以还要按库存再认一次。
+                if (box.Interacting) box.StopInteract();
+                var view = Duckov.UI.LootView.Instance;
+                if (view != null && view.open && view.TargetInventory != null && view.TargetInventory == box.Inventory) view.Close();
+            }
+            catch (Exception) { } // 关界面失败不能挡住箱子回收。
         }
         internal void Reset()
         {
-            foreach (Box box in boxes.Values) if (box.Owned && box.Value != null) UnityEngine.Object.Destroy(box.Value.gameObject);
+            foreach (Box box in boxes.Values)
+                if (box.Owned && box.Value != null) { CloseLootView(box.Value); UnityEngine.Object.Destroy(box.Value.gameObject); }
             boxes.Clear(); waiting.Clear(); pending = null; revision = 0; nextTick = 0f;
-            incoming = null; incomingRevision = 0; incomingCount = 0;
+            incoming = null; incomingRevision = 0; incomingCount = 0; publishedContent = null;
         }
         internal void ChangeGeneration()
         {
             // SceneInfo 更新可能晚于本地图建箱。保留实际尚存的箱子，不能按消息到达顺序丢掉新地图登记。
             pending = null; waiting.Clear(); revision = 0; nextTick = 0f;
-            incoming = null; incomingRevision = 0; incomingCount = 0;
+            incoming = null; incomingRevision = 0; incomingCount = 0; publishedContent = null;
             foreach (var pair in boxes)
                 pair.Value.Id = BossRushCoop.RunId + ":" + BossRushCoop.SceneGeneration + ":" + pair.Key;
         }

@@ -182,7 +182,7 @@ namespace BossRush
                         break;
                     case BestiaryLairBeat.Phase:
                         Fxb2Tally(BestiaryFxB2Count.LairPhase);
-                        Play(ground, BossRushFxKit.Shockwave(A(look.AccentBlend == BossRushFxBlend.Additive ? look.AccentColor : StormGilt, 0.55f),
+                        Play(ground, Wave(A(look.AccentBlend == BossRushFxBlend.Additive ? look.AccentColor : StormGilt, 0.75f),
                             3.2f * s, 0.55f, 0.9f, true));
                         BossRushFxBurst swirl = Fxb2LairAccent(look, 16, s, 1.2f);
                         swirl.ShapeRadius = 0.8f * s;

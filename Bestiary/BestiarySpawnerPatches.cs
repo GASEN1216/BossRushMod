@@ -18,6 +18,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     [HarmonyPatch(typeof(CharacterSpawnerRoot), nameof(CharacterSpawnerRoot.AddCreatedCharacter))]
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal static class BestiarySpawnerCreatedPatch
     {
         private static bool warned;
@@ -41,6 +42,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(RandomCharacterSpawner), nameof(RandomCharacterSpawner.Init))]
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal static class BestiaryRandomSpawnerInitPatch
     {
         [HarmonyPostfix]
@@ -53,6 +55,7 @@ namespace BossRush
     }
 
     [HarmonyPatch(typeof(WaveCharacterSpawner), nameof(WaveCharacterSpawner.Init))]
+    [BossRushPack(BossRushPackIds.Bestiary)]
     internal static class BestiaryWaveSpawnerInitPatch
     {
         [HarmonyPostfix]

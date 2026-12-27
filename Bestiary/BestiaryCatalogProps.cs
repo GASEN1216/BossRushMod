@@ -4,6 +4,9 @@
 // 每件招牌件挂在官方 CharacterModel 的一个插槽下（头 HelmatSocket、脸 FaceMaskSocket、胸 ArmorSocket、背 BackpackSocket），
 //   位置、旋转（欧拉角，度）都是插槽自己的局部空间；size 是插槽空间里的最长边（模型离线统一做成最长边 1 米，原点在底面中心，
 //   正面 +Z、上 +Y，见 tools/bestiary_prop_mesh.py）。模型文件 Assets/Bestiary/Bodies/prop_<model>/part_00.brcm，运行时见 BestiaryProps。
+// fit（2026-12-24，可省，缺省 1,1,1）：在 size 之外再按模型自己的左右 / 上下 / 前后各拉伸一次（先拉伸后旋转），给要套住身体的件用：
+//   鸭身是前后比左右深的胶囊（头半宽 0.24、躯干前后 −0.30…+0.25），围巾、斗篷、马甲、纸箱照原比例放大会先撑到两边、前后还埋在身体里。
+//   挂胸插槽又写了 fit 的新做件算穿在护甲外面的衣服，官方护甲的模型停用（IsClothing；护甲仍在槽里，数值与掉落不变）。
 // 插槽朝向按底模不同（2026-12-02 离线探针读的官方预制体）：
 //   鸭形 / 丧尸 / 机器蛛四个插槽都是「Y 上 Z 前」；大个子丧尸整只放大 1.55（插槽也是）。
 //   狼：背插槽绕 X 转约 62°（局部 Z 朝下前方、Y 朝前）、缩放 1.18；胸插槽约 72°、1.01；头 0.77、脸 0.88 不转。
@@ -29,17 +32,27 @@ namespace BossRush
 {
     internal enum BestiaryPropSocket { Head, Face, Chest, Back }
 
-    internal enum BestiaryPropSource { Tripo, Body, Collectible, Item, Gear, Fx }
+    /// <remarks>
+    /// Moonwatch（望月川道具模型）与 Wear（官方帽、甲、眼镜只借外形，model 写 TypeID）只给地图守备的写死清单用，
+    /// 数据表里写不出来（<see cref="BestiaryPropLook.TryParseSource"/> 不认）。
+    /// </remarks>
+    internal enum BestiaryPropSource { Tripo, Body, Collectible, Item, Gear, Fx, Moonwatch, Wear }
 
     internal sealed class BestiaryPropLook
     {
         internal const int MaxPerFamily = 3;
-        internal const float MinSize = 0.05f, MaxSize = 3f, MaxOffset = 2f;
+        internal const float MinSize = 0.05f, MaxSize = 3f, MaxOffset = 2f, MinFit = 0.3f, MaxFit = 3f;
 
         internal string Model;
         internal BestiaryPropSource Source;
         internal BestiaryPropSocket At;
         internal float PosX, PosY, PosZ, RotX, RotY, RotZ, Size;
+        internal float FitX = 1f, FitY = 1f, FitZ = 1f;
+
+        internal bool Fitted { get { return FitX != 1f || FitY != 1f || FitZ != 1f; } }
+
+        /// <summary>套在躯干外面的新做件（马甲、围巾、斗篷、纸箱）：顶替官方护甲的外观。</summary>
+        internal bool IsClothing { get { return Source == BestiaryPropSource.Tripo && At == BestiaryPropSocket.Chest && Fitted; } }
 
         internal static bool TryParseSocket(string text, out BestiaryPropSocket at)
         {
@@ -76,17 +89,19 @@ namespace BossRush
                 case BestiaryPropSource.Item: return "item";
                 case BestiaryPropSource.Gear: return "gear";
                 case BestiaryPropSource.Fx: return "fx";
+                case BestiaryPropSource.Moonwatch: return "moonwatch";
+                case BestiaryPropSource.Wear: return "wear";
                 default: return "tripo";
             }
         }
 
-        /// <summary>item / gear 的 TypeID（model 只许是十进制数字）；别的来源或写得不对返回 0。</summary>
+        /// <summary>item / gear / wear 的 TypeID（model 只许是十进制数字）；别的来源或写得不对返回 0。</summary>
         internal int TypeId
         {
             get
             {
                 int id;
-                if (Source != BestiaryPropSource.Item && Source != BestiaryPropSource.Gear) return 0;
+                if (Source != BestiaryPropSource.Item && Source != BestiaryPropSource.Gear && Source != BestiaryPropSource.Wear) return 0;
                 return int.TryParse(Model, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0 ? id : 0;
             }
         }
@@ -149,23 +164,24 @@ namespace BossRush
             }
         }
 
-        /// <summary>读一件；at / src 不认识返回 null（调用方报错）。pos / rot 缺省为 0，src 缺省 tripo。</summary>
+        /// <summary>读一件；at / src 不认识返回 null（调用方报错）。pos / rot 缺省为 0，fit 缺省为 1，src 缺省 tripo。</summary>
         internal static BestiaryPropLook Read(BossRushJsonValue v)
         {
             BestiaryPropSocket at;
             BestiaryPropSource source;
             if (v == null || !TryParseSocket(v.GetString("at", null), out at) || !TryParseSource(v.GetString("src", null), out source)) return null;
             var look = new BestiaryPropLook { Model = v.GetString("model", null), Source = source, At = at, Size = v.GetFloat("size", 0f) };
-            float[] pos = Triple(v.GetArray("pos")), rot = Triple(v.GetArray("rot"));
-            if (pos == null || rot == null) return null;
+            float[] pos = Triple(v.GetArray("pos"), 0f), rot = Triple(v.GetArray("rot"), 0f), fit = Triple(v.GetArray("fit"), 1f);
+            if (pos == null || rot == null || fit == null) return null;
             look.PosX = pos[0]; look.PosY = pos[1]; look.PosZ = pos[2];
             look.RotX = rot[0]; look.RotY = rot[1]; look.RotZ = rot[2];
+            look.FitX = fit[0]; look.FitY = fit[1]; look.FitZ = fit[2];
             return look;
         }
 
-        private static float[] Triple(List<BossRushJsonValue> list)
+        private static float[] Triple(List<BossRushJsonValue> list, float missing)
         {
-            if (list == null || list.Count == 0) return new float[3];
+            if (list == null || list.Count == 0) return new[] { missing, missing, missing };
             if (list.Count != 3) return null;
             var r = new float[3];
             for (int i = 0; i < 3; i++)
@@ -191,7 +207,10 @@ namespace BossRush
                     if (!(Math.Abs(p) <= MaxOffset)) return false;
                 foreach (float r in new[] { RotX, RotY, RotZ })
                     if (!(Math.Abs(r) <= 360f)) return false;
-                return true;
+                foreach (float s in new[] { FitX, FitY, FitZ })
+                    if (!(s >= MinFit && s <= MaxFit)) return false;
+                // 群系装备照官方挂法、特效没有网格：都不许拉伸。
+                return !Fitted || (Source != BestiaryPropSource.Gear && Source != BestiaryPropSource.Fx);
             }
         }
 
@@ -203,6 +222,7 @@ namespace BossRush
                 .Append(' ').Append(PosX.ToString("R", c)).Append(',').Append(PosY.ToString("R", c)).Append(',').Append(PosZ.ToString("R", c))
                 .Append(' ').Append(RotX.ToString("R", c)).Append(',').Append(RotY.ToString("R", c)).Append(',').Append(RotZ.ToString("R", c))
                 .Append(' ').Append(Size.ToString("R", c));
+            if (Fitted) sb.Append(" fit ").Append(FitX.ToString("R", c)).Append(',').Append(FitY.ToString("R", c)).Append(',').Append(FitZ.ToString("R", c));
         }
     }
 
@@ -219,7 +239,7 @@ namespace BossRush
             foreach (BossRushJsonValue v in f.GetArray("props"))
             {
                 BestiaryPropLook look = BestiaryPropLook.Read(v);
-                if (look == null) { error = "props 的 at / pos / rot 不合法: " + familyId; return null; }
+                if (look == null) { error = "props 的 at / pos / rot / fit 不合法: " + familyId; return null; }
                 props.Add(look);
             }
             return props;
@@ -244,6 +264,13 @@ namespace BossRush
             return new BestiaryPropLook { Model = model, Source = source, At = at, PosX = px, PosY = py, PosZ = pz, RotX = rx, RotY = ry, RotZ = rz, Size = size };
         }
 
+        /// <summary>给一件加逐轴拉伸（文件头 fit）。</summary>
+        private static BestiaryPropLook Fit(BestiaryPropLook look, float x, float y, float z)
+        {
+            look.FitX = x; look.FitY = y; look.FitZ = z;
+            return look;
+        }
+
         /// <summary>百兽志群系装备模型：biome 是群系前缀（同家族 ID 开头），头插槽取头、别的取甲；插槽原点、不转、原尺寸（同官方装备挂法）。</summary>
         private static BestiaryPropLook Gear(string biome, BestiaryPropSocket at)
         {
@@ -254,113 +281,116 @@ namespace BossRush
 
         /// <summary>
         /// 内置兜底（与 Assets/Data/Bestiary.json 的 props 一致，夹具 BestiaryRules 逐字段比）。数值是插槽局部空间：
-        /// 鸭形头插槽在头顶下方（头顶约 +0.17）、胸插槽在躯干中段（前胸约 +0.22、后背约 −0.25）、背插槽贴背（官方背包中心约 z −0.25）。
-        /// 腰间的件挂胸插槽 y −0.3、x ±0.27。群系装备按群系前缀取（BestiaryItemIds.BiomePrefixes），数据表里写算出来的编号。
+        /// 鸭形头插槽离头顶 0.22、头半宽 0.24（官方帽子半宽 0.28–0.39）；胸插槽在躯干中段，身体半宽 0.28、前胸 +0.28、后背 −0.27；背插槽贴背。
+        /// 2026-12-24 照官方模型网格离线拼图逐件重量过一遍：早先的件多半比头身还小，整件埋在身体里只露一圈。
+        /// 要戴住的帽子最长边 ≥ 0.6，要套住身体的衣服配 fit 把前后拉开，腰间的件挂胸插槽 y −0.3、x ±0.36。群系装备按群系前缀取（BestiaryItemIds.BiomePrefixes），数据表里写算出来的编号。
         /// </summary>
         internal static List<BestiaryPropLook> BuiltInProps(string id)
         {
             const BestiaryPropSocket Head = BestiaryPropSocket.Head, Face = BestiaryPropSocket.Face,
                 Chest = BestiaryPropSocket.Chest, Back = BestiaryPropSocket.Back;
-            const BestiaryPropSource Official = BestiaryPropSource.Item, Collectible = BestiaryPropSource.Collectible,
-                Tripo = BestiaryPropSource.Tripo;
+            const BestiaryPropSource Official = BestiaryPropSource.Item, Collectible = BestiaryPropSource.Collectible;
             switch (id)
             {
                 // ---- 鸭形 ----
-                case "wh_leaky_sparky": return One(Prop("leaky_sparky_tool_pouch", Chest, 0.27f, -0.3f, 0f, 0f, 90f, 0f, 0.3f),
-                    Prop("sparky_cable_coil", Back, 0f, -0.2f, -0.28f, 0f, 180f, 0f, 0.38f));
-                case "fm_beekeeper": return One(Prop("beekeeper_veil_hat", Head, 0f, -0.4f, 0f, 0f, 0f, 0f, 0.85f),
-                    Prop("beekeeper_hive_box", Back, 0f, -0.22f, -0.3f, 0f, 180f, 0f, 0.5f),
-                    Prop("beekeeper_honey_jar", Chest, -0.27f, -0.35f, 0.02f, 0f, 0f, 0f, 0.14f));
-                case "fm_grain_thief": return One(Prop("grain_thief_sack", Back, 0f, -0.25f, -0.32f, -10f, 0f, 0f, 0.55f));
-                case "fm_paddy_duck": return One(Prop("paddy_seedling_bundle", Back, 0.12f, -0.1f, -0.22f, 0f, 0f, -15f, 0.5f));
-                case "fm_golden_hen": return One(Prop("golden_hen_brass_crest", Head, 0f, 0.1f, 0f, 0f, 0f, 0f, 0.35f),
-                    Prop("golden_egg_clutch", Chest, 0f, -0.2f, 0.22f, 0f, 0f, 0f, 0.3f));
-                case "fm_rancher": return One(Prop("rancher_leather_vest", Chest, 0f, -0.32f, 0f, 0f, 0f, 0f, 0.68f));
+                case "wh_leaky_sparky": return One(Prop("leaky_sparky_tool_pouch", Chest, 0.34f, -0.3f, 0.02f, 0f, 90f, 0f, 0.34f),
+                    Prop("sparky_cable_coil", Back, 0f, 0.06f, -0.08f, -80f, 0f, 0f, 0.6f));
+                case "fm_beekeeper": return One(Prop("beekeeper_veil_hat", Head, 0f, -0.42f, 0f, 0f, 0f, 0f, 0.88f),
+                    Prop("beekeeper_hive_box", Back, 0f, -0.27f, -0.36f, 0f, 180f, 0f, 0.6f),
+                    Prop("beekeeper_honey_jar", Chest, -0.34f, -0.34f, 0.05f, 0f, 0f, 0f, 0.2f));
+                case "fm_grain_thief": return One(Fit(Prop("grain_thief_sack", Back, 0f, -0.28f, -0.36f, -10f, 0f, 0f, 0.8f), 1f, 1f, 0.85f));
+                case "fm_paddy_duck": return One(Prop("paddy_seedling_bundle", Back, 0.08f, -0.12f, -0.26f, 0f, 0f, -15f, 0.72f));
+                case "fm_golden_hen": return One(Prop("golden_hen_brass_crest", Head, 0f, 0.13f, 0f, 0f, 0f, 0f, 0.46f),
+                    Prop("golden_egg_clutch", Chest, 0f, -0.2f, 0.32f, 0f, 0f, 0f, 0.38f));
+                case "fm_rancher": return One(Fit(Prop("rancher_leather_vest", Chest, 0f, -0.27f, 0f, 0f, 0f, 0f, 0.74f), 1f, 0.78f, 1.55f));
                 case "jl_containment_captain": return One(Prop("containment_riot_shield", Back, 0f, -0.35f, -0.3f, 0f, 180f, 0f, 0.75f),
                     Gear("jl", Chest));
-                case "ta_frostbitten_scav": return One(Prop("frostbitten_blanket", Chest, 0f, -0.3f, -0.02f, 0f, 0f, 0f, 0.58f),
-                    Prop("frostbitten_kettle", Chest, 0.27f, -0.38f, 0.02f, 0f, 90f, 0f, 0.22f));
-                case "ta_snowball_duck": return One(Prop("snowball_red_scarf", Chest, 0f, -0.25f, 0.03f, 0f, 0f, 0f, 0.45f));
-                case "ls_escort_runner": return One(Prop("escort_tin_safe", Back, 0f, -0.2f, -0.28f, 0f, 180f, 0f, 0.42f),
-                    From(Collectible, "ls_escort_armband", Chest, 0.25f, 0.05f, 0f, 0f, 90f, 0f, 0.12f));
-                case "tg_shell_picker": return One(Prop("shell_picker_creel", Chest, -0.27f, -0.3f, 0f, 0f, -90f, 0f, 0.35f),
-                    Prop("shell_picker_scallop", Back, 0f, -0.25f, -0.3f, 0f, 180f, 0f, 0.5f));
-                case "tg_pearl_diver": return One(Prop("pearl_diver_net_bag", Chest, 0.26f, -0.3f, 0.02f, 0f, 90f, 0f, 0.3f),
+                case "ta_frostbitten_scav": return One(Fit(Prop("frostbitten_blanket", Chest, 0f, -0.3f, -0.02f, 0f, 0f, 0f, 0.74f), 1f, 0.85f, 1.4f),
+                    Prop("frostbitten_kettle", Chest, 0.36f, -0.38f, 0.04f, 0f, 90f, 0f, 0.3f));
+                case "ta_snowball_duck": return One(Fit(Prop("snowball_red_scarf", Chest, 0f, -0.3f, 0.02f, 0f, 0f, 0f, 0.76f), 1f, 0.95f, 1.36f));
+                case "ls_escort_runner": return One(Fit(Prop("escort_tin_safe", Back, 0f, -0.25f, -0.31f, 0f, 180f, 0f, 0.62f), 1f, 1f, 0.85f),
+                    From(Collectible, "ls_escort_armband", Chest, 0.27f, 0.02f, 0f, 0f, 90f, 0f, 0.18f));
+                case "tg_shell_picker": return One(Prop("shell_picker_creel", Chest, -0.36f, -0.33f, 0.02f, 0f, -90f, 0f, 0.4f),
+                    Fit(Prop("shell_picker_scallop", Back, 0f, -0.28f, -0.34f, 0f, 180f, 0f, 0.86f), 1f, 1f, 0.75f));
+                case "tg_pearl_diver": return One(Prop("pearl_diver_net_bag", Chest, 0.36f, -0.33f, 0.04f, 0f, 90f, 0f, 0.38f),
                     Gear("tg", Head));
-                case "tg_sluice_boss": return One(Prop("sluice_handwheel", Back, 0f, -0.2f, -0.25f, 0f, 180f, 0f, 0.55f));
-                case "wh_porter": return One(Prop("porter_wooden_crate", Back, 0f, -0.25f, -0.33f, 0f, 180f, 0f, 0.5f));
-                case "tg_corpse_hooker": return One(Prop("corpse_hooker_rain_hood", Head, 0f, -0.45f, -0.02f, 0f, 0f, 0f, 0.68f));
+                case "tg_sluice_boss": return One(Prop("sluice_handwheel", Back, 0f, -0.28f, -0.27f, 0f, 180f, 0f, 0.85f));
+                case "wh_porter": return One(Fit(Prop("porter_wooden_crate", Back, 0f, -0.3f, -0.42f, 0f, 180f, 0f, 0.8f), 1f, 1f, 0.75f));
+                case "tg_corpse_hooker": return One(Fit(Prop("corpse_hooker_rain_hood", Head, 0f, -0.62f, -0.02f, 0f, 0f, 0f, 0.94f), 0.92f, 1f, 1.12f));
                 // ---- 外观方案第二步：官方物品、群系装备、收集品，Tripo 模型两家共用（2026-12-02；第五批把借不到合适模型的几件换成新做的）----
-                case "gz_puddle_duck": return One(Prop("puddle_lotus_leaf_hat", Head, 0f, 0.02f, 0f, 0f, 0f, 0f, 0.55f),
+                case "gz_puddle_duck": return One(Prop("puddle_lotus_leaf_hat", Head, 0f, -0.02f, 0f, 0f, 0f, 0f, 0.78f),
                     Gear("gz", Chest));
-                case "gz_duckling_foreman": return One(Prop("foreman_hard_hat", Head, 0f, 0.03f, 0f, 0f, 0f, 0f, 0.36f),
-                    From(Collectible, "gz_scout_whistle", Chest, 0.06f, -0.05f, 0.2f, 0f, 0f, 0f, 0.12f));
-                case "wh_tally_duck": return One(From(Collectible, "wh_stock_clipboard", Chest, 0.1f, -0.2f, 0.2f, -15f, 0f, 0f, 0.3f));
+                case "gz_duckling_foreman": return One(Prop("foreman_hard_hat", Head, 0f, -0.02f, 0f, 0f, 0f, 0f, 0.64f),
+                    From(Collectible, "gz_scout_whistle", Chest, 0.06f, -0.03f, 0.29f, 0f, 0f, 0f, 0.16f));
+                case "wh_tally_duck": return One(From(Collectible, "wh_stock_clipboard", Chest, 0.1f, -0.2f, 0.31f, -12f, 0f, 0f, 0.34f));
                 case "wh_night_guard": return One(From(Official, "25", Chest, 0.27f, -0.3f, 0.02f, 90f, 0f, 0f, 0.25f),
-                    Prop("night_guard_radio", Chest, -0.12f, -0.02f, 0.22f, 0f, 0f, 0f, 0.15f));
-                case "wh_box_ambusher": return One(Prop("ambusher_cardboard_box", Chest, 0f, -0.45f, 0f, 0f, 0f, 0f, 0.75f));
+                    Prop("night_guard_radio", Chest, -0.13f, -0.02f, 0.3f, 0f, 0f, 0f, 0.22f));
+                case "wh_box_ambusher": return One(Fit(Prop("ambusher_cardboard_box", Chest, 0f, -0.11f, 0f, 0f, 0f, 0f, 1.2f), 1f, 1.02f, 1.25f));
                 case "wh_tally_chief": return One(Gear("wh", Chest),
-                    From(Collectible, "wh_stock_clipboard", Chest, 0.1f, -0.2f, 0.24f, -15f, 0f, 0f, 0.3f));
-                case "jl_specimen_duck": return One(From(Collectible, "jlab_control_jar", Chest, -0.27f, -0.3f, 0f, 0f, 0f, 0f, 0.25f));
+                    From(Collectible, "wh_stock_clipboard", Chest, 0.1f, -0.2f, 0.36f, -12f, 0f, 0f, 0.34f));
+                case "jl_specimen_duck": return One(From(Collectible, "jlab_control_jar", Chest, -0.36f, -0.33f, 0.03f, 0f, 0f, 0f, 0.36f));
                 case "ta_snow_sentry": return One(Gear("ta", Head));
                 case "ta_sniper_lead": return One(Gear("ta", Chest),
-                    Prop("sniper_binoculars", Chest, 0.27f, -0.3f, 0.05f, 0f, 0f, 0f, 0.18f));
+                    Prop("sniper_binoculars", Chest, 0f, 0f, 0.33f, 0f, 0f, 0f, 0.26f));
                 case "sz_rod_duck": return One(Gear("sz", Head),
-                    From(Collectible, "storm_lightning_rod", Back, 0.12f, -0.15f, -0.27f, 0f, 0f, 0f, 0.6f),
-                    Prop("rod_duck_copper_reel", Back, -0.08f, -0.3f, -0.28f, 0f, 180f, 0f, 0.3f));
+                    From(Collectible, "storm_lightning_rod", Head, -0.123f, 0.27f, -0.072f, 28f, 0f, -36f, 0.42f),
+                    Prop("rod_duck_copper_reel", Back, 0f, -0.3f, -0.26f, 0f, 180f, 0f, 0.5f));
                 case "sz_eye_duck": return One(Gear("sz", Chest));
-                case "ls_signalman": return One(From(Collectible, "ls_signal_flags", Back, 0.1f, -0.15f, -0.27f, 0f, 0f, -10f, 0.5f),
-                    Prop("railway_hand_lamp", Chest, 0.27f, -0.35f, 0.02f, 0f, 0f, 0f, 0.22f));
-                case "ls_rain_drifter": return One(Prop("newspaper_hat", Head, 0f, 0.05f, 0f, 0f, 0f, 0f, 0.4f),
-                    Prop("drifter_rag_poncho", Chest, 0f, -0.32f, 0f, 0f, 0f, 0f, 0.6f));
-                case "ls_track_captain": return One(Gear("ls", Head), Gear("ls", Chest),
-                    From(Collectible, "ls_headlamp", Chest, 0.27f, -0.3f, 0.02f, 0f, 0f, 0f, 0.18f));
+                case "ls_signalman": return One(From(Collectible, "ls_signal_flags", Back, 0.1f, -0.15f, -0.27f, 0f, 0f, -10f, 0.72f),
+                    Prop("railway_hand_lamp", Chest, 0.36f, -0.36f, 0.04f, 0f, 0f, 0f, 0.36f));
+                case "ls_rain_drifter": return One(Fit(Prop("newspaper_hat", Head, 0f, -0.02f, 0f, 0f, 0f, 0f, 0.72f), 1f, 1f, 1.05f),
+                    Fit(Prop("drifter_rag_poncho", Chest, 0f, -0.3f, -0.01f, 0f, 0f, 0f, 0.74f), 1.02f, 0.85f, 2.05f),
+                    From(Collectible, "tide_bottle_message", Chest, 0.4f, -0.36f, 0.06f, 0f, 0f, -8f, 0.36f));
+                case "ls_track_captain": return One(Gear("ls", Head),
+                    Gear("ls", Chest),
+                    From(Collectible, "ls_headlamp", Chest, 0.33f, -0.3f, 0.04f, 0f, 0f, 0f, 0.26f));
                 case "tg_lamp_fisher": return One(From(Official, "343", Back, 0.05f, 0f, -0.3f, -110f, 0f, 20f, 1.1f),
-                    From(Tripo, "shell_picker_creel", Chest, -0.27f, -0.3f, 0f, 0f, -90f, 0f, 0.35f),
-                    Prop("fisher_pole_lantern", Chest, 0.27f, -0.35f, 0.02f, 0f, 0f, 0f, 0.25f));
+                    Prop("shell_picker_creel", Chest, -0.36f, -0.33f, 0.02f, 0f, -90f, 0f, 0.4f),
+                    Prop("fisher_pole_lantern", Chest, 0.36f, -0.36f, 0.04f, 0f, 0f, 0f, 0.4f));
                 case "si_fog_wanderer": return One(Gear("si", Chest),
-                    Prop("kerosene_lantern", Chest, 0.27f, -0.35f, 0.02f, 0f, 0f, 0f, 0.25f));
-                case "si_dove_courier": return One(Prop("white_dove", Chest, 0.2f, 0.12f, -0.02f, 0f, 90f, 0f, 0.22f),
-                    From(Collectible, "sky_pigeon_band", Chest, -0.25f, 0.05f, 0f, 0f, -90f, 0f, 0.1f));
+                    Prop("kerosene_lantern", Chest, 0.37f, -0.36f, 0.04f, 0f, 0f, 0f, 0.38f));
+                case "si_dove_courier": return One(Prop("white_dove", Chest, 0.24f, 0.2f, 0f, 0f, 90f, 0f, 0.36f),
+                    From(Collectible, "sky_pigeon_band", Chest, -0.27f, 0.04f, 0f, 0f, -90f, 0f, 0.14f));
                 // ---- Tripo 第五批：官方没有模型的物品换成新做的件、对照立绘补做（2026-12-02）----
-                case "gz_scav_duckling": return One(Prop("scav_canvas_pack", Back, 0f, -0.3f, -0.3f, 0f, 180f, 0f, 0.62f));
-                case "gz_slingshot_brat": return One(Prop("slingshot_pebble_pouch", Chest, 0.27f, -0.35f, 0.02f, 0f, 0f, 0f, 0.15f));
-                case "gz_lantern_duck": return One(Prop("kerosene_lantern", Chest, 0.27f, -0.35f, 0.02f, 0f, 0f, 0f, 0.25f),
-                    Prop("lantern_duck_bedroll", Back, 0f, 0.05f, -0.25f, 0f, 0f, 0f, 0.45f));
-                case "gz_golden_duck": return One(Prop("golden_feathers", Back, 0f, 0f, -0.25f, -20f, 0f, 0f, 0.45f));
-                case "ls_platform_haunt": return One(Prop("platform_dead_lamp", Chest, 0.27f, -0.35f, 0.02f, 0f, 0f, 0f, 0.25f));
+                case "gz_scav_duckling": return One(Fit(Prop("scav_canvas_pack", Back, 0f, -0.32f, -0.42f, 0f, 180f, 0f, 0.95f), 1f, 1f, 0.72f));
+                case "gz_slingshot_brat": return One(Prop("slingshot_pebble_pouch", Chest, 0.31f, -0.36f, 0.04f, 0f, 0f, 0f, 0.24f));
+                case "gz_lantern_duck": return One(Prop("kerosene_lantern", Chest, 0.37f, -0.36f, 0.04f, 0f, 0f, 0f, 0.38f),
+                    Prop("lantern_duck_bedroll", Back, 0f, 0.08f, -0.27f, 0f, 0f, 0f, 0.6f));
+                case "gz_golden_duck": return One(Prop("golden_feathers", Back, 0f, -0.12f, -0.07f, -22f, 0f, 0f, 0.66f));
+                case "ls_platform_haunt": return One(Prop("platform_dead_lamp", Chest, 0.36f, -0.36f, 0.04f, 0f, 0f, 0f, 0.38f));
                 case "ta_aurora_duck": return One(From(BestiaryPropSource.Fx, "aurora_veil", Back, 0f, 0.05f, -0.28f, 0f, 0f, 0f, 1f));
                 case "sz_thunderbird_duck": return One(From(BestiaryPropSource.Fx, "thunder_cloud", Head, 0f, 0.45f, 0f, 0f, 0f, 0f, 1f));
                 case "sz_storm_hound": return One(From(BestiaryPropSource.Fx, "spine_sparks", Back, 0f, 0f, 0f, 0f, 0f, 0f, 1f));
                 // ---- 丧尸 ----
-                case "jl_night_subject": return One(Prop("night_subject_blindfold", Face, 0f, -0.43f, 0f, 0f, 0f, 0f, 0.57f));
-                case "tg_drowned": return One(Prop("drowned_fishing_net", Chest, 0f, -0.25f, 0f, 0f, 0f, 0f, 0.6f));
-                case "sz_hulking_warden": return One(Prop("warden_door_chains", Back, 0f, -0.25f, -0.25f, 0f, 180f, 0f, 0.55f));
-                case "ta_frozen_corpse": return One(Prop("frozen_corpse_ice_shell", Chest, 0f, -0.25f, -0.05f, 0f, 0f, 0f, 0.62f));
-                case "jl_spitter": return One(Prop("spitter_acid_sac", Chest, 0f, 0f, 0.22f, 0f, 0f, 0f, 0.3f));
-                case "jl_escaped_subject": return One(Prop("escaped_restraints", Chest, 0.22f, -0.35f, 0.08f, 0f, 60f, 0f, 0.25f));
-                case "jl_static_mutant": return One(Prop("static_torn_cables", Back, 0f, -0.05f, -0.2f, -90f, 0f, 0f, 0.4f));
+                case "jl_night_subject": return One(Fit(Prop("night_subject_blindfold", Head, 0f, -0.525f, 0.03f, 0f, 180f, 0f, 0.68f), 1f, 1f, 1.2f));
+                case "tg_drowned": return One(Fit(Prop("drowned_fishing_net", Chest, 0f, 0.06f, 0f, 0f, 0f, 0f, 0.76f), 1f, 1f, 1.95f));
+                case "sz_hulking_warden": return One(Prop("warden_door_chains", Back, 0f, -0.28f, -0.14f, 0f, 180f, 0f, 0.8f));
+                case "ta_frozen_corpse": return One(Fit(Prop("frozen_corpse_ice_shell", Chest, 0f, -0.1f, -0.01f, 0f, 0f, 0f, 0.72f), 1f, 1f, 1.65f));
+                case "jl_spitter": return One(Prop("spitter_acid_sac", Chest, 0f, -0.28f, 0.26f, 0f, 0f, 0f, 0.48f));
+                case "jl_escaped_subject": return One(Prop("escaped_restraints", Chest, 0f, -0.06f, 0.27f, 0f, 0f, 0f, 0.56f));
+                case "jl_static_mutant": return One(Prop("static_torn_cables", Back, 0f, -0.02f, -0.1f, -90f, 0f, 0f, 0.72f));
                 // ---- 狼、熊（插槽转角与缩放见文件头） ----
-                case "gz_grass_pup": return One(Prop("grass_pup_grass_stalk", Face, 0.12f, -0.29f, 0.23f, 0f, 0f, 40f, 0.45f));
-                case "fm_herd_wolf": return One(Prop("herd_wolf_collar", Head, 0f, -0.2f, -0.03f, 40f, 0f, 0f, 0.44f),
-                    From(Collectible, "farm_market_bell", Head, 0f, -0.32f, 0.08f, 0f, 0f, 0f, 0.1f));
-                case "tg_tide_hound": return One(Prop("tide_hound_seaweed_barnacles", Back, 0f, -0.07f, -0.17f, 0f, 0f, 0f, 0.38f));
-                case "ls_boxcar_bear": return One(Prop("boxcar_bear_cinder_tarp", Back, 0f, 0f, 0.47f, -88f, 0f, 0f, 0.79f));
-                case "gz_mimic": return One(Prop("gz_mimic_crate", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "wh_mimic": return One(Prop("wh_mimic_cargo_box", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "ls_mimic": return One(Prop("ls_mimic_suitcase", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "fm_mimic": return One(Prop("fm_mimic_grain_chest", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "tg_mimic": return One(Prop("tg_mimic_fish_crate", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "jl_mimic": return One(Prop("jl_mimic_equipment_case", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "ta_mimic": return One(Prop("ta_mimic_supply_crate", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "sz_mimic": return One(Prop("sz_mimic_electric_box", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
-                case "si_mimic": return One(Prop("si_mimic_cloud_box", Chest, 0f, -0.07f, 0.23f, -72f, 0f, 0f, 0.79f));
+                case "gz_grass_pup": return One(Prop("grass_pup_grass_stalk", Face, 0.12f, -0.29f, 0.23f, 0f, 0f, 40f, 0.52f));
+                case "fm_herd_wolf": return One(Fit(Prop("herd_wolf_collar", Head, 0f, -0.355f, -0.09f, 35f, 0f, 0f, 0.76f), 1f, 1f, 0.86f),
+                    From(Collectible, "farm_market_bell", Head, 0f, -0.66f, 0.27f, 0f, 0f, 0f, 0.22f));
+                case "tg_tide_hound": return One(Fit(Prop("tide_hound_seaweed_barnacles", Back, 0f, -0.22f, -0.18f, 0f, 0f, 0f, 0.64f), 1f, 1.25f, 2.2f));
+                case "ls_boxcar_bear": return One(Prop("boxcar_bear_cinder_tarp", Back, 0f, 0f, 0.3f, -88f, 0f, 0f, 1.08f));
+                // 拟态：整只狼装进箱子里（狼身长约 1.25、高 0.27–1.1），从箱口探出嘴，四条腿在箱底下跑；各箱原模型比例不同，fit 拉成同一尺寸。
+                case "gz_mimic": return One(Fit(Prop("gz_mimic_crate", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.78f, 0.88f, 1.37f));
+                case "wh_mimic": return One(Fit(Prop("wh_mimic_cargo_box", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.89f, 0.88f, 1.36f));
+                case "ls_mimic": return One(Fit(Prop("ls_mimic_suitcase", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.78f, 0.98f, 1.47f));
+                case "fm_mimic": return One(Fit(Prop("fm_mimic_grain_chest", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.87f, 0.88f, 1.23f));
+                case "tg_mimic": return One(Fit(Prop("tg_mimic_fish_crate", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.78f, 0.98f, 1.8f));
+                case "jl_mimic": return One(Fit(Prop("jl_mimic_equipment_case", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.81f, 0.88f, 1.39f));
+                case "ta_mimic": return One(Fit(Prop("ta_mimic_supply_crate", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.85f, 0.88f, 1.43f));
+                case "sz_mimic": return One(Fit(Prop("sz_mimic_electric_box", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.9f, 0.88f, 1.32f));
+                case "si_mimic": return One(Fit(Prop("si_mimic_cloud_box", Chest, 0f, -0.02f, 0.2f, -72f, 0f, 0f, 1f), 0.9f, 0.88f, 1.65f));
                 // ---- 机器蛛 ----
-                case "wh_packing_spider": return One(Prop("packing_spider_strapper", Head, 0f, -0.03f, 0f, 0f, 0f, 0f, 0.45f),
-                    Prop("packing_tape_roll", Head, 0f, 0.3f, 0f, 0f, 90f, 0f, 0.2f));
-                case "jl_sweeper_spider": return One(Prop("sweeper_spider_brush", Chest, 0f, -0.37f, 0f, 0f, 0f, 0f, 0.47f),
-                    Prop("sweeper_fuel_tank", Head, 0f, -0.03f, -0.05f, 0f, 0f, 0f, 0.35f));
-                case "sz_storm_spider": return One(Prop("storm_spider_coil_antennas", Head, 0f, -0.03f, -0.05f, 0f, 0f, 0f, 0.45f));
+                case "wh_packing_spider": return One(Prop("packing_spider_strapper", Head, 0f, 0.04f, 0f, 0f, 0f, 0f, 0.66f),
+                    Prop("packing_tape_roll", Head, 0f, 0.5f, 0.02f, 0f, 90f, 0f, 0.3f));
+                case "jl_sweeper_spider": return One(Prop("sweeper_spider_brush", Chest, 0f, -0.4f, 0f, 0f, 0f, 0f, 0.66f),
+                    Prop("sweeper_fuel_tank", Head, 0f, 0.05f, -0.05f, 0f, 0f, 0f, 0.56f));
+                case "sz_storm_spider": return One(Prop("storm_spider_coil_antennas", Head, 0f, 0.05f, -0.02f, 0f, 0f, 0f, 0.62f));
                 default: return null;
             }
         }

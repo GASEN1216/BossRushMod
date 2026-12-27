@@ -41,6 +41,10 @@ internal static class OfficialAssemblyContract
     {
         var m=r.GetMethodDefinition(Type(r,type).GetMethods().Single(h=>r.GetString(r.GetMethodDefinition(h).Name)==method
             && (parameters<0 || ParameterCount(r,r.GetMethodDefinition(h))==parameters)));
+        return Instructions(pe,r,m);
+    }
+    private static List<Instruction> Instructions(PEReader pe, MetadataReader r, MethodDefinition m)
+    {
         byte[] il=pe.GetMethodBody(m.RelativeVirtualAddress).GetILBytes();var result=new List<Instruction>();
         for(int i=0;i<il.Length;)
         {
@@ -127,7 +131,19 @@ internal static class OfficialAssemblyContract
             Ordered(References(pe,r,"Garden","Load"),"Crop.Initialize");
             Require(References(pe,r,"Crop","Initialize").Contains("CropDatabase.GetCropInfo"),"crop load depends on injected CropInfo");
             Ordered(References(pe,r,"Quest","TryComplete"),"Quest.get_Complete","Quest.AreTasksFinished","Quest.set_Complete");
-            References(pe,r,"QuestManager","ActivateQuest");References(pe,r,"QuestManager","GenerateSaveData");
+            Require(References(pe,r,"QuestGiver","Start").Contains("InteractableBase.Start"),
+                "late givers reach the existing InteractableBase.Start postfix");
+            // 每次读取都按任务目标排序，返回的原表也被官方接取和交付事件原地增删。
+            Ordered(References(pe,r,"QuestManager","get_ActiveQuests"),"activeQuests","TypeSpecification.Sort","activeQuests");
+            var compare=Type(r,"QuestManager").GetNestedTypes().SelectMany(h=>r.GetTypeDefinition(h).GetMethods())
+                .Select(h=>r.GetMethodDefinition(h)).Single(m=>r.GetString(m.Name).StartsWith("<get_ActiveQuests>b__",StringComparison.Ordinal));
+            Require(Instructions(pe,r,compare).Count(i=>i.Reference=="Quest.AreTasksFinished")==2,
+                "active quest comparison checks both quests");
+            Require(References(pe,r,"Quest","AreTasksFinished").Contains("Task.IsFinished"),"sorting samples task completion");
+            Require(References(pe,r,"Task","IsFinished").Contains("Task.CheckFinished"),"sorting reaches the goal predicate");
+            Ordered(References(pe,r,"QuestManager","ActivateQuest"),"activeQuests","TypeSpecification.Add");
+            Ordered(References(pe,r,"QuestManager","OnQuestCompleted"),"activeQuests","TypeSpecification.Remove","historyQuests","TypeSpecification.Add");
+            References(pe,r,"QuestManager","GenerateSaveData");
             foreach(string type in new[]{"Quest","Task","Reward"})
             {
                 var fields=Type(r,type).GetFields().Select(h=>r.GetString(r.GetFieldDefinition(h).Name)).ToArray();

@@ -154,21 +154,39 @@ namespace Duckov.ItemUsage
 // MISSING_AUDIO 形态是「类型在、PostCustomSFX 入口不在」（生产里官方类型整个缺失时由入口的 TypeLoadException 兜底，同样视为入口缺失）。
 namespace Duckov
 {
-    public static class AudioManager
+    public class AudioManager : MonoBehaviour
     {
+        public static AudioManager Instance = new GameObject().AddComponent<AudioManager>();
+        public static bool Initialized = true;
+        internal static int ForwardedFiles;
+        internal static int Events;
+        public static void Post(string name, GameObject target) { Events++; }
 #if OFFICIAL_RETURN
         public static FMOD.Studio.EventInstance? PostCustomSFX(string path, GameObject target, bool loop)
-        {
-            Probe.RecordPost(path, target, loop); return null;
-        }
+        { ForwardedFiles++; return null; }
 #elif !MISSING_AUDIO
         public static void PostCustomSFX(string path, GameObject target, bool loop)
+        { ForwardedFiles++; }
+#endif
+    }
+    public class AudioObject : MonoBehaviour
+    {
+        internal bool Released;
+#if OFFICIAL_RETURN
+        public FMOD.Studio.EventInstance? PostCustomSFX(string path, bool doRelease, bool loop)
         {
-            Probe.RecordPost(path, target, loop);
+            Released = doRelease;
+            Probe.RecordPost(path, gameObject, loop);
+            return new FMOD.Studio.EventInstance();
+        }
+#elif !MISSING_AUDIO
+        public void PostCustomSFX(string path, bool doRelease, bool loop)
+        {
+            Released = doRelease;
+            Probe.RecordPost(path, gameObject, loop);
         }
 #endif
     }
-    public class AudioObject : MonoBehaviour { }
 }
 
 namespace FMOD.Studio { public struct EventInstance { } }

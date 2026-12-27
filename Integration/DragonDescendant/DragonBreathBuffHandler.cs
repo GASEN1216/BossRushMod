@@ -58,6 +58,8 @@ namespace BossRush
                 }
             }
             
+            // 联机：这里不订 CoopCombat.Hit。客机那一枪由房主以他的代理角色重打，房主这份回调不挑主角，
+            // 已经替他上了灼烧；客机再上一份会叠成两份。
             Health.OnHurt += OnDragonBreathHurt;
             isSubscribed = true;
             

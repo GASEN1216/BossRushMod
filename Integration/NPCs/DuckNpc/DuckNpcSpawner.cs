@@ -57,6 +57,26 @@ namespace BossRush
         }
 
         /// <summary>
+        /// 每位玩家各自一只：客机也能生成，不登记进联机世界，别人看不见，位置也不归房主管。
+        /// 只给无敌、中立、只办个人业务的 NPC 用（考古学家）。单机与 SpawnAsync 相同。
+        /// </summary>
+        internal static async UniTask<CharacterMainControl> SpawnPersonalAsync(
+            string blueprintId,
+            Vector3 position,
+            Vector3 facing,
+            Func<CharacterMainControl, bool> adopt)
+        {
+            DuckNpcBlueprint blueprint;
+            if (!DuckNpcRegistry.TryGet(blueprintId, out blueprint))
+            {
+                ModBehaviour.DevLog(LogPrefix + " 找不到蓝图: " + blueprintId);
+                return null;
+            }
+
+            return await SpawnAsync(blueprint, position, facing, adopt, true, false);
+        }
+
+        /// <summary>
         /// 按蓝图对象生成 NPC。失败返回 null（已自清理）。
         /// </summary>
         internal static UniTask<CharacterMainControl> SpawnAsync(

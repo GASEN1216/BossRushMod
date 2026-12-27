@@ -494,47 +494,55 @@ namespace BossRush
             if (ReferenceEquals(Current, this)) Current = null;
         }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(Inventory), "AddAt", new Type[] { typeof(Item), typeof(int) })]
     internal static class CoopWaylayerClaimAddAtHook
     {
         [HarmonyPrefix] private static bool Prefix(Inventory __instance, Item item, ref bool __result)
         { if (CoopWaylayerClaims.AllowInventory(item, __instance, true)) return true; __result = false; return false; }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(CharacterItemControl), "PickupItem", new Type[] { typeof(Item) })]
     internal static class CoopWaylayerClaimPickupHook
     {
         [HarmonyPrefix] private static bool Prefix(CharacterItemControl __instance, Item item, ref bool __result)
         { if (CoopWaylayerClaims.AllowPickup(__instance, item)) return true; __result = false; return false; }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(Inventory), "AddItem", new Type[] { typeof(Item) })]
     internal static class CoopWaylayerClaimAddItemHook
     {
         [HarmonyPrefix] private static bool Prefix(Inventory __instance, Item item, ref bool __result)
         { if (CoopWaylayerClaims.AllowInventory(item, __instance, false)) return true; __result = false; return false; }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(Slot), "Plug")]
     internal static class CoopWaylayerClaimPlugHook
     {
         [HarmonyPrefix] private static bool Prefix(Slot __instance, Item otherItem, ref Item unpluggedItem, ref bool __result)
         { if (CoopWaylayerClaims.AllowSlot(otherItem, __instance)) return true; unpluggedItem = null; __result = false; return false; }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(Item), "Combine", new Type[] { typeof(Item) })]
     internal static class CoopWaylayerClaimCombineHook
     {
         [HarmonyPrefix] private static bool Prefix(Item __instance, Item incomingItem)
         { return CoopWaylayerClaims.AllowCombine(__instance, incomingItem); }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(ItemUtilities), "AddAndMerge", new Type[] { typeof(Inventory), typeof(Item), typeof(int) })]
     internal static class CoopWaylayerClaimMergeHook
     {
         [HarmonyPrefix] private static bool Prefix(Inventory inventory, Item item, ref bool __result)
         { if (CoopWaylayerClaims.AllowMerge(inventory, item)) return true; __result = false; return false; }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(Item), "Detach")]
     internal static class CoopWaylayerClaimDetachHook
     {
         [HarmonyPrefix] private static bool Prefix(Item __instance) { return CoopWaylayerClaims.AllowDetach(__instance); }
     }
+    [BossRushAlwaysOn("物品认领、使用与存档恢复在离开天空岛后仍须保持唯一所有权")]
     [HarmonyPatch(typeof(ItemExtensions), "Drop", new Type[] { typeof(Item), typeof(Vector3), typeof(bool), typeof(Vector3), typeof(float) })]
     internal static class CoopWaylayerClaimDropHook
     {

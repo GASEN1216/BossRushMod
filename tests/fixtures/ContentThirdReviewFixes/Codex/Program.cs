@@ -98,6 +98,7 @@ class Program
         CheckBossTimerIsolation();
         CheckSaveTransactions();
         CheckCatalogAndLanguage();
+        CheckChampionWhenCampaignOff();
         CheckDuplicateOfficialFaction();
         CheckCodec();
         CheckCapacityAndCleanup();
@@ -377,6 +378,32 @@ class Program
         }
     }
 
+    // 拆分版：冠军之影平时随征程模块进 Boss 池；征程包没生效时补一张带包名的锁定卡，生效时不多不少。
+    static void CheckChampionWhenCampaignOff()
+    {
+        int roster = CodexOfficialBossRegistry.OfficialBossKeys().Count;
+        CodexBossInfo champion;
+        Reset();
+        BossRushPacks.Off.Add(BossRushPackIds.Campaign);
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        Check(CodexBossCatalog.Count == 8 + roster + 1 && CodexBossCatalog.TryGet(SandstormChampionBoss.NameKey, out champion)
+            && champion.Pack == BossRushPackIds.Campaign && !champion.IsInCurrentPool && !champion.IsHistoricalOnly
+            && champion.Faction == CodexBossFaction.Wolf,
+            "campaign pack off: champion still has a locked card that names the campaign pack");
+        Reset();
+        BossRushPacks.Off.Clear();
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        Check(CodexBossCatalog.Count == 8 + roster && !CodexBossCatalog.TryGet(SandstormChampionBoss.NameKey, out champion),
+            "campaign pack on: no extra card before the campaign registers the champion (merged behaviour unchanged)");
+        Reset();
+        ModBehaviour.Instance.Pool.Add(new EnemyPresetInfo { name = SandstormChampionBoss.NameKey, displayName = "champion", team = (int)Teams.wolf });
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        Check(CodexBossCatalog.Count == 8 + roster + 1 && CodexBossCatalog.TryGet(SandstormChampionBoss.NameKey, out champion)
+            && champion.IsInCurrentPool && champion.Pack == null,
+            "campaign pack on: champion comes from the pool once, without a pack line");
+        Reset();
+    }
+
     static void CheckCatalogAndLanguage()
     {
         Reset();
@@ -542,6 +569,22 @@ class Program
             Check(NpcQuestRuntimeModule.Source == source && CodexPersistence.Current.Entries.Count == 0,
                 "linked king death forwards the actual child killer only to quests, including NPC or failed summon");
         }
+        // 联机房主的竞技场龙王由个人回执记成就：场次进行中、或最后一波刚关掉场次但已登记，都不再直接记；其余照旧记一次。
+        foreach (bool host in new[] { false, true })
+        foreach (bool active in new[] { false, true })
+        foreach (bool recorded in new[] { false, true })
+        {
+            Reset();
+            var king = new CharacterMainControl { Team = Teams.wolf, Component = new DragonKingAbilityController() };
+            king.Health = new Health { Character = king, IsDead = true };
+            var runtime = new DragonKingRuntimeModule(); runtime.owner.IsActive = active;
+            if (host && recorded) runtime.receiptCountedKings.Add(king);
+            BossRushCoop.IsHost = host;
+            try { runtime.DieForTest(king, new DamageInfo()); } finally { BossRushCoop.IsHost = false; }
+            Check(runtime.DirectCounts == (host && (active || recorded) ? 0 : 1) && runtime.receiptCountedKings.Count == 0,
+                "dragon king achievement is counted by exactly one route: " + host + "/" + active + "/" + recorded);
+        }
+        Reset();
         var fallback = new CharacterRandomPreset { nameKey="ordinary_fallback",name="OrdinaryPreset",team=Teams.wolf,isBoss=false,showName=false };
         ObjectCache.Presets = new[] { fallback };
         Check(ReferenceEquals(new DragonDescendantRuntimeModule().FindFallbackPreset(),fallback),

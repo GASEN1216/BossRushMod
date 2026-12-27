@@ -7,8 +7,9 @@
 // 五种运动原型共用这一个组件，按 Kind 分支，数学在 BestiaryBodyGaits（纯函数，夹具测）。
 // 群飞（PC2：岚雀群、星屑萤群）也走这里：模板只有一团，装上时复制成 BestiaryFxSwarm.Clumps 团，绕受击壳转（绕法与养蜂鸭的蜂群同一个
 //   BestiaryFxSwarm.PoseClump），受击闪、抖、散架照常。
-// 换色（PC2：风痕按群系）：SetTint 乘在材质主颜色上，经同一个 MaterialPropertyBlock；受击闪从换过的色往白提，闪完回到换过的色。
-// 受击：实现 IBestiaryHitBody，自己闪（MaterialPropertyBlock 提亮材质的主颜色：官方 SodaLit 是 _Color，也认 _BaseColor / _Tint）、
+// 换色（PC2：风痕按群系）：SetTint 乘在材质主颜色上，经同一个 MaterialPropertyBlock。官方 SodaLit 的主颜色是 _MaskTint：
+//   它也列着 _Tint，但写了不起作用（2026-12-22 隔离实机逐个属性试过，写纯黑都没变化）。
+// 受击：实现 IBestiaryHitBody，自己闪（MaterialPropertyBlock 提亮官方 SodaLit 的 _EmissionColor）、
 //   自己抖、硬直时停步后仰；由打击感入口 BestiaryHitFeel 调。
 // 出招（owner 2026-12-02「大型怪出招要有力量感」）：习性层在招式预警期间每帧给 Windup(进度)、结算那一下给 Strike，
 //   姿态数学在 BestiaryBodyGaits.AttackPose（蓄力慢起渐快地攒劲并抖、出手一甩、收势正弦减速归位，不回弹）；蓄力与出手期间原地站定。
@@ -22,15 +23,24 @@ using UnityEngine;
 
 namespace BossRush
 {
+    /// <summary>岚化的新招自己摆的姿势（StormBossPilot 每帧喂一次）：挪、拉伸、绕离地 Pivot 米处转、叠罗汉的几层之间张开多少。</summary>
+    internal struct BestiaryBodyPose
+    {
+        internal Vector3 Offset, Stretch;
+        internal float Pitch, Roll, Pivot, Gap;
+
+        internal static BestiaryBodyPose Rest { get { return new BestiaryBodyPose { Stretch = Vector3.one }; } }
+    }
+
     internal sealed class BestiaryBody : IBestiaryHitBody
     {
-        internal const float FlashLight = 0.08f, FlashHeavy = 0.12f, FlashWhite = 0.65f;
+        internal const float FlashLight = 0.08f, FlashHeavy = 0.12f, FlashWhite = 0.42f;
         internal const float ShakeSeconds = 0.15f, ShakeLight = 0.04f, ShakeMedium = 0.08f, ShakeHeavy = 0.15f;
         internal const float StaggerTilt = 8f, CollapseSeconds = 1.4f, PuffEvery = 0.3f;
         /// <summary>群飞身体绕受击壳的半径与离地高度（米；PC2）。</summary>
         internal const float SwarmRadius = 0.8f, SwarmHeight = 0.9f;
 
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), TintId = Shader.PropertyToID("_Tint");
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color"), MaskTintId = Shader.PropertyToID("_MaskTint"), EmissionId = Shader.PropertyToID("_EmissionColor");
 
         internal readonly BestiaryBodyKind Kind;
         private readonly CharacterMainControl shell;
@@ -61,6 +71,14 @@ namespace BossRush
         internal Vector3 BreachGoal { get; private set; }
         internal bool Breaching { get { return breaching; } }
         private Quaternion attackTilt = Quaternion.identity;
+        /// <summary>岚化新招摆的姿势：停喂 PoseLapse 秒就慢慢归位。</summary>
+        private const float PoseLapse = 0.08f, PoseIn = 9f, PoseOut = 3.2f;
+        private BestiaryBodyPose pose = BestiaryBodyPose.Rest;
+        private float poseSeen = float.NegativeInfinity, poseWeight;
+        /// <summary>分节的某一节被单独摆到世界里哪一处（立起来、甩出去）：停喂就慢慢接回身后。</summary>
+        private Vector3[] heldAt, followAt;
+        private Quaternion[] heldTurn;
+        private float[] heldSeen, heldWeight;
         /// <summary>整具身体的缩放（分裂出来的小只按幼体倍率缩，SetScale 设；弹跳的压扁乘在它上面）。</summary>
         private float rootScale = 1f;
         /// <summary>当崽养时整体缩到多小（分节的尾段挂在场景根下，要自己乘）；场上的一律 1。</summary>
@@ -176,7 +194,7 @@ namespace BossRush
                     Renderer r = p.GetComponent<Renderer>();
                     renderers[i] = r;
                     Material m = r != null ? r.sharedMaterial : null;
-                    colorIds[i] = m == null ? ColorId : m.HasProperty(BaseColorId) ? BaseColorId : m.HasProperty(ColorId) ? ColorId : m.HasProperty(TintId) ? TintId : ColorId;
+                    colorIds[i] = m == null ? ColorId : m.HasProperty(BaseColorId) ? BaseColorId : m.HasProperty(ColorId) ? ColorId : MaskTintId;
                     baseColors[i] = m != null && m.HasProperty(colorIds[i]) ? m.GetColor(colorIds[i]) : Color.white;
                 }
                 ModEntityFogVisibility.Attach(root, shell.transform);
@@ -256,6 +274,76 @@ namespace BossRush
         internal bool Attacking(float now)
         {
             return now - strikeAt < BestiaryBodyGaits.StrikeSeconds || windupProgress >= 0f && now - windupSeen < WindupLapse;
+        }
+
+        /// <summary>岚化新招这一帧摆的姿势；连着喂就一直摆着。</summary>
+        internal void HoldPose(BestiaryBodyPose next, float now)
+        {
+            if (!Alive) return;
+            pose = next;
+            poseSeen = now;
+        }
+
+        /// <summary>分节：把第 index 节（1 起）摆到世界里 at 处。连着喂就一直摆着。</summary>
+        internal void HoldPart(int index, Vector3 at, Quaternion turn, float now)
+        {
+            if (!Alive || Kind != BestiaryBodyKind.Segmented || index < 1 || index >= parts.Length) return;
+            if (heldAt == null)
+            {
+                heldAt = new Vector3[parts.Length];
+                followAt = new Vector3[parts.Length];
+                heldTurn = new Quaternion[parts.Length];
+                heldSeen = new float[parts.Length];
+                heldWeight = new float[parts.Length];
+                for (int i = 0; i < heldSeen.Length; i++)
+                {
+                    heldSeen[i] = float.NegativeInfinity;
+                    followAt[i] = parts[i] != null ? parts[i].position : Vector3.zero;
+                }
+            }
+            heldAt[index] = at;
+            heldTurn[index] = turn;
+            heldSeen[index] = now;
+        }
+
+        /// <summary>第 index 块部件的网格与材质，另摆一份（滚出去的草捆、提起来的石头）。身体撤掉时网格跟着没，调用方要先收。</summary>
+        internal GameObject CopyPart(int index, Transform parent)
+        {
+            Transform part = Alive && index >= 0 && index < parts.Length ? parts[index] : null;
+            MeshFilter mesh = part != null ? part.GetComponent<MeshFilter>() : null;
+            if (mesh == null || mesh.sharedMesh == null || renderers[index] == null) return null;
+            GameObject copy = new GameObject("StormPart");
+            copy.transform.SetParent(parent, false);
+            copy.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+            MeshRenderer look = copy.AddComponent<MeshRenderer>();
+            look.sharedMaterial = renderers[index].sharedMaterial;
+            if (tinted)
+            {
+                // 身体染过色的，复制出来的那块跟着染
+                var paint = new MaterialPropertyBlock();
+                Color c = baseColors[index] * tint;
+                c.a = baseColors[index].a;
+                paint.SetColor(colorIds[index], c);
+                look.SetPropertyBlock(paint);
+            }
+            return copy;
+        }
+
+        /// <summary>整具身体此刻占多大（世界坐标；分节只算头）。</summary>
+        internal Bounds Size
+        {
+            get
+            {
+                Bounds all = new Bounds(shell.transform.position + Vector3.up, Vector3.zero);
+                bool any = false;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] == null || Kind == BestiaryBodyKind.Segmented && i > 0) continue;
+                    if (any) all.Encapsulate(renderers[i].bounds);
+                    else { all = renderers[i].bounds; any = true; }
+                }
+                return all;
+            }
         }
 
         internal bool TryPumiceOrigin(out Vector3 origin)
@@ -397,21 +485,29 @@ namespace BossRush
                 }
                 case BestiaryBodyKind.Segmented:
                 {
-                    Transform prev = parts[0];
+                    Vector3 prev = parts[0] != null ? parts[0].position : shell.transform.position;
                     for (int i = 1; i < parts.Length; i++)
                     {
                         Transform cur = parts[i];
-                        if (prev == null || cur == null) continue;
+                        if (cur == null) continue;
                         if (shedAt != null && shedAt[i] > 0f) { Fall(i, (now - shedAt[i]) / CollapseSeconds, shell.transform.position.y, dt); continue; }
-                        Vector3 follow = Follow(prev.position, cur.position, BestiaryBodyGaits.SegmentSpacing * cubScale);
+                        Vector3 follow = Follow(prev, followAt == null ? cur.position : followAt[i], BestiaryBodyGaits.SegmentSpacing * cubScale);
                         follow.y = shell.transform.position.y + baseLocalPos[i].y * cubScale;
-                        Vector3 side = Vector3.Cross(Vector3.up, prev.position - follow);
+                        Vector3 side = Vector3.Cross(Vector3.up, prev - follow);
                         if (side.sqrMagnitude > 1e-4f) follow += side.normalized * BestiaryBodyGaits.SegmentOffset(i, now) * dt * 4f;
                         cur.position = follow;
-                        Vector3 look = prev.position - follow;
+                        Vector3 look = prev - follow;
                         look.y = 0f;
                         if (look.sqrMagnitude > 1e-4f) cur.rotation = Quaternion.LookRotation(look) * baseLocalRot[i];
-                        prev = cur;
+                        prev = follow;
+                        if (heldAt == null) continue;
+                        // 单独摆着的那几节：跟随照算（后面的接得上），画在摆的地方；放手后滑回来。
+                        followAt[i] = follow;
+                        heldWeight[i] = Mathf.MoveTowards(heldWeight[i], now - heldSeen[i] < PoseLapse ? 1f : 0f, dt * (now - heldSeen[i] < PoseLapse ? PoseIn : PoseOut));
+                        if (heldWeight[i] <= 0f) continue;
+                        float eased = Mathf.SmoothStep(0f, 1f, heldWeight[i]);
+                        cur.position = Vector3.Lerp(cur.position, heldAt[i], eased);
+                        cur.rotation = Quaternion.Slerp(cur.rotation, heldTurn[i], eased);
                     }
                     move = moving ? 1f : 0f;
                     break;
@@ -466,6 +562,7 @@ namespace BossRush
                         if (parts[i] == null) continue;
                         float a = BestiaryBodyGaits.StackAngle(i, now, moving);
                         parts[i].localRotation = baseLocalRot[i] * Quaternion.Euler(a, 0f, a * 0.5f);
+                        parts[i].localPosition = baseLocalPos[i] + Vector3.up * (pose.Gap * poseWeight * i);
                     }
                     move = moving ? 1f : 0f;
                     break;
@@ -506,8 +603,19 @@ namespace BossRush
                 tilt = Quaternion.Euler(-StaggerTilt * Mathf.Clamp01((staggerUntil - now) / Mathf.Max(0.01f, staggerFor)), 0f, 0f);
                 move = 0f;
             }
+            Quaternion turn = attackTilt * tilt;
+            bool posing = now - poseSeen < PoseLapse;
+            poseWeight = Mathf.MoveTowards(poseWeight, posing ? 1f : 0f, dt * (posing ? PoseIn : PoseOut));
+            if (poseWeight > 0f)
+            {
+                Quaternion held = Quaternion.Euler(pose.Pitch, 0f, pose.Roll);
+                Vector3 pivot = Vector3.up * pose.Pivot;
+                local = Vector3.Lerp(local, pose.Offset + pivot - held * pivot, poseWeight);
+                scale = Vector3.Lerp(scale, pose.Stretch, poseWeight);
+                turn = Quaternion.Slerp(turn, held, poseWeight);
+            }
             t.localPosition = local;
-            t.localRotation = attackTilt * tilt;
+            t.localRotation = turn;
             t.localScale = scale * rootScale;
             if (capsuleFollows) shellVisuals.FitCapsule(shell, parts[0].TransformPoint(capsuleAnchor), capsuleRadius);
             if (flashing) ApplyFlash(now);
@@ -568,7 +676,7 @@ namespace BossRush
             for (int i = 0; i < renderers.Length; i++) ApplyColor(i, flashing ? FlashWhite * k : 0f);
         }
 
-        /// <summary>第 i 块的主颜色：换过的色往白提 white（0 = 不提）。没换色又不闪时清掉属性块，回到材质原色。</summary>
+        /// <summary>第 i 块的主颜色和受击时自己亮起来的那一下（white = 0 就不亮）。没换色又不闪时清掉属性块，回到材质原色。</summary>
         private void ApplyColor(int i, float white)
         {
             Renderer r = renderers[i];
@@ -577,7 +685,8 @@ namespace BossRush
             Color c = baseColors[i] * tint;
             c.a = baseColors[i].a;
             r.GetPropertyBlock(block);
-            block.SetColor(colorIds[i], white > 0f ? Color.Lerp(c, Color.white, white) : c);
+            block.SetColor(colorIds[i], c);
+            block.SetColor(EmissionId, new Color(white, white, white, 1f));
             r.SetPropertyBlock(block);
         }
 

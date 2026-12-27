@@ -74,7 +74,8 @@ def main():
                 len(getter_matches)))
         if not re.search(r"internal bool IsModeHConfiguredEnabled\(\)", code):
             errors.append("[Getter] IsModeHConfiguredEnabled 必须是 internal 只读 owner getter")
-        if not re.search(r"return config != null && config\.modeHEnabled;", code):
+        # 拆分版：读取口再与挑战模式包相与（包没生效按关闭，docs/design/workshop-split/README.md §3.6）
+        if not re.search(r"return config != null && config\.modeHEnabled && BossRushPacks\.IsOn\(BossRushPackIds\.Challenge\);", code):
             errors.append("[Getter] getter 必须在 config 为 null 时返回 false")
 
         # 3) 默认内容恒开：兼容键仍被识别，但不得再注册/加载旧 false

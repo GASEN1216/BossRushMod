@@ -1,60 +1,85 @@
 <script setup lang="ts">
 /**
- * WikiCardGrid — 类目主页底部的条目清单。
+ * WikiCardGrid — 类目主页的条目宫格。
  *
- * 换皮之后不再是自研的卡片宫格，而是目标站首页那种 .infocard 盒 + .mclist
- * 多栏图标清单：一行一条，左边贴图右边名字，底下一行小字说明。同样的信息
- * 占的高度只有卡片的三分之一，一屏能看完整个类目。
- *
- * 数据仍来自 structure.mts，本组件零维护。
+ * config.mts 的 hubGridSlotPlugin 按类目 id 把它插在导语之后，读者进来第一屏就能选条目。
+ * 分组与顺序来自 composables/useNavbox.ts；有 cover 的条目（自研地图）出大图卡片，
+ * 其余是「图标 + 名字 + 一句说明」。数据全在 structure.mts，本组件零维护。
  */
 import { computed } from 'vue'
 import WikiIcon from './WikiIcon.vue'
 import { useWiki } from '../composables/useWiki'
 import { useUiText } from '../composables/useUiText'
-import type { WikiCategory } from '../../data/structure.mts'
+import { groupEntries } from '../composables/useNavbox'
 
-const props = defineProps<{ category: WikiCategory }>()
+const props = defineProps<{
+  category: string
+  /** 只画这一组（首页的地图盒只放自研地图） */
+  only?: string
+}>()
 
 const ui = useUiText()
-const { href, entryLabel, entryBlurb, entryTag, categoryLabel, tierOf } = useWiki()
+const { categories, locale, href, entryLabel, entryBlurb, entryTag, coverOf, tierOf } = useWiki()
 
 const norm = (p: string) => p.replace(/\/$/, '')
 
-/** 类目主页自己不进清单：读者就站在那一页上。 */
-const entries = computed(() =>
-  props.category.entries.filter((e) => norm(e.path) !== norm(props.category.path))
-)
+const groups = computed(() => {
+  const category = categories.find((c) => c.id === props.category)
+  if (!category) return []
+  const sets = groupEntries(category, locale.value, ui.value.otherEntries)
+  // 「近战武器」那一组里每张卡再挂一个「近战」没有意义
+  const says = (label: string, tag: string) =>
+    sets.length > 1 && label.toLowerCase().includes(tag.toLowerCase())
+  return sets
+    .filter((group) => !props.only || group.id === props.only)
+    .map((group) => ({
+      ...group,
+      cards: group.entries.map((entry) => {
+        const tag = entryTag(entry)
+        return { entry, cover: coverOf(entry), tag: tag && !says(group.label, tag) ? tag : '' }
+      }),
+    }))
+})
 </script>
 
 <template>
-  <section v-if="entries.length" class="infocard compact terraria">
-    <div class="main-heading">
-      <span class="hgroup">
-        <span class="main">{{ categoryLabel(category) }}</span>
-        <span class="namenote">{{ ui.allEntries }} · {{ entries.length }}</span>
-      </span>
-      <span class="icon">
-        <WikiIcon :icon="category.icon" :label="categoryLabel(category)" :size="28" />
-      </span>
-    </div>
-    <div class="mclist mclist--wide">
-      <ul>
-        <li v-for="entry in entries" :key="entry.path">
-          <a class="i" :href="href(entry.path)" :data-brs-ref="norm(entry.path)">
-            <!-- 同上：名字在右边的 .mclist__name 里 -->
-            <WikiIcon :icon="entry.icon" label="" :size="40" />
-            <span class="mclist__text">
-              <span class="mclist__name wiki-tier" :data-tier="tierOf(entry.path)">
-                {{ entryLabel(entry) }}
+  <div v-if="groups.length" class="entrygrid-set">
+    <template v-for="group in groups" :key="group.id">
+      <h2 v-if="groups.length > 1" class="entrygrid__heading">
+        {{ group.label }} <span class="entrygrid__count">{{ group.entries.length }}</span>
+      </h2>
+      <ul class="entrygrid" :class="{ 'entrygrid--cover': group.cards.some((c) => c.cover) }">
+        <li v-for="{ entry, cover, tag } in group.cards" :key="entry.path">
+          <a
+            class="entrycard"
+            :class="{ 'entrycard--cover': cover }"
+            :href="href(entry.path)"
+            :data-brs-ref="norm(entry.path)"
+          >
+            <!-- 图是装饰：名字就在同一张卡里，alt 留空免得读屏器念两遍 -->
+            <img
+              v-if="cover"
+              class="entrycard__cover"
+              :src="cover.src"
+              :width="cover.w"
+              :height="cover.h"
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
+            <WikiIcon v-else :icon="entry.icon" label="" :size="52" />
+            <span class="entrycard__text">
+              <span class="entrycard__head">
+                <span class="entrycard__name wiki-tier" :data-tier="tierOf(entry.path)">{{
+                  entryLabel(entry)
+                }}</span>
+                <span v-if="tag" class="entrycard__tag">{{ tag }}</span>
               </span>
-              <span v-if="entryBlurb(entry) || entryTag(entry)" class="mclist__blurb">
-                {{ entryBlurb(entry) || entryTag(entry) }}
-              </span>
+              <span v-if="entryBlurb(entry)" class="entrycard__blurb">{{ entryBlurb(entry) }}</span>
             </span>
           </a>
         </li>
       </ul>
-    </div>
-  </section>
+    </template>
+  </div>
 </template>

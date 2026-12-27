@@ -36,6 +36,7 @@ namespace BossRush
         }
         private void ShowBigBanner_UIAndSigns(string text) { uiAndSignsRuntime.ShowBigBanner_UIAndSigns(text); }
         private IEnumerator FindInteractionTargets(int scanTimes) { return uiAndSignsRuntime.FindInteractionTargets(scanTimes); }
+        internal System.Collections.Generic.List<InteractableBase> GetBaseHubBoatCandidates() { return uiAndSignsRuntime.GetBaseHubBoatCandidates(); }
         private string GetGameObjectPath(GameObject obj) { return uiAndSignsRuntime.GetGameObjectPath(obj); }
         private bool InjectIntoInteractableBaseGroup(InteractableBase target) { return uiAndSignsRuntime.InjectIntoInteractableBaseGroup(target); }
         private bool InjectIntoInteractableBaseGroup_UIAndSigns(InteractableBase target) { return uiAndSignsRuntime.InjectIntoInteractableBaseGroup_UIAndSigns(target); }

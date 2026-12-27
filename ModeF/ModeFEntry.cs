@@ -88,7 +88,18 @@ namespace BossRush
         /// </summary>
         public bool TryStartModeF()
         {
-            if (!BossRushCoop.SessionReady) return false;
+            if (!BossRushCoop.SessionReady)
+            {
+                // 有队友还没过内容校验时血猎不开。调用方随后会把预付船票的标记清掉，这里先把票退回并说明原因，不让房主白丢一张票。
+                if (BossRushCoop.IsHost && BossRushMapSelectionHelper.TakePendingPrepaidTicket())
+                {
+                    RefundModeFStartupEntryItems(true, false);
+                    owner.ShowMessage(L10n.T(
+                        "血猎追击没有开始：有队友还没通过异象的版本校验。船票已退还，请核对版本后再出发。",
+                        "Blood Hunt didn't start: a teammate hasn't passed the Anomaly version check. Your ticket was refunded. Check versions, then depart again."));
+                }
+                return false;
+            }
             if (BossRushCoop.IsClient && modeFActive) return RetryCoopModeFAdmission();
             if (coopChannel != null && coopChannel.Request("enter")) return true;
             // Mode H 真实资产风险门（加法分支，设计提案 §24.3）：
@@ -307,7 +318,7 @@ namespace BossRush
         internal bool StartModeF()
         {
             if (!BossRushCoop.HasWorldAuthority || !BossRushCoop.SessionReady) return false;
-            ModeEFSpawnProfiler profiler = new ModeEFSpawnProfiler("StartModeF");
+            ModeEFSpawnProfiler profiler = ModeEFSpawnProfiler.Start("StartModeF");
             try
             {
                 if (modeFActive || modeFState.IsActive)

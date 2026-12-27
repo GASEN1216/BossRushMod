@@ -69,7 +69,12 @@ def main():
     sand_path=ROOT/"Integration/SandstormChampion/SandstormChampionMinionArts.cs"
     sand=sand_path.read_text(encoding="utf-8-sig")
     generated+="internal partial class SandstormChampionMinionArts {\n"+member(sand,"private bool Strike(CharacterMainControl player,")+"\n"+member(sand,"private static IEnumerator PushPlayer(")+"\n}\n}\n"
-    paths.append(sand_path)
+    # 队友代理必须经受击体：判定与转发执行生产原文，直调 Health 在替身里照原生被吞掉。
+    coop_combat_path=ROOT/"Integration/Coop/CoopCombat.cs"
+    coop_combat=coop_combat_path.read_text(encoding="utf-8-sig")
+    generated+="namespace BossRush { internal static class CoopCombat {\n"+member(coop_combat,"internal static bool IsTeammate(CharacterMainControl character)")+"\n"
+    generated+=member(coop_combat,"internal static bool HurtPlayer(CharacterMainControl victim, DamageInfo info)")+"\n}\n}\n"
+    paths+=[sand_path,coop_combat_path]
     paths+=descendant_paths
     paths+=phantom_paths+[ROOT/"Utilities/CoopPersonalDelivery.cs",ROOT/"Common/Coop/BossRushCoopJson.cs",ROOT/"Common/Data/BossRushJsonValue.cs",ROOT/"Utilities/SimpleJsonHelper.cs"]
     (run/"Production.cs").write_text(generated,encoding="utf-8")

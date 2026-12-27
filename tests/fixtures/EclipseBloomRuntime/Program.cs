@@ -58,7 +58,7 @@ internal static partial class Program
         LayerMask.MissingDamageLayer = false; LayerMask.FailDamageLayerAt = LayerMask.DamageLayerCalls = 0;
         ItemAssetsCollection.Missing = false; ItemAssetsCollection.OverrideType = 0;
         ResidualSunShieldWeaponConfig.Fails = false; EclipseBloomBody.FailAttach = false; EclipseBloomBody.Created.Clear();
-        BossRushUI.Paused = false; CodexKillCollector.Calls = 0; SpawnPositionHelper.Reject = false; EclipseBloomRuntimeModule.EncounterRoll = () => 0f;
+        BossRushUI.Paused = false; CodexKillCollector.Calls = 0; SpawnPositionHelper.Reject = false; FieldAdventureRoute.Blocked = false; EclipseBloomRuntimeModule.EncounterRoll = () => 0f;
         BossRushAudioManager.Instance = new BossRushAudioManager();
         SceneLoader.IsSceneLoading = false;
         SceneManager.Loaded.Clear();

@@ -38,6 +38,7 @@ namespace BossRush
     /// 即使撤销漏掉，活动场景句柄对不上也不会误伤别的地图。
     /// </summary>
     [HarmonyPatch(typeof(ExplosionManager), "CheckObsticle")]
+    [BossRushAlwaysOn("四张自研出击图共用：潮闸镇、末班编组站、望月川也会 Arm")]
     internal static class SkyIslandExplosionObstaclePatch
     {
         /// <summary>官方在 y=0 平地上的等效高度：`min(0.2, 0.6) + 0.3 == 0.5`。</summary>

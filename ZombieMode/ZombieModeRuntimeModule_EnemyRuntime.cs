@@ -45,15 +45,16 @@ namespace BossRush
             }
 
             int instanceId = character.GetInstanceID();
-            if (!zombieModeEnemyInstanceIds.Contains(instanceId))
-            {
-                return false;
-            }
-
+            // 标记表随登记表一起移除。寻路与受击命中缓存时只查一次；只登记了 ID 的对象仍走补查。
             if (zombieModeEnemyMarkersByInstanceId.TryGetValue(instanceId, out marker) &&
                 marker != null)
             {
                 return true;
+            }
+
+            if (!zombieModeEnemyInstanceIds.Contains(instanceId))
+            {
+                return false;
             }
 
             marker = character.GetComponent<ZombieModeEnemyRuntimeMarker>();
@@ -126,6 +127,7 @@ namespace BossRush
                 : owner.CalculateZombieModeEnemyPurificationPointsForRuntimeModule(isBoss, enemyKind);
             marker.SuppressDrops = true;
             marker.IsBoss = isBoss;
+            if (isBoss) BossKillPace.Enroll(enemy, BossKillPaceRules.Horde);
             marker.DeathSettled = false;
             marker.RemovedFromRuntime = false;
             marker.CustomExploderSkillDetonated = false;
@@ -181,6 +183,20 @@ namespace BossRush
             if (!IsZombieModeRunValid(runId))
             {
                 return 0;
+            }
+
+            // 客机的敌人是复刻，不进 RunOnlyObjects，只在房主快照建的名单里；弹射、横扫、炮台等都靠这里找目标。
+            if (BossRushCoop.IsClient)
+            {
+                foreach (ZombieModeEnemyRuntimeMarker replica in zombieModeEnemyMarkersByInstanceId.Values)
+                {
+                    if (replica != null && replica.RunId == runId && !replica.DeathSettled && !replica.RemovedFromRuntime &&
+                        (includeBosses || !replica.IsBoss))
+                    {
+                        results.Add(replica);
+                    }
+                }
+                return results.Count;
             }
 
             for (int i = 0; i < runState.RunOnlyObjects.Count; i++)
@@ -323,14 +339,10 @@ namespace BossRush
                     marker.Owner = enemy;
                 }
 
-                if (enemy == null || enemy.transform == null)
-                {
-                    continue;
-                }
-
-                Vector3 currentPosition = enemy.transform.position;
-                Quaternion currentRotation = enemy.transform.rotation;
-                if (!IsZombieModeGravityWellFinite(currentPosition) || !IsZombieModeGravityWellRotationValid(currentRotation))
+                Transform enemyTransform = enemy != null ? enemy.transform : null;
+                if (enemyTransform == null) continue;
+                Vector3 currentPosition = enemyTransform.position;
+                if (!IsZombieModeGravityWellFinite(currentPosition))
                 {
                     // 非法角色由共享恢复监控按合法快照修复，聚怪不再传播坏值。
                     continue;
@@ -345,6 +357,9 @@ namespace BossRush
                     continue;
                 }
 
+                // 大部分敌人都在范围外，只为实际参与本次牵引的敌人读取和校验旋转。
+                Quaternion currentRotation = enemyTransform.rotation;
+                if (!IsZombieModeGravityWellRotationValid(currentRotation)) continue;
                 float distance = Mathf.Sqrt(distanceSqr);
                 float stepDistance = Mathf.Min(distance - stopDistance, pullStrength);
                 Vector3 step = delta * (stepDistance / distance);
@@ -356,7 +371,12 @@ namespace BossRush
 
                 // 同步官方控制器、刚体与 Transform。ForceSetPosition 会暂停贴地并禁启角色，
                 // 不适用于每 0.2 秒牵引；此入口保留正常速度、贴地和组件生命周期。
-                ECM2.CharacterMovement movement = enemy.GetComponent<ECM2.CharacterMovement>();
+                ECM2.CharacterMovement movement = marker.CachedMovement;
+                if (movement == null || movement.gameObject != enemy.gameObject)
+                {
+                    movement = enemy.GetComponent<ECM2.CharacterMovement>();
+                    marker.CachedMovement = movement;
+                }
                 if (movement == null) continue;
                 try { movement.SetPositionAndRotation(destination, currentRotation, false); }
                 catch (System.Exception e)

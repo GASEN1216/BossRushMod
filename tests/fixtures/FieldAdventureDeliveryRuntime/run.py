@@ -62,6 +62,8 @@ def main():
             # The decompiler emitted ref for Unity's output local; initialize it for C# definite assignment.
             text = once(text, "Vector2 vector3;", "Vector2 vector3 = default(Vector2);")
         generated[Path(path).name] = text
+    # 包标签：被测的 OddParcelRuntimeModule 带 [BossRushPack]，只要零依赖的标签文件。
+    generated["BossRushPackAttributes.cs"] = (ROOT / "Common/Packs/BossRushPackAttributes.cs").read_text(encoding="utf-8-sig")
     visual = texts[relative[3]]
     generated["Voice.cs"] = "using System; using UnityEngine; namespace BossRush { internal sealed partial class OddParcelVisual {\n" + "\n".join(
         member(visual, signature) for signature in (
@@ -126,7 +128,7 @@ def main():
             member(old_membership["OddParcelRuntimeModule.cs"], "private void SyncCourierOption(bool clearing = false)"),
             "        private void SyncCourierOption(bool clearing = false) { }")
         old_membership["OddParcelRuntimeModule.cs"] = once(old_membership["OddParcelRuntimeModule.cs"],
-            "                    group.Remove(courierOption);", "                    // Prior behavior: helper keeps its member attached.")
+            "            group.Remove(courierOption);", "            // Prior behavior: helper keeps its member attached.")
         code, output = execute("prior-courier-membership", old_membership)
         if code == 0 or "removed selected offer converges to Awen master" not in output or "error CS" in output:
             raise AssertionError("Prior courier membership did not fail at the official selected entry")

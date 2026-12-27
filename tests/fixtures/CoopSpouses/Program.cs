@@ -104,12 +104,52 @@ internal static class Program
         foreach(var entry in projection.Npcs.Where(e=>!string.IsNullOrEmpty(e.Owner)))Check(CoopNpcWorld.FindObject(entry.Id)==null,"scene generation clears all old spouse mirrors");
         guest.Dispose();Check(BossRushCoop.Subscribers==0,"guest owner cleanup unsubscribes");
         SceneAsync(owner,players[0]);
+        HostHolds(owner,players[0],players[1]);GuestHolds(owner);
         Check(CoopNpcWorld.SpouseWorldId("a:b","c","npc")!=CoopNpcWorld.SpouseWorldId("a","b:c","npc"),"length encoded world keys cannot alias participants/assets");
         Console.WriteLine("CoopSpouses PASS: "+checks+" assertions; 16 owners, own slot, independent services/home/follow/divorce, retries, stale sequence, disconnect/reconnect, async replacement, late join and scene cleanup. No live transport/game/save is exercised.");
     }
 
     private static void DrainDuck(CharacterMainControl body)
     {Probe.DuckGate.SetResult(body);foreach(Task pending in Probe.Tasks)pending.GetAwaiter().GetResult();Probe.Tasks.Clear();Probe.DuckGate=null;}
+
+    private static void Hold(BossRushCoopPlayer p,string npc,bool page=false,string token=null)
+    {BossRushCoop.Channels["npc.hold"](new BossRushCoopMessage {SenderId=p.Id,Payload=new CoopNpcWorld.HoldReport {Id=npc,Page=page,Run=BossRushCoop.RunId,Token=token??BossRushCoop.SceneToken,Epoch=p.ReadyEpoch,Scene=BossRushCoop.SceneGeneration}});}
+
+    private static void HostHolds(ModBehaviour owner,BossRushCoopPlayer p,BossRushCoopPlayer q)
+    {
+        BossRushCoop.IsHost=true;BossRushCoop.IsClient=false;BossRushCoop.HasBoundScene=true;AffinityManager.Spouse=null;
+        var world=new CoopNpcWorld(owner);Tick(world,1);var npc=new GameObject("held courier");CoopNpcWorld.Track("courier_awen","courier",npc);
+        p.Character.transform.position=q.Character.transform.position=Vector3.zero;Transform at=npc.transform;
+        Check(!CoopNpcWorld.IsHeldByPeer(at,false),"nobody holds the NPC at first");
+        Hold(p,"courier_awen");Check(CoopNpcWorld.IsHeldByPeer(at,false)&&!CoopNpcWorld.IsHeldByPeer(at,true),"guest menu focus holds the NPC but is not an open page");
+        Hold(p,"courier_awen",true);Check(CoopNpcWorld.IsHeldByPeer(at,true),"guest open page is reported as a page");
+        Hold(q,"courier_awen");Hold(p,"");Check(CoopNpcWorld.IsHeldByPeer(at,false)&&!CoopNpcWorld.IsHeldByPeer(at,true),"one guest leaving keeps the other guest's lease");
+        BossRushCoop.Disconnect(q.Id);Check(!CoopNpcWorld.IsHeldByPeer(at,false),"disconnect releases the lease at once");
+        Hold(p,"courier_awen");Time.unscaledTime+=3f;Check(!CoopNpcWorld.IsHeldByPeer(at,false),"an unrenewed lease expires by itself");
+        Hold(p,"courier_awen",false,"old-travel");Check(!CoopNpcWorld.IsHeldByPeer(at,false),"another native travel cannot hold");
+        p.Character.transform.position=new Vector3(50,0,0);Hold(p,"courier_awen");Check(!CoopNpcWorld.IsHeldByPeer(at,false),"a far away guest cannot hold");
+        p.Character.transform.position=Vector3.zero;p.IsAlive=false;Hold(p,"courier_awen");Check(!CoopNpcWorld.IsHeldByPeer(at,false),"a dead guest cannot hold");p.IsAlive=true;
+        Hold(p,"courier_awen");BossRushCoop.SceneGeneration++;Tick(world,1);Check(!CoopNpcWorld.IsHeldByPeer(at,false),"scene change clears leases");
+        world.Dispose();Check(!BossRushCoop.Channels.ContainsKey("npc.hold"),"dispose removes the hold topic");
+    }
+
+    private static void GuestHolds(ModBehaviour owner)
+    {
+        BossRushCoop.IsHost=false;BossRushCoop.IsClient=true;var guest=new CoopNpcWorld(owner);Tick(guest,1);
+        var npc=new GameObject("guest goblin");npc.AddComponent<GoblinMovement>();CoopNpcWorld.Track("goblin","goblin",npc);
+        BossRushCoop.Channels["npc.world"](new BossRushCoopMessage {IsFromHost=true,Payload=new CoopNpcWorld.State {Token=BossRushCoop.SceneToken,RunId=BossRushCoop.RunId,Generation=BossRushCoop.SceneGeneration,Sequence=1,Npcs=new[] {new CoopNpcWorld.Entry {Id="goblin",Kind="goblin",Active=true}}}});
+        int before=BossRushCoop.Sends.Count;Tick(guest,3);Check(BossRushCoop.Sends.Count==before,"idle guest reports nothing");
+        BossRush.Utils.NPCInteractionGroupHelper.Menu=npc.transform;Tick(guest,2);
+        var sent=BossRushCoop.Sends.Last() as CoopNpcWorld.HoldReport;
+        Check(BossRushCoop.Sends.Count==before+1&&sent!=null&&sent.Id=="goblin"&&!sent.Page,"menu focus is reported once");
+        Tick(guest,4);Check(BossRushCoop.Sends.Count==before+2,"steady focus renews about once a second");
+        BossRush.Utils.NPCInteractionGroupHelper.Page=npc.transform;Tick(guest,1);
+        Check(((CoopNpcWorld.HoldReport)BossRushCoop.Sends.Last()).Page,"opening a page is reported at once");
+        BossRush.Utils.NPCInteractionGroupHelper.Menu=BossRush.Utils.NPCInteractionGroupHelper.Page=null;Tick(guest,1);
+        Check(((CoopNpcWorld.HoldReport)BossRushCoop.Sends.Last()).Id=="","leaving releases the lease");
+        before=BossRushCoop.Sends.Count;Tick(guest,6);Check(BossRushCoop.Sends.Count==before,"released guest stays quiet");
+        Check(!CoopNpcWorld.IsHeldByPeer(npc.transform,false),"guest never treats itself as held by a peer");guest.Dispose();
+    }
 
     private static void SceneAsync(ModBehaviour owner,BossRushCoopPlayer p)
     {

@@ -65,7 +65,19 @@ namespace BossRush
     internal static class L10n { internal static string T(string a,string b=null) { return b??a; } }
     internal static class ModeHRuntimeGates {internal static bool IsLegacyModeEntryAllowed(){return true;}internal static string ResolveLegacyBlockedMessageKey(){return "blocked";}}
     internal static class AchievementTracker { internal static bool HasTakenDamage,HasUsedHealItem,HasPickedUpItem;internal static float ArenaEnterTime; }
-    internal class Sign { internal void SetVictoryMode() {} internal void SetCheerMode() {} }
+    internal class Sign { internal bool Ready=true;internal int Combats;internal long Cash; internal void SetVictoryMode() {} internal void SetCheerMode() {}
+        internal bool EnterArenaCombat(bool infiniteHell,long cashPool){if(!Ready)return false;Combats++;Cash=cashPool;return true;} internal void UpdateInfiniteHellCashDisplay(long cash){Cash=cash;} }
+    // 出征令：ToWire / FromWire 由 run.py 逐字抽取生产代码，这里只补构造与局外状态。
+    internal enum ArenaExpeditionLineup { Single=0, Triple=1, Hell=2 }
+    internal enum ArenaExpeditionTier { Easy=0, Standard=1, Hard=2, Nightmare=3 }
+    internal enum ArenaExpeditionLength { Short=0, Long=1, Full=2 }
+    internal sealed partial class ArenaExpeditionOrder
+    {
+        internal readonly ArenaExpeditionLineup Lineup;internal readonly ArenaExpeditionTier Tier;internal readonly ArenaExpeditionLength Length;internal readonly int Raise;
+        internal ArenaExpeditionOrder(ArenaExpeditionLineup lineup,ArenaExpeditionTier tier,ArenaExpeditionLength length,int raise=0){Lineup=lineup;Tier=tier;Length=length;Raise=raise;}
+        internal bool IsHell {get{return Lineup==ArenaExpeditionLineup.Hell;}}
+    }
+    internal static class ArenaExpeditionState { internal static ArenaExpeditionOrder Pending;internal static void SetPending(ArenaExpeditionOrder order){Pending=order;} }
     internal partial class ModBehaviour
     {
         internal WavesArenaRuntimeModule wavesArenaRuntime; private bool bossRushArenaActive; private object currentBoss;
@@ -120,6 +132,7 @@ namespace BossRush
         internal void Tick() { RetireLostCoopArenaProjection();coopPersonal.Tick(1); }internal void World(CoopArenaState state){ApplyCoopArena(state);} internal void Snapshot() { coopChannel.Tick(1); }
         internal bool Victory() { return TryBeginCoopArenaVictory(); } internal void QueueVictory(int quality) { QueueCoopArenaVictoryCopies(quality); }
         internal void TickBoxes() { TickCoopArenaVictoryCopies(); } internal bool Apply(CoopArenaPersonal fact) { return ApplyCoopArenaPersonal(fact); }
+        internal void TeamDeathTick() { TickCoopArenaTeamDeath(); }
         internal void Dispose() { coopPersonal.Dispose();coopChannel.Dispose(); }
     }
     internal class Pool { internal int Kits;internal bool Fail,FailDestroy;internal Action Callback;internal ItemStatsSystem.Item Last;
@@ -149,5 +162,8 @@ namespace BossRush {
     internal sealed partial class WavesArenaRuntimeModule {
         private float ExpeditionHellCashFactor(CharacterMainControl actor) { return 1f; }
         private bool ExpeditionHoldsWaveEnd(CharacterMainControl actor) { return false; }
+        internal bool expeditionRulesTrimmed; internal int Nightmares, Notices;
+        private void UnlockNightmareClearAchievement() { Nightmares++; }
+        private string ExpeditionCoopNotice() { Notices++; return "notice"; }
     }
 }

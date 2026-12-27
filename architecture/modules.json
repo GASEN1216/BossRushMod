@@ -5,6 +5,7 @@
       "id": "host",
       "title": "生命周期、调度与模块装配",
       "kind": "host",
+      "pack": "core",
       "paths": [
         "ModBehaviour.cs",
         "ModBehaviourRuntimeModules.cs",
@@ -35,6 +36,7 @@
       "id": "config",
       "title": "运行时配置与参数",
       "kind": "shared",
+      "pack": "core",
       "paths": [
         "Config/**/*.cs"
       ],
@@ -59,6 +61,7 @@
       "id": "localization",
       "title": "玩家文本注入",
       "kind": "shared",
+      "pack": "core",
       "paths": [
         "Localization/**/*.cs"
       ],
@@ -81,6 +84,7 @@
       "id": "common",
       "title": "UI、存档、装备与数据共享能力",
       "kind": "shared",
+      "pack": "core",
       "paths": [
         "Common/**/*.cs"
       ],
@@ -106,6 +110,7 @@
       "id": "utilities",
       "title": "刷怪、场景门控与跨模块 hooks",
       "kind": "shared",
+      "pack": "core",
       "paths": [
         "Utilities/**/*.cs"
       ],
@@ -153,6 +158,7 @@
       "id": "patches",
       "title": "跨模块 Harmony 接点",
       "kind": "shared",
+      "pack": "core",
       "paths": [
         "Patches/**/*.cs"
       ],
@@ -178,6 +184,7 @@
       "id": "arena",
       "title": "标准与无间炼狱波次",
       "kind": "mode",
+      "pack": "arena",
       "paths": [
         "WavesArena/**/*.cs"
       ],
@@ -209,6 +216,7 @@
       "id": "rewards",
       "title": "掉落、奖励与欠账",
       "kind": "system",
+      "pack": "arena",
       "paths": [
         "LootAndRewards/**/*.cs"
       ],
@@ -238,6 +246,7 @@
       "id": "mode-d",
       "title": "白手起家",
       "kind": "mode",
+      "pack": "challenge",
       "paths": [
         "ModeD/**/*.cs"
       ],
@@ -267,6 +276,7 @@
       "id": "mode-e",
       "title": "划地为营",
       "kind": "mode",
+      "pack": "challenge",
       "paths": [
         "ModeE/**/*.cs"
       ],
@@ -296,6 +306,7 @@
       "id": "mode-f",
       "title": "血猎追击",
       "kind": "mode",
+      "pack": "challenge",
       "paths": [
         "ModeF/**/*.cs"
       ],
@@ -326,6 +337,7 @@
       "id": "mode-g",
       "title": "宿命回响",
       "kind": "mode",
+      "pack": "challenge",
       "paths": [
         "ModeG/**/*.cs"
       ],
@@ -353,6 +365,7 @@
       "id": "mode-h",
       "title": "百战留痕",
       "kind": "mode",
+      "pack": "challenge",
       "paths": [
         "ModeH/**/*.cs"
       ],
@@ -383,6 +396,7 @@
       "id": "zombie",
       "title": "末日丧尸",
       "kind": "mode",
+      "pack": "zombie",
       "paths": [
         "ZombieMode/**/*.cs"
       ],
@@ -417,6 +431,7 @@
       "id": "campaign",
       "title": "鸭王征程",
       "kind": "system",
+      "pack": "campaign",
       "paths": [
         "Campaign/**/*.cs"
       ],
@@ -448,6 +463,7 @@
       "id": "pet-nest",
       "title": "遗种巢",
       "kind": "system",
+      "pack": "pet-nest",
       "paths": [
         "PetNest/**/*.cs"
       ],
@@ -476,6 +492,7 @@
       "id": "random-events",
       "title": "局内随机事件",
       "kind": "system",
+      "pack": "arena",
       "paths": [
         "RandomEvents/**/*.cs"
       ],
@@ -504,6 +521,7 @@
       "id": "achievement",
       "title": "成就",
       "kind": "system",
+      "pack": "core",
       "paths": [
         "Achievement/**/*.cs"
       ],
@@ -533,6 +551,7 @@
       "id": "audio",
       "title": "音频与 Boss BGM",
       "kind": "system",
+      "pack": "core",
       "paths": [
         "Audio/**/*.cs"
       ],
@@ -548,7 +567,9 @@
         "tests/AudioRuntimeOwnershipGuard.py",
         "tests/fixtures/AudioRuntime"
       ],
-      "docs": [],
+      "docs": [
+        "docs/guides/quality-bar/声音制作规范.md"
+      ],
       "rules": [
         "AGENTS.md"
       ],
@@ -561,6 +582,7 @@
       "id": "boss-filter",
       "title": "Boss 筛选",
       "kind": "system",
+      "pack": "arena",
       "paths": [
         "BossFilter/**/*.cs"
       ],
@@ -586,6 +608,7 @@
       "id": "ui-signs",
       "title": "路牌与通用界面入口",
       "kind": "system",
+      "pack": "core",
       "paths": [
         "UIAndSigns/**/*.cs"
       ],
@@ -610,6 +633,7 @@
       "id": "interactables",
       "title": "共享交互体",
       "kind": "shared",
+      "pack": "core",
       "paths": [
         "Interactables/**/*.cs"
       ],
@@ -635,6 +659,7 @@
       "id": "map-selection",
       "title": "地图选择",
       "kind": "system",
+      "pack": "core",
       "paths": [
         "MapSelection/**/*.cs"
       ],
@@ -660,6 +685,7 @@
       "id": "sky-island",
       "title": "天空岛正式地图、居民与剧情",
       "kind": "map",
+      "pack": "sky-island",
       "paths": [
         "SkyIsland/**/*.cs"
       ],
@@ -678,7 +704,9 @@
       ],
       "docs": [
         ".qoder/repowiki/zh/content/游戏模式系统/天空岛剧情与持久化.md",
-        ".qoder/repowiki/zh/content/游戏模式系统/天空岛生产复核与交付前置.md"
+        ".qoder/repowiki/zh/content/游戏模式系统/天空岛生产复核与交付前置.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -695,6 +723,7 @@
       "id": "tidegate",
       "title": "潮闸镇独立出击地图（潮汐、竹筏入口、撤离、搜刮与刷怪）",
       "kind": "map",
+      "pack": "tidegate",
       "paths": [
         "Tidegate/**/*.cs",
         "Utilities/RaidScenes/*.cs",
@@ -715,7 +744,9 @@
       ],
       "docs": [
         ".qoder/repowiki/zh/content/游戏模式系统/潮闸镇独立出击地图.md",
-        "WikiContent/zh/map__tidegate.md"
+        "WikiContent/zh/map__tidegate.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -732,6 +763,7 @@
       "id": "moonwatch",
       "title": "望月川独立出击地图",
       "kind": "map",
+      "pack": "moonwatch",
       "paths": [
         "Moonwatch/**/*.cs",
         "Integration/Moonwatch/**/*.cs"
@@ -750,7 +782,9 @@
         "tests/fixtures/MoonwatchRules"
       ],
       "docs": [
-        ".qoder/repowiki/zh/content/游戏模式系统/望月川独立出击地图.md"
+        ".qoder/repowiki/zh/content/游戏模式系统/望月川独立出击地图.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -768,6 +802,7 @@
       "id": "last-shift-yard",
       "title": "末班编组站独立出击地图（仓库区剪票入口、列车调度、撤离、搜刮与刷怪）",
       "kind": "map",
+      "pack": "last-shift",
       "paths": [
         "LastShiftYard/**/*.cs",
         "Integration/LastShift/*.cs"
@@ -783,7 +818,9 @@
         "tests/LastShift*"
       ],
       "docs": [
-        ".qoder/repowiki/zh/content/游戏模式系统/末班编组站独立出击地图.md"
+        ".qoder/repowiki/zh/content/游戏模式系统/末班编组站独立出击地图.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
       ],
       "rules": [
         "AGENTS.md",
@@ -801,6 +838,7 @@
       "id": "raid-tiers",
       "title": "每图险境档位（7 张官方出击图与 3 张自研出击图共用的 12 档累进律令与分槽记录）",
       "kind": "system",
+      "pack": "raid-tiers",
       "paths": [
         "RaidTiers/**/*.cs"
       ],
@@ -836,6 +874,7 @@
       "id": "mod-map-travel",
       "title": "快速出发（官方出发地图末尾的四张 Mod 图：图里钉传送路牌开放、每趟付入场费）",
       "kind": "system",
+      "pack": "core",
       "paths": [
         "ModMapTravel/**/*.cs"
       ],
@@ -872,6 +911,7 @@
       "id": "devtools",
       "title": "F3、调试与场景原型",
       "kind": "devtools",
+      "pack": "core",
       "paths": [
         "DebugAndTools/*.cs",
         "DebugAndTools/ArenaPrototype/**/*.cs",
@@ -903,6 +943,7 @@
       "id": "integration-core",
       "title": "物品、装备工厂与集成生命周期",
       "kind": "system",
+      "pack": "core",
       "paths": [
         "Integration/*.cs",
         "Integration/Config/**/*.cs",
@@ -939,6 +980,7 @@
       "id": "npcs",
       "title": "NPC 与建筑内容",
       "kind": "system",
+      "pack": "companions",
       "paths": [
         "Integration/NPCs/**/*.cs"
       ],
@@ -969,6 +1011,7 @@
       "id": "npc-quests",
       "title": "NPC 委托（叮当 / 羽织 / 阿稳的官方任务链与九张任务蓝图 / 配方）",
       "kind": "content",
+      "pack": "companions",
       "paths": [
         "Integration/NpcQuests/**/*.cs"
       ],
@@ -1002,6 +1045,7 @@
       "id": "items",
       "title": "物品内容注册",
       "kind": "content",
+      "pack": "core",
       "paths": [
         "Integration/Items/**/*.cs"
       ],
@@ -1028,6 +1072,7 @@
       "id": "affinity",
       "title": "好感与商店",
       "kind": "system",
+      "pack": "companions",
       "paths": [
         "Integration/Affinity/**/*.cs"
       ],
@@ -1057,6 +1102,7 @@
       "id": "daily-report",
       "title": "日报、悬赏与报箱",
       "kind": "system",
+      "pack": "daily-report",
       "paths": [
         "Integration/DailyReport/**/*.cs",
         "Config/ConfigDailyReport.cs",
@@ -1090,6 +1136,7 @@
       "id": "back-mountain",
       "title": "竞技场后山",
       "kind": "system",
+      "pack": "campaign",
       "paths": [
         "Integration/BackMountain/**/*.cs",
         "Config/ConfigBackMountain.cs"
@@ -1119,6 +1166,7 @@
       "id": "wish-fountain",
       "title": "星愿许愿台",
       "kind": "system",
+      "pack": "wish-fountain",
       "paths": [
         "Integration/WishFountain/**/*.cs"
       ],
@@ -1148,6 +1196,7 @@
       "id": "codex",
       "title": "鸭皇图鉴",
       "kind": "system",
+      "pack": "core",
       "paths": [
         "Integration/Codex/**/*.cs",
         "Config/ConfigCodex.cs"
@@ -1179,6 +1228,7 @@
       "id": "reforge",
       "title": "重铸",
       "kind": "system",
+      "pack": "companions",
       "paths": [
         "Integration/Reforge/**/*.cs"
       ],
@@ -1207,6 +1257,7 @@
       "id": "affix-forge",
       "title": "词缀锻造",
       "kind": "system",
+      "pack": "companions",
       "paths": [
         "Integration/AffixForge/**/*.cs",
         "Config/ConfigAffixForge.cs"
@@ -1236,6 +1287,7 @@
       "id": "dragon-king",
       "title": "龙王 Boss 与武器",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/DragonKing/**/*.cs"
       ],
@@ -1267,6 +1319,7 @@
       "id": "dragon-descendant",
       "title": "龙裔 Boss",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/DragonDescendant/**/*.cs"
       ],
@@ -1294,9 +1347,46 @@
       ]
     },
     {
+      "id": "boss-signature",
+      "title": "龙裔遗族 / 幽灵女巫 / 焚天龙皇的招牌打法与特效",
+      "kind": "content",
+      "pack": "core",
+      "paths": [
+        "Integration/BossSignature/**/*.cs"
+      ],
+      "entry": "Integration/BossSignature/BossSignatureRules.cs",
+      "state_owner": "DragonDescendantAbilityController / PhantomWitchAbilityController / DragonKingAbilityController",
+      "public_api": [
+        "BossSignatureRules",
+        "BossSignatureStrike",
+        "BossSignatureFx"
+      ],
+      "data": [],
+      "tests": [
+        "tests/fixtures/BestiaryRules"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/自定义 Boss 系统/幽灵女巫 Boss.md",
+        "docs/guides/quality-bar/大型Boss制作规范.md",
+        "docs/guides/quality-bar/特效制作规范.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "dragon-descendant",
+        "dragon-king",
+        "phantom-witch",
+        "bestiary",
+        "common"
+      ]
+    },
+    {
       "id": "phantom-witch",
       "title": "幽灵女巫 Boss",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/PhantomWitch/**/*.cs"
       ],
@@ -1328,6 +1418,7 @@
       "id": "eclipse-bloom",
       "title": "蚀日花冠与残日盾片",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/EclipseBloom/**/*.cs"
       ],
@@ -1364,6 +1455,7 @@
       "id": "sandstorm-champion",
       "title": "第六章沙暴冠军",
       "kind": "content",
+      "pack": "campaign",
       "paths": [
         "Integration/SandstormChampion/**/*.cs"
       ],
@@ -1396,6 +1488,7 @@
       "id": "new-weapons",
       "title": "新武器",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/NewWeapons/**/*.cs"
       ],
@@ -1422,6 +1515,7 @@
       "id": "set-bonus",
       "title": "套装效果",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/Bonus/**/*.cs"
       ],
@@ -1452,6 +1546,7 @@
       "id": "frostmourne",
       "title": "霜之哀伤",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/Frostmourne/**/*.cs"
       ],
@@ -1483,6 +1578,7 @@
       "id": "flight-totem",
       "title": "飞行图腾",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/FlightTotem/**/*.cs"
       ],
@@ -1513,6 +1609,7 @@
       "id": "death-wraith",
       "title": "死亡亡魂",
       "kind": "system",
+      "pack": "death-wraith",
       "paths": [
         "Integration/DeathWraith/**/*.cs"
       ],
@@ -1543,6 +1640,7 @@
       "id": "reverse-scale",
       "title": "逆鳞",
       "kind": "content",
+      "pack": "arena",
       "paths": [
         "Integration/ReverseScale/**/*.cs"
       ],
@@ -1573,6 +1671,7 @@
       "id": "wedding",
       "title": "婚姻",
       "kind": "system",
+      "pack": "companions",
       "paths": [
         "Integration/Wedding/**/*.cs"
       ],
@@ -1600,6 +1699,7 @@
       "id": "sky-items",
       "title": "天空岛物品",
       "kind": "content",
+      "pack": "sky-island",
       "paths": [
         "Integration/SkyIsland/**/*.cs",
         "Assets/Data/SkyIsland/**/*.json"
@@ -1629,9 +1729,42 @@
       ]
     },
     {
+      "id": "storm-story",
+      "title": "岚潮风录与终局任务",
+      "kind": "content",
+      "pack": "bestiary",
+      "paths": [
+        "Integration/StormStory/**/*.cs"
+      ],
+      "entry": "Integration/StormStory/StormStoryRuntimeModule.cs",
+      "state_owner": "StormStoryRuntimeModule / StormStoryPersistence",
+      "public_api": [
+        "StormStoryRuntimeModule.NotifyStormProgress"
+      ],
+      "data": [],
+      "tests": [
+        "tests/StormStoryGuard.py"
+      ],
+      "docs": [
+        ".qoder/repowiki/zh/content/自定义 Boss 系统/岚君与三只岚使.md",
+        "docs/guides/quality-bar/大型Boss制作规范.md",
+        "docs/guides/quality-bar/特效制作规范.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "integration-core",
+        "bestiary",
+        "utilities"
+      ]
+    },
+    {
       "id": "field-adventures",
       "title": "野外趣事：贪吃宝箱、怪件快递与危险试用品",
       "kind": "content",
+      "pack": "field-adventures",
       "paths": [
         "Integration/FieldAdventures/**/*.cs"
       ],
@@ -1669,6 +1802,7 @@
       "id": "collectibles",
       "title": "收集品与收藏册（开箱额外一格、系列集齐、杰夫引导 590217）",
       "kind": "content",
+      "pack": "collectibles",
       "paths": [
         "Integration/Collectibles/**/*.cs",
         "Localization/CollectiblesLocalization.cs",
@@ -1710,6 +1844,7 @@
       "id": "birthday",
       "title": "12 月生日活动（每年礼包、随机传送药剂、年礼收集品、活动周的许愿台 / NPC 见闻 / 伙伴蛋糕）",
       "kind": "content",
+      "pack": "companions",
       "paths": [
         "Integration/Birthday/**/*.cs"
       ],
@@ -1747,6 +1882,7 @@
       "id": "bestiary",
       "title": "鸭科夫百兽志（官方出击图的群系敌怪：玩家周围环带刷怪、家族克隆 preset、图鉴与岚潮外溢）",
       "kind": "content",
+      "pack": "bestiary",
       "paths": [
         "Bestiary/**/*.cs",
         "Integration/Bestiary/**/*.cs",
@@ -1771,7 +1907,10 @@
         "tests/Bestiary*",
         "tests/fixtures/BestiaryRules"
       ],
-      "docs": [],
+      "docs": [
+        "docs/guides/quality-bar/敌人设计与外观规范.md",
+        "docs/guides/quality-bar/特效制作规范.md"
+      ],
       "rules": [
         "AGENTS.md",
         "Utilities/AGENTS.md",
@@ -1789,6 +1928,7 @@
       "id": "mutators",
       "title": "变异词条",
       "kind": "system",
+      "pack": "arena",
       "paths": [
         "Integration/Mutators/**/*.cs"
       ],

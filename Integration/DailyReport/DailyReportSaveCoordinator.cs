@@ -106,6 +106,8 @@ namespace BossRush
             _engine.RequestFlush(out error);
         }
 
+        internal static void NotifyPendingWriteFlushed() { _engine.NotifyPendingWriteFlushed(); }
+
         /// <summary>切档 / 删档：清空 deferred 状态与现金义务（旧槽欠的不该拿新槽去补）。</summary>
         internal static void NotifySlotChanged()
         {

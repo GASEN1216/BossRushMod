@@ -8,6 +8,7 @@ using UnityEngine;
 namespace BossRush
 {
     /// <summary>原生联机仍负责伤害；补齐远客转发时丢失的攻击来源和房主结算的余晖。</summary>
+    [BossRushAlwaysOn("武器命中与护盾伤害来源跟随已获得的装备")]
     internal sealed class ResidualSunShieldCoop : BossRushRuntimeModuleBase
     {
         private sealed class World { }
@@ -228,6 +229,7 @@ namespace BossRush
         }
     }
 
+    [BossRushAlwaysOn("武器命中与护盾伤害来源跟随已获得的装备")]
     [HarmonyPatch(typeof(DamageReceiver), nameof(DamageReceiver.Hurt), new Type[] { typeof(DamageInfo) })]
     internal static class ResidualSunShieldCoopDamageSourcePatch
     {

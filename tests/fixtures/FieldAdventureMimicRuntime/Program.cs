@@ -300,7 +300,7 @@ internal static class Program
             Check(subject.Player.Health.DamageCalls == (expectedHit ? 1 : 0), label);
             Check(!Get<bool[]>(subject.Encounter, "shellActive")[0] && subject.Visual.ShellPops == 1,
                 label + ": shell stops once at the wall or player");
-            Check(Get<bool[]>(subject.Encounter, "waveHit")[0] == expectedHit,
+            Check(Get<System.Collections.Generic.HashSet<CharacterMainControl>[]>(subject.Encounter, "waveHit")[0].Contains(subject.Player) == expectedHit,
                 label + ": a blocked shell does not spend the wave hit");
             if (!expectedHit && wallZ <= GreedyMimicRules.ShellSpeed * 0.1f)
                 Near(Get<Vector3[]>(subject.Encounter, "shellPosition")[0].z, wallZ,
@@ -317,6 +317,34 @@ internal static class Program
         ShellWallCase(0.25f, 1.2f, 0.79f, true, "a player in front of the wall retains the existing hit width");
         ShellWallCase(0.25f, 1.2f, 0.81f, false, "a player outside the existing hit width remains safe");
         ShellWallCase(1f, 2f, 0f, true, "a wall beyond this frame cannot block an earlier player hit");
+    }
+
+    /// <summary>岚君来了：没喂过、没惊动的自己走开，不掉东西；喂过的、打起来的留着。</summary>
+    private static void Leaving()
+    {
+        GreedyMimicInventory.Rewards = 0;
+        using (var subject = new Subject(false))
+        {
+            subject.Encounter.Leave(); subject.Encounter.Leave();
+            Check(subject.Visual.Leaves == 1 && subject.Receiver == null && !Get<bool>(subject.Encounter, "subscribed"), "an untouched mimic leaves once and stops taking hits");
+            Check(!subject.Encounter.Finished, "leaving waits for the sinking animation");
+            subject.Encounter.Tick(1.29f, subject.Player);
+            Check(!subject.Encounter.Finished, "leaving is still visible just before its duration");
+            subject.Encounter.Tick(0.02f, subject.Player);
+            Check(subject.Encounter.Finished && GreedyMimicInventory.Rewards == 0 && FieldAdventureSupport.Notices.Count == 0, "leaving drops nothing and says nothing");
+            Check(subject.Player.Health.DamageCalls == 0, "a leaving mimic never attacks");
+        }
+        using (var subject = new Subject(true))
+        {
+            subject.Encounter.Leave();
+            Check(subject.Visual.Leaves == 0 && subject.Receiver != null, "a fed mimic stays with what it was given");
+        }
+        using (var subject = new Subject(false))
+        {
+            subject.Hit(10f);
+            subject.Encounter.Leave();
+            Check(subject.Visual.Leaves == 0 && Get<bool>(subject.Encounter, "fighting"), "a fight already started is finished");
+        }
     }
 
     private static void RemotePlayerDamage()
@@ -339,9 +367,47 @@ internal static class Program
         finally { BossRushCoop.Players.Clear(); BossRushCoop.IsHost = false; }
     }
 
+    /// <summary>联机房主：站在同一处预警里的每个活人各挨一次；死人不挨，非房主只判传进来的那一个。</summary>
+    private static void EveryPlayerInTheWarning()
+    {
+        foreach (bool host in new[] { true, false })
+            foreach (bool alive in new[] { true, false })
+            {
+                BossRushCoop.IsHost = host;
+                try
+                {
+                    using (var subject = new Subject(false))
+                    {
+                        subject.Npc.Health = subject.Npc.gameObject.AddComponent<Health>();
+                        BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = subject.Player });
+                        BossRushCoop.Players.Add(new BossRushCoopPlayer { Character = subject.Npc, IsAlive = alive });
+                        int expected = host && alive ? 1 : 0; string label = " host=" + host + " alive=" + alive;
+                        subject.Npc.transform.position = new Vector3(0.5f, 0, 5f);
+                        Begin(subject, new Vector3(0, 0, 6f)); subject.Encounter.Tick(0.8f, subject.Player);
+                        Check(subject.Player.Health.DamageCalls == 1 && subject.Npc.Health.DamageCalls == expected, "tongue hits everyone in its lane once" + label);
+
+                        Set(subject.Encounter, "leapTo", new Vector3(0, 0, 6f)); Set(subject.Encounter, "leapLeft", 0.01f);
+                        subject.Encounter.Tick(0.05f, subject.Player);
+                        Check(subject.Player.Health.DamageCalls == 2 && subject.Npc.Health.DamageCalls == expected * 2, "landing slam hits everyone in the ring once" + label);
+
+                        for (int i = 0; i < 2; i++)
+                        {
+                            Get<bool[]>(subject.Encounter, "shellActive")[i] = true;
+                            Get<Vector3[]>(subject.Encounter, "shellPosition")[i] = new Vector3(0, 1.2f, 4.9f);
+                            Get<Vector3[]>(subject.Encounter, "shellDirection")[i] = new Vector3(0, 0, 1);
+                        }
+                        subject.Encounter.GetType().GetMethod("TickShells", Flags).Invoke(subject.Encounter, new object[] { 0.1f, subject.Player });
+                        Check(subject.Player.Health.DamageCalls == 3 && subject.Npc.Health.DamageCalls == expected * 3, "one shell wave hits each player at most once" + label);
+                    }
+                }
+                finally { BossRushCoop.Players.Clear(); BossRushCoop.IsHost = false; }
+            }
+    }
+
     private static void Main()
     {
-        RecoveryThresholds(); FilterAndAccumulation(); TongueAndPounce(); PounceWalls(); FlyingVolley(); FlyingVolleyWalls(); ShellArmor(); RemotePlayerDamage();
+        EveryPlayerInTheWarning();
+        RecoveryThresholds(); FilterAndAccumulation(); TongueAndPounce(); PounceWalls(); FlyingVolley(); FlyingVolleyWalls(); ShellArmor(); Leaving(); RemotePlayerDamage();
         Console.WriteLine("PASS FieldAdventureMimicRuntime: " + assertions + " assertions; real Encounter, Rules, official HealthSimpleBase and DamageReceiver; host/visual are stubs.");
     }
 }

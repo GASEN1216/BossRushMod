@@ -29,7 +29,8 @@ namespace BossRush
         private readonly float[] shellTravel = new float[GreedyMimicVisual.ShellCapacity];
         private readonly int[] shellWave = new int[GreedyMimicVisual.ShellCapacity];
         private readonly bool[] shellActive = new bool[GreedyMimicVisual.ShellCapacity];
-        private readonly bool[] waveHit = new bool[2];
+        private readonly HashSet<CharacterMainControl>[] waveHit = { new HashSet<CharacterMainControl>(), new HashSet<CharacterMainControl>() };
+        private readonly List<CharacterMainControl> victims = new List<CharacterMainControl>(4);
         private GameObject receiverRoot, interactionRoot;
         private BoxCollider bodyCollider;
         private Rigidbody receiverBody;
@@ -381,20 +382,37 @@ namespace BossRush
                 else volleyWave = 0;
                 return;
             }
-            Vector3 p = player.transform.position; bool hit = false;
-            for (int i = 0; i < targetCount; i++)
-            {
-                if (attack == GreedyMimicAttack.Bite)
-                    hit |= GreedyMimicRules.DistanceToSegmentSquared(p.x, p.z, center.x, center.z, targets[i].x, targets[i].z)
-                        <= GreedyMimicRules.TongueHalfWidth * GreedyMimicRules.TongueHalfWidth && Mathf.Abs(p.y - center.y) < 2.5f && Unblocked(center, p);
-                else
-                    hit |= GreedyMimicRules.InCircle(p.x - targets[i].x, p.z - targets[i].z, 2.8f) && Mathf.Abs(p.y - targets[i].y) < 2.5f
-                        && Unblocked(targets[i], p);
-            }
             if (attack == GreedyMimicAttack.Bite) visual.StrikeTongue(targets[0]);
             else for (int i = 0; i < targetCount; i++) visual.Explode(targets[i], 2.8f);
-            // 一轮弹幕/重叠爆炸最多结算一次，避免多圈重叠把预告伤害乘数倍。
-            if (hit) HurtPlayer(player, Rules.Damage(attack), attack == GreedyMimicAttack.Bombs);
+            CollectVictims(player);
+            for (int v = 0; v < victims.Count; v++)
+            {
+                Vector3 p = victims[v].transform.position; bool hit = false;
+                for (int i = 0; i < targetCount; i++)
+                {
+                    if (attack == GreedyMimicAttack.Bite)
+                        hit |= GreedyMimicRules.DistanceToSegmentSquared(p.x, p.z, center.x, center.z, targets[i].x, targets[i].z)
+                            <= GreedyMimicRules.TongueHalfWidth * GreedyMimicRules.TongueHalfWidth && Mathf.Abs(p.y - center.y) < 2.5f && Unblocked(center, p);
+                    else
+                        hit |= GreedyMimicRules.InCircle(p.x - targets[i].x, p.z - targets[i].z, 2.8f) && Mathf.Abs(p.y - targets[i].y) < 2.5f
+                            && Unblocked(targets[i], p);
+                }
+                // 一轮弹幕/重叠爆炸对同一个人最多结算一次，避免多圈重叠把预告伤害乘数倍。
+                if (hit) HurtPlayer(victims[v], Rules.Damage(attack), attack == GreedyMimicAttack.Bombs);
+            }
+        }
+
+        /// <summary>这一下要逐个判定的人：单机只有本机主角；联机房主替所有活着的玩家判，站在预警里的谁都躲不掉。</summary>
+        private void CollectVictims(CharacterMainControl player)
+        {
+            victims.Clear(); victims.Add(player);
+            if (!BossRushCoop.IsHost) return;
+            for (int i = 0; i < BossRushCoop.Players.Count; i++)
+            {
+                BossRushCoopPlayer peer = BossRushCoop.Players[i];
+                CharacterMainControl body = peer.IsAlive ? peer.Character : null;
+                if (body != null && body.Health != null && !body.Health.IsDead && !victims.Contains(body)) victims.Add(body);
+            }
         }
 
         private void TickLeap(float dt, CharacterMainControl player)
@@ -411,19 +429,24 @@ namespace BossRush
             visual.ClearAttack();
             float radius = Rules.PounceRadius;
             visual.Slam(leapTo, radius);
-            Vector3 p = player.transform.position;
-            if (GreedyMimicRules.InCircle(p.x - leapTo.x, p.z - leapTo.z, radius) && Mathf.Abs(p.y - leapTo.y) < 2.5f
-                && Unblocked(leapTo, p))
-                HurtPlayer(player, Rules.Damage(GreedyMimicAttack.Pounce), false);
+            Vector3 aim = player.transform.position;
+            CollectVictims(player);
+            for (int v = 0; v < victims.Count; v++)
+            {
+                Vector3 p = victims[v].transform.position;
+                if (GreedyMimicRules.InCircle(p.x - leapTo.x, p.z - leapTo.z, radius) && Mathf.Abs(p.y - leapTo.y) < 2.5f
+                    && Unblocked(leapTo, p))
+                    HurtPlayer(victims[v], Rules.Damage(GreedyMimicAttack.Pounce), false);
+            }
             cooldown = GreedyMimicRules.Cooldown(HealthFraction);
             // 残血时落地接一记舌击，不给喘息。
-            chainLash = GreedyMimicRules.Enraged(HealthFraction) && PlanarDistance(leapTo, p) <= GreedyMimicRules.TongueRange;
+            chainLash = GreedyMimicRules.Enraged(HealthFraction) && PlanarDistance(leapTo, aim) <= GreedyMimicRules.TongueRange;
         }
 
         private void FireVolley(int wave)
         {
             Vector3 muzzle = Center + Vector3.up * (1.5f * Rules.Scale);
-            waveHit[wave & 1] = false;
+            waveHit[wave & 1].Clear();
             for (int i = 0; i < targetCount; i++)
             {
                 int slot = FreeShell();
@@ -441,11 +464,11 @@ namespace BossRush
             return -1;
         }
 
-        /// <summary>炮弹按真实速度飞：撞墙即碎；擦过玩家 0.8 m 内造成伤害，同一波最多结算一次。</summary>
+        /// <summary>炮弹按真实速度飞：撞墙即碎；擦过玩家 0.8 m 内造成伤害，同一波对同一个人最多结算一次。</summary>
         private void TickShells(float dt, CharacterMainControl player)
         {
             if (dt <= 0f) return;
-            Vector3 p = player.transform.position;
+            bool collected = false;
             for (int i = 0; i < shellActive.Length; i++)
             {
                 if (!shellActive[i]) continue;
@@ -453,15 +476,21 @@ namespace BossRush
                 Vector3 from = shellPosition[i], to = from + shellDirection[i] * step;
                 bool blocked = GreedyMimicTerrain.TryGetWallHit(from, to, out to);
                 bool stop = blocked;
-                // 先按最近墙面截短本帧弹道。玩家中心若在墙后，不能因 0.8 米命中半径包住墙面而隔墙受伤。
-                bool playerBeforeWall = !blocked || Vector3.Dot(p - from, shellDirection[i]) < Vector3.Distance(from, to);
-                if (!waveHit[shellWave[i]] && Mathf.Abs(p.y - (from.y - 1.2f)) < 2.5f
-                    && playerBeforeWall
-                    && GreedyMimicRules.DistanceToSegmentSquared(p.x, p.z, from.x, from.z, to.x, to.z)
-                        <= GreedyMimicRules.ShellHalfWidth * GreedyMimicRules.ShellHalfWidth)
+                if (!collected) { CollectVictims(player); collected = true; }
+                HashSet<CharacterMainControl> already = waveHit[shellWave[i]];
+                for (int v = 0; v < victims.Count; v++)
                 {
-                    waveHit[shellWave[i]] = true; stop = true;
-                    HurtPlayer(player, Rules.Damage(GreedyMimicAttack.Volley), false);
+                    Vector3 p = victims[v].transform.position;
+                    // 先按最近墙面截短本帧弹道。玩家中心若在墙后，不能因 0.8 米命中半径包住墙面而隔墙受伤。
+                    bool playerBeforeWall = !blocked || Vector3.Dot(p - from, shellDirection[i]) < Vector3.Distance(from, to);
+                    if (!already.Contains(victims[v]) && Mathf.Abs(p.y - (from.y - 1.2f)) < 2.5f
+                        && playerBeforeWall
+                        && GreedyMimicRules.DistanceToSegmentSquared(p.x, p.z, from.x, from.z, to.x, to.z)
+                            <= GreedyMimicRules.ShellHalfWidth * GreedyMimicRules.ShellHalfWidth)
+                    {
+                        already.Add(victims[v]); stop = true;
+                        HurtPlayer(victims[v], Rules.Damage(GreedyMimicAttack.Volley), false);
+                    }
                 }
                 shellTravel[i] += step;
                 if (!stop && shellTravel[i] >= GreedyMimicRules.ShellRange) stop = true;
@@ -516,6 +545,14 @@ namespace BossRush
                     catch (Exception e) { Debug.LogWarning("[GreedyMimic] 食材掉落失败: " + e.Message); }
             }
             FieldAdventureSupport.Notify("撑爆了！双份食材和现金从它的大嘴里喷了出来。", "BURP! Double ingredients and cash spill from its enormous mouth.");
+        }
+        /// <summary>岚君来了：没喂过也没惊动的合上嘴钻进土里，不掉东西。喂过的、已经打起来的留着。</summary>
+        internal void Leave()
+        {
+            if (disposed || fighting || pendingDeath || settled || busy || Rules.Meals > 0) return;
+            settled = true; farewell = GreedyMimicVisual.LeaveSeconds; RemoveReceiver();
+            if (interactionRoot != null) interactionRoot.SetActive(false);
+            visual.Leave();
         }
         private void RemoveReceiver()
         {

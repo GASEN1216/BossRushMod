@@ -414,6 +414,25 @@ namespace BossRush
             return text == null ? string.Empty : L10n.T(text.DescCN, text.DescEN);
         }
 
+        /// <summary>收藏册与物品描述首行共用的登记状态词（语言在取用时解析）。</summary>
+        internal static string StatusLabel(bool registered)
+        {
+            return registered ? L10n.T("已登记", "Logged") : L10n.T("未登记", "Not logged");
+        }
+
+        /// <summary>
+        /// 在收集品描述首行追加登记状态标签（不改本地化原文，免得收藏册详情重复显示）。
+        /// 颜色由调用方按底色传入（官方深底走 IntegrationUIFeedback.SuccessHex / WarningHex）。
+        /// </summary>
+        internal static string PrependStatusLine(string description, bool registered, string registeredHex, string unregisteredHex)
+        {
+            string hex = registered ? registeredHex : unregisteredHex;
+            string prefix = "<color=" + hex + ">[" + StatusLabel(registered) + "]</color>";
+            if (string.IsNullOrEmpty(description)) return prefix;
+            if (description.StartsWith(prefix, StringComparison.Ordinal)) return description;
+            return prefix + "\n" + description;
+        }
+
         internal static string BookName { get { return L10n.T(BookNameCN, BookNameEN); } }
 
         /// <summary>注入全部收集品与收藏册的名称、描述（官方描述固定查 DisplayNameRaw + "_Desc"）。</summary>

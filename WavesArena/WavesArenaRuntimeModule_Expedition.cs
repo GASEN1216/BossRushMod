@@ -21,6 +21,14 @@ namespace BossRush
             {
                 order = ArenaExpeditionOrder.FromLegacyMode(BossesPerWave, InfiniteHellMode);
             }
+            expeditionRulesTrimmed = false;
+            if (BossRushCoop.IsConnected)
+            {
+                // 冲着玩家来的战规只有房主吃得到：联机时停用（ArenaTrials.Setup），加码也清零，奖励、横幅与通关记录跟着一起降
+                expeditionRulesTrimmed = order.Raise > 0 || order.Tier >= ArenaExpeditionTier.Hard;
+                order = new ArenaExpeditionOrder(order.Lineup, order.Tier, order.Length);
+                if (expeditionRulesTrimmed) owner.ShowMessage(ExpeditionCoopNotice());
+            }
             ArenaExpeditionRun run = ArenaExpeditionRun.Create(order, filtered,
                 preset => preset != null && IsEarlyWaveExcludedBoss(preset.name));
             ArenaExpeditionState.Begin(run);
@@ -28,6 +36,15 @@ namespace BossRush
             ArenaTrials.Begin(this, run, IsExpeditionTrialLive);
             ModBehaviour.DevLog("[BossRush] 出征令：阵容=" + order.Lineup + "，战帖=" + order.Tier + "，加码=" + order.Raise + "，征程=" + order.Length
                 + "，波数=" + run.Waves + (run.Finale != null ? "，压轴=" + run.Finale.displayName : string.Empty));
+        }
+
+        /// <summary>这一局因为联机停用了玩家选的部分战规；随快照告诉队友。</summary>
+        private bool expeditionRulesTrimmed;
+
+        private static string ExpeditionCoopNotice()
+        {
+            return L10n.T("联机时天象、天灾、诅咒、焚城和加码不生效，战帖自带的首领词缀照旧。",
+                "In co-op, omens, calamities, curses, City Ablaze and raises are off. The order's own boss affixes stay.");
         }
 
         /// <summary>战规对象每帧问一次：竞技场还在打、不是 Mode D 借用、快照还在。任何一条不满足它当帧自毁。</summary>
@@ -179,7 +196,8 @@ namespace BossRush
             CharacterMainControl character = null;
             try
             {
-                CharacterMainControl player = CharacterMainControl.Main;
+                // 联机按落点找最近的活玩家（与本体首领 LegacySpawn 同口径），不朝着房主的尸体。
+                CharacterMainControl player = BossRushCoop.IsConnected ? BossRushCoop.GetCombatTarget(position) : CharacterMainControl.Main;
                 Vector3 facing = player != null ? player.transform.position - position : Vector3.forward;
                 facing.y = 0f;
                 if (facing.sqrMagnitude < 0.01f) facing = Vector3.forward;
@@ -209,7 +227,7 @@ namespace BossRush
                 character.gameObject.SetActive(true);
                 SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(character);
                 MutatorManager.ApplyToEnemy(character);
-                CharacterMainControl main = CharacterMainControl.Main;
+                CharacterMainControl main = BossRushCoop.IsConnected ? BossRushCoop.GetCombatTarget(position) : CharacterMainControl.Main;
                 AICharacterController ai = character.GetComponentInChildren<AICharacterController>();
                 if (ai != null && main != null && main.mainDamageReceiver != null)
                 {
@@ -313,8 +331,15 @@ namespace BossRush
             ArenaExpeditionRun run = ArenaExpeditionState.Current;
             if (run != null && run.EarnsNightmareClear)
             {
-                BossRushAchievementManager.TryUnlock(ArenaExpeditionTuning.NightmareClearAchievementId);
+                // 联机按参战名单逐人投递（含房主自己），与通关成就同一条路
+                if (BossRushCoop.IsConnected) DeliverCoopArenaFact("nightmare");
+                else UnlockNightmareClearAchievement();
             }
+        }
+
+        private static void UnlockNightmareClearAchievement()
+        {
+            BossRushAchievementManager.TryUnlock(ArenaExpeditionTuning.NightmareClearAchievementId);
         }
 
         /// <summary>通关一局（非无间）：记下这一档通关过的最高加码（本地偏好，出征令上标「最高」）。</summary>

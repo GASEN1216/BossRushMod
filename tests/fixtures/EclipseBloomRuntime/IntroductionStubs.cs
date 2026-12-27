@@ -85,7 +85,7 @@ namespace BossRush
         public virtual void OnUpdate(float delta, float unscaled) { }
         public virtual void OnDestroy() { }
     }
-    internal struct SceneRuntimeContext { }
+    internal struct SceneRuntimeContext { internal bool NoLevelManager; }
     public sealed class ModBehaviour : MonoBehaviour
     {
         internal readonly OfficialRuntime OfficialQuestRuntime = new OfficialRuntime();

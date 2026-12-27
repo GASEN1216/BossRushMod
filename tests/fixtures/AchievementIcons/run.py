@@ -11,7 +11,7 @@ OUT = ROOT / "Build/achievement-icons"
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     paths = [ROOT / "Achievement/AchievementIconLoader.cs", ROOT / "Integration/ProductionIconCache.cs",
-             ROOT / "Integration/ModSprites.cs", ROOT / "MapSelection/MapThumbnailCache.cs",
+             ROOT / "Integration/ModSprites.cs", ROOT / "Common/Packs/BossRushPacks.cs", ROOT / "Common/Packs/BossRushPackAttributes.cs", ROOT / "MapSelection/MapThumbnailCache.cs",
              HERE / "Program.cs", HERE / "Stubs.cs", HERE / "ResourceOwnershipTests.cs", HERE.parent / "TextureCopyStubs.cs"]
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>'
     project += ''.join('<Compile Include="' + escape(str(path), {'"': '&quot;'}) + '" />' for path in paths)
