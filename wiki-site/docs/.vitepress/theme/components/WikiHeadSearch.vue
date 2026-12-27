@@ -2,17 +2,14 @@
 /**
  * WikiHeadSearch — 标签行右侧那个搜索框，加它底下的联想下拉。
  *
- * 换皮之前搜索只有一个入口：顶栏按钮点开的全屏弹层。目标站不是这样——
- * 它把输入框直接摆在标签行里，边打字边掉出八条带缩略图的候选，
- * 回车才去「完整结果」。这里照这个分工：
- *
- *   联想下拉（本组件）—— 打字即出，认页面级结果，选中直接跳。
+ *   联想下拉（本组件）—— 打字即出，每页只占一条，选中直接跳。
+ *     名字里就有这几个字的条目排最前：读者多半要的就是那一页，而且不用等索引下载完；
+ *     后面接正文命中的页，标题写页名，副标题写是哪一节。
  *   完整结果（WikiSearchBox）—— 回车没选中候选时打开，带上已输入的词；
- *                               它仍是那份 vitepress fork，带摘录、高亮与详细视图。
+ *                               它是 vitepress 搜索弹层的 fork，带摘录、高亮与详细视图。
  *
- * 索引与分词一个字都没改：仍是 composables/searchIndex.ts 的模块级缓存 +
- * search.mts 里的中文二元组切词，Layout 的首屏空闲预热也照旧（它盯的就是
- * 本组件的 #searchInput）。
+ * 索引走 composables/searchIndex.ts 的模块级缓存 + search.mts 里的中文二元组切词；
+ * Layout 的首屏空闲预热盯的就是本组件的 #searchInput。
  *
  * 两个键盘上的坑，和 fork 里那两条同源：
  *   - 上下键要判 isComposing，否则中文输入法候选框开着时按上下会去翻搜索结果；
@@ -23,6 +20,7 @@ import { defineAsyncComponent } from 'vue'
 import { useData, useRouter } from 'vitepress'
 import WikiIcon from './WikiIcon.vue'
 import { useUiText } from '../composables/useUiText'
+import { useWiki } from '../composables/useWiki'
 import { loadSearchIndex } from '../composables/searchIndex'
 import { canonicalPath, locate } from '../../data/structure.mts'
 
@@ -30,7 +28,8 @@ const WikiSearchBox = defineAsyncComponent(() => import('./WikiSearchBox.vue'))
 
 const ui = useUiText()
 const router = useRouter()
-const { localeIndex, theme, site, lang } = useData()
+const { localeIndex, theme, site } = useData()
+const { categories, href, entryLabel, categoryLabel } = useWiki()
 
 const input = shallowRef<HTMLInputElement>()
 const root = shallowRef<HTMLElement>()
@@ -42,11 +41,13 @@ const showOverlay = ref(false)
 const overlayQuery = ref('')
 
 interface Suggestion {
+  /** 点了去哪（带 base，正文命中的还带小节锚点） */
   id: string
+  /** 规范路径，去重用 */
+  page: string
   title: string
   description: string
   icon?: string
-  tier?: number
 }
 const results = ref<Suggestion[]>([])
 
@@ -78,30 +79,35 @@ function ensureIndex() {
 }
 
 const MAX = 8
+const norm = (path: string) => (path.length > 1 ? path.replace(/\/$/, '') : path)
 
-function toSuggestion(hit: any): Suggestion {
-  const pagePath = String(hit.id).split('#')[0]
-  const canonical = canonicalPath(pagePath.replace(/\.html$/, ''), site.value.base)
-  const located = locate(canonical)
-  const isEn = lang.value.startsWith('en')
-  const crumbs: string[] = Array.isArray(hit.titles) ? hit.titles.filter(Boolean) : []
-  return {
-    id: hit.id,
-    title: hit.title || crumbs[0] || canonical,
-    description: located
-      ? (isEn ? located.category.en : located.category.zh)
-      : crumbs.join(' › '),
-    icon: located?.entry.icon,
-    tier: located ? undefined : undefined,
+/** 名字对得上的条目：全等在前，其次开头就对上的，再看名字长短。 */
+function byName(q: string): Suggestion[] {
+  const needle = q.toLowerCase()
+  const hits: { rank: number; item: Suggestion }[] = []
+  for (const category of categories) {
+    for (const entry of category.entries) {
+      const name = entryLabel(entry)
+      const at = name.toLowerCase().indexOf(needle)
+      if (at < 0) continue
+      hits.push({
+        rank: (name.length === q.length ? 0 : at === 0 ? 100 : 200) + name.length,
+        item: {
+          id: href(entry.path),
+          page: norm(entry.path),
+          title: name,
+          description: categoryLabel(category),
+          icon: entry.icon,
+        },
+      })
+    }
   }
+  return hits.sort((a, b) => a.rank - b.rank).map((hit) => hit.item)
 }
 
-function runSearch() {
-  const q = query.value.trim()
-  if (!q || !index.value) {
-    results.value = []
-    return
-  }
+/** 正文命中：标题写页名，副标题写命中的那一节。 */
+function byText(q: string): Suggestion[] {
+  if (!index.value) return []
   // 先 AND（二元组下约等于短语匹配），不足再用 OR 补齐——与弹层里同一套口径
   const strict = index.value.search(q, { combineWith: 'AND' })
   let hits = strict
@@ -109,14 +115,30 @@ function runSearch() {
     const seen = new Set(strict.map((r: any) => r.id))
     hits = strict.concat(index.value.search(q).filter((r: any) => !seen.has(r.id)))
   }
+  return hits.map((hit: any): Suggestion => {
+    const page = norm(canonicalPath(String(hit.id).split('#')[0].replace(/\.html$/, ''), site.value.base))
+    const located = locate(page)
+    const crumbs: string[] = Array.isArray(hit.titles) ? hit.titles.filter(Boolean) : []
+    const title = located ? entryLabel(located.entry) : crumbs[0] || hit.title || page
+    const section = hit.title && hit.title !== title ? hit.title : ''
+    return {
+      id: hit.id,
+      page,
+      title,
+      description: [section, located ? categoryLabel(located.category) : ''].filter(Boolean).join(' · '),
+      icon: located?.entry.icon,
+    }
+  })
+}
 
-  const seenPages = new Set<string>()
+function runSearch() {
+  const q = query.value.trim()
+  const seen = new Set<string>()
   const out: Suggestion[] = []
-  for (const hit of hits) {
-    const page = String(hit.id).split('#')[0]
-    if (seenPages.has(page)) continue
-    seenPages.add(page)
-    out.push(toSuggestion(hit))
+  for (const item of q ? [...byName(q), ...byText(q)] : []) {
+    if (seen.has(item.page)) continue
+    seen.add(item.page)
+    out.push(item)
     if (out.length >= MAX) break
   }
   results.value = out
@@ -138,6 +160,7 @@ watch(query, () => {
   open.value = true
   if (timer) clearTimeout(timer)
   timer = setTimeout(() => {
+    if (!index.value) runSearch() // 索引还没到手，名字对得上的先出来
     ensureIndex()?.then(runSearch)
   }, 120)
 })
@@ -256,7 +279,7 @@ function closeOverlay() {
               @mouseenter="active = i"
             >
               <span class="suggestions-thumbnail">
-                <WikiIcon :icon="item.icon" :label="item.title" :size="24" />
+                <WikiIcon :icon="item.icon" label="" :size="24" />
               </span>
               <span class="suggestions-text">
                 <span class="suggestions-label">{{ item.title }}</span>

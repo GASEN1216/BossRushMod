@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace BossRush
 {
@@ -79,6 +80,18 @@ namespace BossRush
                 SceneUnloaded = delegate (UnityEngine.SceneManagement.Scene scene) { SkyIslandExplosionObstaclePatch.Disarm(); },
                 DisplayName = delegate { return DisplayName; },
             };
+        }
+
+        // 与装配时缺文件即中止的三个步骤保持一致，确认付款前只做文件检查。
+        internal static bool HasWorldAssets()
+        {
+            try
+            {
+                return File.Exists(BossRushPacks.AssetPath("Assets", "Moonwatch", MoonwatchSurface.BundleFile))
+                    && File.Exists(BossRushPacks.AssetPath("Assets", "Moonwatch", MoonwatchGreens.DataFile))
+                    && File.Exists(BossRushPacks.AssetPath("Assets", "Moonwatch", MoonwatchOverheadFade.BundleFile));
+            }
+            catch (Exception) { return false; }
         }
 
         internal static bool IsBundleDeployed()

@@ -221,7 +221,7 @@ DragonKingBossGunRuntime --> DragonKingBossGunConfig : "使用配置"
 - [DragonKingBossGunConfig.cs:105-167](file://Integration/DragonKing/Weapons/DragonKingBossGunConfig.cs#L105-L167)
 
 ### 方天画戟能力（焚皇断界戟）
-- 右键技能“龙皇裂地”：按住 ADS 键进行跃击预览，轨迹基于实际飞行弧线计算，落点需通过障碍物与墙壁检测；松开后若有效则执行跃击砸落，前方生成火柱区域。
+- 右键技能“龙皇裂地”：按住 ADS 键进行跃击预览，轨迹基于实际飞行弧线计算，落点需通过障碍物与墙壁检测；松开后若有效则执行跃击砸落，落点一根、周围一圈五根，共六道火柱。
 - 三段连招：横扫—挑天—重劈，每段附带火焰附加伤害与灼烧 Buff，第三段拉拽敌人。
 - 联动标记：攻击叠加印记（最多 5 层），右键砸落时引爆全部印记造成爆燃伤害。
 

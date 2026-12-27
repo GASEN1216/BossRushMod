@@ -65,14 +65,17 @@ namespace BossRush.Common.Equipment
         // ========== 输入拦截相关 ==========
 
         /// <summary>
-        /// 缓存的 InputAction 对象
+        /// 缓存的 InputAction 对象。只经 SetInputAction 改：绑在它上面的委托要跟着一起换
         /// </summary>
         protected object cachedInputAction = null;
 
         /// <summary>
-        /// 缓存的检测方法
+        /// 绑在 cachedInputAction 上的状态委托：这一帧按下、按住、这一帧松开。
+        /// 能力启用时每帧都要问，直接调委托，不走 MethodInfo.Invoke（每次都把返回值装箱）
         /// </summary>
-        protected MethodInfo cachedIsPressedMethod = null;
+        private Func<bool> inputPressedThisFrame = null;
+        private Func<bool> inputHeld = null;
+        private Func<bool> inputReleasedThisFrame = null;
 
         /// <summary>
         /// 是否已成功缓存输入动作
@@ -272,17 +275,13 @@ namespace BossRush.Common.Equipment
                     return;
                 }
 
-                cachedInputAction = actionField.GetValue(inputActions);
+                SetInputAction(actionField.GetValue(inputActions));
                 if (cachedInputAction != null)
                 {
-                    // 缓存检测方法
-                    cachedIsPressedMethod = Utils.ReflectionCache.GetMethod(
-                        cachedInputAction.GetType(),
-                        "WasPressedThisFrame",
-                        BindingFlags.Public | BindingFlags.Instance
-                    );
+                    // 缓存检测方法：绑成委托，之后每帧直接调
+                    inputPressedThisFrame = Utils.ReflectionCache.BindBool(cachedInputAction, "WasPressedThisFrame");
 
-                    if (cachedIsPressedMethod != null)
+                    if (inputPressedThisFrame != null)
                     {
                         inputActionCached = true;
                         LogIfVerbose($"成功缓存 {actionName} InputAction");
@@ -301,24 +300,66 @@ namespace BossRush.Common.Equipment
         protected virtual bool IsInputPressed()
         {
             // 方法1：使用缓存的 InputAction
-            if (cachedInputAction != null && cachedIsPressedMethod != null)
+            try
             {
-                try
+                bool pressed;
+                if (TryReadInput(ref inputPressedThisFrame, "WasPressedThisFrame", out pressed))
                 {
-                    object result = cachedIsPressedMethod.Invoke(cachedInputAction, null);
-                    if (result is bool pressed)
-                    {
-                        return pressed;
-                    }
+                    return pressed;
                 }
-                catch
-                {
-                    // 继续尝试备用方法
-                }
+            }
+            catch
+            {
+                // 继续尝试备用方法
             }
 
             // 方法2：备用键盘检测（子类可重写）
             return IsInputPressedFallback();
+        }
+
+        /// <summary>
+        /// 缓存的输入动作现在是否按住（InputAction.IsPressed）。没有动作或问不到时返回 false，调用方走自己的备用检测
+        /// </summary>
+        protected bool TryReadInputHeld(out bool held)
+        {
+            return TryReadInput(ref inputHeld, "IsPressed", out held);
+        }
+
+        /// <summary>
+        /// 缓存的输入动作是否在这一帧松开（WasReleasedThisFrame）。没有动作或问不到时返回 false，调用方走自己的备用检测
+        /// </summary>
+        protected bool TryReadInputReleasedThisFrame(out bool released)
+        {
+            return TryReadInput(ref inputReleasedThisFrame, "WasReleasedThisFrame", out released);
+        }
+
+        /// <summary>
+        /// 在缓存的输入动作上问一个「无参、返回 bool」的状态。委托按需绑一次，之后直接调
+        /// </summary>
+        private bool TryReadInput(ref Func<bool> bound, string methodName, out bool value)
+        {
+            value = false;
+            if (cachedInputAction == null) return false;
+
+            if (bound == null)
+            {
+                bound = Utils.ReflectionCache.BindBool(cachedInputAction, methodName);
+                if (bound == null) return false;
+            }
+
+            value = bound();
+            return true;
+        }
+
+        /// <summary>
+        /// 换掉缓存的输入动作，绑在旧动作上的委托一起放下：切图后旧动作可能作废，委托不能还指着它
+        /// </summary>
+        private void SetInputAction(object action)
+        {
+            cachedInputAction = action;
+            inputPressedThisFrame = null;
+            inputHeld = null;
+            inputReleasedThisFrame = null;
         }
 
         /// <summary>
@@ -433,7 +474,7 @@ namespace BossRush.Common.Equipment
         public virtual void OnSceneChanged()
         {
             // 场景切换后 InputAction 可能失效，需要重新缓存
-            cachedInputAction = null;
+            SetInputAction(null);
             inputActionCached = false;
 
             if (!abilityEnabled)
@@ -535,8 +576,7 @@ namespace BossRush.Common.Equipment
         /// </summary>
         protected void CleanupInputCache()
         {
-            cachedInputAction = null;
-            cachedIsPressedMethod = null;
+            SetInputAction(null);
             inputActionCached = false;
         }
 

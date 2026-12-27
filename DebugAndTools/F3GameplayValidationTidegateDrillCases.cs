@@ -784,8 +784,14 @@ namespace BossRush
             if (beam == null || !beam.gameObject.activeInHierarchy) errors.Add("beam_missing_or_inactive");
             if (!devices.DevBeamLightOn) errors.Add("beam_point_light_missing");
             if (!session.Tide.DevBeaconOn) errors.Add("beacon_not_in_lamp_array");
-            Vector4 slot0 = session.Tide.DevLampPosition(0);
-            if (beam != null && (new Vector3(slot0.x, slot0.y, slot0.z) - beam.position).sqrMagnitude > 0.05f) errors.Add("lamp_slot0_not_beacon");
+            // 街灯先认领，灯塔排在第几格不固定：在亮着的格子里找得到它就行。
+            bool beaconSlot = false;
+            for (int i = 0; beam != null && !beaconSlot && i < session.Tide.DevStaticLamps; i++)
+            {
+                Vector4 slot = session.Tide.DevLampPosition(i);
+                beaconSlot = (new Vector3(slot.x, slot.y, slot.z) - beam.position).sqrMagnitude <= 0.05f;
+            }
+            if (beam != null && !beaconSlot) errors.Add("beacon_not_in_any_lamp_slot");
             if (session.Tide.DevStaticLamps < 1) errors.Add("lamp_array_empty");
             if (soundsOk && sounds.DevPosted(TidegateCue.Lighthouse) <= cue) errors.Add("lighthouse_sound_missing");
             if (TidegateDrillCount(session.DevStatusSince(mark), new[] { "灯塔亮了", "lighthouse is lit" }) != 1) errors.Add("lit_caption_missing");
@@ -963,7 +969,7 @@ namespace BossRush
             SkyIslandWeaponBand elite = SkyIslandEnemyArmoryRules.For(SkyIslandEnemyTier.Elite);
             int total = 0, started = 0, alive = 0, failed = 0, guards = 0, bosses = 0, measured = 0, expectedGuards = 0, expectedBosses = 0;
             int town = 0, docks = 0, townStarted = 0, docksStarted = 0, townPartners = 0, docksPartners = 0, arrived = 0;
-            int wolves = 0, sentries = 0, sniperLoaded = 0, grenadiers = 0, thrown = 0, partnersMoved = 0;
+            int wolves = 0, sentries = 0, sniperLoaded = 0, grenadiers = 0, thrown = 0, partnersMoved = 0, drones = 0, haulers = 0;
             foreach (TidegateEnemies.DevEnemyInfo info in enemies.DevEnemies())
             {
                 if (info.Extra) continue;
@@ -1000,6 +1006,8 @@ namespace BossRush
                     errors.Add("inside_wall_" + info.Id);
                 if (info.Group != "dig" && session.Tide.IsDeepAt(position)) errors.Add("in_deep_water_" + info.Id);
                 if (info.Role == TidegateEnemyRole.Hound) wolves++;
+                if (character.GetComponent<TidegateDrone>() != null) drones++;
+                if (character.GetComponent<TidegateHauler>() != null) haulers++;
                 if (info.Role == TidegateEnemyRole.Gunner)
                 {
                     TidegateGunner bomber = character.GetComponent<TidegateGunner>();
@@ -1019,7 +1027,8 @@ namespace BossRush
                         if (loaded != null && loaded.TypeID == TidegateEnemyActors.LookoutAmmoId) sniperLoaded++;
                         else if (loaded != null) errors.Add("wrong_lookout_round_" + loaded.TypeID);
                     }
-                    else if (quality < elite.Min) errors.Add("guard_weapon_quality_" + info.Id + "_" + quality);
+                    // 巡检无人机用机身自己的枪，不按守卫的精英档换。
+                    else if (info.Role != TidegateEnemyRole.Drone && quality < elite.Min) errors.Add("guard_weapon_quality_" + info.Id + "_" + quality);
                 }
                 if (info.Kind == "boss")
                 {
@@ -1035,7 +1044,7 @@ namespace BossRush
             notes.Add("town_started=" + townStarted + "/" + town + ",docks_started=" + docksStarted + "/" + docks
                 + ",partners_arrived=" + arrived + "/" + (townPartners + docksPartners) + ",partners_advanced_3m=" + partnersMoved);
             notes.Add("scav_wolves=" + wolves + ",lookout_rifle=" + sentries + ",lookout_loaded=" + sniperLoaded
-                + ",gunners_armed=" + grenadiers + ",grenades_thrown=" + thrown);
+                + ",gunners_armed=" + grenadiers + ",grenades_thrown=" + thrown + ",drones=" + drones + ",haulers=" + haulers);
             notes.Add("markers=" + authored + ",slots=" + total + ",started=" + started + ",alive=" + alive + ",failed=" + failed + ",guards=" + guards + ",bosses=" + bosses
                 + ",expected_guards=" + expectedGuards + ",expected_bosses=" + expectedBosses
                 + ",distance_measured=" + measured + ",unreachable=" + session.DevUnreachableSpawns);
@@ -1046,7 +1055,7 @@ namespace BossRush
                 Record(id, "WARN", sw.ElapsedMilliseconds, string.Join(" | ", notes.ToArray()), coverageReason + ";未观测项目须人工补测");
                 yield break;
             }
-            if (errors.Count == 0 && (wolves < 2 || sentries < 1 || sniperLoaded < 1 || grenadiers < 1 || partnersMoved < 1))
+            if (errors.Count == 0 && (wolves < 2 || sentries < 1 || sniperLoaded < 1 || grenadiers < 1 || partnersMoved < 1 || drones < 1 || haulers < 1))
             {
                 Record(id, "WARN", sw.ElapsedMilliseconds, string.Join(" | ", notes.ToArray()), "部分岗位、狙击弹或结伴巡逻的实际位移未采样；请看分项数");
                 yield break;

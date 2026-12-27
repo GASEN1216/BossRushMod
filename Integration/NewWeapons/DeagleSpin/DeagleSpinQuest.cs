@@ -1,5 +1,5 @@
 // ============================================================================
-// DeagleSpinQuest.cs - 老吴的任务 590370「掌心转一圈」：沙漠之鹰爆头打倒农场镇的神秘商人，换「孤鹰回旋」转枪模组
+// DeagleSpinQuest.cs - 老吴的任务 590370「掌心转一圈」：沙漠之鹰爆头打倒农场镇的神秘商人，换「沙鹰刺客模组」转枪模组
 // ============================================================================
 // owner 2026-12-22 授权的官方任务（AGENTS.md §10 例外清单），登记共享 OfficialQuestProjection，Mod 分槽事实为权威：
 //   - 可接：本槽没接过、没交过，人在基地，去过农场镇（官方到访记录，旧档去过的直接可接）；
@@ -69,8 +69,8 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization(NameKey, L10n.T("掌心转一圈", "Once Round the Palm"));
             LocalizationHelper.InjectLocalization(DescriptionKey, L10n.T(
-                "农场镇你去过了吧？碰没碰见一个神神秘秘做买卖的？他摊上的货，有一半是从我库房里顺走的。里头有套零件我最心疼，是我给沙漠之鹰配的，叫孤鹰回旋，打一枪，枪在手心里转一圈，下一发就上了膛。你拿把沙漠之鹰去找他，最后那枪打在脑门上，替我把账结了。我手里还剩一套，归你。",
-                "You've been out to Farm Town, right? Ever run into a cagey fellow with something to sell? Half of what he's got walked out of my storeroom. The part I miss most is a kit I built for the Desert Eagle. I call it Lone Eagle: fire, let it spin once round your palm, and the next round is in. Take a Desert Eagle and settle my account with him. Put the last shot right in his forehead. I've got one kit left, and it's yours."));
+                "农场镇你去过了吧？碰没碰见一个神神秘秘做买卖的？他摊上的货，有一半是从我库房里顺走的。里头有套改件我最心疼，是老友卢敖托我照看的手艺，叫「沙鹰刺客模组」——装在沙漠之鹰上，打一枪，枪在手心里转一圈，下一发就上了膛。你拿把沙漠之鹰去找他，最后那枪打在脑门上，替我把这笔账结了，也算没辱没卢敖的名头。我手里还留着最后一套，归你。",
+                "You've been out to Farm Town, right? Ever run into a cagey fellow with something to sell? Half of what he's got walked out of my storeroom. The piece I miss most is a kit my old friend Lu Ao entrusted to me—he called it the Desert Eagle Assassin Module. Fit it to a Desert Eagle: fire, spin it once round your palm, and the next round is in. Take a Desert Eagle and settle my account with him, finishing with a clean shot to the forehead. Do Lu Ao's work justice, and the last kit I've got is yours."));
         }
 
         private OfficialQuestBinding BuildBinding()
@@ -142,8 +142,8 @@ namespace BossRush
         {
             message = L10n.T("我先把手头这把擦完。", "Let me finish cleaning this one first.");
             if (!CanDeliver() || !Commit(DeagleSpinQuestData.Of(false, false, true))) return false;
-            message = L10n.T("听说最后那枪正中脑门？痛快。这套孤鹰回旋你拿去装上，多转两回手就熟了。哪天丢了，备齐零件上工作台，做法我给你留那儿了。",
-                "Last one right in the forehead, I hear? Good. The Lone Eagle is yours. Fit it and spin the gun a few times till your hand learns it. If you ever lose it, gather the parts and use the workbench. I left the plans there for you.");
+            message = L10n.T("听说最后那枪正中脑门？痛快。这套沙鹰刺客模组你拿去装上，多转两回手就熟了。哪天丢了，备齐零件上工作台，做法我给你留那儿了。",
+                "Last one right in the forehead, I hear? Good. The Desert Eagle Assassin Module is yours. Fit it and spin the gun a few times till your hand learns it. If you ever lose it, gather the parts and use the workbench. I left the plans there for you.");
             return true;
         }
 
@@ -200,10 +200,24 @@ namespace BossRush
                 if (health == null || info.fromCharacter == null || !info.fromCharacter.IsMainCharacter) return;
                 CharacterMainControl victim = health.TryGetCharacter();
                 string victimKey = victim != null && victim.characterPreset != null ? victim.characterPreset.nameKey : null;
-                if (!CountsAsKill(victimKey, info.fromWeaponItemID, info.crit > 0, CurrentScene())) return;
+                string scene = CurrentScene();
+                bool headshot = info.crit > 0;
+                if (!CountsAsKill(victimKey, info.fromWeaponItemID, headshot, scene))
+                {
+                    if (victimKey == MerchantNameKey && (scene == FarmScene || scene == FarmMainScene))
+                    {
+                        string miss = info.fromWeaponItemID != DeagleSpinConfig.OfficialDeagleTypeId
+                            ? L10n.T("老吴要的是沙漠之鹰——这把不算。", "Xavier asked for a Desert Eagle—that one doesn't count.")
+                            : L10n.T("差一点，老吴要的是爆头一击。", "Close—Xavier wanted a clean headshot.");
+                        Duckov.UI.NotificationText.Push(miss);
+                    }
+                    return;
+                }
                 if (!EnsureData() || !data.Accepted || data.Killed) return;
                 if (!Commit(DeagleSpinQuestData.Of(true, true, false)))
                     Debug.LogWarning(LogTag + " 打倒神秘商人没写进本槽存档");
+                else
+                    Duckov.UI.NotificationText.Push(L10n.T("漂亮的一枪！回基地找老吴交差吧。", "Clean shot! Head back to base and report to Xavier."));
             }
             catch (Exception e)
             {

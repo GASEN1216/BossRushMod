@@ -78,7 +78,7 @@ def main():
     pace = read("Integration/BossSignature/BossKillPace.cs")
     shape, of = body(pace, "internal static float Shape("), body(pace, "private static BossKillPace Of(")
     need(ordered(shape, ["Scripted(info)", "ZombieModeDamageRuntime.IsPlayerSideAttack(info.fromCharacter)", "return damage;",
-                         "pace.Exempt", "pace.clock.Take(pace.raw, health.CurrentHealth, health.MaxHealth, pace.Seconds, Time.time) / weight"]),
+                         "pace.Exempt", "pace.clock.Take(pace.raw, life, maxHealth, seconds, Time.time) / weight"]),
          "4 只减玩家这边打的，处决不减，算完元素抗性再除回去")
     need(ordered(of, ["CodexBossCatalog.IsCustomBossKey(key)", "!c.isBossCharacter) return null;", "AddComponent<BossKillPace>()", "pace.Exempt = !ours && !OwnName(key);",
                       "if (key == DragonKingConfig.BossNameKey) pace.strength = BossKillPaceRules.FinalBoss;"]),
@@ -93,12 +93,28 @@ def main():
 
     for path, (signature, call) in ENROLLED.items():
         need(call in body(read(path), signature), "3 " + path + " 里要有 " + call)
-    for name in ("StormLord", "StormEnvoy", "StormBossPilot", "StormHeadGale"):
+    for name in ("StormEnvoy", "StormBossPilot", "StormHeadGale"):
         src = read("Integration/BossSignature/Storm/" + name + ".cs")
         need(re.search(r"dealt\[\w+\] \+= BossKillPace\.Raw\(", src) and not re.search(r"dealt\[\w+\] \+= info\.finalDamage", src),
              "5 " + name + "：断招按减伤前的伤害攒")
-    need("BossKillPace.Extra(Boss.Health, BossKillPace.Raw(Boss.Health, info) * (StormLordRules.EyeFactor - 1f))" in read("Integration/BossSignature/Storm/StormLord.cs"),
-         "5 岚君躺着时额头多疼的那一半也要走进度表，不然打得进三分钟")
+
+    lord = read("Integration/BossSignature/Storm/StormLord.cs")
+    struck = body(lord, "private void Struck(DamageInfo info)")
+    need(struck.count("ApplyPartDamage(") == 2 and ordered(struck, [
+        "if (Time.time < downUntil) {", "if (Lands(StormLordPart.Eye, info))",
+        "ApplyPartDamage(health, BossKillPace.Raw(health, info), StormLordRules.EyeFactor); return; }",
+        "if (spot == null || !Lands(spot.Part, info)) return;",
+        "float raw = BossKillPace.Raw(health, info);",
+        "if (!info.isFromBuffOrEffect) ApplyPartDamage(health, raw, StormLordRules.GlowFactor);",
+        "int i = (int)spot.Part;",
+        "dealt[i] += raw;",
+    ]), "5 岚君额头和亮金补伤互斥，只用原伤害攒断招")
+    bonus = body(lord, "private static void ApplyPartDamage(")
+    need(bonus.count("BossKillPace.Extra(") == 1 and ordered(bonus, [
+        "float extra = Mathf.Min(raw * (factor - 1f), health.MaxHealth * BossKillPaceRules.HitShare - raw);",
+        "if (!(life > 1f) || !(extra > 0f)) return;",
+        "health.SetHealth(Mathf.Max(1f, life - BossKillPace.Extra(health, extra)));",
+    ]), "5 岚君亮金和倒地补伤共用原命中的三成上限和击杀进度表")
 
     listing = (ROOT / "compile_official.bat").read_text(encoding="utf-8")
     for name in ("Integration\\BossSignature\\BossKillPaceRules.cs", "Integration\\BossSignature\\BossKillPace.cs", "Patches\\Combat\\BossKillPacePatch.cs"):

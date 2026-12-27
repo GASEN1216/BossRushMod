@@ -106,18 +106,20 @@ const otherLangHref = computed(() =>
 <template>
   <div id="mw-panel" :class="{ 'is-open': menuOpen }">
     <!-- <=900 才显形：汉堡与语言 -->
-    <button
-      class="menu-toggle"
-      type="button"
-      :aria-label="ui.menu"
-      :aria-expanded="menuOpen"
-      @click="menuOpen = !menuOpen"
-    >
-      <span class="tw-icon tw-icon--category" aria-hidden="true" />
-    </button>
-    <a class="menu-lang-toggle" :href="otherLangHref" :aria-label="ui.otherLanguages">
-      <span class="tw-icon tw-icon--language" aria-hidden="true" />
-    </a>
+    <nav class="menu-bar" :aria-label="ui.menu">
+      <button
+        class="menu-toggle"
+        type="button"
+        :aria-label="ui.menu"
+        :aria-expanded="menuOpen"
+        @click="menuOpen = !menuOpen"
+      >
+        <span class="tw-icon tw-icon--category" aria-hidden="true" />
+      </button>
+      <a class="menu-lang-toggle" :href="otherLangHref" :aria-label="ui.otherLanguages">
+        <span class="tw-icon tw-icon--language" aria-hidden="true" />
+      </a>
+    </nav>
 
     <!-- 导航 -->
     <nav

@@ -1,5 +1,5 @@
 // ============================================================================
-// DeagleSpinItem.cs - 孤鹰回旋（转枪模组）物品的克隆注册，以及给官方沙漠之鹰补的特殊槽
+// DeagleSpinItem.cs - 沙鹰刺客模组（转枪模组）物品的克隆注册，以及给官方沙漠之鹰补的特殊槽
 // ============================================================================
 // 官方已有一批「模组」类特殊配件（1290–1297、1475–1479 等），只插自己那把枪的 Special 槽。这里照同一套做：
 //   物品从「格力克三连发模组」克隆，换掉专用标签与修正；沙漠之鹰的官方 prefab 上补一个同样规格的 Special 槽。
@@ -61,6 +61,7 @@ namespace BossRush
                 item.DisplayNameRaw = DeagleSpinConfig.NameKey;
                 item.name = DeagleSpinConfig.DisplayNameEN;
                 item.Value = DeagleSpinConfig.ItemValue;
+                ModeFItemConfigHelper.SetHiddenMember(item, "weight", DeagleSpinConfig.ItemWeight);
                 item.Quality = DeagleSpinConfig.QualityCode;
                 item.DisplayQuality = DisplayQuality.Red;
                 ApplyTags(item);

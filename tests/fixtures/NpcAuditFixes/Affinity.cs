@@ -4,7 +4,7 @@ using System.Text.Json;
 using BossRush;
 namespace UnityEngine { public static class Time { public static float realtimeSinceStartup=1f; public static int frameCount=1; } }
 public static class GameClock { public static int Day=100; }
-namespace BossRush { public static class ModBehaviour { public static void DevLog(string s) {} } }
+namespace BossRush { public static class ModBehaviour { public static void DevLog(string s) {} } public static class NPCDialogueSystem { public static void ResetStaticCaches() {} } }
 namespace Saves {
  public static class SavesSystem {
   public static event Action OnSetFile,OnCollectSaveData,OnSaveDeleted;

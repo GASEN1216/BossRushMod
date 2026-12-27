@@ -248,6 +248,7 @@ namespace BossRush
             PauseAI();
             StopMovement();
             BossSignatureTell.Begin(bossCharacter, this, BossSignatureRules.AshWindup);
+            BossSignatureTell.Say(bossCharacter, L10n.T("一起化灰吧！", "Turn to ash with me!"));
             AshReturnFx fx = AshReturnFx.Begin(bossCharacter, this);
             float t = 0f;
             while (t < BossSignatureRules.AshWindup && CanSignature())

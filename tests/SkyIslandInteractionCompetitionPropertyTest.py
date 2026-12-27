@@ -316,18 +316,18 @@ def check_own_anchor_clearance(items):
 
 
 def read_point_signs():
-    """见闻点小木牌（`SkyIslandGates.AddPointSign`）：[(见闻点, 牌心, [两根木桩])]。木桩在牌根局部 X ±0.9、牌根绕 Y 转 PointSignYaw。"""
+    """见闻点小木牌（`SkyIslandGates.AddPointSign`）：[(见闻点, 牌心, [两根木桩])]。木桩在牌根局部 X ±0.9、牌根绕 Y 转 SignYaw。"""
     source = _read('SkyIsland/SkyIslandGates.cs')
-    yaw = math.radians(_const(source, r'PointSignYaw\s*=\s*([-0-9.]+)f', 'PointSignYaw'))
+    yaw = math.radians(_const(source, r'\bSignYaw\s*=\s*([-0-9.]+)f', 'SignYaw'))
     signs = []
     for key, x, y, z in re.findall(
-            r'AddPointSign\(root, wood, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', source):
+            r'AddPointSign\(root, kit, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', source):
         center = (float(x), float(y), float(z))
         posts = [(center[0] + side * 0.9 * math.cos(yaw), center[1], center[2] - side * 0.9 * math.sin(yaw)) for side in (-1, 1)]
         signs.append((key, center, posts))
     # 单桩窄牌（`AddPointPost`）：桩就在牌心。
     for key, x, y, z in re.findall(
-            r'AddPointPost\(root, wood, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', source):
+            r'AddPointPost\(root, kit, wallLayer, "(\w+)", new Vector3\(([-0-9.]+)f?, ([-0-9.]+)f?, ([-0-9.]+)f?\)\)', source):
         center = (float(x), float(y), float(z))
         signs.append((key, center, [center]))
     return signs

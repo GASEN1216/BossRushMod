@@ -165,6 +165,7 @@ namespace BossRush
         public int CashRefunds;
         private void RefundCashBet(string context) { CashRefunds++; }
         private void AppendCashBetReportLine(ModeHPageContent page, ModeHMatchReportDto report) { }
+        private void AppendChipReportLine(ModeHPageContent page) { }
     }
     internal static class Program
     {

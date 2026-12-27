@@ -198,32 +198,18 @@ namespace BossRush
                 TryCacheInputAction();
             }
 
-            if (cachedInputAction != null)
+            try
             {
-                try
+                // 按住状态由基类绑好的委托读（不走 MethodInfo.Invoke）；动作读得到就以它为准
+                bool held;
+                if (TryReadInputHeld(out held))
                 {
-                    if (cachedReadValueAsButtonMethod == null)
-                    {
-                        cachedReadValueAsButtonMethod = BossRush.Common.Utils.ReflectionCache.GetMethod(
-                            cachedInputAction.GetType(),
-                            "ReadValueAsButton",
-                            BindingFlags.Public | BindingFlags.Instance
-                        );
-                    }
-
-                    if (cachedReadValueAsButtonMethod != null)
-                    {
-                        object result = cachedReadValueAsButtonMethod.Invoke(cachedInputAction, null);
-                        if (result is bool pressed)
-                        {
-                            return pressed;
-                        }
-                    }
+                    return held;
                 }
-                catch
-                {
-                    // 静默失败，回退到旧输入
-                }
+            }
+            catch
+            {
+                // 静默失败，回退到旧输入
             }
 
             return Input.GetKey(KeyCode.Space);
@@ -302,7 +288,6 @@ namespace BossRush
             }
         }
 
-        private MethodInfo cachedReadValueAsButtonMethod;
         private FieldInfo dashActionField;
         private object cachedDashAction;
         private CharacterMainControl cachedDashCharacter;

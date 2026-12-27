@@ -358,11 +358,13 @@ def check(raw):
     for token in ("damage.crit <= 0", "damage.damageType == DamageTypes.realDamage", "damage.ignoreArmor", "damage.armorBreak"):
         require(errors, wear, token, "面罩 / 耳机磨耐久要照官方磨头盔的口径（暴击、非真实伤害、不无视护甲、按 armorBreak）")
     decoy_part = body_of(code["props"], "private static void AddDecoyPart(")
-    require(errors, decoy_part, "BossRushFxMaterials.Get(BossRushFxBlend.Alpha, texture != null ? texture : Texture2D.whiteTexture)",
-            "倒影必须真正使用透明混合，不能只给不透明本体材质写alpha")
-    require(errors, decoy_part, "renderer.sharedMaterials = ghostMaterials;", "倒影必须挂接透明材质")
-    require(errors, decoy_part, "new Vector4(tint.r, tint.g, tint.b, tint.a) * 0.5f", "倒影Legacy透明调色必须补偿2倍系数")
+    ordered(errors, decoy_part, ["int slots = Mathf.Max(1, mesh.subMeshCount);", "ghostMaterials[i] = ghost;", "renderer.sharedMaterials = ghostMaterials;"],
+            "倒影必须整件换成倒影材质、一个子网格一份：只给不透明本体材质写 alpha 不会变透明，带着描边那一份会画两遍")
+    require(errors, decoy_part, "block.SetTexture(GhostMap, texture != null ? texture : Texture2D.whiteTexture);", "倒影要认得出是谁：保留本体贴图")
     decoy = body_of(code["props"], "internal static GameObject CreateDecoy(")
+    require(errors, decoy, 'new SkyIslandKit(root).Paint("ghost")', "倒影材质从观感包取，取不到就这次不留倒影，不拿别的材质凑合")
+    for piece in ("block.SetFloat(GhostFoot, source.transform.position.y);", "block.SetFloat(GhostBorn, Time.time);"):
+        require(errors, decoy, piece, "倒影要给落脚高度和站定的时刻，否则不会从脚浮上来")
     require(errors, decoy, "skin.BakeMesh(mesh, true);", "倒影把蒙皮网格烤成静态网格")
     if decoy is None or "Instantiate(" in decoy:
         errors.append("倒影不许克隆角色（会把身上的装备 Item / ItemAgent 一起复制出来）")

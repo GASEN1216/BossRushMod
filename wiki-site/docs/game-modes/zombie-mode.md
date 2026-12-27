@@ -114,26 +114,6 @@
 
 ### 精英丧尸
 
-<div class="brs-gallery">
-
-![巨坦](/images/codex/zombie-boss-titan.webp)
-*巨坦*
-
-![极速追猎](/images/codex/zombie-boss-hunter.webp)
-*极速追猎*
-
-![分裂尸群](/images/codex/zombie-boss-splitter.webp)
-*分裂尸群*
-
-![护盾统御](/images/codex/zombie-boss-shielder.webp)
-*护盾统御*
-
-![腐蚀地面](/images/codex/zombie-boss-corruptor.webp)
-*腐蚀地面*
-
-</div>
-
-
 - 带 1～3 个词缀，掉 **5** 颗净化星（共 80～150 点）。
 - 基础：生命 ×2.50、伤害 ×1.50、移速 ×1.10；污染 **≥15** 起生命 ×3.20、伤害 ×1.70、移速 ×1.30。
 - 再乘污染：生命 ×`(1 + 污染 × 0.05)`，伤害 ×`(1 + 污染 × 0.04)`，移速不变；词缀倍率相乘。
@@ -224,6 +204,26 @@
 - 腐蚀地面召尸球，炸散时落点一个接一个爆。
 
 ## Boss 体系
+
+<div class="brs-gallery">
+
+![巨坦](/images/codex/zombie-boss-titan.webp)
+*巨坦*
+
+![极速追猎](/images/codex/zombie-boss-hunter.webp)
+*极速追猎*
+
+![分裂尸群](/images/codex/zombie-boss-splitter.webp)
+*分裂尸群*
+
+![护盾统御](/images/codex/zombie-boss-shielder.webp)
+*护盾统御*
+
+![腐蚀地面](/images/codex/zombie-boss-corruptor.webp)
+*腐蚀地面*
+
+</div>
+
 
 - 5 种 Boss，各掉 **8** 颗净化星（共 300～700 点）；数值为生命 / 伤害 / 体型 / 速度倍率：
 - **巨坦 (Titan)** — ×35 / ×1.8 / ×1.8 / ×0.7

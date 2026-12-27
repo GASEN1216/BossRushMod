@@ -66,44 +66,44 @@ If your team is many and fragile, meteors can backfire; if it's few but tough, c
 
 ## Betting: Back the Team You Picked
 
-::: warning
-You stake your money or backpack items, and the house keeps them if you lose. In the long run the house always wins; you can finish a season without betting.
+::: tip
+You bet chips the Duck Cup hands out, not your own money: losing them all costs you nothing, and you can finish a season without betting.
 :::
 
-- You can bet **money in your account** (backpack cash is left alone) or **items in your backpack**; **storage can't be bet**.
-- Pick in the footer of the pre-match and results screens: No bet / two quick amounts; "More" holds Custom amount and Bet items.
-- The quick amounts are a third and two thirds of your balance, and each button shows the exact amount for this match. If the win would pay back more than your balance, the button shows the most you can bet.
-- A money bet sets "how much per match from now on" until you change it; loading a save resets it to no bet.
-- An item bet only covers the next match.
-- The stake and entry fee are taken and items recorded only when the match locks in; short on money or items gone means no bet that match.
-- **Entry fee**: every bet costs an extra **5%** of the stake (item value for item bets), at least **500**. Win or lose, it isn't returned.
+- Every season starts you with **10,000 chips**. Wins and losses only move chips; your account money and backpack are never touched, and there is no entry fee.
+- Pick in the footer of the pre-match and results screens: No bet / a third of your chips / two thirds / Custom (drag the slider). Each button shows the exact stake for this match.
+- A match takes at most a stake whose win pays back no more than the chips you hold: you can go nearly all in on a safe team, but only a small part on a long shot.
+- Your pick sets "how much per match from now on" until you change it; loading a save resets it to no bet.
+- Chips are taken only when the match locks in; the footer and the results screen show how many you have left, and the footer also shows your best chip total.
+- You can no longer stake your own money or backpack items.
 
-### Betting Items
+### Cashing Out
 
-- Anything in your backpack, any number, any value; containers work, and on a loss their contents go too.
-- Value is the merchant buy price (half base price); betting never beats selling.
-- **Lose** and the items are taken; anything moved after the start is charged against your balance at its value, down to 0.
-- **Win** and you keep them plus prizes: quality follows the stake, total value = what a win pays minus the stake value, up to 6 prizes.
-- With a full backpack, prizes wait until there's room.
+- **After all six matches**, every chip above 10,000 turns into money one for one, up to **20,000** a season.
+- Below 10,000 chips you get nothing and owe nothing.
+- Chips won past the 20,000 cap pay no more money, but they still count for the Hall of Fame.
+- Drop the season early and the chips are void: no money.
 
 ### What a Win Pays
 
-- Payback = stake × 0.92 ÷ your team's predicted win chance, **stake included**; the entry fee is extra:
+- Payback = chips staked × 0.92 ÷ your team's predicted win chance, **stake included**:
 - 85% predicted: about 1.08× back
 - 50% predicted: about 1.84× back
 - 30% predicted: about 3.07× back
 - 15% predicted: about 6.13× back
 - Predicted chances count as no lower than 8% and no higher than 90%.
-- Example: 5,000 on a 40% team pays back 11,500; minus the stake and the 500 fee, that's 6,000 profit.
+- Example: 5,000 on a 50% team pays back 9,200, so you end up 4,200 chips ahead.
 
 ### Interruptions and Refunds
 
 - A technical abort, suspended season or closing the game means replaying that match (fresh draw); the bet isn't refunded and keeps its side and payout.
 - A technical fault isn't a loss: the match retries up to 2 times; if it keeps failing, the season is suspended and the recovery page at the dock takes over.
-- Dropping the season ("Abandon season and settle stakes" on the recovery page): bets under way are lost, unstarted ones are returned with their entry fee.
+- Dropping the season ("Abandon season and settle stakes" on the recovery page): bets under way are lost, unstarted ones go back to your chips, and the chips are void along with the season.
+- Money or items staked before the update are settled or returned under the old rules.
 
 ## The Hall of Fame: A Leaderboard
 
-- **Matches called** first, then whole-season **net bet winnings**, then whoever got in first.
+- Your **final chips** that season first, with no cap; then **matches called**, then whoever got in first.
+- Seasons played with your own money before the update rank below and still show net money.
 - Each season gets an **MVP** (the boss seen most in teams you backed).
 - It carries across seasons with only **32 seats**; when full, the lowest is pushed out. Hit **"End season"** to wrap up.

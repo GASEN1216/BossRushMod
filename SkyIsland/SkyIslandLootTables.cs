@@ -339,6 +339,10 @@ namespace BossRush
             switch (key)
             {
                 case "Search_A:hearth": bearing = 25f; distance = 3.9f; return;
+                // 风晶灯的灯架（SkyIslandHearthFx.Lamp）是看得见的实体：这三处的散列方位压在路面上或插进见闻点的木牌。
+                case "Search_F:lamp": bearing = 28f; distance = 2.6f; return;
+                case "Search_S2:lamp": bearing = 230f; distance = 2.6f; return;
+                case "Search_S3:lamp": bearing = 212f; distance = 2.6f; return;
                 case "Search_D": bearing = 9f; distance = 3.7f; return;
                 case "EnemySpawn_F": bearing = 146f; distance = 3.2f; return;
                 // 信鸽 Letter_02 的散列方位落在风铃架（Tripo 件比登记占地长）上。

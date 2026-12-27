@@ -42,7 +42,7 @@ SCRIPT_FIXTURES = (
     "ManualSeptemberReview", "GardenHarvestNotice",
     "ManualEquipmentRecovery", "AchievementIcons", "DynamicItemInitialization", "SkyIslandSceneReferenceBridge", "TidegateTideRules", "TidegateWater", "LastShiftTimetable", "TidegateDrillJudges", "LastShiftDrillJudges", "RandomEventsFailure", "RandomEventTempo",
     "RuntimeOwnership", "BossFilterRuntime", "ModeRuntimeDispatch", "EquipmentConfiguratorRegistry", "SharedModalInput", "NPCShopPayment", "ContentTransactions", "BackMountainLifecycle", "ModeGCombat", "CampaignPlayability", "BossRewardDelivery", "AffixCombat", "ContentSecondReview", "AirdropSecondReview",
-    "HarmonyBindingSecondReview", "ModeHReinforcementSecondReview", "modeh_effects",
+    "HarmonyBindingSecondReview", "ModeFOfficialContract", "ModeHReinforcementSecondReview", "modeh_effects",
     "ModeHThirdReviewFixes", "ModeHMarketAudit", "ModeHItemBetLedger", "ModeHGroupRoster", "ContentThirdReviewFixes", "IntegrationThirdReviewFixes", "IntegrationLeafOwners", "DeathBroadcastIsolation",
     "ContentBuildingOwnership", "DailyReportHostUI", "BuildingRestoreCore", "F3ValidationExecution", "SetBonusCoroutines", "GameplayLogFixes",
     "StoneOutpostSceneLease", "StoneOutpostMap", "EquipmentResourceScene", "SkyIslandStory", "SkyIslandDelivery", "SkyIslandOfficialContract", "SkyIslandEncounters", "SkyIslandLighting", "SkyIslandRaidLease", "SkyIslandLoot",
@@ -61,6 +61,7 @@ PROJECT_FIXTURES = {
     "TidegateCargo": "TidegateCargo.csproj",
     "TidegateGunner": "TidegateGunner.csproj",
     "TidegateSandBoss": "TidegateSandBoss.csproj",
+    "EnemyCrewMoves": "EnemyCrewMoves.csproj",
     "PromoRecordingLifecycle": "PromoRecordingLifecycle.csproj",
     "ModeGPersistenceRecovery": "ModeGPersistenceRecovery.csproj",
     "MoonwatchRules": "MoonwatchRules.csproj",
@@ -74,12 +75,14 @@ PROJECT_FIXTURES = {
     "CollectibleLoot": "CollectibleLoot.csproj",
     "BestiaryRules": "BestiaryRules.csproj",
     "BestiaryItems": "BestiaryItems.csproj",
+    "BeastHollowRules": "BeastHollowRules.csproj",
     "ReloadMetronome": "ReloadMetronome.csproj",
     "ModeHCombatRelease": "ModeHCombatRelease.csproj",
     "ReviewSeptember": "ReviewSeptember.csproj",
     "ModeHReviewFixes": "Review.csproj",
     "ModeHRecoverySecondReview": "Review.csproj",
     "EquipmentRescueTiming": "EquipmentRescueTiming.csproj",
+    "EquipmentAbilityMovement": "EquipmentAbilityMovement.csproj",
 }
 
 

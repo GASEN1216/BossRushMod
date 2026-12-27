@@ -658,14 +658,9 @@ namespace BossRush
         {
             try
             {
-                CharacterRandomPreset preset = character.characterPreset;
-                if (preset == null)
-                {
-                    return false;
-                }
-
-                Sprite icon = preset.GetCharacterIcon();
-                return icon != null && icon == GameplayDataSettings.UIStyle.BossCharacterIcon;
+                // Boss 和巢穴主不拽，小怪照拽（owner 2026-12-25 定，CR-2026-12-25-KB01）；认法只有 BestiaryWeaponTraits.ImmuneToPlayerDisplacement 一份。
+                // 原先按血条的 Boss 图标认：天空岛和望月川的普通守备借官方首领的身子、图标还在，结果一直拽不动（CR-2026-12-25-SG01）。
+                return BestiaryWeaponTraits.ImmuneToPlayerDisplacement(character);
             }
             catch
             {

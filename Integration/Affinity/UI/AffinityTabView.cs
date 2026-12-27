@@ -470,7 +470,7 @@ namespace BossRush
                 detailName.text = L10n.T("还没有认识的人", "No one here yet");
                 if (detailHeader != null) detailHeader.gameObject.SetActive(false);
                 detailBody.text = L10n.T("去基地和天空岛找居民聊聊天，好感会记在这里。",
-                    "Chat with residents at the base or on Sky Island. Your relationships show up here.");
+                    "Chat with residents at the base or on the Sky Islands. Your relationships show up here.");
                 return;
             }
 

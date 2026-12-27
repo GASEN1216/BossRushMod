@@ -430,6 +430,7 @@ namespace BossRush
                     }
                 }
                 TryPersistSeason("season_ended");
+                CashOutSeasonChipsIfDue(); // 第六场结算时没换成（存档正忙）的筹码，离场前再试一次，本场总结才写得出换到多少
                 RequestExit(ModeHExitReason.SeasonComplete, reasonId);
             }
             catch (Exception e)

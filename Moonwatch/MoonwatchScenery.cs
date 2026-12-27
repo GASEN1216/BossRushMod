@@ -278,6 +278,8 @@ namespace BossRush
                 TickWaterContact();
             }
             if (states == null) return;
+            try { MoveValley(dt); }
+            catch (Exception e) { TickFault("valley", e); }
             if (mixing && region == "main" && NearDistrict(player.transform.position, 35, 75, 60))
                 states.Move("mixer", Mathf.Repeat(elapsed / 5, 1));
             // 命中回调只排队。离开摄影棚时仍要把在途的景片落到底。
@@ -291,7 +293,11 @@ namespace BossRush
                     if (!falling.TryGetValue(id, out age))
                     {
                         states.StartMotion(id, id);
-                        show?.Cue("flat_fall", 0, states.Mover(id).position);
+                        // 灰从板子拍下去的那一片往两边挤：原点在落地那片的正中，+z 朝倒的方向，按板宽拉开。
+                        Transform flat = states.Mover(id);
+                        Vector3 way = pendingFalls[id] == "down_a" ? Vector3.forward : Vector3.back;
+                        var dust = show?.Cue("flat_fall", 0, flat.position + way * 1.75f, Quaternion.LookRotation(way));
+                        if (dust) dust.transform.localScale = new Vector3(4, 1, 1);
                         sounds.Play("flat_fall", states.Mover(id));
                     }
                     float t = Mathf.Clamp01((age + dt) / .6f);

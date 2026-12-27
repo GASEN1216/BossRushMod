@@ -116,7 +116,11 @@ namespace BossRush
         private static readonly object _lock = new object();
         private static Dictionary<string, CodexBossInfo> _byKey;
         private static List<CodexBossInfo> _ordered;
+        /// <summary>可选岚潮条目键提供者；由 StormStoryRuntimeModule 绑定并在销毁时清零。</summary>
+        internal static Func<string[]> ExtraStormKeys;
+
         private static bool _built;
+        private static bool _builtWithStorm;
         private static bool _officialPoolAvailable;
         private static int _buildCount;
 
@@ -139,7 +143,10 @@ namespace BossRush
         /// </summary>
         internal static void EnsureBuilt(ModBehaviour owner)
         {
-            if (_built) return;
+            string[] stormKeys = ResolveStormKeysSafe();
+            bool stormNow = stormKeys != null && stormKeys.Length > 0;
+            if (_built && (_builtWithStorm || !stormNow)) return;
+            if (_built && !_builtWithStorm && stormNow) Invalidate();
 
             // 存档快照必须在**进锁之前**读：CodexPersistence.LoadOrInit 在检测到槽位漂移时
             // 会反向回调 CodexBossCatalog.NotifySlotChanged()。虽然 C# 的 lock 可重入、
@@ -161,6 +168,7 @@ namespace BossRush
                     AddOfficialRosterEntries(byKey, ordered);
                     AddCustomEntries(byKey, ordered);
                     AddChampionWhenCampaignOff(byKey, ordered);
+                    AddStormEntries(stormKeys, byKey, ordered);
                     if (MoonwatchRaidScene.Enabled)
                     {
                         // 16 位具名头目与合龙班三位：击倒前就有锁定卡。
@@ -177,6 +185,7 @@ namespace BossRush
 
                 _byKey = byKey;
                 _ordered = ordered;
+                _builtWithStorm = stormNow;
                 _built = true;
                 _buildCount++;
                 ModBehaviour.DevLog(CodexTuning.LogPrefix + "Boss 目录构建完成，条目数=" + ordered.Count);
@@ -349,6 +358,53 @@ namespace BossRush
             entry.Pack = BossRushPackIds.Campaign;
             byKey[entry.Key] = entry;
             ordered.Add(entry);
+        }
+
+        private static string[] ResolveStormKeysSafe()
+        {
+            try
+            {
+                Func<string[]> provider = ExtraStormKeys;
+                return provider != null ? provider() : null;
+            }
+            catch (Exception) { return null; }
+        }
+
+        private static void AddStormEntries(
+            string[] stormKeys,
+            Dictionary<string, CodexBossInfo> byKey,
+            List<CodexBossInfo> ordered)
+        {
+            if (stormKeys == null || stormKeys.Length == 0) return;
+            for (int i = 0; i < stormKeys.Length; i++)
+            {
+                string key = stormKeys[i];
+                if (string.IsNullOrEmpty(key) || byKey.ContainsKey(key)) continue;
+                var entry = new CodexBossInfo
+                {
+                    Key = key,
+                    DisplayName = StormEnvoyHost.DisplayName(key),
+                    Faction = CodexBossFaction.Wolf,
+                    IsCustomBoss = true,
+                    IsZombieBoss = false,
+                    IsHistoricalOnly = false,
+                    Pack = StormPack(key)
+                };
+                byKey.Add(key, entry);
+                ordered.Add(entry);
+            }
+        }
+
+        /// <summary>拆分版：三只岚使和岚君各守一张自制图，那张图的包没生效就打不到，锁定卡上写要哪个包。</summary>
+        private static string StormPack(string key)
+        {
+            switch (key)
+            {
+                case "BossRush_StormEnvoy_Anchor": return BossRushPackIds.Tidegate;
+                case "BossRush_StormEnvoy_Derail": return BossRushPackIds.LastShift;
+                case "BossRush_StormEnvoy_Longsail": return BossRushPackIds.SkyIsland;
+                default: return BossRushPackIds.Moonwatch;
+            }
         }
 
         /// <summary>第 3 步：五个丧尸模式 Boss 的合成条目。</summary>
@@ -700,6 +756,7 @@ namespace BossRush
                 _byKey = null;
                 _ordered = null;
                 _built = false;
+                _builtWithStorm = false;
                 _officialPoolAvailable = false;
             }
         }

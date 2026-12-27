@@ -29,6 +29,8 @@ namespace BossRush
     {
         private const float TickInterval = 0.25f;
         private const float PylonCoreHeight = 1.1f;
+        /// <summary>供能线往上拱多高。</summary>
+        private const float TetherRise = 0.35f;
         private static readonly Color StarfireTint = new Color(0.98f, 0.66f, 0.30f, 1f);
         private static readonly Color PylonTint = new Color(0.46f, 0.86f, 0.90f, 1f);
 
@@ -48,6 +50,8 @@ namespace BossRush
         private readonly List<GameObject> rings = new List<GameObject>();
         private Stat headArmorStat, bodyArmorStat, physicsStat;
         private Modifier headShield, bodyShield, overheatModifier;
+        /// <summary>观感包的小件架：第一次立桩才取。</summary>
+        private SkyIslandKit kit;
         private GameObject overheatGlow;
         private Light overheatLight;
         private ParticleSystem overheatSteam, overheatShimmer, overheatHaze;
@@ -182,16 +186,23 @@ namespace BossRush
                 simple.maxHealthValue = SkyIslandBossRules.PylonHealth;
                 simple.dmgReceiver = receiver;
                 receiver.simpleHealth = simple;
-                // 表现全部挂在桩自己身上：官方 HealthSimpleBase 打空后停用根物体，圈、光柱与供能线跟着一起消失；
+                // 表现全部挂在桩自己身上：官方 HealthSimpleBase 打空后停用根物体，桩身、圈、光柱与供能线跟着一起消失；
                 // 打碎的那一下由 TickPylons 在原位补一次碎裂（碎裂不能挂在被停用的根上）。
+                if (kit == null) kit = new SkyIslandKit(context.Root);
+                SkyIslandBossRigs.Pylon(go.transform, PylonCoreHeight, kit);
                 LineRenderer ring = SkyIslandGroundRing.Create(go.transform, new Vector3(0f, 0.08f - PylonCoreHeight, 0f));
                 SkyIslandGroundRing.SetShape(ring, 0.9f, 0.22f, PylonTint);
-                // 光柱底宽顶窄、顶端淡出（VB-24），不再是一根上下硬断的平色条；桩上再点一盏同色小灯。
+                // 风晶顶上一道往天上流的光，顶端淡出（VB-24）：隔着人堆也看得见桩立在哪；桩上再点一盏同色小灯。
                 LineRenderer column = SkyIslandBossForge.ColumnLine(go.transform, "Column", 0.24f, PylonTint);
-                column.SetPosition(0, ground + Vector3.up * 0.05f);
-                column.SetPosition(1, ground + Vector3.up * 2.3f);
+                SkyIslandBossRigs.Flow(column, kit, 0.6f);
+                column.SetPosition(0, ground + Vector3.up * PylonCoreHeight);
+                column.SetPosition(1, ground + Vector3.up * (PylonCoreHeight + 2.6f));
                 SkyIslandBossForge.PylonLight(go.transform, PylonTint);
+                // 供能线：几股光丝从桩上流到匠首背上的星炉里，看得出是谁在给谁
                 LineRenderer tether = SkyIslandBossForge.StraightLine(go.transform, "Tether", 0.07f, PylonTint);
+                SkyIslandBossRigs.Flow(tether, kit, 0.44f);
+                SkyIslandBossRigs.Bow(tether, go.transform.position, boss.transform.position + Vector3.up * 1.1f, TetherRise);
+                SkyIslandBossRigs.SoftEnds(tether, PylonTint, 0.08f);
                 go.SetActive(true);
                 // 非触发球是官方弹道扫掠要的；它不该把人顶开或卡住（口径同云蚋，必须在 SetActive 之后调用）。
                 IgnoreContact(collider, CharacterMainControl.Main);
@@ -226,8 +237,7 @@ namespace BossRush
             {
                 Pylon pylon = pylons[i];
                 if (pylon.Root == null || !pylon.Root.activeSelf || pylon.Tether == null) continue;
-                pylon.Tether.SetPosition(0, pylon.Root.transform.position);
-                pylon.Tether.SetPosition(1, chest);
+                SkyIslandBossRigs.Bow(pylon.Tether, pylon.Root.transform.position, chest, TetherRise);
             }
         }
 
@@ -468,7 +478,7 @@ namespace BossRush
 
         private static ParticleSystem CreateOverheatSteam(Transform parent)
         {
-            Material material = BossRushFxMaterials.Get(BossRushFxBlend.Alpha);
+            Material material = BestiaryFxAtlas.MaterialOf(BestiaryFxTex.MistPuff, BossRushFxBlend.Alpha, BossRushFxKit.GainBright);
             if (material == null) return null;
             GameObject go = new GameObject("OverheatSteam");
             go.transform.SetParent(parent, false);
@@ -483,9 +493,10 @@ namespace BossRush
             main.maxParticles = 24;
             main.startLifetime = new ParticleSystem.MinMaxCurve(1f, 1.4f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.36f, 0.6f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = new Color(0.86f, 0.84f, 0.80f, 1f);
+            // 蒸汽自己不发光：跟着眼下的天光走
+            main.startColor = SkyIslandGrain.Lit(new Color(0.52f, 0.51f, 0.49f, 1f), 1f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             ParticleSystem.EmissionModule emission = ps.emission;
             emission.enabled = true;
@@ -500,11 +511,11 @@ namespace BossRush
             Gradient gradient = new Gradient();
             gradient.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.3f, 0.15f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.42f, 0.15f), new GradientAlphaKey(0f, 1f) });
             fade.color = gradient;
             ParticleSystem.SizeOverLifetimeModule grow = ps.sizeOverLifetime;
             grow.enabled = true;
-            grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 2.4f));
+            grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.8f, 1f, 2.8f));
             ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
             renderer.sharedMaterial = material;

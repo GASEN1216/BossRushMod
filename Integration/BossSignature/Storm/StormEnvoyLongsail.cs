@@ -21,7 +21,7 @@ namespace BossRush
         private readonly List<StormEnvoyLamp> lamps = new List<StormEnvoyLamp>(StormEnvoyRules.MaxLamps);
         private ParticleSystem wash;
         private GameObject fxRoot;
-        
+
 
         internal override int[] Glow(int move) { return move == 0 ? new[] { 0 } : move == 1 ? new[] { 4 } : new[] { 1 }; }
         internal override bool CanCast(int move) { return true; }
@@ -494,6 +494,8 @@ namespace BossRush
             lamp = BossSignatureFx.Lamp(Root, Vector3.zero, BossSignatureFx.Ember, 9f);
             beacon = new StormEnvoyLamp(E);
             Fx.Closing = () => { if (beacon != null) beacon.Close(); };
+            // 灯还提在手里、或飞在半路就被打断：松手往下掉、缩没，不定在半空
+            Fx.After = (dt, left) => { if (beacon != null) StormFx.Shed(beacon.Transform, dt, left, 14f); };
         }
 
         protected override IEnumerator Run()

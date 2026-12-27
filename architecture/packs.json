@@ -5,7 +5,7 @@
     {
       "id": "core",
       "infoName": "BossRush",
-      "publishedFileId": "3860777192",
+      "publishedFileId": "3863373572",
       "zh": "异象 · 核心",
       "en": "Anomaly · Core",
       "hardDeps": [],
@@ -14,7 +14,7 @@
     {
       "id": "arena",
       "infoName": "BossRushPack_Arena",
-      "publishedFileId": "3860777200",
+      "publishedFileId": "3863373509",
       "zh": "异象 · 竞技场",
       "en": "Anomaly · Arena",
       "hardDeps": [
@@ -25,7 +25,7 @@
     {
       "id": "challenge",
       "infoName": "BossRushPack_Challenge",
-      "publishedFileId": "3860777213",
+      "publishedFileId": "3863373451",
       "zh": "异象 · 挑战模式",
       "en": "Anomaly · Challenge Modes",
       "hardDeps": [
@@ -37,7 +37,7 @@
     {
       "id": "zombie",
       "infoName": "BossRushPack_Zombie",
-      "publishedFileId": "3860777220",
+      "publishedFileId": "3863373404",
       "zh": "异象 · 末日丧尸",
       "en": "Anomaly · Zombie Mode",
       "hardDeps": [
@@ -48,7 +48,7 @@
     {
       "id": "campaign",
       "infoName": "BossRushPack_Campaign",
-      "publishedFileId": "3860777235",
+      "publishedFileId": "3863373371",
       "zh": "异象 · 鸭王征程",
       "en": "Anomaly · Duck King Campaign",
       "hardDeps": [
@@ -60,7 +60,7 @@
     {
       "id": "companions",
       "infoName": "BossRushPack_Companions",
-      "publishedFileId": "3860777247",
+      "publishedFileId": "3863373356",
       "zh": "异象 · 基地伙伴",
       "en": "Anomaly · Base Companions",
       "hardDeps": [
@@ -71,7 +71,7 @@
     {
       "id": "daily-report",
       "infoName": "BossRushPack_DailyReport",
-      "publishedFileId": "3860777258",
+      "publishedFileId": "3863373339",
       "zh": "异象 · 鸭科夫日报",
       "en": "Anomaly · The Duckov Daily",
       "hardDeps": [
@@ -82,7 +82,7 @@
     {
       "id": "wish-fountain",
       "infoName": "BossRushPack_WishFountain",
-      "publishedFileId": "3860777265",
+      "publishedFileId": "3863373327",
       "zh": "异象 · 星愿许愿台",
       "en": "Anomaly · StarWish Fountain",
       "hardDeps": [
@@ -93,7 +93,7 @@
     {
       "id": "pet-nest",
       "infoName": "BossRushPack_PetNest",
-      "publishedFileId": "3860777278",
+      "publishedFileId": "3863373312",
       "zh": "异象 · 遗种巢",
       "en": "Anomaly · Relic Nest",
       "hardDeps": [
@@ -104,7 +104,7 @@
     {
       "id": "collectibles",
       "infoName": "BossRushPack_Collectibles",
-      "publishedFileId": "3860777285",
+      "publishedFileId": "3863373500",
       "zh": "异象 · 收藏册",
       "en": "Anomaly · Collectibles & Album",
       "hardDeps": [
@@ -115,7 +115,7 @@
     {
       "id": "field-adventures",
       "infoName": "BossRushPack_FieldAdventures",
-      "publishedFileId": "3860777293",
+      "publishedFileId": "3863373306",
       "zh": "异象 · 野外趣事",
       "en": "Anomaly · Field Adventures",
       "hardDeps": [
@@ -126,7 +126,7 @@
     {
       "id": "death-wraith",
       "infoName": "BossRushPack_DeathWraith",
-      "publishedFileId": "3860777142",
+      "publishedFileId": "3863373281",
       "zh": "异象 · 死亡亡魂",
       "en": "Anomaly · Death Wraith",
       "hardDeps": [
@@ -137,7 +137,7 @@
     {
       "id": "raid-tiers",
       "infoName": "BossRushPack_RaidTiers",
-      "publishedFileId": "3860777302",
+      "publishedFileId": "3863373295",
       "zh": "异象 · 险境档位",
       "en": "Anomaly · Map Raid Tiers",
       "hardDeps": [
@@ -148,57 +148,57 @@
     {
       "id": "bestiary",
       "infoName": "BossRushPack_Bestiary",
-      "publishedFileId": "3860777313",
+      "publishedFileId": "3863373562",
       "zh": "异象 · 百兽志",
       "en": "Anomaly · Duckov Bestiary",
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 1
+      "assetVersion": 2
     },
     {
       "id": "sky-island",
       "infoName": "BossRushPack_SkyIsland",
-      "publishedFileId": "3860777323",
+      "publishedFileId": "3863373536",
       "zh": "异象 · 天空岛",
       "en": "Anomaly · Sky Islands",
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 1
+      "assetVersion": 2
     },
     {
       "id": "tidegate",
       "infoName": "BossRushPack_Tidegate",
-      "publishedFileId": "3860777328",
+      "publishedFileId": "3863373525",
       "zh": "异象 · 潮闸镇",
       "en": "Anomaly · Tidegate",
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 1
+      "assetVersion": 2
     },
     {
       "id": "last-shift",
       "infoName": "BossRushPack_LastShift",
-      "publishedFileId": "3860777334",
+      "publishedFileId": "3863373515",
       "zh": "异象 · 末班编组站",
       "en": "Anomaly · Last Shift Yard",
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 1
+      "assetVersion": 2
     },
     {
       "id": "moonwatch",
       "infoName": "BossRushPack_Moonwatch",
-      "publishedFileId": "3860777343",
+      "publishedFileId": "3863373548",
       "zh": "异象 · 望月川",
       "en": "Anomaly · Moonwatch Vale",
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 2
+      "assetVersion": 3
     }
   ],
   "fileOverrides": [
@@ -319,6 +319,46 @@
       "reason": "Bestiary.json 的 collectible 布景借用（阶段 3 守卫改为从数据表推导）"
     },
     {
+      "glob": "Assets/Moonwatch/Models/mw_cement_sack.brcm",
+      "reason": "潮闸镇守备的背件借用（TidegateHauler）"
+    },
+    {
+      "glob": "Assets/Moonwatch/Models/mw_wood_chunk.brcm",
+      "reason": "末班编组站守备的背件借用（LastShiftEnemyIdentity）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/ls_brass_punch.brcm",
+      "reason": "末班编组站守备的挂件借用（LastShiftEnemyIdentity）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/ls_enamel_mug.brcm",
+      "reason": "末班编组站守备的挂件借用（LastShiftEnemyIdentity）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/ls_train_plate.brcm",
+      "reason": "末班编组站守备的挂件借用（LastShiftEnemyIdentity）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/storm_anemometer.brcm",
+      "reason": "望月川头目的挂件借用（MoonwatchChiefLook）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/tide_bottle_message.brcm",
+      "reason": "Bestiary.json 的 collectible 布景与投掷物借用（BestiaryFxThrown）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/tide_dredger_bell.brcm",
+      "reason": "潮闸镇守备的挂件借用（TidegateHauler）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/tide_lighthouse_lens.brcm",
+      "reason": "潮闸镇守备的挂件借用（TidegateDrone）"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/wh_antique_weight.brcm",
+      "reason": "潮闸镇沙老大与望月川头目的挂件借用"
+    },
+    {
       "glob": "Assets/Sounds/SkyIsland",
       "reason": "共用音效：头目招式音（蚀日花冠、潮闸镇泄洪、各图头目锻造）与百兽厅借用的风声 / 风铃"
     },
@@ -361,6 +401,22 @@
     {
       "glob": "Assets/Sounds/Moonwatch/sfx_mw_leaves.wav",
       "reason": "岚使兵器的声音借用（StormArmsSound）；兵器归百兽志，物品行为跟着物品走"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_lord_bolt_1.wav",
+      "reason": "百兽志落雷招式借用（BestiaryFxOneShots），哪张图都会响"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_lord_bolt_2.wav",
+      "reason": "百兽志落雷招式借用（BestiaryFxOneShots），哪张图都会响"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_lord_above_1.wav",
+      "reason": "岚君疑影掠过时的低吼（StormLordShadow），打赢它之前哪张图都会响"
+    },
+    {
+      "glob": "Assets/Sounds/Moonwatch/sfx_mw_lord_above_2.wav",
+      "reason": "岚君疑影掠过时的低吼（StormLordShadow），打赢它之前哪张图都会响"
     }
   ],
   "assetOwners": [
@@ -681,7 +737,7 @@
       "from": 500521,
       "to": 500521,
       "pack": "companions",
-      "note": "孤鹰回旋（老吴任务，捐赠物品）"
+      "note": "沙鹰刺客模组（老吴任务，捐赠物品）"
     },
     {
       "from": 500522,
@@ -837,10 +893,16 @@
       "note": "望月川外区支线"
     },
     {
+      "from": 590350,
+      "to": 590369,
+      "pack": "bestiary",
+      "note": "岚潮终局接力主线；每条还要对应的地图包，见 StormStoryQuests.QuestMapPacks"
+    },
+    {
       "from": 590370,
       "to": 590370,
       "pack": "companions",
-      "note": "老吴任务：孤鹰回旋"
+      "note": "老吴任务：沙鹰刺客模组"
     }
   ],
   "npcQuestChainOwners": [
@@ -1178,6 +1240,61 @@
       "needle": "sky_island_raid"
     },
     {
+      "unit": "Assets/SkyIsland/skyisland_surface",
+      "pack": "sky-island",
+      "files": [
+        "Assets/SkyIsland/skyisland_surface"
+      ],
+      "via": [
+        "SkyIsland/SkyIslandRaidLease.cs"
+      ],
+      "needle": "skyisland_surface"
+    },
+    {
+      "unit": "Assets/arenas/skyisland_curtain",
+      "pack": "sky-island",
+      "files": [
+        "Assets/arenas/skyisland_curtain"
+      ],
+      "via": [
+        "Utilities/Curtains/BossRushCurtainRuntimeModule.cs"
+      ],
+      "needle": "OwnSetBundle"
+    },
+    {
+      "unit": "Assets/arenas/tidegate_curtain",
+      "pack": "tidegate",
+      "files": [
+        "Assets/arenas/tidegate_curtain"
+      ],
+      "via": [
+        "Utilities/Curtains/BossRushCurtainRuntimeModule.cs"
+      ],
+      "needle": "OwnSetBundle"
+    },
+    {
+      "unit": "Assets/arenas/lastshift_curtain",
+      "pack": "last-shift",
+      "files": [
+        "Assets/arenas/lastshift_curtain"
+      ],
+      "via": [
+        "Utilities/Curtains/BossRushCurtainRuntimeModule.cs"
+      ],
+      "needle": "OwnSetBundle"
+    },
+    {
+      "unit": "Assets/arenas/moonwatch_curtain",
+      "pack": "moonwatch",
+      "files": [
+        "Assets/arenas/moonwatch_curtain"
+      ],
+      "via": [
+        "Utilities/Curtains/BossRushCurtainRuntimeModule.cs"
+      ],
+      "needle": "OwnSetBundle"
+    },
+    {
       "unit": "Assets/Sounds/BGM/sky_island_theme.ogg",
       "pack": "sky-island",
       "files": [
@@ -1194,10 +1311,9 @@
         "Assets/Bestiary/Hollow"
       ],
       "via": [
-        "Integration/BeastHollow/BeastHollowScenery.cs",
-        "Integration/BeastHollow/BeastHollowExhibits.cs"
+        "Integration/BeastHollow/BeastHollowScenery.cs"
       ],
-      "needle": "Bestiary/Hollow|BeastHollowScenery\\.ChunkDir"
+      "needle": "Bestiary/Hollow"
     },
     {
       "unit": "Assets/arenas/tidegate_raid",

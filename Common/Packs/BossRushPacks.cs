@@ -78,11 +78,11 @@ namespace BossRush
             new BossRushPackDefinition(BossRushPackIds.FieldAdventures, "BossRushPack_FieldAdventures", "异象 · 野外趣事", "Anomaly · Field Adventures", 1),
             new BossRushPackDefinition(BossRushPackIds.DeathWraith, "BossRushPack_DeathWraith", "异象 · 死亡亡魂", "Anomaly · Death Wraith", 1),
             new BossRushPackDefinition(BossRushPackIds.RaidTiers, "BossRushPack_RaidTiers", "异象 · 险境档位", "Anomaly · Map Raid Tiers", 1),
-            new BossRushPackDefinition(BossRushPackIds.Bestiary, "BossRushPack_Bestiary", "异象 · 百兽志", "Anomaly · Duckov Bestiary", 1),
-            new BossRushPackDefinition(BossRushPackIds.SkyIsland, "BossRushPack_SkyIsland", "异象 · 天空岛", "Anomaly · Sky Islands", 1),
-            new BossRushPackDefinition(BossRushPackIds.Tidegate, "BossRushPack_Tidegate", "异象 · 潮闸镇", "Anomaly · Tidegate", 1),
-            new BossRushPackDefinition(BossRushPackIds.LastShift, "BossRushPack_LastShift", "异象 · 末班编组站", "Anomaly · Last Shift Yard", 1),
-            new BossRushPackDefinition(BossRushPackIds.Moonwatch, "BossRushPack_Moonwatch", "异象 · 望月川", "Anomaly · Moonwatch Vale", 2),
+            new BossRushPackDefinition(BossRushPackIds.Bestiary, "BossRushPack_Bestiary", "异象 · 百兽志", "Anomaly · Duckov Bestiary", 2),
+            new BossRushPackDefinition(BossRushPackIds.SkyIsland, "BossRushPack_SkyIsland", "异象 · 天空岛", "Anomaly · Sky Islands", 2),
+            new BossRushPackDefinition(BossRushPackIds.Tidegate, "BossRushPack_Tidegate", "异象 · 潮闸镇", "Anomaly · Tidegate", 2),
+            new BossRushPackDefinition(BossRushPackIds.LastShift, "BossRushPack_LastShift", "异象 · 末班编组站", "Anomaly · Last Shift Yard", 2),
+            new BossRushPackDefinition(BossRushPackIds.Moonwatch, "BossRushPack_Moonwatch", "异象 · 望月川", "Anomaly · Moonwatch Vale", 3),
         };
 
         private static readonly Regex EditionField = new Regex("\"edition\"\\s*:\\s*\"([A-Za-z-]+)\"");

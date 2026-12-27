@@ -1,20 +1,19 @@
 <script setup lang="ts">
 /**
- * WikiNavbox — 页尾的导航盒（MediaWiki / 泰拉瑞亚 Wiki 的 .navbox）。
+ * WikiNavbox — 页尾的导航盒（MediaWiki 的 .navbox）。
  *
  * 一个横跨正文宽度的盒子，标题是所属类目，底下按「组名：条目 • 条目 • 条目」
- * 逐行列出同类页面。相比从前那种平铺一行的同类导航，分组之后一眼能看出
- * 「我在近战武器这一档，隔壁还有套装和枪械」。
+ * 逐行列出同类页面，一眼能看出「我在近战武器这一档，隔壁还有套装和枪械」。
+ * 分组规则来自 composables/useNavbox.ts，与类目主页的宫格、对比表同一份；
+ * 只分出一组的类目不写组名。
  *
- * 分组规则来自 composables/useNavbox.ts，与类目主页那张对比表**同一条**
- * （速查框眉标的第一段），改一处两边一起变。
- *
- * 更新日志页不按类目分组——四十多个版本平铺没法读，改按大版本（2.3.x）分行。
+ * 类目主页和更新日志总览不出这个盒子（Layout.vue 里关掉）：那两种页面本身就是全部条目。
+ * 版本页按大版本（2.3.x）分行——几十个版本平铺没法读。
  */
 import { computed, ref } from 'vue'
 import { useWiki } from '../composables/useWiki'
 import { useUiText } from '../composables/useUiText'
-import { groupByEyebrow } from '../composables/useNavbox'
+import { groupEntries } from '../composables/useNavbox'
 import { CHANGELOG_CATEGORY } from '../../data/structure.mts'
 import { data as releases } from '../../data/changelog.data.mts'
 
@@ -65,16 +64,15 @@ const rows = computed<Row[]>(() => {
 
   const category = located.value?.category
   if (!category) return []
-  return groupByEyebrow(category, locale.value, category.path, ui.value.allEntries).map(
-    (group) => ({
-      key: group.key,
-      items: group.entries.map((entry) => ({
-        path: entry.path,
-        label: entryLabel(entry),
-        tier: tierOf(entry.path),
-      })),
-    })
-  )
+  const groups = groupEntries(category, locale.value, ui.value.otherEntries)
+  return groups.map((group) => ({
+    key: groups.length > 1 ? group.label : '',
+    items: group.entries.map((entry) => ({
+      path: entry.path,
+      label: entryLabel(entry),
+      tier: tierOf(entry.path),
+    })),
+  }))
 })
 </script>
 
@@ -92,7 +90,7 @@ const rows = computed<Row[]>(() => {
     </div>
     <div class="navbox-body">
       <div v-for="row in rows" :key="row.key" class="navbox-row">
-        <div class="title">{{ row.key }}</div>
+        <div v-if="row.key" class="title">{{ row.key }}</div>
         <div class="dotlist">
           <ul>
             <li v-for="item in row.items" :key="item.path" :class="{ 'is-here': isHere(item.path) }">

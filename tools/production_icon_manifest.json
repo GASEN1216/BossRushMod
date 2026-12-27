@@ -1383,7 +1383,23 @@
       "maxSize": 1024
     },
     {
+      "path": "Assets/preview/lastshift-preview.png",
+      "maxSize": 1024
+    },
+    {
       "path": "Assets/preview/maze-preview.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/preview/moonwatch-preview.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/preview/skyisland-preview.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/preview/tidegate-preview.png",
       "maxSize": 1024
     },
     {

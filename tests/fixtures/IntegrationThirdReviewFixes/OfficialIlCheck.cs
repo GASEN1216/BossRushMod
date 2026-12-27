@@ -25,7 +25,7 @@ namespace BossRush
     // 减伤算法由 BestiaryRules 跑，这里只核它插得进正式游戏的 Hurt。
     internal static class BossKillPace
     {
-        internal static float Shape(Health health, ref DamageInfo info, float damage) { return damage; }
+        internal static float Shape(Health health, ref DamageInfo info, float damage, out bool paced) { paced = false; return damage; }
     }
 
     // IL 接线探针不创建宠物，身份查询保持未上膛；防御行为由 ZombieBossCases 实跑。
@@ -82,7 +82,8 @@ internal static class OfficialIlCheck
     private static int Check()
     {
         MethodInfo hurt = typeof(Health).GetMethod("Hurt");
-        var instructions = PatchProcessor.GetOriginalInstructions(hurt, (ILGenerator)null);
+        ILGenerator generator;
+        var instructions = PatchProcessor.GetOriginalInstructions(hurt, out generator);
         File.WriteAllLines("installed-game-hurt-il.txt", instructions.Select((c, i) => i + ": " + c));
         int factor, sum; string failure;
         if (!SetBonusDamageObservation.TryFindObservationPoint(instructions, out factor, out sum, out failure))
@@ -99,8 +100,8 @@ internal static class OfficialIlCheck
         int otherFactor, otherSum; string otherFailure;
         if (!SetBonusDamageObservation.TryFindObservationPoint(defenseFirst, out otherFactor, out otherSum, out otherFailure))
             throw new Exception("Zombie defense must coexist in either transpiler order: " + otherFailure);
-        var paced = BossKillPacePatch.Inject(instructions).ToList();
-        if (paced.Count != instructions.Count + 5 || BossKillPacePatch.Inject(defended).Count() != defended.Count + 5
+        var paced = BossKillPacePatch.Inject(instructions, generator).ToList();
+        if (paced.Count != instructions.Count + 8 || BossKillPacePatch.Inject(defended, generator).Count() != defended.Count + 8
             || !SetBonusDamageObservation.TryFindObservationPoint(paced, out otherFactor, out otherSum, out otherFailure)
             || ZombieModeDamageRuntime.InjectBeforeHealthLoss(paced).Count() != paced.Count + 3)
             throw new Exception("Boss kill pace must inject once into installed IL and coexist in either order: " + otherFailure);

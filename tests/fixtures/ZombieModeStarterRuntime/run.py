@@ -27,7 +27,17 @@ def main():
     selections={
         'ZombieModeEntry_StarterLoadout.cs':['public void SelectZombieModeStarterLoadout(', 'private bool GrantZombieModeStarterLoadout(', 'private bool GrantZombieModeStarterProtectionSet(', 'private int TryGiveZombieModeStarterGuaranteedHealingItems(', 'private bool TryGiveZombieModeStarterGuaranteedHealingItem('],
         'ZombieModeCashInvestmentView.cs':['public bool ConfigureZombieModePendingCashInvestment(', 'public long GetZombieModePendingCashInvestment(', 'public int PreviewZombieModeInitialPurificationPoints('],
-        'ZombiePurificationPointController.cs':['internal void ForceCollectZombieModePendingPurificationStars(', 'public void CollectZombieModePurificationPoint(', 'private static SoulCube TryGetSoulCubePrefab(', 'private static void PrewarmSoulCubePrefabCache(', 'internal void PrepareSoulCubePrefabCacheForZombieRun('],
+        'ZombiePurificationPointController.cs':['private void TrackZombieModePurificationStar(', 'internal bool HasZombieModePendingPurificationStars()', 'internal void ForceCollectZombieModePendingPurificationStars(', 'public void CollectZombieModePurificationPoint(', 'private static SoulCube TryGetSoulCubePrefab(', 'private static void PrewarmSoulCubePrefabCache(', 'internal void PrepareSoulCubePrefabCacheForZombieRun('],
+        'ZombieModeCorruptionSystem.cs': [
+            'internal static int GetZombieModeCorruptionTier(', 'internal int GetCurrentCorruptionTier(',
+            'internal int ScaleZombieModeSurgeEssence(', 'private static int AddZombieModeSurgeCount(',
+            'internal void AddZombieModeSurgeEssence(', 'private void FlushZombieModeSurgeFeedback(',
+            'internal void GrantZombieModeFieldRequisitionCharges(',
+        ],
+        'ZombieModeRuntimeModule_Horde.cs': ['internal void HordeReward('],
+        'ZombieModeDropsAndPerformance.cs': [
+            'internal void ResetZombieModeAggregatedDropBubble(', 'internal void FlushZombieModeAggregatedDropBubble(',
+        ],
         'ZombieModeMapIsolation.cs':['internal bool ApplyZombieModeMapIsolationShell(', 'internal void RestoreZombieModeMapIsolationShell(', 'private void DisableZombieModeOriginalSpawners(', 'private void RestoreZombieModeOriginalSpawners('],
         'ZombieModeRuntimeModule_EnemyRuntime.cs':['internal static void RestoreZombieModeVisualScale(', 'internal static void ReleaseZombieModeFootMarker('],
         'ZombieModeRuntimeModule_Extraction.cs':['private bool CompleteZombieModeExtractionSuccess(', 'internal long CalculateZombieModeExtractionCashPayout(', 'private bool SettleZombieModeExtractionCashShell(', 'private bool TryDispatchZombieModeExtractionSuccess(', 'internal void EnsureZombieModeExtractionArea('],
@@ -41,6 +51,20 @@ def main():
     source+='\n'.join(re.findall(r'^        internal static readonly string\[\] ZombieModeRewardTag\w+ = [^\n]+;',rewards,re.M))+'\n'
     purification=read('ZombiePurificationPointController.cs')
     source+='\n'.join(re.findall(r'^        private static (?:SoulCube|bool) s_\w+;',purification,re.M))+'\n}}'
+    tuning=read('ZombieModeTuning.cs')
+    source+='\nnamespace BossRush { public static partial class ZombieModeTuning {\n'
+    source+=member(tuning,'private static class Corruption')+'\n'+member(tuning,'private static class Reward')+'\n'
+    source+='\n'.join(line for line in tuning.splitlines() if ' = Corruption.' in line or ' = Reward.AggregatedDropBubbleIntervalSeconds;' in line)
+    source+='\n}\ninternal static class ZombieModeHordeTuning {\n'
+    source+='\n'.join(line for line in read('ZombieModeHordeRules.cs').splitlines()
+                     if line.strip().startswith(('internal const int Defeat', 'internal const int Interrupt')))
+    source+='\n}\ninternal sealed partial class ZombieModeRuntimeModule {\n'
+    for name in ('ZombieModeDropsAndPerformance.cs','ZombieModeCorruptionSystem.cs'):
+        source+='\n'.join(line for line in read(name).splitlines() if line.strip().startswith((
+            'private int pendingDropBubble','private float lastDropBubble', 'private bool pendingSurge',
+            'private float nextSurgeFeedback','private float zombieModeLastDropPickupScanTime',
+            'private int zombieModeProtectedDropCount'))) + '\n'
+    source+='}}\n'
     factory_path=ROOT/'Utilities/ModeExtractionPointFactory.cs'
     raw=factory_path.read_bytes(); hashes[str(factory_path.relative_to(ROOT))]=hashlib.sha256(raw).hexdigest()
     factory=raw.decode('utf-8-sig')

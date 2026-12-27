@@ -14,6 +14,8 @@
    圆盘外沿的倒圆（torus）在圆盘半径 -0.35 m 处，离环的 2.5 m 半径很远，不计入。
 2. 截图探针对 ground_ring / echo_ring 走沿环带逐段取样的 JudgeRingCoverage，不退回投影框亮度口径；
    找不到 LineRenderer 时样本为空（判据给 SKIP），不偷偷用旧口径。
+3. 圈带与地块的笔触（SkyIslandBrushTextures，2026-12-24）：中线一带始终是满的（覆盖率判据沿中线取样），一圈的粗细首尾相接、
+   不比标称带宽细；直线（光柱、供能线）不吃圈上的粗细变化。
 步骤表里圆环阈值的下限（覆盖率 ≥ 0.5）由 SkyIslandAutotestTableGuard 管。反向检查在内存里逐条破坏，必须转红。
 """
 import ast
@@ -29,6 +31,8 @@ GENERATOR = "tools/generate_sky_island.py"
 RING = "SkyIsland/SkyIslandGroundRing.cs"
 STORM = "SkyIsland/SkyIslandStormBoss.cs"
 FORGE = "SkyIsland/SkyIslandBossForge.cs"
+BRUSH = "SkyIsland/SkyIslandBrushTextures.cs"
+IMPACT = "SkyIsland/SkyIslandImpactFx.cs"
 CAPTURE = "DebugAndTools/F3GameplayValidationAutotestCapture.cs"
 SKY_DIR = "SkyIsland"
 CLEARANCE = 0.03
@@ -117,6 +121,7 @@ def check(sources):
     local_of = method_body(sources[FORGE], "private static Vector3 LocalOf(")
     if local_of is None or "Vector3.up * SkyIslandGroundRing.GroundLift" not in local_of:
         errors.append("头目贴地圈（SkyIslandBossForge.LocalOf）要按 SkyIslandGroundRing.GroundLift 抬高")
+    errors.extend(brush_errors(sources))
     for rel, code in sources["sky"].items():
         for line in code.splitlines():
             if "SkyIslandGroundRing.Create(" in line and re.search(r"Vector3\.up \* [\d.]+f", line):
@@ -151,8 +156,33 @@ def check(sources):
     return errors
 
 
+def brush_errors(sources):
+    errors = []
+    brush = sources[BRUSH]
+    if "bandTexture = SkyIslandBrushTextures.Band();" not in (method_body(sources[RING], "private static Texture2D BandTexture()") or ""):
+        errors.append("贴地圈的带子要用 SkyIslandBrushTextures.Band()")
+    if "discTexture = SkyIslandBrushTextures.Wash();" not in (method_body(sources[IMPACT], "private static Texture2D DiscTexture()") or ""):
+        errors.append("预警地块要用 SkyIslandBrushTextures.Wash()")
+    keys = [(float(t), float(v)) for t, v in re.findall(r"new Keyframe\(([\d.]+)f, ([\d.]+)f\)", method_body(brush, "internal static AnimationCurve Stroke()") or "")]
+    if len(keys) < 3 or keys[0][0] != 0 or keys[-1][0] != 1 or keys[0][1] != keys[-1][1]:
+        errors.append("一圈的粗细要首尾相接（Stroke 的头尾两个关键帧同值），否则接缝处会断一截")
+    elif not 1 <= min(v for _, v in keys) <= max(v for _, v in keys) <= 2:
+        errors.append("圈的粗细要在标称带宽的 1–2 倍之间：笔触的实心只占带宽六成多，再细远看会断")
+    band = method_body(brush, "internal static Texture2D Band()") or ""
+    solid = re.search(r"float core = 1f - Rise\(off / reach, ([\d.]+)f, 1f\);", band)
+    hair = re.search(r"Mathf\.Clamp01\(\(off - ([\d.]+)f\) / [\d.]+f\)", band)
+    reach = re.search(r", ([\d.]+)f, [\d.]+f\);", method_body(brush, "private static float Reach(") or "")
+    if not solid or not hair or not reach:
+        errors.append("笔触的实心 / 枯笔 / 边沿写法变了，本守卫的解析要跟着改")
+    elif min(float(solid.group(1)) * float(reach.group(1)), float(hair.group(1))) < 0.10 - 1e-9:
+        errors.append("圈带中线两侧各 10% 必须始终是满的：枯笔和收边都不能吃到中线，否则圈会断、覆盖率判据也会掉")
+    if "line.widthCurve = AnimationCurve.Constant(" not in (method_body(sources[FORGE], "internal static LineRenderer StraightLine(") or ""):
+        errors.append("直线（光柱、供能线）要改回等宽，不能带着圈上的粗细变化")
+    return errors
+
+
 def load_sources():
-    sources = {rel: clean_source((ROOT / rel).read_text(encoding="utf-8")) for rel in (RING, STORM, FORGE, CAPTURE)}
+    sources = {rel: clean_source((ROOT / rel).read_text(encoding="utf-8")) for rel in (RING, STORM, FORGE, CAPTURE, BRUSH, IMPACT)}
     sources[GENERATOR] = (ROOT / GENERATOR).read_text(encoding="utf-8")
     sources["sky"] = {str(path.relative_to(ROOT)).replace("\\", "/"): clean_source(path.read_text(encoding="utf-8"))
                       for path in sorted((ROOT / SKY_DIR).glob("*.cs"))}
@@ -170,6 +200,10 @@ def reverse_checks(sources):
         ("圆环不分流", CAPTURE, "if (probe.Ring)", "if (false && probe.Ring)"),
         ("找不到 LineRenderer 时不记圆环", CAPTURE, "probe.Ring = true;", ""),
         ("圆环判据换回亮度口径", CAPTURE, "F3AutotestJudges.JudgeRingCoverage(", "F3AutotestJudges.JudgeRingCoverageLegacy("),
+        ("枯笔吃到中线", BRUSH, "(off - 0.10f)", "(off - 0.00f)"),
+        ("一圈粗细接不上", BRUSH, "new Keyframe(1f, 1.30f)", "new Keyframe(1f, 0.70f)"),
+        ("直线带上圈的粗细", FORGE, "line.widthCurve = AnimationCurve.Constant(0f, 1f, 1.25f);", ""),
+        ("地块退回实心圆", IMPACT, "discTexture = SkyIslandBrushTextures.Wash();", "discTexture = Texture2D.whiteTexture;"),
     )
     failures = []
     for name, rel, old, new in cases:
@@ -178,7 +212,7 @@ def reverse_checks(sources):
             continue
         mutated = dict(sources)
         mutated[rel] = sources[rel].replace(old, new, 1)
-        if rel == STORM or rel == FORGE:
+        if rel in sources["sky"]:
             sky = dict(sources["sky"])
             sky[rel] = mutated[rel]
             mutated["sky"] = sky
@@ -195,7 +229,7 @@ def main():
             print("FAIL: " + error)
         return 1
     top, detail = decoration_top(sources[GENERATOR])
-    print("PASS: 贴地圈抬高高过地面装饰（%s）；撤离环 / 噬风预警圈 / 头目圈共用抬高；圆环探针按环带覆盖率取样（反向检查 8/8 转红）" % detail)
+    print("PASS: 贴地圈抬高高过地面装饰（%s）；撤离环 / 噬风预警圈 / 头目圈共用抬高；圆环探针按环带覆盖率取样；笔触中线始终是满的（反向检查 12/12 转红）" % detail)
     return 0
 
 

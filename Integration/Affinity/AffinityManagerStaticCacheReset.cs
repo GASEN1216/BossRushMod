@@ -11,6 +11,7 @@ namespace BossRush
             silentChangeNpcId = null;
             OnAffinityChanged = null;
             OnLevelUp = null;
+            NPCDialogueSystem.ResetStaticCaches();
         }
     }
 }

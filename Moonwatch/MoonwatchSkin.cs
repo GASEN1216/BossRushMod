@@ -9,17 +9,18 @@ namespace BossRush
 {
     /// <summary>
     /// 望月川地表：把出击包里糊成一片的外区地表页换成 <see cref="MoonwatchSurface"/> 包里重画的那套，坝区没有贴图的地面另铺一层贴图地皮，
-    /// 再给所有地面叠一张平铺细节（砂、碎石、草梗），镜头底下看得见颗粒。只换观感：网格、碰撞和导航都不动。
+    /// 所有地面再按材质分布图咬进草皮、翻土、碎石和铺装的纹样，镜头底下看得见颗粒；硬化的路另铺一层（<see cref="MoonwatchRoads"/>）。只换观感：网格、碰撞和导航都不动。
     /// 数据由 tools/build_moonwatch_ground.py 离线生成；缺图、尺寸不对当场报错，不拿旧地表顶替。
     /// </summary>
     internal sealed class MoonwatchSkin : IDisposable
     {
-        /// <summary>地表页每米 10 像素；细节图 4.8 米一循环。</summary>
-        private const float PixelsPerMeter = 10f, GritMeters = 4.8f;
-        internal const float GritAmount = .85f;
         private const int CoreWidth = 224, CoreDepth = 180, Cells = 48;
         /// <summary>坝区地皮抬高多少：压得住原地面（最多垫了一层共面深度），又压不住画在地上的线。</summary>
         private const float Lift = .025f;
+        // 出击包的旧地面里有这么一整块（x0, z0, x1, z1）比别处多推了两层，会从地皮底下一片片翻出来。地皮在这一块也推两层，
+        // 两边恒差 Lift。单靠抬高不行：一层推多少随距离变，换个远近又会翻出来。
+        private static readonly Vector4 Pushed = new Vector4(192f, 48f, 216f, 72f);
+        private const byte PushedLayers = 191;
 
         /// <summary>环境着色器的底图叫 _BaseMap，不能用 Material.mainTexture（那读的是 _MainTex）。</summary>
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), BaseColor = Shader.PropertyToID("_BaseColor");
@@ -32,7 +33,7 @@ namespace BossRush
         /// <summary>地表材质和它原来的底色。</summary>
         private readonly Dictionary<Material, Vector4> grounds = new Dictionary<Material, Vector4>();
         private GameObject core;
-        private Texture grit;
+        private MoonwatchRoads roads;
         private float moonlight;
         private bool disposed;
 
@@ -47,8 +48,6 @@ namespace BossRush
         /// <summary>分帧换上：图从包里异步读，读完一张换一张。</summary>
         internal IEnumerator Dress()
         {
-            var step = surface.Load<Texture2D>("grit.png", t => grit = t);
-            while (step.MoveNext()) yield return step.Current;
             var pages = new Dictionary<string, List<MeshRenderer>>();
             foreach (var renderer in visual.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -65,14 +64,10 @@ namespace BossRush
             foreach (var page in pages)
             {
                 if (disposed) yield break;
-                // 远景边环（vale_rim_*）沿用原图，只叠细节，接缝处颗粒不断。
-                bool rim = page.Key.StartsWith("vale_rim_", StringComparison.Ordinal);
+                // 图外一圈边环（vale_rim_*）走不到但看得见，和图内出自同一套画法，过了边界地面不断。
                 Texture texture = null;
-                if (!rim)
-                {
-                    step = surface.Load<Texture2D>(page.Key + ".jpg", t => texture = t);
-                    while (step.MoveNext()) yield return step.Current;
-                }
+                var step = surface.Load<Texture2D>(page.Key + ".jpg", t => texture = t);
+                while (step.MoveNext()) yield return step.Current;
                 var swapped = new Dictionary<Material, Material>();
                 foreach (var renderer in page.Value)
                 {
@@ -86,12 +81,9 @@ namespace BossRush
                         {
                             made = new Material(old) { name = old.name + "_Skin", hideFlags = HideFlags.HideAndDontSave };
                             owned.Add(made);
-                            Grain(made, was.width / PixelsPerMeter, was.height / PixelsPerMeter);
-                            if (texture)
-                            {
-                                if (!retired.Contains(was)) retired.Add(was);
-                                made.SetTexture(BaseMap, texture);
-                            }
+                            Ground(made);
+                            if (!retired.Contains(was)) retired.Add(was);
+                            made.SetTexture(BaseMap, texture);
                             swapped.Add(old, made);
                         }
                         materials[i] = made;
@@ -99,10 +91,15 @@ namespace BossRush
                     renderer.sharedMaterials = materials;
                 }
                 Pages++;
-                if (!rim) yield return null;
+                yield return null;
             }
             foreach (object tile in CoreTiles()) yield return tile;
-            // 换下来的十六张原图没人用了，先从显存里放掉；包还开着，真有材质再引用会自动读回。
+            if (disposed) yield break;
+            roads = new MoonwatchRoads(core.transform.parent, core.layer, surface);
+            var paving = roads.Lay();
+            while (paving.MoveNext()) yield return paving.Current;
+            foreach (var material in roads.Materials) grounds.Add(material, material.GetVector(BaseColor));
+            // 换下来的原图没人用了，先从显存里放掉；包还开着，真有材质再引用会自动读回。
             foreach (var old in retired) if (old) Resources.UnloadAsset(old);
             ModBehaviour.DevLog("[Moonwatch] SKIN pages=" + Pages + " retired=" + retired.Count + " core=" + (core ? core.transform.childCount : 0));
             retired.Clear();
@@ -118,12 +115,10 @@ namespace BossRush
                 if (pair.Key) pair.Key.SetVector(BaseColor, new Vector4(pair.Value.x * lift, pair.Value.y * lift, pair.Value.z * lift, pair.Value.w));
         }
 
-        private void Grain(Material material, float metersWide, float metersHigh)
+        private void Ground(Material material)
         {
+            surface.Ground(material);
             grounds.Add(material, material.GetVector(BaseColor));
-            material.SetTexture("_GritMap", grit);
-            material.SetVector("_GritTiling", new Vector4(metersWide / GritMeters, metersHigh / GritMeters, 0f, 0f));
-            material.SetFloat("_GritAmount", GritAmount);
         }
 
         private IEnumerable CoreTiles()
@@ -142,18 +137,13 @@ namespace BossRush
             Transform parent = visual.Find("VIS_CORE_ground");
             var sample = parent ? parent.GetComponentInChildren<MeshRenderer>(true) : null;
             if (!sample) throw new InvalidOperationException("出击包里没有坝区地面");
-            var material = new Material(sample.sharedMaterial.shader) { name = "MoonwatchCoreSkin", hideFlags = HideFlags.HideAndDontSave };
+            var material = surface.Make("MoonwatchCoreSkin", 0);
             owned.Add(material);
             material.SetTexture(BaseMap, texture);
-            Grain(material, CoreWidth, CoreDepth);
-            material.SetFloat("_Smoothness", .12f);
-            material.SetFloat("_Decal", 1f);
-            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            Ground(material);
+            // 盖住原地面、不写深度，紧跟在实物后面画：地上的线和水渍（贴花队列）还压得到它上面。
             material.SetFloat("_ZWrite", 0f);
-            material.SetOverrideTag("RenderType", "Transparent");
-            // 先于水面和别的透明件。
-            material.renderQueue = (int)RenderQueue.Transparent - 10;
+            material.renderQueue = (int)RenderQueue.Geometry + 5;
             core = new GameObject("MoonwatchCoreSkin") { layer = sample.gameObject.layer };
             core.transform.SetParent(parent, false);
             core.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -174,10 +164,12 @@ namespace BossRush
                     for (int j = z0; j <= z0 + nz; j++)
                         for (int i = x0; i <= x0 + nx; i++)
                         {
-                            points.Add(new Vector3(i * .5f, height(i, j) + Lift, j * .5f));
+                            float x = i * .5f, z = j * .5f;
+                            points.Add(new Vector3(x, height(i, j) + Lift, z));
                             normals.Add(new Vector3(height(i - 1, j) - height(i + 1, j), 2f, height(i, j - 1) - height(i, j + 1)).normalized);
                             uvs.Add(new Vector2(i / (float)(wide - 1), j / (float)(deep - 1)));
-                            solid.Add(new Color32(255, 255, 255, 255));   // 贴花按顶点 alpha 当不透明度
+                            bool pushed = x >= Pushed.x && x <= Pushed.z && z >= Pushed.y && z <= Pushed.w;
+                            solid.Add(new Color32(255, 255, 255, pushed ? PushedLayers : (byte)255));
                         }
                     for (int j = 0; j < nz; j++)
                         for (int i = 0; i < nx; i++)
@@ -204,7 +196,7 @@ namespace BossRush
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                     yield return null;
                 }
-            Fill(core.transform, sample.sharedMaterial.shader);
+            Fill(core.transform);
         }
 
         // 坝体在出击包里是空壳：人进维修廊道、头顶开圈以后，墙后面漏出一圈天色。廊道底下、北墙后面各填一块深色混凝土，看着是坝体剖面。
@@ -216,7 +208,7 @@ namespace BossRush
             130.9f, 8.455f, 158.56f, 214f, 9.9f, 158.76f
         };
 
-        private void Fill(Transform parent, Shader shader)
+        private void Fill(Transform parent)
         {
             var points = new List<Vector3>();
             var normals = new List<Vector3>();
@@ -237,10 +229,8 @@ namespace BossRush
             mesh.SetColors(colors);
             mesh.SetTriangles(index, 0);
             mesh.UploadMeshData(true);
-            var material = new Material(shader) { name = "MoonwatchDamFill", hideFlags = HideFlags.HideAndDontSave };
+            var material = surface.Make("MoonwatchDamFill", MoonwatchSurface.Concrete);
             owned.Add(material);
-            material.SetFloat("_UseVertexColor", 1f);
-            material.SetFloat("_Smoothness", .05f);
             var fill = new GameObject("DamFill") { layer = parent.gameObject.layer };
             fill.transform.SetParent(parent, false);
             fill.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -262,6 +252,7 @@ namespace BossRush
         {
             if (disposed) return;
             disposed = true;
+            if (roads != null) roads.Dispose();
             if (core) UnityEngine.Object.Destroy(core);
             foreach (var item in owned) if (item) UnityEngine.Object.Destroy(item);
             owned.Clear();

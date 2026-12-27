@@ -22,6 +22,7 @@ namespace UnityEngine
             host.AddComponent<MeshFilter>().sharedMesh = lamp.GetComponent<MeshFilter>().sharedMesh;
             MeshRenderer renderer = host.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = lamp.GetComponent<MeshRenderer>().sharedMaterial;
+            renderer.enabled = lamp.GetComponent<MeshRenderer>().enabled;
             var clone = host.AddComponent<SodaPointLight>();
             clone.BindRenderer(renderer);
             clone.enviromentTint = lamp.enviromentTint;
@@ -167,6 +168,15 @@ namespace UnityEngine
         internal float x, y, z, w;
         internal Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
         internal static Vector4 zero { get { return default(Vector4); } }
+        internal float this[int index]
+        {
+            get { return index == 0 ? x : index == 1 ? y : index == 2 ? z : w; }
+            set { if (index == 0) x = value; else if (index == 1) y = value; else if (index == 2) z = value; else w = value; }
+        }
+        public static bool operator ==(Vector4 a, Vector4 b) { return a.Equals(b); }
+        public static bool operator !=(Vector4 a, Vector4 b) { return !a.Equals(b); }
+        public override bool Equals(object value) { return value is Vector4 other && x == other.x && y == other.y && z == other.z && w == other.w; }
+        public override int GetHashCode() { return (x, y, z, w).GetHashCode(); }
     }
 
     internal struct Bounds
@@ -186,6 +196,8 @@ namespace UnityEngine
         internal float r, g, b, a;
         internal Color(float r, float g, float b, float a = 1f) { this.r = r; this.g = g; this.b = b; this.a = a; }
         public static Color operator *(Color a, float b) { return new Color(a.r * b, a.g * b, a.b * b, a.a * b); }
+        public static Color operator +(Color a, Color b) { return new Color(a.r + b.r, a.g + b.g, a.b + b.b, a.a + b.a); }
+        internal Color gamma { get { return new Color((float)Math.Pow(r, 1 / 2.2), (float)Math.Pow(g, 1 / 2.2), (float)Math.Pow(b, 1 / 2.2), a); } }
     }
 
     internal sealed class Shader : Object
@@ -214,6 +226,7 @@ namespace UnityEngine
     internal class Renderer : Component
     {
         internal Material sharedMaterial;
+        internal bool enabled = true;
         internal ShadowCastingMode shadowCastingMode = ShadowCastingMode.On;
         internal bool receiveShadows = true;
         internal LightProbeUsage lightProbeUsage = LightProbeUsage.BlendProbes;
@@ -278,11 +291,15 @@ namespace UnityEngine
         internal static float Max(float a, float b) { return Math.Max(a, b); }
         internal static float Min(float a, float b) { return Math.Min(a, b); }
         internal static float Clamp(float value, float min, float max) { return Math.Min(Math.Max(value, min), max); }
+        internal static float Clamp01(float value) { return Clamp(value, 0f, 1f); }
         internal static float Lerp(float from, float to, float progress) { return from + (to - from) * Clamp(progress, 0f, 1f); }
         internal static int FloorToInt(float value) { return (int)Math.Floor(value); }
+        internal static float MoveTowards(float from, float to, float step) { return Math.Abs(to - from) <= step ? to : from + Math.Sign(to - from) * step; }
     }
 
-    internal static class Time { internal static float unscaledTime, time; }
+    internal static class Time { internal static float unscaledTime, time, deltaTime; }
+
+    internal static class RenderSettings { internal static Color ambientSkyColor, ambientGroundColor; }
 }
 
 namespace UnityEngine.SceneManagement
@@ -388,6 +405,14 @@ internal sealed class SodaPointLight : Component
         lightRenderer.SetPropertyBlock(block);
     }
 }
+internal sealed class TimeOfDayController
+{
+    internal static TimeOfDayController Instance;
+    internal Duckov.Weathers.Weather CurrentWeather;
+}
+
+namespace Duckov.Weathers { internal enum Weather { Sunny, Cloudy, Rainy, Snow = 22, Stormy_I = 3, Stormy_II } }
+
 internal sealed class GameCamera
 {
     internal static GameCamera Instance;

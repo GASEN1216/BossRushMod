@@ -1,31 +1,22 @@
 /* ══════════════════════════════════════════════════════════════
    responsive.css — 全部媒体查询集中在这一份
 
-   五档，照抄目标站的断点：
-     >=2472  两侧留白吃掉多余宽度，内容列封顶
-     <=1800  两侧留白归零
-     <=1366  左侧门户栏折成横条（悬停下拉），搜索框移进横条右侧
+   断点：
+     <=1366  左侧门户栏折成横条（悬停下拉），搜索框移进横条右侧，内容面板撑满
+     <=1100  地图大图卡片改成两列
+     >=1000  正文 + 右栏两栏版式，单张图靠右绕排，图标画廊按张数排匀
+     < 1000  右栏收掉：速查框右浮，目录变成点开才展开的横条
      <= 900  单列；横条收成汉堡；外圈圆角与侧边线去掉
      <= 720  标签只剩图标；内容内距收窄
      <= 640  信息框通栏；清单单栏
      <= 600  Logo 缩到一半
    ══════════════════════════════════════════════════════════════ */
 
-@media screen and (min-width: 2472px) {
-  :root {
-    --layout-sidespace: minmax(0, 1fr);
-    --layout-content-width: 2200px;
-  }
-}
-
-@media screen and (max-width: 1800px) {
-  :root {
-    --layout-sidespace: 0px;
-  }
-}
-
 /* ── <=1366：门户栏变横条 ──────────────────────────────── */
 @media screen and (max-width: 1366px) {
+  :root {
+    --layout-content-width: minmax(0, 1fr);
+  }
   .mw-layout {
     grid-template-columns:
       [body-left] 0
@@ -162,6 +153,76 @@
   }
 }
 
+/* ── <=1100：地图大图卡片两列，首页盒子两两并排 ────────── */
+@media screen and (max-width: 1100px) {
+  .mw-parser-output .entrygrid--cover,
+  .box-maps .entrygrid.entrygrid--cover.entrygrid--cover {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #main-section .box-half {
+    grid-column: span 12;
+  }
+  #main-section .box-quarter {
+    grid-column: span 6;
+  }
+  .mclist--row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ── >=1000：单张图靠右，文字绕着排；图标画廊每行一样满 ── */
+/* 再窄一点速查框也是右浮的，两样会互相挤，所以只在这个宽度以上用。
+   标题 clear，图比文字高时不会伸进下一节。 */
+@media screen and (min-width: 1000px) {
+  .mw-parser-output .brs-icon,
+  .mw-parser-output .brs-figure--side {
+    float: right;
+    margin: 4px 0 12px 24px;
+  }
+  .mw-parser-output .brs-figure--side {
+    width: 320px;
+  }
+  .brs-gallery:not(.brs-gallery--wide) {
+    grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+  }
+  .mw-parser-output h2,
+  .mw-parser-output h3,
+  .mw-parser-output h4 {
+    clear: both;
+  }
+}
+
+/* ── <1000：右栏收掉 ───────────────────────────────────── */
+/* 与 WikiToc.vue 里的 WIDE 同一条线，改一处要改两处 */
+@media screen and (max-width: 999.98px) {
+  .mw-columns {
+    display: flow-root;
+  }
+  .infobox {
+    float: right;
+    width: var(--layout-rail-width);
+    max-width: 100%;
+    margin: 0 0 var(--layout-gap-l) var(--layout-gap-l);
+  }
+  /* 目录默认收成一条，点开才铺出来；flow-root 让它排在速查框左边而不是钻到框底下 */
+  .toc {
+    display: flow-root;
+    position: static;
+    max-height: none;
+    margin: 0 0 var(--layout-gap-l);
+  }
+  .toc:not(.is-open) > ul {
+    display: none;
+  }
+  .toc:not(.is-open) .toctitle__arrow {
+    transform: none;
+  }
+  .toc a {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+}
+
 /* ── <=900：单列 ───────────────────────────────────────── */
 @media screen and (max-width: 900px) {
   :root {
@@ -197,6 +258,9 @@
     display: block;
     height: 41px;
     padding: 0;
+  }
+  #mw-panel .menu-bar {
+    display: contents;
   }
   #mw-panel .menu-toggle,
   #mw-panel .menu-lang-toggle {
@@ -287,31 +351,18 @@
     font-size: 24px;
     line-height: 32px;
   }
-  .mw-parser-output h2 {
+  .mw-parser-output h2,
+  .brs-compare__title {
     font-size: 20px;
     line-height: 28px;
   }
   .mw-parser-output h3 {
-    font-size: 18px;
-    line-height: 24px;
-  }
-  .mw-parser-output h4 {
-    font-size: 16px;
-  }
-  .mw-parser-output h5 {
-    font-size: 14px;
-  }
-  .mw-parser-output h6 {
-    font-size: 12px;
+    font-size: 17px;
+    line-height: 25px;
   }
 
-  .mclist ul {
-    columns: 2;
-  }
-  #main-section .infocard,
-  #main-section .infocard.box-wide,
-  #main-section .infocard.box-news {
-    flex: 1 1 100%;
+  #main-section .infocard {
+    grid-column: span 12;
   }
 }
 
@@ -348,11 +399,68 @@
   .infobox {
     float: none;
     width: auto;
-    max-width: 420px;
-    margin: 0.5em auto;
+    margin: 0 0 var(--layout-gap-l);
   }
-  .mclist ul {
-    columns: 1;
+  /* 时间线：版本号和日期一行，要点另起一行 */
+  .mw-parser-output .timeline__row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .timeline__notes {
+    grid-column: 1 / -1;
+  }
+  .timeline__head {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  .timeline__summary {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .timeline__count {
+    margin-left: auto;
+  }
+  .brs-icon {
+    max-width: 160px;
+  }
+
+  /* 首页：说明收掉一部分，条目两列排开 */
+  #box-wikiheader > .inner {
+    justify-content: center;
+    padding: 12px 10px;
+    text-align: center;
+  }
+  #main-section .infocard {
+    padding: 0 8px 10px;
+  }
+  #main-section .infocard > .main-heading {
+    margin: 0 -8px 8px;
+    padding-left: 8px;
+  }
+  .startsteps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .box-quarter .mclist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .box-modes .mclist {
+    grid-auto-rows: auto;
+  }
+  .mclist__tag {
+    display: block;
+    margin-left: 0;
+  }
+  .mclist__blurb,
+  .box-maps .entrycard__blurb {
+    display: none;
+  }
+  .iconwall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #mainpage-wrapper .iconwall__label {
+    padding: 6px 6px 0;
+  }
+  .iconwall ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .navbox-body,
   .navbox-row,
@@ -409,6 +517,23 @@
   }
   .wgg-netbar__logo {
     font-size: 13px;
+  }
+}
+
+/* ── <=640：页脚徽标另起一行 ───────────────────────────── */
+/* 三枚徽标占 280px，浮在右边会把「最后编辑于」挤成几个字一行 */
+@media screen and (max-width: 640px) {
+  #footer {
+    display: flex;
+    flex-direction: column;
+  }
+  #footer-icons {
+    order: 1;
+    float: none;
+    margin: 10px 0 0;
+  }
+  #footer-icons li:first-child {
+    margin-left: 0;
   }
 }
 

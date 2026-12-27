@@ -8,6 +8,7 @@
 
 using System;
 using Cysharp.Threading.Tasks;
+using Saves;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -93,6 +94,22 @@ namespace BossRush
             return BestiaryLedger.Kills(LordId) > 0 ? mask | StormEnvoyRules.LordBeaten : mask;
         }
 
+        /// <summary>确认死亡就把当前出击的击杀入队，地图掉落仍由收场演出发放。</summary>
+        internal static bool RecordDefeat(string id, int slot)
+        {
+            bool first = false;
+            try
+            {
+                if (slot < 0 || SavesSystem.CurrentSlot != slot) return false;
+                first = BestiaryLedger.Kills(id) <= 0;
+                StormStoryRuntimeModule.PrepareForStormProgress();
+                if (BestiaryLedger.RecordKill(id, false, BestiarySlot.Common))
+                    StormStoryRuntimeModule.NotifyStormProgress();
+            }
+            catch (Exception e) { ModBehaviour.DevLog("[StormEnvoy] [WARNING] 击杀记账失败: " + e.Message); }
+            return first;
+        }
+
         /// <summary>把这只岚使放进它的场子里睡着。刷不出来返回 null，原因写日志。</summary>
         internal static async UniTask<StormEnvoy> SpawnAsync(StormEnvoyDen den, Vector3 home, float yaw, Func<bool> isCurrent)
         {
@@ -136,7 +153,19 @@ namespace BossRush
             BestiaryDrops.DropStack(den.Weapon, 1, at + up);
             BestiaryDrops.DropStack(den.Token, 1, at + up);
             BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, StormEnvoyRules.Crystals, at + up);
-            BestiaryLedger.RecordKill(den.Id, false, BestiarySlot.Common);
+            if (!envoy.FirstKill) return;
+            try
+            {
+                int mask = Beaten() & StormEnvoyRules.AllBeaten;
+                int count = ((mask & 1) != 0 ? 1 : 0) + ((mask & 2) != 0 ? 1 : 0) + ((mask & 4) != 0 ? 1 : 0);
+                if (count >= 3)
+                    BestiaryFxInkBanner.Show(L10n.T("三风俱散——望月川的坝顶，此刻一定起了风柱。", "All three winds have broken—a wind column must now rise over Moonwatch Dam."));
+                else if (count == 2)
+                    BestiaryFxInkBanner.Show(L10n.T("又一阵旧风散了，只剩最后一处还在云下作响。", "Another old wind scatters; only one still howls beneath the clouds."));
+                else
+                    BestiaryFxInkBanner.Show(L10n.T("旧物归寂，余风却仍扯着罗盘往北偏去。", "The relic falls still, yet the stray wind still tugs the compass north."));
+            }
+            catch (Exception e) { ModBehaviour.DevLog("[StormEnvoy] [WARNING] 击败横幅失败: " + e.Message); }
         }
     }
 }

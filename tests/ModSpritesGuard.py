@@ -13,10 +13,13 @@
    GetUnpacked 只给潮闸镇信件插画、面板纸底、百兽厅地图（整张大图，超过图标包的单图上限）与岚君飘带（和模型一起散装发布）用。
 5. 释放顺序：ItemFactory.Shutdown 调 ModSprites.ResetStaticCaches，
    宿主清理里 ItemFactory.ResetStaticCaches 先于 ProductionIconCache.ResetStaticCaches。
+6. 出发地图的预览图只经 MapThumbnailCache（Assets/preview/ + 文件名）取：快速出发目录和刷怪点配置点名的每一张都要登记在
+   tools/production_icon_manifest.json，正式构建不读散图，漏登记那张卡片就会留着官方别的图（CR-2026-12-25-MT01）。
 
 文本守卫防不住「保留 token、杀掉执行路径」；ModSprites 的行为由 AchievementIcons 执行回归覆盖。
 """
 
+import json
 from pathlib import Path
 import re
 import sys
@@ -134,6 +137,20 @@ def validate(root=ROOT):
     for token in ("sprites.Clear();", "UnityEngine.Object.Destroy(sprite);", "UnityEngine.Object.Destroy(texture);"):
         if token not in reset:
             errors.append("ModSprites.ResetStaticCaches 缺少 " + token)
+
+    # ---------- 6：地图预览图都进图标包 ----------
+    thumbs = compact(clean_source(raw("MapSelection/MapThumbnailCache.cs")))
+    if 'ModSprites.Get("Assets/preview/"+imageName)' not in thumbs:
+        errors.append("MapThumbnailCache 取图的写法变了：同步本守卫的预览图清单核对")
+    packed = {row["path"] for row in json.loads(raw("tools/production_icon_manifest.json"))["icons"]}
+    named = re.findall(r'\bPreview\s*=\s*"([^"]+)"', clean_source(raw("ModMapTravel/ModMapTravelCatalog.cs")))
+    if len(named) != 4:
+        errors.append("快速出发目录应有四张预览图名，实际 %d" % len(named))
+    for path in sorted((root / "Assets" / "SpawnPoints").glob("*.json")):
+        named += re.findall(r'"previewImageName"\s*:\s*"([^"]+)"', path.read_text(encoding="utf-8-sig"))
+    for name in sorted(set(named)):
+        if "Assets/preview/" + name not in packed:
+            errors.append("地图预览图没有登记进图标包清单，正式构建取不到：Assets/preview/" + name)
 
     # ---------- 5：释放顺序 ----------
     shutdown = compact(body(clean_source(raw(ITEM_FACTORY)), "public static void Shutdown()", ITEM_FACTORY))

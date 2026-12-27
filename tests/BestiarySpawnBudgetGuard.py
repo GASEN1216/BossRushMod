@@ -265,8 +265,16 @@ def main():
     if "internal const float TickSeconds = 1f;" not in rules:
         errors.append("环带刷怪每秒点一次数（BestiaryRules.TickSeconds = 1f）")
     scene_loaded = compact(method_body(module, "public override void OnSceneLoaded("))
-    if scene_loaded != "if (raid != null && raid.Level == null) CloseRaid();":
-        errors.append("OnSceneLoaded 只许做一次出击状态判空，实际: " + scene_loaded)
+    if scene_loaded != "if (raid != null && raid.Level == null) CloseRaid(); critters.CloseIfLevelGone();":
+        errors.append("OnSceneLoaded 只许各判一次空：刷怪那一趟、小动物那一趟，实际: " + scene_loaded)
+    # 小动物占着模型租约，离图就要收。上一关的 LevelManager 随场景销毁后 Unity 的 == 已经当它是 null，只能按引用认「开过一趟」。
+    critters = sources.get("BestiaryCritters.cs", "")
+    if compact(method_body(critters, "internal void CloseIfLevelGone()")) != "if (!ReferenceEquals(level, null) && level == null) Close();":
+        errors.append("小动物切图收尾：开过一趟而且那一关已经拆掉才收，子场景加载不收（BestiaryCritterRuntime.CloseIfLevelGone）")
+    critter_tick = compact(method_body(critters, "internal void Tick(LevelManager current, bool modeTookMap, float now)"))
+    if ("if (!ReferenceEquals(level, null) && !ReferenceEquals(level, current)) Close();" not in critter_tick
+            or "level != null" in critter_tick):
+        errors.append("小动物换关卡收尾要按引用比：level != null 对拆掉的关卡不成立，离图时活着的小动物会一直占着模型租约")
 
     # 4. 出击门控
     tick = compact(method_body(module, "private void Tick()"))
@@ -671,8 +679,19 @@ def main():
                        "BestiaryEcology.IsBrood(m)", "m.Mech.Mounted", "m.Mech.Rider != null", "m.Mech.Loot >= 0",
                        "!ReferenceEquals(scout, m) && !hunters.Contains(m) && !hordeMembers.Contains(m)"],
              "腾位覆盖普通、夜行和天气居民，并保护其他在运行的玩法", errors)
-    if len(re.findall(r"(?<![\w.])Recall\(", ev)) != 2 or "Recall(" not in (method_body(ev, "private void EscapeScout(") or ""):
-        errors.append("事件只有斥候逃脱及空兽潮为下一批腾位可直接收回成员")
+    if len(re.findall(r"(?<![\w.])Recall\(", ev)) != 2 or "Recall(" not in (method_body(ev, "private void RecallScout(") or ""):
+        errors.append("事件只有收斥候及空兽潮为下一批腾位可直接收回成员")
+    hush = compact(method_body(ev, "private void HushScout("))
+    in_order(hush, ["if (scoutPhase == BestiaryScoutPhase.Pending) { scoutPhase = BestiaryScoutPhase.Gone; return; }",
+                    "scoutPhase != BestiaryScoutPhase.Out || scoutAlerted", "scout.Mode == BestiaryEcoMode.Flee) return;",
+                    "camera.WorldToViewportPoint(", "scoutPhase = BestiaryScoutPhase.Gone; RecallScout();"],
+             "岚君在场时只收没惊动、出了画面的斥候", errors)
+    if len(re.findall(r"(?<![\w.])RecallScout\(\);", ev)) != 2 or "RecallScout();" not in (method_body(ev, "private void EscapeScout(") or ""):
+        errors.append("斥候只在逃掉和岚君来了这两处收回")
+    events_tick = compact(method_body(ev, "private void TickEvents("))
+    in_order(events_tick, ["if (!horde && StormLord.Active == null && BestiaryEventRules.HordeDawnRolled(Seed, lairKilled, dawn)) StartHorde(",
+                           "if (StormLord.Active != null) HushScout();", "if (scoutPhase != BestiaryScoutPhase.None) TickScout(player, now);"],
+             "打岚君时黎明不起兽潮、斥候先收再记账", errors)
     for banned in (r"CreateCharacterAsync\(", r"\bDestroy\(", r"dropBoxOnDead", r"\blootUsed\b", r"\binFlight\s*[-+]",
                    r"setActiveByPlayerDistance", r"\bcensus\.\w+\s*[-+]?=(?!=)", r"\baliveCap\s*=(?!=)", r"\bOfficialCeiling\b"):
         if re.search(banned, ev):
@@ -788,10 +807,11 @@ def main():
         "float min = BestiaryRules.OfficialMinSpawnDistance * BestiaryRules.OfficialMinSpawnDistance;",
         "for (int k = 0; k < BestiaryRules.MaxFollowerTries; k++)",
         "BestiaryRules.FollowerOffset(Seed, attempts, k, out dx, out dz);",
-        "if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(leaderAt.x + dx, leaderAt.y, leaderAt.z + dz), leaderAt, 1.5f, 0f, out resolved) || !FieldAdventureRoute.IsWalkable(leaderAt, resolved)) { unreachable++; continue; }",
+        "if (!SpawnPositionHelper.TryResolveReachableFrom(new Vector3(leaderAt.x + dx, leaderAt.y, leaderAt.z + dz), leaderAt, 1.5f, 0f, out resolved)) { unreachable++; continue; }",
         "if ((resolved - playerAt).sqrMagnitude < min) continue;",
+        "if (!FieldAdventureRoute.IsWalkable(leaderAt, resolved)) { unreachable++; continue; }",
         "position = resolved; return true;",
-    ], "TryFollowerPoint（领队身边吸附连通、真走得到、离玩家不近于官方 25 m）", errors)
+    ], "TryFollowerPoint（领队身边吸附连通、先判 25 m 玩家间距再寻路）", errors)
     if len(re.findall(r"\bContinuePack\(", raid)) != 2 or len(re.findall(r"\bpackLeft\s*=(?!=)", raid)) != 2:
         errors.append("补手下只许在 Tick 里调一处 ContinuePack，只数只在刷出精英时设、EndPack 时清")
 

@@ -67,7 +67,7 @@ foreach ($id in $counts.Keys) {
 }
 # The storm dragon and the three storm envoys are assembled in code from named pieces (Integration/BossSignature/Storm); without all of them they never spawn.
 $named = [ordered]@{
-    stormlord = @('head.brcm', 'body.brcm', 'tail.brcm', 'wing.brcm', 'claw.brcm', 'ribbon.png')
+    stormlord = @('head.brcm', 'body.brcm', 'tail.brcm', 'wing.brcm', 'claw.brcm', 'limb.brcm', 'ribbon.png', 'stormlord_fx', 'stormlord_shadow')
     tg_envoy_anchor = @('hull.brcm', 'boom_hook.brcm', 'hook.brcm', 'boom_chain.brcm', 'chain.brcm', 'anchor.brcm')
     ls_envoy_derail = @('engine.brcm', 'tender.brcm', 'car.brcm')
     si_envoy_longsail = @('body.brcm', 'head.brcm', 'wing_right.brcm', 'wing_left.brcm', 'leg_right.brcm', 'leg_left.brcm')

@@ -456,7 +456,7 @@ namespace BossRush
 
         private void RemoveZombieModePlayerProjectileRuntime(Projectile projectile)
         {
-            if (projectile == null)
+            if (zombieModePlayerProjectileRuntimeIds.Count == 0 || projectile == null)
             {
                 return;
             }

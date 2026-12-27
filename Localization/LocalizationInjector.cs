@@ -258,7 +258,7 @@ namespace BossRush
             new string[] { "离紫毒远点，标签泡烂了我还怎么对账？", "Keep that poison off my labels. I need to read those numbers." },
 
             // ============ 标准BossRush模式 ============
-            new string[] { "带船票选张图，就能去竞技场。难度看路牌。", "Take a ticket and pick a map. Set the difficulty at the signpost." },
+            new string[] { "听说揣着船票、挑好地儿就能进竞技场——门槛高低看门口那块路牌。", "Word is a ticket and a map get you into the arena—check the signpost out front for how rough it'll be." },
             new string[] { "竞技场里的枪声我听惯了，就是听不惯欠账。", "I'm used to gunfire in the arena. Unpaid tabs, never." },
             new string[] { "通关先等一等，奖励箱还没落地呢。", "Cleared it? Wait for the reward crate to land." },
             new string[] { "撤离点排队的人，脸比我送错单那天还白。", "People queued at extraction: paler than I was the day I misdelivered." },
@@ -323,7 +323,7 @@ namespace BossRush
             new string[] { "龙皇那炮响过一回，我耳朵嗡嗡响了半个月。", "That cannon went off once. My ears rang for two weeks." },
 
             // ============ 地图 ============
-            new string[] { "头一回去，先挑DEMO终极挑战，场地平，好看清路。", "First time out? Try DEMO Ultimate Challenge. Flat ground, clear sightlines." },
+            new string[] { "头一回跑单？先去DEMO终极挑战溜一圈，场地平，好摸清脚下的路。", "First run? Try DEMO Ultimate Challenge first—flat ground, easy to keep your bearings." },
             new string[] { "雪地的单最难送。字迹一冻，收件人是谁都看不清。", "Snow deliveries are the worst. Once the ink freezes I can't read the name." },
             new string[] { "J-Lab的单我不爱送，总觉得背后有人看。", "I hate J-Lab deliveries. Always feels like someone's watching." },
             new string[] { "迷宫拐角多，别光盯着眼前那个Boss。", "Lots of corners in the Maze. Watch more than the boss in front." },
@@ -354,10 +354,10 @@ namespace BossRush
             new string[] { "戒指我经手过，盒子总比里头的东西重。", "I've handled a ring or two. The box always weighs more than the ring." },
 
             // ============ 快递牌 ============
-            new string[] { "快递牌能把东西寄回家，急用时翻翻背包。", "An Awen Courier Token ships your things home. Check your bag in a pinch." },
+            new string[] { "包裹沉得走不动？翻翻背包里有没有我的快递牌，喊一声就能给你捎回家。", "Pack too heavy to run? Dig out one of my courier tokens—give me a shout and I'll haul it home." },
 
             // ============ 扫箱令 ============
-            new string[] { "划地为营和血猎追击会奖扫箱令，留着叫我。", "Faction War and Blood Hunt award Loot Sweep Tokens. Use one to call me." },
+            new string[] { "从划地为营和血猎追击活着出来的人，偶尔会带回一枚扫箱令——吹一声，我替你跑腿捡箱。", "Folks walking out of Faction War and Blood Hunt sometimes carry a Loot Sweep Token—wave one and I'll haul the crates." },
 
             // ============ 荒野号角 ============
             new string[] { "有坐骑的人从来不挑路。我挑，因为我用两条腿。", "People with mounts never pick their roads. I do. I'm on foot." },
@@ -378,8 +378,8 @@ namespace BossRush
             new string[] { "勋章比快递轻，我更愿意送勋章。", "Medals weigh less than parcels. I'd rather deliver medals." },
 
             // ============ 营旗/血猎收发器 ============
-            new string[] { "营旗认准颜色再带，别进了场才认错队伍。", "Check your flag before leaving. Know which side you're on." },
-            new string[] { "血猎追击要船票加收发器，落一样白跑。", "Blood Hunt needs a ticket and the transceiver. Miss one and it's a wasted trip." },
+            new string[] { "出门前可把营旗颜色看真切了，我上回就见人进场才发现站错边。", "Check the color on your banner before heading out—saw someone realize they picked the wrong side halfway in." },
+            new string[] { "想去血猎追击？船票和收发器缺一不可，上回有位粗心的白跑了一趟。", "Heading for Blood Hunt? Need both a ticket and the transceiver—one guy forgot half of it and wasted the trip." },
 
             // ============ 入场优先级 ============
             new string[] { "凭证带多了容易错。我错过单，老板念了一个月。", "Too many passes and you grab the wrong one. I misfiled a slip once. The boss nagged for a month." },
@@ -392,10 +392,10 @@ namespace BossRush
             new string[] { "老路线闭着眼都认得。可Boss不认我的路。", "I know the old routes by heart. Bosses keep changing them." },
 
             // ============ 末日丧尸模式（v2.2.0） ============
-            new string[] { "基地商人卖尸潮邀请函，一张只能进一趟。", "The base merchant sells Zombie Tide Invitations. One per run." },
+            new string[] { "基地商人抽屉里压着尸潮邀请函呢，一张只管跑一趟，想闯就提前备好。", "The base merchant keeps Zombie Tide Invitations under the counter—good for one run apiece." },
             new string[] { "尸潮那头信号不好，单子都得当面递。", "Reception's bad out at the zombie tide. Slips have to be handed over in person." },
             new string[] { "尸潮里的鬼东西我认不全，就认得它们从不签收。", "I can't name half of what's in the tide. I do know none of them sign for anything." },
-            new string[] { "带尸潮信标能跳过准备读秒，想好了再用。", "A Zombie Tide Beacon skips the prep countdown. Be ready." },
+            new string[] { "嫌尸潮前干等着烦？听说揣着尸潮信标能催它提前开闸，想好了再按。", "Hate waiting for the tide countdown? A Zombie Tide Beacon cuts straight to it—just be sure you're ready." },
 
             // ============ 变异词条系统（v2.2.0） ============
             new string[] { "开场先留意这回碰上的怪风向，别闷头冲。", "Watch for whatever strange twist each run brings before charging in." },
@@ -403,7 +403,7 @@ namespace BossRush
             new string[] { "变异这词儿让我起鸡皮疙瘩，J-Lab 常说。", "'Mutation'... that word gives me chills. J-Lab used to say it." },
 
             // ============ 新装备货源（P0 五把武器 2026-09 已批出库；霜雷两套装同批） ============
-            new string[] { "毒蛇匕首那批新武器送到叮当那儿了，熟了去问。", "Dingdang has the new weapons, Viper Dagger included. Ask once you're on good terms." },
+            new string[] { "前几天刚把毒蛇匕首那批家伙送进叮当铺子，处熟了你去套套近乎。", "Dropped off a crate of new steel—Viper Dagger included—at Dingdang's place. Get chummy and ask." },
             new string[] { "霜雷两套甲在叮当里屋，得跟叮当处熟透了才肯拿出来。", "Dingdang keeps the frost and thunder sets in the back. You have to be good friends to see them." },
 
             // 近期内容：入口、去处与用途各说一件，旧下标不变。
@@ -425,7 +425,7 @@ namespace BossRush
             new string[] { "竞技场后山有地方整备，忙完一场再去转转。", "Check the arena's back mountain between fights. You can prepare there." },
             new string[] { "图鉴上没我的名字，我挺满意。", "I'm not in the Duckov Codex. Suits me fine." },
             new string[] { "基地能看鸭科夫日报，送报的可比我轻松。", "Read the Duckov Daily at base. Easier job than hauling crates." },
-            new string[] { "毒蛇匕首找典狱长，召唤法杖找大兴兴。", "The Warden can drop Viper Dagger; Big Xing, the Summoning Staff." },
+            new string[] { "跑腿的都传开了：想碰毒蛇匕首得盯典狱长，召唤法杖得找大兴兴那家伙。", "Word on the routes is the Warden carries Viper Dagger, and Big Xing hangs onto the Summoning Staff." },
             new string[] { "呆头鹅我送货时见过一回，后来一直绕路。", "Met Goofy Goose on a delivery once. Been taking the long way since." },
             new string[] { "三枪哥的准头我信。可乐瓶盖飞出去他都打得中。", "I believe Triple-Shot Man is accurate. He could probably hit a cola cap in flight." },
             new string[] { "新货的单子最厚，我签收的时候手都酸了。", "New stock comes with the thickest slips. My hand cramped signing for it." },
@@ -613,7 +613,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionRerollMax", "腐化已逼近上限 (>=95%)，无法继续重铸", "Corruption cap reached (>=95%)");
             InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionTierUp", "腐化升阶 [{0}]：全伤 +{1}% · 结算倍率 ×{2}", "Corruption Tier [{0}]: +{1}% DMG · x{2} Bounty");
             InjectZombieModeString("BossRush_ZombieMode_Notify_CorruptionSuppressed", "注射腐化抑制剂：-{0}% 腐化（当前 {1}%）", "Suppressant injected: -{0}% Corruption (now {1}%)");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_SurgeOvercharge", "异变涌动爆发！额外异变选卡 ({0} 选) · 支援令 +1 (现 {1})", "SURGE OVERCHARGE! Extra pick pending ({0}) · Requisition +1 ({1})");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_SurgeOvercharge", "异变涌动爆发！额外选卡待领 {0} 次 · 支援令 {1}", "Surge overcharge! Bonus picks pending: {0} · Requisitions: {1}");
             InjectZombieModeString("BossRush_ZombieMode_Notify_CrucibleBurst", "熔炉炉火爆发！已装备武器/护甲耐久全满 · 支援令 +1", "CRUCIBLE FORGE BURST! Equipped gear repaired 100% · Requisition +1");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RiftOverdrive", "裂隙加压激活：腐化 {0}% · 支援令 {1} · 下波精英提质 +1", "RIFT OVERDRIVE: Corruption {0}% · Reqs {1} · +1 Elite Quality");
             InjectZombieModeString("BossRush_ZombieMode_Notify_PointsShort", "还差 {0} 枚支援令", "Need {0} more Requisitions");
@@ -629,7 +629,7 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Notify_BeaconChannelStarted", "尸潮信标已启动，3 秒后开波。", "Zombie beacon activated. Wave starts in 3 seconds.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_ExtractionCash", "剩余净化点数结算为 {0} 现金。", "Remaining Purification Points settled as {0} cash.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RewardGranted", "获得 {0} 点净化点。", "Gained {0} Purification Points.");
-            InjectZombieModeString("BossRush_ZombieMode_Notify_RewardDeliveryFailed", "奖励发放失败，请重试。", "Reward delivery failed. Please try again.");
+            InjectZombieModeString("BossRush_ZombieMode_Notify_RewardDeliveryFailed", "奖励发放失败，请重试、换一张或跳过。", "Reward delivery failed. Retry, pick another card or skip.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_RewardFallbackPurification", "奖励物品不可用，已改为净化点 +{0}。", "Reward item unavailable; converted to Purification +{0}.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_AttributeMaxHealth", "最大生命强化已累计至 +{0}%。", "Max health bonus is now +{0}%.");
             InjectZombieModeString("BossRush_ZombieMode_Notify_AttributeBonus", "{0} 已累计至 +{1}%。", "{0} is now +{1}%.");
@@ -674,6 +674,14 @@ namespace BossRush
             InjectZombieModeString("BossRush_ZombieMode_Reward_NextBossPreview", "下一波 {0}：Boss 强度 {1} | 数量 {2} | 生命 {3}% | 伤害 {4}% | 支援 {5} | 净化收益 {6}%", "Next Wave {0}: Boss Tier {1} | Count {2} | HP {3}% | Damage {4}% | Support {5} | Purification {6}%");
             InjectZombieModeString("BossRush_ZombieMode_Reward_PointsHeader", "净化点数 {0}", "Purification {0}");
             InjectZombieModeString("BossRush_ZombieMode_Reward_PickButton", "选择", "Pick");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Skip", "跳过剩余 [K]", "Skip Remaining [K]");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipTitle", "跳过剩余选卡？", "Skip remaining picks?");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipBody", "将放弃本轮剩余的 {0} 次选卡机会。已选奖励保留。", "Give up all remaining picks this round ({0})? You keep the rewards already chosen.");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipConfirm", "确认跳过", "Skip All");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_SkipCancel", "继续选卡", "Keep Picking");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_BonusEmpty", "强化已选尽，已跳过 {0} 次加选。还可选 1 次常规奖励。", "No upgrades left. Skipped {0} bonus picks. Choose one regular reward.");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Empty", "没有可选奖励，已跳过剩余 {0} 次选卡。", "No rewards available. Skipped the remaining picks ({0}).");
+            InjectZombieModeString("BossRush_ZombieMode_Reward_Unavailable", "选卡界面加载失败，已结束本轮选卡。已选奖励保留。", "Could not load the cards. Picks ended for this round. You keep the rewards already chosen.");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshFree", "免费刷新（{0}）", "Free Refresh ({0})");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RefreshPaid", "腐化重铸 ({0})", "Corrupted Reroll ({0})");
             InjectZombieModeString("BossRush_ZombieMode_Reward_RerollFull", "腐化已达上限", "Corruption Maxed");

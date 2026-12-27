@@ -21,7 +21,7 @@ namespace BossRush
         internal CharacterRandomPreset Preset { get; private set; }
 
         /// <summary>still 问「还在不在这一趟里」：不在就当没来过（OperationCanceledException）。</summary>
-        internal static async UniTask<StormShell> BorrowAsync(string presetName, string nameKey, Vector3 at, float health, Func<bool> still)
+        internal static async UniTask<StormShell> BorrowAsync(string presetName, string nameKey, Vector3 at, float health, Func<bool> still, bool standby = false)
         {
             var shell = new StormShell();
             try
@@ -33,7 +33,7 @@ namespace BossRush
                 preset.nameKey = nameKey;
                 preset.isBoss = true;
                 preset.showName = true;
-                preset.showHealthBar = true;
+                preset.showHealthBar = !standby;
                 preset.hasSkill = false;
                 preset.skillPfb = null;
                 preset.specialAttachmentBases = new List<AISpecialAttachmentBase>();   // 底模带着一张整屏红调色，不摘掉整个画面都是红的
@@ -57,8 +57,8 @@ namespace BossRush
                 boss.Health.SetHealth(boss.Health.MaxHealth);
                 await UniTask.Yield();
                 if (!still()) throw new OperationCanceledException();
-                boss.gameObject.SetActive(true);
-                SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(boss);
+                boss.gameObject.SetActive(!standby);
+                if (!standby) SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(boss);
                 return shell;
             }
             catch
@@ -68,9 +68,19 @@ namespace BossRush
             }
         }
 
+        internal void Activate(Vector3 at)
+        {
+            Boss.Health.SetInvincible(true);
+            if (Boss.movementControl != null) Boss.movementControl.enabled = false;
+            Boss.transform.position = at;
+            Boss.gameObject.SetActive(true);
+            SpawnedEnemyActivationHelper.ReleaseFromPlayerDistanceSleep(Boss);
+        }
+
         internal void ShowHealth()
         {
             if (Boss == null || Boss.Health == null) return;
+            Preset.showHealthBar = true;
             Boss.Health.showHealthBar = true;
             Boss.Health.RequestHealthBar();
         }
@@ -95,12 +105,20 @@ namespace BossRush
             }
         }
 
+        // 同一趟多次摇铃时复用官方底模。只留弱引用，切图后允许 Unity 卸载原资源。
+        private static WeakReference<CharacterRandomPreset> lastBase;
         private static CharacterRandomPreset FindBase()
         {
+            CharacterRandomPreset known;
+            if (lastBase != null && lastBase.TryGetTarget(out known) && known != null) return known;
             CharacterRandomPreset[] presets = Resources.FindObjectsOfTypeAll<CharacterRandomPreset>();
             foreach (string key in SandstormChampionConfig.BasePresetNames)
                 foreach (CharacterRandomPreset preset in presets)
-                    if (preset != null && preset.nameKey == key) return preset;
+                    if (preset != null && preset.nameKey == key)
+                    {
+                        lastBase = new WeakReference<CharacterRandomPreset>(preset);
+                        return preset;
+                    }
             return null;
         }
     }

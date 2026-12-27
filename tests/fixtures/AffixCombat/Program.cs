@@ -275,6 +275,11 @@ internal static class Program
         player.Hold(Affixed(AffixDefinitions.Id_Lifesteal, AffixDefinitions.Id_Overcharge));
         player.Health.CurrentHealth = 50f;
         int lifesteals = AffixTriggerFeedback.Lifesteals, overcharges = AffixTriggerFeedback.Overcharges;
+        // 同一发射击结算前，拿同型号武器的敌人先击中另一名敌人。
+        ItemAgent_Gun.Shoot();
+        Enemy().Health.Hurt(Hit(Enemy()));
+        Check(player.Health.CurrentHealth == 50f && AffixTriggerFeedback.Lifesteals == lifesteals
+            && AffixTriggerFeedback.Overcharges == overcharges, "NPC crossfire must not proc the player's weapon affixes");
         CharacterMainControl target = Enemy();
         target.Health.Hurt(Hit(player));
         Check(AffixTriggerFeedback.Lifesteals == lifesteals + 1 && AffixTriggerFeedback.LastHealed > 0f

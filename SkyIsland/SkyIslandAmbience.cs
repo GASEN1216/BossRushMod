@@ -17,7 +17,7 @@ namespace BossRush
             /// <summary>发声体上的官方 AudioObject：发声体被别处先销毁时仍能停掉它手里的 FMOD 事件（见 Stop）。</summary>
             internal Duckov.AudioObject Audio;
             internal int Flag;
-            internal bool Near, Looping, FrogChorus;
+            internal bool Near, Looping, FrogChorus, Endless;
             internal string Ambient;
             internal float NextSound, Phase;
             internal float Speed;
@@ -25,6 +25,8 @@ namespace BossRush
 
         private readonly List<Device> devices = new List<Device>();
         private readonly string soundDirectory;
+        /// <summary>装置上那几道流动的光（观感包的共享材质，只借用）。</summary>
+        private readonly Material flow;
         private int flags = -1;
         private SkyIslandStoryData appliedStory;
         private bool frogsHome;
@@ -39,6 +41,7 @@ namespace BossRush
             try
             {
                 soundDirectory = Path.Combine(ModBehaviour.GetModPath(), "Assets", "Sounds", "SkyIsland");
+                flow = new SkyIslandKit(root.transform).Paint("flow");
                 // 官方音效入口及其 owner 的停止方法经 BossRushOfficialAudio 反射（正式构建不引用 FMOD），不持有全局音源。
                 Add(root, "POI_B", 0, new Color(1f, .82f, .50f), "wind_chimes.wav", 5f);
                 Add(root, "Search_D", (int)SkyIslandStoryFlag.WindBeacon, new Color(.45f, .90f, .78f), "island_wind.wav", 48f);
@@ -47,6 +50,14 @@ namespace BossRush
                 Add(root, "Search_C", (int)SkyIslandStoryFlag.PlantingDelivered, new Color(.98f, .70f, .52f), null, 65f);
                 Add(root, "Search_H", (int)SkyIslandStoryFlag.Ending, new Color(1f, .88f, .57f), null, 6f);
                 AddFrogPool(root);
+                // 六道瀑布和梯田的筒车：走近了听得见水。位置取自观感包的造形脚本（falls.py 的 SITES、waterwheel.py 的轴心）。
+                AddWater(root, "B", new Vector3(-33f, 5f, -147f), "waterfall.wav");
+                AddWater(root, "C", new Vector3(-203f, 10f, -137f), "waterfall.wav");
+                AddWater(root, "D", new Vector3(-186f, 16f, 15f), "waterfall.wav");
+                AddWater(root, "F", new Vector3(148f, 15f, -122.5f), "waterfall.wav");
+                AddWater(root, "H", new Vector3(44f, 26f, 174f), "waterfall.wav");
+                AddWater(root, "S1", new Vector3(-299f, 7f, -124.5f), "waterfall.wav");
+                AddWater(root, "Wheel", new Vector3(-199.2f, 12f, -73.5f), "wheel_water.wav");
                 // 场景常驻 BGM：登岛（落在登云码头）即起播并循环，Boss 曲结束后由协调器接回；没配曲目或文件缺失时什么也不做。
                 // 只在码头放（owner 2026-10-01：一直放太吵），离开码头由 SetDockMusic 释放，回到码头再接上。
                 bgmOwner = root;
@@ -85,6 +96,16 @@ namespace BossRush
                 NextSound = Time.time + 2f, Phase = 5f });
         }
 
+        /// <summary>一处水声：无灯、无碰撞的发声体，走近了循环，走开就停。</summary>
+        private void AddWater(GameObject map, string name, Vector3 at, string file)
+        {
+            var owned = new GameObject("SkyIslandWater_" + name);
+            owned.transform.SetParent(map.transform, false);
+            owned.transform.position = at;
+            owned.SetActive(false);
+            devices.Add(new Device { Root = owned, Ambient = file, Endless = true, NextSound = Time.time + 1f });
+        }
+
         internal void ApplyStory(SkyIslandStoryData data)
         {
             if (disposed || data == null || ReferenceEquals(appliedStory, data)) return;
@@ -114,49 +135,51 @@ namespace BossRush
             device.Light.range = required == (int)SkyIslandStoryFlag.Ending ? 20f : 12f;
             device.Light.color = color;
             device.Light.intensity = 0;
-            // 独立光丝没有 collider，不会改变合并场景网格、寻路或射线命中。
+            // 装置修好之后，头顶上有几道光绕着它慢慢走：风的装置是三道往外甩开的旋臂，灯和钟是互相错着的几道环。
+            // 没有 collider，不会改变合并场景网格、寻路或射线命中。
             if (required == (int)SkyIslandStoryFlag.WindBeacon || required == (int)SkyIslandStoryFlag.PlantingDelivered)
             {
-                for (int i = 0; i < 4; i++)
-                {
-                    float angle = i * Mathf.PI * .5f;
-                    Vector3 axis = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-                    Vector3 side = new Vector3(-axis.z, 0, axis.x);
-                    Line(rotor.transform, color, new[] { Vector3.zero, axis * 1.6f, axis * .7f + side * .5f, Vector3.zero }, false);
-                }
+                for (int i = 0; i < 3; i++) Arc(rotor.transform, color, .35f, 1.85f, i * 120f, 205f, Vector3.zero);
             }
             else
             {
-                Vector3[] points = new Vector3[24];
-                for (int i = 0; i < points.Length; i++)
-                {
-                    float angle = i * Mathf.PI * 2f / points.Length;
-                    float radius = required == (int)SkyIslandStoryFlag.StarLamp ? (i % 3 == 0 ? 1.6f : .85f) : 1.2f;
-                    points[i] = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle * 2) * .18f, Mathf.Sin(angle) * radius);
-                }
-                Line(rotor.transform, color, points, true);
+                float size = required == (int)SkyIslandStoryFlag.Ending ? 1.5f : required == (int)SkyIslandStoryFlag.StarLamp ? 1.25f : 1f;
+                Arc(rotor.transform, color, 1.35f * size, 1.35f * size, 0f, 250f, new Vector3(16f, 0f, 0f));
+                Arc(rotor.transform, color, 1.05f * size, 1.05f * size, 150f, 235f, new Vector3(-38f, 0f, 24f));
+                if (required != 0) Arc(rotor.transform, color, .75f * size, .75f * size, 280f, 220f, new Vector3(58f, 0f, -20f));
             }
             owned.SetActive(false);
         }
 
-        private static void Line(Transform parent, Color color, Vector3[] points, bool loop)
+        /// <summary>
+        /// 一道绕着装置走的光：从 <paramref name="start"/> 度起扫过 <paramref name="sweep"/> 度，半径从 <paramref name="inner"/> 走到 <paramref name="outer"/>，
+        /// 两头收细淡出；整道弧按 <paramref name="tilt"/> 歪着放。几股细丝在光带里自己扭着往前流（观感包 flow）。
+        /// </summary>
+        private void Arc(Transform parent, Color color, float inner, float outer, float start, float sweep, Vector3 tilt)
         {
+            const int points = 40;
             GameObject child = new GameObject("LightFilament");
             child.transform.SetParent(parent, false);
+            child.transform.localRotation = Quaternion.Euler(tilt);
             LineRenderer line = child.AddComponent<LineRenderer>();
-            // 光丝是「光」：走共享特效工厂的加色软边带（跨线宽羽化）。旧材质是共享粒子材质，它的 _TintColor 从 2× 改回中性 1× 之后
-            // 这些线会变成平涂的彩色细条（VB-27）；加色才读得出发光。工厂不可用时退回共享粒子材质。
-            Material glow = SkyIslandImpactFx.SoftLineMaterial(true);
-            line.sharedMaterial = glow != null ? glow : BossRush.Common.Effects.RingParticleEffect.GetSharedParticleMaterial();
-            line.textureMode = LineTextureMode.Stretch;
+            line.sharedMaterial = flow;
+            line.textureMode = LineTextureMode.Tile;
             line.useWorldSpace = false;
-            line.startWidth = line.endWidth = .08f;
-            line.startColor = line.endColor = new Color(color.r, color.g, color.b, .85f);
-            line.loop = loop;
-            line.positionCount = points.Length;
-            line.SetPositions(points);
+            line.loop = false;
+            line.numCornerVertices = 2;
+            line.positionCount = points;
+            for (int i = 0; i < points; i++)
+            {
+                float t = i / (points - 1f);
+                float angle = (start + sweep * t) * Mathf.Deg2Rad;
+                float radius = Mathf.Lerp(inner, outer, t);
+                line.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(t * Mathf.PI * 2f) * .10f, Mathf.Sin(angle) * radius));
+            }
+            line.widthCurve = new AnimationCurve(new Keyframe(0f, .25f), new Keyframe(.35f, 1f), new Keyframe(.7f, .9f), new Keyframe(1f, .2f));
+            line.widthMultiplier = .46f;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             line.receiveShadows = false;
+            SkyIslandBossRigs.SoftEnds(line, new Color(color.r, color.g, color.b, .9f), .3f);
         }
 
         internal void ApplyStoryFlags(int value)
@@ -190,7 +213,7 @@ namespace BossRush
                 if (device.Light != null)
                     device.Light.intensity = 1.2f + Mathf.Sin(Time.time * 1.5f + device.Phase) * .18f;
                 if (device.Ambient == null || Time.time < device.NextSound || device.Looping) continue;
-                bool loop = device.Ambient == "island_wind.wav";
+                bool loop = device.Endless || device.Ambient == "island_wind.wav";
                 device.Looping = Play(device, device.Ambient, loop) && loop;
                 device.NextSound = Time.time + (loop ? 10 : 13 + device.Phase);
             }

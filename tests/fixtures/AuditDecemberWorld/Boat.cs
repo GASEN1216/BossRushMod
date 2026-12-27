@@ -36,6 +36,7 @@ namespace BossRush
         {
             public const string BundleRelativePath = "island";
             public static bool IsBundleDeployed() { return true; }
+            public static string MissingBundle() { return null; }
         }
         private class SkyIslandDepartureInteractable : InteractableBase
         {

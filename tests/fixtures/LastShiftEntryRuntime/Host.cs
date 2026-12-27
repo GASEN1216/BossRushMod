@@ -223,9 +223,17 @@ namespace BossRush
 
     public class LastShiftJeffIntro : IDisposable
     {
+        public static int Injected;
+        public static void InjectLocalizations() { Injected++; }
         public LastShiftJeffIntro(object projection) { }
         public void Tick() { }
         public void Dispose() { }
+    }
+
+    public static class LastShiftEnemyIdentity
+    {
+        public static int Injected;
+        public static void InjectLabels() { Injected++; }
     }
 
     public class OfficialQuestRuntime { public object Projection; }

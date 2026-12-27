@@ -28,7 +28,6 @@ namespace BossRush
         private const float MODEF_BOUNTY_RADAR_REGULAR_SIZE = 52f;
         private const float MODEF_BOUNTY_RADAR_LEADER_SIZE = 64f;
         private const float MODEF_BOUNTY_RADAR_WORLD_HEIGHT = 1.4f;
-        private const float MODEF_BOUNTY_RADAR_GUIDE_SIZE = 760f;
         private const float MODEF_BOUNTY_RADAR_EDGE_MARGIN = 54f;
         private const int MODEF_BOUNTY_RADAR_CANVAS_ORDER = BossRushUILayers.ModeFBountyRadar;
         private const string MODEF_BOUNTY_RADAR_REGULAR_SPRITE_PATH = "Assets/ui/bounty_circle_regular.png";
@@ -47,7 +46,6 @@ namespace BossRush
 
         private GameObject modeFBountyRadarCanvasObject = null;
         private RectTransform modeFBountyRadarCenterRect = null;
-        private Image modeFBountyRadarGuideImage = null;
         private ModeFBountyRadarEntryUi modeFBountyLeaderRadarEntry = null;
         private readonly List<ModeFBountyRadarEntryUi> modeFBountyRadarEntries = new List<ModeFBountyRadarEntryUi>();
         private readonly List<ModeFBountyRadarTarget> modeFBountyRadarTargetScratch = new List<ModeFBountyRadarTarget>();
@@ -85,13 +83,14 @@ namespace BossRush
             public RectTransform pulseRect;
             public Image pulseImage;
             public RectTransform directionRect;
-            public Image directionImage;
             public Image icon;
             public TextMeshProUGUI countText;
             public RectTransform distanceRect;
-            public Image distanceBackground;
             public TextMeshProUGUI distanceText;
             public bool leaderStyle;
+            public int shownMarks;
+            public int shownMeters = -1;
+            public string shownDistancePrefix;
             /// <summary>正在淡出（目标进入视野 / 名额被挤掉），alpha 到 0 再 SetActive(false)。</summary>
             public bool hiding;
         }
@@ -139,6 +138,16 @@ namespace BossRush
             }
         }
 
+        // 单次改名或印记转移只影响当事人的名牌。未建血条的角色会在首次绑定时读取最新状态。
+        private void MarkModeFActorHealthBarNameDirty(CharacterMainControl actor)
+        {
+            HealthBar bar;
+            if (actor != null && TryGetCachedModeFHealthBar(actor.Health, out bar))
+            {
+                ClearModeFHealthBarOverrideCache(bar);
+            }
+        }
+
         private void SyncModeFHealthBarNameLanguageState()
         {
             bool isChinese = L10n.IsChinese;
@@ -166,16 +175,17 @@ namespace BossRush
             int targetId = target.GetInstanceID();
             int barId = healthBar.GetInstanceID();
             int previousTargetId = 0;
-            if (modeFHealthBarTargetIdsByBarId.TryGetValue(barId, out previousTargetId) &&
-                previousTargetId != targetId)
+            if (modeFHealthBarTargetIdsByBarId.TryGetValue(barId, out previousTargetId))
             {
-                HealthBar previousBar = null;
+                HealthBar previousBar;
                 if (modeFHealthBarCacheByTargetId.TryGetValue(previousTargetId, out previousBar) &&
                     object.ReferenceEquals(previousBar, healthBar))
                 {
+                    if (previousTargetId == targetId) return;
                     modeFHealthBarCacheByTargetId.Remove(previousTargetId);
                 }
 
+                // 血条被池化或映射已被另一个血条接管，旧名字不能沿用。
                 modeFHealthBarDesiredTextByBarId.Remove(barId);
                 modeFHealthBarAppliedVersionByBarId.Remove(barId);
             }
@@ -302,7 +312,8 @@ namespace BossRush
         /// <summary>
         /// 广播榜首变化
         /// </summary>
-        private void BroadcastModeFLeaderChange(CharacterMainControl newLeader, int marks)
+        private void BroadcastModeFLeaderChange(CharacterMainControl newLeader, int marks,
+            CharacterMainControl killer, CharacterMainControl victim)
         {
             try
             {
@@ -311,13 +322,16 @@ namespace BossRush
                 string leaderName = GetModeFActorDisplayName(newLeader, leaderIsPlayer);
                 string markTextZh = BuildModeFMarkText(marks, true);
                 string markTextEn = BuildModeFMarkText(marks, false);
-                string contextZh;
-                string contextEn;
-                if (TryConsumeModeFLeaderChangeContext(out contextZh, out contextEn))
+                // 只有榜首或榜首印记数发生变化时才需要击杀文案。
+                if (victim != null)
                 {
+                    string killerName = GetModeFActorDisplayName(killer, true);
+                    string victimName = GetModeFActorDisplayName(victim, false);
                     owner.ShowBigBanner(L10n.T(
-                        contextZh + " " + markTextZh,
-                        contextEn + " " + markTextEn
+                        ModBehaviour.RichWarningTag + killerName + "</color> 杀死了 " + ModBehaviour.RichDangerTag + victimName
+                            + "</color>，并成为悬赏榜首！ " + markTextZh,
+                        ModBehaviour.RichWarningTag + killerName + "</color> killed " + ModBehaviour.RichDangerTag + victimName
+                            + "</color> and became the Bounty Leader! " + markTextEn
                     ));
                 }
                 else
@@ -397,7 +411,7 @@ namespace BossRush
             modeFNextPlayerNameRefreshTime = Time.unscaledTime + MODEF_PLAYER_NAME_CACHE_INTERVAL;
             if (!string.Equals(previousName, modeFCachedPlayerName, StringComparison.Ordinal))
             {
-                MarkModeFHealthBarNamesDirty();
+                MarkModeFActorHealthBarNameDirty(CharacterMainControl.Main);
             }
 
             return modeFCachedPlayerName;
@@ -419,7 +433,7 @@ namespace BossRush
             marker.DisplayName = displayName;
             marker.NameKey = nameKey;
             marker.OriginalFaction = originalFaction;
-            MarkModeFHealthBarNamesDirty();
+            MarkModeFActorHealthBarNameDirty(actor);
         }
 
         private string TryGetModeFBossDisplayName(CharacterMainControl actor)

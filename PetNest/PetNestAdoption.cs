@@ -142,6 +142,54 @@ namespace BossRush
                             name + " sits by Dingdang's door every day and runs over whenever someone comes in, in case it's you!");
                 }
             }
+            if (npcId == NurseAffinityConfig.NPC_ID)
+            {
+                switch (personalityId)
+                {
+                    case PetNestTuning.PersonalityLazy:
+                        return L10n.T(name + "总缩在药柜最底格的棉垫上打盹，我换药时都不忍心吵它。",
+                            name + " curls up on the cotton mat under the medicine cabinet all day—I hate waking it during rounds.");
+                    case PetNestTuning.PersonalityReckless:
+                        return L10n.T(name + "刚把整卷纱布滚得满屋都是……行吧，看着还挺精神。",
+                            name + " just unspooled a whole bandage across the floor... fine, at least it's lively.");
+                    case PetNestTuning.PersonalityCautious:
+                        return L10n.T(name + "只敢在我洗完手没消毒水味的时候凑过来。",
+                            name + " only edges close once I've washed the antiseptic off my hands.");
+                    default:
+                        return L10n.T(name + "每天蹲在诊所门槛边盯着路，听见脚步声就竖耳朵。",
+                            name + " sits at the clinic step watching the lane, ears up at every footstep.");
+                }
+            }
+            if (npcId == "tidegate_zhabo")
+            {
+                return L10n.T(name + "老跟着我蹲在闸口看水位，拍一下水花能盯半天。",
+                    name + " squats beside me at the sluice watching the waterline—one splash keeps it riveted all morning.");
+            }
+            if (npcId == "sky_qinghe")
+            {
+                return L10n.T(name + "帮不上种地，倒挺会往刚浇完水的田埂上打滚，沾一身泥。",
+                    name + " isn't much help farming, mostly just rolls on the wet ridges till it's caked in mud.");
+            }
+            if (npcId == "sky_weibai")
+            {
+                return L10n.T(name + "最爱盯着风铃穗子跳，扑不到就冲着我哼哼。",
+                    name + " loves leaping at the chime tassels—huffs at me whenever it misses.");
+            }
+            if (npcId == "sky_fuzhou")
+            {
+                return L10n.T(name + "认得我的绳结，每次收缆它都要叼住尾头往回拽。",
+                    name + " knows my mooring ropes—tugs the bitter end every time I coil up.");
+            }
+            if (npcId == "sky_miantai")
+            {
+                return L10n.T(name + "嗅见药臼味就打喷嚏，倒学会自己躲回干草窝了。",
+                    name + " sneezes every time it sniffs the mortar, so it learned to nap in the hay basket.");
+            }
+            if (npcId == "sky_zheling")
+            {
+                return L10n.T(name + "巡夜的时候老跟在我脚后跟，走三步停一步学我望风。",
+                    name + " shadows my heels on night watch—stops every three paces like it's checking the wind too.");
+            }
             switch (personalityId)
             {
                 case PetNestTuning.PersonalityLazy:

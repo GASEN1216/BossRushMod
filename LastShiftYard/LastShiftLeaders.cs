@@ -12,7 +12,7 @@ namespace BossRush
     /// 带守货岗、或从签过两柜起随押运车厢下来。不是 Boss（没有 Boss 血条、不掉专属物），血比押运员厚，各有一招只有他会的：
     /// - 信号工长「红灯点名」（找人的）：看得见玩家时举手提红灯，一道红光照向玩家，1.4 秒内一直照着就点上名——
     ///   附近 40 m 内围坐、站岗的守货岗全醒，附近没交火的押运直扑玩家，玩家脚下跟一圈红光 6 秒。躲到墙、车厢或检修蒸汽后面红光就断。先打他。
-    /// - 调车长「溜放」（封路的）：站定举红旗、轮缘一声尖啸，从脚下朝玩家铺一条黄黑预警带，1.1 秒后放出一辆溜放推车顺着带子冲过去，
+    /// - 调车长「溜放」（封路的）：站定举红旗、轮缘一声尖啸，从脚下朝玩家铺一条压着金斜杠的朱砂预警带，1.1 秒后放出一辆溜放推车顺着带子冲过去，
     ///   撞到谁算谁——玩家掉一截血，押运员（包括他自己手下）掉得更多。墙、掩体和进站的车厢都能把车拦下。侧移出带；或者站到他手下身后让车替你打。
     /// - 押运班长「车挡 / 压上来」（推进的）：看得见玩家时把一辆轨道检查车推到身前当掩体（挡子弹，22 秒后撤走，玩家也能借它躲）；
     ///   玩家躲在掩体后 2.5 秒不露头，他吼一声，周围的押运从两边包抄、直扑玩家。打掉他，手下就不会包抄。
@@ -27,7 +27,7 @@ namespace BossRush
         internal const float LampReach = 30f, LampCharge = 1.4f, LampCooldown = 16f, LampFizzleCooldown = 5f, CallRadius = 40f, CallSeconds = 12f, MarkSeconds = 6f;
         // 调车长
         internal const float ShuntMin = 6f, ShuntReach = 28f, ShuntTelegraph = 1.1f, ShuntMaxLength = 34f, ShuntCooldown = 8f;
-        internal const float CartSpeed = 15f, CartLead = 1.2f, CartHitRadius = 1.15f, CartDamagePlayer = 35f, CartDamageEnemy = 60f, CartHalf = .75f;
+        internal const float CartSpeed = 15f, CartLead = 1.2f, CartHitRadius = 1.05f, CartDamagePlayer = 35f, CartDamageEnemy = 60f, CartHalf = .75f;
         // 押运班长
         internal const float TrolleyMin = 7f, TrolleyMax = 28f, ShoveWindup = .7f, TrolleyLife = 22f, TrolleyCooldown = 14f, TrolleyAhead = 2.4f;
         internal const float PushAfter = 2.5f, PushCooldown = 12f, PushRadius = 25f, PushSide = 6f;
@@ -202,13 +202,13 @@ namespace BossRush
             if (chiefFx != null) chiefFx.Lamp(engaged || st.Move == LeaderMove.Charge, now);
             if (st.MarkUntil >= 0f)
             {
-                if (now < st.MarkUntil) fx.Mark(player.transform.position, (st.MarkUntil - now) / MarkSeconds, now);
+                if (now < st.MarkUntil) fx.Mark(player.transform.position, (st.MarkUntil - now) / MarkSeconds);
                 else { fx.HideMark(); st.MarkUntil = -1f; }
             }
             if (st.Move == LeaderMove.Charge)
             {
                 float charge = (now - st.Start) / LampCharge;
-                fx.Beam(LampPoint(g), Chest(player.transform.position), Mathf.Clamp01(charge), now);
+                fx.Beam(LampPoint(g), Chest(player.transform.position), charge);
                 if (now >= st.NextLook)
                 {
                     st.NextLook = now + .1f;
@@ -245,7 +245,7 @@ namespace BossRush
             int woke = SquadsHearCall(at, CallRadius), sent = 0;
             foreach (Guard other in guards)
             {
-                if (other == g || !IsAlive(other) || other.Boss || other.Squad != null || other.Ai == null || other.Suspended) continue;
+                if (other == g || !IsAlive(other) || other.Boss || other.Squad != null || other.Ai == null || other.Suspended || OffLeash(other)) continue;
                 if (FlatDistance(other.Character.transform.position, at) > CallRadius + 5f) continue;
                 PointAtPlayer(other.Ai);
                 Lure(other, Snap(at + new Vector3((other.Index % 3 - 1) * 3f, 0f, (other.Index % 2) * 3f - 1.5f)), now + CallSeconds);
@@ -275,7 +275,7 @@ namespace BossRush
             {
                 float age = now - st.Start;
                 if (now >= st.NextLook) { st.NextLook = now + .1f; st.Shown = CartRun(st.Origin, st.Dir, st.Length); }
-                chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * (st.Shown * Mathf.Clamp01(age / .35f)), CartHalf, Mathf.Clamp01(age / ShuntTelegraph), false, 1f, now);
+                chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * st.Shown, CartHalf, Mathf.Clamp01(age / ShuntTelegraph), false, 1f);
                 chiefFx.Flag(true, now);
                 chiefFx.Tick(now);
                 if (age >= ShuntTelegraph) ReleaseCart(g, st, now);
@@ -341,21 +341,21 @@ namespace BossRush
             float travelled = CartLead + CartSpeed * (now - st.Start);
             if (now >= st.NextLook) { st.NextLook = now + .1f; st.Shown = Mathf.Min(st.Shown, CartRun(st.Origin, st.Dir, st.Length)); }
             float fade = Mathf.Clamp01((st.Shown - travelled) / 4f + .3f);
-            if (chiefFx != null) { chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * st.Shown, CartHalf, 1f, true, fade, now); chiefFx.Flag(false, now); }
+            if (chiefFx != null) { chiefFx.Lane(0, st.Origin, st.Origin + st.Dir * st.Shown, CartHalf, 1f, true, fade); chiefFx.Flag(false, now); }
             if (travelled >= st.Shown)
             {
                 Vector3 stop = st.Origin + st.Dir * st.Shown;
                 SkyIslandImpactFx.Puff(world.Root.transform, stop, .9f, 10);
                 SkyIslandImpactFx.Sparks(world.Root.transform, stop + Vector3.up * .5f, LastShiftChiefFx.Amber, 8);
                 SkyIslandImpactFx.Shake(stop, .3f);
-                if (st.Cart != null) st.Cart.SetActive(false);
                 Interrupt(st, now);
                 st.Cooldown = now + ShuntCooldown;
                 return;
             }
             PlaceCart(st, travelled);
             Vector3 at = st.Cart.transform.position;
-            if (!st.HitPlayer && player != null && player.Health != null && !player.Health.IsDead && Near(at, player.transform.position))
+            // 翻滚中不算，和官方子弹、近战、爆炸同一口径（ExplosionManager 查 Dashing）。
+            if (!st.HitPlayer && player != null && player.Health != null && !player.Health.IsDead && !player.Dashing && Near(at, player.transform.position))
             {
                 st.HitPlayer = true;
                 HurtFrom(g.Character, player.Health, CartDamagePlayer, at, st.Dir, false);
@@ -456,7 +456,7 @@ namespace BossRush
             box.size = bounds.size;
             bool longZ = bounds.size.z > bounds.size.x;
             root.transform.rotation = Quaternion.LookRotation(st.Dir, Vector3.up) * Quaternion.Euler(0f, longZ ? 90f : 0f, 0f);
-            if (OverlapsOtherWall(box))
+            if (OverlapsOtherWall(box) || Crowds(box))
             {
                 UnityEngine.Object.Destroy(root);
                 return;
@@ -467,6 +467,15 @@ namespace BossRush
             LastShiftSounds.Play(LastShiftSounds.TrolleyShove, root);
             SkyIslandImpactFx.Puff(world.Root.transform, center, .8f, 8);
             Debug.Log(LastShiftRaidScene.LogTag + " LEADER_TROLLEY id=" + g.Id + " at=" + center + " size=" + bounds.size);
+        }
+
+        /// <summary>车挡会不会压着玩家：车身近四米长、横着摆，站在侧面的人离车心两米也在车身底下，要按盒子的边量。</summary>
+        private bool Crowds(BoxCollider box)
+        {
+            if (player == null) return false;
+            Vector3 at = box.transform.InverseTransformPoint(player.transform.position) - box.center;
+            float x = Mathf.Max(0f, Mathf.Abs(at.x) - box.size.x * .5f), z = Mathf.Max(0f, Mathf.Abs(at.z) - box.size.z * .5f);
+            return x * x + z * z < .5f * .5f;
         }
 
         /// <summary>车挡的碰撞盒有没有压进别的墙层碰撞（自己那只除外）。</summary>
@@ -494,7 +503,7 @@ namespace BossRush
             foreach (Guard other in guards)
             {
                 if (sent >= PushCount) break;
-                if (other == g || !IsAlive(other) || other.Boss || other.Ai == null || other.Suspended) continue;
+                if (other == g || !IsAlive(other) || other.Boss || other.Ai == null || other.Suspended || OffLeash(other)) continue;
                 if (FlatDistance(other.Character.transform.position, me) > PushRadius) continue;
                 if (other.Squad != null && other.Squad.State != SquadState.Alert) AlertSquad(other.Squad, now, true, other, "leader_push");
                 if (other.Frozen) continue; // 同队其余人按位次错开醒，醒了自己追
@@ -549,7 +558,11 @@ namespace BossRush
             }
             if (st.Chief != null) st.Chief.Clear();
             if (st.Fx != null) st.Fx.HideBeam();
-            if (st.Cart != null && st.Cart.activeSelf) st.Cart.SetActive(false);
+            if (st.Cart != null && st.Cart.activeSelf)
+            {
+                LastShiftSounds.Stop(st.Cart);
+                st.Cart.SetActive(false);
+            }
             st.Cooldown = Mathf.Max(st.Cooldown, now + 1.5f);
         }
 
@@ -573,76 +586,6 @@ namespace BossRush
             info.damageNormal = -dir;
             if (real) { info.damageType = DamageTypes.realDamage; info.ignoreArmor = true; }
             health.Hurt(info);
-        }
-    }
-
-    /// <summary>
-    /// 小队长招式的表现层（§4.15 表现写独立类型；判定全在 <see cref="LastShiftEnemies"/>）：信号工长的红光（从红灯射向玩家胸口，蓄力越满越粗越亮）
-    /// 与点名后玩家脚下跟着走的一圈红光。材质走共享工厂（<see cref="SkyIslandBossForge.StraightLine"/> / 贴地预警圈），懒建、复用，画不出来就报不可用。
-    /// </summary>
-    internal sealed class LastShiftLeaderFx : IDisposable
-    {
-        private static readonly Color BeamTint = new Color(1f, .16f, .1f, 1f);
-        private readonly Transform root;
-        private LineRenderer beam, mark;
-        private bool broken, disposed;
-        private readonly Vector3[] two = new Vector3[2];
-
-        internal LastShiftLeaderFx(Transform worldRoot) { root = worldRoot; }
-
-        internal bool Available
-        {
-            get
-            {
-                if (disposed || broken) return false;
-                if (beam != null) return true;
-                try { beam = SkyIslandBossForge.StraightLine(root, "LastShiftSignalBeam", .08f, BeamTint); beam.enabled = false; return true; }
-                catch (Exception e) { broken = true; Debug.LogWarning(LastShiftRaidScene.LogTag + " 信号工长红光不可用（不出这一招）：" + e.Message); return false; }
-            }
-        }
-
-        internal void Beam(Vector3 from, Vector3 to, float charge, float now)
-        {
-            if (!Available) return;
-            two[0] = from; two[1] = to;
-            beam.SetPositions(two);
-            float pulse = .75f + .25f * Mathf.Sin(now * (8f + 14f * charge));
-            beam.widthMultiplier = Mathf.Lerp(.05f, .16f, charge);
-            Color c = new Color(BeamTint.r, BeamTint.g, BeamTint.b, Mathf.Lerp(.3f, .95f, charge) * pulse);
-            beam.startColor = c;
-            beam.endColor = new Color(c.r, c.g, c.b, c.a * .7f);
-            beam.enabled = true;
-        }
-
-        internal void HideBeam() { if (beam != null) beam.enabled = false; }
-
-        /// <summary>点名后的红圈：跟着玩家脚下走，<paramref name="remaining"/>（1→0）越少闪得越慢。</summary>
-        internal void Mark(Vector3 feet, float remaining, float now)
-        {
-            if (disposed || broken) return;
-            try
-            {
-                if (mark == null) mark = SkyIslandBossForge.CreateGroundRing(root, feet);
-                SkyIslandBossForge.PlaceRing(mark, root, feet);
-                SkyIslandBossForge.SetRing(mark, 1.3f, .55f + .45f * Mathf.Abs(Mathf.Sin(now * 5f)) * Mathf.Clamp01(remaining), BeamTint);
-            }
-            catch (Exception e) { broken = true; Debug.LogWarning(LastShiftRaidScene.LogTag + " 点名红圈不可用：" + e.Message); }
-        }
-
-        internal void HideMark()
-        {
-            if (mark == null) return;
-            SkyIslandBossForge.ReleaseRing(mark);
-            mark = null;
-        }
-
-        public void Dispose()
-        {
-            if (disposed) return;
-            disposed = true;
-            HideMark();
-            if (beam != null) UnityEngine.Object.Destroy(beam.gameObject);
-            beam = null;
         }
     }
 }

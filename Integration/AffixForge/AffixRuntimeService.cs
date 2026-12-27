@@ -636,6 +636,12 @@ namespace BossRush
                 }
 
                 bool victimIsPlayer = health.IsMainCharacterHealth;
+                // 受击词缀只看主角受伤，命中词缀只认主角本人。敌人互攻时无需逐条检查装备。
+                if (!victimIsPlayer && !ReferenceEquals(info.fromCharacter, main))
+                {
+                    return;
+                }
+
                 bool gateWasOpen = _shotGateOpen;
                 bool gateConsumed = false;
 

@@ -41,6 +41,28 @@ public static class Program
         mod=Reset(); Check(!mod.Cleanup(300.01f,299.9f,false,false,false,true).Destroyed,"high value exemption kept");
         mod=Reset(); Check(!mod.Cleanup(300.01f,299.9f,false,false,true,false,true).Destroyed,"boss exemption kept");
 
+        var drops=new ZombieModeRuntimeModule { now=10f };
+        var highBox=new GameObject();
+        var bossBox=new GameObject();
+        drops.runState.EntityDropCleanupCandidates.Add(new ZombieModeDropCandidate { GameObject=highBox, HighValue=true });
+        drops.runState.EntityDropCleanupCandidates.Add(new ZombieModeDropCandidate { GameObject=bossBox, BossDrop=true });
+        drops.CleanupZombieModeExpiredDropCandidates(false);
+        drops.now+=0.2f;
+        var expired=new GameObject();
+        drops.runState.EntityDropCleanupCandidates.Add(new ZombieModeDropCandidate { GameObject=expired, SpawnTime=-300f });
+        drops.CleanupZombieModeExpiredDropCandidates(false);
+        Check(expired.Destroyed && !highBox.Destroyed && !bossBox.Destroyed,
+              "an ordinary drop after a protected-only scan is still checked between pickup scans");
+        highBox.Item=new Item { PluggedIntoSlot=new object() };
+        drops.CleanupZombieModeExpiredDropCandidates(true);
+        Check(!highBox.Destroyed && !bossBox.Destroyed && drops.runState.EntityDropCleanupCandidates.Count==1,
+              "forced cleanup bypasses the protected-only shortcut and releases equipped items");
+        UnityEngine.Object.Destroy(bossBox);
+        drops.now+=1.5f;
+        drops.CleanupZombieModeExpiredDropCandidates(false);
+        Check(drops.runState.EntityDropCleanupCandidates.Count==0,
+              "destroyed protected candidates are pruned on the next pickup scan");
+
         // 2026-12-08: a wave change clears leftover boxes; close the open view first, and pay unclaimed elite-box value out as death stars.
         var boxes=new ZombieModeRuntimeModule(); var elite=boxes.CleanupBox(true,3000);
         Check(elite.Destroyed && boxes.ClosedBoxes==1 && boxes.StarsSpawned==20 && boxes.StarsRecorded==20,"wave cleanup refunds an unopened elite box as stars");

@@ -76,7 +76,7 @@ def main():
               "Common/Lifecycle/BossRushSaveFileThrottle.cs", "Common/Data/BossRushJsonValue.cs",
               "Utilities/SimpleJsonHelper.cs", "ModeH/ModeHSeedStream.cs"]
     presentation = ["Integration/Affinity/INPCAffinityConfig.cs"] + ["Integration/Affinity/Core/" + file for file in (
-        "INPCGiftConfig.cs", "INPCDialogueConfig.cs", "INPCShopConfig.cs", "INPCGiftContainerConfig.cs", "INPCRelationshipDialogueConfig.cs")] + ["Integration/Affinity/NPCShopStockLedger.cs"]
+        "INPCGiftConfig.cs", "INPCDialogueConfig.cs", "INPCShopConfig.cs", "INPCGiftContainerConfig.cs", "INPCRelationshipDialogueConfig.cs", "DialogueLinePicker.cs")] + ["Integration/Affinity/NPCShopStockLedger.cs"]
     presentation += ["Integration/Affinity/NPCs/GoblinAffinityConfig.cs", "Integration/Affinity/NPCs/GoblinAffinityConfig_LanguageCache.cs", "Integration/Affinity/NPCs/GoblinAffinityConfig_Persona.cs", "Integration/Affinity/NPCs/NurseAffinityConfig.cs", "Integration/Dialogue/DialogueActorFactory.cs"]
     wedding = "Integration/Wedding/NPCMarriageSystem.cs"
     generated = "using System; using UnityEngine; namespace BossRush {\n" + extract(wedding, "internal static class WeddingBuildingRequirementsPatch") + "\n" + extract(wedding, "internal static class WeddingBuildingRuntimePolicy") + "\n}"

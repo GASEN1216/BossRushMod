@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BossRush
@@ -49,6 +50,46 @@ namespace BossRush
                 if (Attach(collider)) registered++;
             }
             return registered;
+        }
+
+        /// <summary>
+        /// 一处半掩体由好几只盒子拼成时（天空岛空地上的苔石、草垛），整处共用一个触发区：贴着哪一面，都能越过整处开枪。
+        /// 哪几只算一处、是不是半身高由调用方按名字认，这里不再量。装配时物件可能还没启用，那时 `Collider.bounds` 是空的，外框按变换自己算。
+        /// </summary>
+        internal static bool RegisterGroup(Transform owner, List<BoxCollider> parts)
+        {
+            if (owner == null || parts == null || parts.Count == 0) return false;
+            try
+            {
+                Vector3 low = Vector3.positiveInfinity, high = Vector3.negativeInfinity;
+                var objects = new GameObject[parts.Count];
+                for (int i = 0; i < parts.Count; i++)
+                {
+                    BoxCollider part = parts[i];
+                    objects[i] = part.gameObject;
+                    Vector3 half = part.size * 0.5f;
+                    for (int corner = 0; corner < 8; corner++)
+                    {
+                        Vector3 reach = new Vector3((corner & 1) == 0 ? half.x : -half.x, (corner & 2) == 0 ? half.y : -half.y, (corner & 4) == 0 ? half.z : -half.z);
+                        Vector3 world = part.transform.TransformPoint(part.center + reach);
+                        low = Vector3.Min(low, world);
+                        high = Vector3.Max(high, world);
+                    }
+                }
+                var trigger = new GameObject(TriggerName);
+                trigger.transform.SetParent(owner, false);
+                trigger.transform.SetPositionAndRotation(new Vector3((low.x + high.x) * 0.5f, low.y + TriggerHeight * 0.5f, (low.z + high.z) * 0.5f), Quaternion.identity);
+                BoxCollider area = trigger.AddComponent<BoxCollider>();
+                area.isTrigger = true;
+                area.size = new Vector3(high.x - low.x + 2f * Reach, TriggerHeight, high.z - low.z + 2f * Reach);
+                trigger.AddComponent<ModeFHalfObstacleTrigger>().SetRegisteredParts(objects);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[RaidHalfCover] 登记半掩体失败 " + parts[0].name + "：" + e.Message);
+                return false;
+            }
         }
 
         private static bool Attach(Collider collider)

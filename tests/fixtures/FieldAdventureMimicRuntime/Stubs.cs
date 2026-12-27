@@ -220,6 +220,9 @@ namespace BossRush
     internal class GreedyMimicVisual : IDisposable
     {
         internal const int ShellCapacity = 10;
+        internal const float LeaveSeconds = 1.3f;
+        public int Leaves;
+        internal void Leave() { Leaves++; }
         public bool MouthOpen;
         public int Slams, Explosions, ShellPops, Muzzles, Heals, LeapFrames, LaneShows, CircleShows;
         public readonly bool[] ShellVisible = new bool[ShellCapacity];
@@ -267,7 +270,8 @@ namespace BossRush
     {
         public static ItemStatsSystem.Item Find(CharacterMainControl player, GreedyMimicFood food, out int slot) { slot = 0; return null; }
         public static bool Consume(ItemStatsSystem.Item item, CharacterMainControl player, int slot, GreedyMimicFood food, Action grow) { return false; }
-        public static void Reward(int id, int count, UnityEngine.Vector3 position) { }
+        public static int Rewards;
+        public static void Reward(int id, int count, UnityEngine.Vector3 position) { Rewards++; }
     }
     internal static class L10n { public static string T(string cn, string en) { return en; } }
     internal static class BossRushConfirmDialog

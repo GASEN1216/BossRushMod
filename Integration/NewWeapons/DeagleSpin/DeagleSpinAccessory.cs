@@ -67,7 +67,7 @@ namespace BossRush
             }
             Progress progress = gun.GetReloadProgress();
             float u = progress.total > 0.0001f ? Mathf.Clamp01(progress.current / progress.total) : 1f;
-            if (!spinning) BeginSpin();
+            if (!spinning) BeginSpin(progress.total);
             Pose(u);
         }
 
@@ -93,7 +93,7 @@ namespace BossRush
             gun.CharacterReload();
         }
 
-        private void BeginSpin()
+        private void BeginSpin(float reloadSeconds)
         {
             spinning = true;
             turn = 0;
@@ -109,7 +109,7 @@ namespace BossRush
             }
             if (fx == null) fx = DeagleSpinFx.Create(transform, Pivot);
             // 枪口取官方挂点的真实位置：它比转轴高，按「正前方」算弧光就会偏在枪口下面
-            if (fx != null) fx.Begin(root.InverseTransformPoint(gun.muzzle.position) - Pivot);
+            if (fx != null) fx.Begin(root.InverseTransformPoint(gun.muzzle.position) - Pivot, reloadSeconds);
         }
 
         private void Pose(float u)

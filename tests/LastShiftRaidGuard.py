@@ -12,6 +12,11 @@
 - 余响在官方中立阵营 `middle`（仓库区的原版敌人不会朝她开火），装扮写死在蓝图里。
 - 杰夫的引导是官方任务 590216、发在杰夫身上；和余响对话与剪票上车都记「见过余响」。
 - 不在运行时扫官方物品表（owner 2026-11-11：官方物品编号查官方 Wiki 写死）。
+- 画面（2026-12-24）：剪票口和基地快速出发两条入口的晴天走同一份站场光，只改天气副本；M 键地图走共用租约并在离场释放；
+  站场特效、地图、天气副本都在会话清理里收掉，不带到下一张图。
+- 局里切语言（2026-12-25）：地图上的地名和没找到的线索都要重新取名；官方只记登记那一刻的字。
+  敌人名字和杰夫引导的标题说明挂在 `LastShiftRaidScene.InjectLocalization` 上，切语言时全 Mod 会重跑它。
+- 末班的北公路卡口（2026-12-24 owner「让它出现」）：四个人另算，不跟别处的守货岗抢同时 10 人、全趟 80 人的名额。
 判断前去掉 C# 注释，免得注释里的同名字串骗过子串检查。
 """
 import json
@@ -41,6 +46,10 @@ if re.search(r'HarmonyPatch\s*\(\s*typeof\s*\(\s*SceneLoader', everything):
     errors.append('LastShiftYard: 官方 SceneLoader 转译补丁全仓只能装一份，本图只登记身份')
 module = files.get('LastShiftRuntimeModule.cs', '')
 need('LastShiftRuntimeModule.cs', module, 'ModRaidSceneBridge.Register(LastShiftRaidScene.Identity)', '启动时登记场景身份')
+relabel = files.get('LastShiftRaidScene.cs', '')
+relabel = relabel[max(relabel.find('internal static void InjectLocalization()'), 0):relabel.find('internal static bool IsScene(')]
+for token in ('LastShiftEnemyIdentity.InjectLabels();', 'LastShiftJeffIntro.InjectLocalizations();'):
+    need('LastShiftRaidScene.cs', relabel, token, '切语言时全 Mod 会重跑这个函数，漏了就还是旧语言')
 need('LastShiftRuntimeModule.cs', module, 'ModRaidSceneBridge.Unregister(LastShiftRaidScene.Identity)', '销毁时注销场景身份')
 for event, handler in (
     ('SceneLoader.onStartedLoadingScene', 'OnStartedLoading'),
@@ -93,6 +102,11 @@ for flow, choice in ((board, 'YuXiangBoardingChoices'), (converse, 'YuXiangHandI
     at = flow.find(choice)
     if at == -1 or flow.find('LastShiftStory.TryHandIn(', at) == -1:
         errors.append('LastShiftYuXiang.cs: 只有玩家在官方选项确认后才交票根')
+yard_fx = files.get('LastShiftYardFx.cs', '')
+shelter = body(yard_fx, 'private void ShelterRain(bool inside)')
+if not 0 <= shelter.find('forceRenderingOff = false') < shelter.find('shelteredRain.Clear()') \
+        or 'ShelterRain(false);' not in body(yard_fx, 'public void Dispose()'):
+    errors.append('LastShiftYardFx.cs: 进屋收起的官方雨丝在离场时必须先还原再清单，雨效挂在官方镜头上，漏了下一张图下雨就没有雨丝')
 need('LastShiftEntry.cs', entry, 'bundle.LoadAsset<GameObject>(LastShiftEntry.PrefabPath)', '入口模型只从小包来')
 for rel in ('LastShiftEntry.cs', 'LastShiftWorld.cs'):
     if not re.search(r'if\s*\(\s*!shader\.isSupported\s*\)\s*\r?\n?\s*throw', files.get(rel, '')):
@@ -108,6 +122,11 @@ required = re.search(r'REQUIRED\s*=\s*\{(.*?)\}', verify, re.S)
 offline = set(re.findall(r'"(BossRush/[^"]+)"\s*:', required.group(1))) if required else set()
 if not runtime or runtime != offline:
     errors.append(f'着色器白名单不一致：运行时 {sorted(runtime)}，判包脚本 {sorted(offline)}')
+
+stand = re.search(r'EntryShader\s*=\s*"([^"]+)"', entry)
+offline_entry = re.search(r'ENTRY_SHADERS\s*=\s*\{(.*?)\}', verify, re.S)
+if not stand or not offline_entry or [stand.group(1)] != re.findall(r'"(BossRush/[^"]+)"\s*:', offline_entry.group(1)):
+    errors.append('剪票处着色器不一致：LastShiftEntry.EntryShader 与判包脚本 ENTRY_SHADERS')
 
 npcs = json.loads((ROOT / 'Assets/Data/DuckNpcs.json').read_text(encoding='utf-8-sig'))
 yu = [n for n in npcs.get('npcs', []) if n.get('id') == 'lastshift_yuxiang']
@@ -127,6 +146,13 @@ need('LastShiftYuXiang.cs', board, 'LastShiftStory.MarkMet();', '剪票上车算
 story = files.get('LastShiftStory.cs', '')
 need('LastShiftStory.cs', story, 'StorageKey = "BossRush_LastShiftYard_Story_v1"', '剧情存档键不改（进存档）')
 need('LastShiftStory.cs', story, 'NoteKeyPrefix = "BossRushLastShift_"', '图鉴前缀不改（进官方笔记解锁表）')
+run_tick, name_pin = body(story, 'internal void Tick(Vector3 position'), body(story, 'private static void NamePin(')
+renames = run_tick.find('if (pinLanguage != LocalizationManager.CurrentLanguage) RenamePins();')
+if renames < 0 or renames > run_tick.find('return;'):
+    errors.append('LastShiftStory.cs: 局里切语言要先给线索标签重新取名，再按列车阶段提前返回')
+need('LastShiftStory.cs', body(story, 'private void RenamePins()'), 'NamePin(pins[i]', '切语言时逐个重新取名')
+for token in ('LocalizationHelper.InjectLocalization(key', 'poi.Setup(null, key);'):
+    need('LastShiftStory.cs', name_pin, token, '线索标签要注入名字再登记一次，只做一半地图上还是旧字')
 hand_in = body(story, 'internal static bool TryHandIn(')
 mutate_at, consume_at = hand_in.find('Mutate('), hand_in.find('TidegateInventory.Consume(')
 if mutate_at < 0 or consume_at < 0 or mutate_at > consume_at:
@@ -143,6 +169,53 @@ module = files.get('LastShiftRuntimeModule.cs', '')
 need('LastShiftRuntimeModule.cs', module, 'persistence.Dispose()', '销毁路径收尾剧情存档')
 need('LastShiftRuntimeModule.cs', module, 'LastShiftNoteBridge.ResetStaticCaches()', '销毁路径退订图鉴的存档事件')
 
+# 2026-12-18 起能从基地直接发车：克隆来的是地堡室内那套天气，不换成户外的话晴天正午也像深夜。
+adjust, make = session.find('profile.AdjustTimeOfDay = daylight.Apply;'), session.find('new ModRaidLease(profile)')
+if adjust < 0 or adjust > make:
+    errors.append('LastShiftSession.cs: 租约克隆天气之前要接上 daylight.Apply，两条入口的晴天才是同一份光')
+daylight = files.get('LastShiftDaylight.cs', '')
+for token in ('new RaidClearSky(TryLook)', 'sky.Apply(clone);', 'sky.Dispose();'):
+    need('LastShiftDaylight.cs', daylight, token, '晴天的光交给共用的 RaidClearSky，数值表留在本图')
+sky = code('Common/World/RaidClearSky.cs')  # 潮闸镇也用这一份
+need('RaidClearSky.cs', sky, 'RaidOfficialLighting.ApplyOutdoorWeather(clone);', '先把室内天气换成官方户外的')
+need('RaidClearSky.cs', sky, 'Object.Instantiate(component)', '官方 Volume 是全游戏共用的资源，只改副本')
+# 基地里没加载晴天黄昏和夜里那两份官方 Volume，换上来的是雨天的：描边、灯色、夜间视野要逐项写死，两条入口才真的一样。
+for token in ('Set(light.sunShadowHardness, ShadowHardness);', 'Set(light.fowColor, look.Unseen);', 'Set(light.SodaLightTint, look.LampTint);', 'Set(fog.enable, true);',
+              'Set(fog.sunPower, look.GlowPower);', 'Set(edge.edgeLightColor, look.Edge);', 'Set(sight.nightViewDistanceFactor, look.Sight.y);'):
+    need('RaidClearSky.cs', sky, token, '晴天三个时段每一项都要覆盖，不能留出发地原来的值')
+mist = re.findall(r'\bFog = new Color\([^)]*,\s*([0-9.]+)f\)', daylight)
+if len(mist) != 3 or min(map(float, mist)) < 0.3:
+    errors.append('LastShiftDaylight.cs: 雾色第四个分量是雾的浓淡，三个时段都要写且不小于 0.3，写成 0 就整片没有雾，现为 ' + str(mist))
+for wrong in ('source.components.Clear(', 'phase.volumeProfile.components', 'phase.volumeProfile.TryGet'):
+    if wrong in sky or wrong in daylight:
+        errors.append('RaidClearSky.cs / LastShiftDaylight.cs: 直接改了官方共用的 Volume（' + wrong + '）')
+site_map = files.get('LastShiftMap.cs', '')
+need('LastShiftMap.cs', body(site_map, 'internal LastShiftMap('), 'MiniMapLeaseHooks.Take(this);', 'M 键地图走共用租约')
+need('LastShiftMap.cs', body(site_map, 'public void BeforeOpen()'), 'if (language != LocalizationManager.CurrentLanguage) NamePlaces();', '局里切语言，地名要跟着换')
+for token in ('MiniMapLeaseHooks.Release(this);', 'ReleaseCompass();', 'Zoom.SetValue(framed, savedZoom, null)'):
+    need('LastShiftMap.cs', body(site_map, 'public void Dispose()'), token, '离场把指北针、缩放和租约还给官方')
+cleanup = body(session, 'private void Cleanup(string reason)')
+for owner in ('yard', 'map', 'daylight'):
+    need('LastShiftSession.cs', cleanup, owner + '.Dispose()', '会话清理要收掉 ' + owner + '，不带到下一张图')
+
+# 末班车进站那一刻，守货岗的 10 个名额多半已被别处两队站满；卡口要是跟着排队等名额，整趟都轮不到它。
+squads = files.get('LastShiftSquads.cs', '')
+garrisons = body(squads, 'private void TickGarrisons(float now)')
+opens, seats = garrisons.find('if (checkpointWanted && OpenCheckpoint(now, at)) return;'), garrisons.find('int seats = GarrisonCap - GarrisonLive();')
+if opens < 0 or seats < 0 or opens > seats:
+    errors.append('LastShiftSquads.cs: 卡口要在算守货岗剩余名额之前先开，不能跟别处抢名额')
+need('LastShiftSquads.cs', body(squads, 'private int GarrisonLive()'), '!AtCheckpoint(g)', '守货岗在场人数不数卡口')
+need('LastShiftEnemies.cs', files.get('LastShiftEnemies.cs', ''), '!AtCheckpoint(g) && (GarrisonLive() >= GarrisonCap || garrisonSpawned >= GarrisonPopulation)',
+     '排队刷人时卡口不受守货岗名额限制')
+
+# 慢车广播念的秒数要和时刻表一样（2026-12-25：时刻表早改成 58 秒，广播还在说七十秒，照着算会误车）
+slow = int(re.search(r'\bSlowDwell = (\d+)', files['LastShiftTimetable.cs']).group(1))
+digits = '零一二三四五六七八九'
+said = ('' if slow // 10 == 1 else digits[slow // 10]) + '十' + (digits[slow % 10] if slow % 10 else '')
+need('LastShiftText.cs', files['LastShiftText.cs'], f'停{said}秒', f'慢车停 {slow} 秒，广播里的秒数要一样')
+tens, ones = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(), 'one two three four five six seven eight nine'.split()
+spoken = tens[slow // 10 - 2] + ('-' + ones[slow % 10 - 1] if slow % 10 else '')
+need('LastShiftText.cs', files['LastShiftText.cs'], f'stands for {spoken} seconds', f'慢车停 {slow} 秒，英文广播里的秒数要一样')
 checks = {
     'Tidegate/TidegateSession.cs': 'GetComponent<LastShiftSession>() != null',
     'Tidegate/TidegateRuntimeModule.cs': 'GetComponent<LastShiftSession>() == null',
@@ -156,8 +229,10 @@ for rel, token in checks.items():
     need(rel, code(rel), token, '互斥 / 室内 / 注册接线')
 
 bat = (ROOT / 'compile_official.bat').read_text(encoding='utf-8')
-for bundle in ('lastshift_raid', 'lastshift_entry'):
-    if f'copy /Y "Assets\\arenas\\{bundle}"' not in bat:
+for bundle in ('lastshift_raid', 'lastshift_entry', 'lastshift_curtain'):
+    # 切图过场的小景包由一个循环部署，各张图的都列在括号里
+    deployed = re.search(r'for %%C in \([^)]*\blastshift_curtain\b[^)]*\) do \([\s\S]{0,400}?copy /Y "Assets\\arenas\\%%C"', bat) if bundle.endswith('_curtain') else f'copy /Y "Assets\\arenas\\{bundle}"' in bat
+    if not deployed:
         errors.append(f'compile_official.bat: 部署段缺 {bundle}')
     if f'"Assets/arenas/{bundle}"' not in (ROOT / 'tools/resource_release_manifest.json').read_text(encoding='utf-8'):
         errors.append(f'tools/resource_release_manifest.json: 发布清单缺 {bundle}')

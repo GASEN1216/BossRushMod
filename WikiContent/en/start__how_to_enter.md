@@ -19,7 +19,7 @@
 - **Challenge Modes** — From Scratch, Faction War, Blood Hunt, Fate Echo, Black Market Duck Cup; needs Arena
 - **Zombie Mode** — Zombie Mode
 - **Duck King Campaign** — Jeff's six chapters, Arena Backyard, Sandstorm Champion; needs Arena, chapters 2–4 need Challenge Modes and chapter 5 needs Zombie Mode
-- **Base Companions** — Dingdang, Yu Zhi, Awen; affinity and marriage, reforging, affix forging, commissions and blueprints, plus the Zhurong Flamethrower and Lone Eagle donor items; some commissions and Affix Forge Stones need the Arena
+- **Base Companions** — Dingdang, Yu Zhi, Awen; affinity and marriage, reforging, affix forging, commissions and blueprints, plus the Zhurong Flamethrower and Desert Eagle Assassin Module donor items; some commissions and Affix Forge Stones need the Arena
 - **The Duckov Daily** — Newsbox, daily bounties, check-in wall
 - **StarWish Fountain** — the base wishing fountain
 - **Relic Nest** — hatch Boss and beast young; eggs come from Arena bosses or Bestiary beasts, so add at least one of those

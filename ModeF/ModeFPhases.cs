@@ -98,6 +98,7 @@ namespace BossRush
                 modeFBossAiControllers.Clear();
                 ClearModeFBloodfireOverloadModifiers();
                 modeFHasActiveFortificationHighlight = false;
+                modeFOldestFadedHighlight = 0f;
                 MarkModeFBountyLeaderDirty();
                 EnsureModeFPlayerNameTag();
 
@@ -345,7 +346,7 @@ namespace BossRush
                 float nextHealth = health.CurrentHealth - damage;
                 if (nextHealth > 0f)
                 {
-                    health.CurrentHealth = nextHealth;
+                    ModeFBleedAnimation.SetHealth(health, nextHealth);
                     return;
                 }
 
@@ -458,7 +459,7 @@ namespace BossRush
                     try
                     {
                         Item characterItem = player.CharacterItem;
-                        Stat maxHealthStat = characterItem != null ? characterItem.GetStat("MaxHealth") : null;
+                        Stat maxHealthStat = characterItem != null ? BossStatScaling.GetGrowthStat(characterItem, "MaxHealth") : null;
                         if (maxHealthStat == null)
                         {
                             throw new InvalidOperationException("玩家 MaxHealth Stat 不可用");
@@ -695,8 +696,8 @@ namespace BossRush
                 modeFBossAiControllers.Clear();
                 modeFBountyLeaderDirty = false;
                 modeFBountyLeaderPreferred = null;
-                ClearModeFLeaderChangeContext();
                 modeFHasActiveFortificationHighlight = false;
+                modeFOldestFadedHighlight = 0f;
                 ResetModeESharedRuntimeAfterModeF();
 
                 // 清理工事
@@ -844,11 +845,27 @@ namespace BossRush
             }
         }
 
+        // 同一次施压中，常规阵营的成员排除相同的友军，悬赏排序也相同。
+        // 只共享这一批的结果。补位和脱困时单独施压，始终按当时的印记重新判断。
+        private readonly Dictionary<Teams, CharacterMainControl> modeFBountyTargetsByTeam
+            = new Dictionary<Teams, CharacterMainControl>();
+
         private void ApplyModeFPhasePressure()
         {
-            for (int i = 0; i < modeFState.ActiveBosses.Count; i++)
+            var targets = modeFState.CurrentPhase == ModeFPhase.Bounty ? modeFBountyTargetsByTeam : null;
+            // 同步派发期间共用主角引用与词条状态，单个目标的存活和阵营仍实时判断。
+            CharacterMainControl player = CharacterMainControl.Main;
+            bool bloodhound = targets != null && MutatorManager.HasActiveMutator("enemy_bloodhound");
+            try
             {
-                ApplyModeFPressureToBoss(modeFState.ActiveBosses[i]);
+                for (int i = 0; i < modeFState.ActiveBosses.Count; i++)
+                {
+                    ApplyModeFPressure(modeFState.ActiveBosses[i], targets, player, bloodhound);
+                }
+            }
+            finally
+            {
+                if (targets != null) targets.Clear();
             }
         }
 
@@ -883,14 +900,19 @@ namespace BossRush
             return ai;
         }
 
-        private bool TryApplyModeFBossTarget(CharacterMainControl boss, AICharacterController ai, CharacterMainControl target)
+        private bool TryApplyModeFBossTarget(CharacterMainControl boss, AICharacterController ai,
+            CharacterMainControl target, bool targetIsPlayer)
         {
             if (boss == null || ai == null || target == null || target.mainDamageReceiver == null)
             {
                 return false;
             }
 
-            ai.forceTracePlayerDistance = Mathf.Max(ai.forceTracePlayerDistance, MODEF_FORCED_TRACE_DISTANCE);
+            // 官方 AI.Update 每帧会按这个距离把 searchedEnemy 改回玩家。
+            // 追悬赏 Boss 时必须解除强追，否则下一轮又会取消并重建同一条路径。
+            ai.forceTracePlayerDistance = targetIsPlayer
+                ? Mathf.Max(ai.forceTracePlayerDistance, MODEF_FORCED_TRACE_DISTANCE)
+                : 0f;
             ai.traceTargetChance = 1f;
             ai.noticed = true;
             boss.SetRunInput(true);
@@ -914,6 +936,13 @@ namespace BossRush
 
         internal void ApplyModeFPressureToBoss(CharacterMainControl boss)
         {
+            bool bloodhound = modeFState.CurrentPhase == ModeFPhase.Bounty && MutatorManager.HasActiveMutator("enemy_bloodhound");
+            ApplyModeFPressure(boss, null, CharacterMainControl.Main, bloodhound);
+        }
+
+        private void ApplyModeFPressure(CharacterMainControl boss, Dictionary<Teams, CharacterMainControl> targets,
+            CharacterMainControl player, bool bloodhound)
+        {
             try
             {
                 if (boss == null || boss.CharacterItem == null)
@@ -921,37 +950,26 @@ namespace BossRush
                     return;
                 }
 
-                int marks = 0;
-                modeFState.BountyMarksByCharacterId.TryGetValue(boss.GetInstanceID(), out marks);
-
                 float speedBonus = 0f;
-                bool forcePlayerTarget = false;
-                switch (modeFState.CurrentPhase)
+                bool forcePlayerTarget = modeFState.CurrentPhase == ModeFPhase.HuntStorm ||
+                                         modeFState.CurrentPhase == ModeFPhase.Extraction;
+                if (forcePlayerTarget)
                 {
-                    case ModeFPhase.HuntStorm:
-                        if (marks <= 0)
-                        {
-                            speedBonus += MODEF_HUNTSTORM_UNMARKED_SPEED_BONUS;
-                        }
-                        forcePlayerTarget = true;
-                        break;
-                    case ModeFPhase.Extraction:
+                    int marks;
+                    modeFState.BountyMarksByCharacterId.TryGetValue(boss.GetInstanceID(), out marks);
+                    if (modeFState.CurrentPhase == ModeFPhase.Extraction)
                         speedBonus += MODEF_EXTRACTION_ALL_SPEED_BONUS;
-                        if (marks <= 0)
-                        {
-                            speedBonus += MODEF_HUNTSTORM_UNMARKED_SPEED_BONUS;
-                        }
-                        forcePlayerTarget = true;
-                        break;
+                    if (marks <= 0)
+                        speedBonus += MODEF_HUNTSTORM_UNMARKED_SPEED_BONUS;
                 }
 
                 ApplyModeFBossMoveSpeedModifier(boss, speedBonus);
 
-                CharacterMainControl preferredTarget = GetModeFPreferredTargetForBoss(boss);
+                CharacterMainControl preferredTarget = GetModeFPreferredTargetForBoss(boss, targets, player, bloodhound);
                 if (preferredTarget != null && preferredTarget.mainDamageReceiver != null)
                 {
                     AICharacterController preferredAi = GetModeFBossAIController(boss);
-                    if (preferredAi != null && TryApplyModeFBossTarget(boss, preferredAi, preferredTarget))
+                    if (preferredAi != null && TryApplyModeFBossTarget(boss, preferredAi, preferredTarget, preferredTarget == player))
                     {
                         return;
                     }
@@ -963,7 +981,6 @@ namespace BossRush
                     return;
                 }
 
-                CharacterMainControl player = CharacterMainControl.Main;
                 if (player == null || player.mainDamageReceiver == null)
                 {
                     return;
@@ -975,7 +992,7 @@ namespace BossRush
                     return;
                 }
 
-                TryApplyModeFBossTarget(boss, ai, player);
+                TryApplyModeFBossTarget(boss, ai, player, targetIsPlayer: true);
             }
             catch (Exception e)
             {
@@ -983,7 +1000,9 @@ namespace BossRush
             }
         }
 
-        private CharacterMainControl GetModeFPreferredTargetForBoss(CharacterMainControl boss)
+        private CharacterMainControl GetModeFPreferredTargetForBoss(
+            CharacterMainControl boss, Dictionary<Teams, CharacterMainControl> targets,
+            CharacterMainControl player, bool bloodhound)
         {
             if (boss == null)
             {
@@ -993,23 +1012,34 @@ namespace BossRush
             switch (modeFState.CurrentPhase)
             {
                 case ModeFPhase.Bounty:
-                    return FindModeFBountyPriorityTarget(boss);
+                    // 嗜血猎犬自出生起就强追玩家，不能在每轮悬赏时改派它追另一名 Boss。
+                    if (bloodhound) return player;
+                    Teams faction = boss.Team;
+                    if (targets == null || !IsValidModeFCombatFaction(faction))
+                    {
+                        return FindModeFBountyPriorityTarget(boss, player);
+                    }
+                    CharacterMainControl target;
+                    if (!targets.TryGetValue(faction, out target))
+                    {
+                        target = FindModeFBountyPriorityTarget(boss, player);
+                        targets[faction] = target;
+                    }
+                    return target;
                 case ModeFPhase.HuntStorm:
                 case ModeFPhase.Extraction:
-                    CharacterMainControl player = CharacterMainControl.Main;
-                    if (IsModeFValidCombatTarget(boss, player))
+                    if (IsModeFValidCombatTarget(boss, player, isPlayer: true))
                     {
                         return player;
                     }
-                    return FindModeFBountyPriorityTarget(boss);
+                    return FindModeFBountyPriorityTarget(boss, player);
                 default:
                     return null;
             }
         }
 
-        private CharacterMainControl FindModeFBountyPriorityTarget(CharacterMainControl boss)
+        private CharacterMainControl FindModeFBountyPriorityTarget(CharacterMainControl boss, CharacterMainControl player)
         {
-            CharacterMainControl player = CharacterMainControl.Main;
             int playerMarks = modeFState.PlayerBountyMarks;
 
             if (!modeFBountyLeaderDirty)
@@ -1020,12 +1050,15 @@ namespace BossRush
                 if (currentLeader != null &&
                     currentLeaderMarks > 0 &&
                     currentLeaderMarks >= playerMarks &&
-                    IsModeFValidCombatTarget(boss, currentLeader))
+                    IsModeFValidCombatTarget(boss, currentLeader, currentLeader == player))
                 {
                     return currentLeader;
                 }
 
-                if (playerMarks > currentLeaderMarks && IsModeFValidCombatTarget(boss, player))
+                // 玩家登顶时榜首引用为空，榜首印记数仍是玩家的印记数（包括同分保榜）。
+                if (playerMarks > 0 && (playerMarks > currentLeaderMarks ||
+                    (currentLeader == null && playerMarks == currentLeaderMarks)) &&
+                    IsModeFValidCombatTarget(boss, player, isPlayer: true))
                 {
                     return player;
                 }
@@ -1034,7 +1067,7 @@ namespace BossRush
             CharacterMainControl bestTarget = null;
             int bestMarks = 0;
 
-            if (IsModeFValidCombatTarget(boss, player) && playerMarks > 0)
+            if (playerMarks > 0 && IsModeFValidCombatTarget(boss, player, isPlayer: true))
             {
                 bestTarget = player;
                 bestMarks = playerMarks;
@@ -1043,59 +1076,43 @@ namespace BossRush
             for (int i = 0; i < modeFState.ActiveBosses.Count; i++)
             {
                 CharacterMainControl candidate = modeFState.ActiveBosses[i];
-                if (!IsModeFValidCombatTarget(boss, candidate))
-                {
+                // 低于当前最高分的候选不可能入选。同分时只有现任榜首可以取代已选目标。
+                int candidateMarks;
+                if (candidate == null ||
+                    !modeFState.BountyMarksByCharacterId.TryGetValue(candidate.GetInstanceID(), out candidateMarks) ||
+                    candidateMarks <= 0 || candidateMarks < bestMarks ||
+                    (candidateMarks == bestMarks && candidate != modeFState.CurrentBountyLeader))
                     continue;
-                }
 
-                int candidateMarks = 0;
-                modeFState.BountyMarksByCharacterId.TryGetValue(candidate.GetInstanceID(), out candidateMarks);
-                if (candidateMarks <= 0)
-                {
-                    continue;
-                }
-
-                if (candidateMarks > bestMarks)
-                {
-                    bestTarget = candidate;
-                    bestMarks = candidateMarks;
-                    continue;
-                }
-
-                if (candidateMarks == bestMarks && candidate == modeFState.CurrentBountyLeader)
-                {
-                    bestTarget = candidate;
-                }
+                if (!IsModeFValidCombatTarget(boss, candidate, candidate == player)) continue;
+                bestTarget = candidate;
+                bestMarks = candidateMarks;
             }
 
             return bestTarget;
         }
 
-        private bool IsModeFValidCombatTarget(CharacterMainControl boss, CharacterMainControl candidate)
+        private bool IsModeFValidCombatTarget(CharacterMainControl boss, CharacterMainControl candidate, bool isPlayer)
         {
             if (boss == null || candidate == null || candidate == boss)
             {
                 return false;
             }
 
-            if (candidate.gameObject == null || candidate.Health == null || candidate.Health.IsDead || candidate.mainDamageReceiver == null)
-            {
+            // 阵营是普通字段。同阵营的非主角可以先排除，避免读取整队的 Unity 对象。
+            if (!isPlayer && candidate.Team == boss.Team && candidate.Team != Teams.all)
                 return false;
-            }
 
-            if (!candidate.IsMainCharacter &&
-                candidate.Team == boss.Team &&
-                candidate.Team != Teams.all &&
-                boss.Team != Teams.all)
-            {
-                return false;
-            }
-
-            return true;
+            Health health = candidate.Health;
+            return candidate.gameObject != null && health != null && !health.IsDead && candidate.mainDamageReceiver != null;
         }
 
         private void ApplyModeFBossMoveSpeedModifier(CharacterMainControl boss, float speedBonus)
         {
+            // 悬赏期间每次击杀都会重新派发。没有加速、也没有待撤销的记录时，略过整次修饰符检查。
+            if (speedBonus == 0f && modeFBossMoveSpeedModifiers.Count == 0 && modeFBossAppliedSpeedBonuses.Count == 0)
+                return;
+
             try
             {
                 if (object.ReferenceEquals(boss, null))
@@ -1124,6 +1141,7 @@ namespace BossRush
                 List<BossRushStatModifierRecord> records;
                 if (!modeFBossMoveSpeedModifiers.TryGetValue(boss, out records) || records == null)
                 {
+                    if (speedBonus <= 0f) return;
                     records = new List<BossRushStatModifierRecord>();
                     modeFBossMoveSpeedModifiers[boss] = records;
                 }

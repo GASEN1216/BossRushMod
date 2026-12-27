@@ -120,7 +120,7 @@ namespace BossRush
                 EquipmentHelper.AddTagToItem(item, "Special");
 
                 // 注入本地化
-                InjectFlightTotemLocalization(item.TypeID);
+                InjectLocalization();
 
                 ModBehaviour.DevLog("[FlightTotemConfig] 飞行图腾1阶配置完成");
             }
@@ -131,13 +131,13 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 注入飞行图腾本地化
+        /// 注入飞行图腾本地化（切语言时由 InjectLocalization_Extra_Integration 重跑）
         /// </summary>
-        private static void InjectFlightTotemLocalization(int typeId)
+        internal static void InjectLocalization()
         {
             // 物品名称和描述
             string displayName = L10n.T("腾云驾雾 I", "Cloud Soar I");
-            string description = L10n.T("尔等凡鸭怎知我俯瞰众生的疲惫。\n装备后按住翻滚键腾空，松开滑翔；腾空与滑翔都耗体力。", "How would you mere ducks know the weariness of looking down on everyone?\nEquip it, hold Dash to rise and release to glide. Rising and gliding both drain stamina.");
+            string description = L10n.T("尔等凡鸭怎知我俯瞰众生的疲惫。\n装备后按住翻滚键腾空，松手就往下掉；体力用光还按着，会滑翔着慢慢落地。", "How would you mere ducks know the weariness of looking down on everyone?\nEquip it and hold Dash to rise; let go and you drop. Keep holding once stamina runs out to glide down slowly.");
 
             // 物品 displayName 字段对应的本地化键（重要！）
             LocalizationHelper.InjectLocalization(LOC_KEY_DISPLAY, displayName);

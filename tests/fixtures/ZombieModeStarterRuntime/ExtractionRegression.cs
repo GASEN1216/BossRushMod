@@ -31,13 +31,22 @@ public static class EvacuationCountdownUI
     public static void Request(CountDownArea area) { Probe.Trace.Add("countdown-request"); }
     public static void Release(CountDownArea area) { Probe.Trace.Add("countdown-release"); }
 }
-public sealed class CharacterMainControl : Component { public static CharacterMainControl Main; }
+public sealed class CharacterMainControl : Component
+{
+    public static CharacterMainControl Main;
+    public void PopText(string text,float duration) { Probe.Trace.Add("drop"); }
+}
 namespace Duckov.UI
 {
     public static class NotificationText
     {
         public static void Push(string text)
         {
+            if(text.StartsWith("surge:"))
+            {
+                Probe.Trace.Add(text);
+                if(Probe.ThrowSurgeNotification) throw new InvalidOperationException("surge notification unavailable");
+            }
             if(Probe.ThrowPayoutNotification && text=="BossRush_ZombieMode_Notify_ExtractionCash")
                 throw new InvalidOperationException("notification unavailable after payout");
         }

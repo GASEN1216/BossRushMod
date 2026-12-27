@@ -336,6 +336,21 @@ namespace BossRush
                 node.localRotation = Quaternion.Euler(0f, part.Yaw, 0f);
                 node.gameObject.AddComponent<BoxCollider>().size = part.Size;
             }
+            CoverStationRampLip(holder);
+        }
+
+        /// <summary>潮位站门前的坡道顶端比门口那级矮 8 厘米，坡又陡，低帧时走着跑着都迈不上去：盖一块顺到门口的斜面（42.5 度，和坡道同宽）。</summary>
+        private static void CoverStationRampLip(Transform holder)
+        {
+            const string name = "COL_Wall_Fit_StationRampLip";
+            if (holder.Find(name) != null) return;
+            Vector3 foot = new Vector3(73.5f, -0.05f, -34f), top = new Vector3(75.3f, 1.6f, -34f), run = top - foot;
+            Vector3 up = new Vector3(-run.y, run.x, 0f).normalized;
+            var node = new GameObject(name).transform;
+            node.SetParent(holder, false);
+            node.localRotation = Quaternion.LookRotation(Vector3.forward, up);
+            node.localPosition = (foot + top) * 0.5f - up * 0.1f;
+            node.gameObject.AddComponent<BoxCollider>().size = new Vector3(run.magnitude, 0.2f, 2.1f);
         }
     }
 }

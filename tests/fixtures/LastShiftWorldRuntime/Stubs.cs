@@ -16,8 +16,10 @@ namespace UnityEngine
         internal static Vector3 zero { get { return new Vector3(); } }
         internal static Vector3 up { get { return new Vector3(0, 1, 0); } }
         internal static Vector3 down { get { return new Vector3(0, -1, 0); } }
+        internal static Vector3 forward { get { return new Vector3(0, 0, 1); } }
         internal float sqrMagnitude { get { return x * x + y * y + z * z; } }
         internal float magnitude { get { return (float)Math.Sqrt(sqrMagnitude); } }
+        internal Vector3 normalized { get { float m = magnitude; return m > 1e-5f ? this * (1f / m) : zero; } }
         public static Vector3 operator +(Vector3 a, Vector3 b) { return new Vector3(a.x + b.x, a.y + b.y, a.z + b.z); }
         public static Vector3 operator -(Vector3 a, Vector3 b) { return new Vector3(a.x - b.x, a.y - b.y, a.z - b.z); }
         public static Vector3 operator *(Vector3 a, float b) { return new Vector3(a.x * b, a.y * b, a.z * b); }
@@ -27,6 +29,7 @@ namespace UnityEngine
     {
         internal static Quaternion Euler(float x, float y, float z) { return new Quaternion(); }
         internal static Quaternion FromToRotation(Vector3 from, Vector3 to) { return new Quaternion(); }
+        internal static Quaternion LookRotation(Vector3 forward, Vector3 up) { return new Quaternion(); }
     }
 
     internal struct Vector4
@@ -40,6 +43,7 @@ namespace UnityEngine
 
     internal struct Color
     {
+        internal float r { get { return 0f; } }
         internal float g { get { return 0f; } }
     }
 
@@ -201,6 +205,7 @@ namespace UnityEngine
     }
 
     internal sealed class BoxCollider : Collider { internal Vector3 size; }
+    internal sealed class MeshCollider : Collider { }
     internal static class Mathf
     {
         internal static float Sqrt(float value) { return (float)Math.Sqrt(value); }
@@ -248,6 +253,6 @@ namespace BossRush
     internal static class RaidHalfCover
     {
         internal delegate bool GroundProbe(Vector3 position, out float height);
-        internal static int Register(Transform root, int layer, GroundProbe probe) { return 0; }
+        internal static int Register(Transform root, int layer, GroundProbe probe, Func<Collider, bool> accept = null) { return 0; }
     }
 }

@@ -97,6 +97,14 @@ namespace BossRush
                         "velocity",
                         BindingFlags.Public | BindingFlags.Instance
                     );
+
+                    // 官方 ECM2 的 velocity 是只读的 ref 属性（返回 ref Vector3、没有 set）：反射读会抛 NotSupportedException，写更不可能。
+                    // 写不了就不留它，两处使用点直接走各自的回退，不再每个物理帧抛一次异常再接住；
+                    // 飞行一直是靠回退里的改位置在动，这里只是不再白试那一下。
+                    if (velocityProperty != null && (!velocityProperty.CanWrite || velocityProperty.PropertyType.IsByRef))
+                    {
+                        velocityProperty = null;
+                    }
                 }
 
                 reflectionCached = true;
@@ -433,7 +441,7 @@ namespace BossRush
             Transform characterTransform = GetCharacterTransform();
             if (characterTransform == null) return;
 
-            // 优先尝试通过修改 Velocity 来移动
+            // 优先尝试通过修改 Velocity 来移动（velocity 写不了时 velocityProperty 是 null，直接走下面的回退）
             object characterMovement = GetCharacterMovement();
             if (characterMovement != null && velocityProperty != null)
             {

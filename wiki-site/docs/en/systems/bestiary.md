@@ -50,6 +50,8 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - He lives in your base, greets you the first time you return, and hands you a Duckov Codex.
 - He has five errands for you, one at a time, and they tell the story behind the Bestiary.
 - Drop by for a chat now and then.
+- After your first chat he also offers **The Beast Hall**: follow him down under the base, where creatures from every region are on display. The ones you haven't beaten are dark shapes; the ones you have are in color and moving.
+- The three Storm Envoys and the Stormlord are down there too. Press **M** for a map of the hall, and talk to him when you want to go back.
 
 ## Rare families
 
@@ -135,6 +137,7 @@ Raids now have packs of wild creatures and small critters, each with their own m
 - **Storm Zone**: Insulated Rain Hat, Insulated Raincoat (electric resistance, faster in storms), Arc Pistol (chains).
 - **Sky Islands**: Cloud Silk Headscarf, Cloud Silk Cape (slower falls, longer rolls), Floatstone Launcher (shots burst on impact with splash damage).
 - Head and body armor run from level 2 to 6 with map difficulty; the brackets list the 2-piece bonus and the weapon's trait.
+- Bosses and lair lords can't be pinned, pulled or knocked back, and slows on them are halved.
 - Their moves are reduced by armor too. Level 2 is enough for Ground Zero; the Storm Zone and Sky Islands call for level 6. Better armor takes more punishment, and going without hurts a lot.
 - After the Storm Surge some dens turn into Storm Eyes full of storm-touched versions; see "Storm Surge".
 

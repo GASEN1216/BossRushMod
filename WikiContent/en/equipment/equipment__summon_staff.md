@@ -2,7 +2,7 @@
 
 ### Role
 
-A **summoner melee staff** with modest personal damage; right-click drops 3 soul warriors **6m ahead of your aim**.
+A **summoner melee staff** with modest personal damage; the aim key (right-click by default) drops 3 soul warriors **6m ahead of your aim**.
 
 They soak fire and detonate when they fade or fall, so where and when you throw them matters.
 
@@ -15,7 +15,7 @@ They soak fire and detonate when they fade or fall, so where and when you throw 
 - Dmg 18 / Speed 1.2 / Range 1.8m / Crit 4% / Crit Dmg 1.3x / Pierce 1 / Hit Delay 0.1s
 - Block 0.3 / Stamina 5/hit / Bleed 0% / Move Speed 105%
 
-### Soul Projection (Right Click)
+### Soul Projection (Aim Key, Right-Click by Default)
 
 - **Cooldown**: 12s / **Cast cost**: 12 stamina (separate from 5 per melee swing)
 - Summons **3 soul warriors** **6m ahead of your aim**, spread 2.2m around the drop point

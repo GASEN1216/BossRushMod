@@ -30,6 +30,9 @@ namespace BossRush
             // 「没人来领的末班票」三条线索与收尾的官方笔记标题、正文（随语言刷新）
             LastShiftYuXiang.InjectLocalization();
             LastShiftNoteBridge.InjectNoteKeys();
+            // 切语言时全 Mod 会重跑这一处：敌人名字（官方血条和击杀记录现查）、杰夫引导的标题和说明也得跟着换
+            LastShiftEnemyIdentity.InjectLabels();
+            LastShiftJeffIntro.InjectLocalizations();
         }
 
         internal static bool IsScene(UnityEngine.SceneManagement.Scene scene) { return ModRaidSceneBridge.IsScene(Identity, scene); }
@@ -49,7 +52,7 @@ namespace BossRush
                 WorldRootName = WorldRootName,
                 SpawnMarkerPath = "Markers/PlayerSpawn",
                 RequiredWorldPaths = new[] { "Markers/Exits", "Markers/Loot", "Markers/Spawns", "Markers/Interact", "Collision/COL_Ground", "Navigation" },
-                // 天气副本从仓库区（户外出击图）克隆，本来就是户外 Volume，不用像基地出发那样换掉地堡室内的。
+                // 天气副本由会话接上 LastShiftDaylight：它自己拷贝的 Volume 要随会话销毁，档案不持有。
                 AdjustTimeOfDay = null,
                 // 官方爆炸遮挡射线写死在 y = 0.5：司机室楼面 5.2 m、跨线桥 5.4 m，不抬就整片爆炸穿墙。补丁按场景句柄门控（同潮闸镇）。
                 SceneLoaded = SkyIslandExplosionObstaclePatch.Arm,

@@ -72,6 +72,9 @@ namespace BossRush
                 _modalPreviousCursorLockState = Cursor.lockState;
 
                 Time.timeScale = 0f;
+                // 窗口获焦时游戏会设为 Confined，第一人称仍可能读鼠标转向。
+                // 必须在面板显示指针前判断它是否被隐藏。
+                SyncPointerView(true);
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
             }
@@ -98,6 +101,8 @@ namespace BossRush
 
         internal static void EnforceModalInputPause()
         {
+            // 第一人称可能在打开后的输入更新中重新捕获鼠标，先看它实际留下的状态。
+            SyncPointerView(IsModalInputPaused || DialogueManager.IsDialogueActive);
             if (_modalInputLeaseCount <= 0)
             {
                 return;
@@ -162,8 +167,69 @@ namespace BossRush
             }
 
             Time.timeScale = _modalPreviousTimeScale;
+            if (!DialogueManager.IsDialogueActive) SyncPointerView(false);
+            if (View.ActiveView != null || DialogueManager.IsDialogueActive)
+            {
+                // 期间可能打开了背包、日报等界面，不能用进入面板前的锁定状态覆盖它。
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
             Cursor.visible = _modalPreviousCursorVisible;
             Cursor.lockState = _modalPreviousCursorLockState;
+        }
+
+        // CS 风格第一人称和 FirstPersonCamera 都从 View.ActiveView 判断是否要让出鼠标。
+        // 单改 Cursor.visible 无法撤掉透明指针和每帧回中。只在鼠标被捕获时补一个官方 View，
+        // 让视角 MOD 自己停止捕获。已有的背包、日报等 View 始终优先。
+        private static void SyncPointerView(bool needed)
+        {
+            View active = View.ActiveView;
+            if (!needed && !(active is ModalPointerView)) return;
+
+            GameObject host = null;
+            try
+            {
+                if (!needed)
+                {
+                    if (active != null) active.Close();
+                    return;
+                }
+                if (active != null || (Cursor.visible && Cursor.lockState != CursorLockMode.Locked)) return;
+                InputManager manager = CurrentInputManager;
+                if (manager == null) return;
+
+                host = new GameObject("BossRush_ModalPointerView");
+                host.transform.SetParent(manager.transform, false);
+                host.AddComponent<ModalPointerView>().Open();
+            }
+            catch (Exception e)
+            {
+                if (host != null) UnityEngine.Object.Destroy(host);
+                ModBehaviour.DevLog("[BossRushUI] 交互界面焦点切换失败: " + e.Message);
+            }
+        }
+
+        private sealed class ModalPointerView : View
+        {
+            // 只用官方 Open / Close 注册焦点与独立输入令牌。跳过 View.Awake 的页签初始化、
+            // 自动关闭和按键订阅，Esc 仍由实际面板或对话处理。
+            protected override void Awake() { }
+
+            protected override void OnOpen()
+            {
+                // ManagedUIElement.onOpen 的其他订阅方也可能刚打开了自己的页面。
+                if (ActiveView != null) Close();
+                else base.OnOpen();
+            }
+
+            protected override void OnClose()
+            {
+                try { base.OnClose(); }
+                // 卸载中官方先清 ActiveView，再无条件访问可能已经销毁的 InputManager。
+                catch (NullReferenceException) when (CurrentInputManager == null) { }
+                finally { Destroy(gameObject); }
+            }
         }
 
         /// <summary>

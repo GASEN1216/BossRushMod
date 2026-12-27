@@ -9,6 +9,7 @@ using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.UI;
 
 namespace BossRush
@@ -259,6 +260,7 @@ namespace BossRush
         /// <summary>
         /// 卡片按自身比例（约 3:1）取预览图的正中一条，不再把整张 1067×647 压扁塞进去（实机截图里月亮球、017 车头被压成椭圆）；
         /// 选中后的全屏背景仍用整张图（UpdateEntryThumbnailWithImage 写进 fullScreenImage）。
+        /// 官方卡片自带圆角，按贴图坐标 0 到 1 算：这一条要单独拷成一张贴图，只取大图里的一块，四个角就成直的（owner 2026-12-25 选圆角）。
         /// </summary>
         private static void FitCardImage(MapSelectionEntry entry, string imageName)
         {
@@ -277,10 +279,16 @@ namespace BossRush
                     if (w / h < aspect) h = w / aspect; else w = h * aspect;
                     if (tag.CardSprite == null)
                     {
-                        tag.CardSprite = Sprite.Create(full.texture,
-                            new Rect(src.x + (src.width - w) * 0.5f, src.y + (src.height - h) * 0.5f, w, h),
-                            new Vector2(0.5f, 0.5f), full.pixelsPerUnit);
-                        tag.CardSprite.name = full.name + "_card";
+                        // 预览图是 BC7，只能按 4×4 的块拷：起点和大小都对齐到 4。
+                        int cw = (int)w & ~3, ch = (int)h & ~3;
+                        int cx = (int)(src.x + (src.width - cw) * 0.5f) & ~3, cy = (int)(src.y + (src.height - ch) * 0.5f) & ~3;
+                        Texture2D strip = tag.CardTexture = new Texture2D(cw, ch, full.texture.graphicsFormat, TextureCreationFlags.None);
+                        strip.name = full.name + "_card";
+                        strip.wrapMode = TextureWrapMode.Clamp;
+                        strip.Apply(false, true);
+                        Graphics.CopyTexture(full.texture, 0, 0, cx, cy, cw, ch, strip, 0, 0, 0, 0);
+                        tag.CardSprite = Sprite.Create(strip, new Rect(0f, 0f, cw, ch), new Vector2(0.5f, 0.5f), full.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+                        tag.CardSprite.name = strip.name;
                     }
                     img.sprite = tag.CardSprite;
                     img.SetAllDirty();
@@ -302,13 +310,16 @@ namespace BossRush
     public sealed class ModMapTravelEntryTag : MonoBehaviour, IPointerClickHandler
     {
         public string Id;
-        /// <summary>按卡片比例裁出的缩略图，随条目一起销毁（图集纹理归 ModSprites，不在这里释放）。</summary>
+        /// <summary>按卡片比例裁出的缩略图和它那一小张贴图，随条目一起销毁（原图归 ModSprites，不在这里释放）。</summary>
         internal Sprite CardSprite;
+        internal Texture2D CardTexture;
 
         private void OnDestroy()
         {
             if (CardSprite != null) Destroy(CardSprite);
+            if (CardTexture != null) Destroy(CardTexture);
             CardSprite = null;
+            CardTexture = null;
         }
 
         public void OnPointerClick(PointerEventData eventData)

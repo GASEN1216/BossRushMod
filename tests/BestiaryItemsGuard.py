@@ -19,14 +19,14 @@ BestiaryItemIdsGuard 核号段本身；本守卫核 225 件「接得上」与配
    - 配方：官方配方表的 list 字段只有 CraftingRecipeRegistry 反射（编译清单里别处不许 AccessTools.Field(typeof(CraftingFormulaCollection)）。
    - 冰霜 / 雷霆：SetBonusManager 不再有 FROST_/THUNDER_*_TYPE_ID 常量，成套只经 GearSetRegistry.IsWorn；GearSetRegistry 的号取
      FrostThunderSetConfig 常量，不写字面量。
-   - 龙套 / 龙王套：DragonSetBonus 不再有 DRAGON_*_NAME 常量与 .Contains(DRAGON_ 判式，头甲只经 GearSetRegistry.DragonHelmKind / DragonArmorKind。
+   - 龙裔 / 龙皇：成套只经 GearSetRegistry.IsWorn 按 TypeID 认，编号取 DragonDescendantConfig / DragonKingConfig 常量。GearSetRegistry 与
+     DragonSetBonus.CheckDragonSetStatus 都不碰显示名：2026-12-09 改名后，按名字认的龙皇套穿齐也不激活（2026-12-24 修）。
 6. 运行时接线：官方 OnDead 前缀委托给本趟死亡结算（代刷的经 IsBrood 挡掉、
    爆头经机制库同一条 IsHeadshotKill 判据给）、每秒 BestiaryRecipes.Tick、
    owner 销毁两处 ResetStaticCaches、本地化注入、ItemContentRegistry 注册配置器、SetBonusManager 刷新 / 清百兽志套装效果。
    BestiaryItemFacts 是 P1 存档门面 BestiaryLedger 的读写口（2026-12-01 合并 P1 后）：没有委托钩子与静态字段，
    写经 MarkMaterialSeen / MarkBlueprintRecorded，岚潮读 StormSurgeState.AfterFlip（开图快照），不原地改缓存的集合。
-7. 夹具替身与生产逐字一致：祝融配方号、日志前缀、两句缺字段告警、百兽志日志前缀、冰霜雷霆四个号；旧实现副本 LegacySets 的
-   名字片段与 GearSetRegistry 的一致。
+7. 夹具替身与生产逐字一致：祝融配方号、日志前缀、两句缺字段告警、百兽志日志前缀、冰霜雷霆与龙裔龙皇八个号。
 """
 
 from pathlib import Path
@@ -352,18 +352,29 @@ def main():
             err("SetBonusManager 缺 " + token)
     gsr = clean_source(read(B + "GearSetRegistry.cs"))
     if re.search(r"\b500\d{3}\b", gsr):
-        err("GearSetRegistry 不写 500xxx 字面量（冰霜雷霆取 FrostThunderSetConfig 常量）")
+        err("GearSetRegistry 不写 500xxx 字面量（编号取各套自己的 Config 常量）")
     for name in ("FROST_HELMET_ID", "FROST_ARMOR_ID", "THUNDER_HELMET_ID", "THUNDER_ARMOR_ID"):
         if "FrostThunderSetConfig." + name not in gsr:
             err("GearSetRegistry 要用 FrostThunderSetConfig." + name)
+    if re.search(r"(?i)displayname|nameraw|\.(?:Contains|IndexOf|StartsWith|EndsWith)\s*\(", gsr):
+        err("GearSetRegistry 不按名字认套装：显示名会改、会随语言变，只比 TypeID")
+    # 三个数组同下标：龙裔、龙皇排在最后两格，头甲各取自己 Config 的常量
+    gsr_c = compact(gsr)
+    for token in ("TypeIdSetIds={Frost,Thunder,Moonsquall,Dragon,DragonKing};",
+                  "BossRushItemIds.MoonsquallHelm,DragonDescendantConfig.DRAGON_HELM_TYPE_ID,DragonKingConfig.DRAGON_KING_HELM_TYPE_ID,};",
+                  "BossRushItemIds.MoonsquallArmor,DragonDescendantConfig.DRAGON_ARMOR_TYPE_ID,DragonKingConfig.DRAGON_KING_ARMOR_TYPE_ID,};"):
+        if token not in gsr_c:
+            err("GearSetRegistry 缺 " + token)
     dragon_rel = "Integration/Bonus/DragonSetBonus.cs"
-    dragon = clean_source(read(dragon_rel))
-    if re.search(r"const\s+string\s+DRAGON_(?:KING_)?(?:HELM|ARMOR)_NAME", dragon) or ".Contains(DRAGON_" in dragon:
-        err("DragonSetBonus 还留着名字片段常量或 .Contains 判式：只在 GearSetRegistry")
-    for token in ("inthelmKind=GearSetRegistry.DragonHelmKind(helmNameRaw,helmName);",
-                  "intarmorKind=GearSetRegistry.DragonArmorKind(armorNameRaw,armorName);"):
-        if token not in compact(dragon):
-            err("DragonSetBonus 缺 " + token)
+    check = need_body(dragon_rel, clean_source(read(dragon_rel)), "private void CheckDragonSetStatus(")
+    if re.search(r"(?i)displayname|nameraw|\.(?:Contains|IndexOf|StartsWith|EndsWith)\(", check):
+        err("DragonSetBonus.CheckDragonSetStatus 不按名字认套装，只比 TypeID")
+    for token in ("inthelmetId=helmetItem!=null?helmetItem.TypeID:0;", "intarmorId=armorItem!=null?armorItem.TypeID:0;",
+                  "boolhasFullDragonSet=GearSetRegistry.IsWorn(GearSetRegistry.Dragon,helmetId,armorId);",
+                  "boolhasFullDragonKingSet=GearSetRegistry.IsWorn(GearSetRegistry.DragonKing,helmetId,armorId);",
+                  "boolshouldBeActive=hasFullDragonSet||hasFullDragonKingSet;"):
+        if token not in check:
+            err("DragonSetBonus.CheckDragonSetStatus 缺 " + token)
 
     # 5b. 物品事实只是 P1 存档门面的读写口：不留委托钩子与第二份状态，写只经 BestiaryLedger 的写入口（复制 → 改 → Store），不原地改缓存
     facts = clean_source(read(B + "BestiaryItemFacts.cs"))
@@ -438,12 +449,13 @@ def main():
         prod = int_const(ftc, name)
         if prod is None or int_const(stubs, name) != prod or int_const(legacy, legacy_name) != prod:
             err("冰霜雷霆 %s：生产 %r、替身 %r、旧实现副本 %r 要一致" % (name, prod, int_const(stubs, name), int_const(legacy, legacy_name)))
-    for token, legacy_name in (("DragonHelmToken", "DRAGON_HELM_NAME"), ("DragonArmorToken", "DRAGON_ARMOR_NAME"),
-                               ("DragonKingHelmToken", "DRAGON_KING_HELM_NAME"), ("DragonKingArmorToken", "DRAGON_KING_ARMOR_NAME")):
-        a = string_literal(gsr, r'const\s+string\s+' + token + r'\s*=\s*"([^"]+)"', "GearSetRegistry." + token)
-        b = string_literal(legacy, r'const\s+string\s+' + legacy_name + r'\s*=\s*"([^"]+)"', "LegacySets." + legacy_name)
-        if a is not None and b is not None and a != b:
-            err("龙套名字片段 %s 与旧实现副本不一致：%r vs %r" % (token, a, b))
+    for rel, name in (("Integration/DragonDescendant/DragonDescendantConfig.cs", "DRAGON_HELM_TYPE_ID"),
+                      ("Integration/DragonDescendant/DragonDescendantConfig.cs", "DRAGON_ARMOR_TYPE_ID"),
+                      ("Integration/DragonKing/DragonKingConfig.cs", "DRAGON_KING_HELM_TYPE_ID"),
+                      ("Integration/DragonKing/DragonKingConfig.cs", "DRAGON_KING_ARMOR_TYPE_ID")):
+        prod = int_const(clean_source(read(rel)), name)
+        if prod is None or int_const(stubs, name) != prod:
+            err("龙裔龙皇 %s：生产 %r、替身 %r 要一致" % (name, prod, int_const(stubs, name)))
 
     if errors:
         for e in errors:

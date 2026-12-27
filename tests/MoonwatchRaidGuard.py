@@ -410,6 +410,26 @@ def check_turf_bosses():
     assert "other.Boss ||" in body("Moonwatch/MoonwatchMap.cs", "private void Flush()"), "次要标注不能并进头目标记"
 
 
+def check_surface_map_points():
+    # 官方 Setup 既会重扫已登记的点，也会同步把新点发到开着的窗口。两条路径须认同一位发布者。
+    path = "Moonwatch/MoonwatchMap.cs"
+    owns = body(path, "public bool OwnsPoint(MonoBehaviour point)")
+    gate = 'if (shownRegion != "main" || !(point is SimplePointOfInterest) || !root || point.gameObject.scene != root.gameObject.scene) return false;'
+    raid = "if (raid != null && raid.Level == LevelManager.Instance && raid.Pins.OwnsPoint(point)) return true;"
+    sign = "return sign && sign.Destination?.Id == MoonwatchRaidScene.SceneId && sign.transform.IsChildOf(root);"
+    assert "if (sheet.noSignal || sheet.hide) return false;" in owns and gate in owns, path + " 副图、无信号及其它场景不能混入地表点"
+    assert "var raid = BestiaryRuntimeModule.Current?.Raid;" in owns and raid in owns and owns.index(gate) < owns.index(raid), (
+        path + " 主图须放行本趟百兽志图钉（风柱、岚眼、兽窝）")
+    assert "var sign = point.GetComponentInParent<ModMapTravelSignpost>();" in owns and sign in owns and owns.index(gate) < owns.index(sign), (
+        path + " 主图须认本次出击的路牌，不受是否已钉影响")
+    pins = "Bestiary/Lair/BestiaryMapPins.cs"
+    create = body(pins, "private int Create(")
+    assert "if (pins[i].Poi == point) return true;" in body(pins, "internal bool OwnsPoint(MonoBehaviour point)"), (
+        pins + " 按仍在管理的图钉实例判归属")
+    assert "pins.Add(pin); if (!Apply(pin)) { pins.Remove(pin);" in create, (
+        pins + " 登记前图钉须已可查询，登记失败须收回")
+
+
 def check_chief_strikes():
     # 护甲生效（owner 2026-12-22）：头目亲手打到你的都吃护甲；机关、急流、窑火、塌方仍不看护甲。
     strike = body("Moonwatch/MoonwatchScenery.cs", "private static void Strike(")
@@ -488,6 +508,7 @@ def main():
     check_roof_passages()
     check_surge_ashore()
     check_turf_bosses()
+    check_surface_map_points()
     check_crew_chiefs()
     check_chief_strikes()
     check_interact_reach()

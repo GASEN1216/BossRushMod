@@ -27,6 +27,11 @@ def main():
         errors.append("招牌只登记已知网格，不走官方层级扫描")
     if "item.AgentUtilities.ActiveAgent" not in props or "agent.Item == item" not in props:
         errors.append("顶替外观须按官方槽物品取装备代理，避免隐藏同挂点耳机")
+    # 2026-12-24：陈列 / 联动件敌人只能借来穿，Equip 对它们一律挂尸体箱销毁标签（掉落来路只归官方与陈列柜）。
+    display = re.search(r"static bool DisplayOnly\(int typeId\)\s*\{\s*return ([^;]+);", kit)
+    if not display or set(re.findall(r"\d+", display.group(1))) != {"1136", "1251", "1367", "1368"} \
+            or not re.search(r"if \(noDrop \|\| DisplayOnly\(typeId\)\)\s*\{[^}]*DestroyOnLootBox[^}]*piece\.Tags\.Add\(destroy\);", kit):
+        errors.append("鸭舌帽 1136、圆框眼镜 1251、黑色三级甲 1367、黑猫头盔 1368 穿在敌人身上必须带尸体箱销毁标签")
     kinds = set(re.findall(r"Kind\s*=\s*BestiaryAbilityKind\.(\w+)", rules))
     dispatched = set(re.findall(r"(?:case\s+|==\s*)BestiaryAbilityKind\.(\w+)", preview))
     if kinds - dispatched:

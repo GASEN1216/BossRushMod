@@ -21,7 +21,7 @@
 //   引雷桩  30 秒；百兽志落雷（落招 + 落在目标脚下 + 电）选落点那一处（CastStrike 的逐道落点）问 BestiaryWards.BoltPoint：
 //           8 米内的改落到桩上；岚潮词条招雷也走 CastStrike。官方天气落雷不碰。落下那一刻中档打击感（6.14 consumable_effect）。
 //   道钉夹  放在脚下，最多 3 个；每 0.1 秒看夹子上有没有敌对角色（本趟百兽志成员 + 官方角色清点），第一只踩上的移速乘 0（3 秒），
-//           夹子收掉，中档打击感。Boss（官方 isBoss、地图版 Boss、巢穴主）不触发，夹子留着。
+//           夹子收掉，中档打击感。Boss（BestiaryWeaponTraits.IsBoss）不触发，夹子留着。
 //   蜂蜡烛 / 驱兽烟  60 秒；习性层每秒处理成员时问 RepelSource：夜行 / 幽灵家族在蜡烛 12 米内、野兽家族在主角 12 米内，就背着蜡烛 /
 //           主角跑一段（BestiaryFleeCause.Ward，复用习性层的逃跑：压感知、清目标、发寻路，官方 AI 每 0.15 秒重寻路也压得住）。
 //   草籽饵  60 秒；小动物运行时（P9）30 米内的围着饵站（BestiaryCritterRuntime.Gather）。玩家走近照样惊跑。
@@ -94,6 +94,7 @@ namespace BossRush
         /// <summary>浮石粉的轻身：负重上限修饰，到离图（Close）才撤。</summary>
         private readonly List<BossRushStatModifierRecord> weightRecords = new List<BossRushStatModifierRecord>(1);
         private readonly Trap[] traps = new Trap[BestiaryConsumableRules.TrapMax];
+        private readonly List<StormArmsTarget> strays = new List<StormArmsTarget>();
         private readonly Rooted[] rooted = new Rooted[MaxRooted];
         private readonly float[] bolts = new float[MaxBolts];
         private BestiaryRaid raid;
@@ -464,7 +465,7 @@ namespace BossRush
             Notify(kind, false);
         }
 
-        /// <summary>道钉夹：每个夹子找第一只踩上的敌对角色（本趟成员、官方清点）。</summary>
+        /// <summary>道钉夹：每个夹子找第一只踩上的敌对角色（本趟成员、官方清点，再补一次没进清点的）。</summary>
         private void ScanTraps(float now)
         {
             BestiaryRaid current = raid;
@@ -482,32 +483,38 @@ namespace BossRush
                     {
                         BestiaryMember m = ecology.MemberAt(i);
                         if (m == null || m.Down || !m.Alive) continue;
-                        BestiaryFamily family = ecology.FamilyOf(m);
-                        if (Steps(trap, m.Character, family != null && family.Slot == BestiarySlot.Lair)) victim = m.Character;
+                        if (Steps(trap, m.Character)) victim = m.Character;
                     }
                 }
                 if (officials != null)
                 {
                     for (int i = 0; i < officials.Count && victim == null; i++)
                     {
-                        CharacterMainControl c = officials[i];
-                        if (c == null) continue;
-                        bool boss = (c.characterPreset != null && c.characterPreset.isBoss) || BestiaryMapBossLoot.Owns(c);
-                        if (Steps(trap, c, boss)) victim = c;
+                        if (Steps(trap, officials[i])) victim = officials[i];
                     }
+                }
+                // 险境的追猎者和侍从、玩家亡魂不进清点，踩上了也夹；首领照旧不触发（岚君、岚使、断风游猎都算）。
+                if (victim == null)
+                {
+                    StormArmsCombat.Around(owner, trap.At, BestiaryConsumableRules.TrapRadius, strays);
+                    for (int i = 0; i < strays.Count && victim == null; i++)
+                    {
+                        if (Steps(trap, strays[i].Who)) victim = strays[i].Who;
+                    }
+                    strays.Clear();
                 }
                 if (victim != null) Spring(t, victim, now);
             }
         }
 
-        private bool Steps(Trap trap, CharacterMainControl c, bool boss)
+        // 认 Boss 和玩家武器共用一份（owner 2026-12-25 选）。清点里几十号人每 0.1 秒看一遍，先量踩没踩上，再问它。
+        private bool Steps(Trap trap, CharacterMainControl c)
         {
             if (c == null || ReferenceEquals(c, owner) || !c.gameObject.activeInHierarchy || IsRooted(c)) return false;
-            Health h = c.Health;
-            bool dead = h == null || h.IsDead;
-            if (!BestiaryConsumableRules.TrapTriggers(owner != null && Team.IsEnemy(owner.Team, c.Team), boss, dead)) return false;
             Vector3 p = c.transform.position;
-            return BestiaryConsumableRules.TrapCatches(p.x - trap.At.x, p.y - trap.At.y, p.z - trap.At.z);
+            if (!BestiaryConsumableRules.TrapCatches(p.x - trap.At.x, p.y - trap.At.y, p.z - trap.At.z)) return false;
+            Health h = c.Health;
+            return BestiaryConsumableRules.TrapTriggers(owner != null && Team.IsEnemy(owner.Team, c.Team), BestiaryWeaponTraits.IsBoss(c), h == null || h.IsDead);
         }
 
         private bool IsRooted(CharacterMainControl c)

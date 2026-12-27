@@ -122,6 +122,17 @@ namespace BossRush
             }
         }
 
+        internal static bool IsOpenForHierarchy(Transform npcRoot)
+        {
+            if (instance == null || instance.currentController == null || npcRoot == null)
+            {
+                return false;
+            }
+
+            Transform owner = instance.currentController.transform;
+            return owner != null && (owner.IsChildOf(npcRoot) || npcRoot.IsChildOf(owner));
+        }
+
         /// <summary>宿主销毁时调用：先归还输入，再直接销毁。</summary>
         public static void ResetStaticCaches()
         {

@@ -19,13 +19,13 @@ Armor 7 / Durability 200 / Physical damage taken -25% / Storm +1 / Cold +1 / Fir
 ### Set Effect (Both Equipped)
 
 - **Fire refund** — Fire damage hits first; a frame later 80% of the fire portion comes back as healing. Burning itself isn't removed
-- **Dragon Lord Dash** — 6m dash, 0.5s cooldown
-- **Chain Dash** — Press a direction within 0.15s after the first dash for a 3m bonus dash
+- **Dragon Lord Dash** — About 4.5m, 0.5s cooldown
+- **Chain Dash** — Press a direction within 0.15s after the first dash for another dash of about 2.3m
 - **Magma Trail** — Dash path burns enemies (5 dmg/0.5s, 3s)
 
 ### Dragon Set → Dragon Lord Set
 
-- Dash: 3m → **6m + 3m chain**
+- Dash: about 2.4m → **about 4.5m + 2.3m chain**
 - Cooldown: 1.5s → **0.5s**
 - Magma trail: No → **Yes**
 - Poison vuln: Yes → **No**

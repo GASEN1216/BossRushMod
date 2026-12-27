@@ -360,7 +360,7 @@ namespace BossRush
                 else Plunder(p, "vault");
             }
             if (!r.Done) return;
-            if (r.Id == "repair")
+            if (r.Id == "repair" || r.Id == "board")
             {
                 p.March = null;
                 p.AI.StopMove();

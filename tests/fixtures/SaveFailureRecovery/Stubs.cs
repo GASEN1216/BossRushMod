@@ -40,7 +40,7 @@ namespace Saves
         public static int CurrentSlot, Attempts, Writes, FailAt;
         private static bool saving;
         public static bool IsSaving { get { return saving; } set { saving = value; } }
-        public static string FailReadback, FailWrite;
+        public static string FailReadback, FailWrite, FailWritesUntilCleared;
         private static string pendingReadFailure;
         public static Dictionary<string, object> Cache = new Dictionary<string, object>();
         public static Dictionary<string, object> Disk = new Dictionary<string, object>();
@@ -54,6 +54,7 @@ namespace Saves
         }
         public static void Save<T>(string key, T value)
         {
+            if (FailWritesUntilCleared == key) throw new IOException("repeated key write");
             if (FailWrite == key) { FailWrite = null; throw new IOException("key write"); }
             Cache[key] = value;
             if (FailReadback == key) { pendingReadFailure = key; FailReadback = null; }
@@ -77,7 +78,7 @@ namespace Saves
         public static void Reset()
         {
             Cache.Clear(); Disk.Clear(); History.Clear(); CurrentSlot = 1;
-            IsSaving = false; Attempts = Writes = FailAt = 0; FailReadback = FailWrite = pendingReadFailure = null;
+            IsSaving = false; Attempts = Writes = FailAt = 0; FailReadback = FailWrite = FailWritesUntilCleared = pendingReadFailure = null;
             OnSetFile = OnSaveDeleted = OnCollectSaveData = null;
         }
     }
@@ -288,7 +289,7 @@ namespace BossRush
         static Inventory TryGetInventory(out string error) { error = null; return TestInventory; }
         static int CountOccurrences(ModeHItemTreeSnapshotDto expected) { return 1; }
     }
-    static class L10n { public static string T(string cn, string en) { return en; } }
+    static class L10n { public static bool Chinese; public static string T(string cn, string en) { return Chinese ? cn : en; } }
     class ModBehaviour
     {
         public static ModBehaviour Instance;
@@ -298,6 +299,8 @@ namespace BossRush
         public static void DevLog(string text) { }
         public static void LogError(string text) { }
         public static void CriticalLog(string a, string b) { }
+        public static string LastMessage;
+        public void ShowMessage(string text) { LastMessage = text; }
     }
     static class DailyReportRewards
     {
@@ -331,20 +334,31 @@ namespace BossRush
         public static ModeHSeasonDto LoadCurrent() { return Saved; }
     }
     static class ModeHWarehouseStakeJournal { public static void TryRecomputeDeferredSlotConsistency() { } }
-    static class ModeHSessionSummary { public static int Notes; public static void NoteBet(ModeHCashBetRecord record) { Notes++; } }
+    static class ModeHSessionSummary
+    {
+        public static int Notes; public static void NoteBet(ModeHCashBetRecord record) { Notes++; }
+        public static List<ModeHCashBetRecord> AllBets() { return new List<ModeHCashBetRecord>(); } // 换一趟会话：这一趟没记下押注，只有账本
+    }
+    class ModeHHallOfFameRecordDto { public string hallOfFameId, archetypeId, quirkId, anomalyId, createdUtc; public int maxOddsWin; }
     class RuntimeModule { public virtual void OnStart() { } }
     partial class ModeHRuntimeModule : RuntimeModule
     {
         private ModeHRunState _runState;
         private ModeHSeasonDto _season;
+        private ModBehaviour _owner = new ModBehaviour();
         public bool LevelReady;
         public ModeHRuntimeModule(long seed) { _runState = new ModeHRunState { RunSeed = seed }; }
         public void Settle(bool won) { SettleReservedBet(ModeHCashBetService.Current, won); }
         public void Configure(ModeHSeasonDto season)
         { _season = season; _runState = season == null ? null : new ModeHRunState { RunId = season.runState.runId, RunSeed = 42 }; }
         public void Reconcile() { ReconcileCashBetOnRestore(); }
+        public long SeasonScore(out string tag) { return ComputeGroupSeasonScore(out tag); }
         public void DropRunOwner() { _runState = null; _season = null; }
         public bool ResolveBeforeAbandon() { return TryResolveCashBetBeforeAbandon(); }
+        public bool HasEscrow;
+        private bool HasUnsettledStakeJournal() { return HasEscrow; }
+        public string AbandonPreview() { return DescribeAbandonedBets(); }
+        public bool CanReplace() { return CanReplaceChipSeason(_season); }
         public void OnReady() { HandleLevelReady(); }
         private bool IsLevelAfterInit() { return LevelReady; }
         private void EnsureContentScanned() { }

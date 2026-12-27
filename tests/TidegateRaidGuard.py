@@ -35,6 +35,17 @@ def main():
             if text is None or token not in text:
                 errors.append(label + " 缺少 " + token)
 
+    # 晴天黄昏和夜里的光（2026-12-24）：竹筏从基地出发，官方那两份 Volume 没加载，不接这一层就退成雨天的灰光。
+    # 每一项怎么覆盖、只改副本，由 LastShiftRaidGuard 看着共用的 RaidClearSky。
+    start = read("Tidegate/TidegateSession.cs")
+    adjust, make = start.find("profile.AdjustTimeOfDay = daylight.Apply;"), start.find("new ModRaidLease(profile)")
+    if "new RaidClearSky(TidegateDaylight.TryLook)" not in start or adjust < 0 or adjust > make:
+        errors.append("会话要先接上 TidegateDaylight 再建租约：克隆天气只有那一次")
+    need(start, "会话清理", "daylight.Dispose()")
+    mist = re.findall(r"\bFog = new Color\([^)]*,\s*([0-9.]+)f\)", read("Tidegate/TidegateDaylight.cs"))
+    if len(mist) != 2 or min(map(float, mist)) < 0.3:
+        errors.append("TidegateDaylight 的雾色第四个分量是雾的浓淡，黄昏和夜里都要写且不小于 0.3，写成 0 就整片没有雾，现为 " + str(mist))
+
     module = read("Tidegate/TidegateRuntimeModule.cs")
     scene = read("Tidegate/TidegateRaidScene.cs")
     session = read("Tidegate/TidegateSession.cs")
@@ -217,9 +228,43 @@ def main():
         errors.append("越界兜底不得再用旧的 ±160 / ±150 m 范围")
     # 020 灯塔点亮后灯头进灯数组（自研着色器不吃延迟光源）；入夜手电每帧一格。
     need(body(devices, "private void LightBeam()"), "灯塔照地", "tide.SetBeacon(beam.position, BeaconRange, BeaconColor)")
+    # 2026-12-25 塔脚能走进去了：人在底屋里时整座塔身是收起来的，灯头的光柱和光晕要一起收，否则悬在半空。
+    stage_rt = read("Tidegate/TidegateStage.cs")
+    need(body(stage_rt, "private void TickBeam(float dt)"), "灯头跟着塔身收", "ShowLampHead(beam);")
+    need(body(stage_rt, "private void ShowLampHead(Transform beam)"), "灯头跟着塔身收", 'TryGetRoom("lighthouse"',
+         "tower.shadowCastingMode != ShadowCastingMode.ShadowsOnly", "part.enabled = shown")
     need(body(tide_rt, "private void PublishLamps()"), "灯塔灯位", "if (beaconOn)", "MaxLamps - 1 - count")
+    # 2026-12-25 夜里街灯把名单占满时，灯塔和屋里的灯要当场顶掉一盏不要的，否则每次进屋先黑半秒。
+    need(body(tide_rt, "private void PublishLamps()"), "进屋就亮", "BeaconDayShare, true);", "IndoorDayShare, true);", "LampColor, 0f, false);")
+    need(body(tide_rt, "private void Want(Vector4 at, Color color, float dayShare, bool atOnce)"), "进屋就亮",
+         "if (atOnce)", "if (spare < 0) spare = shownLamps.FindIndex(lamp => !lamp.Wanted);", "shownLamps.RemoveAt(spare);")
+    # 2026-12-25 潮位站门前坡道比门口矮 8 厘米，12 帧上不去：开局盖一块斜面。名字带 _Fit_ 才不会被当成半掩体。
+    collide = read("Tidegate/TidegateBuildingCollision.cs")
+    need(body(collide, "internal static void RestoreMissingParts(Transform world)"), "潮位站坡道", "CoverStationRampLip(holder);")
+    need(body(collide, "private static void CoverStationRampLip(Transform holder)"), "潮位站坡道", '"COL_Wall_Fit_StationRampLip"', "holder.Find(name) != null")
+    # 先顶街灯：点灯塔那一轮屋里四盏还没认领，先顶它们会一盏接一盏从黑里重来。
+    want_rt = body(tide_rt, "private void Want(Vector4 at, Color color, float dayShare, bool atOnce)") or ""
+    street, other = want_rt.find("!lamp.Wanted && lamp.DayShare <= 0f"), want_rt.find("FindIndex(lamp => !lamp.Wanted)")
+    if not 0 <= street < other:
+        errors.append("灯位满了要先顶不要的街灯，再顶别的，否则点灯塔时屋里的灯会轮着重来")
     need(body(tide_rt, "private void TickFlashlight()"), "手电", "player.FlashLight", "night >= FlashlightMinNight")
     need(body(tide_rt, "internal void Tick(float deltaTime)"), "手电每帧", "TickFlashlight();")
+    # 2026-12-25 天光那一格的 A 通道是「街面往墙上回多少光」，着色器直接乘太阳；写回 1 会把背光墙照成一片白。
+    need(body(tide_rt, "internal void Tick(float deltaTime)"), "墙面回光", "new Vector4(ambient.r, ambient.g, ambient.b, GroundBounce)")
+    bounce = re.search(r"const float GroundBounce = ([0-9.]+)f;", tide_rt)
+    if not bounce or not 0.05 <= float(bounce.group(1)) <= 0.6:
+        errors.append("墙面回光 GroundBounce 应在 0.05–0.6 之间")
+    # 2026-12-25 大闸吸口平时由拦污浮筒围着；场景包里没有浮筒就照旧画警戒环，两样不能都没有。圈有多大只认 TidegateIntakeHold.Radius。
+    sluice_rt = read("Tidegate/TidegateSluiceDanger.cs")
+    need(sluice_rt, "吸口标识", "Radius = TidegateIntakeHold.Radius", 'Find("Visual/VIS_Moving/IntakeFloats")',
+         "floats != null ? Color.clear : Idle", "core ? Danger : active ? Current : Quiet",
+         # 闸房从镜头这边挡着圈心，外面那道拦污浮筒是水里的人先看见的；它只作提示，吸流范围仍是里面那一圈
+         'Find("Visual/VIS_Moving/IntakeBoom")', "Math.Max(lake, rest.y)", "TidegateIntakeHold.InCore(active, range, playerPosition.y, lake, bed)")
+    # 2026-12-25 离图时场景先卸载、marks 已经没了：漩涡的全局量不能只在 marks 还在时清，否则下一趟闸关着也转。
+    left = body(sluice_rt, "public void Dispose()")
+    need(left, "吸口离图清零", "Shader.SetGlobalVector(IntakeId, Vector4.zero);")
+    if any("IntakeId" in line and "marks != null" in line for line in left.splitlines()):
+        errors.append("吸口离图清零不能带 marks != null 的条件")
     # 021 声音：会话持有、每帧推进、清理时先停循环再销毁；提示音接到换相与机关；部署自检认得 Tidegate 目录。
     sounds_src = read("Tidegate/TidegateSounds.cs")
     need(build, "音效装配", "sounds = new TidegateSounds(world)")
@@ -231,6 +276,13 @@ def main():
     dispose_sounds = body(sounds_src, "public void Dispose()") or ""
     if dispose_sounds.find("StopAll(null, go);") < 0 or dispose_sounds.find("StopAll(null, go);") > dispose_sounds.find("Destroy(go)"):
         errors.append("潮闸镇音效必须先 StopAll 再销毁发声体（循环声不随 GameObject 停）")
+    # 地图上的阀门标记：启用着 Setup 再开关（反过来官方会登记两回），拧开一处收一处，手轮只在缺它的时候标。
+    map_src = read("Tidegate/TidegateMap.cs")
+    need(body(map_src, "private void TickValves(TidegateDevices devices)"), "地图阀门标记跟着机关走", "SetActive(!devices.ValveOpened(i))",
+         "devices.OnlyTideGaugeLeft && !TidegateInventory.Carries(CharacterMainControl.Main, BossRushItemIds.TidegateHandwheel)")
+    add_valves = body(map_src, "private void AddValvePoints(TidegateWorld world)")
+    if not 0 <= add_valves.find("AddPin(\"TidegateMapWheel\"") < add_valves.find("wheelPin.SetActive(false)"):
+        errors.append("手轮标记要先建好再收起来")
     need(devices, "机关音效", "TidegateCue.Valve", "TidegateCue.Gate", "TidegateCue.Lighthouse", "TidegateCue.Horn")
     if "SetBonus SkyIsland Tidegate items lottery" not in (ROOT / "compile_official.bat").read_text(encoding="utf-8", errors="replace"):
         errors.append("compile_official.bat 的声音目录自检要包含 Tidegate")
@@ -328,6 +380,12 @@ def main():
     for bundle_name in ("tidegate_raid", "tidegate_entry"):
         if 'copy /Y "Assets\\arenas\\' + bundle_name + '"' not in bat:
             errors.append("compile_official.bat 未部署 " + bundle_name + " 包")
+    # 切图过场小景：各图的小包由一个循环部署；没部署就退回公共包里那件旧的（平涂方盒子），不报错，所以在这里守。
+    if not re.search(r'for %%C in \([^)]*\btidegate_curtain\b[^)]*\) do \([\s\S]{0,400}?copy /Y "Assets\\arenas\\%%C"', bat):
+        errors.append("compile_official.bat 未部署 tidegate_curtain 包")
+    stage = read("Utilities/Curtains/BossRushCurtainStage.cs")
+    need(body(stage, "private void HoldThemeLighting(string prefix)"), "幕布小景的湿度与灯塔扫光由这一幕自己定",
+         'HoldGlobal("_TidegateRain", new Vector4(look.Wet,', 'HoldGlobal("_TidegateBeamPosition", Vector4.zero, true)')
 
     print("TidegateRaidGuard: " + ("FAIL\n" + "\n".join(errors) if errors else "PASS"))
     return bool(errors)

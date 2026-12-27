@@ -79,6 +79,12 @@ namespace ItemStatsSystem
     public sealed class Item
     {
         private readonly Dictionary<string, Stat> stats = new Dictionary<string, Stat>();
+        public Stat GetStat(int hash)
+        {
+            foreach (var pair in stats)
+                if (pair.Key.GetHashCode() == hash) return pair.Value;
+            return null;
+        }
         public Stat GetStat(string key) { Stat s; if (!stats.TryGetValue(key, out s)) stats[key] = s = new Stat(); return s; }
     }
 }
@@ -248,6 +254,7 @@ namespace BossRush
         private Modifier modeFMaxHealthModifier;
         private float modeFBossRetargetTimer, modeFBossIntegrityTimer;
         private bool modeFPlayerDeathHandled, modeFBountyLeaderDirty, modeFHasActiveFortificationHighlight;
+        private float modeFOldestFadedHighlight;
         private int modeFPendingRespawnCount, modeFRespawnInFlightCount;
         private readonly HashSet<int> modeFHandledBossDeathIds = new HashSet<int>();
         private readonly HashSet<CharacterMainControl> modeFActiveBossSet = new HashSet<CharacterMainControl>();
@@ -307,7 +314,6 @@ namespace BossRush
         private void ResetModeFUiCaches() { }
         private void ClearModeFBossMoveSpeedModifiers() { }
         private void RestoreOriginalExtractionPoints() { Probe.Events.Add("extraction-restore"); }
-        private void ClearModeFLeaderChangeContext() { }
         private void ClearModeFBossRegenCache() { }
         private void ClearAllModeFBossPlunderLootState() { }
         private void MarkModeFBossRegenCacheDirty() { }

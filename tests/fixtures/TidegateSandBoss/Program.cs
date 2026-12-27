@@ -28,23 +28,38 @@ internal static class Program
         ai.searchedEnemy=player.mainDamageReceiver; Physics.Wall=true;Tick(bossOwner,5);
         Check(SkyIslandBossForge.Ring==null,"warning through wall");
         Physics.Wall=false;Tick(bossOwner,6);Check(SkyIslandBossForge.Ring.transform.position.x==0,"sweep followed the player");
-        Tick(bossOwner,7.8f);Check(Hits==0,"early sweep");Tick(bossOwner,8.1f);
+        var rig=TidegateSandRig.Last;Check(rig!=null&&rig.Begins==1&&rig.Flats&&rig.At.x==0&&rig.Windup==2f,"hook did not wind up with the warning");
+        Check(ai.Stops==0,"the new hook changed how he moves");
+        Tick(bossOwner,7.8f);Check(Hits==0&&rig.Strikes==0,"early sweep");
+        // 判定和钩子扫到是同一帧：临近兑现时按剩余时间醒，不等下一个 0.08 秒。
+        Tick(bossOwner,7.97f);Tick(bossOwner,8.01f);Check(Hits==1&&rig.Strikes==1,"sweep landed off the beat");Tick(bossOwner,8.1f);
         Check(Hits==1&&SkyIslandBossForge.Last.x==0&&SkyIslandBossForge.LastRadius==3.6f,"sweep resolution");
         Tick(bossOwner,19);flat=false; Tick(bossOwner,20);Tick(bossOwner,22.5f);
         Check(Hits==1&&!bossOwner.OnFlats&&ai.Moves>0&&ai.patrolPosition.x==30,"tide failed to cancel sweep or order retreat");
+        Check(rig.Withdraws==1&&rig.Strikes==1&&!rig.Winding,"hook kept swinging after the tide turned");int stops=ai.Stops;
         player.transform.position=P(14);Tick(bossOwner,24);Check(Hits==1&&!SkyIslandBossForge.Ring.gameObject.activeSelf,"attack before returning to deck");
         boss.transform.position=P(30);Tick(bossOwner,25);Check(SkyIslandBossForge.Ring.transform.position.x==14,"deck mark");
+        Check(!rig.Flats&&rig.At.x==14&&rig.Windup==2.6f,"weight is not over the deck mark");
         player.transform.position=P(20); Tick(bossOwner,27);Check(Hits==1,"deck early hit");Tick(bossOwner,27.8f);
         Check(Hits==2&&SkyIslandBossForge.Last.x==14&&SkyIslandBossForge.LastRadius==2.15f,"winch followed target or hit twice");
+        Check(rig.Strikes==2&&ai.Stops==stops,"weight did not land with the blow or the winch froze him");
         Tick(bossOwner,44); SkyIslandBossForge.Ring.enabled=false;Tick(bossOwner,47);
         Check(Hits==2,"invisible warning hurt");
         SkyIslandBossForge.Material=false;Tick(bossOwner,52);Tick(bossOwner,56);Check(Hits==2,"missing material hurt");
         SkyIslandBossForge.Material=true;Tick(bossOwner,61);tide.Deep=true;Tick(bossOwner,64);Check(Hits==2,"flooded mark hurt");
         tide.Deep=false; Tick(bossOwner,69);boss.Health.IsDead=true;Tick(bossOwner,72);Check(Hits==2,"dead boss finished attack");
+        Check(!rig.Winding&&rig.Strikes==2&&TidegateSandRig.Creates==1,"rig outlived the boss, struck without a hit or was rebuilt");
         valid=false;boss.Die();Check(boss.CharacterItem.Inventory.Count==0,"reward after return");
         valid=true;InteractableLootboxInventoryHelper.During=boss.Die;boss.Die();boss.Die();
         Check(boss.CharacterItem.Inventory.Count==1&&boss.CharacterItem.Inventory[0].TypeID==500116,"doubled or missing corpse drop");
         Invoke(bossOwner,"OnDestroy");Check(boss.Subscribers==0,"death handler leak");
+        // 钩和锤的模型缺了：两招照打，且不会每次出招都再去建一遍。
+        TidegateSandRig.Missing=true;TidegateSandRig.Creates=0;int before=Hits;
+        var plain=new GameObject("boss").AddComponent<CharacterMainControl>();plain.transform.SetParent(root.transform,false);var plainAi=new AICharacterController{searchedEnemy=player.mainDamageReceiver};
+        var plainOwner=plain.gameObject.AddComponent<TidegateSandBoss>();plainOwner.Bind(plain,plainAi,tide,new TidegateWorld(),P(30),P(0),()=>true,()=>true,TidegateSandBoss.SourceName);
+        player.transform.position=P(2);foreach(var at in new[]{100f,104f,106.1f,118f,120.1f})Tick(plainOwner,at);
+        Check(Hits==before+2&&TidegateSandRig.Creates==1,"missing model disarmed the boss or was retried");
+        TidegateSandRig.Missing=false;
         // 带着响铊再来打：尸体里换成私货；私货目录不可用时照旧给响铊；身上没有响铊（第一次打倒）不换。
         Func<Func<int>,CharacterMainControl> fight=pick=>{var b=new GameObject("boss").AddComponent<CharacterMainControl>();b.transform.SetParent(root.transform,false);
             var o=b.gameObject.AddComponent<TidegateSandBoss>();o.Bind(b,new AICharacterController(),tide,new TidegateWorld(),P(30),P(0),()=>flat,()=>true,TidegateSandBoss.SourceName);

@@ -918,6 +918,11 @@ namespace BossRush
         {
             ModBehaviour.DevLog("[NurseNPC] 对话后停留 " + duration + " 秒");
             yield return new WaitForSeconds(duration);
+
+            while (NPCInteractionGroupHelper.HasActiveInteractionUI(this))
+            {
+                yield return null;
+            }
             
             isInDialogue = false;
             currentStayCoroutine = null;

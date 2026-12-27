@@ -49,12 +49,13 @@ namespace BossRush
         }
 
         /// <summary>重招落到主角身上：吃护甲、吃难度；scale 是 Boss 当前倍率相对基线的比值。</summary>
-        internal static bool Heavy(CharacterMainControl boss, float damage, float scale, Vector3 from)
+        internal static bool Heavy(CharacterMainControl boss, float damage, float scale, Vector3 from, float armorPiercing = 0f)
         {
             CharacterMainControl player = CharacterMainControl.Main;
             if (boss == null || !IsPlayer(player) || BossSkillDamageRules.IsDodging(player)) return false;
             DamageInfo info = Info(boss, player, from);
             info.damageValue = damage * scale;
+            info.armorPiercing = armorPiercing;
             return Send(player, info);
         }
 

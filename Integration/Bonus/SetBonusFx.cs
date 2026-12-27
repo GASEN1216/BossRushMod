@@ -17,6 +17,7 @@
 // 生命周期（AGENTS 4.12）：只在穿齐套装 / 冲刺时创建；眼光随套装停用销毁，残影自己淡出销毁。
 // ============================================================================
 
+using ItemStatsSystem;
 using UnityEngine;
 
 namespace BossRush
@@ -25,7 +26,16 @@ namespace BossRush
     internal sealed class SetBonusEyeGlow : MonoBehaviour
     {
         private const float DotSize = 0.06f;
-        private const float EyeSpacing = 0.08f;
+        private static readonly Vector3 LightAt = new Vector3(0f, 0.15f, 0.2f);
+
+        // 右眼的头骨坐标，2026-12-24 在隔离副本里用正、侧两张正交图量的；左眼左右对称。
+        // 龙盔把鸭脸整个罩住，眼睛画在盔上；雷角的护颊挡着鸭眼，放在护颊之间看得见的地方。
+        // 冰冠露着整张脸，跟着玩家自己捏的眼睛走，DuckEye 只在读不到脸时用。
+        private static readonly Vector3 DragonKingEye = new Vector3(0.156f, 0.137f, 0.29f);
+        private static readonly Vector3 DragonEye = new Vector3(0.178f, 0.155f, 0.205f);
+        private static readonly Vector3 ThunderEye = new Vector3(0.1f, 0.12f, 0.25f);
+        private static readonly Vector3 DuckEye = new Vector3(0.19f, 0.09f, 0.165f);
+        private const float DuckEyeOut = 0.02f;
 
         private Light _light;
         private Transform _left;
@@ -38,21 +48,42 @@ namespace BossRush
         private float _seed;
 
         /// <summary>
-        /// 在 head 下建一对眼光，返回根节点（调用方持有并在停用时销毁）。
+        /// 在 head 下建一对眼光，返回根节点（调用方持有并在停用时销毁）。亮点放在这顶头盔看得见的眼睛上，
+        /// 不能用同一个固定点：2026-12-24 前四套都用 (±0.08, 0.15, 0.2)，两顶龙盔的眼睛还在外面 5–9 厘米，
+        /// 鸭头正面也到 0.24，亮点全埋在里头。
         /// lightIntensity 是补光的基准亮度（建议 1.2–2）；flicker=true 为电闪式，否则慢呼吸。
         /// </summary>
-        internal static GameObject Create(Transform head, Color color, float lightIntensity, bool flicker)
+        internal static GameObject Create(CharacterMainControl character, Transform head, Color color, float lightIntensity, bool flicker)
         {
             if (head == null) return null;
             GameObject root = new GameObject("SetBonusEyeEffect");
             root.transform.SetParent(head, false);
-            root.transform.localPosition = new Vector3(0f, 0.15f, 0.2f);
+            root.transform.localPosition = LightAt;
             SetBonusEyeGlow glow = root.AddComponent<SetBonusEyeGlow>();
-            glow.Build(color, lightIntensity, flicker);
+            Vector3 left, right;
+            FindEyes(character, head, out left, out right);
+            glow.Build(left - LightAt, right - LightAt, color, lightIntensity, flicker);
             return root;
         }
 
-        private void Build(Color color, float lightIntensity, bool flicker)
+        private static void FindEyes(CharacterMainControl character, Transform head, out Vector3 left, out Vector3 right)
+        {
+            Item helmet = character != null ? character.GetHelmatItem() : null;
+            int id = helmet != null ? helmet.TypeID : 0;
+            right = id == DragonKingConfig.DRAGON_KING_HELM_TYPE_ID ? DragonKingEye
+                : id == DragonDescendantConfig.DRAGON_HELM_TYPE_ID ? DragonEye
+                : id == FrostThunderSetConfig.THUNDER_HELMET_ID ? ThunderEye
+                : DuckEye;
+            left = new Vector3(-right.x, right.y, right.z);
+            if (id != FrostThunderSetConfig.FROST_HELMET_ID || character.characterModel == null) return;
+            CustomFaceInstance face = character.characterModel.CustomFace;
+            CustomFacePart eyes = face != null && face.eyePart != null ? face.eyePart.PartInstance : null;
+            if (eyes == null || eyes.leftObject == null || eyes.rightObject == null) return;
+            left = head.InverseTransformPoint(eyes.leftObject.position + eyes.leftObject.forward * DuckEyeOut);
+            right = head.InverseTransformPoint(eyes.rightObject.position + eyes.rightObject.forward * DuckEyeOut);
+        }
+
+        private void Build(Vector3 left, Vector3 right, Color color, float lightIntensity, bool flicker)
         {
             _color = color;
             _lightIntensity = Mathf.Clamp(lightIntensity, 0.5f, 2.5f);
@@ -72,8 +103,8 @@ namespace BossRush
                 : null;
             if (material != null)
             {
-                _leftRenderer = CreateDot("LeftEye", new Vector3(-EyeSpacing, 0f, 0f), dot, material);
-                _rightRenderer = CreateDot("RightEye", new Vector3(EyeSpacing, 0f, 0f), dot, material);
+                _leftRenderer = CreateDot("LeftEye", left, dot, material);
+                _rightRenderer = CreateDot("RightEye", right, dot, material);
                 _left = _leftRenderer.transform;
                 _right = _rightRenderer.transform;
             }

@@ -22,8 +22,24 @@ partial class Program
         BestiaryLedger.EnsureSubscribed();
     }
 
+    private static void StormPhaseSave()
+    {
+        ResetBestiaryLedger();
+        LevelManager.Instance.IsBaseLevel = false;
+        Check(BestiaryLedger.TryFlipWorldStage("Level_Zero"), "岚潮阶段接收入队");
+        SavesSystem.Collect();
+        Check(SavesSystem.Cache.ContainsKey(StormSurgeSaveData.StorageKey) && SavesSystem.Writes == 0,
+            "官方只采集岚潮阶段到缓存");
+        LevelManager.Instance.IsBaseLevel = true;
+        BestiaryLedger.Tick();
+        Check(SavesSystem.Writes == 1
+            && BestiarySaveCodec.DecodeSurge((string)SavesSystem.Disk[StormSurgeSaveData.StorageKey]).WorldStage == 1,
+            "只采集的岚潮阶段回基地后补写");
+    }
+
     private static void BestiaryLedgerTransactions()
     {
+        StormPhaseSave();
         ResetBestiaryLedger();
         bool stored;
         LevelManager.Instance.IsBaseLevel = false;

@@ -82,6 +82,31 @@ def mask_at(world,height,region):
         mask &= (np.abs(world[:,0]-x)<r)&(np.abs(world[:,2]-z)<r)
     return mask
 
+def laid():
+    """Scatter pieces laid along the slope since 2026-12-25 (build_tidegate_solids.py settle):
+    kind -> [(flat position, laid position, rotation)], Unity coordinates."""
+    root=Path(__file__).resolve().parents[1]/'ArtSource/Tidegate'
+    moves=json.loads((root/'fit_colliders.json').read_text('utf-8'))['plan'].get('settle',{})
+    spots=json.loads((root/'export/tidegate_layout.json').read_text('utf-8'))['instances']
+    out={}
+    for kind,rows in moves.items():
+        for index,(x,y,z,*up) in rows.items():
+            q=spots[kind][int(index)]; axis=np.array([up[2],0,-up[0]])
+            skew=np.array([[0,-axis[2],axis[1]],[axis[2],0,-axis[0]],[-axis[1],axis[0],0]])
+            turn=np.eye(3)+skew+skew@skew/(1+up[1])
+            out.setdefault(kind,[]).append((np.array([q[0],q[1],-q[2]]),np.array([x,y,z]),turn))
+    return out
+
+def flat(suffix,world,pieces):
+    """The same vertices as if every piece still stood upright; the lift was found and applied in that pose."""
+    out=world.copy(); tilted=np.zeros(len(world),bool)
+    for kind,rows in pieces.items():
+        if '/Scatter_%s_'%kind not in suffix: continue
+        for start,end,turn in rows:
+            mine=((world-end)**2).sum(1)<2.25
+            out[mine]=start+(world[mine]-end)@turn; tilted|=mine
+    return out,tilted
+
 def bounds(points):
     low,high=points.min(axis=0),points.max(axis=0)
     def vector(v):return dict(zip('xyz',map(float,v.astype(np.float32))))
@@ -89,6 +114,7 @@ def bounds(points):
 
 def evaluate(env,modify):
     found,uses,cache=nodes(env)
+    pieces=laid()
     changed={}
     report=[]
     states=[]
@@ -96,7 +122,7 @@ def evaluate(env,modify):
         path=PREFIX+suffix
         mesh,tr,matrix=found[path]
         h,raw,local=positions(mesh)
-        world=local.astype(float)@matrix[:3,:3].T+matrix[:3,3]
+        world,tilted=flat(suffix,local.astype(float)@matrix[:3,:3].T+matrix[:3,3],pieces)
         old=mask_at(world,height,region);fixed=mask_at(world,np.atleast_1d(height)+DELTA,region)
         if old.any() == fixed.any():
             raise ValueError('Ambiguous or missing surface '+path)
@@ -104,6 +130,7 @@ def evaluate(env,modify):
         states.append(state)
         report.append({'path':path,'state':state,'vertices':int((old|fixed).sum()),'worldY':(np.atleast_1d(height)+(DELTA if state=='fixed' else 0)).tolist(),'kind':kind})
         if state=='fixed' or not modify:continue
+        if (old&tilted).any(): raise ValueError('Laid along the slope; rebuild instead of repairing '+path)
         if kind=='mesh':
             if uses[key(mesh)]!=1: raise ValueError('Refusing shared mesh '+path)
             original=mesh.read_typetree()

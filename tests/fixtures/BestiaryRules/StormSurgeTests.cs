@@ -14,6 +14,7 @@ internal static partial class Program
         StormNumbers();
         StormGruntFormula();
         StormBossAndInsurance();
+        StormBossRaidHealth();
         StormAffixes();
         StormCapsAndWindscar();
     }
@@ -196,6 +197,34 @@ internal static partial class Program
             && StormSurgeRules.Toward(27f, 500f, 2f) == 500f && StormSurgeRules.Toward(27f, 500f, float.NaN) == 27f, "岚染怪按旋钮从本体走向岚染的数");
     }
 
+    private static void StormBossRaidHealth()
+    {
+        // 零号区险境 III，官方生命系数 0.8。强度为零时保留原来的 3 倍，满强时折为 1.5 倍。
+        float native = BestiaryLairRules.HealthOf(1, false, StormSurgeTuning.LifeFactor);
+        float full = BestiaryLairRules.HealthOf(1, true, StormSurgeTuning.LifeFactor);
+        float[] expected = { 3600f, 5700f, 7800f, 9900f, 12000f };
+        for (int i = 0; i < expected.Length; i++)
+        {
+            float strength = i * 0.25f;
+            float tuned = StormSurgeRules.Toward(native, full, strength);
+            float finalHealth = tuned * 0.8f * StormSurgeRules.LairTierMultiplier(3f, tuned, strength);
+            Check(Math.Abs(finalHealth - expected[i]) < 0.1f, "险境 III 巢穴主最终生命随岚潮强度线性变化，强度 " + strength);
+        }
+        Check(StormSurgeRules.LairTierMultiplier(60f, 4000f, 0f) == 60f, "最高险境零强度也不折算巢穴主生命");
+
+        // 冰原掠夺者预设带的是杂兵 2 倍。岚化后应和同档已挂首领 3 倍的敌人达到同一目标。
+        float target = StormSurgeRules.BossBuff(144f, 1f, 1f).Health;
+        foreach (float applied in new[] { 1f, 2f, 3f })
+        {
+            float before = 144f * applied;
+            float factor = StormSurgeRules.BossLifeOverTier(target / 144f, 3f, applied);
+            Check(Math.Abs(before * factor - 11625f) < 0.1f, "险境 III 岚化目标应只扣回已挂载倍率 " + applied);
+            Check(before * StormSurgeRules.Blend(factor, 0f) == before, "强度零保留原险境生命");
+            float ordinary = StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, 3f, applied);
+            Check(Math.Abs(before * ordinary - 432f) < 0.1f, "未被选中岚化的官方首领也要按实际倍率补差");
+        }
+    }
+
     private static void StormBossAndInsurance()
     {
         StormBossBuff k = StormSurgeRules.BossBuff(792f, 1f, 1f);
@@ -208,12 +237,12 @@ internal static partial class Program
             "岚化首领只在岚潮后的雨雪、暴风天");
         // 碰上险境：岚化后的生命 × 折算倍率，减掉已经乘上去的险境倍率；险境本身更厚时不减。
         Check(StormSurgeRules.DampedTier(1f) == 1f && StormSurgeRules.DampedTier(5f) == 2f && StormSurgeRules.DampedTier(1000f) == 16f, "险境倍率折成四分之一、封顶 16");
-        Check(StormSurgeRules.BossLifeOverTier(6f, 1f) == 6f && Math.Abs(StormSurgeRules.BossLifeOverTier(6f, 5f) - 2.4f) < 1e-4f && StormSurgeRules.BossLifeOverTier(2f, 20f) == 1f,
+        Check(StormSurgeRules.BossLifeOverTier(6f, 1f, 1f) == 6f && Math.Abs(StormSurgeRules.BossLifeOverTier(6f, 5f, 5f) - 2.4f) < 1e-4f && StormSurgeRules.BossLifeOverTier(2f, 20f, 20f) == 1f,
             "已经乘着险境的首领只补差，不往下减");
         // 其余官方首领：血 ×2。没开险境照数翻倍，险境 1 档 ×1.5 叠上去共 2.25 倍，3 档起险境自己更厚、不再加。
-        Check(StormSurgeRules.OfficialBossLife == 2f && StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, 1f) == 2f
+        Check(StormSurgeRules.OfficialBossLife == 2f && StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, 1f, 1f) == 2f
             && StormSurgeRules.Blend(StormSurgeRules.OfficialBossLife, 0f) == 1f, "官方首领岚潮后血翻倍，旋钮 0 时照旧");
-        Check(Math.Abs(StormSurgeRules.BossLifeOverTier(2f, 1.5f) * 1.5f - 2.25f) < 1e-4f && StormSurgeRules.BossLifeOverTier(2f, 3f) == 1f, "开着险境按同一条折算");
+        Check(Math.Abs(StormSurgeRules.BossLifeOverTier(2f, 1.5f, 1.5f) * 1.5f - 2.25f) < 1e-4f && StormSurgeRules.BossLifeOverTier(2f, 3f, 3f) == 1f, "开着险境按同一条折算");
         StormBossBuff arcade = StormSurgeRules.BossBuff(300f, 12f, 1f);
         Check(!arcade.Insured && Math.Abs(arcade.DamageTarget - 13.8f) < 1e-4f, "暴走街机（×12）×1.15、不套保险");
         StormBossBuff barricade = StormSurgeRules.BossBuff(300f, 3f, 1f);

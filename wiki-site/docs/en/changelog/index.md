@@ -14,4 +14,4 @@
 - **2.7.x**: the War Writ's four challenges, an ink-style UI, cheaper Reforges and the first Donor Item.
 - **2.8.x**: renamed to Anomaly, with the new Moonwatch Vale map, the Duckov Bestiary, Relic Nest partners, per-map Raid Tiers, the Zombie Tide's Corruption, and Quick Departure from the departure map to all four of our own maps.
 - **2.9.x**: Storm Surge reworked with Storm Eyes, three Storm Envoys, the Stormlord and the strongest gear yet; original bosses can no longer be deleted in seconds, and armor matters again.
-- Latest version: v2.9.0.
+- Latest version: v2.9.1.

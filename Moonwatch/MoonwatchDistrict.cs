@@ -1,7 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using Role = BossRush.MoonwatchCombatTuning.Role;
 
 namespace BossRush
@@ -14,8 +12,6 @@ namespace BossRush
         private float broadcastUntil, nextCall, nextBark, nextDrop, nextLocate;
         private float relayDue = float.PositiveInfinity;
         private int nextPole;
-        private Volume darkRoom, roomGrade;
-        private VolumeProfile nightProfile, gradeProfile;
         private string lightRegion;
         private Camera roomCamera;
         private Color savedBackdrop;
@@ -42,7 +38,7 @@ namespace BossRush
             }
         }
 
-        // 各副图共用官方外景子场景。每次进门重新记下原值，副图之间换层时沿用同一份快照。
+        // 进屋时记下原值，出门还回去；屋里反复调用、副图之间换层都沿用同一份快照。
         private void SetInteriorWeather(bool inside)
         {
             if (!inside)
@@ -90,12 +86,15 @@ namespace BossRush
             }
             if (roomFog) roomFog.forceRenderingOff = true;
         }
-        private float daylight = 1;
         private readonly List<Light> hopperLamps = new List<Light>();
-        // 副图（导流洞、厂房内层、外区地下）灯位表的灯，走环境着色器灯数组；Session.Build 创建、Cleanup 释放。
+        // 副图的灯位表与房灯、主图夜灯，都是官方点光；Session.Build 创建、Cleanup 释放。
         private MoonwatchLamps lamps;
         private MoonwatchNightLamps nightLamps;
         private float litTo = float.PositiveInfinity;
+        /// <summary>副图的底光、停电和手电。第一次用到时建，ClearDistrict 释放。</summary>
+        private MoonwatchInteriorLight gloom;
+        /// <summary>人在放映厅里：映亮座位的那盏灯只在这时点（<see cref="CastFilm"/>）。</summary>
+        private bool inCinema;
 
         private void LightStreets()
         {
@@ -274,137 +273,38 @@ namespace BossRush
             bool outside = region == "main";
             bool outOfPower = elapsed < blackout && (InMuseum(at) || InModelRoom(at));
             SetUnderground(!outside);
-            SetTunnelLight(region == "air_raid");
             bool cinema = outside && at.x > 160 && at.x < 175 && at.z > 22 && at.z < 34 && world.Sheltered(at);
+            inCinema = cinema;
+            // 副图和主图的楼里都收掉雨丝：官方的雨挂在镜头上，不认图里自己盖的房子。
+            SetInteriorWeather(!outside || world.Inside);
             if (region != lightRegion)
             {
-                if (outside || lightRegion == "main" || lightRegion == null) SetInteriorWeather(!outside);
                 lightRegion = region;
                 finish?.Show(region);
                 foreach (var lamp in hopperLamps) lamp.enabled = region == "conveyor";
-                var marker = root.transform.Find("Navigation/" + region + "/Map");
-                var dim = marker ? marker.Find("dim") : null;
-                daylight = dim ? dim.localPosition.y : marker && (marker.Find("blackout") || marker.Find("hopper"))
-                    ? 0 : marker && marker.Find("dark") ? .12f : 1;
             }
-            SetDarkRoom(outOfPower || cinema || region == "air_raid" || region == "G" && tripped);
-            if (outside) nightLamps?.Refresh(MoonwatchNightLamps.Night((float)GameClock.TimeOfDay.TotalHours), Powered, powerLine ? litTo : float.NegativeInfinity, TourLit);
-            // 必须排在 SetTunnelLight 之后：同一帧里后写的全局量为准，人防由 SetTunnelLight 独占（MoonwatchLampTableGuard）。
-            lamps?.Apply(region, at, Powered, tripped, InspectionUnit);
-        }
-
-        // 望月川材质自己算完光照才写入 GBuffer。关闭官方太阳仍会留下作者预览的固定环境光。
-        private bool tunnelLight;
-        private readonly Vector4[] tunnelPositions = new Vector4[16], tunnelColors = new Vector4[16];
-
-        private void SetTunnelLight(bool active)
-        {
-            if (active == tunnelLight) return;
-            tunnelLight = active;
-            Shader.SetGlobalFloat("_MoonwatchLightingEnabled", active ? 1 : 0);
-            Shader.SetGlobalFloat("_MoonwatchLampCount", 0);
-            if (!active) return;
-            Shader.SetGlobalVector("_MoonwatchSunDirection", Vector3.up);
-            Shader.SetGlobalVector("_MoonwatchSunColor", Vector4.zero);
-            Shader.SetGlobalVector("_MoonwatchAmbientColor", Vector4.zero);
-            tunnelColors[0] = new Vector4(1.2f, 1.24f, 1.3f, 1);
-            Shader.SetGlobalVectorArray("_MoonwatchLampColors", tunnelColors);
-            TickTunnelLight();
-        }
-
-        private void TickTunnelLight()
-        {
-            bool on = player.FlashLight;
-            Shader.SetGlobalFloat("_MoonwatchLampCount", on ? 1 : 0);
-            if (!on) return;
-            Vector3 aim = player.CurrentAimDirection;
-            aim.y = 0;
-            if (aim.sqrMagnitude < .0001f) aim = player.transform.forward;
-            Vector3 start = player.transform.position + Vector3.up * .6f;
-            RaycastHit hit;
-            float reach = Physics.Raycast(start, aim, out hit, 3.5f, Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask,
-                QueryTriggerInteraction.Ignore) ? Mathf.Max(0, hit.distance - .15f) : 3.5f;
-            Vector3 at = start + aim.normalized * reach;
-            tunnelPositions[0] = new Vector4(at.x, at.y, at.z, 6.5f);
-            Shader.SetGlobalVectorArray("_MoonwatchLampPositions", tunnelPositions);
-        }
-
-        // 使用本场景私有的官方 LightControl，仅遮蔽日光和环境光，手电、应急灯仍独立照明。
-        private void SetDarkRoom(bool dim)
-        {
-            float weight = dim ? 1 : 1 - daylight;
-            world.SetRoomBlackout(weight > 0);
-            if (!darkRoom)
-            {
-                if (weight <= 0 && region == "main") return;
-                var camera = GameCamera.Instance != null ? GameCamera.Instance.renderCamera : null;
-                if (!camera) return;
-                var data = camera.GetComponent<UniversalAdditionalCameraData>();
-                int mask = data ? data.volumeLayerMask.value : 1;
-                var go = new GameObject("MoonwatchBlackout");
-                go.transform.SetParent(root.transform, false);
-                for (int i = 0; i < 32; i++)
-                    if ((mask & (1 << i)) != 0) { go.layer = i; break; }
-                float priority = 1;
-                foreach (var volume in VolumeManager.instance.GetVolumes(mask))
-                    if (volume && volume.priority >= priority) priority = volume.priority + 1;
-                darkRoom = go.AddComponent<Volume>();
-                darkRoom.priority = priority;
-                darkRoom.isGlobal = true;
-                darkRoom.sharedProfile = nightProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-                // 全局调色会把纯黑抬成蓝色。只在副图还原黑位，不改全局配置和主图停电时的调色。
-                var grade = new GameObject("MoonwatchInteriorGrade");
-                grade.transform.SetParent(go.transform, false);
-                grade.layer = go.layer;
-                roomGrade = grade.AddComponent<Volume>();
-                roomGrade.priority = priority;
-                roomGrade.isGlobal = true;
-                roomGrade.sharedProfile = gradeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
-                gradeProfile.Add<LiftGammaGain>(false).lift.Override(new Vector4(1, 1, 1, 0));
-                gradeProfile.Add<ColorLookup>(false).contribution.Override(0);
-                var light = nightProfile.Add<SodaCraft.LightControl>(false);
-                light.enable.Override(true);
-                light.sunIntensity.Override(0);
-                light.skyColor.Override(Color.black);
-                light.equatorColor.Override(Color.black);
-                light.groundColor.Override(Color.black);
-                light.fowColor.Override(Color.black);
-                light.SodaLightTint.Override(Color.black);
-            }
-            roomGrade.weight = region == "main" ? 0 : 1;
-            darkRoom.weight = weight;
+            // 卫队长拉闸：先黑透三秒，再亮起红色应急灯。
+            bool cut = region == "G" && tripped, alarm = tripped && elapsed >= blackoutUntil;
+            outOfPower |= cut;
+            if (gloom == null) gloom = new MoonwatchInteriorLight(world);
+            // 拉闸以后水轮机层、尾水层的灯也全灭，底光跟着用没送电那一档，不然比从没送过电还黑。
+            gloom.Set(region, outOfPower || cinema, outOfPower, Powered && !tripped, cut && alarm);
+            float night = MoonwatchNightLamps.Night((float)GameClock.TimeOfDay.TotalHours);
+            if (outside) nightLamps?.Refresh(night, Powered, powerLine ? litTo : float.NegativeInfinity, TourLit);
+            lamps?.Apply(region, at, Powered, tripped, alarm, InspectionUnit);
+            show?.Relight(lamps != null ? lamps.Share : Vector3.one);
+            lamps?.Enter(at, outside && !outOfPower && !cinema, Powered, night);
         }
 
         private void ClearDistrict()
         {
-            SetTunnelLight(false);
+            if (gloom != null) gloom.Dispose();
+            gloom = null;
             SetUnderground(false);
             SetInteriorWeather(false);
             weatherParticles.Clear();
             background.Clear();
             world?.SetRoomBlackout(false);
-            if (roomGrade)
-            {
-                roomGrade.enabled = false;
-                roomGrade.sharedProfile = null;
-            }
-            if (gradeProfile)
-            {
-                foreach (var component in gradeProfile.components) Destroy(component);
-                Destroy(gradeProfile);
-            }
-            if (darkRoom)
-            {
-                darkRoom.weight = 0;
-                darkRoom.enabled = false;
-                darkRoom.sharedProfile = null;
-                Destroy(darkRoom.gameObject);
-            }
-            if (nightProfile)
-            {
-                foreach (var component in nightProfile.components) Destroy(component);
-                Destroy(nightProfile);
-            }
         }
     }
 }

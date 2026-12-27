@@ -9,12 +9,31 @@ internal static class Probe
     internal static readonly List<string> Trace = new List<string>();
     internal static readonly Queue<TaskCompletionSource<bool>> Yields = new Queue<TaskCompletionSource<bool>>();
     internal static Task NextFrame() { var completion = new TaskCompletionSource<bool>(); Yields.Enqueue(completion); return completion.Task; }
-    internal static void Frame() { var current = Yields.Dequeue(); current.SetResult(true); }
+    internal static void Pump() { int count=Yields.Count; while(count-->0) Yields.Dequeue().SetResult(true); }
+    internal static void Frame() { Time.frameCount++; Pump(); }
 }
 
 namespace Cysharp.Threading.Tasks
 {
-    public static class UniTask { public static Task Yield() { return Probe.NextFrame(); } }
+    [AsyncMethodBuilder(typeof(AsyncUniTaskMethodBuilder))]
+    public struct UniTask
+    {
+        internal Task Inner;
+        public static Task Yield() { return Probe.NextFrame(); }
+        public void Forget() { if(Inner.IsFaulted) throw Inner.Exception; }
+    }
+    public struct AsyncUniTaskMethodBuilder
+    {
+        private AsyncTaskMethodBuilder inner;
+        public static AsyncUniTaskMethodBuilder Create() { return new AsyncUniTaskMethodBuilder { inner = AsyncTaskMethodBuilder.Create() }; }
+        public UniTask Task { get { return new UniTask { Inner = inner.Task }; } }
+        public void SetResult() { inner.SetResult(); }
+        public void SetException(Exception exception) { inner.SetException(exception); }
+        public void SetStateMachine(IAsyncStateMachine stateMachine) { inner.SetStateMachine(stateMachine); }
+        public void Start<TStateMachine>(ref TStateMachine stateMachine) where TStateMachine : IAsyncStateMachine { inner.Start(ref stateMachine); }
+        public void AwaitOnCompleted<TAwaiter,TStateMachine>(ref TAwaiter awaiter, ref TStateMachine stateMachine) where TAwaiter : INotifyCompletion where TStateMachine : IAsyncStateMachine { inner.AwaitOnCompleted(ref awaiter,ref stateMachine); }
+        public void AwaitUnsafeOnCompleted<TAwaiter,TStateMachine>(ref TAwaiter awaiter, ref TStateMachine stateMachine) where TAwaiter : ICriticalNotifyCompletion where TStateMachine : IAsyncStateMachine { inner.AwaitUnsafeOnCompleted(ref awaiter,ref stateMachine); }
+    }
     [AsyncMethodBuilder(typeof(AsyncUniTaskMethodBuilder<>))]
     public struct UniTask<T>
     {
@@ -159,7 +178,7 @@ namespace BossRush
         public readonly List<ZombieModeSpawnPoint> EffectiveSpawnPoints=new List<ZombieModeSpawnPoint>();
     }
     public sealed class ZombieModeSpawnPoint { public Vector3 Position; }
-    public static partial class ZombieModeTuning { public const int MaxNormalZombieCount=20; public const float NormalZombieForceTraceDistance=120,NavMeshVirtualSpawnRadius=3,SpawnPointNavMeshSampleRadius=2,NavMeshLiftOffset=0.1f,SpawnPointMinPlayerDistance=12,BossSpreadMinDistance=8; }
+    public static partial class ZombieModeTuning { public const float NormalZombieForceTraceDistance=120,NavMeshVirtualSpawnRadius=3,SpawnPointNavMeshSampleRadius=2,NavMeshLiftOffset=0.1f,SpawnPointMinPlayerDistance=12,BossSpreadMinDistance=8; }
     /// <summary>隔墙检查替身：Wall 为空时不拦；WallChecks 统计进入隔墙判定（即可达性已通过）的候选数。</summary>
     internal static class ZombieModeCrowdNavigation { internal static Func<Vector3,Vector3,bool> Wall; internal static int WallChecks; internal static bool IsBlockedByWall(Vector3 from,Vector3 to) { WallChecks++; return Wall!=null && Wall(from,to); } }
     internal static partial class SpawnPositionHelper { public static bool PassesMinPlayerDistance(Vector3 point,float distance) { return (point-CharacterMainControl.Main.transform.position).sqrMagnitude>=distance*distance; } }

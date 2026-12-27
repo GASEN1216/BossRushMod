@@ -1,76 +1,95 @@
 <script setup lang="ts">
 /**
- * WikiHome — 首页门户（MediaWiki 主页那套 #mainpage-wrapper）。
+ * WikiHome — 首页门户。
  *
- * 版式照抄目标站的主页：最上面一块「欢迎 + 站点数据 + 最新版本」的抬头，
- * 底下是一排会自己换行的盒子，每盒一个类目的图标清单。首页的职责是**分流**，
- * 所以每个类目直接把前几条摊在外面——从首页两跳能到任意页面。
+ * 首页的职责是**分流**：第一次来的人看见怎么开始，回来的人看见改了什么，
+ * 查东西的人两跳之内能到任意条目。所以地图放实景、Boss 放立绘、装备和系统按组把
+ * 图标全摊开，剩下的小类目收在最后一排。
  *
  * 数据全部来自 structure.mts / changelog.data.mts / stats.data.mts，
  * 首页没有自己的一份清单，不会出现「侧栏加了条目、首页忘了同步」。
  */
 import { computed } from 'vue'
+import { useData } from 'vitepress'
 import WikiIcon from './WikiIcon.vue'
+import WikiCardGrid from './WikiCardGrid.vue'
 import { useWiki } from '../composables/useWiki'
 import { useUiText } from '../composables/useUiText'
 import { usePageLinks } from '../composables/usePageLinks'
-import { useData } from 'vitepress'
-import { CHANGELOG_CATEGORY, NAV_PRIMARY } from '../../data/structure.mts'
-import { data as releases } from '../../data/changelog.data.mts'
+import { groupEntries } from '../composables/useNavbox'
+import { enemyTableAnchor } from '../../data/slug.mts'
+import { CHANGELOG_CATEGORY, type WikiCategory, type WikiEntry } from '../../data/structure.mts'
+import { data as releases, type ChangelogRelease } from '../../data/changelog.data.mts'
 import { data as wikiStats } from '../../data/stats.data.mts'
 
 const ui = useUiText()
 const { theme } = useData()
 const { repo, issues } = usePageLinks()
-const { t, href, categories, entryLabel, entryBlurb, categoryLabel, categoryBlurb, locale, tierOf } =
-  useWiki()
+const {
+  t, href, categories, entryLabel, entryBlurb, entryTag, categoryLabel, categoryBlurb, locale, tierOf,
+} = useWiki()
 
 const feedHref = computed<string | null>(() => theme.value.feedUrl ?? null)
 
+const norm = (path: string) => path.replace(/\/$/, '')
+const category = (id: string) => categories.find((c) => c.id === id) as WikiCategory
+/** 类目里除主页外的条目 */
+const entriesOf = (c: WikiCategory) => c.entries.filter((e: WikiEntry) => norm(e.path) !== norm(c.path))
+
+const modes = category('game-modes')
+const bosses = category('bosses')
+const maps = category('maps')
+const equipment = category('equipment')
+
 /**
  * 速览数字都是数出来的，不写死——加条目时数字自己跟着变。
- * 成就与地图没有独立条目，由 stats.data.mts 在构建期从 WikiContent 正文里数
+ * 成就与竞技场地图没有独立条目，由 stats.data.mts 在构建期从 WikiContent 正文里数
  * （句式变了会归零，这里兜底回老数字）。
  */
-const stats = computed(() => {
-  const count = (id: string) => categories.find((c) => c.id === id)?.entries.length ?? 0
-  return [
-    { n: String(count('game-modes') - 1), zh: '个游戏模式', en: 'game modes' },
-    { n: String(count('bosses') - 1), zh: '个原创 Boss', en: 'original bosses' },
-    { n: String(count('equipment') - 1), zh: '篇装备指南', en: 'equipment guides' },
-    { n: String(wikiStats.achievements || 46), zh: '个成就', en: 'achievements' },
-    { n: String(wikiStats.maps || 9), zh: '张竞技场地图', en: 'arena maps' },
-  ]
-})
+const stats = computed(() => [
+  { n: entriesOf(maps).filter((e) => e.cover).length, zh: '张独立出击地图', en: 'standalone raid maps' },
+  { n: wikiStats.maps || 9, zh: '张竞技场地图', en: 'arena maps' },
+  { n: entriesOf(modes).length, zh: '个游戏模式', en: 'game modes' },
+  { n: entriesOf(bosses).length, zh: '个原创 Boss', en: 'original bosses' },
+  { n: entriesOf(equipment).length, zh: '篇装备指南', en: 'equipment guides' },
+  { n: wikiStats.achievements || 55, zh: '个成就', en: 'achievements' },
+])
 
-const latest = computed(() => releases[0] ?? null)
+const latest = releases[0]
+const news = releases.slice(0, 5)
+const notesOf = (release: ChangelogRelease) =>
+  (locale.value === 'en' ? release.notesEn : release.notesZh) ?? []
 
-/** 标题和版本号相同的时候不重复显示（多数条目的标题就是 vX.Y.Z）。 */
-const releaseTitle = computed(() => {
-  const r = latest.value
-  if (!r) return ''
-  const title = locale.value === 'en' ? r.en : r.zh
-  return title && title !== 'v' + r.version ? title : ''
-})
-
-/** 每盒最多列 8 条，超出的用「还有 N 条」收口，免得一个长类目把整排撑歪。 */
-const PEEK = 8
-const portals = computed(() =>
-  categories.map((cat) => {
-    const hub = cat.path.replace(/\/$/, '')
-    const rest = cat.entries.filter((e) => e.path.replace(/\/$/, '') !== hub)
-    return {
-      cat,
-      shown: rest.slice(0, PEEK),
-      more: Math.max(0, rest.length - PEEK),
-      wide: NAV_PRIMARY.includes(cat.id),
-    }
-  })
+/** 条目多、又有天然分组的两个类目：组名在左，图标在右 */
+const walls = computed(() =>
+  [equipment, category('systems')].map((c) => ({
+    category: c,
+    groups: groupEntries(c, locale.value, ui.value.otherEntries),
+  }))
 )
 
-const firstSteps = computed(() => [
+/** 每条都带一句说明的类目盒 */
+const lists = [
+  { category: category('guides'), width: 'box-half' },
+  { category: category('npcs'), width: 'box-quarter' },
+  { category: category('items'), width: 'box-quarter' },
+]
+
+/** 条目很少的类目只放一枚入口 */
+const corners = ['getting-started', 'achievements', 'easter-eggs', 'donor-items'].map(category)
+
+/** 打着打着要回来翻的几页。对比表和抗性表长在类目页里，从这里直达 */
+const lookups = [
+  { path: '/equipment/', hash: '#compare', zh: '装备对比表', en: 'Gear comparison' },
+  { path: '/bosses/', hash: '#' + enemyTableAnchor('custom-bosses'), zh: '敌人抗性', en: 'Enemy resistances' },
+  { path: '/systems/loot-rewards', hash: '', zh: '掉落与奖励', en: 'Loot and rewards' },
+  { path: '/systems/raid-tiers', hash: '', zh: '险境档位', en: 'Raid tiers' },
+  { path: '/achievements/', hash: '', zh: '成就大全', en: 'Achievements' },
+  { path: '/systems/configuration', hash: '', zh: '配置选项', en: 'Settings' },
+]
+
+const firstSteps = [
   {
-    n: '01',
     path: '/getting-started/installation',
     zh: '装上 Mod',
     en: 'Install the mod',
@@ -78,7 +97,6 @@ const firstSteps = computed(() => [
     de: 'Subscribe on Workshop — four steps',
   },
   {
-    n: '02',
     path: '/getting-started/first-steps',
     zh: '买船票或出海',
     en: 'Enter arena or raid',
@@ -86,14 +104,13 @@ const firstSteps = computed(() => [
     de: 'Grab a ticket for the arena, or sail out on a raid',
   },
   {
-    n: '03',
     path: '/guides/beginner-route',
     zh: '按新手路线打',
     en: 'Follow the beginner route',
     dz: '从龙裔遗族刷到毕业装',
     de: 'From Dragon Descendant to endgame gear',
   },
-])
+]
 </script>
 
 <template>
@@ -102,17 +119,15 @@ const firstSteps = computed(() => [
     <div id="box-wikiheader" class="terraria">
       <div class="inner">
         <div class="main-title">
-          <h1 class="welcome">
-            {{ t('欢迎来到 异象 Wiki', 'Welcome to the Anomaly Wiki') }}
-          </h1>
-          <div class="tagline">
+          <h1 class="welcome">{{ t('欢迎来到 异象 Wiki', 'Welcome to the Anomaly Wiki') }}</h1>
+          <p class="tagline">
             {{
               t(
                 '《逃离鸭科夫》（Escape from Duckov）大型模组「异象」（原名 BossRush · 晴岚群岛）的百科，由玩家编写与维护。',
                 'The community-written reference for Anomaly (formerly BossRush · Qinglan Archipelago), a mod for Escape from Duckov.'
               )
             }}
-          </div>
+          </p>
           <div class="dotlist statistics">
             <ul>
               <li v-for="s in stats" :key="s.en">
@@ -123,11 +138,12 @@ const firstSteps = computed(() => [
         </div>
 
         <div class="related-info">
-          <div class="ii">
-            <span class="iconlist-label">{{ t('相关链接', 'Links') }}</span>
-            <a :href="repo" target="_blank" rel="noopener">
-              <span class="tw-icon tw-icon--github" aria-hidden="true" />GitHub
-            </a>
+          <a v-if="latest" id="latest-version" :href="href(latest.path)">
+            <span class="latest-version__label">{{ ui.latestVersion }}</span>
+            <span class="latest-version__number">v{{ latest.version }}</span>
+            <time v-if="latest.date" :datetime="latest.date">{{ latest.date }}</time>
+          </a>
+          <div class="header-links">
             <a :href="href(CHANGELOG_CATEGORY.path)">
               <span class="tw-icon tw-icon--history" aria-hidden="true" />{{ ui.changelog }}
             </a>
@@ -137,161 +153,200 @@ const firstSteps = computed(() => [
             <a :href="href('/getting-started/overview')">
               <span class="tw-icon tw-icon--help" aria-hidden="true" />{{ ui.help }}
             </a>
+            <a :href="repo" target="_blank" rel="noopener">
+              <span class="tw-icon tw-icon--github" aria-hidden="true" />GitHub
+            </a>
           </div>
         </div>
-
-        <ul v-if="latest" id="latest-version">
-          <li>
-            <span class="pic"><span class="tw-icon tw-icon--dice" aria-hidden="true" /></span>
-            <span class="platform-and-version-text">
-              <span class="platform">{{ t('PC · Steam 创意工坊', 'PC · Steam Workshop') }}</span>
-              <span class="versionnumber">
-                <a :href="href(latest.path)">v{{ latest.version }}</a>
-              </span>
-              <span class="equivalentversion">
-                {{ locale === 'en' ? latest.en : latest.zh }}
-              </span>
-            </span>
-          </li>
-        </ul>
       </div>
     </div>
 
     <!-- ── 盒子阵列 ────────────────────────────────────── -->
     <div id="main-section">
       <!-- 从这里开始 -->
-      <section class="infocard compact terraria box-wide">
+      <section class="infocard compact terraria box-start">
         <div class="main-heading">
-          <span class="hgroup">
-            <span class="main">{{ t('从这里开始', 'Start here') }}</span>
-          </span>
-        </div>
-        <div class="outro">
-          <div class="introtext">
-            <p>
-              {{
-                t(
-                  '「异象」为鸭科夫带来四张独立出击地图、全群系百兽志、12 档险境、BossRush 竞技场玩法、末日丧尸模式与基地养成：带装备直接搜打撤，或持船票进竞技场，带着战利品回来变强。',
-                  'Anomaly expands Duckov with four standalone raid maps, the Bestiary, 12 Raid Tiers, BossRush arena modes, Zombie Mode and base progression: raid with your own gear or enter the arena with a ticket, and bring loot home to grow stronger.'
-                )
-              }}
-            </p>
+          <div class="hgroup">
+            <h2 class="main">{{ t('从这里开始', 'Start here') }}</h2>
           </div>
-          <ol class="startsteps">
-            <li v-for="step in firstSteps" :key="step.n">
-              <a :href="href(step.path)">
-                <span class="stepnum">{{ step.n }}</span>
-                <span>
-                  <span class="steptitle">{{ locale === 'en' ? step.en : step.zh }}</span>
-                  <span class="stepdesc">{{ locale === 'en' ? step.de : step.dz }}</span>
-                </span>
-              </a>
-            </li>
-          </ol>
         </div>
+        <p class="introtext">
+          {{
+            t(
+              '「异象」为鸭科夫带来四张独立出击地图、全群系百兽志、12 档险境、BossRush 竞技场玩法、末日丧尸模式与基地养成：带装备直接搜打撤，或持船票进竞技场，带着战利品回来变强。',
+              'Anomaly expands Duckov with four standalone raid maps, the Bestiary, 12 Raid Tiers, BossRush arena modes, Zombie Mode and base progression: raid with your own gear or enter the arena with a ticket, and bring loot home to grow stronger.'
+            )
+          }}
+        </p>
+        <ol class="startsteps">
+          <li v-for="(step, i) in firstSteps" :key="step.path">
+            <a :href="href(step.path)">
+              <span class="stepnum" aria-hidden="true">{{ i + 1 }}</span>
+              <span>
+                <span class="steptitle">{{ locale === 'en' ? step.en : step.zh }}</span>
+                <span class="stepdesc">{{ locale === 'en' ? step.de : step.dz }}</span>
+              </span>
+            </a>
+          </li>
+        </ol>
+        <p class="lookups">
+          <span class="lookups__label">{{ t('常查', 'Look up') }}</span>
+          <a v-for="l in lookups" :key="l.zh" :href="href(l.path) + l.hash">{{ t(l.zh, l.en) }}</a>
+        </p>
       </section>
 
-      <!-- 新闻 -->
-      <section class="infocard compact terraria box-news newspart">
+      <!-- 最近更新：日期和要点都取自日志原文（scripts/changelog-notes.mjs） -->
+      <section class="infocard compact terraria box-news">
         <div class="main-heading">
-          <span class="hgroup">
-            <span class="main">
-              <a :href="href(CHANGELOG_CATEGORY.path)">{{ ui.changelog }}</a>
-            </span>
-          </span>
-          <span class="icon">
-            <WikiIcon :icon="CHANGELOG_CATEGORY.icon" :label="ui.changelog" :size="28" />
-          </span>
+          <div class="hgroup">
+            <h2 class="main">
+              <a :href="href(CHANGELOG_CATEGORY.path)">{{ t('最近更新', 'Recent updates') }}</a>
+            </h2>
+          </div>
         </div>
-        <div class="news">
-          <!-- 更新日志的标题往往就是版本号本身，所以 <dd> 不能再放标题（会显示两遍）。
-               术语放「最新版本」、描述放版本链接，语义正好，也满足 dl 的结构要求。 -->
-          <dl v-if="latest">
-            <dt>{{ ui.latestVersion }}</dt>
-            <dd>
-              <a :href="href(latest.path)">
-                v{{ latest.version }}<template v-if="releaseTitle">· {{ releaseTitle }}</template>
-              </a>
-            </dd>
-          </dl>
-          <ul>
-            <li v-for="rel in releases.slice(1, 6)" :key="rel.version">
-              <time>v{{ rel.version }}</time>
-              <a :href="href(rel.path)">{{ locale === 'en' ? rel.en : rel.zh }}</a>
-            </li>
-          </ul>
-        </div>
-        <div class="links">
-          <a :href="href(CHANGELOG_CATEGORY.path)">
-            <span class="tw-icon tw-icon--history" aria-hidden="true" />{{ ui.allVersions }}
-          </a>
-          <a v-if="feedHref" :href="feedHref">
-            <span class="tw-icon tw-icon--rss" aria-hidden="true" />{{ ui.feed }}
-          </a>
-        </div>
+        <ol class="newslist">
+          <li v-for="release in news" :key="release.version">
+            <a class="newslist__version" :href="href(release.path)">v{{ release.version }}</a>
+            <time :datetime="release.date">{{ release.date.slice(5) }}</time>
+            <span class="newslist__notes">{{ notesOf(release).join(' · ') }}</span>
+          </li>
+        </ol>
+        <a class="box-more" :href="href(CHANGELOG_CATEGORY.path)">{{ ui.allVersions }} →</a>
       </section>
 
-      <!-- 每个类目一盒 -->
+      <!-- 地图：实机截图 -->
+      <section class="infocard compact terraria box-maps">
+        <div class="main-heading">
+          <div class="hgroup">
+            <h2 class="main"><a :href="href(maps.path)">{{ categoryLabel(maps) }}</a></h2>
+            <span class="namenote">{{ categoryBlurb(maps) }}</span>
+          </div>
+        </div>
+        <WikiCardGrid category="maps" only="raid" />
+      </section>
+
+      <!-- 游戏模式 -->
+      <section class="infocard compact terraria box-modes">
+        <div class="main-heading">
+          <div class="hgroup">
+            <h2 class="main"><a :href="href(modes.path)">{{ categoryLabel(modes) }}</a></h2>
+            <span class="namenote">{{ categoryBlurb(modes) }}</span>
+          </div>
+        </div>
+        <ul class="mclist">
+          <li v-for="entry in entriesOf(modes)" :key="entry.path">
+            <a :href="href(entry.path)" :data-brs-ref="norm(entry.path)">
+              <WikiIcon :icon="entry.icon" label="" :size="40" />
+              <span class="mclist__text">
+                <span class="mclist__name">
+                  {{ entryLabel(entry) }}
+                  <span class="mclist__tag">{{ entryTag(entry) }}</span>
+                </span>
+                <span class="mclist__blurb">{{ entryBlurb(entry) }}</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Boss：立绘 -->
+      <section class="infocard compact terraria box-bosses">
+        <div class="main-heading">
+          <div class="hgroup">
+            <h2 class="main"><a :href="href(bosses.path)">{{ categoryLabel(bosses) }}</a></h2>
+          </div>
+        </div>
+        <ul class="portraits">
+          <li v-for="entry in entriesOf(bosses)" :key="entry.path">
+            <a :href="href(entry.path)" :data-brs-ref="norm(entry.path)">
+              <WikiIcon :icon="entry.icon" label="" :size="96" />
+              <span class="portraits__name">{{ entryLabel(entry) }}</span>
+              <span class="portraits__tag">{{ entryTag(entry) }}</span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 装备、系统：按组把图标摊开 -->
       <section
-        v-for="p in portals"
-        :key="p.cat.id"
+        v-for="wall in walls"
+        :key="wall.category.id"
         class="infocard compact terraria"
-        :class="{ 'box-wide': p.wide }"
       >
         <div class="main-heading">
-          <span class="hgroup">
-            <span class="main"><a :href="href(p.cat.path)">{{ categoryLabel(p.cat) }}</a></span>
-            <span class="namenote">{{ categoryBlurb(p.cat) }}</span>
-          </span>
-          <span class="icon">
-            <WikiIcon :icon="p.cat.icon" :label="categoryLabel(p.cat)" :size="28" />
-          </span>
+          <div class="hgroup">
+            <h2 class="main">
+              <a :href="href(wall.category.path)">{{ categoryLabel(wall.category) }}</a>
+            </h2>
+            <span class="namenote">{{ categoryBlurb(wall.category) }}</span>
+          </div>
         </div>
-        <div class="mclist">
+        <div v-for="group in wall.groups" :key="group.id" class="iconwall">
+          <h3 class="iconwall__label">{{ group.label }}</h3>
           <ul>
-            <li v-for="entry in p.shown" :key="entry.path">
-              <a class="i" :href="href(entry.path)" :data-brs-ref="entry.path.replace(/\/$/, '')">
-                <WikiIcon :icon="entry.icon" :label="entryLabel(entry)" :size="28" />
-                <span class="mclist__text">
-                  <span class="mclist__name wiki-tier" :data-tier="tierOf(entry.path)">
-                    {{ entryLabel(entry) }}
-                  </span>
-                  <span v-if="entryBlurb(entry)" class="mclist__blurb">
-                    {{ entryBlurb(entry) }}
-                  </span>
-                </span>
-              </a>
-            </li>
-            <li v-if="p.more">
-              <a class="i" :href="href(p.cat.path)">
-                <span class="mclist__text">
-                  <span class="mclist__name">{{ ui.andMore(p.more) }} →</span>
-                </span>
+            <li v-for="entry in group.entries" :key="entry.path">
+              <a :href="href(entry.path)" :data-brs-ref="norm(entry.path)">
+                <WikiIcon :icon="entry.icon" label="" :size="32" />
+                <span class="wiki-tier" :data-tier="tierOf(entry.path)">{{ entryLabel(entry) }}</span>
               </a>
             </li>
           </ul>
         </div>
       </section>
 
-      <!-- Wiki 社区 -->
+      <!-- 攻略 / NPC / 物品 -->
+      <section
+        v-for="box in lists"
+        :key="box.category.id"
+        class="infocard compact terraria"
+        :class="box.width"
+      >
+        <div class="main-heading">
+          <div class="hgroup">
+            <h2 class="main">
+              <a :href="href(box.category.path)">{{ categoryLabel(box.category) }}</a>
+            </h2>
+          </div>
+        </div>
+        <ul class="mclist">
+          <li v-for="entry in entriesOf(box.category)" :key="entry.path">
+            <a :href="href(entry.path)" :data-brs-ref="norm(entry.path)">
+              <WikiIcon :icon="entry.icon" label="" :size="32" />
+              <span class="mclist__text">
+                <span class="mclist__name">{{ entryLabel(entry) }}</span>
+                <span class="mclist__blurb">{{ entryBlurb(entry) }}</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 小类目的入口，加一句「怎么参与」 -->
       <section class="infocard compact terraria">
         <div class="main-heading">
-          <span class="hgroup">
-            <span class="main">{{ t('Wiki 社区', 'Wiki community') }}</span>
-          </span>
+          <div class="hgroup">
+            <h2 class="main">{{ t('还有这些', 'And the rest') }}</h2>
+          </div>
         </div>
-        <div class="outro">
-          <dl>
-            <dt><a :href="repo" target="_blank" rel="noopener">{{ ui.sourceRepo }}</a></dt>
-            <dd>{{ t('正文、代码与本站的源都在这里。', 'Content, code and this site live here.') }}</dd>
-            <dt><a :href="issues" target="_blank" rel="noopener">{{ ui.talk }}</a></dt>
-            <dd>{{ t('发现错漏、想加条目，开个 issue。', 'Spotted a mistake? Open an issue.') }}</dd>
-            <template v-if="feedHref">
-              <dt><a :href="feedHref">{{ ui.feed }}</a></dt>
-              <dd>{{ t('订阅更新日志，新版本第一时间知道。', 'Subscribe to the changelog feed.') }}</dd>
-            </template>
-          </dl>
-        </div>
+        <ul class="mclist mclist--row">
+          <li v-for="c in corners" :key="c.id">
+            <a :href="href(c.path)">
+              <WikiIcon :icon="c.icon" label="" :size="32" />
+              <span class="mclist__text">
+                <span class="mclist__name">{{ categoryLabel(c) }}</span>
+                <span class="mclist__blurb">{{ categoryBlurb(c) }}</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+        <p class="contribute">
+          <a :href="issues" target="_blank" rel="noopener">{{
+            t('发现错漏、想补条目，来这里说一声', 'Spotted a mistake or a missing page? Tell us here')
+          }}</a>
+          <a :href="repo" target="_blank" rel="noopener">{{
+            t('正文、代码和本站的源都在 GitHub', 'Content, code and this site are all on GitHub')
+          }}</a>
+        </p>
       </section>
     </div>
   </div>

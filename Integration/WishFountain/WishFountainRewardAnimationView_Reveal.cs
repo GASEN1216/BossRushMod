@@ -57,32 +57,40 @@ namespace BossRush
         private Image winnerGlowImage;
         private Image flashImage;
         private BossRushInkEmberField stageEmbers;
-        private bool skipRequested;
+        private bool skipRequested, collecting;
         private bool revealStarted;
         private float revealElapsed;
 
         // ====================================================================
-        // 输入：滚动中 Esc = 跳到揭晓；揭晓中 Esc / 点击 = 收下
+        // 输入：滚动中 Esc = 跳到揭晓；揭晓中 Esc / 点击 = 收下。Esc 只走下面的取消键：关许愿面板的那一下不会顺带把轮带跳掉
         // ====================================================================
 
+        // 点击按松开算：收下那一刻就还回操作，还按着的左键会让手上的全自动枪走火一两发。
         private void HandleRevealInput()
         {
-            bool escape = Input.GetKeyDown(KeyCode.Escape);
+            if (!revealStarted || revealElapsed < RevealDismissDelaySeconds)
+            {
+                return;
+            }
+
+            if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
+            {
+                collecting = true;
+            }
+            if (collecting && !Input.GetMouseButton(0) && !Input.GetMouseButton(1))
+            {
+                Complete();
+            }
+        }
+
+        /// <summary>官方取消键（Esc / 手柄）：滚动中跳到揭晓，揭晓中收下。事件由取消键组件用掉，官方暂停菜单不会跟着打开。</summary>
+        private void OnCancelKey()
+        {
             if (!revealStarted)
             {
-                if (escape)
-                {
-                    skipRequested = true;
-                }
-                return;
+                skipRequested = true;
             }
-
-            if (revealElapsed < RevealDismissDelaySeconds)
-            {
-                return;
-            }
-
-            if (escape || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
+            else if (revealElapsed >= RevealDismissDelaySeconds)
             {
                 Complete();
             }

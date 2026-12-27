@@ -15,7 +15,7 @@
      表现为战斗静音。靠比对场景 handle 自愈，不新增全局订阅。
 
 另外 PlayCustomBGM 的返回类型是 FMOD 类型，本程序集没引用 FMOD，
-只能 MethodInfo.Invoke 并忽略返回值——不许改成 CreateDelegate（编译期就会炸）。
+只能 MethodInfo.Invoke，返回值当 object 留着（调音量用）——不许改成 CreateDelegate（编译期就会炸）。
 
 场景常驻曲（2026-09-26，天空岛）另守三条：
   6. Boss 曲停下时要先尝试接回场景曲，否则天空岛打完 Boss 就一直静音；
@@ -128,7 +128,7 @@ def main():
         return fail(
             COORDINATOR.as_posix() + " 疑似把 PlayCustomBGM 改成了 CreateDelegate。"
             "它的返回类型是 FMOD.Studio.EventInstance?，本程序集没有引用 FMOD，"
-            "委托类型写不出来；必须 MethodInfo.Invoke 并忽略返回值。")
+            "委托类型写不出来；必须 MethodInfo.Invoke，返回值只当 object 留着。")
     if "new Type[] { typeof(string), typeof(bool) }" not in coord:
         return fail(
             COORDINATOR.as_posix() + " 没有按 (string, bool) 精确匹配 PlayCustomBGM。"

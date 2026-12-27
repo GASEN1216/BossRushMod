@@ -2,13 +2,15 @@
 
 **52 custom equipment pieces** (sets counted per piece): 35 regular pieces from arena overlords, regional bosses, and NPC shops, plus 17 Sky Islands pieces from island lords and chiefs.
 
+## Full List
+
 <div class="brs-gallery">
 
 ![Dragon Lord's Crown](/images/scenes/sc-dragon-king-helm.webp)
 *Dragon Lord's Crown*
 
-![Inferno Emperor's Halberd](/images/scenes/sc-halberd.webp)
-*Inferno Emperor's Halberd*
+![Skyburner Dragon Lord's Halberd](/images/scenes/sc-halberd.webp)
+*Skyburner Dragon Lord's Halberd*
 
 ![Astral Staff](/images/scenes/sc-astral-staff.webp)
 *Astral Staff*
@@ -25,8 +27,6 @@
 </div>
 
 
-## Full List
-
 - **Dragon Set** — Helmet + Armor (Dragon Descendant), starter gear
 - **Dragon Lord Set** — Helmet + Armor (Dragon Lord), **direct upgrade**
 - **Cloud Soar I** — Flight totem (Dragon Lord)
@@ -42,9 +42,9 @@
 - **Dragon's Breath** — Fire gun with burn DOT (Dragon Descendant)
 - **Skyburner Dragon Cannon** — 17 ammo types, each a different dragonfire barrage (Dragon Lord, 1%)
 - **Zhurong Flamethrower** — Donor item; after beating the Dragon Lord, Ming's quest trades a Reverse Scale for the gun and its blueprint
-- **Lone Eagle** — Desert Eagle module, donor item; visit Farm Town, then take Xavier's quest: one shot, one spin, 152 on a headshot
+- **Desert Eagle Assassin Module** — Desert Eagle module, donor item; visit Farm Town, then take Xavier's quest: one shot, one spin, 114 on a headshot
 - **Soulreaper's Requiem** — Spectral scythe (Phantom Witch, 50%)
-- **Frostmourne** — Ice greatsword, right-click undead summon ("???" Boss, 50%)
+- **Frostmourne** — Ice greatsword; the aim key (right-click by default) summons undead ("???" Boss, 50%)
 - **Anchor Chain Cannon, Spike Repeater, Sailblade** — From killing the three Storm Envoys; see Envoy Arms & Moonwatcher
 - **Moonwatcher** — The Stormlord's eye and the strongest gun; its last round pulls enemies in, then bursts
 - **Moonsquall Set** (Helm + Armor) — From the Stormlord; level 8, throws enemies back when you're hit
@@ -57,7 +57,7 @@
 **Specialty Weapons (5) · Dingdang Shop at Affinity 5**
 
 - **Viper Dagger** — Poison dagger; 5 stacks trigger a burst
-- **Summoning Staff** — Right-click summons 3 soul warriors to soak aggro
+- **Summoning Staff** — Aim key (right-click by default) summons 3 soul warriors to soak aggro
 - **Energy Shield** — Totem; frontal hits partly heal you
 - **Frost Spear** — Long-reach ice spear, always applies Cold on hit
 - **Thunder Ring** — Totem; charges on hits taken, releases a lightning burst at max
@@ -77,8 +77,8 @@
 ## Set Effects
 
 - Both dragon sets have a fire refund: 80% of fire damage comes straight back, great against dragon Bosses.
-- **Dragon Set** — 3m dash, 1.5s cooldown, double-tap a direction
-- **Dragon Lord Set** — 6m dash + 3m chain dash, 0.5s cooldown, leaves a magma trail; no reason to switch back
+- **Dragon Set** — Dash of about 2.4m, 1.5s cooldown, double-tap a direction
+- **Dragon Lord Set** — Dash of about 4.5m, then a chain dash of about 2.3m, 0.5s cooldown, leaves a magma trail; no reason to switch back
 
 ## Totems
 

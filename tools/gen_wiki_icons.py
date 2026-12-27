@@ -157,7 +157,7 @@ ICONS = [
           "underground-bookmaking motif, deep green felt and gold palette.")),
 
     # ── 装备 ──
-    ("eq-phantom-scythe", "噬魂挽歌", "Soulreaper Requiem",
+    ("eq-phantom-scythe", "噬魂挽歌", "Soulreaper's Requiem",
      icon("A curved scythe with a ghostly translucent violet blade and a bone-wrapped haft, "
           "wisps of soul mist trailing off the edge, violet and pale green palette.")),
     ("eq-dragon-set", "龙裔套装", "Dragon Set",
@@ -172,13 +172,13 @@ ICONS = [
     ("eq-reverse-scale", "逆鳞", "Reverse Scale",
      icon("A single large dragon scale set backwards against the grain, cracked down the middle "
           "with red light bleeding from the fracture, crimson and obsidian palette.")),
-    ("eq-halberd", "焚皇断界戟", "Inferno Emperor's Realm-Breaking Halberd",
+    ("eq-halberd", "焚皇断界戟", "Skyburner Dragon Lord's Halberd",
      icon("A heavy polearm halberd with a broad flaming blade and a gold dragon-head collar, "
           "ember sparks rising, crimson gold and blackened steel palette.")),
-    ("eq-dragon-breath", "龙息", "Dragon Breath",
+    ("eq-dragon-breath", "龙息", "Dragon's Breath",
      icon("A stubby flamethrower rifle with a dragon-jaw muzzle breathing a curl of fire, "
           "orange flame and dark iron palette.")),
-    ("eq-dragon-cannon", "焚天龙铳", "Dragon Cannon",
+    ("eq-dragon-cannon", "焚天龙铳", "Skyburner Dragon Cannon",
      icon("An ornate heavy hand-cannon with gold dragon filigree along the barrel and a glowing "
           "ember chamber, crimson gold and gunmetal palette.")),
     ("eq-frostmourne", "霜之哀伤", "Frostmourne",
@@ -241,7 +241,7 @@ ICONS = [
      "up on the forehead (one blue-grey lens, one red lens), a brown leather scarf, leather straps "
      "and a tool pouch, a small iron hammer resting on one shoulder, green and leather brown palette. "
      "Head-and-shoulders, front view, filling the frame." + STYLE),
-    ("npc-nurse", "羽织", "Yuori",
+    ("npc-nurse", "羽织", "Yu Zhi",
      duck_icon("a calm field nurse in a white medical coat over a soft pink blouse, a red cross "
                "armband and a stethoscope around its neck, white and rose palette.")),
     ("npc-courier", "阿稳", "Awen",

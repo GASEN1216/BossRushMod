@@ -173,35 +173,10 @@ Next --> End(["结束"])
 - [WavesArena.cs:108-184](file://WavesArena/WavesArena.cs#L108-L184)
 
 ### 敌人生成算法与安全刷怪点
-- 单波/多波生成：单波直接生成一个 Boss；多波同一波生成 bossesPerWave 个相同 Boss（无间炼狱下每波可独立随机不同 Boss）。
-- 安全刷怪点：优先选择距玩家一定距离外的点，避免太近；批量生成时为每个 Boss 分配不同的安全位置，防止重叠。
-- 重试与校验：生成失败最多重试三次；生成后延迟校验位置，若发现地下或虚空则尝试恢复至最近刷怪点。
 
-```mermaid
-sequenceDiagram
-participant WA as "波次管理器"
-participant SP as "敌人生成器"
-WA->>SP : SpawnNextEnemy()
-alt 单Boss
-SP->>SP : FindNearestSafeSpawnPoint()
-SP->>SP : SpawnBossWithVerificationAsync()
-SP-->>WA : 成功/失败(含重试)
-else 多Boss
-SP->>SP : FindMultipleSafeSpawnPoints()
-SP->>SP : SpawnMultipleBossesWithVerificationAsync()
-SP-->>WA : 统计成功/失败并修正计数
-end
-```
+[波次调度](file://WavesArena/WavesArenaRuntimeModule_BossSpawning.cs)在普通模式按队列选首领，无间炼狱按权重独立抽取。单只、多只和失败重试都由[竞技场选点](file://WavesArena/ArenaBossPlacement.cs)检查可达性、地面和身体净空。地图优先提供 `arenaSpawnPoints`。逐只生成时检查出口、分散进场方向并避开当前敌人和异步创建中的落点，首领与玩家至少相距 15 米。没有安全点时保留本波名额并重查。
 
-图表来源
-- [WavesArena.cs:117-251](file://WavesArena/WavesArena.cs#L117-L251)
-- [WavesArena.cs:346-473](file://WavesArena/WavesArena.cs#L346-L473)
-- [WavesArena.cs:478-661](file://WavesArena/WavesArena.cs#L478-L661)
-
-章节来源
-- [WavesArena.cs:117-251](file://WavesArena/WavesArena.cs#L117-L251)
-- [WavesArena.cs:346-473](file://WavesArena/WavesArena.cs#L346-L473)
-- [WavesArena.cs:478-661](file://WavesArena/WavesArena.cs#L478-L661)
+[词缀生成](file://WavesArena/Trials/ArenaTrialsAffixPlacement.cs)覆盖双生、复活、亲卫、分裂、召唤和闪现。[恢复巡检](file://WavesArena/WavesArenaRuntimeModule_Recovery.cs)会把持续嵌墙或久站在孤立地面的角色移至可达空地，保持原血量和波次归属。
 
 ### 难度调节系统与前期 Boss 排除
 - 难度级别：

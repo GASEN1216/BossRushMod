@@ -25,6 +25,11 @@ namespace BossRush
         private readonly Shader particleUnlit, particleLit;
         private AssetBundle fx, animation;
         private bool closed;
+        // 粒子走前向，吃不到官方的室内灯（那是延迟管线里的体积光）。副图里不补上这一份，水花和灰比脚下的地暗四五倍，像一团黑烟。
+        private static Vector3 lamplight = Vector3.one;
+        private static readonly int ColorId = Shader.PropertyToID("_Color"), LitId = Shader.PropertyToID("_Lit");
+        private MaterialPropertyBlock tint;
+        private bool relit;
 
         internal MoonwatchShow(Transform world)
         {
@@ -89,7 +94,9 @@ namespace BossRush
             var hand = actor.RightHandSocket;
             if (!hand || hand.Find(name)) return;
             var copy = MoonwatchModels.Copy(name, hand, actor);
-            if (copy) Object.Destroy(copy, duration);
+            if (!copy) return;
+            Object.Destroy(copy, duration);
+            MoonwatchChiefLook.Unsling(actor, name, duration);
         }
 
         internal MoonwatchRig Rig(string actor)
@@ -148,6 +155,30 @@ namespace BossRush
             return original;
         }
 
+        /// <summary>这一层的灯照在特效上，相当于环境光的几倍；主图是一。换层、送电、拉闸时变，正在放的也跟着变。</summary>
+        internal void Relight(Vector3 share)
+        {
+            if (closed || (share - lamplight).sqrMagnitude < .0004f) return;
+            lamplight = share;
+            relit = true;
+            foreach (var go in loops.Values) if (go) Lift(go);
+            if (bursts) Lift(bursts.gameObject);
+        }
+
+        private void Lift(GameObject effect)
+        {
+            foreach (var painted in effect.GetComponentsInChildren<ParticleSystemRenderer>(true))
+            {
+                Material own = painted.sharedMaterial;
+                // 自己发光的（火星、光柱、灯晕）不靠灯照，不动。
+                if (!own || !own.HasProperty(LitId) || own.GetFloat(LitId) < .75f) continue;
+                if (tint == null) tint = new MaterialPropertyBlock();
+                Vector4 color = own.GetVector(ColorId);
+                tint.SetVector(ColorId, new Vector4(color.x * lamplight.x, color.y * lamplight.y, color.z * lamplight.z, color.w));
+                painted.SetPropertyBlock(tint);
+            }
+        }
+
         private void BindParticleShader(Material material)
         {
             if (!material || !material.shader) return;
@@ -203,13 +234,20 @@ namespace BossRush
             effect.SetActive(true);
             foreach (var system in effect.GetComponentsInChildren<ParticleSystem>())
                 system.Play(false);
+            if (lamplight != Vector3.one) Lift(effect);
             foreach (var light in effect.GetComponentsInChildren<Light>()) Object.Destroy(light, .24f);
             return effect;
         }
 
         internal GameObject Cue(string name, int phase, Vector3 point, float duration = 6)
         {
-            var go = Spawn(name, phase, null, point, Quaternion.identity);
+            return Cue(name, phase, point, Quaternion.identity, duration);
+        }
+
+        /// <summary>有方向的一次性特效：预制体的 +z 对准 facing。按一米做的拉伸件（光柱、电弧、布景板的灰）由调用处再给缩放。</summary>
+        internal GameObject Cue(string name, int phase, Vector3 point, Quaternion facing, float duration = 6)
+        {
+            var go = Spawn(name, phase, null, point, facing);
             if (go) Object.Destroy(go, duration);
             return go;
         }
@@ -239,6 +277,7 @@ namespace BossRush
         {
             if (closed) return;
             closed = true;
+            if (relit) lamplight = Vector3.one;
             if (bursts) { bursts.gameObject.SetActive(false); Object.Destroy(bursts.gameObject); }
             foreach (var go in loops.Values) if (go) { go.SetActive(false); Object.Destroy(go); }
             loops.Clear();

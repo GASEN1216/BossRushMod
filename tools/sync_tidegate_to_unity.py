@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import shutil
 import sys
 from pathlib import Path
@@ -22,47 +21,6 @@ import unity_project_path  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / 'ArtSource' / 'Tidegate'
 TERRAIN_LAYERS = ['grassTex', 'sandTex', 'mudTex', 'rockTex', 'paving', 'asphalt', 'concrete']
-
-def bake_minimap(src: Path):
-    """按低潮可走的地形、水域、甲板及实际搜集点给正射图画透明岸线，不裁切或改变世界坐标比例。"""
-    import numpy as np
-    from PIL import Image, ImageDraw, ImageFilter
-    md, export = src / 'minimap', src / 'export'
-    raw = Image.open(md / 'tidegate_ortho.png').convert('RGBA')
-    side = int(json.loads((md / 'tidegate_minimap.json').read_text(encoding='utf-8'))['imageWorldSize'])
-    layout = json.loads((export / 'tidegate_layout.json').read_text(encoding='utf-8'))
-    g = layout['grid']
-    h = np.fromfile(export / g['heightFile'], '<f4').reshape(g['H'], g['W'])
-    flags = np.fromfile(export / g['flagFile'], 'u1').reshape(h.shape)
-    zones = np.fromfile(export / g['zoneFile'], 'u1').reshape(h.shape)
-    # 正射图 X 往右、three 的 Z 往下；与官方 M 图 X/+Z 投影对应。地形与标记都用米。
-    # 依地物而非矩形边界描海图：街路、滩涂、码头及内湖保留，远景草坡、岩堆和空海床隐入底色。
-    backdrop = [g['zones'][k] for k in ('GRASS', 'ROCK', 'SEABED')]
-    visible = ((h >= -0.55) & ~np.isin(zones, backdrop)) | ((flags & (g['flags']['LAG'] | g['flags']['DECK'])) != 0)
-    mask = Image.new('L', (side, side))
-    mask.paste(Image.fromarray(visible.astype('uint8') * 255), (side // 2 + g['OX'], side // 2 + g['OZ']))
-    ink = ImageDraw.Draw(mask)
-    for obj in layout['containers'] + layout['exits'] + layout['pois'] + layout['valves']:
-        x, _, z = obj['position']
-        x += side / 2; z += side / 2
-        ink.ellipse((x - 2, z - 2, x + 2, z + 2), fill=255)
-    mask = mask.filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(3.0))
-    # 在海岸外缘留下薄薄的水色，而不是把整张海面画成实心方块。缩放时仍同原图共用中心与比例。
-    alpha = mask.resize(raw.size, Image.Resampling.BICUBIC)
-    raw.putalpha(alpha)
-    # 可玩区边界画成墨色虚线（读图通则 §6.1，2026-11-12）：场景里沿边是木栅栏和黄顶警示桩，M 图上要能对上
-    k = raw.size[0] / side
-    pen = ImageDraw.Draw(raw)
-    x0, z0 = (side / 2 + g['OX'] + 0.5) * k, (side / 2 + g['OZ'] + 0.5) * k
-    x1, z1 = (side / 2 + g['OX'] + g['W'] - 0.5) * k, (side / 2 + g['OZ'] + g['H'] - 0.5) * k
-    dash, gap, width = 6 * k, 3 * k, max(2, int(round(1.2 * k)))
-    for (ax, az, bx, bz) in ((x0, z0, x1, z0), (x1, z0, x1, z1), (x1, z1, x0, z1), (x0, z1, x0, z0)):
-        length = math.hypot(bx - ax, bz - az); t = 0.0
-        while t < length:
-            u0, u1 = t / length, min(length, t + dash) / length
-            pen.line((ax + (bx - ax) * u0, az + (bz - az) * u0, ax + (bx - ax) * u1, az + (bz - az) * u1), fill=(59, 50, 38, 210), width=width)
-            t += dash + gap
-    raw.save(md / 'tidegate_minimap.png', optimize=True)
 
 
 def plan():
@@ -83,17 +41,52 @@ def plan():
         (SRC / 'export' / 'tidegate_layout.json', 'Data/tidegate_layout.json'),
         (SRC / 'export' / 'manifest.json', 'Data/export_manifest.json'),
         (SRC / 'collision_boxes.json', 'Data/collision_boxes.json'),
+        (SRC / 'fit_colliders.json', 'Data/fit_colliders.json'),  # tools/build_tidegate_solids.py：合形碰撞，院墙、码头、灯塔底屋的尺寸也在里面
         (SRC / 'export' / 'terrain_height.f32', 'Data/terrain_height.bytes'),
         (SRC / 'export' / 'terrain_lagoon.u8', 'Data/terrain_lagoon.bytes'),
         (SRC / 'export' / 'grid_height.f32', 'Data/grid_height.bytes'),
         (SRC / 'export' / 'grid_flag.u8', 'Data/grid_flag.bytes'),
         (SRC / 'export' / 'grid_zone.u8', 'Data/grid_zone.bytes'),  # TidegateBoundaryBuilder 按地块选边界实物
         (SRC / 'navigation.json', 'Data/navigation.json'),  # tools/build_tidegate_navigation.py
+        # M 图底图三张（高潮、低潮、低潮放干泻湖）：tools/build_tidegate_minimap.py 从实景俯拍出图
         (SRC / 'minimap' / 'tidegate_minimap.png', 'Minimap/tidegate_minimap.png'),
+        (SRC / 'minimap' / 'tidegate_minimap_low.png', 'Minimap/tidegate_minimap_low.png'),
+        (SRC / 'minimap' / 'tidegate_minimap_drained.png', 'Minimap/tidegate_minimap_drained.png'),
         (SRC / 'minimap' / 'tidegate_minimap.json', 'Minimap/tidegate_minimap.json'),
         (SRC / 'raft' / 'TidegateRaft.fbx', 'Entry/TidegateRaft.fbx'),  # tools/build_tidegate_raft.py：基地入口竹筏，单独打 tidegate_entry 包
     ]
+    # 表面贴图（build_tidegate_surface.py）、高清地面图与路边件（export_tidegate_fine_grid.mjs → build_tidegate_ground.py）、植被图集（build_tidegate_flora_atlas.py）
+    surface = SRC / 'surface'
+    for f in sorted((surface / 'out').glob('*.png')) + [surface / 'out' / 'surface.json']:
+        items.append((f, 'Textures/Surface/' + f.name))
+    for n in ('zone_a.png', 'zone_b.png', 'tone.png', 'ground.png', 'fine.json'):
+        items.append((surface / 'ground' / n, 'Textures/Ground/' + n))
+    # 切图幕布的近景贴图（build_tidegate_curtain_textures.py），只给 TidegateCurtain.cs 用
+    for n in ('deck_a.png', 'deck_s.png', 'iron_a.png', 'iron_s.png'):
+        items.append((surface / 'near' / n, 'Textures/Curtain/' + n))
+    # 灯塔塔身整圈展开图（build_tidegate_lighthouse.py）
+    for n in ('lighthouse_a.png', 'lighthouse_s.png'):
+        items.append((surface / 'lighthouse' / n, 'Textures/Surface/' + n))
+    # 水厂院墙、灯塔底屋的墙面和厂牌（build_tidegate_yard_wall.py）
+    for n in ('yardwall_a.png', 'yardwall_s.png', 'yardplate_a.png'):
+        items.append((surface / 'yard' / n, 'Textures/Surface/' + n))
+    items += [
+        (surface / 'ground' / 'walk.bin', 'Textures/Ground/walk.bytes'),
+        (surface / 'ground' / 'trim.json', 'Data/trim.json'),
+        (surface / 'flora' / 'tidegate_flora.png', 'Textures/Flora/tidegate_flora.png'),
+        (surface / 'flora' / 'tidegate_flora.json', 'Textures/Flora/tidegate_flora.json'),
+        (surface / 'surface_lift.json', 'Data/surface_lift.json'),
+    ]
     return items
+
+
+def export_surface_lift(src: Path) -> None:
+    """共面抬高的目标只在 repair_tidegate_surfaces.py 里写一份；导出给 Unity 构建器，重建时直接抬好。"""
+    import repair_tidegate_surfaces as repair
+    targets = [{'path': path, 'y': list(y) if isinstance(y, tuple) else [y], 'region': list(region) if region else None, 'kind': kind}
+               for path, y, region, kind in repair.TARGETS]
+    out = src / 'surface' / 'surface_lift.json'
+    out.write_text(json.dumps({'delta': repair.DELTA, 'targets': targets}, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
 def digest(p: Path) -> str:
@@ -113,7 +106,7 @@ def main() -> int:
         print('找不到 Unity 作者工程：' + unity_project_path.describe_missing() if hasattr(unity_project_path, 'describe_missing') else '找不到 Unity 作者工程')
         return 2
     dest_root = project / 'Assets' / 'Tidegate'
-    bake_minimap(SRC)
+    export_surface_lift(SRC)
     missing, copied, same = [], 0, 0
     for src, rel in plan():
         if not src.is_file():

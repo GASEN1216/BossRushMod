@@ -218,7 +218,7 @@ namespace BossRush
         private void SpawnCommonNPCs(string context) { LegacySetupCompletions++; }
         private void ScheduleRestoreFollowingSpouse(string scene,string context) { }
         private void TryRefundModeGPendingPrepaidTicket() { }
-        private void ShowMessage(string message) { }
+        public void ShowMessage(string message) { }
         private void SpawnBossRushMapObjects() { }
         private void TryCreateArenaDifficultyEntryPoint(Vector3 p) { }
         private void SetCurrentMapSpawnPoints(string scene) { }
@@ -240,6 +240,7 @@ namespace BossRush
         private bool ReadMainExistsWithWarning(string context) { return CharacterMainControl.Main!=null; }
         private bool ReadLevelInitedWithWarning(string context) { return LevelManager.LevelInited; }
     }
+    static class ModeHProfilePersistence { public static object LoadCurrent() { return null; } }
     internal partial class ModeHRuntimeModule
     {
         private bool _waitingForBetReveal; private string _draftPrimaryProfileId, _draftRelayProfileId; private int _draftRefreshCount;
@@ -273,6 +274,8 @@ namespace BossRush
         private void OpenRecoveryShell(string reason) { Failure=reason; }
         // 续赛失败的玩家可见面（生产在 Recovery.PresentRecoveryFailure；正式构建不弹恢复壳）：此处只记原因
         private void PresentRecoveryFailure(string reason) { Failure=reason; }
+        public bool PendingChipWrite;
+        private bool CanReplaceChipSeason(object season) { return !PendingChipWrite; }
         private void ReconcileCashBetOnRestore() { } // 押钱账本对账（ModeHCashBetGuard 守接线）
     }
 }

@@ -31,6 +31,7 @@ namespace BossRush
         private Seeker probe;
         private SkyIslandHud hud;
         private RaidOfficialLighting lighting;
+        private RaidClearSky daylight;
         private TidegateWorld world;
         private TidegateTide tide;
         private TidegateExtraction extraction;
@@ -39,6 +40,7 @@ namespace BossRush
         private TidegateMap map;
         private TidegateWater water;
         private TidegateDevices devices;
+        private TidegateScenery scenery;
         private TidegateHazards hazards;
         private TidegateSounds sounds;
         private GameObject returnInputBlock;
@@ -54,7 +56,7 @@ namespace BossRush
         private float nextWatchCheck;
         private string assemblyError, firstReturnReason;
         private bool subscribed, closed, ready, moved, navigationReady, returning, returnRequested, deathPending, loadStarted;
-        private bool pathCompleted, pathValid;
+        private bool pathCompleted, pathValid, kitsHeld;
         /// <summary>这一趟已经收尾。撤离返航时组件要等返航走完才销毁，基地关卡就绪那一刻它还在，判「还在出击」要看这个。</summary>
         internal bool IsClosed { get { return closed; } }
         private int groundMask;
@@ -157,6 +159,8 @@ namespace BossRush
             TimeOfDayConfig timeOfDayTemplate = LevelConfig.Instance.timeOfDayConfig;
             if (timeOfDayTemplate == null) throw new InvalidOperationException("官方天气配置缺失，无法创建完整关卡");
             profile = TidegateRaidScene.CreateProfile();
+            daylight = new RaidClearSky(TidegateDaylight.TryLook);
+            profile.AdjustTimeOfDay = daylight.Apply;
             lease = new ModRaidLease(profile);
             lease.BeginPrepare(ModBehaviour.GetModPath(), timeOfDayTemplate);
             while (lease.StepPreparation()) yield return null;
@@ -257,6 +261,8 @@ namespace BossRush
             }
             if (unreachable.Count == world.SpawnMarkers.Count) throw new InvalidOperationException("导航从出生点一个刷怪点都到不了");
             tide.BindNavigation(navigation);
+            // 新岗位的随身件、无人机坠落和沙老大两招的第一遍要趁黑幕还没揭开（口径同末班编组站）。模型的租约归会话，离图还。
+            Safe("crew_prewarm", delegate { BestiaryBodyAssets.Hold(); kitsHeld = true; TidegateEnemyActors.PreloadCrew(); });
             navigationReady = true;
             deadline = Time.realtimeSinceStartup + 120;
             while ((!lease.LoadFinished || !LevelManager.AfterInit) && lease.Error == null && Time.realtimeSinceStartup < deadline) yield return null;
@@ -296,7 +302,7 @@ namespace BossRush
             // 两个一起向前走的毫秒时钟异或，周期相近的连续出击容易撞到同一布置。
             int seed = Guid.NewGuid().GetHashCode();
             // 撤离、搜刮、刷怪各自持有 owner：表现层或单项装配失败不拖垮整趟出击，撤离环与公路检查站始终在。
-            Safe("map", delegate { map = new TidegateMap(world); });
+            Safe("map", delegate { map = new TidegateMap(world, tide); });
             Safe("hazards", delegate { hazards = new TidegateHazards(world, tide, Status); });
             Safe("water", delegate { water = new TidegateWater(world, tide, player, IsSessionValid); });
             Safe("extraction", delegate { extraction = new TidegateExtraction(world, tide, water, groundMask); });
@@ -312,6 +318,7 @@ namespace BossRush
                 devices = new TidegateDevices(world, tide, extraction, enemies, sounds, IsSessionValid, Status);
                 if (loot != null) loot.Opened += OnLootOpened;
             });
+            Safe("scenery", delegate { if (devices != null) scenery = new TidegateScenery(world, tide, devices, extraction, enemies, player); });
             Debug.Log(TidegateRaidScene.LogTag + " ENTER_PASS scene=" + entryScene.path + " nodes=" + navigation.CountWalkableNodes() +
                 " loot=" + world.LootMarkers.Count + " spawns=" + world.SpawnMarkers.Count + " exits=" + world.Exits.Count +
                 " tide=" + tide.Level.ToString("F2") + " phase=" + tide.Phase + " seed=" + seed);
@@ -382,9 +389,11 @@ namespace BossRush
             try { if (enemies != null) enemies.Tick(); } catch (Exception e) { TickFault("enemies", e); }
             TidegateFrameProbe.Mark(TidegateTickPart.EnemyOwner);
             try { if (devices != null) devices.Tick(); } catch (Exception e) { TickFault("devices", e); }
-            try { if (map != null) map.Tick(extraction, devices != null && devices.BeaconLit); } catch (Exception e) { TickFault("map", e); }
+            try { if (map != null) map.Tick(extraction, devices); } catch (Exception e) { TickFault("map", e); }
             try { if (sounds != null) sounds.Tick(position); } catch (Exception e) { TickFault("sounds", e); }
             TidegateFrameProbe.Mark(TidegateTickPart.DevicesMapSound);
+            try { if (scenery != null) scenery.Tick(position, Time.deltaTime); } catch (Exception e) { TickFault("scenery", e); }
+            TidegateFrameProbe.Mark(TidegateTickPart.Scenery);
             // 四边有墙（TidegateWorld.AddBoundary），这里只兜物理穿模或掉出世界：出了可玩区 8 m 或掉到 -14 m 以下拉回落脚点。
             if (position.y < -14f || TidegateWorld.OutsidePlayArea(position)) { Rescue(); return; }
             try { if (hazards != null && hazards.Tick(player, View.ActiveView == null ? Time.deltaTime : 0f)) return; }
@@ -526,7 +535,7 @@ namespace BossRush
                     return TidegateText.OptionalJournalObjective(story.Pages);
                 }
                 string count = L10n.T("（", " (") + devices.OpenValves + "/" + devices.ValveCount + L10n.T("）", ")");
-                bool lastIsGauge = !devices.TideGaugeOpen && devices.OpenValves == devices.ValveCount - 1;
+                bool lastIsGauge = devices.OnlyTideGaugeLeft;
                 if (lastIsGauge && TidegateInventory.Carries(player, BossRushItemIds.TidegateHandwheel))
                     return L10n.T("带着阀门手轮去灯塔岬的潮位站，拧开最后一处阀门", "Take the handwheel to the tide gauge station on the cape and open the last valve") + count;
                 if (lastIsGauge)
@@ -688,6 +697,8 @@ namespace BossRush
                 if (playerHealth != null) playerHealth.OnDeadEvent.RemoveListener(OnPlayerDied);
                 subscribed = false;
             }
+            Safe("scenery", delegate { if (scenery != null) scenery.Dispose(); });
+            scenery = null;
             Safe("devices", delegate { if (devices != null) devices.Dispose(); });
             devices = null;
             Safe("hazards", delegate { if (hazards != null) hazards.Dispose(); });
@@ -697,6 +708,8 @@ namespace BossRush
             sounds = null;
             Safe("enemies", delegate { if (enemies != null) enemies.Dispose(); });
             enemies = null;
+            Safe("crew_kits", delegate { if (kitsHeld) BestiaryBodyAssets.Release(); });
+            kitsHeld = false;
             Safe("loot", delegate { if (loot != null) loot.Dispose(); });
             loot = null;
             Safe("extraction", delegate { if (extraction != null) extraction.Dispose(); });
@@ -719,6 +732,8 @@ namespace BossRush
             navigation = null;
             Safe("lighting", delegate { if (lighting != null) lighting.Dispose(); });
             lighting = null;
+            Safe("daylight", delegate { if (daylight != null) daylight.Dispose(); });
+            daylight = null;
             Safe("world", delegate { if (world != null) world.Dispose(); });
             world = null;
             Safe("hud", delegate { if (hud != null) hud.Dispose(); });

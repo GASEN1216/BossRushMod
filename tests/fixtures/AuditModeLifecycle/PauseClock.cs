@@ -27,6 +27,7 @@ namespace BossRush
     {
         private void TickZombieModeDropsAndPerformance(float deltaTime) { owner.TickZombieModeDropsAndPerformanceForRuntimeModule(deltaTime); }
         private void TickZombieModeTemporaryNpcProtection() { owner.TickZombieModeTemporaryNpcProtectionForRuntimeModule(); }
+        private bool TryRecoverZombieModeRewardPanel() { return false; }
         private void TickZombieModeOptionRuntime() { }
         // 尸团与组合技（ZombieModeRuntimeModule_Horde.cs）：排在 Boss 之后，只记顺序与 deltaTime。
         private void TickZombieModeHorde(float deltaTime) { owner.RecordHordeTick(deltaTime); }

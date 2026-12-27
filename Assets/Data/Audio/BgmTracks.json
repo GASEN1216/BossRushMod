@@ -13,7 +13,9 @@
     {"bossKey": "MoonwatchLasso", "file": "Moonwatch/bgm_mw_lasso.wav", "loop": true, "phase": 0},
     {"bossKey": "MoonwatchZuodihu", "file": "Moonwatch/bgm_mw_gong.wav", "loop": true, "phase": 0},
     {"bossKey": "MoonwatchJinlaba", "file": "Moonwatch/bgm_mw_closing.wav", "loop": true, "phase": 0},
-    {"bossKey": "MoonwatchWangshu", "file": "Moonwatch/bgm_mw_lunar.wav", "loop": true, "phase": 0}
+    {"bossKey": "MoonwatchWangshu", "file": "Moonwatch/bgm_mw_lunar.wav", "loop": true, "phase": 0},
+    {"bossKey": "StormLord", "file": "Moonwatch/bgm_mw_stormlord.wav", "loop": true, "phase": 0},
+    {"bossKey": "StormLordLoose", "file": "Moonwatch/bgm_mw_stormlord_loose.wav", "loop": true, "phase": 0}
   ],
   "stingers": [
     { "eventKey": "BossVictory", "file": "stinger_boss_victory.wav" },

@@ -239,6 +239,8 @@ namespace BossRush
         private static void Push(CharacterMainControl victim, Vector3 velocity)
         {
             if (Knocks.Count >= 24 || victim.Health == null) return;
+            // 巢穴主一律不吃击退（owner 2026-12-25 定，CR-2026-12-25-KB01）：它自己的移动每帧都写官方那一份强制速度，推不推得动原先看每帧的先后
+            if (BestiaryWeaponTraits.IsLairLord(victim)) return;
             // 血厚的只吃三成，不把 Boss 推着走
             if (victim.Health.MaxHealth > 900f) velocity *= 0.3f;
             velocity.y = 0f;

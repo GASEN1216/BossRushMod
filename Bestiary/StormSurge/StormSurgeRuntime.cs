@@ -179,6 +179,7 @@ namespace BossRush
                 return;
             }
             Flips++;
+            StormStoryNoteBridge.RequestSync();   // 风录看存档里的阶段，当前出击仍沿用开图快照。
             presentAt = Time.time + PresentDelay;
             Debug.Log(BestiaryData.LogPrefix + "STORM_SURGE_FLIP scene=" + scene + " " + LastDetail + "（这一趟只有演出，下一趟起生效）");
         }

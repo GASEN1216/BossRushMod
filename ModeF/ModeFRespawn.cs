@@ -120,6 +120,8 @@ namespace BossRush
         {
             modeFBossRegenCache.Clear();
             modeFBossRegenCacheDirty = false;
+            indexedModeFBosses = null;
+            modeFBossListStamp = default(List<CharacterMainControl>.Enumerator);
         }
 
         internal List<MonoBehaviour> GetModeFBossRegenCache()
@@ -157,8 +159,7 @@ namespace BossRush
             }
 
             modeFState.BountyMarksByCharacterId[bossId] = 1;
-            MarkModeFHealthBarNamesDirty();
-            EnsureModeFBossNameTag(boss);
+            MarkModeFActorHealthBarNameDirty(boss);
             ModBehaviour.DevLog("[ModeF] [BOUNTY] autoMark=" + GetModeFActorDisplayName(boss, false)
                 + " | phase=" + modeFState.CurrentPhase);
             MarkModeFBountyLeaderDirty();
@@ -176,6 +177,33 @@ namespace BossRush
         }
 
 
+        // ActiveBosses 由旧接口公开。仅在列表与去重集合自空表起同步维护时使用快速路径。
+        private List<CharacterMainControl> indexedModeFBosses;
+        private List<CharacterMainControl>.Enumerator modeFBossListStamp;
+
+        private bool IsModeFBossIndexCurrent()
+        {
+            var bosses = modeFState.ActiveBosses;
+            if (bosses.Count != modeFActiveBossSet.Count) return false;
+            if (bosses.Count == 0) return true;
+            if (!object.ReferenceEquals(bosses, indexedModeFBosses)) return false;
+
+            // 核对副本，不移动原枚举器。外部等长替换也会改变版本。
+            var stamp = modeFBossListStamp;
+            try { return stamp.MoveNext(); }
+            catch (InvalidOperationException)
+            {
+                indexedModeFBosses = null;
+                return false;
+            }
+        }
+
+        private void RememberModeFBossIndex()
+        {
+            indexedModeFBosses = modeFState.ActiveBosses;
+            modeFBossListStamp = indexedModeFBosses.GetEnumerator();
+        }
+
         private bool IsTrackedModeFBoss(CharacterMainControl boss)
         {
             if (object.ReferenceEquals(boss, null))
@@ -192,6 +220,8 @@ namespace BossRush
             {
                 return true;
             }
+
+            if (IsModeFBossIndexCurrent()) return false;
 
             for (int i = 0; i < modeFState.ActiveBosses.Count; i++)
             {
@@ -211,10 +241,15 @@ namespace BossRush
                 return false;
             }
 
+            bool indexed = IsModeFBossIndexCurrent();
             bool removedFromSet = modeFActiveBossSet.Remove(boss);
             if (removedFromSet)
             {
                 MarkModeFBossRegenCacheDirty();
+            }
+            else if (indexed)
+            {
+                return false;
             }
 
             bool removed = false;
@@ -224,6 +259,12 @@ namespace BossRush
                 {
                     modeFState.ActiveBosses.RemoveAt(i);
                     removed = true;
+                    if (indexed && removedFromSet)
+                    {
+                        // 同步名册中同一角色只出现一次，保留其余角色的先后顺序。
+                        RememberModeFBossIndex();
+                        break;
+                    }
                 }
             }
 
@@ -470,11 +511,13 @@ namespace BossRush
                     return;
                 }
 
+                bool indexed = IsModeFBossIndexCurrent();
                 bool isNewBoss = modeFActiveBossSet.Add(boss);
                 if (isNewBoss)
                 {
                     MarkModeFBossRegenCacheDirty();
                     modeFState.ActiveBosses.Add(boss);
+                    if (indexed) RememberModeFBossIndex();
                 }
 
                 arena.RegisterBossRandomLootTracking(boss);
@@ -495,15 +538,8 @@ namespace BossRush
                     }
 
                     CharacterMainControl killer = TryGetModeFKiller(damageInfo, "RegisterModeFBoss/BeforeSpawnLoot");
-                    int victimMarks = 0;
-                    TryGetModeFBountyMarks(capturedLootBoss.GetInstanceID(), out victimMarks, "RegisterModeFBoss/BeforeSpawnLoot");
-                    if (killer != null &&
-                        !object.ReferenceEquals(killer, capturedLootBoss) &&
-                        IsTrackedModeFBoss(killer) &&
-                        victimMarks > 0)
-                    {
-                        TryHandleModeFBossPreLootPlunder(killer, capturedLootBoss);
-                    }
+                    // 由预掠夺入口统一检查击杀者、印记与存活名册，掉落结算仍紧接其后。
+                    TryHandleModeFBossPreLootPlunder(killer, capturedLootBoss);
 
                     OnModeFBossDied(capturedLootBoss, damageInfo, "BeforeSpawnLoot");
                 };
@@ -564,11 +600,7 @@ namespace BossRush
                 }
                 replacementRequired = true;
 
-                Teams? deadBossTeam = null;
-                if (!(deadBoss == null))
-                {
-                    deadBossTeam = TryGetModeFBossTeam(deadBoss, "OnModeFBossDied");
-                }
+                Teams? deadBossTeam = TryGetModeFBossTeam(deadBoss, "OnModeFBossDied");
 
                 CharacterMainControl killer = TryGetModeFKiller(damageInfo, "OnModeFBossDied");
 
@@ -583,14 +615,16 @@ namespace BossRush
                     clearLootResolutionState: !preserveLootResolutionState);
 
                 bool killedByPlayer = killer == CharacterMainControl.Main;
-                bool killedByTrackedBoss = IsTrackedModeFBoss(killer);
+                // 玩家分支先结算，没必要再到 Boss 列表中从头找一遍玩家。
+                bool killedByTrackedBoss = !killedByPlayer && IsTrackedModeFBoss(killer);
                 bool hasDeathPos = false;
                 Vector3 deathPosition = Vector3.zero;
                 try
                 {
-                    if (deadBoss != null && deadBoss.transform != null)
+                    var deathTransform = deadBoss != null ? deadBoss.transform : null;
+                    if (deathTransform != null)
                     {
-                        deathPosition = deadBoss.transform.position;
+                        deathPosition = deathTransform.position;
                         hasDeathPos = true;
                     }
                 }
@@ -632,7 +666,7 @@ namespace BossRush
                 {
                     if (modeFState.BountyMarksByCharacterId.Remove(deadBossId))
                     {
-                        MarkModeFHealthBarNamesDirty();
+                        MarkModeFActorHealthBarNameDirty(deadBoss);
                     }
                     MarkModeFBountyLeaderDirty();
                     RefreshModeFBountyLeaderIfDirty();
@@ -757,7 +791,7 @@ namespace BossRush
             int modeFSessionToken = modeFState.RuntimeSessionToken;
             int relatedScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
             bool selectedDragonDescendant = false;
-            ModeEFSpawnProfiler profiler = new ModeEFSpawnProfiler("ModeFRespawn", "DeathRefill");
+            ModeEFSpawnProfiler profiler = ModeEFSpawnProfiler.Start("ModeFRespawn", "DeathRefill");
             try
             {
                 if (!modeFActive)
@@ -905,14 +939,18 @@ namespace BossRush
             }
         }
 
-        private Vector3 FindSpawnPointAwayFromPlayer(float minDistance)
+        private Vector3 FindSpawnPointAwayFromPlayer(float minDistance,
+            Vector3[] allSpawnPoints = null, Vector3 playerPos = default(Vector3))
         {
             try
             {
-                CharacterMainControl player = CharacterMainControl.Main;
-                Vector3 playerPos = player != null ? player.transform.position : Vector3.zero;
-
-                Vector3[] allSpawnPoints = spawnPreparation.GetModeEFlattenedSpawnPoints();
+                // 撤离选点独立取样，补位的首选点与可达性校验共用本次取样。
+                if (allSpawnPoints == null)
+                {
+                    CharacterMainControl player = CharacterMainControl.Main;
+                    playerPos = player != null ? player.transform.position : Vector3.zero;
+                    allSpawnPoints = spawnPreparation.GetModeEFlattenedSpawnPoints();
+                }
                 float effectiveMinDist = Mathf.Max(minDistance, 15f);
 
                 if (allSpawnPoints.Length <= 0)
@@ -946,8 +984,9 @@ namespace BossRush
             if (player == null) return false;
             Vector3[] points = spawnPreparation.GetModeEFlattenedSpawnPoints();
             const float minDistance = 50f;
-            Vector3? preferred = points.Length > 0 ? (Vector3?)FindSpawnPointAwayFromPlayer(minDistance) : null;
-            return SpawnPositionHelper.TryFindReachableCombatPoint(preferred, player.transform.position, points, out resolved, minDistance);
+            Vector3 anchor = player.transform.position;
+            Vector3? preferred = points.Length > 0 ? (Vector3?)FindSpawnPointAwayFromPlayer(minDistance, points, anchor) : null;
+            return SpawnPositionHelper.TryFindReachableCombatPoint(preferred, anchor, points, out resolved, minDistance);
         }
 
         private EnemyPresetInfo GetRandomModeFRespawnBossPreset()
@@ -1045,25 +1084,31 @@ namespace BossRush
                 for (int i = modeFState.ActiveBosses.Count - 1; i >= 0; i--)
                 {
                     CharacterMainControl boss = modeFState.ActiveBosses[i];
-                    if (boss == null || boss.gameObject == null || boss.Health == null || boss.Health.IsDead)
+                    var actor = boss == null ? null : boss.gameObject;
+                    var health = actor == null ? null : boss.Health;
+                    if (health == null || health.IsDead)
                     {
                         bool replacementRequired = false;
                         try
                         {
                             Teams? bossTeam = TryGetModeFBossTeam(boss, "ModeFBossIntegrityCheck");
 
+                            bool indexed = IsModeFBossIndexCurrent();
                             modeFState.ActiveBosses.RemoveAt(i);
                             replacementRequired = true;
+                            // 清理回调前记录这次受控移除，集合尚未同步时仍由数量检查拦截。
+                            if (indexed) RememberModeFBossIndex();
                             CleanupModeFBossRuntimeState(boss, bossTeam);
 
                             if (!(boss == null))
                             {
                                 try
                                 {
-                                    modeFHandledBossDeathIds.Add(boss.GetInstanceID());
-                                    if (TryRemoveModeFBountyMarks(boss.GetInstanceID(), "ModeFBossIntegrityCheck"))
+                                    int id = boss.GetInstanceID();
+                                    modeFHandledBossDeathIds.Add(id);
+                                    if (TryRemoveModeFBountyMarks(id, "ModeFBossIntegrityCheck"))
                                     {
-                                        MarkModeFHealthBarNamesDirty();
+                                        MarkModeFActorHealthBarNameDirty(boss);
                                     }
                                 }
                                 catch (Exception cleanupEx)
@@ -1082,8 +1127,12 @@ namespace BossRush
                             }
                         }
                     }
-                    else if (boss.gameObject.activeInHierarchy) hasActiveBoss = true;
-                    else inactiveBoss = boss;
+                    else if (!hasActiveBoss)
+                    {
+                        // 找到任一活跃角色后只需继续清理失效项，仍按原遍历顺序保留隐藏候选。
+                        if (actor.activeInHierarchy) hasActiveBoss = true;
+                        else inactiveBoss = boss;
+                    }
                 }
 
                 RecoverHiddenModeFBoss(hasActiveBoss ? null : inactiveBoss);

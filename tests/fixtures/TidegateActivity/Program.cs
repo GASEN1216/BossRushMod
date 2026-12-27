@@ -32,10 +32,36 @@ namespace UnityEngine
     {
         public float x,y,z; public Vector3(float x,float y,float z){this.x=x;this.y=y;this.z=z;}
         public static Vector3 zero { get { return new Vector3(); } }
+        public static Vector3 up { get { return new Vector3(0,1,0); } }
+        public static Vector3 down { get { return new Vector3(0,-1,0); } }
+        public static Vector3 operator +(Vector3 a,Vector3 b){return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z);}
+        public static Vector3 operator *(Vector3 a,float k){return new Vector3(a.x*k,a.y*k,a.z*k);}
         public float sqrMagnitude { get { return x*x+y*y+z*z; } }
         public static Vector3 operator -(Vector3 a,Vector3 b){return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z);}
     }
     public static class Time { public static float time; }
+    public struct RaycastHit { public Vector3 normal; }
+    public struct LayerMask { public int value; }
+    public enum QueryTriggerInteraction { Ignore }
+    public static class Physics
+    {
+        // 脚下那一面：离脚底多远、朝向；探得到才算有
+        public static float Below=99f; public static Vector3 Normal=new Vector3(0,1,0); public static int Mask;
+        public static bool SphereCast(Vector3 from,float radius,Vector3 way,out RaycastHit hit,float reach,int mask,QueryTriggerInteraction triggers)
+        { hit=new RaycastHit{normal=Normal}; Mask=mask; return from.y-radius-reach<=-Below; }
+    }
+}
+namespace Duckov.Utilities
+{
+    public static class GameplayDataSettings
+    {
+        public class LayerSet { public UnityEngine.LayerMask groundLayerMask=new UnityEngine.LayerMask{value=1}, wallLayerMask=new UnityEngine.LayerMask{value=2}; }
+        public static LayerSet Layers=new LayerSet();
+    }
+}
+public class Movement : Component
+{
+    public Vector3 Velocity, MoveInput; public void SetYVelocity(float y){Velocity=new Vector3(Velocity.x,y,Velocity.z);}
 }
 namespace Pathfinding { public class Seeker : Component { public int graphMask,Cancelled; public void CancelCurrentPathRequest(){Cancelled++;} } }
 namespace HarmonyLib
@@ -53,7 +79,7 @@ public class CA_Dash : CharacterActionBase
 public class CharacterMainControl : Component
 {
     public static CharacterMainControl Main;
-    public Health Health=new Health(); public bool Swimming,Dashing; public CA_Dash dashAction;
+    public Movement movementControl=new Movement(); public Health Health=new Health(); public bool Swimming,Dashing; public CA_Dash dashAction;
     public Vector3 Velocity; public object Equipment=new object(); public int Released;
     public CharacterMainControl(){gameObject=new GameObject();gameObject.Components.Add(this);dashAction=new CA_Dash{Owner=this};}
     public T[] GetComponentsInChildren<T>(bool includeInactive) { return gameObject.Components.OfType<T>().ToArray(); }
@@ -131,6 +157,22 @@ internal static class Program
         TidegateRaidScene.IsActiveScene=true;player.Swimming=false;Check(Start(player,player.dashAction,out result),"ashore dash restored");
         player.Swimming=true;player.Dashing=true;player.Velocity=new Vector3(12,0,0);Stop(player);Check(!player.Dashing&&player.Velocity.sqrMagnitude==0,"rolling into water cancels post-stop impulse");
         npc.Dashing=true;Stop(npc);Check(npc.Dashing,"NPC roll not cancelled");
+
+        // 从水里上岸：脚下是能走的面、又在往前游，才不往下压
+        Func<CharacterMainControl,float,float,float,float,float> press=(c,falling,push,below,normal)=>
+        {
+            c.movementControl.Velocity=new Vector3(1,falling,0);c.movementControl.MoveInput=new Vector3(push,0,0);Physics.Below=below;Physics.Normal=new Vector3(0,normal,0);
+            typeof(TidegateSwimAshorePatch).GetMethod("Postfix",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{c});return c.movementControl.Velocity.y;
+        };
+        player.Swimming=true;
+        Check(press(player,-1f,1f,.1f,.74f)==0f&&Physics.Mask==3,"steps under a swimmer hold him up, ground and wall layers both count");
+        Check(press(player,-1f,1f,.13f,.74f)==-1f,"no footing within reach: still pressed down to the float line");
+        Check(press(player,-1f,1f,.1f,.69f)==-1f,"steeper than 45 degrees is not footing");
+        Check(press(player,-1f,0f,.1f,.74f)==-1f,"not pushing forward: official float untouched");
+        Check(press(player,.6f,1f,.1f,.74f)==.6f,"rising is left alone");
+        npc.Swimming=true;Check(press(npc,-1f,1f,.1f,.74f)==-1f,"NPC swim untouched");
+        TidegateRaidScene.IsActiveScene=false;Check(press(player,-1f,1f,.1f,.74f)==-1f,"other maps swim untouched");TidegateRaidScene.IsActiveScene=true;
+        player.Swimming=false;Check(press(player,-1f,1f,.1f,.74f)==-1f,"ashore untouched");
         Console.WriteLine("TidegateActivity PASS assertions="+assertions);
     }
 }

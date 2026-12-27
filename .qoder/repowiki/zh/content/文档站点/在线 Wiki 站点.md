@@ -10,6 +10,8 @@
 - [tools/gen_wiki_diagrams.py](file://tools/gen_wiki_diagrams.py)
 - [wiki-site/hubs/](file://wiki-site/hubs/)
 - [wiki-site/docs/.vitepress/config.mts](file://wiki-site/docs/.vitepress/config.mts)
+- [wiki-site/docs/.vitepress/figures.mts](file://wiki-site/docs/.vitepress/figures.mts)
+- [wiki-site/scripts/changelog-notes.mjs](file://wiki-site/scripts/changelog-notes.mjs)
 - [wiki-site/docs/.vitepress/search.mts](file://wiki-site/docs/.vitepress/search.mts)
 - [wiki-site/docs/.vitepress/seo.mts](file://wiki-site/docs/.vitepress/seo.mts)
 - [wiki-site/docs/.vitepress/feed.mts](file://wiki-site/docs/.vitepress/feed.mts)
@@ -29,6 +31,8 @@
 - [.github/workflows/deploy.yml](file://.github/workflows/deploy.yml)
 </cite>
 
+> 2026-12-25 同步：版式与内容展示整体优化。≥1000px 时正文右侧固定一栏，放速查框和跟着滚动的目录，更窄时目录收成一条；类目主页的条目宫格按组排，移到导语后面；更新日志总览改成时间线，版本页带日期和上一版 / 下一版；首页改成分流门户；配图、表格、编号列表的排法统一由渲染期的 [figures.mts](file://wiki-site/docs/.vitepress/figures.mts) 处理，生成的 .md 不变。`illustrations.json` 每条加了小节标题 `section`，由 `WikiImageAssetGuard` 核对序号，查出并改正 7 处放错小节的图。规则见 wiki-site/AGENTS.md §3、§4、§4.7、§4.13。
+>
 > 2026-11-25 同步：正文配图清单与插入表从 `sync-content.mjs` 内联对象统一迁入 [WikiContent/illustrations.json](file://WikiContent/illustrations.json)，由站点与游戏内《冒险家日志》共用；[tools/gen_wiki_diagrams.py](file://tools/gen_wiki_diagrams.py) 新增 5 张中英双语机制图，经 `tools/build_wiki_images.py` 转码 `diagrams` 与 `scenes` WebP 并通过 `WikiImageAssetGuard` 校验 `webSrcEn` 双语产物与清单对齐。
 >
 > 2026-11-19 同步：正文里提到物品、装备部件、人物、敌人时自动带游戏图标与链接（登记表 `wiki-site/scripts/wiki-entities.json`，物品图标由 `build_wiki_images.py --only items` 从 `Assets/Items` 转出）；新增敌人抗性表——`tools/build_wiki_enemy_stats.py` 从代码常量与官方生物图鉴快照算出生命、七种承伤倍率与免疫异常，写成 `enemy-stats.json`，抗性表、Boss 速查框与 Boss 页「基础数据」都只读它，`WikiEnemyStatsGuard` / `WikiEntityRegistryGuard` 守着。细节见 wiki-site/AGENTS.md §4.5、§4.12、§5。
@@ -68,7 +72,7 @@
   - `scripts/entry-map.mjs`：entryId ↔ 站内路径的唯一映射与 catalog.tsv 读取，sync / config / seo 三处共用。
   - `hubs/`：系统、攻略两个类目主页的手写正文（中英各一份），由 sync 复制进 docs/；它们在 WikiContent 里没有对应条目。
   - `docs/.vitepress/data/`：`structure.mts`（导航结构唯一事实源）、`infobox.mts`（速查框数据）、`changelog.data.mts` / `stats.data.mts`（构建期数据加载器）。
-  - `docs/.vitepress/theme/`：`Layout.vue` 是自绘的 Vector-legacy 骨架（网络顶栏 / Logo 带 / 门户框栏 / 标签行 / 内容面板 / 分类栏 / 页脚），不再继承默认主题；`components/` 下是外壳与构件（WikiNetbar / WikiPanel / WikiHead / WikiHeadSearch / WikiFooter / WikiCatlinks / WikiContentSub / WikiToc / WikiInfobox / WikiNavbox / WikiCardGrid / WikiCompare / WikiHome / WikiLightbox / WikiRefPreview / WikiNotFound）；`WikiSearchBox.vue` 仍是 VitePress 本地搜索弹层的 fork，当「完整结果页」用；`composables/` 管结构反查、索引预热、界面词表、换肤与 GitHub 链接；样式在 `css/`（tokens / base / icons / vp-bridge / layout / content / widgets / mainpage / responsive / print 九层）；版式贴图在 `assets/`（天空底图、木纹 / 冰霜、草皮条、站点 Logo），由 `tools/build_wiki_theme_assets.py` 产出、`wiki-site/scripts/wiki-theme-assets.json` 登记。
+  - `docs/.vitepress/theme/`：`Layout.vue` 是自绘的 Vector-legacy 骨架（网络顶栏 / Logo 带 / 门户框栏 / 标签行 / 内容面板 / 分类栏 / 页脚），不再继承默认主题；`components/` 下是外壳与构件（WikiNetbar / WikiPanel / WikiHead / WikiHeadSearch / WikiFooter / WikiCatlinks / WikiContentSub / WikiToc / WikiInfobox / WikiNavbox / WikiCardGrid / WikiCompare / WikiEnemyTable / WikiTimeline / WikiVersionNav / WikiHome / WikiLightbox / WikiRefPreview / WikiNotFound）；`WikiSearchBox.vue` 仍是 VitePress 本地搜索弹层的 fork，当「完整结果页」用；`composables/` 管结构反查、索引预热、界面词表、换肤与 GitHub 链接；样式在 `css/`（tokens / base / icons / vp-bridge / layout / content / widgets / mainpage / responsive / print 九层）；版式贴图在 `assets/`（天空底图、木纹 / 冰霜、草皮条、站点 Logo），由 `tools/build_wiki_theme_assets.py` 产出、`wiki-site/scripts/wiki-theme-assets.json` 登记。
   - `docs/.vitepress/search.mts` / `seo.mts` / `feed.mts`：中文分词搜索、逐页 SEO 与编辑链接、更新日志 RSS，均在构建期生效。
 - WikiContent：权威内容源，按语言分 zh/en，并通过 catalog.tsv 统一编排条目与顺序。
 - .github/workflows（仓库根目录）：GitHub Actions 工作流，负责构建与发布。`wiki-site/.github/workflows/deploy.yml` 是一份未被 GitHub 读取的历史副本，以根目录那份为准。
@@ -103,7 +107,7 @@ F --> G[".github/workflows/deploy.yml<br/>GitHub Actions 部署"]
 
 - 内容同步脚本：将 WikiContent 中的 Markdown 转换为 VitePress 文档结构——标题层级提升、Callout 转换、链接清理、按 IMAGE_PLACEMENT 注入配图、按 TABLEIZE 把固定句式列表转成表格（成就大全、模式总览），并把 hubs/ 下的类目主页复制进 docs/。
 - VitePress 配置：站点标题、基础路径、多语言（中文根路径、英文 /en）；导航与侧边栏由 structure.mts 生成；本地搜索接入 search.mts 的中文二元分词；sitemap、逐页 description / Open Graph / canonical / hreflang（seo.mts）、「编辑此页」指向 WikiContent 源文件、更新日志 RSS（feed.mts）、中文 404 文案；markdown-it 层的 entityLinkPlugin 把正文里的条目、物品、装备部件、人物、敌人名换成游戏图标 + 链接（列表项开头与表格整格的加粗每处都换；正文其余位置的加粗与两头是标点的纯文字，同一小节只换第一次），enemyStatsSlotPlugin 按 data/enemy-tables.mts 把抗性表插进指定小节。
-- 主题层：Layout.vue 自己搭骨架（`.mw-layout` 是一张具名 CSS 网格），正文用 `<Content class="mw-parser-output" />`，页尾依次是对比表（WikiCompare）、条目清单（WikiCardGrid）、导航盒（WikiNavbox）、分类栏（WikiCatlinks）。三样东西由 config.mts 的 markdown-it 插件在**渲染期**插进正文，因此生成的 .md 一个字节不变：位置提示（contentSubSlotPlugin，h1 之后）、速查框（infoboxSlotPlugin，紧随其后）、目录框（tocSlotPlugin，第一个 h2 之前）；三者的组件都在 theme/index.ts 全局注册。首页是 layout: page + WikiHome（抬头 + 站点数据 + 最新版本 + 一排类目盒）。
+- 主题层：Layout.vue 自己搭骨架（`.mw-layout` 是一张具名 CSS 网格），正文用 `<Content class="mw-parser-output" />`，页尾依次是对比表（WikiCompare，只有写了 `compare: true` 的类目）、版本页的上一版 / 下一版（WikiVersionNav）、导航盒（WikiNavbox）、分类栏（WikiCatlinks）。其余构件由 config.mts 的 markdown-it 插件在**渲染期**插进正文，因此生成的 .md 一个字节不变：位置提示（contentSubSlotPlugin，h1 之后）、速查框（infoboxSlotPlugin）、目录（tocSlotPlugin）、类目主页的条目宫格（hubGridSlotPlugin，导语之后）、更新日志时间线（timelineSlotPlugin）、抗性表（enemyStatsSlotPlugin），最后由 columnsSlotPlugin 把速查框和目录收进右栏；插进去的组件都在 theme/index.ts 全局注册，由 WikiSiteThemeWiringGuard 核对。首页是 layout: page + WikiHome。
 - 自动化部署：GitHub Actions 在推送 main 分支或手动触发时以 fetch-depth: 0 检出（页面「最后更新」与 RSS 日期取 git 时间），安装依赖、执行构建并上传至 GitHub Pages。
 
 章节来源
@@ -215,18 +219,18 @@ H["head/favicon"] --> I["站点图标"]
   - 主题入口**不再** extends 默认主题，只导出 Layout 与 enhanceApp；全局注册 WikiHome / WikiCardGrid / WikiInfobox / WikiContentSub / WikiToc / WikiIcon；样式层及引入顺序以 theme/index.ts 为准。
 - 布局与渲染（Layout.vue / config.mts）
   - 已不使用默认主题的 doc-before / doc-footer-before 插槽。位置提示、速查框与目录由 config.mts 的 Markdown 插件插入正文，Layout 直接渲染 Content 与页尾组件。
-  - 类目主页正文之后依次是 WikiCompare 与 WikiCardGrid；普通条目使用 WikiNavbox。更新日志在 useWiki.ts 中是虚拟类目，不展开普通同类导航；当前没有 WikiBreadcrumb 或 WikiChangelogTimeline 组件。
-  - 更新日志条目来自 changelog.data.mts，供当前分类、导航与首页最近更新使用。
+  - 类目主页的条目宫格排在导语之后，正文之后是 WikiCompare；普通条目使用 WikiNavbox。分组写在 structure.mts 的 `groups` / `group`，宫格、导航盒、对比表和首页共用一份（useNavbox.ts 的 groupEntries）。
+  - 更新日志在 useWiki.ts 中是虚拟类目：总览页用 WikiTimeline 按大版本排，版本页有发布日期和 WikiVersionNav，导航盒按大版本分行。日期与要点由 scripts/changelog-notes.mjs 从日志正文提取，不另写摘要；WikiChangelogTimelineGuard 守着每版中英都有日期与改动。
 - 速查对比表（WikiCompare.vue）
-  - 按速查框眉标首段分组（装备拆成近战 / 套装 / 图腾 / 枪械），列 = 组内至少两个条目共有的标签，「获取 / 来源」「基础伤害 / 伤害」按别名合并，「物品 ID」行不进对比表；点表头按数字、★ 数或字符串排序，缺值行沉底。数据只读 infobox.mts，无独立清单。
+  - 只给写了 `compare: true` 的类目出表（目前只有装备），一组一张；列 = 组内六成以上条目共有的标签，「获取 / 来源」「基础伤害 / 伤害」按别名合并，「物品 ID」行不进对比表；点表头按数字、★ 数或字符串排序，缺值行沉底。数据只读 infobox.mts，无独立清单。
 - 首页（WikiHome.vue）
-  - 刊头、数据速览、三步上手、门户宫格和最近更新；搜索入口在标签行 WikiHeadSearch。模式 / 竞技场 Boss / 装备指南数来自 structure.mts，成就与竞技场地图数由 stats.data.mts 从 WikiContent 正文统计。
+  - 抬头（数据速览 + 最新版本）、从这里开始（三步 + 常查）、最近更新、独立地图的实机截图卡、模式、Boss 立绘、按组摊开图标的装备与系统、其余小类目；搜索入口在标签行 WikiHeadSearch，名字对得上的条目排最前，再接正文命中，每页只占一条。模式 / 竞技场 Boss / 装备指南数来自 structure.mts，成就与竞技场地图数由 stats.data.mts 从 WikiContent 正文统计。
   - 2026-11-29 起「捐赠物品」是独立类目 `donor-items`（owner 要求首页单独一格、不挂在「系统」下）：专页在顶层 `/donor-items`（entry-map 映射到 `donor-items.md`，sync 的 CONTENT_FILES 负责清理），面包屑只到首页；类目第二条起列每件捐赠物品本身，页面仍属装备类目，所以面包屑跟装备走、页尾分类栏两边都列。旧地址 `/systems/donor-items` 已不再生成。
   - sync-content.mjs 找源文件先按条目 id 前缀的子目录、再按类目子目录、最后根目录（与游戏内读法一致），catalog.tsv 里同一篇挂在别的类目下时不会报「源缺失」。
-  - 配图块（.brs-gallery / .brs-figure / .brs-icon）只清左浮动：清两边时，紧跟短导语的配图会被推到整个速查框下面，空出几百像素。提示框靠左和正文对齐；图注里实体链接的小图标不套配图框。
+  - 单张小图和小节里的单张场景图排在本节标题正下方，≥1000px 时靠右、文字绕着排；画廊按图的比例和张数挑列数。更窄时速查框自己右浮，配图块不清两边浮动，否则会被推到整个速查框下面，空出几百像素。提示框靠左和正文对齐；图注里实体链接的小图标不套配图框，也不进灯箱。
 - 样式
   - css/tokens.css：全部 --theme-* / --layout-* 令牌；:root 是默认皮肤 Overworld（深色），html.theme-Snow 是浅色。加皮肤只改这里加 data/themes.mts 加内联脚本三处。
-  - css/layout.css / content.css / widgets.css / mainpage.css / responsive.css / print.css：骨架、正文、构件、首页、七档媒体查询与打印。
+  - css/layout.css / content.css / widgets.css / mainpage.css / responsive.css / print.css：骨架、正文、构件、首页、媒体查询与打印。
   - css/vp-bridge.css：全站唯一允许给 --vp-* 赋值的地方，只为搜索弹层那个 fork 搭一层桥（改写它的 scoped 样式会让 fork 没法再和上游 diff）。
 
 章节来源
@@ -298,7 +302,7 @@ Build --> Deploy["deploy.yml"]
 
 ## 性能与 SEO 优化
 - 性能
-  - 使用 VitePress 静态站点生成；**不加载任何网络字体**——正文 Helvetica、标题 Verdana，中文交给系统字体（与目标站中文版同一口径）。不继承默认主题之后，产物少了 14 个 woff2 与三条第三方外链，样式表从 147 KB 降到 85 KB。界面图标是内联 SVG 的 CSS mask，零请求。版式贴图（天空 / 木纹 / 草皮 / Logo）每套皮肤约 100 KB，且浏览器只会请求当前皮肤用到的那几张——另一套皮肤的 `url()` 写在不匹配的 `html.theme-*` 块里，根本不会发起请求。
+  - 使用 VitePress 静态站点生成；**不加载任何网络字体**——正文 Helvetica、标题 Verdana，中文交给系统字体。不继承默认主题之后，产物少了 14 个 woff2 与三条第三方外链，样式表从 147 KB 降到 85 KB。界面图标是内联 SVG 的 CSS mask，零请求。版式贴图（天空 / 木纹 / 草皮 / Logo）每套皮肤约 100 KB，且浏览器只会请求当前皮肤用到的那几张——另一套皮肤的 `url()` 写在不匹配的 `html.theme-*` 块里，根本不会发起请求。
   - 本地搜索索引按语言拆分；中文二元分词后的中文索引约 1 MB（gzip 后约 250 KB）。索引与弹层组件在首屏空闲时预热（省流量连接上只预热组件，鼠标移到搜索框上才强制拉索引），同一语言只解析一次。
   - 图标与配图为提交进仓库的 WebP 产物；组件图标与正文 markdown 图片都带 loading=lazy（后者由 config.mts 的渲染规则统一补上）。产物尺寸不得小于正文展示尺寸，否则浏览器会把图拉大、看起来发糊，由 WikiSiteThemeWiringGuard 核对。
 - SEO
@@ -306,7 +310,7 @@ Build --> Deploy["deploy.yml"]
   - 条目页的 og:image 取该条目图标。
 - 用户体验
   - 换肤（Overworld 深 / Snow 浅；偏好存 localStorage 的 skin-theme，首帧由 head 里的自包含内联脚本挂类，刷新不闪；切换时同步 theme-color；?skin-theme=Snow 可直接指定）、标签行里的搜索框 + 联想下拉、类目主页的可排序对比表、页尾导航盒与分类栏、指向源文件的「查看源代码 / 查看历史 / 编辑此页」、中文 404、打印样式。
-  - 条目页版式：标题 → 位置提示 → 速查框（≥641px 右浮 300px，更窄时通栏）→ 导语 → 目录框 → 正文。h1 与 h2 底下都有一条「双线」；带整幅边线或底色的块（标题、分隔线、提示块、目录框、引用块）一律 display: flow-root，否则它们的线会从右浮的速查框底下穿过去。
+  - 条目页版式：标题 → 位置提示 → 正文 + 右栏（≥1000px，速查框和跟着滚动的目录）；641–999px 时速查框右浮 300px、目录收成一条，更窄时都通栏。表格按列内容长短定宽，窄屏在框里横着滚，键盘也能停上去。h1 与 h2 底下都有一条「双线」；带整幅边线或底色的块（标题、分隔线、提示块、目录框、引用块）一律 display: flow-root，否则它们的线会从右浮的速查框底下穿过去。
   - 正文配图可点开看大图（WikiLightbox）：同一配图块内左右键翻页，展示尺寸永不超过原始像素。
   - 侧边栏与导航结构由 structure.mts 生成，中英双语一致。
 
@@ -332,6 +336,9 @@ Build --> Deploy["deploy.yml"]
 - 类目主页缺失
   - 现象：sync 报「类目主页缺失」。
   - 处理：hubs/ 下每个类目主页中英两份都要有（`<dir>.zh.md` 与 `<dir>.en.md`）。
+- 配图跑到别的小节，或 WikiImageAssetGuard 报小节标题对不上
+  - 现象：正文加了一节或挪了一节，后面的图整体错位。
+  - 处理：改 WikiContent/illustrations.json 里那条的 `at`（从 0 数的小节序号），`section` 写那一节的中文标题；游戏内日志读同一份清单，会一起改对。
 - 搜索搜不到中文
   - 现象：整句中文只能按句首前缀命中。
   - 处理：确认 config.mts 的 search 仍引用 search.mts 的 SEARCH，且 cjkTokenize 未引用函数体外的变量（它会被序列化到浏览器执行）。
@@ -371,7 +378,7 @@ Build --> Deploy["deploy.yml"]
 - 内容编写规范
   - 双端共用正文维护在 WikiContent/zh 与 WikiContent/en 下，文件名与 catalog.tsv 的 entryId 保持一致；在线专用类目主页维护在 hubs/。
   - 使用统一的标题层级与 Callout 语法，以便同步脚本正确转换。
-  - 新增条目需在 catalog.tsv 中注册、在 entry-map.mjs 的 ENTRY_TO_PATH 中补充路由映射，并在 structure.mts 对应类目的 entries 中登记（三步缺一不可）。
+  - 新增条目需在 catalog.tsv 中注册、在 entry-map.mjs 的 ENTRY_TO_PATH 中补充路由映射，并在 structure.mts 对应类目的 entries 中登记，类目分了组的还要归得进组（三步缺一不可）。
   - 速查框与中英文正文一起对照生产代码校准；改数值时 infobox.mts 同步改，类目主页的对比表自动跟随。
   - Boss 的生命、抗性、弱点、免疫异常不手写：速查框取 enemy-stats.json，Boss 页「基础数据」那四行由 `python tools/build_wiki_enemy_stats.py --write-content` 回写；改了 Boss 血量或底模后重跑它（2026-11-19 起）。
 - 贡献流程

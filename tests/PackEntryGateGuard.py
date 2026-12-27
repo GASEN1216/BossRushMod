@@ -177,6 +177,7 @@ ENTRY_GATES = [
     ("Integration/NPCs/Common/NPCModuleRegistry.cs", "ShouldSpawnAnyInScene", "BossRushPacks.IsOn(module.Pack)", "伙伴 NPC 按包刷出"),
     ("Integration/NPCs/DuckNpc/Permanent/PermanentDuckNpcRegistry.cs", "AllowsAutoSpawn", "BossRushPacks.PackOfDuckNpc(blueprint.id)", "常驻居民按包刷出"),
     ("Integration/NpcQuests/NpcQuestRuntimeModule.cs", "Enabled", "PacksOk(quest)", "NPC 委托逐条按交集判"),
+    ("Integration/StormStory/StormStoryQuests.cs", "Build", "Packs = new[] { BossRushPackIds.Bestiary, QuestMapPacks[i] }", "岚潮主线每条要百兽志加对应的地图包"),
     ("Campaign/CampaignProgressService.cs", "IsUnlockedByPrerequisite", "CampaignContentCatalog.PackOfMode(previous.Mode)", "缺包的章节跳过、不挡后面"),
     ("Campaign/CampaignProgressService.cs", "GetActiveChapterId", "ChapterPackOn(record.chapterId)", "缺包的进行中章节不挡别的章"),
     ("Campaign/CampaignOfficialQuestClient.cs", "BuildBinding", "CampaignContentCatalog.PackOfMode(def.Mode)", "缺包的章节不登记"),

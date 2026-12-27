@@ -37,7 +37,9 @@ def main():
                       # 读条完停在「点击继续」，玩家点了才进图。
                       'clickToConinue: true, notifyEvacuation: false, saveToFile: true',
                       'SceneLoader.Instance.LoadScene(GameplayDataSettings.SceneManagement.BaseScene,',
-                      'notifyEvacuation: evacuated, saveToFile: true', 'LoadFinished = true',
+                      # CR-2026-12-25-LS01：官方加载器出错自动重试时，通知和结算页不再走第二遍。
+                      'bool settle = evacuated && !evacuationSettled;', 'evacuationSettled = true;',
+                      'curtain, clickToConinue: false, notifyEvacuation: settle, saveToFile: true', 'LoadFinished = true',
                       'if (releaseRequested) world.SetActive(true)', 'services.SetActive(true)',
                       'config.timeOfDayConfig = timeOfDay', 'config.startBuffPrefabs = new List<Duckov.Buffs.Buff>()',
                       # CR-2026-09-10-003：官方 TimeOfDayConfig 与 TimeOfDayEntry 都是场景 MonoBehaviour，

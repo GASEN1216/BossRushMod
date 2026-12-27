@@ -95,7 +95,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 通过名称查找物品（带缓存）
+        /// 按预制体名查找物品（带缓存）。只认预制体名，不认显示名：显示名会改、会随语言变
         /// [性能优化] 使用ItemAssetsCollection替代Resources.FindObjectsOfTypeAll
         /// </summary>
         internal Item FindItemByName(string itemName)
@@ -119,7 +119,7 @@ namespace BossRush
                     if (entry == null || entry.prefab == null) continue;
                     var item = entry.prefab;
 
-                    if (item.name == itemName || item.DisplayName == itemName)
+                    if (item.name == itemName)
                     {
                         cachedItemsByName[itemName] = item;
                         return item;
@@ -132,8 +132,7 @@ namespace BossRush
                     if (entry == null || entry.prefab == null) continue;
                     var item = entry.prefab;
 
-                    if (item.name.Contains(itemName) ||
-                        (item.DisplayName != null && item.DisplayName.Contains(itemName)))
+                    if (item.name.Contains(itemName))
                     {
                         cachedItemsByName[itemName] = item;
                         return item;
@@ -186,6 +185,10 @@ namespace BossRush
             try
             {
                 DevLog("[DragonDescendant] 龙裔遗族被击败");
+                if (!ModeHRuntimeGates.IsModeHRunOwnerActive)
+                {
+                    BossSignatureTell.Say(deadDescendant, L10n.T("灰凉了……", "Ash... gone cold."));
+                }
 
                 // 全程按**死掉的那只**操作，而不是共享字段：同场可能还有第二只龙裔
                 // （龙皇护崽召唤 / 随机事件乱入），拿字段会把另一只的 BGM 掐掉、
@@ -337,11 +340,7 @@ namespace BossRush
         /// </summary>
         internal bool IsDragonDescendantPreset(EnemyPresetInfo preset)
         {
-            return ModBossPresetLookup.Matches(
-                preset,
-                DragonDescendantConfig.BOSS_NAME_KEY,
-                DragonDescendantConfig.BOSS_NAME_CN,
-                DragonDescendantConfig.BOSS_NAME_EN);
+            return ModBossPresetLookup.Matches(preset, DragonDescendantConfig.BOSS_NAME_KEY);
         }
 
         // ========== Boss龙套装效果 ==========

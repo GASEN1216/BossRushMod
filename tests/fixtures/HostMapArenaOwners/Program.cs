@@ -70,6 +70,45 @@ namespace BossRush
             Check(first.GetCurrentSceneSpawnPoints() == null && BossRushMapRuntime.GetSpawnPointsForScene("unknown") == null, "unknown-spawns-null");
         }
 
+        private static void ArenaSpawnPoints()
+        {
+            SceneManager.Name = "Beta";
+            var map = BossRushMapRuntime.GetCurrentMapConfig();
+            var first = new BossRushMapRuntime();
+            var second = new BossRushMapRuntime();
+            var points = first.GetCurrentArenaSpawnPoints();
+            Check(points != null && points.Length == 2, "arena-default-point-count");
+            Position(new Vector3(40, -2.5f, 42), points[0], "arena-first-position");
+            Position(new Vector3(50, -2.5f, 52), points[1], "arena-second-position");
+            Same(map.arenaSpawnPoints, points, "arena-config-array-identity");
+
+            // 实际进图流程会把共享点表原样写回。竞技场和 NPC 必须继续读各自的表。
+            var shared = BossRushMapRuntime.GetSpawnPointsForScene("Beta");
+            first.SetCurrentMapSpawnPoints(shared);
+            Same(points, first.GetCurrentArenaSpawnPoints(), "arena-scene-setup-keeps-arena-points");
+            Same(shared, first.GetCurrentSceneSpawnPoints(), "arena-keeps-shared-points");
+            Position(new Vector3(1, 2, 3), shared[0], "arena-shared-coordinate-intact");
+
+            var custom = (Vector3[])shared.Clone();
+            first.SetCurrentMapSpawnPoints(custom);
+            Same(custom, first.GetCurrentArenaSpawnPoints(), "arena-explicit-override-even-when-coordinates-match");
+            Same(points, second.GetCurrentArenaSpawnPoints(), "arena-override-isolated-by-owner");
+            first.SetCurrentMapSpawnPoints(new Vector3[0]);
+            Same(points, first.GetCurrentArenaSpawnPoints(), "arena-empty-override-restores-config");
+            first.SetCurrentMapSpawnPoints(null);
+            Same(points, first.GetCurrentArenaSpawnPoints(), "arena-null-override-restores-config");
+
+            foreach (var scene in new[] { "Gamma", "Alpha", "Omega" })
+            {
+                SceneManager.Name = scene;
+                var fallback = BossRushMapRuntime.GetSpawnPointsForScene(scene);
+                Check(fallback != null && fallback.Length == 1, "arena-fallback-map-loaded-" + scene);
+                Same(fallback, first.GetCurrentArenaSpawnPoints(), "arena-fallback-to-shared-" + scene);
+            }
+            SceneManager.Name = "unknown";
+            Check(first.GetCurrentArenaSpawnPoints() == null, "arena-unknown-has-no-points");
+        }
+
         private static void ArenaState()
         {
             var first = new WavesArenaRuntimeModule(new ModBehaviour());
@@ -223,6 +262,7 @@ namespace BossRush
             try
             {
                 MapQueries(args[0]);
+                ArenaSpawnPoints();
                 ArenaState();
                 ReturnToStart();
                 NpcPlacement();

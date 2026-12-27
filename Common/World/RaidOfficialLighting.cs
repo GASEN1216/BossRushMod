@@ -69,22 +69,44 @@ namespace BossRush
                 sun = lightObject.AddComponent<Light>();
                 sun.type = LightType.Directional;
                 sun.shadows = LightShadows.Soft;
-                lightObject.AddComponent<UniversalAdditionalLightData>();
-                UmbraSoftShadows shadows = lightObject.AddComponent<UmbraSoftShadows>();
-                foreach (UmbraProfile profile in Resources.FindObjectsOfTypeAll<UmbraProfile>())
-                {
-                    if (profile == null || profile.name != OfficialShadows) continue;
-                    shadowProfile = Object.Instantiate(profile);
-                    break;
-                }
-                if (shadowProfile == null) shadowProfile = ScriptableObject.CreateInstance<UmbraProfile>();
-                shadows.profile = shadowProfile;
+                shadowProfile = AddOfficialShadows(lightObject);
             }
             catch
             {
                 Dispose();
                 throw;
             }
+        }
+
+        /// <summary>
+        /// 给自己造的主光挂上官方那套柔影：近处实、远处虚，物件脚下有贴地的细影。灯要先停用，配好再启用。
+        /// 官方 LightControl 会往配置里写，所以给的是一份副本，由调用方销毁。
+        /// </summary>
+        internal static UmbraProfile AddOfficialShadows(GameObject lightObject)
+        {
+            lightObject.AddComponent<UniversalAdditionalLightData>();
+            UmbraSoftShadows shadows = lightObject.AddComponent<UmbraSoftShadows>();
+            UmbraProfile official = FindOfficialShadows();
+            UmbraProfile copy = official == null ? ScriptableObject.CreateInstance<UmbraProfile>() : Object.Instantiate(official);
+            shadows.profile = copy;
+            return copy;
+        }
+
+        /// <summary>玩家半路改了阴影画质：官方只改自己那份配置，把跟画质走的三项抄进副本。</summary>
+        internal static void FollowOfficialShadows(UmbraProfile copy)
+        {
+            UmbraProfile official = FindOfficialShadows();
+            if (copy == null || official == null) return;
+            copy.shadowSource = official.shadowSource;
+            copy.downsample = official.downsample;
+            copy.contactShadows = official.contactShadows;
+        }
+
+        private static UmbraProfile FindOfficialShadows()
+        {
+            foreach (UmbraProfile profile in Resources.FindObjectsOfTypeAll<UmbraProfile>())
+                if (profile != null && profile.name == OfficialShadows) return profile;
+            return null;
         }
 
         private void Prepare(Light source, AmbientMode mode)
@@ -181,6 +203,32 @@ namespace BossRush
                 phase.volumeProfile = outdoor;
                 phases[i] = phase;
             }
+        }
+
+        /// <summary>
+        /// 首领战定住光照：把某种天气的黄昏和夜里都换成它自己的白天那一档（天光、雾、夜视距离都跟着走），不动游戏里的钟点。
+        /// 返回的动作把原来的还回去；官方字段或时段缺了就什么也不动，返回空。
+        /// </summary>
+        internal static Action HoldDaylight(TimeOfDayConfig config, Weather weather)
+        {
+            TimeOfDayEntry entry = config == null ? null : config.GetCurrentEntry(weather);
+            var phases = entry == null || TimePhases == null ? null : TimePhases.GetValue(entry) as List<TimeOfDayPhase>;
+            if (phases == null || phases.Count == 0) return null;
+            VolumeProfile day = null;
+            foreach (TimeOfDayPhase phase in phases)
+                if (phase.timePhaseTag == TimePhaseTags.day) day = phase.volumeProfile;
+            if (day == null) return null;
+            TimeOfDayPhase[] saved = phases.ToArray();
+            for (int i = 0; i < phases.Count; i++)
+            {
+                TimeOfDayPhase phase = phases[i];
+                phase.volumeProfile = day;
+                phases[i] = phase;
+            }
+            return () =>
+            {
+                for (int i = 0; i < saved.Length && i < phases.Count; i++) phases[i] = saved[i];
+            };
         }
 
         private static Light FindSource(Scene sourceScene)

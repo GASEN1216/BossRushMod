@@ -56,8 +56,9 @@ namespace BossRush
         private Func<int> spare;
         private Vector3 deck, dig;
         private LineRenderer ring;
+        private TidegateSandRig rig;
         private float nextThink, nextMove;
-        private bool subscribed, settled;
+        private bool subscribed, settled, rigTried, aggroSaid;
         internal string Reference { get; private set; }
         internal bool OnFlats { get { return attack.Flats; } }
         internal bool OwnsDrop { get { return subscribed; } }
@@ -110,7 +111,8 @@ namespace BossRush
         {
             float now = Time.time;
             if (now < nextThink) return;
-            nextThink = now + (attack.Pending ? .08f : .30f);
+            // 出招时最后一次正好落在判定那一刻：钩子扫到、铁砣落地和挨打是同一帧。
+            nextThink = attack.Pending ? now + Math.Min(.08f, Math.Max(0f, attack.Start + attack.Windup - now)) : now + .30f;
             try
             {
                 var player = CharacterMainControl.Main;
@@ -138,9 +140,17 @@ namespace BossRush
                     if (visible) SkyIslandBossForge.SetRing(ring, attack.Radius, Mathf.Clamp01((now - attack.Start) / attack.Windup), Tint);
                     // 跨墙、涨水、Boss 离阵或死亡都不补发。爆炸的遮蔽与敌我过滤由官方 ExplosionManager 结算。
                     if (attack.Due(now, visible, inPosition && !tide.IsDeepAt(attack.Mark) && ClearSight(attack.Mark)))
+                    {
                         SkyIslandBossForge.Detonate(boss, attack.Mark, attack.Radius, onFlats ? FlatsBlast : DeckBlast, false, .15f, Tint);
+                        if (rig != null) rig.Strike();
+                    }
                     if (!attack.Pending) DropRing();
                     return;
+                }
+                if (ai.searchedEnemy != null && ai.searchedEnemy == player.mainDamageReceiver && !aggroSaid && ClearSight(player.transform.position))
+                {
+                    aggroSaid = true;
+                    Say(L10n.T("潮滩的货，你也敢惦记？", "Eyeing salvage off my flats?"));
                 }
                 if (!inPosition || ai.searchedEnemy == null || ai.searchedEnemy != player.mainDamageReceiver || !ClearSight(player.transform.position)) return;
                 Vector3 feet = onFlats ? transform.position : player.transform.position;
@@ -148,6 +158,9 @@ namespace BossRush
                 if (!attack.TryStart(now, FlatDistance(transform.position, player.transform.position), inPosition, true, feet, feet)) return;
                 ring = SkyIslandBossForge.CreateGroundRing(transform.parent, feet);
                 SkyIslandBossForge.SetRing(ring, attack.Radius, 0f, Tint);
+                if (!rigTried) { rigTried = true; rig = TidegateSandRig.Create(transform.parent, boss, tide); }
+                if (rig != null) rig.Begin(attack.Flats, feet, attack.Windup);
+                nextThink = now + .08f;
                 Say(onFlats ? L10n.T("绞钩扫滩！离我远点！", "Hook sweep! Stand clear of me!") : L10n.T("松闸放锤！躲着点儿！", "Winch away! Watch out below!"));
             }
             catch (Exception e) { attack.Cancel(now); DropRing(); Debug.LogWarning("[Tidegate] 沙老大招式取消：" + e.Message); }
@@ -160,6 +173,7 @@ namespace BossRush
         {
             if (settled || !subscribed || valid == null || !valid()) return;
             settled = true; // 返回基地和销毁不会经过死亡事件，重入也不会再发。
+            Say(L10n.T("这片滩……先记着……", "These flats... remember..."));
             Item item = null;
             try
             {
@@ -182,7 +196,13 @@ namespace BossRush
             catch (Exception e) { Debug.LogWarning("[Tidegate] 沙老大专属掉落：" + e.Message); }
             finally { SkyIslandInventoryTransaction.DestroyUnowned(item); }
         }
-        private void DropRing() { if (ring != null) SkyIslandBossForge.ReleaseRing(ring); ring = null; }
+        /// <summary>收起预警；这一招没打出来的话，钩子落地、铁砣吊回去（已经打出来的由它自己演完）。</summary>
+        private void DropRing()
+        {
+            if (ring != null) SkyIslandBossForge.ReleaseRing(ring);
+            ring = null;
+            if (rig != null) rig.Withdraw();
+        }
         private void OnDisable() { attack.Cancel(Time.time); DropRing(); }
         private void OnDestroy()
         {

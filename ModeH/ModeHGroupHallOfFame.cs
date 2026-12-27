@@ -11,7 +11,9 @@ namespace BossRush
 {
     /// <summary>
     /// 群战赛季的名人堂记录编码与排名。复用原 DTO 字段、不加字段：
-    /// archetypeId = "group" 作标记，quirkId = "group:胜场:场数:净赚"，signatureCommandId = 头号功臣的 Boss key。
+    /// archetypeId = "group" 作标记，quirkId = "group:胜场:场数:成绩"，signatureCommandId = 头号功臣的 Boss key。
+    /// 成绩：筹码赛季（anomalyId = <see cref="ChipTag"/>，2026-12-25 起）存这一季最后的筹码，不封顶；
+    /// 没有这个记号的是押真钱的旧赛季，存的是净赚。
     /// maxOddsWin：押中过的、锁盘时最不被看好的那一边的预测胜率（‰）+ <see cref="QuotedUpsetBase"/>；
     /// 旧记录存的是旧赔率档 1–5（只能按档位假定胜率近似）。
     /// 战报 resultToken 末尾的「|wp胜率‰」是锁盘时押的那一队的预测胜率（2026-12-09 起写，旧战报没有）。
@@ -22,6 +24,8 @@ namespace BossRush
         private const string ScorePrefix = "group:";
         internal const int QuotedUpsetBase = 10000;
         private const string WinPermilleTag = "|wp";
+        /// <summary>写在 anomalyId 上：这一季比的是筹码。群战记录的这个字段原先恒为空串，旧版本不读它。</summary>
+        internal const string ChipTag = "chips";
 
         /// <summary>群战战报身份末尾带上锁盘时押的那一队的预测胜率（‰）；拿不到（≤ 0）就不带。</summary>
         internal static string AppendWinPermille(string resultToken, int winPermille)
@@ -61,6 +65,12 @@ namespace BossRush
                 && record.quirkId != null && record.quirkId.StartsWith(ScorePrefix, StringComparison.Ordinal);
         }
 
+        /// <summary>筹码赛季：成绩那一段是这一季最后的筹码。</summary>
+        internal static bool IsChipRecord(ModeHHallOfFameRecordDto record)
+        {
+            return IsGroupRecord(record) && string.Equals(record.anomalyId, ChipTag, StringComparison.Ordinal);
+        }
+
         internal static bool TryDecodeScore(ModeHHallOfFameRecordDto record, out int wins, out int matches, out long net)
         {
             wins = 0;
@@ -75,13 +85,19 @@ namespace BossRush
                     System.Globalization.CultureInfo.InvariantCulture, out net);
         }
 
-        /// <summary>排名比较：胜场多的在前，同胜场净赚多的在前，再同按先入堂的在前。</summary>
+        /// <summary>
+        /// 排名比较。筹码赛季排在押真钱的旧赛季前面：先比最后的筹码，再比押中场数（2026-12-25 owner：名人堂比筹码，不封顶）。
+        /// 旧赛季之间照旧：先比押中场数，再比净赚。都相同时先入堂的在前。
+        /// </summary>
         internal static int CompareRank(ModeHHallOfFameRecordDto a, ModeHHallOfFameRecordDto b)
         {
             int aw, am, bw, bm;
             long an, bn;
             TryDecodeScore(a, out aw, out am, out an);
             TryDecodeScore(b, out bw, out bm, out bn);
+            bool chips = IsChipRecord(a);
+            if (chips != IsChipRecord(b)) return chips ? -1 : 1;
+            if (chips && an != bn) return bn.CompareTo(an);
             if (aw != bw) return bw.CompareTo(aw);
             if (an != bn) return bn.CompareTo(an);
             string ac = a != null && a.createdUtc != null ? a.createdUtc : string.Empty;
@@ -97,6 +113,22 @@ namespace BossRush
                 if (IsGroupRecord(records[i])) ranked.Add(records[i]);
             ranked.Sort(CompareRank);
             return ranked;
+        }
+
+        /// <summary>名人堂里筹码赛季的最高筹码（赛前页写给玩家看）；还没有筹码赛季时返回 false。</summary>
+        internal static bool TryGetBestChips(List<ModeHHallOfFameRecordDto> records, out long best)
+        {
+            best = 0L;
+            bool found = false;
+            for (int i = 0; records != null && i < records.Count; i++)
+            {
+                int wins, matches;
+                long chips;
+                if (!IsChipRecord(records[i]) || !TryDecodeScore(records[i], out wins, out matches, out chips)) continue;
+                if (!found || chips > best) best = chips;
+                found = true;
+            }
+            return found;
         }
 
         /// <summary>

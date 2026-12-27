@@ -194,7 +194,7 @@ namespace BossRush
                     sounds.Stop("water_jet_loop");
                     if (tank.Remaining == 0)
                     {
-                        show.Cue("pressure_lance", 3, nozzle.position);
+                        show.Cue("pressure_lance", 3, nozzle.position, nozzle.rotation);
                         sounds.Play("water_empty", nozzle);
                     }
                 }
@@ -213,40 +213,60 @@ namespace BossRush
             if (jet) jet.transform.localScale = new Vector3(1, 1, reach / 8);
             if ((pulse -= Time.deltaTime) > 0) return;
             pulse += .2f;
-            gear.Nearby(main.transform.position, 9, nearby);
+            gear.Nearby(main.transform.position, 9, nearby, true);
             bool splash = false;
             foreach (var who in nearby)
             {
                 if (!who || !who.Health || who.Health.IsDead) continue;
                 Vector3 v = who.transform.position + Vector3.up * .75f - start;
                 float z = Vector3.Dot(front, v);
-                if (z < 0 || z > reach || (v - z * front).sqrMagnitude > .64f ||
-                    Physics.Linecast(start, start + v, GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
-                Soak(who);
-                gear.Tools.Hold(who, .12f, true);
-                Vector3 landed;
-                RaycastHit floor;
-                var next = who.transform.position + front * .34f;
-                if (Physics.Raycast(next + Vector3.up * .5f, Vector3.down, out floor, .95f,
-                    GameplayDataSettings.Layers.groundLayerMask, QueryTriggerInteraction.Ignore))
+                bool big = gear.Apart(who);
+                if (big)
                 {
-                    landed = floor.point + Vector3.up * .04f;
-                    if (!Physics.CheckCapsule(landed + Vector3.up * .35f, landed + Vector3.up * 1.1f, .29f,
-                        GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) who.SetPosition(landed);
+                    if (!gear.Touches(who, start, start + front * reach, .4f, out v)) continue;     // 大家伙看水柱碰着身子没有
+                    v -= start;
                 }
-                Hit(who, 4, ElementTypes.physics);
+                else if (z < 0 || z > reach || (v - z * front).sqrMagnitude > .64f) continue;
+                if (Physics.Linecast(start, start + v, GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
+                Soak(who);
+                bool boss = Unmoved(who);
+                if (!boss) gear.Tools.Hold(who, .12f, true);     // 定住
+                if (!boss) Shove(who, front);                    // 往前推
+                Hit(who, 4, ElementTypes.physics, big ? start + v : (Vector3?)null);
                 if (!splash)
                 {
                     splash = true;
-                    show.Cue("pressure_lance", 2, start + v, 1);
+                    show.Cue("pressure_lance", 2, start + v, nozzle.rotation, 1);
                     sounds.Play("water_hit", nozzle);
                 }
             }
+            if (!splash && reach < 8) show.Cue("pressure_lance", 2, start + front * (reach - .1f), nozzle.rotation, 1);
         }
 
-        private void Hit(CharacterMainControl who, float power, ElementTypes type)
+        // 首领和巢穴主：水柱冲不动、也定不住，闸刀也电不住，只吃伤害、湿身和灭火
+        // （owner 2026-12-25 三次选项题定：「都推不动」「也跳过」、闸刀的 0.6 秒硬直「也去掉」）。
+        // 往前推用的是官方 SetPosition，会让敌人的行为图从头来过；定住会停 AI。连着冲、连着劈，首领就一直出不了招。
+        // 谁算首领全仓库只有这一份判断，和断界戟、奇点共用。
+        private static bool Unmoved(CharacterMainControl who)
         {
-            var info = new DamageInfo(main) { damagePoint = who.transform.position + Vector3.up * .7f, damageValue = power };
+            return BestiaryWeaponTraits.ImmuneToPlayerDisplacement(who);
+        }
+
+        private static void Shove(CharacterMainControl who, Vector3 front)
+        {
+            RaycastHit floor;
+            var next = who.transform.position + front * .34f;
+            if (!Physics.Raycast(next + Vector3.up * .5f, Vector3.down, out floor, .95f,
+                GameplayDataSettings.Layers.groundLayerMask, QueryTriggerInteraction.Ignore)) return;
+            Vector3 landed = floor.point + Vector3.up * .04f;
+            if (!Physics.CheckCapsule(landed + Vector3.up * .35f, landed + Vector3.up * 1.1f, .29f,
+                GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) who.SetPosition(landed);
+        }
+
+        // at：大家伙碰着的那一点，伤害数字跳在那儿；普通敌人照旧跳在身子中间。
+        private void Hit(CharacterMainControl who, float power, ElementTypes type, Vector3? at)
+        {
+            var info = new DamageInfo(main) { damagePoint = at ?? who.transform.position + Vector3.up * .7f, damageValue = power };
             info.AddElementFactor(type, 1);
             who.Health.Hurt(info);
         }
@@ -276,20 +296,28 @@ namespace BossRush
             sounds.Play("blade_arc", nozzle);
             GameManager.TimeScaleManager.EnterBulletTime(.06f);
             CameraShaker.Shake((front + Vector3.up * .3f) * .18f, CameraShaker.CameraShakeTypes.explosion);
-            gear.Nearby(start, 20, nearby);
+            gear.Nearby(start, 20, nearby, true);
             CharacterMainControl first = null;
+            Vector3 root = Vector3.zero;                            // 电弧往外跳的脚下那一点
             float best = float.MaxValue;
             struck.Clear();
             foreach (var who in nearby)
             {
                 if (!who || !who.Health || who.Health.IsDead) continue;
-                Vector3 delta = who.transform.position - start;
-                if (delta.sqrMagnitude > 9 || Vector3.Dot(delta.normalized, front) < .6427876f ||
-                    Physics.Linecast(start + Vector3.up, who.transform.position + Vector3.up,
+                Vector3 delta = who.transform.position - start, chest = who.transform.position + Vector3.up;
+                bool big = gear.Apart(who);
+                if (big)
+                {
+                    chest = start + Vector3.up + front * 1.5f;      // 大家伙看身前这三米里碰着身子没有
+                    if (!gear.Touches(who, chest, chest, 1.5f, out chest)) continue;
+                    delta = chest - start;
+                }
+                else if (delta.sqrMagnitude > 9 || Vector3.Dot(delta.normalized, front) < .6427876f) continue;
+                if (Physics.Linecast(start + Vector3.up, chest,
                         GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
                 struck.Add(who);
-                if (delta.sqrMagnitude < best) { best = delta.sqrMagnitude; first = who; }
-                Shock(gear, who);
+                if (delta.sqrMagnitude < best) { best = delta.sqrMagnitude; first = who; root = chest - Vector3.up; }
+                Shock(gear, who, big ? chest : (Vector3?)null);
             }
             if (!first) return;
             bool wet = false;
@@ -297,7 +325,7 @@ namespace BossRush
             for (int j = 0; j < (wet ? 2 : 1) && first; j++)
             {
                 CharacterMainControl next = null;
-                Vector3 from = first.transform.position + Vector3.up;
+                Vector3 from = root + Vector3.up;
                 best = wet ? 64 : 16;
                 foreach (var other in nearby)
                 {
@@ -311,18 +339,39 @@ namespace BossRush
                 }
                 if (!next) break;
                 struck.Add(next);
-                var arc = show.Cue("breaker_blade", wet ? 4 : 3, from, 1);
-                if (arc) arc.transform.LookAt(next.transform.position + Vector3.up);
+                ArcAcross(root, next.transform.position, wet, Unmoved(next));
                 sounds.Play("arc_jump", nozzle);
-                Shock(gear, next);
+                Shock(gear, next, null);
                 first = next;
+                root = next.transform.position;
             }
         }
 
-        private void Shock(MoonwatchGear gear, CharacterMainControl target)
+        // 电弧按两人的真实距离拉长，落点那一下抽搐也跟过去。预制体里弧的起点已经抬到胸口。
+        // 抽搐分三下、共 0.6 秒，说的是「僵住了」，还留在原地不跟人走；首领电不住，只闪头一下。
+        private void ArcAcross(Vector3 from, Vector3 to, bool wet, bool unmoved)
         {
-            gear.Tools.Hold(target, .6f, true);
-            Hit(target, 65, ElementTypes.electricity);
+            Vector3 way = to - from;
+            float length = way.magnitude;
+            if (length < .1f) return;
+            var arc = show.Cue("breaker_blade", wet ? 4 : 3, from, Quaternion.LookRotation(way), 1);
+            if (!arc) return;
+            Transform span = arc.transform.Find(wet ? "Stage4_ChainArc_Wet/WetArcSpan_6mBase_ScaleZ" : "Stage3_ChainArc_Dry/ArcSpan_4mBase_ScaleZ"),
+                end = arc.transform.Find(wet ? "Stage4_ChainArc_Wet/WetTargetStagger_0p6s" : "Stage3_ChainArc_Dry/TargetStagger_0p6s");
+            if (span) span.localScale = new Vector3(1, 1, length / (wet ? 6 : 4));
+            if (end) end.localPosition = new Vector3(0, .85f, length);
+            if (!end || !unmoved) return;
+            foreach (var sparks in end.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var emission = sparks.emission;
+                emission.burstCount = 1;
+            }
+        }
+
+        private void Shock(MoonwatchGear gear, CharacterMainControl target, Vector3? at)
+        {
+            if (!Unmoved(target)) gear.Tools.Hold(target, .6f, true);     // 电得僵住
+            Hit(target, 65, ElementTypes.electricity, at);
         }
 
         private void EndCharge()

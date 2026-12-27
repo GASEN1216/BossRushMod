@@ -1,4 +1,4 @@
-"""岚君五件模型 · 第 1 步（Blender）：Tripo GLB → 按 StormLordBody.cs 的约定摆正、定尺寸、减面的网格 + 三视图。
+"""岚君六件模型 · 第 1 步（Blender）：Tripo GLB → 按 StormLordBody.cs 的约定摆正、定尺寸、减面的网格 + 三视图。
 
 约定（Unity 坐标，见 Integration/BossSignature/Storm/StormLordBody.cs 文件头）：
     head  原点在颈口断面中心、朝 +Z，颈口在 z = 0
@@ -6,6 +6,7 @@
     tail  +Z 那头接身子
     wing  右翅：翅根在 x = 0，往 +X 展开，前缘在 +Z
     claw  右前爪：原点在掌心贴地处，指头朝 +Z，前臂朝 −Z
+    limb  一节没有骨刺的龙身，前腿、翅根的筋肉都由它变出来（粗细和弯曲在 StormLordRig.cs 里给）
 Blender 里先摆好再换算：Unity (x, y, z) = Blender (−x, z, −y)，所以 Unity +Z = Blender −Y、Unity +X = Blender −X。
 
 龙头的 Tripo 原件脸正着、脖子和角却朝一边歪（照着四分之三视角的图生成的）：先沿歪掉的中线一段一段掰直（粗细不变，不是剪切），
@@ -38,6 +39,7 @@ PARTS = {
     'tail': ('02_tail', 7000),
     'wing': ('03_wing', 9000),
     'claw': ('04_claw', 7000),
+    'limb': ('01_body', 1500),
 }
 
 
@@ -219,6 +221,43 @@ def body(obj):
     scale(obj, s, 6.0 / (mx.y - mn.y), s)
 
 
+RIDGE = 0.46   # 骨刺根部连着两边翘起来的那圈，半宽
+
+
+def limb(obj):
+    """龙身抽掉背上那一溜骨刺：左右各切一刀，两半往中间合上，再把断面撑圆，鳞片的起伏留着。"""
+    body(obj)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    for side in (1, -1):
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(side * RIDGE, 0, 0), plane_no=(1, 0, 0))
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if abs(f.calc_center_median().x) < RIDGE and f.calc_center_median().z > 0.1], context='FACES')
+    for v in bm.verts:
+        k = min(1.0, max(0.0, (v.co.z - 0.05) / 0.75))
+        v.co.x -= math.copysign(min(abs(v.co.x), RIDGE * k * k * (3 - 2 * k)), v.co.x)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.is_boundary and abs(v.co.x) < 0.03], dist=0.05)
+    # 按方位量平均半径，撑成半径 1 的圆管
+    bins, sums = 36, {}
+    where = lambda v: (math.atan2(v.co.x, v.co.z + 0.05) / (2 * math.pi) * bins) % bins
+    for v in bm.verts:
+        c = sums.setdefault(int(where(v)), [0.0, 0])
+        c[0] += math.hypot(v.co.x, v.co.z + 0.05)
+        c[1] += 1
+    mean = [sums[i][0] / sums[i][1] if i in sums else 1.0 for i in range(bins)]
+    for v in bm.verts:
+        f = where(v) - 0.5
+        i = math.floor(f)
+        r = mean[i % bins] + (mean[(i + 1) % bins] - mean[i % bins]) * (f - i)
+        d = math.hypot(v.co.x, v.co.z + 0.05)
+        if d < 1e-4:
+            continue
+        g = (1.0 + (d - r) * 0.8) / d
+        v.co.x, v.co.z = v.co.x * g, (v.co.z + 0.05) * g
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
 def tail(obj):
     turn(obj, 'Z', 90)
     mn, mx = bounds(obj)
@@ -324,7 +363,7 @@ def elbow(obj):
 
 
 CLAW_LEAN = 32
-FIT = {'head': head, 'body': body, 'tail': tail, 'wing': wing, 'claw': claw}
+FIT = {'head': head, 'body': body, 'tail': tail, 'wing': wing, 'claw': claw, 'limb': limb}
 
 def shrink(obj, budget, mirrored):
     tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)

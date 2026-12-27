@@ -8,6 +8,11 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 - That raid plays out as usual; the surge takes effect **from your next raid**.
 - At that moment clouds gather on the horizon, thunder rolls in the distance, and a banner appears.
 
+## The shadow on the ground
+
+- On raids after the surge, a huge shadow sweeps past your feet every few minutes, with a low roar from above the clouds. It is only a shadow and can't hurt you.
+- Once you have beaten **the Stormlord**, it stops coming.
+
 ## Storm Eyes
 
 - The surge only holds a few Beast Dens on each map, called **Storm Eyes**: 1–2 in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so every den there is a Storm Eye.

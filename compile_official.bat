@@ -90,6 +90,7 @@ echo(/reference:UnityEngine.AudioModule.dll
 echo(/reference:UnityEngine.UnityWebRequestWWWModule.dll
 echo(/reference:UnityEngine.UnityWebRequestModule.dll
 echo(/reference:UnityEngine.UnityWebRequestAudioModule.dll
+echo(/reference:UnityEngine.UnityWebRequestTextureModule.dll
 echo(/reference:Eflatun.SceneReference.dll
 echo(/reference:Assembly-CSharp.dll
 echo(/reference:UnityEngine.UIModule.dll
@@ -161,6 +162,7 @@ echo(Common\UI\BossRushUISlider.cs
 echo(Common\UI\BossRushUIAnimation.cs
 echo(Common\UI\BossRushUIFeel.cs
 echo(Common\UI\BossRushInkSkin.cs
+echo(Common\UI\BossRushInkMotion.cs
 echo(Common\UI\BossRushInkTheme.cs
 echo(Common\UI\BossRushPaperSheet.cs
 echo(Common\UI\BossRushHudColors.cs
@@ -171,6 +173,8 @@ echo(Common\UI\BossRushUIHero.cs
 echo(Common\UI\BossRushConfirmDialog.cs
 echo(Common\Effects\BossRushFxMaterials.cs
 echo(Common\Effects\BossRushFxKit.cs
+echo(Common\Effects\BossRushGroundSheet.cs
+echo(Common\Effects\BossRushInkLane.cs
 echo(Common\Effects\BossRushParticleTextures.cs
 echo(Common\Infrastructure\ObjectCache.cs
 echo(Common\Infrastructure\BossRushMoneyTransfer.cs
@@ -219,6 +223,9 @@ echo(DebugAndTools\ArenaPrototype\StoneOutpostSearchPoint.cs
 echo(DebugAndTools\ArenaPrototype\StoneOutpostMap.cs
 echo(DebugAndTools\ArenaPrototype\StoneOutpostMapRaster.cs
 echo(SkyIsland\SkyIslandRendering.cs
+echo(SkyIsland\SkyIslandSessionSurface.cs
+echo(SkyIsland\SkyIslandSurface.cs
+echo(SkyIsland\SkyIslandGrass.cs
 echo(SkyIsland\SkyIslandLighting.cs
 echo(SkyIsland\SkyIslandSearchPoint.cs
 echo(SkyIsland\SkyIslandSession.cs
@@ -239,6 +246,7 @@ echo(SkyIsland\SkyIslandRaidLease.cs
 echo(SkyIsland\SkyIslandResidentInteractable.cs
 echo(SkyIsland\SkyIslandResidents.cs
 echo(SkyIsland\SkyIslandPreludeFlow.cs
+echo(SkyIsland\SkyIslandPreludeInstrument.cs
 echo(SkyIsland\SkyIslandRuntimeModule.cs
 echo(SkyIsland\SkyIslandSceneReferenceBridge.cs
 echo(SkyIsland\SkyIslandStoryCodec.cs
@@ -276,6 +284,7 @@ echo(SkyIsland\SkyIslandServices.cs
 echo(SkyIsland\SkyIslandExplosionObstaclePatch.cs
 echo(SkyIsland\SkyIslandExplosionBufferPatch.cs
 echo(SkyIsland\SkyIslandGroundRing.cs
+echo(SkyIsland\SkyIslandGrain.cs
 echo(SkyIsland\SkyIslandImpactFx.cs
 echo(SkyIsland\SkyIslandMapMarkers.cs
 echo(SkyIsland\SkyIslandUiArt.cs
@@ -298,11 +307,13 @@ echo(SkyIsland\SkyIslandWorldStoryServices.cs
 echo(SkyIsland\SkyIslandFrameProfile.cs
 echo(SkyIsland\SkyIslandBossRules.cs
 echo(SkyIsland\SkyIslandBossForge.cs
+echo(SkyIsland\SkyIslandBrushTextures.cs
 echo(SkyIsland\SkyIslandBossVoice.cs
 echo(SkyIsland\SkyIslandBossLoot.cs
 echo(SkyIsland\SkyIslandForemanBoss.cs
 echo(SkyIsland\SkyIslandStargazerChief.cs
 echo(SkyIsland\SkyIslandBossProps.cs
+echo(SkyIsland\SkyIslandBossRigs.cs
 echo(SkyIsland\SkyIslandRootHunterBoss.cs
 echo(SkyIsland\SkyIslandWaylayerChief.cs
 echo(SkyIsland\SkyIslandSickleBoss.cs
@@ -343,6 +354,8 @@ echo(SkyIsland\SkyIslandFxAssets.cs
 echo(Moonwatch\MoonwatchRules.cs
 echo(Moonwatch\MoonwatchStateTable.cs
 echo(Moonwatch\MoonwatchStates.cs
+echo(Moonwatch\MoonwatchTide.cs
+echo(Moonwatch\MoonwatchCoach.cs
 echo(Moonwatch\MoonwatchMachinery.cs
 echo(Moonwatch\MoonwatchSounds.cs
 echo(Moonwatch\MoonwatchTransit.cs
@@ -361,6 +374,7 @@ echo(Moonwatch\MoonwatchMarches.cs
 echo(Moonwatch\MoonwatchRooms.cs
 echo(Moonwatch\MoonwatchScenery.cs
 echo(Moonwatch\MoonwatchMap.cs
+echo(Moonwatch\MoonwatchMapPlate.cs
 echo(Moonwatch\MoonwatchClues.cs
 echo(Moonwatch\MoonwatchStory.cs
 echo(Moonwatch\MoonwatchStoryPersistence.cs
@@ -381,6 +395,7 @@ echo(Moonwatch\MoonwatchTransactions.cs
 echo(Moonwatch\MoonwatchMarket.cs
 echo(Moonwatch\MoonwatchStreet.cs
 echo(Moonwatch\MoonwatchModels.cs
+echo(Moonwatch\MoonwatchChiefLook.cs
 echo(Moonwatch\MoonwatchGear.cs
 echo(Integration\Moonwatch\MoonwatchToolUsage.cs
 echo(Moonwatch\MoonwatchTools.cs
@@ -388,11 +403,16 @@ echo(Moonwatch\MoonwatchWatch.cs
 echo(Moonwatch\MoonwatchStage.cs
 echo(Moonwatch\MoonwatchLights.cs
 echo(Moonwatch\MoonwatchLampTable.cs
+echo(Moonwatch\MoonwatchHallTable.cs
+echo(Moonwatch\MoonwatchRoomTable.cs
+echo(Moonwatch\MoonwatchRoomLamps.cs
 echo(Moonwatch\MoonwatchNightLampTable.cs
 echo(Moonwatch\MoonwatchNightLamps.cs
 echo(Moonwatch\MoonwatchSkin.cs
+echo(Moonwatch\MoonwatchRoads.cs
 echo(Moonwatch\MoonwatchSurface.cs
 echo(Moonwatch\MoonwatchLamps.cs
+echo(Moonwatch\MoonwatchInteriorLight.cs
 echo(Moonwatch\MoonwatchShow.cs
 echo(Moonwatch\MoonwatchPlant.cs
 echo(Moonwatch\MoonwatchValley.cs
@@ -429,6 +449,7 @@ echo(Tidegate\TidegateDevices.cs
 echo(Tidegate\TidegateWater.cs
 echo(Tidegate\TidegateWaterRegions.cs
 echo(Tidegate\TidegateMap.cs
+echo(Tidegate\TidegateMapLabels.cs
 echo(Tidegate\TidegateDoorways.cs
 echo(Tidegate\TidegateEnemies.cs
 echo(Tidegate\TidegateEnemyIdentity.cs
@@ -436,11 +457,15 @@ echo(Tidegate\TidegateEnemyAppearance.cs
 echo(Tidegate\TidegateEnemyActivity.cs
 echo(Tidegate\TidegateSwimDashPatch.cs
 echo(Tidegate\TidegateSandBoss.cs
+echo(Tidegate\TidegateSandRig.cs
 echo(Tidegate\TidegateEnemyActors.cs
 echo(Tidegate\TidegateCombatTuning.cs
 echo(Tidegate\TidegateHound.cs
 echo(Tidegate\TidegateMarksman.cs
 echo(Tidegate\TidegateGunner.cs
+echo(Tidegate\TidegateDrone.cs
+echo(Tidegate\TidegateDroneWreck.cs
+echo(Tidegate\TidegateHauler.cs
 echo(Tidegate\TidegateSquadPatrols.cs
 echo(Tidegate\TidegateHazards.cs
 echo(Tidegate\TidegateCraneDanger.cs
@@ -457,30 +482,43 @@ echo(Tidegate\TidegateText.cs
 echo(Tidegate\TidegateTide.cs
 echo(Tidegate\TidegateTideRules.cs
 echo(Tidegate\TidegateWorld.cs
+echo(Tidegate\TidegateScenery.cs
+echo(Tidegate\TidegateStage.cs
+echo(Tidegate\TidegateLife.cs
+echo(Tidegate\TidegateAir.cs
 echo(Tidegate\TidegateBuildingCollision.cs
 echo(LastShiftYard\LastShiftEntry.cs
 echo(LastShiftYard\LastShiftEntryCollision.cs
 echo(LastShiftYard\LastShiftEscortChief.cs
 echo(LastShiftYard\LastShiftChiefFx.cs
+echo(LastShiftYard\LastShiftDaylight.cs
 echo(LastShiftYard\LastShiftEnemies.cs
 echo(LastShiftYard\LastShiftDrillHooks.cs
 echo(LastShiftYard\LastShiftEnemyIdentity.cs
 echo(LastShiftYard\LastShiftExtraction.cs
 echo(LastShiftYard\LastShiftJeffIntro.cs
 echo(LastShiftYard\LastShiftLeaders.cs
+echo(LastShiftYard\LastShiftLeaderFx.cs
 echo(LastShiftYard\LastShiftLighting.cs
 echo(LastShiftYard\LastShiftLoot.cs
+echo(LastShiftYard\LastShiftMap.cs
 echo(LastShiftYard\LastShiftRaidScene.cs
 echo(LastShiftYard\LastShiftRuntimeModule.cs
 echo(LastShiftYard\LastShiftSession.cs
 echo(LastShiftYard\LastShiftSounds.cs
 echo(LastShiftYard\LastShiftSquads.cs
+echo(LastShiftYard\LastShiftCrew.cs
+echo(LastShiftYard\LastShiftCrawler.cs
+echo(LastShiftYard\LastShiftSledge.cs
+echo(LastShiftYard\LastShiftSpiker.cs
 echo(LastShiftYard\LastShiftStory.cs
 echo(LastShiftYard\LastShiftText.cs
 echo(LastShiftYard\LastShiftTimetable.cs
+echo(LastShiftYard\LastShiftTrainFx.cs
 echo(LastShiftYard\LastShiftTrains.cs
 echo(LastShiftYard\LastShiftWorld.cs
 echo(LastShiftYard\LastShiftYardDevices.cs
+echo(LastShiftYard\LastShiftYardFx.cs
 echo(LastShiftYard\LastShiftYuXiang.cs
 echo(RaidTiers\RaidTierConfig.cs
 echo(RaidTiers\RaidTierPersistence.cs
@@ -494,9 +532,11 @@ echo(RaidTiers\RaidTierSelectionUI.cs
 echo(RaidTiers\RaidTierWritModal.cs
 echo(Common\World\RaidIndoorRoofs.cs
 echo(Common\World\RaidOfficialLighting.cs
+echo(Common\World\RaidClearSky.cs
 echo(Common\World\RaidOfficialIndoorLighting.cs
 echo(Tidegate\TidegateDrillHooks.cs
 echo(Tidegate\TidegateFrameProbe.cs
+echo(Tidegate\TidegateDaylight.cs
 echo(DebugAndTools\ArenaPrototype\StoneOutpostMapDataLease.cs
 echo(DebugAndTools\MarriageTestDebugUI.cs
 echo(DebugAndTools\PermanentDuckNpcDebug.cs
@@ -658,6 +698,7 @@ echo(Patches\Compatibility\MagicBlendInitializationOrderPatch.cs
 echo(Patches\AI\StaleAITaskCallbackPatch.cs
 echo(Patches\Compatibility\InteractableAwakeGroupInitializationPatch.cs
 echo(Patches\Compatibility\FowSmokeDestroyedRunnerPatch.cs
+echo(Patches\Compatibility\FowClearPatch.cs
 echo(Patches\Interaction\PetInteractYieldPatch.cs
 echo(Integration\EquipmentConfiguratorBootstrap.cs
 echo(Integration\EquipmentFactory.cs
@@ -700,6 +741,8 @@ echo(Utilities\ManagedBossSpawnContracts.cs
 echo(Utilities\ModBossPresetLookup.cs
 echo(Utilities\SpawnedEnemyActivationHelper.cs
 echo(Utilities\EnemyOutfitKit.cs
+echo(Utilities\EnemyBodyKit.cs
+echo(Utilities\EnemyStrikeMark.cs
 echo(Utilities\ModEntityFogVisibility.cs
 echo(Utilities\EnemySpawnCore.cs
 echo(Utilities\EnemySpawnHostBridge.cs
@@ -715,6 +758,7 @@ echo(Utilities\ModeEFEnemyRegistry.cs
 echo(Utilities\ModeEFEnemySpawnRuntime.cs
 echo(Utilities\ZombieSpawnSanitizer.cs
 echo(Utilities\EnemyRecoveryMonitor.cs
+echo(Utilities\EnemyRecoveryMonitor_ModeEF.cs
 echo(Utilities\EnemyRecoveryTransformSafety.cs
 echo(Utilities\EnemyRecoveryHostBridge.cs
 echo(Utilities\GameplayRuntimeHooks.cs
@@ -765,6 +809,7 @@ echo(WavesArena\WavesArenaRuntimeModule_Tick.cs
 echo(WavesArena\WavesArenaRuntimeModule_RewardPool.cs
 echo(WavesArena\WavesArenaRuntimeModule_EnemyPresets.cs
 echo(WavesArena\WavesArenaRuntimeModule_InfiniteHellCompletion.cs
+echo(WavesArena\ArenaBossPlacement.cs
 echo(WavesArena\WavesArenaRuntimeModule_BossSpawning.cs
 echo(WavesArena\WavesArenaRuntimeModule_LegacySpawn.cs
 echo(WavesArena\WavesArenaRuntimeModule_CharacterRegistry.cs
@@ -800,6 +845,7 @@ echo(WavesArena\Trials\ArenaTrialsHazards.cs
 echo(WavesArena\Trials\ArenaTrialsHazardRuns.cs
 echo(WavesArena\Trials\ArenaTrialsHazardFields.cs
 echo(WavesArena\Trials\ArenaTrialsAffixes.cs
+echo(WavesArena\Trials\ArenaTrialsAffixPlacement.cs
 echo(WavesArena\Trials\ArenaTrialsAffixFx.cs
 echo(WavesArena\Trials\ArenaTrialsFireRing.cs
 echo(WavesArena\Trials\ArenaTrialsFireRingFx.cs
@@ -872,6 +918,12 @@ echo(ModeF\ModeFHostBridge.cs
 echo(ModeF\ModeFRuntimeHooks.cs
 echo(ModeF\ModeFEntry.cs
 echo(ModeF\ModeFPhases.cs
+echo(ModeF\ModeFPathRequests.cs
+echo(ModeF\ModeFPathFollow.cs
+echo(ModeF\ModeFProjectileBuffers.cs
+echo(ModeF\ModeFSoundBroadcast.cs
+echo(ModeF\ModeFSearch.cs
+echo(ModeF\ModeFBleedAnimation.cs
 echo(ModeF\ModeFBloodfire.cs
 echo(ModeF\ModeFBounty.cs
 echo(ModeG\ModeGEntry.cs
@@ -967,6 +1019,7 @@ echo(ModeH\ModeHRuntimeModule_SpawnRoutine.cs
 echo(ModeH\ModeHRuntimeModule_MatchPages.cs
 echo(ModeH\ModeHRuntimeModule_BetFlow.cs
 echo(ModeH\ModeHCashBetService.cs
+echo(ModeH\ModeHCashBetService_Chips.cs
 echo(ModeH\ModeHItemBetStake.cs
 echo(ModeH\ModeHRuntimeModule_CombatFlow.cs
 echo(ModeH\ModeHRuntimeModule_SettlementFlow.cs
@@ -1525,9 +1578,11 @@ echo(Integration\Affinity\Core\INPCController.cs
 echo(Integration\Affinity\Core\INPCShopConfig.cs
 echo(Integration\Affinity\Core\INPCGiftContainerConfig.cs
 echo(Integration\Affinity\Core\NPCGiftContainerConfigDefaults.cs
+echo(Integration\Affinity\Core\DialogueLinePicker.cs
 echo(Integration\Affinity\Services\NPCGiftContainerService.cs
 echo(Integration\Affinity\Systems\NPCGiftSystem.cs
 echo(Integration\Affinity\Systems\NPCDialogueSystem.cs
+echo(Integration\Affinity\Systems\NPCContextDialogueHook.cs
 echo(Integration\Affinity\Systems\NPCShopSystem.cs
 echo(Integration\Affinity\Systems\NPCShopSystemOfficialShopHooks.cs
 echo(Integration\Affinity\Systems\NPCAffinityInteractionHelper.cs
@@ -1702,6 +1757,7 @@ echo(Integration\Codex\CodexCodec.cs
 echo(Integration\Codex\CodexPersistence.cs
 echo(Integration\Codex\CodexSaveCoordinator.cs
 echo(Integration\Codex\CodexBossCatalog.cs
+echo(Integration\Codex\CodexBossNotes.cs
 echo(Integration\Codex\CodexOfficialBossRegistry.cs
 echo(Integration\Codex\CodexSceneNames.cs
 echo(Integration\Codex\CodexKillCollector.cs
@@ -1823,6 +1879,7 @@ echo(Integration\Collectibles\CollectibleSlotFramePatch.cs
 echo(Integration\Collectibles\CollectibleShowcaseModels.cs
 echo(Integration\Collectibles\CollectibleShowcasePatch.cs
 echo(Integration\Collectibles\CollectibleShowcaseFx.cs
+echo(Integration\Collectibles\CollectibleDescriptionStatus.cs
 echo(Integration\Collectibles\CollectiblesRuntimeModule.cs
 echo(Localization\CollectiblesLocalization.cs
 echo(Bestiary\BestiaryCatalog.cs
@@ -1854,6 +1911,7 @@ echo(Bestiary\Fx\BestiaryFxRingWave.cs
 echo(Bestiary\Fx\BestiaryFxTelegraph.cs
 echo(Bestiary\Fx\BestiaryFxField.cs
 echo(Bestiary\Fx\BestiaryFxLob.cs
+echo(Bestiary\Fx\BestiaryFxThrown.cs
 echo(Bestiary\Fx\BestiaryFxShield.cs
 echo(Bestiary\Fx\BestiaryFxBeamFade.cs
 echo(Bestiary\Fx\BestiaryFxRedMoonSky.cs
@@ -1873,7 +1931,11 @@ echo(Integration\BeastHollow\BestiaryExhibit.cs
 echo(Integration\BeastHollow\BeastHollowScenery.cs
 echo(Integration\BeastHollow\BeastHollowLife.cs
 echo(Integration\BeastHollow\BeastHollowExhibits.cs
+echo(Integration\BeastHollow\BeastHollowFx.cs
+echo(Integration\BeastHollow\BeastHollowDragon.cs
+echo(Integration\BeastHollow\BeastHollowStorm.cs
 echo(Integration\BeastHollow\BeastHollowWarp.cs
+echo(Integration\BeastHollow\BeastHollowRules.cs
 echo(Integration\BeastHollow\BeastHollowSession.cs
 echo(Integration\BeastHollow\BeastHollowGuide.cs
 echo(Integration\BeastHollow\BeastHollowSecrets.cs
@@ -1883,6 +1945,12 @@ echo(Integration\Archaeologist\ArchaeologistPersistence.cs
 echo(Integration\Archaeologist\ArchaeologistTalk.cs
 echo(Integration\Archaeologist\ArchaeologistQuests.cs
 echo(Integration\Archaeologist\ArchaeologistRuntimeModule.cs
+echo(Integration\StormStory\StormStoryData.cs
+echo(Integration\StormStory\StormStoryPersistence.cs
+echo(Integration\StormStory\StormStoryNoteBridge.cs
+echo(Integration\StormStory\StormStoryText.cs
+echo(Integration\StormStory\StormStoryQuests.cs
+echo(Integration\StormStory\StormStoryRuntimeModule.cs
 echo(Bestiary\Body\BestiaryProps.cs
 echo(Bestiary\Body\BestiaryBody.cs
 echo(Bestiary\BestiarySpawnerPatches.cs
@@ -1937,7 +2005,11 @@ echo(Integration\BossSignature\Storm\StormLairMovesC.cs
 echo(Integration\BossSignature\Storm\StormHeadGale.cs
 echo(Integration\BossSignature\Storm\StormChampionBurial.cs
 echo(Integration\BossSignature\Storm\StormLordRules.cs
+echo(Integration\BossSignature\Storm\StormLordChain.cs
+echo(Integration\BossSignature\Storm\StormLordSound.cs
 echo(Integration\BossSignature\Storm\StormLordSpine.cs
+echo(Integration\BossSignature\Storm\StormLordRig.cs
+echo(Integration\BossSignature\Storm\StormLordVfx.cs
 echo(Integration\BossSignature\Storm\StormLordBody.cs
 echo(Integration\BossSignature\Storm\StormLordArena.cs
 echo(Integration\BossSignature\Storm\StormLord.cs
@@ -1946,6 +2018,8 @@ echo(Integration\BossSignature\Storm\StormLordMovesA.cs
 echo(Integration\BossSignature\Storm\StormLordMovesB.cs
 echo(Integration\BossSignature\Storm\StormLordMovesC.cs
 echo(Integration\BossSignature\Storm\StormLordMovesD.cs
+echo(Integration\BossSignature\Storm\StormLordFlood.cs
+echo(Integration\BossSignature\Storm\StormLordCyclone.cs
 echo(Integration\BossSignature\Storm\StormLordHost.cs
 echo(Integration\BossSignature\Storm\StormShell.cs
 echo(Integration\BossSignature\Storm\StormEnvoyRules.cs
@@ -1955,6 +2029,7 @@ echo(Integration\BossSignature\Storm\StormEnvoyAnchor.cs
 echo(Integration\BossSignature\Storm\StormEnvoyDerail.cs
 echo(Integration\BossSignature\Storm\StormEnvoyLongsail.cs
 echo(Integration\BossSignature\Storm\StormEnvoyHost.cs
+echo(Integration\BossSignature\Storm\StormLordShadow.cs
 echo(Integration\BossSignature\Storm\StormSurgeCall.cs
 echo(Bestiary\StormSurge\StormSurgeRuntime.cs
 echo(Bestiary\StormSurge\BestiaryEcologyStormAffix.cs
@@ -2125,6 +2200,14 @@ if %BUILD_EXIT_CODE% EQU 0 (
             copy /Y "Assets\arenas\moonwatch_entry" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\moonwatch_entry" >nul 2>nul
             echo Deployed Moonwatch Vale base entry bundle to: %GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas
         )
+        REM Per-map curtain dioramas: each redone map ships its own small bundle next to the shared one
+        for %%C in (lastshift_curtain tidegate_curtain moonwatch_curtain skyisland_curtain) do (
+            if exist "Assets\arenas\%%C" (
+                if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
+                copy /Y "Assets\arenas\%%C" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas\%%C" >nul 2>nul
+                echo Deployed curtain diorama bundle %%C
+            )
+        )
         REM Scene transition curtain sets and backdrops (author project BossRushCurtainBuilder.BuildAndExit)
         if exist "Assets\arenas\bossrush_curtains" (
             if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\arenas"
@@ -2210,6 +2293,12 @@ if %BUILD_EXIT_CODE% EQU 0 (
                 copy /Y "Assets\Moonwatch\%%F" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\%%F" >nul
                 if errorlevel 1 echo WARNING: Moonwatch %%F deploy failed.
             )
+        )
+        REM Entry requires this data table. It is not an AssetBundle, so verify it here.
+        fc /b "Assets\Moonwatch\moonwatch_greens.bytes" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Moonwatch\moonwatch_greens.bytes" >nul
+        if errorlevel 1 (
+            echo ERROR: Moonwatch vegetation data missing or different.
+            set "BUILD_EXIT_CODE=1"
         )
         REM Moonwatch models (.brcm) is read on demand by MoonwatchModels from <modDir>\Assets\Moonwatch\Models.
         if exist "Assets\Moonwatch\Models\*.brcm" (
@@ -2360,6 +2449,14 @@ if %BUILD_EXIT_CODE% EQU 0 (
             )
         ) else (
             echo WARNING: Sky Island fx bundle missing at Assets\ui\skyisland_fx; heat haze and mud flow use particle fallback.
+        )
+        REM Sky Island look bundle: terrain, plants, water, clouds, runtime props and map pictures. The trip refuses to start without it, so verify the copy.
+        if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SkyIsland" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SkyIsland"
+        copy /Y "Assets\SkyIsland\skyisland_surface" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SkyIsland\skyisland_surface" >nul 2>nul
+        fc /b "Assets\SkyIsland\skyisland_surface" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\SkyIsland\skyisland_surface" >nul 2>nul
+        if errorlevel 1 (
+            echo ERROR: Sky Island surface bundle missing or different.
+            set "BUILD_EXIT_CODE=1"
         )
         rem Achievement bundle and high-resolution PNG overrides.
         if exist "Assets\achievement" (

@@ -2,7 +2,6 @@ using System.Reflection;
 using BossRush.Common.Equipment;
 using Duckov.Utilities;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace BossRush
 {
@@ -16,8 +15,6 @@ namespace BossRush
 
         private readonly FenHuangHalberdConfig configInstance = new FenHuangHalberdConfig();
         private readonly Vector3[] previewPointsBuffer = new Vector3[PreviewFragmentCount + 1];
-        private MethodInfo cachedReadValueAsButtonMethod;
-        private MethodInfo cachedWasReleasedThisFrameMethod;
 
         private bool isPreviewing;
         private bool previewValid;
@@ -638,16 +635,8 @@ namespace BossRush
             }
             catch { }
 
-            try
-            {
-                EventSystem eventSystem = EventSystem.current;
-                if (eventSystem != null && eventSystem.IsPointerOverGameObject())
-                {
-                    return false;
-                }
-            }
-            catch { }
-
+            // 不看指针有没有压在界面上：官方战斗输入没有这道判断，光标扫过局内 HUD 时技能会放不出来，反倒进了官方瞄准。
+            // 真开着的界面由上面的 InputActived 和 ActiveView 挡住。
             return true;
         }
 
@@ -695,31 +684,17 @@ namespace BossRush
                 TryCacheInputAction();
             }
 
-            if (cachedInputAction != null)
+            try
             {
-                try
+                // 按住状态由基类绑好的委托读（不走 MethodInfo.Invoke）；没读到按住时照旧再看一眼鼠标右键
+                bool held;
+                if (TryReadInputHeld(out held) && held)
                 {
-                    if (cachedReadValueAsButtonMethod == null)
-                    {
-                        cachedReadValueAsButtonMethod = BossRush.Common.Utils.ReflectionCache.GetMethod(
-                            cachedInputAction.GetType(),
-                            "ReadValueAsButton",
-                            BindingFlags.Public | BindingFlags.Instance
-                        );
-                    }
-
-                    if (cachedReadValueAsButtonMethod != null)
-                    {
-                        object result = cachedReadValueAsButtonMethod.Invoke(cachedInputAction, null);
-                        if (result is bool pressed && pressed)
-                        {
-                            return true;
-                        }
-                    }
+                    return true;
                 }
-                catch
-                {
-                }
+            }
+            catch
+            {
             }
 
             try
@@ -739,31 +714,17 @@ namespace BossRush
                 TryCacheInputAction();
             }
 
-            if (cachedInputAction != null)
+            try
             {
-                try
+                // 松开状态同样由基类绑好的委托读；没读到松开时照旧再看一眼鼠标右键
+                bool released;
+                if (TryReadInputReleasedThisFrame(out released) && released)
                 {
-                    if (cachedWasReleasedThisFrameMethod == null)
-                    {
-                        cachedWasReleasedThisFrameMethod = BossRush.Common.Utils.ReflectionCache.GetMethod(
-                            cachedInputAction.GetType(),
-                            "WasReleasedThisFrame",
-                            BindingFlags.Public | BindingFlags.Instance
-                        );
-                    }
-
-                    if (cachedWasReleasedThisFrameMethod != null)
-                    {
-                        object result = cachedWasReleasedThisFrameMethod.Invoke(cachedInputAction, null);
-                        if (result is bool released && released)
-                        {
-                            return true;
-                        }
-                    }
+                    return true;
                 }
-                catch
-                {
-                }
+            }
+            catch
+            {
             }
 
             try

@@ -234,7 +234,11 @@ namespace BossRush
             internal Vector2[] UV;
             internal int[] Indices;
             internal int Size, MipCount;
-            internal byte[] TextureData;
+            /// <summary>1 DXT1（底色）、2 DXT5（金属度与光滑度）、3 BC5（法线）。后两种只有百兽厅的地景在用。</summary>
+            internal int Format;
+            /// <summary>贴图字节就留在读进来的文件缓冲里，不另拷一份；上传时按偏移直接喂给贴图。</summary>
+            internal byte[] TextureSource;
+            internal int TextureOffset, TextureLength;
         }
 
         /// <summary>单件物品仍可同步创建。百兽厅批量加载会分开调 Decode 和 Upload。</summary>
@@ -253,7 +257,10 @@ namespace BossRush
             return data[offset] | (data[offset + 1] << 8);
         }
 
-        /// <summary>解析 .brcm（布局见 tools/collectible_showcase_pack.py）。只用托管数组与向量值类型。</summary>
+        /// <summary>
+        /// 解析 .brcm（布局见 tools/collectible_showcase_pack.py）。只用托管数组与向量值类型。
+        /// 返回的模型一直引用 <paramref name="data"/>（贴图字节不再另拷），上传前调用方不能改写或复用这块缓冲。
+        /// </summary>
         internal static DecodedModel Decode(byte[] data)
         {
             if (data == null || data.Length < 64) return null;
@@ -261,8 +268,8 @@ namespace BossRush
             Vector3[] normals;
             Vector2[] uvs;
             int[] indices;
-            int width, height, mipCount;
-            byte[] textureData;
+            int width, height, mipCount, format;
+            int textureOffset, textureLength;
             using (MemoryStream stream = new MemoryStream(data, false))
             using (BinaryReader reader = new BinaryReader(stream))
             {
@@ -313,22 +320,30 @@ namespace BossRush
                 width = reader.ReadInt32();
                 height = reader.ReadInt32();
                 mipCount = reader.ReadInt32();
-                int format = reader.ReadInt32();
+                format = reader.ReadInt32();
                 int textureBytes = reader.ReadInt32();
-                if (format != 1 || width < 4 || width > 2048 || height != width || mipCount < 1 || mipCount > 12) return null;
-                if (textureBytes != Dxt1Bytes(width, height, mipCount) || stream.Length - stream.Position != textureBytes) return null;
-                textureData = reader.ReadBytes(textureBytes);
+                if (format < 1 || format > 3 || width < 4 || width > 2048 || height != width || mipCount < 1 || mipCount > 12) return null;
+                if (textureBytes != BlockBytes(width, height, mipCount, format == 1 ? 8 : 16) || stream.Length - stream.Position != textureBytes) return null;
+                // 上面已核对贴图块正好占到文件末尾：记下位置就够了，不用 ReadBytes 再拷一份。
+                textureOffset = (int)stream.Position;
+                textureLength = textureBytes;
             }
             return new DecodedModel
             {
                 Vertices = vertices, Normals = normals, UV = uvs, Indices = indices,
-                Size = width, MipCount = mipCount, TextureData = textureData
+                Size = width, MipCount = mipCount, Format = format,
+                TextureSource = data, TextureOffset = textureOffset, TextureLength = textureLength
             };
         }
 
         /// <summary>在 Unity 主线程创建网格与贴图，由调用方管理资源寿命。</summary>
-        internal static void Upload(DecodedModel model, string name, out Mesh mesh, out Texture2D texture, bool readable = false)
+        internal static void Upload(DecodedModel model, string name, out Mesh mesh, out Texture2D texture, bool readable = false, bool tangents = false)
         {
+            // 贴图是按指针喂的，原生层不认数组边界：先核对贴图块整个落在缓冲里，再建任何 Unity 对象。
+            // Decode 出来的模型一定对得上；对不上说明模型被别处改过，抛托管异常，不让它越界读。
+            byte[] source = model.TextureSource;
+            if (source == null || model.TextureOffset < 0 || model.TextureLength <= 0 || model.TextureOffset > source.Length - model.TextureLength)
+                throw new InvalidDataException("模型贴图块不在文件缓冲里：" + name);
             mesh = new Mesh();
             mesh.name = "BossRush_Collectible_" + name;
             if (model.Vertices.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -336,24 +351,30 @@ namespace BossRush
             mesh.normals = model.Normals;
             mesh.uv = model.UV;
             mesh.triangles = model.Indices;    // 赋值时 Unity 同时重算 bounds
+            if (tangents) mesh.RecalculateTangents();   // 要读法线贴图的才算
             mesh.UploadMeshData(!readable);   // 当碰撞用或还要切开的网格得留着可读
 
-            texture = new Texture2D(model.Size, model.Size, TextureFormat.DXT1, model.MipCount, false);
+            TextureFormat packed = model.Format == 2 ? TextureFormat.DXT5 : model.Format == 3 ? TextureFormat.BC5 : TextureFormat.DXT1;
+            texture = new Texture2D(model.Size, model.Size, packed, model.MipCount, model.Format != 1);   // 底色是 sRGB，另两种是数据
             texture.name = "BossRush_Collectible_" + name;
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Trilinear;
             texture.anisoLevel = 2;
-            texture.LoadRawTextureData(model.TextureData);
+            // 钉住文件缓冲，从贴图块的位置直接喂给贴图；LoadRawTextureData 当场拷进贴图，钉住只需盖住这一次调用。
+            System.Runtime.InteropServices.GCHandle pinned = System.Runtime.InteropServices.GCHandle.Alloc(
+                source, System.Runtime.InteropServices.GCHandleType.Pinned);
+            try { texture.LoadRawTextureData(IntPtr.Add(pinned.AddrOfPinnedObject(), model.TextureOffset), model.TextureLength); }
+            finally { pinned.Free(); }
             texture.Apply(false, true);
         }
 
-        private static int Dxt1Bytes(int width, int height, int mipCount)
+        private static int BlockBytes(int width, int height, int mipCount, int block)
         {
             int total = 0;
             for (int i = 0; i < mipCount; i++)
             {
                 int w = Math.Max(1, width >> i), h = Math.Max(1, height >> i);
-                total += Math.Max(1, (w + 3) / 4) * Math.Max(1, (h + 3) / 4) * 8;
+                total += Math.Max(1, (w + 3) / 4) * Math.Max(1, (h + 3) / 4) * block;
             }
             return total;
         }

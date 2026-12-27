@@ -199,7 +199,8 @@ namespace BossRush
                     StopAndIdle();
                 }
                 // 如果移动已停止但距离玩家还较远，说明玩家移动了，需要重新寻路
-                else if (movement != null && !movement.IsMoving && !movement.IsWaitingForPath && !isIdling)
+                else if (movement != null && !movement.IsMoving && !movement.IsWaitingForPath && !isIdling
+                    && !NPCInteractionGroupHelper.HasInteractionFocus(this))
                 {
                     ModBehaviour.DevLog("[GoblinNPC] 玩家移动了，重新寻路到玩家位置");
                     isBraking = false;  // 重置急停状态

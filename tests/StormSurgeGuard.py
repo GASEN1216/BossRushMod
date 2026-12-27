@@ -257,7 +257,7 @@ def check(texts, data_text):
             or "raised.Contains(c)" not in raise_all or "!StormSurgeBuff.IsOfficialBoss(c) || !Untouched(c)) continue;" not in raise_all \
             or not (0 <= raise_all.find("raised.Add(c);") < raise_all.find("StormSurgeBuff.TryRaiseBoss(c, strength)")):
         err("其余官方首领血 ×2：排在挑岚化首领之后、一只只加一次、打着的不加、旋钮为 0 不加")
-    if "StormSurgeRules.BossLifeOverTier(StormSurgeRules.OfficialBossLife, tier), strength)" not in raise_one or "ScaleStat(" in raise_one or "ScaleExp(" in raise_one:
+    if "ScaleHealth(c, item, StormSurgeRules.Blend(BossLifeOverTier(c, StormSurgeRules.OfficialBossLife), strength));" not in raise_one or "ScaleStat(" in raise_one or "ScaleExp(" in raise_one:
         err("TryRaiseBoss 只动血（按险境折算、按旋钮收回），不动伤害和经验")
     if "OfficialHead(preset) && Hostile(c) && !StormSurgeMapBuff.IsModHead(c) && !CodexBossCatalog.IsCustomBossKey(preset.nameKey)" not in official:
         err("血 ×2 只给敌对的官方首领，Mod 图具名首领和自己的 Boss 不算")
@@ -303,8 +303,13 @@ def check(texts, data_text):
     for m in re.finditer(r"\b(\w+)\s*\.\s*" + PRESET_FIELDS + r"\s*(?:=(?!=)|\+=|-=|\*=|/=)", variants):
         if m.group(1) != "clone":
             err("StormSurgeVariants 只许改 BestiaryRaid 交给它的克隆：" + m.group(0))
-    if "StormSurgeVariants.TuneClone(clone, family, storm, Biome.Tier);" not in texts[RAID]:
-        err("TuneClone 只在 BestiaryRaid.Spawn 里对克隆调")
+    spawn = compact(body_after(texts[RAID], r"private\s+async\s+void\s+Spawn\s*\(") or "")
+    created = compact(body_after(variants, r"internal\s+static\s+void\s+OnCreated\s*\(") or "")
+    if not (0 <= spawn.find("float stormStrength = StormSurgeVariants.TuneClone(clone, family, storm, Biome.Tier);")
+            < spawn.find("created = await clone.CreateCharacterAsync(")
+            < spawn.find("StormSurgeVariants.OnCreated(created, member, family, source, clone, storm, Seed, spawned, stormStrength);")) \
+            or "member.StormMight = strength;" not in created:
+        err("BestiaryRaid.Spawn 调克隆时读取的强度必须跨异步创建传给 StormSurgeVariants.OnCreated")
     if "StormSurgeVariants.Roll(family, leader, brood.Kind != BestiaryBroodKind.None, habitat >= 0, habitats.IsEye(habitat));" not in texts[RAID]:
         err("岚染看这处窝是不是岚眼（BestiaryRaid.Spawn 把窝号与 IsEye 传给 Roll）")
     grunt = compact(body_after(buff, r"internal\s+static\s+bool\s+TryBuffGrunt\s*\(") or "")
@@ -408,11 +413,11 @@ def check(texts, data_text):
         if token not in grunt_knob:
             err("沾岚染的生命、枪伤（保险之后）、近战与经验都经旋钮 Blend，缺少：" + token)
     head_knob = compact(body_after(buff, r"internal\s+static\s+bool\s+TryBuffHead\s*\(") or "")
-    for token in ("StormSurgeRules.Blend(StormSurgeRules.BossLifeOverTier(b.Health / native, tier), strength)", "StormSurgeRules.Blend(target / gun, strength)",
+    for token in ("ScaleHealth(c, item, StormSurgeRules.Blend(BossLifeOverTier(c, b.Health / native), strength));", "StormSurgeRules.Blend(target / gun, strength)",
                   "ScaleExp(item, StormSurgeRules.Blend(b.ExpFactor, strength))"):
         if token not in head_knob:
             err("岚化首领按旋钮收回生命、伤害与经验，缺少：" + token)
-    tune = compact(body_after(variants, r"internal\s+static\s+void\s+TuneClone\s*\(") or "")
+    tune = compact(body_after(variants, r"internal\s+static\s+float\s+TuneClone\s*\(") or "")
     for token in ("strength = StormSurgeBuff.Strength();", "clone.health = StormSurgeRules.Toward(native, health, strength);",
                   "StormSurgeRules.Toward(clone.damageMultiplier, StormSurgeRules.StormDamage, strength)",
                   "StormSurgeRules.Toward(BestiaryLairRules.HealthOf(tier, false, factor), BestiaryLairRules.HealthOf(tier, true, factor), strength)"):
@@ -518,6 +523,7 @@ PROBES = [
     ("守备队员在生成时就加强", MAPBUFF, "if (!modHeads.Contains(c)) modHeads.Add(c);", "if (!modHeads.Contains(c)) modHeads.Add(c); StormSurgeBuff.TryBuffGrunt(c, 1f);"),
     ("沾岚染不按旋钮", BUFF, "float healthFactor = StormSurgeRules.Blend(b.HealthFactor, strength);", "float healthFactor = b.HealthFactor;"),
     ("岚染怪不按旋钮", VARIANTS, "clone.health = StormSurgeRules.Toward(native, health, strength);", "clone.health = health;"),
+    ("克隆创建后重读强度", VARIANTS, "member.StormMight = strength;", "member.StormMight = StormSurgeBuff.Strength();"),
     ("普通窝也岚染", RAID, "habitat >= 0, habitats.IsEye(habitat));", "habitat >= 0, true);"),
     ("加强写了共享 preset", BUFF, "StormGruntBuff b = StormSurgeRules.GruntBuff(", "preset.health = 1f; StormGruntBuff b = StormSurgeRules.GruntBuff("),
     ("写完不读回", BUFF, "return item.GetInt(ExpKey, 0) == want;", "return true;"),

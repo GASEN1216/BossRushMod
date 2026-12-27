@@ -103,7 +103,8 @@ namespace BossRush
         internal void Tick(LevelManager current, bool modeTookMap, float now)
         {
             if (owner == null || current == null) { Close(); return; }
-            if (level != null && !ReferenceEquals(level, current)) Close();
+            // 按引用比：上一关的 LevelManager 随场景销毁以后，用 Unity 的 != 去比已经等于 null，这里就永远收不到尾。
+            if (!ReferenceEquals(level, null) && !ReferenceEquals(level, current)) Close();
             CharacterMainControl player;
             Scene scene;
             string modScene;
@@ -153,7 +154,7 @@ namespace BossRush
             for (int i = critters.Count - 1; i >= 0; i--) Despawn(critters[i]);
             critters.Clear();
             crownworm.Close();
-            if (level != null) Debug.Log(LogPrefix + "CLOSE spawned=" + Spawned + " downed=" + Downed + " fled=" + Fled + " golden=" + GoldenSpawned);
+            if (!ReferenceEquals(level, null)) Debug.Log(LogPrefix + "CLOSE spawned=" + Spawned + " downed=" + Downed + " fled=" + Fled + " golden=" + GoldenSpawned);
             level = null;
             rejected = null;
             biome = null;
@@ -161,6 +162,15 @@ namespace BossRush
             quota = released = attempts = 0;
             playerCollider = null;
             colliderOwner = null;
+        }
+
+        /// <summary>
+        /// 切图时（BestiaryRuntimeModule.OnSceneLoaded，和刷怪那一趟同一个时机）：上一关已经拆掉就收尾。子场景加载时关卡还在，不收。
+        /// 要赶在读条里收：基地公交站的铃也占一份模型租约，等它先借走再还，租约归不了零，上一张图的模板就整库留在基地里。
+        /// </summary>
+        internal void CloseIfLevelGone()
+        {
+            if (!ReferenceEquals(level, null) && level == null) Close();
         }
 
         internal void Shutdown()

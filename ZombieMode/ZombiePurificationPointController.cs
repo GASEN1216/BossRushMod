@@ -297,7 +297,7 @@ namespace BossRush
                 star.SpawnPosition = point.transform.position;
                 star.SpawnTime = GetZombieModeRuntimeNow();
                 star.Visual = point;
-                runState.PendingPurificationStars.Add(star);
+                TrackZombieModePurificationStar(star);
 
                 ZombiePurificationPointController controller = point.AddComponent<ZombiePurificationPointController>();
                 controller.Initialize(runId, Mathf.Max(1, value), star);
@@ -337,6 +337,12 @@ namespace BossRush
             return point;
         }
 
+        private void TrackZombieModePurificationStar(ZombiePurificationStar star)
+        {
+            star.PendingIndex = runState.PendingPurificationStars.Count;
+            runState.PendingPurificationStars.Add(star);
+        }
+
         internal bool HasZombieModePendingPurificationStars()
         {
             return runState.PendingPurificationStars.Count > 0;
@@ -351,6 +357,8 @@ namespace BossRush
 
             for (int i = runState.PendingPurificationStars.Count - 1; i >= 0; i--)
             {
+                // 收掉尾项时会一并裁掉前面的空槽。
+                if (i >= runState.PendingPurificationStars.Count) continue;
                 ZombiePurificationStar star = runState.PendingPurificationStars[i];
                 if (star == null || star.Settled)
                 {
@@ -378,7 +386,23 @@ namespace BossRush
             {
                 starRecord.Settled = true;
                 starRecord.Visual = null;
-                runState.PendingPurificationStars.Remove(starRecord);
+                // 磁吸到达顺序不固定。就地清空，避免逐球查找和搬移，同时保留余下球的结算顺序。
+                var pending = runState.PendingPurificationStars;
+                int index = starRecord.PendingIndex;
+                if (index < 0 || index >= pending.Count || pending[index] != starRecord)
+                {
+                    // 兼容未登记索引或被外部重排的记录。
+                    index = pending.IndexOf(starRecord);
+                }
+                starRecord.PendingIndex = -1;
+                if (index >= 0)
+                {
+                    pending[index] = null;
+                    while (pending.Count > 0 && pending[pending.Count - 1] == null)
+                    {
+                        pending.RemoveAt(pending.Count - 1);
+                    }
+                }
             }
 
             if (!IsZombieModeRunValid(runId))

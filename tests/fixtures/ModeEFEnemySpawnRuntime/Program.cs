@@ -12,7 +12,12 @@ internal partial class Refill
     private Refill spawnPreparation { get { return this; } }
     private readonly Vector3[] points = { new Vector3(51), new Vector3(2), new Vector3(80) };
     private Vector3[] GetModeEFlattenedSpawnPoints() { return points; }
-    private Vector3 FindSpawnPointAwayFromPlayer(float minDistance) { return points[0]; }
+    private Vector3 FindSpawnPointAwayFromPlayer(float minDistance, Vector3[] candidates, Vector3 anchor)
+    {
+        if (minDistance != 50f || candidates != points || (anchor - CharacterMainControl.Main.transform.position).sqrMagnitude != 0f)
+            throw new Exception("refill must use the player and pool for this search");
+        return candidates[0];
+    }
 
     internal bool CheckDistances(bool farReachable)
     {

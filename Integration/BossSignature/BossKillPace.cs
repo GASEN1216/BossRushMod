@@ -43,8 +43,9 @@ namespace BossRush
         }
 
         /// <summary>官方算完暴击与护甲后的伤害（还没乘元素抗性）进来，减完出去。出错就照原样。</summary>
-        internal static float Shape(Health health, ref DamageInfo info, float damage)
+        internal static float Shape(Health health, ref DamageInfo info, float damage, out bool paced)
         {
+            paced = false;
             try
             {
                 if (!(damage > 0f) || Scripted(info) || health == null || health.IsMainCharacterHealth
@@ -54,7 +55,11 @@ namespace BossRush
                 float weight = Weight(health, info.elementFactors);
                 pace.raw = damage * weight;
                 if (!(pace.raw > 0f)) return damage;
-                return pace.clock.Take(pace.raw, health.CurrentHealth, health.MaxHealth, pace.Seconds, Time.time) / weight;
+                float life = health.CurrentHealth, maxHealth = health.MaxHealth, seconds = pace.Seconds;
+                float shaped = pace.clock.Take(pace.raw, life, maxHealth, seconds, Time.time) / weight;
+                // 只对记进进度的命中跳过官方逐元素最低 1 点，免得实扣多过记账。
+                paced = maxHealth > 0f && seconds > 0f && !float.IsInfinity(maxHealth) && !float.IsInfinity(pace.raw) && !float.IsNaN(life);
+                return shaped;
             }
             catch (Exception e)
             {

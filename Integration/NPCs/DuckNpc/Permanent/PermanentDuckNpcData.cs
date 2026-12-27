@@ -200,6 +200,8 @@ namespace BossRush
 
         // —— 可选好感剧情（旧蓝图缺省为空，按等级升序）——
         private PermanentDuckNpcStoryEvent[] _storyEvents;
+        private string _blueprintId;
+        internal PermanentDuckNpcLine[] weddingLines;
 
         // —— 对话（按 category 分组，每组若干档）——
         private Dictionary<string, List<PermanentDuckNpcDialogueTier>> _dialogues;
@@ -291,7 +293,7 @@ namespace BossRush
                 chosen = tiers[0];
             }
 
-            return PickRandom(chosen.lines);
+            return PickRandom(BuildBucketKey(category, chosen.minLevel.ToString(CultureInfo.InvariantCulture)), chosen.lines);
         }
 
         /// <summary>全部剧情（按等级升序）。没配返回空数组，调用方不用判空。</summary>
@@ -332,16 +334,22 @@ namespace BossRush
             {
                 return null;
             }
-            return PickRandom(lines);
+            return PickRandom(BuildBucketKey("married", eventKey), lines);
         }
 
-        private static string PickRandom(PermanentDuckNpcLine[] lines)
+        private string BuildBucketKey(string prefix, string key)
+        {
+            return "ducknpc:" + (_blueprintId ?? string.Empty) + ":" + (prefix ?? string.Empty) + ":" + (key ?? string.Empty) + (L10n.IsChinese ? ":cn" : ":en");
+        }
+
+        private static string PickRandom(string bucketKey, PermanentDuckNpcLine[] lines)
         {
             if (lines == null || lines.Length == 0)
             {
                 return null;
             }
-            PermanentDuckNpcLine line = lines[UnityEngine.Random.Range(0, lines.Length)];
+            int index = DialogueLinePicker.PickIndex(bucketKey, lines.Length);
+            PermanentDuckNpcLine line = index >= 0 ? lines[index] : null;
             return line == null ? null : line.Text;
         }
 
@@ -361,6 +369,7 @@ namespace BossRush
             }
 
             PermanentDuckNpcData data = new PermanentDuckNpcData();
+            data._blueprintId = blueprintId;
 
             if (!node.TryGetString("displayNameCn", out data.displayNameCn))
             {
@@ -398,6 +407,7 @@ namespace BossRush
 
             data._dialogues = ParseDialogues(node, blueprintId);
             data._marriedDialogues = ParseMarriedDialogues(node, blueprintId);
+            data.weddingLines = ReadLineArray(node, "weddingLines", blueprintId);
             data.shop = PermanentDuckNpcShopData.Parse(node, blueprintId);
             data._storyEvents = ParseStoryEvents(node, blueprintId);
 

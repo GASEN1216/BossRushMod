@@ -40,7 +40,7 @@ namespace BossRush
                 facing.y = 0f;
                 facing = facing.sqrMagnitude > 1e-4f ? facing.normalized : Vector3.forward;
                 Vector3 ground = at + Vector3.up * ArenaTrialsFx.GroundLift;
-                Play(ground, BossRushFxKit.Shockwave(A(Fxb2Ember, 0.6f), 2f, 2.4f, 0.9f, true));
+                Play(ground, Wave(A(Fxb2Ember, 0.8f), 2f, 2.4f, 0.9f, true));
                 Play(ground, InkRing(2.2f, 0.4f, 1.8f));
                 BossRushFxBurst gush = BossRushFxKit.Sparks(Fxb2Ember, 24);
                 gush.Direction = (facing + Vector3.up * 0.45f).normalized;
@@ -117,7 +117,7 @@ namespace BossRush
                 motes.GrowTo = 0.5f;
                 motes.Core = A(HotCore, 0.95f);
                 Play(at + Vector3.up * 4f, motes);
-                Play(ground, BossRushFxKit.Shockwave(A(StormGilt, 0.6f), 2.4f, 2.6f, 1.1f, true));
+                Play(ground, Wave(A(StormGilt, 0.8f), 2.4f, 2.6f, 1.1f, true));
                 Play(ground, Fxb2GroundRing(BestiaryFxTex.BrushRing, A(Fxb2Ink, 0.42f), 3.2f, 1.6f, 2f));
                 Play(at + Vector3.up * 1.6f, BossRushFxKit.Glint(HotCore, 2f, 0.7f));
                 Fxb2Flash(at + Vector3.up * 3f, StormGilt, 3f, 12f, 1.8f);

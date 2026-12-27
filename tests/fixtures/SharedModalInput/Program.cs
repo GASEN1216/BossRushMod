@@ -1,10 +1,43 @@
 using System;
+using Duckov.UI;
 using UnityEngine;
 
 namespace UnityEngine
 {
-    internal sealed class GameObject { internal bool Disabled, Reactivated; }
-    internal enum CursorLockMode { None, Locked }
+    internal class Object
+    {
+        private bool destroyed;
+        public static bool operator ==(Object a, Object b)
+        {
+            if (ReferenceEquals(a, null)) return ReferenceEquals(b, null) || b.destroyed;
+            return ReferenceEquals(b, null) ? a.destroyed : ReferenceEquals(a, b);
+        }
+        public static bool operator !=(Object a, Object b) { return !(a == b); }
+        public override bool Equals(object obj) { return this == obj as Object; }
+        public override int GetHashCode() { return base.GetHashCode(); }
+
+        internal static void Destroy(GameObject go)
+        {
+            if (go == null) return;
+            go.destroyed = true;
+            if (!ReferenceEquals(go.View, null)) go.View.destroyed = true;
+        }
+    }
+    internal sealed class Transform { internal void SetParent(Transform parent, bool preserve) { } }
+    internal sealed class GameObject : Object
+    {
+        internal bool Disabled, Reactivated;
+        internal readonly Transform transform = new Transform();
+        internal View View;
+        internal GameObject(string name = "") { }
+        internal T AddComponent<T>() where T : View, new()
+        {
+            var view = new T { gameObject = this };
+            View = view;
+            return view;
+        }
+    }
+    internal enum CursorLockMode { None, Locked, Confined }
     internal static class Time { internal static float timeScale = 0.7f; }
     internal static class Cursor
     {
@@ -16,14 +49,37 @@ namespace UnityEngine
 
 namespace Duckov.UI
 {
+    // 官方 View 用独立的物体占用输入，打开新页面会关闭旧页面。
+    internal class View : UnityEngine.Object
+    {
+        internal static View ActiveView { get; private set; }
+        internal GameObject gameObject;
+        protected virtual void Awake() { }
+        internal void Open() { OnOpen(); }
+        internal void Close() { OnClose(); }
+        protected virtual void OnOpen()
+        {
+            if (ActiveView != null && ActiveView != this) ActiveView.Close();
+            ActiveView = this;
+            InputManager.DisableInput(gameObject);
+        }
+        protected virtual void OnClose()
+        {
+            if (ActiveView == this) ActiveView = null;
+            InputManager.ActiveInput(gameObject);
+        }
+    }
     internal sealed class InputManager
     {
+        internal readonly Transform transform = new Transform();
         internal int Releases;
         internal static int ActivateAttempts;
         internal static void DisableInput(GameObject token) { if (LevelManager.Instance?.InputManager != null) token.Disabled = true; }
         internal static void ActiveInput(GameObject token) { ActivateAttempts++; LevelManager.Instance.InputManager.Releases++; token.Reactivated = true; }
     }
 }
+
+internal static class DialogueManager { internal static bool IsDialogueActive; }
 
 internal sealed class LevelManager
 {
@@ -52,6 +108,8 @@ internal static class Program
         var confirm = BossRushUIKit.ClaimModalInput(confirmToken, "ConfirmDialog");
         Check(Time.timeScale == 0f && Cursor.visible && Cursor.lockState == CursorLockMode.None,
             "first consumer pauses and opens cursor");
+        View first = View.ActiveView;
+        Check(first != null && first.gameObject.Disabled, "a captured cursor is released through the game's active view");
         var zombie = ZombieModeUIHelper.ClaimModalInput(zombieToken, "ZombieChoice");
         Check(BossRushUIKit.ModalInputLeaseCount == 2 && ZombieModeUIHelper.ModalInputLeaseCount == 2,
             "both consumers share one lease count");
@@ -59,22 +117,35 @@ internal static class Program
         confirm.Release();
         Check(BossRushUIKit.IsModalInputPaused && Time.timeScale == 0f && Cursor.visible,
             "releasing one consumer keeps pause");
+        Check(View.ActiveView == first, "closing one layer does not recenter a first-person camera");
         zombie.Release();
         Check(BossRushUIKit.ModalInputLeaseCount == 0 && Time.timeScale == 0.7f,
             "last release restores original time scale");
         Check(!Cursor.visible && Cursor.lockState == CursorLockMode.Locked,
             "last release restores original cursor");
+        Check(first == null && View.ActiveView == null && first.gameObject.Reactivated,
+            "the last layer releases the view and its own input block");
         Check(confirmToken.Reactivated && zombieToken.Reactivated, "both inputs restored");
         zombie.Release(); confirm.Release();
         Check(BossRushUIKit.ModalInputLeaseCount == 0 && Time.timeScale == 0.7f,
             "duplicate release is idempotent");
+        Cursor.lockState = CursorLockMode.Confined;
+        var confined = BossRushUIKit.ClaimModalInput(new GameObject(), "PetNest");
+        BossRushUIKit.EnforceModalInputPause();
+        Check(View.ActiveView != null && Cursor.visible,
+            "a focused game window can confine a hidden first-person pointer without locking it");
+        confined.Release();
+        Check(View.ActiveView == null && !Cursor.visible && Cursor.lockState == CursorLockMode.Confined,
+            "closing the panel restores the original confined pointer");
+        Cursor.visible = true;
         var oldHost = LevelManager.Instance;
         var oldToken = new GameObject();
         var old = BossRushUIKit.ClaimModalInput(oldToken, "previous scene");
+        Check(View.ActiveView == null, "an already visible window-confined pointer needs no extra view");
         int attempts = Duckov.UI.InputManager.ActivateAttempts;
         LevelManager.Instance = null;
         old.Release();
-        Check(!BossRushUIKit.IsModalInputPaused && Time.timeScale == 0.7f && !Cursor.visible && !oldToken.Reactivated
+        Check(!BossRushUIKit.IsModalInputPaused && Time.timeScale == 0.7f && Cursor.visible && !oldToken.Reactivated
             && Duckov.UI.InputManager.ActivateAttempts == attempts,
             "unloaded manager still closes the last modal and restores presentation");
         var absentToken = new GameObject();
@@ -116,6 +187,34 @@ internal static class Program
         lostToken.Disabled = false;
         BossRushUIKit.EnforceModalInputPause();
         Check(!lostToken.Disabled && BossRushUIKit.ModalInputLeaseCount == 0, "a released lease is never re-asserted");
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = false;
+        var hidden = BossRushUIKit.ClaimModalInput(new GameObject(), "PetNest");
+        Check(View.ActiveView != null, "a camera can still track a hidden, unlocked pointer");
+        hidden.Release();
+        Cursor.visible = true;
+        var nest = BossRushUIKit.ClaimModalInput(new GameObject(), "PetNest");
+        BossRushUIKit.EnforceModalInputPause();
+        Check(View.ActiveView == null, "normal free cursor does not change active views");
+        Cursor.visible = false;
+        BossRushUIKit.EnforceModalInputPause();
+        Check(View.ActiveView != null, "capture that starts after opening is detected even without a lock");
+        var mailbox = new GameObject().AddComponent<View>();
+        mailbox.Open();
+        BossRushUIKit.EnforceModalInputPause();
+        nest.Release();
+        Check(View.ActiveView == mailbox && Cursor.visible && !mailbox.gameObject.Reactivated,
+            "a real view replacing the modal keeps its cursor and input block");
+        mailbox.Close();
+
+        DialogueManager.IsDialogueActive = true;
+        Cursor.visible = false;
+        BossRushUIKit.EnforceModalInputPause();
+        Check(View.ActiveView != null && Time.timeScale == 0.7f, "dialogue releases the pointer without pausing time");
+        DialogueManager.IsDialogueActive = false;
+        BossRushUIKit.EnforceModalInputPause();
+        Check(View.ActiveView == null, "closing the dialogue hands control back to the camera");
         Console.WriteLine("SharedModalInput regression PASS: " + checks + " checks");
     }
 }

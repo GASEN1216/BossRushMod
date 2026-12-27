@@ -872,6 +872,7 @@ namespace BossRush
 
         internal static void ResetStaticCaches()
         {
+            SyncPointerView(false);
             if (vignetteSprite != null)
             {
                 Texture2D vignetteTexture = vignetteSprite.texture;

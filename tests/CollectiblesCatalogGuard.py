@@ -23,6 +23,9 @@
 10. 陈列 / 地面特效（2026-11-19）：只给 6–8 档（复用 FrameTier）模型模板挂锚点；锚点没有每帧方法，进了镜头才建特效、
    出镜头由特效根自己停用（父物体停用途中不改激活状态）；暂停停推进、unscaled 时间；只用共享特效材质、URP 粒子着色器
    不可用就不画；越高越金、不偏紫偏蓝、逐档更强、只有 8 档浮空；模块销毁时拆光并还原模型。
+11. 描述首行登记状态（2026-12-23）：悬停 ItemHoveringUI.onSetupItem / onSetupMeta 幂等订阅与退订；
+    详情 ItemDetailsDisplay.Setup(Item) 唯一后置补丁（internal 方法用字符串名）；只对收集品且存档已就绪（Data != null）生效；
+    走深底 HUD 语义色（SuccessHex / WarningHex），不动本地化原文；收藏册详情复用 StatusLabel。
 """
 
 from pathlib import Path
@@ -454,6 +457,49 @@ def main():
         fx_dispose = compact(method_body(fx_src, "internal void Dispose()"))
         if "model.localPosition = restPosition;" not in fx_dispose or "model.localRotation = restRotation;" not in fx_dispose:
             errors.append("拆陈列特效时要把浮空的模型放回原位")
+
+    # 11. 描述首行登记状态（2026-12-23）
+    status_src = sources.get("CollectibleDescriptionStatus.cs", "")
+    if not status_src:
+        errors.append("缺少 CollectibleDescriptionStatus.cs（收集品描述首行登记状态）")
+    else:
+        status_compact = compact(status_src)
+        for ev in ("ItemHoveringUI.onSetupItem", "ItemHoveringUI.onSetupMeta"):
+            if status_compact.count(ev + " +=") != 1 or status_compact.count(ev + " -=") != 1:
+                errors.append("CollectibleDescriptionStatus 必须成对订阅与退订 " + ev + "（各恰好一次）")
+        if '[HarmonyPatch(typeof(ItemDetailsDisplay), "Setup", new Type[] { typeof(Item) })]' not in status_compact \
+                or "[HarmonyPostfix]" not in status_compact \
+                or "CollectibleDescriptionStatus.ApplyToDetailsDisplay(target, ___description);" not in status_compact:
+            errors.append('ItemDetailsDisplay 详情补丁必须用字符串 "Setup" + 显式参数类型后置挂接，并委托给 ApplyToDetailsDisplay(target, ___description)')
+        for name, text in sources.items():
+            if name != "CollectibleDescriptionStatus.cs" and re.search(r"typeof\(\s*(?:global::)?(?:[\w.]+\.)?ItemDetailsDisplay\s*\)", text):
+                errors.append(name + " 不能另挂 ItemDetailsDisplay 补丁：详情描述状态只有 CollectibleDescriptionDetailsPatch 一处接点")
+        resolve_body = compact(method_body(status_src, "private static bool TryResolveStatus("))
+        collectible_at = resolve_body.find("CollectibleCatalog.IsCollectible(typeId)")
+        data_null_at = resolve_body.find("if (data == null) return false;")
+        contains_at = resolve_body.find("data.Registered.Contains(typeId)")
+        if collectible_at < 0 or data_null_at < 0 or contains_at < 0 or not (collectible_at < data_null_at < contains_at):
+            errors.append("TryResolveStatus 必须先判断 CollectibleCatalog.IsCollectible(typeId) 与 data == null，再读 data.Registered.Contains(typeId)")
+        apply_text_body = compact(method_body(status_src, "private static void ApplyToText("))
+        if "text.richText = true;" not in apply_text_body \
+                or "CollectiblesLocalization.PrependStatusLine(" not in apply_text_body \
+                or "IntegrationUIFeedback.SuccessHex" not in apply_text_body \
+                or "IntegrationUIFeedback.WarningHex" not in apply_text_body:
+            errors.append("ApplyToText 必须开启 richText 并用 IntegrationUIFeedback.SuccessHex / WarningHex 调用 CollectiblesLocalization.PrependStatusLine")
+        if re.search(r'"#[0-9A-Fa-f]{3,8}"', status_src) or "BossRushUIColors" in status_src:
+            errors.append("CollectibleDescriptionStatus 不能写硬编码色值或浅纸色板 BossRushUIColors（官方深底走 IntegrationUIFeedback）")
+        awake_body = compact(method_body(sources["CollectiblesRuntimeModule.cs"], "public override void OnAwake(ModBehaviour host)"))
+        destroy_body = compact(method_body(sources["CollectiblesRuntimeModule.cs"], "public override void OnDestroy()"))
+        if "new CollectibleDescriptionStatus();" not in awake_body or "descriptionStatus.Dispose();" not in destroy_body:
+            errors.append("CollectiblesRuntimeModule 必须在 OnAwake 构造 CollectibleDescriptionStatus 并在 OnDestroy 调用 descriptionStatus.Dispose()")
+    loc_src = read("Localization/CollectiblesLocalization.cs")
+    loc_inject = compact(method_body(loc_src, "internal static void Inject()"))
+    for token in ("PrependStatusLine", "已登记", "未登记"):
+        if token in loc_inject:
+            errors.append("CollectiblesLocalization.Inject 不能注入登记状态词（必须保持纯见闻原文）：" + token)
+    detail_body = compact(method_body(sources["CollectionBookView.cs"], "private void ShowDetail("))
+    if detail_body.count("CollectiblesLocalization.StatusLabel(") != 2:
+        errors.append("CollectionBookView.ShowDetail 必须两态都复用 CollectiblesLocalization.StatusLabel")
 
     for error in errors:
         print("  - " + error)

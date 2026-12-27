@@ -552,18 +552,19 @@ def main():
 
     # ---- 6. 灶火看得见 ----
     ordered(need_body(fieldcraft, "private void AddFire(string markerName, Color color)", "灶火与风晶灯"),
-            ("if (marker == null)", "Debug.LogWarning(", "return;", "SkyIslandHearthFx.FindSpot(root, marker, groundMask);",
-             "go.transform.position = spot + Vector3.up * 1.2f;", "SkyIslandHearthFx.Build(go.transform, spot);",
+            ("if (marker == null)", "Debug.LogWarning(", "return;", 'SkyIslandHearthFx.FindSpot(root, marker, groundMask, hearth ? "hearth" : "lamp");',
+             "go.transform.position = spot + Vector3.up * SkyIslandHearthFx.LightHeight;",
+             "if (hearth) smoke = SkyIslandHearthFx.Build(go.transform, spot, kit);", "else SkyIslandHearthFx.Lamp(go.transform, spot, kit);",
              "Light light = go.AddComponent<Light>();", "if (hearth) hearthFires.Add(light);", "else lampFires.Add(light);"),
-            "锚点缺失要打警告；灶火的火与烟生在装置旁、点光挪过去；灶火与风晶灯分表")
+            "锚点缺失要打警告；灶台与灯架摆在装置旁、点光挪过去；灶火与风晶灯分表")
     require(need_body(fieldcraft, "private bool NearHearth(Vector3 position)", "灶火的烟"),
             "return NearAny(hearthFires, position, SkyIslandMosquitoRules.SmokeRadius);", "烟的判定只看灶火")
     require(need_body(fieldcraft, "private bool NearLamp(Vector3 position)", "风晶灯附近"),
             "return NearAny(lampFires, position, SkyIslandMosquitoRules.LampRadius);", "招蚋的灯只看风晶灯")
     hearth_s = squash(hearth)
-    for token in ('Emitter(fx.transform, "Flame",', 'Emitter(fx.transform, "Smoke",', "RingParticleEffect.GetSharedParticleMaterial()",
+    for token in ('kit.Take("hearth", parent,', 'kit.Take("windlamp", parent,', 'BossRushFxKit.CreateEmitter("Smoke", stove,',
                   "SkyIslandRewardCrate.TryFindCratePosition("):
-        require(hearth_s, token, "灶火要有火苗与烟、复用共享粒子材质与经过几何回归的放置算法")
+        require(hearth_s, token, "灶火要有灶台、火苗与烟，风晶灯要有灯架，落点复用经过几何回归的放置算法")
     for token in ("Collider", "Interactable"):
         if token in hearth:
             errors.append("灶火的火与烟不许带 %s（不挡路、不参与交互竞争）" % token)

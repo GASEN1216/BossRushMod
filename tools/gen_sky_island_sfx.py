@@ -15,13 +15,14 @@ RATE = 32000
 OUT = Path(__file__).resolve().parents[1] / "Assets/Sounds/SkyIsland"
 DURATIONS = {"island_wind.wav": 8.0, "wind_chimes.wav": 4.0,
              "homecoming_bell.wav": 7.0, "device_awake.wav": 2.5, "gnat_buzz.wav": 1.0,
-             "frog_chorus.wav": 5.0,
+             "frog_chorus.wav": 5.0, "waterfall.wav": 8.0, "wheel_water.wav": 6.4,
              # 头目 / 岛主招式的一次性回执（SkyIslandBossSfx）：蓄力、落地、桩碎、换阶段、倒下。
              "boss_telegraph.wav": 0.8, "boss_impact.wav": 0.9, "boss_shatter.wav": 0.7,
              "boss_phase.wav": 1.6, "boss_defeat.wav": 2.4}
 # 无缝循环：不做首尾淡出，校验「接缝处的跳变不大于文件内部最大的相邻采样跳变」。
 # 云蚋的嗡声全场只有一个共享发声体循环播放（SkyIslandGnats），接缝处一顿就是每秒一次的咔哒。
-LOOPS = {"gnat_buzz.wav"}
+# 瀑布与水车的水声同理：噪声按整段首尾相接地滤波，气泡越过结尾的部分绕回开头。
+LOOPS = {"gnat_buzz.wav", "waterfall.wav", "wheel_water.wav"}
 
 
 def gnat_buzz(t):
@@ -54,6 +55,60 @@ def frog_chorus(t):
         pulse = (.5 + .5 * math.sin(math.tau * 31 * local)) ** 2
         value += envelope * pulse * (math.sin(phase) + .55 * math.sin(phase * 2) + .3 * math.sin(phase * 3))
     return value
+
+
+def ringed_band(white, low, high):
+    """首尾相接的一段噪声过一道带通：先空跑一圈让滤波器进入稳态，第二圈的结尾就接得上开头。"""
+    a, b = math.exp(-math.tau * low / RATE), math.exp(-math.tau * high / RATE)
+    slow = fast = soft = 0.0
+    out = []
+    for lap in range(2):
+        for x in white:
+            fast += (x - fast) * (1 - b)
+            soft += (fast - soft) * (1 - b)                                     # 高处多滤一道，水声不带沙沙的刺
+            slow += (soft - slow) * (1 - a)
+            if lap:
+                out.append(soft - slow)
+    level = math.sqrt(sum(v * v for v in out) / len(out))
+    return [v / level for v in out]
+
+
+def bubble(values, start, frequency, length, gain):
+    """一个气泡：短短一声往上滑的水音，越过结尾就绕回开头。"""
+    count, total = int(length * 5 * RATE), len(values)
+    for i in range(count):
+        t = i / RATE
+        values[(start + i) % total] += gain * min(1.0, t * 900) * math.exp(-t / length) * math.sin(math.tau * frequency * (t + .9 * t * t / length))
+
+
+def water_loop(rng, seconds, wheel):
+    """瀑布：低处的轰响、水帘的沙响和不断破开的气泡。水车：竹筒一只接一只倒水，木轴偶尔吱一声。"""
+    total = int(seconds * RATE)
+    white = [rng.uniform(-1, 1) for _ in range(total)]
+    layers = [ringed_band(white, 240, 1300), ringed_band(white[total // 3:] + white[:total // 3], 1300, 6200)]
+    layers.append(ringed_band(white[total // 5:] + white[:total // 5], 55, 230))
+    turns = [(k, rng.uniform(0, math.tau)) for k in (1, 2, 3, 5, 8, 13)]        # 整数圈的起伏，循环边界上接得住
+    values = []
+    for i in range(total):
+        u = i / total
+        swell = 1 + .16 * sum(math.sin(math.tau * k * u + phase) for k, phase in turns) / 2.4
+        if wheel:
+            since = (u * 3 % 1) * seconds / 3                                   # 一圈声里倒三回，和轮子上竹筒的间隔一样
+            pour = min(1.0, since / .07) * math.exp(-max(0.0, since - .42) / .26)
+            values.append(layers[0][i] * (.10 + .62 * pour) + layers[1][i] * (.045 + .34 * pour) * swell + layers[2][i] * .10 * swell)
+        else:
+            values.append((layers[2][i] * .95 + layers[0][i] * .62) * swell + layers[1][i] * .30 * (2 - swell))
+    for _ in range(int(seconds * (34 if wheel else 95))):
+        at = rng.random()
+        if wheel and rng.random() < .8:                                         # 气泡大多跟在倒下来的那股水后面
+            at = (rng.randrange(3) + min(.62, .03 + rng.expovariate(5.5))) / 3
+        size = rng.random() ** 2
+        bubble(values, int(at * total) % total, 1750 - 1250 * size + rng.uniform(-90, 90), .006 + .022 * size, rng.uniform(.35, 1.1) * (1.0 if wheel else .85))
+    if wheel:
+        for k in range(26):                                                     # 木轴：一小串越来越密的涩响
+            bubble(values, int((.735 + .00052 * k ** 1.55) * total), 410 + 5 * k, .010, .30 * math.sin(math.pi * (k + 1) / 27))
+    start = min((i for i in range(total) if values[i - 1] < 0 <= values[i]), key=lambda i: abs(values[i]))
+    return values[start:] + values[:start]
 
 
 def boss_telegraph(t, seconds, noise):
@@ -100,8 +155,8 @@ def boss_defeat(t):
 def generate(name, seconds):
     rng = random.Random(20260908)
     low = 0.0
-    values = []
-    for index in range(int(seconds * RATE)):
+    values = water_loop(rng, seconds, name == "wheel_water.wav") if name in ("waterfall.wav", "wheel_water.wav") else []
+    for index in range(0 if values else int(seconds * RATE)):
         t = index / RATE
         if name == "island_wind.wav":
             low = low * .985 + rng.uniform(-1, 1) * .015
@@ -135,7 +190,7 @@ def generate(name, seconds):
         values.append(value if name in LOOPS else value * min(1, max(0, seconds - t) / .12))
     peak = max(abs(v) for v in values)
     # 环境风比提示音轻，峰值有明确上限，循环边界归零。嗡声介于风与提示音之间：听得见、盖不过枪声。
-    target = .09 if name == "island_wind.wav" else .12 if name in ("gnat_buzz.wav", "frog_chorus.wav") else .32
+    target = .09 if name == "island_wind.wav" else .12 if name in ("gnat_buzz.wav", "frog_chorus.wav") else .17 if name in LOOPS else .32
     scale = target / max(peak, .001)
     with wave.open(str(OUT / name), "wb") as wav:
         wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))

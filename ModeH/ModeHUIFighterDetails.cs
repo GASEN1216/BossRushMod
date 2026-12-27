@@ -1,10 +1,10 @@
-// 鸭王杯专属对照页、押品网格与结算页主体。官方界面没有双队属性对照和多物品押注，沿用本模式共享模态外壳。
+// 鸭王杯专属对照页与结算页主体。官方界面没有双队属性对照，沿用本模式共享模态外壳。
 //
 // 2026-09-25 owner 实测赛前看盘 / 押物品 / 结算三页全乱：根因是官方 ScrollRect prefab 的 content 自带竖排布局，
 // 手动摆放的卡片被压成一列小圆点、属性与装备挤到左边被裁掉（StripLayoutControllers）。本轮顺带重排：
 //   - 看盘页一屏放下双方：场次与赔率合成一行；每名选手一张横卡（立绘 + 名字 + 右侧装备图标 / 下方属性格），
 //     双方卡型一致，放得下两行属性用高卡，否则一行八项的矮卡，再放不下才滚动；
-//   - 押物品页是整卡可点的物品格，选中是主色描边 + 角标；
+//   - 押物品页当时是整卡可点的物品格（2026-12-25 随押物品下线，绘制已删）；
 //   - 结算页按内容收高：奖品一排居中，战报单按行数收高，不再配一整块空框。
 using System;
 using System.Collections.Generic;
@@ -387,61 +387,6 @@ namespace BossRush
 
         #endregion
 
-        #region 押物品页
-
-        /// <summary>
-        /// 押物品选择页：一句说明，下面是整卡可点的物品格（官方图标 + 右下数量 + 名字一行 + 估值小字）。
-        /// 选中格描边换主色、底色染一点主色、右上角「√ 已押上」。格数随身上物品变化，放不下就滚动。
-        /// </summary>
-        private static void CreateItemBetGrid(Transform surface, Vector2 panelSize,
-            ModeHPageContent content, float topY)
-        {
-            float width = panelSize.x - ModeHUI.SafeMargin * 2f;
-            TextMeshProUGUI hint = DetailText(surface, "StakeHint", content.Body,
-                new Vector2(-width * 0.5f, topY - panelSize.y * 0.5f), new Vector2(width, 34f),
-                17f, BossRushUIColors.TextSecondary, TextAlignmentOptions.Center);
-            hint.enableAutoSizing = false;
-            topY -= 46f;
-            if (content.Cards.Count == 0) return;
-
-            float floor = -panelSize.y * 0.5f + GetFloorReserve(panelSize, content, GetActionBandReserve(panelSize, content));
-            float gridWidth = width - 24f;
-            int columns = Mathf.Max(1, Mathf.FloorToInt((gridWidth + ItemCardGap) / (ItemCardMinWidth + ItemCardGap)));
-            float cardWidth = (gridWidth - (columns - 1) * ItemCardGap) / columns;
-            int rows = (content.Cards.Count + columns - 1) / columns;
-            float total = rows * (ItemCardHeight + ItemCardGap) - ItemCardGap + 8f;
-            Transform host = CreateScrollHost(surface, panelSize, topY, Mathf.Max(ItemCardHeight + 8f, topY - floor), total).transform;
-            for (int i = 0; i < content.Cards.Count; i++)
-            {
-                ModeHCardData item = content.Cards[i];
-                if (item == null) continue;
-                float x = -gridWidth * 0.5f + cardWidth * 0.5f + (i % columns) * (cardWidth + ItemCardGap);
-                GameObject card = BossRushUI.CreateCard("StakeItem_" + i, host,
-                    new Vector2(x, -4f - (i / columns) * (ItemCardHeight + ItemCardGap) - ItemCardHeight * 0.5f),
-                    new Vector2(cardWidth, ItemCardHeight), BossRushUIColors.SurfaceRaised,
-                    item.IsSelected ? BossRushUIColors.Accent : ModeHUI.ResolveRarityColor(item.GameQuality), true);
-                RectTransform cardRect = card.GetComponent<RectTransform>();
-                cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 1f);
-                CreateItemIcon(card.transform, "Item", new ModeHItemIconData
-                { Icon = item.Icon, Count = item.Count, Quality = item.GameQuality },
-                    new Vector2(0f, -14f - ItemIconSize * 0.5f), ItemIconSize, true, false);
-                TextMeshProUGUI itemName = DetailText(card.transform, "Name", item.Title,
-                    new Vector2(-cardWidth * 0.5f + 12f, -24f - ItemIconSize), new Vector2(cardWidth - 24f, 28f),
-                    16f, BossRushUIColors.TextPrimary, TextAlignmentOptions.Center);
-                itemName.enableWordWrapping = false;
-                itemName.enableAutoSizing = false;
-                TextMeshProUGUI worth = DetailText(card.transform, "Value", item.Subtitle,
-                    new Vector2(-cardWidth * 0.5f + 12f, -50f - ItemIconSize), new Vector2(cardWidth - 24f, 40f),
-                    13f, BossRushUIColors.TextSecondary, TextAlignmentOptions.Top);
-                worth.enableAutoSizing = false;
-                if (item.IsSelected) AddSelectedBadge(card.transform, item.SelectedBadge);
-                if (item.OnClick != null)
-                    MakeCardClickable(card.transform, new UnityEngine.Events.UnityAction(item.OnClick), item.IsSelected);
-            }
-        }
-
-        #endregion
-
         #region 结算页
 
         /// <summary>结算页主体：奖品一排居中 → 按行数收高的战报单 → （有的话）二选一卡片紧跟在下面。</summary>
@@ -653,10 +598,6 @@ namespace BossRush
         private const float StatGridRowHeight = 30f;
         private const float StatStackedRowHeight = 46f;
         private const float StatCellGap = 12f;
-        private const float ItemCardHeight = 176f;
-        private const float ItemCardMinWidth = 172f;
-        private const float ItemCardGap = 14f;
-        private const float ItemIconSize = 72f;
         /// <summary>结算页收高的下限（横幅 + 一两行战报 + 动作带也不显得局促）。</summary>
         private const float ReportMinHeight = 470f;
         /// <summary>敌方的强调色（竖条、属性条）：暖红，和我方主色青一眼分开。</summary>

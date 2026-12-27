@@ -1,20 +1,24 @@
 # -*- coding: utf-8 -*-
-u"""天空岛路灯夜里照亮周围（2026-10-01，COMPAT）。
+u"""天空岛路灯夜里照亮周围（2026-10-01，COMPAT；2026-12-24 改成真点光）。
 
-岛上的环境着色器是 UniversalMaterialType=Unlit：延迟管线的点光源照不到地面和墙面，灯罩也只是画出来的不透明玻璃，
-原先塞在灯罩里的发光灯芯被挡住，夜里路灯既不亮也不照亮周围。现在：
 - 生成器（sky_island_surface_materials）把 Tripo 路灯 / 铜灯柱的灯罩玻璃面分进带自发光的材质，并在玻璃中心、
   护栏灯与石灯的发光部位登记灯位，全部摆放结束后写成场景标记 NightLamp_<种类>_<序号>，清单进 geometry.json 的 nightLamps；
-- 运行时 SkyIslandStreetLamps 在夜里把玩家附近的灯写进着色器全局数组（环境着色器自己加灯光），最近几盏另放真实点光源。
+- 岛面、房屋、草木换成真正受光的着色器（SkyIslandSurface）之后，官方延迟管线的点光照得到它们：
+  运行时 SkyIslandStreetLamps 夜里给玩家附近的灯各放一个点光源；
+- 点光按距离平方衰减，灯头自己会糊成一团白：亮着的灯位另写进 _SkyLampAt，物件着色器只拿它给灯头减光。
 
 钉住：
 1. 证据：Validation/sky_island_geometry.json 的 nightLamps 覆盖四种灯、名字是 NightLamp_<种类>_<三位序号> 且不重名；
    两种灯罩玻璃材质带自发光与暖色 emissionRgba；不再有被挡住的旧灯芯（lantern() 的 Tripo 分支不画 Glow 球）。
 2. 生成器：灯位在全部摆放结束后才写成标记；摆放裁决平移 / 撤下时灯位同步（snapshot / rollback / fit 三处）。
 3. C#：标记前缀与生成器一致；会话在光照之后 Apply、光照 Tick 之后 Tick、光照释放之前 Dispose；
-   Tick 在白天（系数 ≤ 0）先早返，挑灯、写数组、建光源都在早返之后，真实光源只在 EnsureLights 里懒建；
-   昼夜系数口径：星夜全亮、晴昼 / 晨光熄灭、暮色介于两者之间（按 SkyIslandLighting 四档日光色复算）。
-反向验证：在内存里恢复错误写法（删 Tick 调用、Apply 里建光源、把早返挪到挑灯之后、证据删一种灯），每条必须转红。
+   Tick 在白天（系数 ≤ 0）先早返，挑灯、建光源都在早返之后，光源只在 EnsureLights 里懒建；同时亮着的不投影、不超过 MAX_LIGHTS 盏；
+   每种登记过的灯都有自己的照明参数；昼夜系数口径：星夜全亮、晴昼 / 晨光熄灭、暮色介于两者之间（按 SkyIslandLighting 四档日光色复算）；
+4. 灯位数组只减光不加光：每次刷新都写灯位与盏数，灭灯时盏数归零（否则白天灯头还是黑的）；着色器那头数组长度等于 MaxLights，
+   只有 SkySolid 读，只乘在反照率与光滑度上，不进自发光；
+5. 灯照得到岛面：观感着色器（local-only，本机有源时才核对）都声明 UniversalMaterialType=Lit 并带 UniversalGBuffer，
+   哪一个退回 Unlit，夜里它就又是一片黑。
+反向验证：在内存里恢复错误写法（删 Tick 调用、Apply 里建光源、把早返挪到挑灯之后、灭灯不归零、着色器拿灯位加光、数组长度对不上、证据删一种灯、着色器退回 Unlit），每条必须转红。
 """
 import json
 import re
@@ -30,6 +34,10 @@ LAMPS = ROOT / "SkyIsland/SkyIslandStreetLamps.cs"
 SESSION = ROOT / "SkyIsland/SkyIslandSession.cs"
 SESSION_TICK = ROOT / "SkyIsland/SkyIslandSessionTick.cs"
 LIGHTING = ROOT / "SkyIsland/SkyIslandLighting.cs"
+SHADERS = ROOT / "ArtSource/SkyIsland/surface"
+# 夜灯要照亮的面：地面、草木、房屋物件。水、云、雾、粒子、归航阵走前向，不在此列。
+LIT = ("SkyLand", "SkyPlant", "SkyGrass", "SkySolid")
+MAX_LIGHTS = 16
 KINDS = {"glass_street_lamp", "glass_brass_lamp_post", "rail", "stone"}
 GLASS = ("Sky_TripoStreetLampGlass", "Sky_TripoBrassLampPostGlass")
 
@@ -113,8 +121,20 @@ def night_factor(source, r, g, b):
 def check_runtime(lamps, session, tick, lighting, errors):
     if 'MarkerPrefix = "NightLamp_"' not in lamps:
         errors.append("MARKER_PREFIX_DRIFT")
-    if "internal const int MaxShaderLamps = 16;" not in lamps:
-        errors.append("SHADER_LAMP_CAPACITY_DRIFT: 与着色器 SKY_ISLAND_MAX_LAMPS=16 不一致")
+    limit = re.search(r"internal const int MaxLights = (\d+);", lamps)
+    if not limit or not 6 <= int(limit.group(1)) <= MAX_LIGHTS:
+        errors.append("LIGHT_COUNT: 同时亮着的点光要在 6–%d 盏之间" % MAX_LIGHTS)
+    for signature, piece in (("internal void Tick(Vector3 viewer, Color sun)", "Shader.SetGlobalVectorArray(LampAt, spots);"),
+                             ("internal void Tick(Vector3 viewer, Color sun)", "Shader.SetGlobalFloat(LampCountId, count);"),
+                             ("private void Clear()", "Shader.SetGlobalFloat(LampCountId, 0f);")):
+        if piece not in (body_of(lamps, signature) or ""):
+            errors.append("LAMP_DIM_STALE: %s 里要有 %s" % (signature, piece))
+    if "light.shadows = LightShadows.None;" not in lamps:
+        errors.append("LAMP_SHADOWS: 夜灯不投影")
+    profile = body_of(lamps, "internal static void Profile(") or ""
+    for kind in sorted(KINDS):
+        if 'case "%s":' % kind not in profile:
+            errors.append("LAMP_PROFILE_MISSING: %s" % kind)
     apply_at = session.find("streetLamps.Apply(root);")
     if apply_at < 0 or apply_at < session.find("lighting.Apply(root);"):
         errors.append("APPLY_NOT_AFTER_LIGHTING")
@@ -128,7 +148,7 @@ def check_runtime(lamps, session, tick, lighting, errors):
         errors.append("APPLIED_SUN_MISSING")
     body = body_of(lamps, "internal void Tick(Vector3 viewer, Color sun)") or ""
     early = body.find("if (factor <= 0f)")
-    for heavy in ("SelectNearest(", "SetGlobalVectorArray(", "EnsureLights()"):
+    for heavy in ("SelectNearest(", "EnsureLights()"):
         at = body.find(heavy)
         if early < 0 or at < 0 or at < early:
             errors.append("DAYTIME_WORK_BEFORE_EARLY_RETURN: %s" % heavy)
@@ -141,17 +161,42 @@ def check_runtime(lamps, session, tick, lighting, errors):
         errors.append("NIGHT_FACTOR_SEMANTICS: %r" % values)
 
 
-def run(geometry, generator, placement, surfaces, lamps, session, tick, lighting):
+def check_shaders(shaders, lamps, errors):
+    if not shaders:
+        return
+    common, limit = shaders.get("SkyCommon") or "", re.search(r"internal const int MaxLights = (\d+);", lamps)
+    size = re.search(r"float4 _SkyLampAt\[(\d+)\];", common)
+    if not size or not limit or size.group(1) != limit.group(1):
+        errors.append("LAMP_ARRAY_SIZE: 着色器的灯位数组要和 MaxLights 一样长")
+    if "dim = min(dim," not in (body_of(common, "half SkyLampDim(float3 p)") or ""):
+        errors.append("LAMP_DIM_ADDS: SkyLampDim 只能往下压")
+    solid = shaders.get("SkySolid") or ""
+    if re.search(r"_SkyLampAt|SkyLampDim", "".join(shaders.get(name) or "" for name in LIT if name != "SkySolid")) or solid.count("SkyLampDim(") != 1:
+        errors.append("LAMP_DIM_ADDS: 灯位只给物件的灯头减光")
+    if "o.albedo = color * cloud * input.extra.z;" not in solid or re.search(r"o\.glow[^;]*extra\.z", solid):
+        errors.append("LAMP_DIM_ADDS: 减光只乘在反照率上")
+    for name in LIT:
+        text = shaders.get(name)
+        if text is None:
+            errors.append("SHADER_MISSING: %s" % name)
+        elif not re.search(r'"UniversalMaterialType"\s*=\s*"Lit"', text) or not re.search(r'"LightMode"\s*=\s*"UniversalGBuffer"', text):
+            errors.append("SHADER_NOT_LIT: %s 收不到夜灯" % name)
+
+
+def run(geometry, generator, placement, surfaces, lamps, session, tick, lighting, shaders):
     errors = []
     count = check_evidence(geometry, errors)
     check_generator(generator, placement, surfaces, errors)
     check_runtime(lamps, session, tick, lighting, errors)
+    check_shaders(shaders, lamps, errors)
     return errors, count
 
 
 def main():
     inputs = [json.loads(GEOMETRY.read_text(encoding="utf-8")), read(GENERATOR), read(PLACEMENT), read(SURFACES),
-              read(LAMPS), read(SESSION), read(SESSION_TICK), read(LIGHTING)]
+              read(LAMPS), read(SESSION), read(SESSION_TICK), read(LIGHTING),
+              dict({name: read(SHADERS / (name + ".shader")) if (SHADERS / (name + ".shader")).is_file() else None for name in LIT}, SkyCommon=read(SHADERS / "SkyCommon.hlsl"))
+              if (SHADERS / "SkyCommon.hlsl").is_file() else {}]
     errors, count = run(*inputs)
     # 反向：每一种错误写法都必须被抓到。
     probes = 0
@@ -168,7 +213,14 @@ def main():
          "DAYTIME_WORK_BEFORE_EARLY_RETURN"),
         ("stone lamps dropped", 0, lambda g: dict(g, nightLamps=[l for l in g.get("nightLamps", []) if l.get("kind") != "stone"]),
          "EVIDENCE_LAMP_KIND_MISSING"),
+        ("lamps stay dimmed", 4, lambda s: s.replace("Shader.SetGlobalFloat(LampCountId, 0f);", "", 1), "LAMP_DIM_STALE"),
+        ("lamp adds light", 8, lambda g: dict(g, SkySolid=g["SkySolid"].replace("o.albedo = color * cloud * input.extra.z;", "o.albedo = color * cloud; o.glow += input.extra.z;")), "LAMP_DIM_ADDS"),
+        ("array too short", 8, lambda g: dict(g, SkyCommon=g["SkyCommon"].replace("_SkyLampAt[14]", "_SkyLampAt[8]")), "LAMP_ARRAY_SIZE"),
+        ("too many lights", 4, lambda s: re.sub(r"MaxLights = \d+;", "MaxLights = 40;", s), "LIGHT_COUNT"),
+        ("land unlit again", 8, lambda g: {k: v.replace('"Lit"', '"Unlit"') for k, v in g.items()}, "SHADER_NOT_LIT"),
     ):
+        if index == 8 and not inputs[8]:
+            continue
         mutated = list(inputs)
         mutated[index] = mutate(mutated[index])
         found, _ = run(*mutated)
@@ -178,7 +230,7 @@ def main():
     if errors:
         print("SkyIslandStreetLampGuard: FAIL\n  - " + "\n  - ".join(errors))
         sys.exit(1)
-    print("SkyIslandStreetLampGuard: PASS (%d night lamps, %d in-memory probes rejected)" % (count, probes))
+    print("SkyIslandStreetLampGuard: PASS (%d night lamps, %d in-memory probes rejected%s)" % (count, probes, "" if inputs[8] else ", shaders SKIP (local-only)"))
 
 
 if __name__ == "__main__":

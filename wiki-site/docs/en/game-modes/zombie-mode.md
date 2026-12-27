@@ -114,26 +114,6 @@
 
 ### Elite Zombies
 
-<div class="brs-gallery">
-
-![Titan](/images/codex/zombie-boss-titan.webp)
-*Titan*
-
-![Hunter](/images/codex/zombie-boss-hunter.webp)
-*Hunter*
-
-![Splitter](/images/codex/zombie-boss-splitter.webp)
-*Splitter*
-
-![Shielder](/images/codex/zombie-boss-shielder.webp)
-*Shielder*
-
-![Corruptor](/images/codex/zombie-boss-corruptor.webp)
-*Corruptor*
-
-</div>
-
-
 - Carry 1–3 affixes; drop **5** purification stars (80–150 points total).
 - Base: HP ×2.50, damage ×1.50, speed ×1.10; from pollution **≥15**: HP ×3.20, damage ×1.70, speed ×1.30.
 - Pollution then applies: HP ×`(1 + pollution × 0.05)`, damage ×`(1 + pollution × 0.04)`, speed unchanged; affix multipliers stack.
@@ -224,6 +204,26 @@
 - Corruptor calls a Corpse Ball whose burst explodes landing spot after landing spot.
 
 ## Boss System
+
+<div class="brs-gallery">
+
+![Titan](/images/codex/zombie-boss-titan.webp)
+*Titan*
+
+![Hunter](/images/codex/zombie-boss-hunter.webp)
+*Hunter*
+
+![Splitter](/images/codex/zombie-boss-splitter.webp)
+*Splitter*
+
+![Shielder](/images/codex/zombie-boss-shielder.webp)
+*Shielder*
+
+![Corruptor](/images/codex/zombie-boss-corruptor.webp)
+*Corruptor*
+
+</div>
+
 
 - 5 Boss types, each dropping **8** purification stars (300–700 points total). Format: HP / damage / scale / speed multipliers:
 - **Titan** — ×35 / ×1.8 / ×1.8 / ×0.7

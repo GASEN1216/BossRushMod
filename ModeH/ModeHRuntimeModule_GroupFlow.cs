@@ -1083,8 +1083,9 @@ namespace BossRush
             record.aliasKey = string.Empty;
             record.archetypeId = ModeHGroupHallOfFame.ArchetypeTag;
             record.temperamentId = string.Empty;
-            record.quirkId = ModeHGroupHallOfFame.EncodeScore(wins, matches, ComputeGroupSeasonNet());
-            record.anomalyId = string.Empty;
+            string seasonTag; // 筹码赛季的记号；旧档里押过真钱的那一季是空串
+            record.quirkId = ModeHGroupHallOfFame.EncodeScore(wins, matches, ComputeGroupSeasonScore(out seasonTag));
+            record.anomalyId = seasonTag;
             record.signatureCommandId = mvp;
             record.scarIds = new List<string>();
             record.matchReportIds = tokens;
@@ -1100,7 +1101,7 @@ namespace BossRush
             return record;
         }
 
-        /// <summary>名人堂页：群战赛季按胜场、净赚排名，本季那一行高亮；旧版冠军记录排在后面。</summary>
+        /// <summary>名人堂页：筹码赛季按筹码、押中场数排在前，押真钱的旧赛季按押中场数、净赚排在后；本季那一行高亮；旧版冠军记录排最后。</summary>
         private ModeHPageContent BuildGroupHallOfFamePageContent()
         {
             ModeHPageContent page = new ModeHPageContent();
@@ -1116,15 +1117,17 @@ namespace BossRush
                 {
                     ModeHHallOfFameRecordDto record = ranked[i];
                     int wins, matches;
-                    long net;
-                    if (!ModeHGroupHallOfFame.TryDecodeScore(record, out wins, out matches, out net)) continue;
+                    long score;
+                    if (!ModeHGroupHallOfFame.TryDecodeScore(record, out wins, out matches, out score)) continue;
                     rank++;
                     bool mine = string.Equals(record.hallOfFameId, currentId, StringComparison.Ordinal);
                     if (mine) currentRank = rank;
                     ModeHCardData card = new ModeHCardData();
                     card.Title = L10n.T("第 " + rank + " 名", "#" + rank) + " · "
                         + L10n.T("押中 " + wins + " / " + matches + " 场", wins + " / " + matches + " called");
-                    card.Subtitle = L10n.T("净赚 ", "Net ") + FormatSignedMoney(net);
+                    card.Subtitle = ModeHGroupHallOfFame.IsChipRecord(record)
+                        ? L10n.T("筹码 ", "Chips ") + FormatMoney(score)
+                        : L10n.T("净赚 ", "Net ") + FormatSignedMoney(score);
                     List<string> body = new List<string>();
                     if (!string.IsNullOrEmpty(record.signatureCommandId))
                         body.Add(L10n.T("头号功臣：", "MVP: ") + ResolveOfficialBossName(record.signatureCommandId));

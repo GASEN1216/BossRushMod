@@ -19,7 +19,7 @@ internal static partial class Program
     private static void EnvoyNumbers()
     {
         Check(StormEnvoyRules.Health < StormLordRules.Health && StormEnvoyRules.Health / 5000f == 3.5f, "一匣 5000 三匣半打死岚使，比岚君薄");
-        Check(StormEnvoyRules.Damage > StormLordRules.TailDamage && StormEnvoyRules.Light * 2f == StormEnvoyRules.Damage && StormEnvoyRules.Burn < StormEnvoyRules.Light, "招少，每下比岚君重；蹭着减半，火是磨的");
+        Check(StormEnvoyRules.Damage >= StormLordRules.Damage && StormEnvoyRules.Damage < StormLordRules.TailDamage && StormEnvoyRules.Light * 2f == StormEnvoyRules.Damage && StormEnvoyRules.Burn < StormEnvoyRules.Light, "和岚君的普通招一样重，没有它的尾巴重；蹭着减半，火是磨的");
         Check(StormEnvoyRules.BreakDamage * 4f <= StormEnvoyRules.Health && StormEnvoyRules.DownSeconds >= 3f, "断招的门槛够低，倒得够久");
         Check(StormEnvoyRules.Gap(1f) > StormEnvoyRules.Gap(0.4f) && StormEnvoyRules.Gap(0.1f) >= 0.8f, "半血后更急，但总有喘气的空");
         Check(StormEnvoyRules.Ids.Length == StormEnvoyRules.Count && StormEnvoyRules.Casts == StormEnvoyRules.Common + 1 && StormEnvoyRules.Ultimate == StormEnvoyRules.Common, "三只，各三个普通招一个必杀");
@@ -160,6 +160,15 @@ internal static partial class Program
         mask = StormEnvoyRules.Mark(mask, StormEnvoyKind.Derail);
         Check(mask == StormEnvoyRules.AllBeaten && StormEnvoyRules.LordDue(true, mask) && !StormEnvoyRules.LordDue(false, mask), "三只都打过它才来");
         Check(!StormEnvoyRules.LordDue(true, mask | StormEnvoyRules.LordBeaten), "打赢过它以后要摇铃");
+        for (int beaten = 0; beaten < 16; beaten++)
+        {
+            Check(!StormEnvoyRules.ShadowDue(false, beaten), "岚潮还没外溢，天上没有它的影子");
+            Check(StormEnvoyRules.ShadowDue(true, beaten) == ((beaten & StormEnvoyRules.LordBeaten) == 0), "外溢以后有影子，打赢它就不再来，岚使打没打过不管");
+        }
+        Check(StormLordRules.ShadowWait(true, 0f) == StormLordRules.ShadowFirstMin && StormLordRules.ShadowWait(true, 1f) == StormLordRules.ShadowFirstMax && StormLordRules.ShadowWait(false, 0f) >= 120f
+            && StormLordRules.ShadowWait(false, 1f) <= 360f && StormLordRules.ShadowWait(false, 0f) < StormLordRules.ShadowWait(false, 1f), "影子隔几分钟来一回，头一回早些");
+        Check(StormLordRules.ShadowPast - 40.6f >= 22f && StormLordRules.ShadowLead >= 27f && StormLordRules.ShadowSideMax <= 6f, "从镜头外飞来、整条飞出镜头，从脚边过");
+        Check(Math.Abs(StormLordRules.ShadowLead / StormLordRules.ShadowSpeed - StormLordRules.ShadowRoarAt) < 0.15f, "吼得最沉的时候头正好掠到脚边");
         Check(StormEnvoyRules.BreakCrystals > 0 && StormEnvoyRules.BreakCrystals < StormEnvoyRules.Crystals, "断招只给几块岚晶，大头在打死以后");
     }
 }

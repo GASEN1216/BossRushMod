@@ -308,7 +308,7 @@ def check_single_sites():
     if sorted(hide_hits) != sorted([(BODY, 1), (LORD_BODY, 1), (ENVOY_BODY, 1)]):
         err("CharacterShellVisuals.Hide( 只许在 BestiaryBody、StormLordBody 与 StormEnvoyBody 的构造函数里各调一次：%s" % [(p.relative_to(ROOT).as_posix(), n) for p, n in hide_hits])
     else:
-        for path, signature in ((BODY, "private BestiaryBody("), (LORD_BODY, "private StormLordBody("), (ENVOY_BODY, "private StormEnvoyBody(")):
+        for path, signature in ((BODY, "private BestiaryBody("), (LORD_BODY, "internal StormLordBody("), (ENVOY_BODY, "private StormEnvoyBody(")):
             ctor = block_after(read(path), signature)
             if ctor is None or "CharacterShellVisuals.Hide(" not in ctor:
                 err("CharacterShellVisuals.Hide( 要在 %s 的构造函数里" % path.stem)

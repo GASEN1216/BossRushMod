@@ -381,6 +381,12 @@ namespace BossRush
                 }
                 // 上一季挂着没结的押金（崩在比赛中、换过档）原样退回：新赛季的 runId 不同
                 ReconcileCashBetOnRestore();
+                if (!CanReplaceChipSeason(ModeHProfilePersistence.LoadCurrent()))
+                {
+                    if (_owner != null) _owner.ShowMessage(L10n.T("上一季奖金尚未保存，请稍后重试。", "The previous season's winnings haven't been saved. Please try again later."));
+                    AbortSetup("chip_settlement_pending", false);
+                    return;
+                }
                 ModeHRuntimeGates.SetRunOwnerActive(true);
 
                 if (!TryTransition(ModeHLifecycle.None, ModeHLifecycle.EntryIntent, "scene_intent_matched")

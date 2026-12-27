@@ -187,18 +187,20 @@ namespace BossRush
             int maxQuality)
         {
             float highChance = Mathf.Clamp01(bonusFactor);
-            float lowTotalWeight = 1f - highChance;
-            float[] qualityWeights = new float[9];
+            float lowWeight = (1f - highChance) * 0.25f;
 
-            for (int quality = 1; quality <= 4; quality++)
+            // 直接读取当前品质的权重，避免每次抽取分配数组。
+            float WeightFor(int quality)
             {
-                qualityWeights[quality] = lowTotalWeight * 0.25f;
+                switch (quality)
+                {
+                    case 5: return highChance * 0.4f;
+                    case 6: return highChance * 0.3f;
+                    case 7: return highChance * 0.2f;
+                    case 8: return highChance * 0.1f;
+                    default: return quality >= 1 && quality <= 4 ? lowWeight : 0f;
+                }
             }
-
-            qualityWeights[5] = highChance * 0.4f;
-            qualityWeights[6] = highChance * 0.3f;
-            qualityWeights[7] = highChance * 0.2f;
-            qualityWeights[8] = highChance * 0.1f;
 
             float totalWeight = 0f;
             for (int quality = minQuality; quality <= maxQuality; quality++)
@@ -209,7 +211,7 @@ namespace BossRush
                     continue;
                 }
 
-                totalWeight += qualityWeights[quality];
+                totalWeight += WeightFor(quality);
             }
 
             if (totalWeight <= 0f)
@@ -226,7 +228,7 @@ namespace BossRush
                     continue;
                 }
 
-                roll -= qualityWeights[quality];
+                roll -= WeightFor(quality);
                 if (roll <= 0f)
                 {
                     return quality;

@@ -14,10 +14,14 @@ namespace BossRush
 {
     internal sealed class StormLordPearl : StormLordMove
     {
-        private readonly Vector3[] land = new Vector3[8];
-        private readonly StormMark[] marks = new StormMark[2];
-        private SpriteRenderer halo, core, ring;
+        private readonly Vector3[] land = new Vector3[10];
+        private readonly StormLordMark[] marks = new StormLordMark[2];
+        private SpriteRenderer halo, core;
+        private readonly StormLordPane[] shell = new StormLordPane[2];
+        private readonly StormLordBolt[] arcs = new StormLordBolt[2];
         private TrailRenderer tail;
+        private Vector3 struckAt;
+        private float arcAt = -9f;
         private Transform pearl;
         private ParticleSystem motes, drops, mist;
         private Light lamp;
@@ -30,32 +34,37 @@ namespace BossRush
 
         protected override void Build()
         {
-            for (int i = 0; i < 2; i++) marks[i] = new StormMark(Root, StormLord.Ink);
+            for (int i = 0; i < 2; i++) marks[i] = new StormLordMark(Root, StormLord.Ink);
             pearl = new GameObject("Pearl").transform;
             pearl.SetParent(Root, false);
             Sprite soft = BossRushFxKit.GetSoftCircleSprite();
             halo = BossSignatureFx.Board(Root, "Halo", soft, BossRushFxBlend.Additive, BossRushFxKit.GainSoft);
             core = BossSignatureFx.Board(Root, "Core", soft, BossRushFxBlend.Additive, BossRushFxKit.GainHot);
-            ring = BossSignatureFx.Board(Root, "Ring", BossRushFxKit.GetShapeSprite(BossRushParticleShape.Star), BossRushFxBlend.Additive, BossRushFxKit.GainBright);
+            Mesh ball = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+            for (int i = 0; i < 2; i++)
+            {
+                // 里头一团墨色的风核，外头裹一层断断续续的电
+                StormLordLook look = i == 0 ? StormLordLook.Wind(1f, 0f) : StormLordLook.Spark();
+                look.Tiling = i == 0 ? new Vector4(1.4f, 0.5f, 2f, 1.6f) : new Vector4(2.4f, 0.8f, 2.2f, 1.7f);
+                look.Scroll = new Vector4(i == 0 ? 0.7f : -1.4f, 0.3f, i == 0 ? -0.5f : 0.8f, -0.3f);
+                look.Edge = new Vector4(0.12f, 0.12f, 0f, 0f);
+                look.Shape = i == 0 ? new Vector4(-0.05f, 0.6f, 0.8f, 0.1f) : new Vector4(0.57f, 0.32f, 0.9f, 0.5f);
+                if (i == 0) { look.Cover = 0.95f; look.Meet = 0f; look.Main = look.Main * 0.55f; look.Hot = look.Hot * 0.35f; }
+                shell[i] = StormLordPane.Open(Root, "Shell" + i, StormLordPaint.Flow, ball, false, 12 + i);
+                look.Apply(shell[i]);
+                arcs[i] = new StormLordBolt(Root, 0.07f, 0.35f);
+            }
             motes = StormFx.Sparks(Root, BossSignatureFx.MoonWhite, 120, 0.3f, 0.04f);
             drops = StormFx.Sparks(Root, BossSignatureFx.MoonWhite, 160, 1.4f, 0.05f);
             mist = StormFx.Puffs(Root, "Mist", new Color(0.6f, 0.68f, 0.72f), 0.42f, 1.9f, 40, 1);
             lamp = BossSignatureFx.Lamp(Root, Vector3.zero, BossSignatureFx.MoonWhite, 9f);
-            tail = pearl.gameObject.AddComponent<TrailRenderer>();
-            tail.sharedMaterial = BossRushFxKit.GetShapeMaterial(BossRushParticleShape.GlowDot, BossRushFxBlend.Additive, BossRushFxKit.GainSoft);
-            tail.time = 0.32f;
-            tail.minVertexDistance = 0.2f;
-            tail.widthCurve = new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(1f, 0f));
-            tail.startColor = BossSignatureFx.A(BossSignatureFx.MoonWhite, 0.7f);
-            tail.endColor = BossSignatureFx.A(StormLord.Ink.Main, 0f);
-            tail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            tail.emitting = false;
+            tail = StormLordTrail.Open(pearl, Vector3.zero, 1.5f, 0.36f, StormLordLook.Spark(), 11);
         }
 
         /// <summary>下一跳落在哪：追着人，但一跳最多这么远。</summary>
         private Vector3 Target(Vector3 last)
         {
-            Vector3 d = StormBossActor.Flat(Aim(0.45f) - last);
+            Vector3 d = StormBossActor.Flat(Aim(StormLordRules.PearlLead) - last);
             return L.Floor(last + Vector3.ClampMagnitude(d, StormLordRules.PearlStep));
         }
 
@@ -82,10 +91,12 @@ namespace BossRush
         {
             hops = StormLordRules.PearlHops(L.Phase);
             Come(8f, 3.4f, 0.95f);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxChimeStone, L.Body.HeadAt);
+            L.Sound.Play(StormCue.Glow, L.Body.HeadAt);
             while (Age < StormLordRules.PearlSpit)
             {
                 float k = Age / StormLordRules.PearlSpit;
+                L.Body.Charge = k;
+                L.Body.Jaw = 1.05f;
                 Stay(L.Up * (1.2f * k) + Vector3.up * (0.6f * k));
                 L.Look(L.PlayerAt + Vector3.up * (1f + 3f * (1f - k)), 0.14f);
                 if (Age > StormLordRules.PearlSpit - 0.3f && next == 0) land[0] = Target(L.PlayerAt);
@@ -95,7 +106,7 @@ namespace BossRush
             from = L.Body.MouthAt;
             tail.Clear();
             tail.emitting = true;
-            BossSignatureFx.Sound(BossRushInkSkin.SfxBellDing, from);
+            L.Sound.Play(StormCue.Spit, from);
             float total = StormLordRules.PearlTotal(hops), start = StormLordRules.PearlSpit + StormLordRules.PearlLag;
             bool diving = false;
             while (Age < total)
@@ -103,11 +114,12 @@ namespace BossRush
                 float t = Age;
                 while (next < hops && t >= StormLordRules.PearlLand(next)) Bounce();
                 if (t < start) { Stay(L.Up * 1.2f - Vector3.up * (0.6f * (t - StormLordRules.PearlSpit)), 0.16f); L.Look(at, 0.08f); }
-                else
+                else if (Mine)
                 {
-                    if (!diving) { diving = true; dive = L.Body.Joint; diveSpeed = (land[0] - dive).normalized * Mathf.Max(6f, L.Speed); BossSignatureFx.Sound(BossRushInkSkin.SfxBrushSweep, dive); }
+                    if (!diving) { diving = true; dive = L.Body.Joint; diveSpeed = (land[0] - dive).normalized * Mathf.Max(6f, L.Speed); L.Sound.Follow(StormCue.Pass, () => L.Body.HeadAt); }
                     L.Carry(Chaser(t));
                     L.Body.Spine.Wave = 0.4f;
+                    L.Body.Jaw = PlayerFrom(L.Body.HeadAt) < 5f ? 1.1f : 0.5f;
                     if (Age - biteAt > 0.7f && t < total - 0.5f && (PlayerFrom(L.Body.HeadAt) < StormLordRules.PearlBite || PlayerFrom(L.Body.Joint) < StormLordRules.PearlBite) && Mathf.Abs(L.Body.Joint.y - L.PlayerAt.y) < 3.5f
                         && L.Hit(StormLordRules.Damage, L.Body.Joint - L.Heading * 2f)) biteAt = Age;
                 }
@@ -116,7 +128,7 @@ namespace BossRush
                     caught = true;
                     caughtAt = Age;
                     tail.emitting = false;
-                    BossSignatureFx.Sound(BossRushInkSkin.SfxBellHum, at);
+                    L.Sound.Play(StormCue.Catch, at);
                     BossRushFxKit.PlayBurst(at, BossRushFxKit.Glint(BossSignatureFx.MoonWhite, 3.4f, 0.24f));
                 }
                 yield return null;
@@ -128,7 +140,9 @@ namespace BossRush
         private void Bounce()
         {
             Vector3 p = land[next];
-            StormFx.Thud(p, 3f, StormLord.Ink.Main, 0.35f, BossRushInkSkin.SfxChimeStone);
+            StormLordBurst.Slam(L, p, StormLordRules.PearlRadius * 1.25f, 0.62f, StormCue.Pearl);
+            struckAt = p;
+            arcAt = Age;
             StormFx.Ring(mist, p, 0.5f, 7, 3f, 0.8f, 1.5f, 0.7f);
             for (int i = 0; i < 18; i++) BossSignatureFx.Put(drops, p + Vector3.up * 0.2f, StormFx.AnyDir() * StormFx.Rnd(2f, 6f) + Vector3.up * StormFx.Rnd(2f, 6f), StormFx.Rnd(0.05f, 0.1f), StormFx.Rnd(0.3f, 0.6f));
             if (PlayerFrom(p) <= StormLordRules.PearlRadius + StormBossRules.Body * 0.5f) L.Hit(StormLordRules.WindDamage, p);
@@ -158,12 +172,20 @@ namespace BossRush
             float grown = spat ? 1f : BossSignatureFx.Smooth((Age - 0.25f) / 0.8f), off = caught ? 1f - BossSignatureFx.Smooth((Age - caughtAt) / 0.25f) : 1f, level = grown * off;
             Quaternion view = BossSignatureFx.ViewRotation();
             float beat = 1f + 0.08f * Mathf.Sin(Age * 14f);
-            BossSignatureFx.Face(halo, view, 3.2f * grown * beat, 3.2f * grown * beat, StormLord.Ink.Main, 0.55f * level);
-            BossSignatureFx.Face(core, view, 1.05f * grown, 1.05f * grown, BossSignatureFx.MoonWhite, level);
-            BossSignatureFx.Face(ring, view, 2.6f * beat, 2.6f * beat, BossSignatureFx.MoonWhite, 0.35f * level);
+            BossSignatureFx.Face(halo, view, 3f * grown * beat, 3f * grown * beat, StormLord.Ink.Main, 0.4f * level);
+            BossSignatureFx.Face(core, view, 0.7f * grown, 0.7f * grown, BossSignatureFx.MoonWhite, 0.6f * level);
             if (halo != null) halo.transform.position = at;
             if (core != null) core.transform.position = at;
-            if (ring != null) ring.transform.position = at;
+            for (int i = 0; i < 2; i++)
+            {
+                shell[i].transform.SetPositionAndRotation(at, Quaternion.Euler(Age * (i == 0 ? 130f : -90f), Age * 210f, 20f));
+                shell[i].transform.localScale = Vector3.one * ((1.25f + 0.4f * i) * grown * beat);
+                shell[i].Show(level * (i == 0 ? 1.1f : 0.8f));
+                // 落地那一下电往地里钻；还含在嘴里时电丝往牙上跳
+                float since = Age - arcAt, arc = since < 0.24f ? 1f - since / 0.24f : 0f;
+                if (arc > 0f) arcs[i].Show(at, struckAt + StormFx.Dir(i * 180f + 40f) * (StormLordRules.PearlRadius * 0.7f), arc * arc * off);
+                else arcs[i].Show(at, at, 0f);
+            }
             if (lamp != null) { lamp.transform.position = at; lamp.intensity = 2.2f * level; }
             if (!spat && UnityEngine.Random.value < dt * 50f)
             {
@@ -176,7 +198,7 @@ namespace BossRush
                 marks[0].Show(land[next], StormLordRules.PearlRadius, Mathf.Clamp01((Age - StormLordRules.PearlLand(next - 1)) / hop), Mathf.Clamp01((Age - spit + 0.3f) / 0.2f));
             else marks[0].Hide();
             int follow = Mathf.FloorToInt((Age - spit - StormLordRules.PearlLag) / hop);
-            if (Age > spit + hop && follow < hops && !Landed)
+            if (Mine && Age > spit + hop && follow < hops && !Landed)
             {
                 follow = Mathf.Max(0, follow);
                 if (follow < next) marks[1].Show(land[follow], StormLordRules.PearlBite, Mathf.Clamp01(1f - (StormLordRules.PearlLand(follow) + StormLordRules.PearlLag - Age) / hop), 0.85f);
@@ -191,12 +213,13 @@ namespace BossRush
         private const float Fat = 0.95f;
         private StormLordTrace lane;
         private readonly StormLordTrace[] gusts = new StormLordTrace[2];
-        private readonly BossFxCrack[] cracks = new BossFxCrack[12];
+        private readonly StormLordWall[] walls = new StormLordWall[2];
+        private StormLordWall vent;
         private ParticleSystem dust, chips, grit;
         private readonly float[] ground = new float[StormLordSpine.Nodes];
         private Vector3 foot, dir, side;
-        private float slammed = -1f;
-        private bool locked;
+        private float slammed = -1f, blowing = -1f;
+        private bool locked, split;
 
         protected override bool Rolling { get { return slammed >= 0f && Age - slammed < 1.6f; } }
 
@@ -204,17 +227,35 @@ namespace BossRush
         {
             lane = new StormLordTrace(Root, StormLord.Ink);
             for (int i = 0; i < 2; i++) gusts[i] = new StormLordTrace(Root, StormLord.Ink, 2);
+            for (int i = 0; i < 2; i++) walls[i] = new StormLordWall(Root, StormLordLook.Wind(3.2f, 0.4f), 6 + i);
+            StormLordLook up = StormLordLook.Wind(3.4f, 0f);
+            up.Scroll = new Vector4(0.1f, -1.4f, -0.1f, -2.4f);
+            vent = new StormLordWall(Root, up, 5);
             dust = StormFx.Dust(Root, StormLord.Ink, 130, 0.55f, 2f);
             chips = StormFx.Sparks(Root, BossSignatureFx.Ember, 160, 1.3f, 0.05f);
             grit = StormFx.Sparks(Root, BossSignatureFx.MoonWhite, 200, 0.5f, 0.07f);
         }
+
+        /// <summary>身子砸在地上几秒了，还没砸是 −1。</summary>
+        internal float Lying { get { return slammed < 0f ? -1f : Age - slammed; } }
+
+        /// <summary>从身子指向主角那一侧。</summary>
+        internal Vector3 Lee()
+        {
+            float along, across;
+            Where(foot, dir, out along, out across);
+            return across >= 0f ? side : -side;
+        }
+
+        /// <summary>雨从 rain 那个方向扫过来，at 这一处是不是被横躺的身子挡着。</summary>
+        internal bool Dams(Vector3 at, Vector3 rain) { return StormLordChain.Dammed(at.x, at.z, rain.x, rain.z, foot.x, foot.z, dir.x, dir.z); }
 
         private void Line()
         {
             Vector3 d = StormBossActor.Flat(Aim(0.25f) - foot);
             if (d.sqrMagnitude > 1f) dir = d.normalized;
             side = StormFx.Side(dir);
-            lane.Lay(L, foot, dir, StormLordRules.WhipLong);
+            lane.Lay(L, foot + dir * StormLordRules.WhipFrom, dir, StormLordRules.WhipTo - StormLordRules.WhipFrom);
         }
 
         protected override IEnumerator Run()
@@ -235,19 +276,19 @@ namespace BossRush
                 L.Fly(path, Glide(path.Total, Mathf.Clamp01(k), pace));
                 L.Wings(1f - 0.6f * Mathf.Clamp01(k * 1.4f - 0.4f), 30f, 0f, 1.6f, 14f, 0.1f);
                 L.Arena.Pull(1f);
-                L.Body.Shade = 0.5f;
+                L.Body.Shade = 0.3f * (1f - Mathf.Clamp01(k));   // 竖起来以后影子全叠在脚下一点，只剩一团黑
                 if (k >= 1f) { Pole(0f); L.Look(L.PlayerAt, 0.1f); }
                 if (Age < StormLordRules.WhipLock) Line();
                 else if (!locked)
                 {
                     locked = true;
-                    BossSignatureFx.Sound(BossRushInkSkin.SfxBellDing, L.PlayerAt);
+                    L.Sound.Tell(StormCue.TellCrush, foot + dir * Mathf.Clamp(Vector3.Dot(L.PlayerAt - foot, dir), 0f, StormLordRules.WhipLong), StormLordRules.WhipStart - StormLordRules.WhipLock + StormLordRules.WhipFall + StormLordRules.WhipLag);
                     for (int i = 0; i < ground.Length; i++) ground[i] = L.Floor(foot + dir * (StormLordSpine.Length - i * StormLordSpine.Spacing)).y + Fat;
                 }
                 yield return null;
             }
 
-            BossSignatureFx.Sound(BossRushInkSkin.SfxSoulRise, L.PlayerAt);
+            L.Sound.Play(StormCue.Fall, L.Body.Joint);
             const float full = StormLordRules.WhipFall + StormLordRules.WhipLag;
             bool hit = false, blown = false;
             float along, across, end = full + StormLordRules.WhipLie;
@@ -258,7 +299,7 @@ namespace BossRush
                 L.Wings(0.55f, 40f, 0f, 0.3f, 3f, 0.1f);
                 L.Look(L.Body.Joint + dir * 6f, 0.05f);
                 Where(foot, dir, out along, out across);
-                if (!hit && along > -1f && along < StormLordRules.WhipLong + 3f && Mathf.Abs(across) < StormLordRules.WhipHalf && t < full + 0.1f
+                if (!hit && along > StormLordRules.WhipFrom && along < StormLordRules.WhipTo && Mathf.Abs(across) < StormLordRules.WhipHalf && t < full + 0.1f
                     && StormLordRules.WhipAngle(t, Mathf.Clamp(along, 0f, StormLordRules.WhipLong)) >= 80f)
                     hit = L.Hit(StormLordRules.TailDamage, L.PlayerAt - side * (Mathf.Sign(across) * 2f));
                 if (t >= full)
@@ -297,10 +338,9 @@ namespace BossRush
 
         private void Slam()
         {
-            BossSignatureFx.Sound(BossRushInkSkin.SfxWarDrum, L.PlayerAt);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxTempleBell, L.PlayerAt);
+            L.Sound.Play(StormCue.Slam, foot + dir * Mathf.Clamp(Vector3.Dot(L.PlayerAt - foot, dir), 0f, StormLordRules.WhipLong));
             DragonKingFxShared.Shake(L.PlayerAt + dir * 3f, 1.2f);
-            for (int i = 0; i < 5; i++) BossFxBrushWave.Launch(L.Floor(foot + dir * (3f + i * 6f)), 4.2f, StormLord.Ink.Main, 0.7f);
+            for (int i = 0; i < 3; i++) StormLordBurst.Slam(L, L.Floor(foot + dir * (4f + i * 9f)), 3.4f, 0.7f, StormCue.None);
             for (int i = 0; i < 60; i++)
             {
                 float s = i % 2 == 0 ? 1f : -1f;
@@ -308,12 +348,6 @@ namespace BossRush
                 p.y = L.PlayerAt.y + 0.3f;
                 if (i < 44) StormFx.Lay(dust, p + side * s, side * (s * StormFx.Rnd(3f, 8f)) + Vector3.up * StormFx.Rnd(0.6f, 1.8f), StormFx.Rnd(1.3f, 2.5f), StormFx.Rnd(0.8f, 1.3f));
                 BossSignatureFx.Put(chips, p + side * s, side * (s * StormFx.Rnd(2f, 8f)) + Vector3.up * StormFx.Rnd(3f, 9f), StormFx.Rnd(0.05f, 0.12f), StormFx.Rnd(0.5f, 1f));
-            }
-            for (int i = 0; i < cracks.Length; i++)
-            {
-                float s = i % 2 == 0 ? 1f : -1f, far = 2f + i * 2.2f;
-                Vector3 a = L.Floor(foot + dir * far + side * (s * 0.8f));
-                cracks[i] = new BossFxCrack(Root, a, L.Floor(a + side * (s * StormFx.Rnd(2.2f, 4.2f)) + dir * StormFx.Rnd(-1.5f, 1.5f)), 0.35f, 0.12f, 7);
             }
             L.Arena.ShatterAlong(foot, dir, 0f, StormLordRules.WhipLong, 1f);
         }
@@ -340,25 +374,29 @@ namespace BossRush
             if (slammed < 0f)
             {
                 float k = Mathf.Clamp01((Age - 0.35f) / (StormLordRules.WhipStart - 0.35f));
-                if (k > 0f) lane.Show(k * 2.2f, StormLordRules.WhipHalf, 0.8f * k, 0.65f * k * k, 0.85f * k, dt);
+                L.Body.Charge = k;
+                if (k > 0f) lane.Show(k * 2.2f, StormLordRules.WhipHalf, 0.85f * k, k, Mathf.Clamp01(k * 1.4f), dt, k);
                 return;
             }
             float t = Age - slammed, gust = StormLordRules.WhipGust(t);
             // 砸完以后沟里先透出青光，再推开
-            if (t < StormLordRules.WhipVent) lane.Show(1f, StormLordRules.WhipHalf, 0.9f, 0.9f * t / StormLordRules.WhipVent, 0.4f, dt);
-            else lane.Fade(dt * 0.4f);
+            if (t < StormLordRules.WhipVent) lane.Show(1f, StormLordRules.WhipHalf, 0.9f, t / StormLordRules.WhipVent, 0.5f, dt);
+            else { lane.Fade(dt * 0.4f, split ? 0f : 2.8f); split = true; }
             for (int i = 0; i < 2; i++)
             {
                 if (gust >= 0f) gusts[i].Show(1f, 0.6f, 0.75f, 0.9f * (1f - 0.6f * gust / StormLordRules.WhipVentFar), 0.6f, 1f);
                 else if (t > StormLordRules.WhipVent) gusts[i].Fade(dt * 4f);
+                // 推出去的是一堵风墙，墙脚就是吹到人的那条线
+                if (gust >= 0f) blowing = Age;
+                float s = i == 0 ? 1f : -1f, level = blowing < 0f ? 0f : 1f - BossSignatureFx.Smooth((Age - blowing) / 0.3f), far = gust >= 0f ? gust : StormLordRules.WhipVentFar;
+                if (level <= 0f) { walls[i].Off(); continue; }
+                Vector3 a = L.Floor(foot + side * (s * far));
+                walls[i].Show(a, L.Floor(a + dir * StormLordRules.WhipLong), 3.4f, side * (s * 2.6f), level);
             }
-            float gone = BossSignatureFx.Smooth((t - 2.6f) / 1.8f), warm = 1f - BossSignatureFx.Smooth(t / 1.4f);
-            for (int i = 0; i < cracks.Length; i++)
-            {
-                if (cracks[i] == null) continue;
-                cracks[i].Reveal(BossSignatureFx.EaseOut(t / 0.16f));
-                cracks[i].Show(0.8f * (1f - gone), BossSignatureFx.Ember, 0.6f * warm, 1f);
-            }
+            // 沟里先往上喷：喷得最高那一刻，两边的风就推出去了
+            float rise = t / StormLordRules.WhipVent, spout = Mathf.Clamp01(rise * 1.6f) * (1f - BossSignatureFx.Smooth((rise - 1f) / 0.5f));
+            if (spout > 0.01f) vent.Show(foot, foot + dir * StormLordRules.WhipLong, 0.6f + 4f * rise * rise, Vector3.zero, spout);
+            else vent.Off();
             if (Landed && Since > 3.6f) Close(0.3f);
         }
     }
@@ -366,7 +404,9 @@ namespace BossRush
     internal sealed class StormLordChase : StormLordMove
     {
         private ParticleSystem chips, spray;
-        private StormMark mark;
+        private StormLordSlash jaws;
+        private TrailRenderer wash;
+        private StormLordMark mark;
         private Vector3 landing, facing;
         private float bitAt = -9f, lungeAt = -9f, climb;
         private bool down;
@@ -375,7 +415,9 @@ namespace BossRush
 
         protected override void Build()
         {
-            mark = new StormMark(Root, StormLord.Ink);
+            mark = new StormLordMark(Root, StormLord.Ink);
+            jaws = new StormLordSlash(Root);
+            wash = StormLordTrail.Open(Root, Vector3.zero, 3.4f, 0.8f, StormLordLook.Dust(3f, 0.8f), 3);
             chips = StormFx.Sparks(Root, BossSignatureFx.Ember, 120, 1.2f, 0.05f);
             spray = StormFx.Sparks(Root, BossSignatureFx.MoonWhite, 140, 1f, 0.05f);
         }
@@ -396,7 +438,7 @@ namespace BossRush
                 yield return null;
             }
             down = true;
-            StormFx.Thud(landing, 6f, StormLord.Ink.Main, 0.9f);
+            StormLordBurst.Slam(L, landing, 3.4f, 1.3f);
             facing = StormBossActor.Flat(L.PlayerAt - L.Body.Joint).normalized;
             Vector3 heading = StormBossActor.Flat(L.Heading);
             if (heading.sqrMagnitude > 0.01f) facing = Vector3.RotateTowards(heading.normalized, facing, 1.2f, 0f);
@@ -426,6 +468,7 @@ namespace BossRush
                 L.Carry(next);
                 spine.Wave = 0.25f;
                 spine.Bank = 0.35f;
+                L.Body.Jaw = lunging ? 1.15f : PlayerFrom(at) < 7f ? 0.75f : 0.3f;
                 L.Wings(0.42f, 46f, 0f, 1.3f, 10f, 0.15f);
                 L.Look(lunging ? at + facing * 12f : L.PlayerAt + Vector3.up * 0.8f, lunging ? 0.05f : 0.1f);
                 L.Solid(false, climb < 0.5f);
@@ -457,7 +500,12 @@ namespace BossRush
         {
             float k = Mathf.Clamp01(Age / StormLordRules.ChaseDrop);
             if (!down) mark.Show(landing, 2.6f, k, Mathf.Clamp01(k * 4f));
-            else mark.Fade(Age - StormLordRules.ChaseDrop, 2f);
+            else mark.Hide();
+            float bite = (Age - lungeAt) / 0.34f;
+            Vector3 f = StormBossActor.Flat(facing);
+            if (jaws != null) jaws.Show(L.Body.MouthAt - f * 1.4f, 3.4f, 1.7f, f.sqrMagnitude > 0.01f ? Quaternion.LookRotation(f).eulerAngles.y - 80f : 0f, 160f * BossSignatureFx.EaseOut(bite * 1.6f), 0.4f, bite < 1f && lungeAt > 0f ? 1f - bite * bite : 0f);
+            if (wash != null) wash.emitting = down && !Landed && climb < 0.6f;
+            if (wash != null) wash.transform.position = L.Floor(L.Body.Spine.Point(3f)) + Vector3.up * 0.4f;
             if (Landed && Since > 1f) Close(0.3f);
         }
     }
@@ -467,21 +515,25 @@ namespace BossRush
         private const int All = StormLordRules.Spikes + 1, Lines = StormLordRules.Spikes * 2;
         private readonly Vector3[] foot = new Vector3[All], from = new Vector3[All];
         private readonly LineRenderer[] bone = new LineRenderer[All], glow = new LineRenderer[All];
-        private readonly LineRenderer[] thread = new LineRenderer[Lines], spark = new LineRenderer[Lines], slash = new LineRenderer[Lines], shadow = new LineRenderer[Lines];
-        private readonly StormMark[] marks = new StormMark[All];
+        private readonly LineRenderer[] thread = new LineRenderer[Lines], spark = new LineRenderer[Lines];
+        private readonly LineRenderer[] slash = new LineRenderer[Lines];
+        private readonly StormLordPane[] slashInk = new StormLordPane[Lines];
+        private readonly StormLordTrace[] shadow = new StormLordTrace[Lines * 2];   // 两刀各一套：第二刀的线得重新铺，第一刀的口子还在凉
+        private readonly bool[] laid = new bool[Lines * 2];
+        private readonly StormLordMark[] marks = new StormLordMark[All];
         private readonly float[] shotAt = new float[All];
         private readonly bool[] stuck = new bool[All];
         private ParticleSystem chips, glints;
         private Vector3 center;
         private float cutAt = -9f, gone = -1f;
-        private int pull = -1;
+        private int pull = -1, sliced;
 
         protected override void Build()
         {
             for (int i = 0; i < All; i++)
             {
                 shotAt[i] = -1f;
-                marks[i] = new StormMark(Root, StormLord.Ink);
+                marks[i] = new StormLordMark(Root, StormLord.Ink);
                 marks[i].Hide();
                 bone[i] = Straight("Bone", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 0.34f, 8);
                 glow[i] = Straight("BoneEdge", BossRushFxBlend.Additive, BossRushFxKit.GainBright, 0.09f, 9);
@@ -490,10 +542,18 @@ namespace BossRush
             {
                 thread[i] = Straight("ThreadInk", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, 0.2f, 9);
                 spark[i] = Straight("Thread", BossRushFxBlend.Additive, BossRushFxKit.GainBright, 0.07f, 10);
-                shadow[i] = StormFx.Brush(Root, "ThreadShade", BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, StormLordRules.StringHalf * 1.6f, 1);
-                if (shadow[i] != null) shadow[i].positionCount = 0;
-                slash[i] = StormFx.Brush(Root, "Slash", BossRushFxBlend.Additive, BossRushFxKit.GainBright, 0.3f, 11);
-                if (slash[i] != null) { slash[i].alignment = LineAlignment.View; slash[i].positionCount = 0; }
+                shadow[i] = new StormLordTrace(Root, StormLord.Ink);
+                shadow[Lines + i] = new StormLordTrace(Root, StormLord.Ink);
+                LineRenderer line = slash[i] = new GameObject("Slash").AddComponent<LineRenderer>();
+                line.transform.SetParent(Root, false);
+                line.alignment = LineAlignment.View;
+                line.textureMode = LineTextureMode.Stretch;
+                line.widthMultiplier = 0.8f;
+                line.positionCount = 0;
+                slashInk[i] = StormLordPane.On(line.gameObject, line, StormLordPaint.Flow, 11);
+                StormLordLook look = StormLordLook.Blade(2.4f);
+                look.Edge = new Vector4(0.5f, 0.5f, 0.04f, 0.08f);
+                look.Apply(slashInk[i]);
             }
             chips = StormFx.Sparks(Root, BossSignatureFx.Ember, 90, 1.3f, 0.05f);
             glints = StormFx.Sparks(Root, BossSignatureFx.MoonWhite, 220, 0.2f, 0.06f);
@@ -522,14 +582,14 @@ namespace BossRush
         {
             shotAt[i] = Age;
             from[i] = L.Body.RidgePoint(0.15f + 0.12f * i, 1.2f);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxBellDing, from[i]);
+            L.Sound.Play(StormCue.Shoot, from[i]);
         }
 
         protected override IEnumerator Run()
         {
             center = L.Floor(L.PlayerAt);
             float turn = StormFx.Rnd(0f, 72f);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxBellHum, center);
+            L.Sound.Follow(StormCue.Growl, () => L.Body.HeadAt);
             int shot = 0;
             for (int cut = 0; cut < 2; cut++)
             {
@@ -545,10 +605,10 @@ namespace BossRush
                         for (int i = 0; i < StormLordRules.Spikes; i++) foot[i] = L.Floor(center + StormFx.Dir(turn + i * 72f) * StormLordRules.StringRing);
                         foot[StormLordRules.Spikes] = center;
                     }
-                    if (cut == 0) while (shot < StormLordRules.Spikes && Age >= StormLordRules.StringShoot + shot * StormLordRules.StringEach) Shoot(shot++);
-                    else if (shot == StormLordRules.Spikes) Shoot(shot++);
+                    // 正中那根也跟着落：第一刀一割完，第二刀的线当场就看得见
+                    while (shot < All && Age >= StormLordRules.StringShoot + shot * StormLordRules.StringEach) Shoot(shot++);
                     for (int i = 0; i < shot; i++) if (!stuck[i] && Age - shotAt[i] >= StormLordRules.StringFlight) Stick(i);
-                    if (!rang && Age > at - 0.35f) { rang = true; BossSignatureFx.Sound(BossRushInkSkin.SfxBellHum, center); }
+                    if (!rang && Age > at - 0.35f) { rang = true; L.Sound.Play(StormCue.Taut, center); }
                     yield return null;
                 }
                 Cut(cut);
@@ -562,7 +622,8 @@ namespace BossRush
         private void Stick(int i)
         {
             stuck[i] = true;
-            StormFx.Thud(foot[i], 1.8f, StormLord.Ink.Main, 0.22f, BossRushInkSkin.SfxChimeStone);
+            StormFx.Thud(foot[i], 1.8f, StormLord.Ink.Main, 0.22f, null);
+            L.Sound.Play(StormCue.Spike, foot[i]);
             for (int k = 0; k < 8; k++) BossSignatureFx.Put(chips, foot[i] + Vector3.up * 0.2f, StormFx.AnyDir() * StormFx.Rnd(1f, 4f) + Vector3.up * StormFx.Rnd(2f, 5f), StormFx.Rnd(0.04f, 0.09f), 0.45f);
         }
 
@@ -571,9 +632,9 @@ namespace BossRush
         private void Cut(int which)
         {
             cutAt = Age;
+            sliced = which;
             struck = false;
-            BossSignatureFx.Sound(BossRushInkSkin.SfxBrushSweep, center);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxBellShatter, center);
+            L.Sound.Play(StormCue.Cut, center);
             DragonKingFxShared.Shake(L.PlayerAt + L.Up * 3f, 0.6f);
             int a, b;
             for (int i = 0; i < Lines; i++)
@@ -608,9 +669,8 @@ namespace BossRush
             for (int i = 0; i < All; i++)
             {
                 float t = shotAt[i] < 0f ? -1f : (Age - shotAt[i]) / StormLordRules.StringFlight;
-                bool due = i < StormLordRules.Spikes ? Age > 0.1f : pull >= 1;
                 if (t >= 1f) marks[i].Fade(Age - shotAt[i] - StormLordRules.StringFlight, 1.6f);
-                else if (due) marks[i].Show(foot[i], 0.6f, Mathf.Clamp01(t), 0.8f);
+                else if (Age > 0.1f) marks[i].Show(foot[i], 0.6f, Mathf.Clamp01(t), 0.8f);
                 if (t < 0f) continue;
                 Vector3 tip = foot[i] - Vector3.up * 0.15f, top = foot[i] + Vector3.up * 1.7f + tilt;
                 if (t < 1f)
@@ -625,10 +685,12 @@ namespace BossRush
             int a, b;
             float at = StormLordRules.StringCut + Mathf.Max(0, pull) * StormLordRules.StringAgain, since = Age - cutAt;
             bool cutting = since < 0.3f;
+            int now = cutting ? sliced : Mathf.Max(0, pull);   // 刀光没灭之前，画的还是刚割的那一套
+            for (int i = 0; i < Lines; i++) if (laid[(1 - now) * Lines + i]) shadow[(1 - now) * Lines + i].Fade(dt * 1.6f);
             for (int i = 0; i < Lines; i++)
             {
-                bool any = StormLordRules.StringPair(Mathf.Max(0, pull), i, out a, out b) && stuck[a] && stuck[b];
-                if (!any || gone >= 0f && !cutting) { Set(thread[i], center, center, BossSignatureFx.Ink, 0f); Set(spark[i], center, center, BossSignatureFx.Ink, 0f); Set(slash[i], center, center, BossSignatureFx.Ink, 0f); Shade(i, center, center, 0f); continue; }
+                bool any = StormLordRules.StringPair(now, i, out a, out b) && stuck[a] && stuck[b];
+                if (!any || gone >= 0f && !cutting) { Set(thread[i], center, center, BossSignatureFx.Ink, 0f); Set(spark[i], center, center, BossSignatureFx.Ink, 0f); Swipe(i, center, center, 0f); Shade(now * Lines + i, center, center, -1f, 0f, dt); continue; }
                 // 线从垂着到绷直，越绷越亮，割下去那一下全白
                 float left = at - Age, tense = cutting ? 1f : Mathf.Clamp01(1f - left / 0.95f), hum = cutting ? 0f : Mathf.Sin(Age * 90f + i) * 0.03f * tense;
                 Vector3 p = foot[a] + Vector3.up * (1.3f + hum), q = foot[b] + Vector3.up * (1.3f - hum);
@@ -637,17 +699,34 @@ namespace BossRush
                 Set(spark[i], p, q, Color.Lerp(StormLord.Ink.Main, BossSignatureFx.GoldWhite, flash), Mathf.Max(flash, 0.25f + 0.65f * tense * tense));
                 if (spark[i] != null) spark[i].widthMultiplier = 0.07f + 0.06f * flash;
                 // 割下去那一下是一笔干笔，从这头抹到那头，不是一根亮棍
-                Set(slash[i], p, Vector3.Lerp(p, q, BossSignatureFx.EaseOut(since / 0.09f)), StormLord.Ink.Hot, cutting ? flash * flash : 0f);
-                Shade(i, foot[a], foot[b], Mathf.Max(0.55f + 0.35f * tense, flash));
+                Swipe(i, p, Vector3.Lerp(p, q, BossSignatureFx.EaseOut(since / 0.09f)), cutting ? flash : 0f);
+                Shade(now * Lines + i, foot[a], foot[b], cutting ? -1f : tense, flash, dt);
             }
             if (gone >= 0f && Age - gone > 1f) Close(0.2f);
         }
 
-        /// <summary>线在地上的影子就是割下来的那一条。</summary>
-        private void Shade(int i, Vector3 a, Vector3 b, float level)
+        private void Swipe(int i, Vector3 a, Vector3 b, float level)
         {
-            Vector3 lift = Vector3.up * ArenaTrialsFx.GroundLift;
-            Set(shadow[i], a + lift, b + lift, BossSignatureFx.Ink, level);
+            if (level > 0.01f)
+            {
+                if (slash[i].positionCount != 2) slash[i].positionCount = 2;
+                slash[i].SetPosition(0, a);
+                slash[i].SetPosition(1, b);
+            }
+            slashInk[i].Show(level);
+        }
+
+        /// <summary>线在地上的影子就是割下来的那一条：绷紧几成光就推到几成，推到头就割。割完地上留一道口子。</summary>
+        private void Shade(int i, Vector3 a, Vector3 b, float tense, float flash, float dt)
+        {
+            if (tense < 0f) { if (laid[i]) shadow[i].Fade(dt * 1.6f, flash > 0.9f ? 2.6f : 0f); return; }
+            if (!laid[i])
+            {
+                laid[i] = true;
+                Vector3 d = StormBossActor.Flat(b - a);
+                shadow[i].Lay(L, a, d.normalized, d.magnitude);
+            }
+            shadow[i].Show(1f, StormLordRules.StringHalf, 0.7f, tense, 0.35f + 0.65f * tense, dt, tense);
         }
     }
 }

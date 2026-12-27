@@ -62,8 +62,9 @@ namespace BossRush
             Burst("items_megaphone", who.transform);
             var prop = MoonwatchModels.Copy("mw_guide_bullhorn", who.RightHandSocket, who);
             if (prop) UnityEngine.Object.Destroy(prop, .8f);
-            gear.Nearby(who.transform.position, 5, targets);
-            foreach (var victim in targets) Hold(victim, 1, true);
+            gear.Nearby(who.transform.position, 5, targets, true);
+            foreach (var victim in targets)
+                if (!BestiaryWeaponTraits.ImmuneToPlayerDisplacement(victim)) Hold(victim, 1, true);     // Boss 震不住（owner 2026-12-25 选）
             targets.Clear();
         }
 
@@ -188,9 +189,13 @@ namespace BossRush
                 }
                 else
                 {
-                    if (gear.Nearby(at, .7f, targets) == 0) continue;
-                    who = targets[0];
+                    // Boss 踩上不触发，夹子留着（owner 2026-12-25 选）；岚君从上头扫过、蚀日花冠的花心悬着，也不算踩。
+                    gear.Nearby(at, .7f, targets, true);
+                    who = null;
+                    foreach (var near in targets)
+                        if (!gear.Apart(near) && !BestiaryWeaponTraits.ImmuneToPlayerDisplacement(near)) { who = near; break; }
                     targets.Clear();
+                    if (!who) continue;
                 }
                 trap.RemoveAt = Time.time + 2;
                 trap.Open.SetActive(false);

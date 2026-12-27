@@ -253,14 +253,18 @@ namespace BossRush
             if (role == Role.Turf) return;
             if (boss == null) SkyIslandMinionKit.UseScavLoot(clone, scav);
             clone.isBoss = boss != null;
+            // 守备和手下借的是官方首领的身子，血条名字前不带首领的骷髅、星标；具名头目留着自己的标。
+            if (boss == null && BossRushEagerReflectionCache.CharacterRandomPreset_CharacterIconType != null)
+                BossRushEagerReflectionCache.CharacterRandomPreset_CharacterIconType.SetValue(clone, CharacterIconTypes.none);
             clone.nameKey = boss != null ? boss.Key : "BossRush_Moonwatch_" + role;
             clone.showName = clone.showHealthBar = true;
             clone.patrolRange = 3f;
+            // 官方精英的底模带着一圈整屏调色（红、蓝）和头目地图标记，守备借的只是身子，不能走近一个站岗的整片地图就变红。
+            clone.specialAttachmentBases = new List<AISpecialAttachmentBase>();
             if (boss == null) return;
             // 具名头目的生命是设计值：不低于天空岛专属 Boss 的保底，再乘难度。
             clone.health = Math.Max(boss.Life, SkyIslandCombatBalance.BossHealthFloor) * bossHealth;
             if (boss.Marker == "watch-49") TrimCaptainLoot(clone);
-            clone.specialAttachmentBases = new List<AISpecialAttachmentBase>();
         }
     }
 }

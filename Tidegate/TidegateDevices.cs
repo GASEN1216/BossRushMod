@@ -36,6 +36,7 @@ namespace BossRush
         private readonly bool[] valves;
         private bool lighthouseLit, boatArrived, disposed, fittingHandwheel;
         private float boatAt = -1f, reinforceAt = -1f;
+        private readonly TidegateDeviceInteractable[] valveHandles;
         private Transform beam;
         private Light beamLight;
 
@@ -43,7 +44,26 @@ namespace BossRush
         internal int OpenValves { get { int open = 0; foreach (bool v in valves) if (v) open++; return open; } }
         /// <summary>潮位站那一处阀门开了没有（没有这处阀门的旧包按「开了」算，不卡引导）。</summary>
         internal bool TideGaugeOpen { get { return valves.Length <= TideGaugeValve || valves[TideGaugeValve]; } }
+        /// <summary>只剩潮位站那一处没开：它的手轮在挖沙船上，目标行和地图标记都按这个改口。</summary>
+        internal bool OnlyTideGaugeLeft { get { return !TideGaugeOpen && OpenValves == ValveCount - 1; } }
         internal bool BeaconLit { get { return lighthouseLit; } }
+        // 布景（TidegateStage）按下面几项摆阀轮、来船和光柱，自己不另算一份。
+        internal bool ValveOpened(int index) { return index >= 0 && index < valves.Length && valves[index]; }
+        internal bool ValveNeedsHandwheel(int index) { return index == TideGaugeValve; }
+        /// <summary>有人正在拧这处阀门；<paramref name="progress"/> 是读条走了几成。</summary>
+        internal bool ValveTurning(int index, out float progress)
+        {
+            progress = 0f;
+            TidegateDeviceInteractable handle = index >= 0 && index < valveHandles.Length ? valveHandles[index] : null;
+            if (handle == null || valves[index] || !handle.Interacting) return false;
+            var bar = handle.GetProgress();
+            if (bar.total > 0f) progress = Mathf.Clamp01(bar.current / bar.total);
+            return bar.inProgress;
+        }
+        internal bool BoatArrived { get { return boatArrived; } }
+        /// <summary>接应船还有几秒靠岸；没点灯时是 -1。</summary>
+        internal float BoatSecondsLeft { get { return boatAt > 0f ? Mathf.Max(0f, boatAt - Time.time) : -1f; } }
+        internal Transform Beam { get { return lighthouseLit ? beam : null; } }
 
         internal TidegateDevices(TidegateWorld world, TidegateTide tide, TidegateExtraction extraction, TidegateEnemies enemies,
             TidegateSounds sounds, Func<bool> valid, Action<string, bool> announce)
@@ -56,10 +76,11 @@ namespace BossRush
             this.valid = valid;
             this.announce = announce;
             valves = new bool[world.Valves.Count];
+            valveHandles = new TidegateDeviceInteractable[world.Valves.Count];
             for (int i = 0; i < world.Valves.Count; i++)
             {
                 int index = i;
-                Add(world.Valves[i], "Valve" + i, new Vector3(0f, 0.4f, 0f), ValveSeconds,
+                valveHandles[i] = Add(world.Valves[i], "Valve" + i, new Vector3(0f, 0.4f, 0f), ValveSeconds,
                     delegate { return ValveLabel(index); },
                     delegate { return !valves[index]; }, delegate { TurnValve(index); },
                     index == TideGaugeValve ? BossRushItemIds.TidegateHandwheel : 0);
@@ -101,7 +122,7 @@ namespace BossRush
         }
 
         /// <summary>阀门 0 在水厂泵房、1 在镇区泵站、2 在潮位站（要手轮）；顺序与场景包标记 `GP_valve_<i>` 一致。</summary>
-        private static string ValveName(int index)
+        internal static string ValveName(int index)
         {
             switch (index)
             {
@@ -111,8 +132,8 @@ namespace BossRush
             }
         }
 
-        private void Add(Transform anchor, string id, Vector3 offset, float seconds, Func<string> label, Func<bool> available, Action action,
-            int requiredItemId = 0)
+        private TidegateDeviceInteractable Add(Transform anchor, string id, Vector3 offset, float seconds, Func<string> label, Func<bool> available,
+            Action action, int requiredItemId = 0)
         {
             GameObject host = new GameObject("TidegateDevice_" + id);
             host.transform.SetParent(world.Root.transform, false);
@@ -127,6 +148,7 @@ namespace BossRush
                     if (sensor != null) { sensor.radius = 1.1f; sensor.isTrigger = true; }
                 });
             if (device == null) Debug.LogWarning(TidegateRaidScene.LogTag + " 机关交互点创建失败：" + id);
+            return device;
         }
 
         private void TurnValve(int index)
@@ -207,8 +229,9 @@ namespace BossRush
 
         /// <summary>
         /// 打开场景包里预置的光束（作者工程 `Visual/VIS_Fx/LighthouseBeam`，默认未激活）。灯室挂一盏真实点光源，但它只照得亮
-        /// 官方着色器的角色：潮闸镇的地面与建筑是自研着色器（GBuffer 里 albedo 置 0，延迟光源对它们不起作用），
-        /// 所以灯头同时进潮汐 owner 的灯数组（<see cref="TidegateTide.SetBeacon"/>），地面和塔身才和角色一起亮（CR-2026-11-05-020）。
+        /// 官方着色器的角色：潮闸镇的地面与建筑是自研着色器，材质标成 Unlit，URP 的点光和聚光按模板跳过它们，
+        /// 所以灯头同时进潮汐 owner 的灯数组（<see cref="TidegateTide.SetBeacon"/>），地面和塔身才和角色一起亮（CR-2026-11-05-020）；
+        /// 光柱扫过地面的那一道由 <see cref="TidegateStage"/> 写全局量。
         /// 旧包没有这个节点时只少了光，灯塔照常能点。
         /// </summary>
         private void LightBeam()

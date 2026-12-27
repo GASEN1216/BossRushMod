@@ -260,10 +260,12 @@ namespace BossRush
             float preferredMinDistanceSqr = preferredMinDistance * preferredMinDistance;
             float fallbackMinDistanceSqr = ZombieModeTuning.SpawnPointMinPlayerDistance * ZombieModeTuning.SpawnPointMinPlayerDistance;
 
-            // 由近到远扫（同距离按轮转顺序），找到第一个够远的可达点就停：结果与全量扫描取最近相同，
-            // 但不再对每个点都做一次同步 A* 可达性查询。
+            // 先试最近的优先点（没有时试最近的保底点），连通就不用全表排序或额外给保底点寻路。
+            // 扫描从轮转游标开始，等距时保留先遇到的点。只在当前查询内复用结果。
             zombieModeSpawnScanEntries.Clear();
             int startIndex = Mathf.Abs(runState.NextSpawnPointIndex) % points.Count;
+            int firstIndex = -1;
+            float firstDistanceSqr = float.PositiveInfinity;
             for (int offset = 0; offset < points.Count; offset++)
             {
                 int index = (startIndex + offset) % points.Count;
@@ -280,7 +282,23 @@ namespace BossRush
                 entry.Offset = offset;
                 entry.Index = index;
                 zombieModeSpawnScanEntries.Add(entry);
+                bool preferred = distanceSqr >= preferredMinDistanceSqr;
+                bool firstPreferred = firstDistanceSqr >= preferredMinDistanceSqr;
+                if (firstIndex < 0 || (preferred != firstPreferred ? preferred : distanceSqr < firstDistanceSqr))
+                {
+                    firstIndex = index;
+                    firstDistanceSqr = distanceSqr;
+                }
             }
+            if (firstIndex < 0) return false;
+            if (TryResolveZombieModeSpawnPoint(points[firstIndex].Position, false, out position))
+            {
+                zombieModeSpawnScanEntries.Clear();
+                runState.NextSpawnPointIndex = (firstIndex + 1) % points.Count;
+                return true;
+            }
+
+            // 最近点与当前玩家不连通时，继续查其余候选，仍以优先距离、水平距离、轮转顺序取舍。
             zombieModeSpawnScanEntries.Sort(ZombieModeSpawnScanOrder);
 
             int bestPreferredIndex = -1;
@@ -290,6 +308,7 @@ namespace BossRush
             for (int i = 0; i < zombieModeSpawnScanEntries.Count; i++)
             {
                 ZombieModeSpawnScanEntry entry = zombieModeSpawnScanEntries[i];
+                if (entry.Index == firstIndex) continue;
                 bool preferred = entry.DistanceSqr >= preferredMinDistanceSqr;
                 // 已有更近的保底点，又不够「优先距离」的点不可能再改变结果。
                 if (bestFallbackIndex >= 0 && !preferred)
@@ -346,16 +365,20 @@ namespace BossRush
             runState.NextSpawnPointIndex = (startIndex + 1) % 12;
             for (int attempt = 0; attempt < 12; attempt++, startIndex = (startIndex + 1) % 12)
             {
-                if (SpawnPositionHelper.TryFindAroundPlayer(
-                playerPos,
-                ringCount: 12,
-                radius: Mathf.Max(18f, minPlayerDistance + 6f),
-                resolved: out resolved,
-                liftOffset: ZombieModeTuning.NavMeshLiftOffset,
-                minPlayerDistance: minPlayerDistance,
-                navMeshSampleRadius: ZombieModeTuning.NavMeshVirtualSpawnRadius,
-                startIndex: startIndex) &&
-                    TryResolveZombieModeSpawnPoint(resolved, true, out resolved))
+                // 共享方法返回 false 时已经绕完一圈，换起点不会找到新候选。
+                if (!SpawnPositionHelper.TryFindAroundPlayer(
+                        playerPos,
+                        ringCount: 12,
+                        radius: Mathf.Max(18f, minPlayerDistance + 6f),
+                        resolved: out resolved,
+                        liftOffset: ZombieModeTuning.NavMeshLiftOffset,
+                        minPlayerDistance: minPlayerDistance,
+                        navMeshSampleRadius: ZombieModeTuning.NavMeshVirtualSpawnRadius,
+                        startIndex: startIndex))
+                {
+                    break;
+                }
+                if (TryResolveZombieModeSpawnPoint(resolved, true, out resolved))
                 {
                     return true;
                 }
@@ -550,6 +573,68 @@ namespace BossRush
             return false;
         }
 
+        // 官方创建在首次 await 前就会实例化模型、角色与 AI。尸山集结最多同帧补 38 只，
+        // 分裂、支援和周期补员还会与它叠加。所有普通怪共享起点，后续官方装备和回调照常执行。
+        private sealed class ZombieModeSpawnStarts
+        {
+            private const int StartsPerFrame = 3;
+            internal readonly int RunId;
+            private readonly Queue<UniTaskCompletionSource<bool>> waiting = new Queue<UniTaskCompletionSource<bool>>();
+            private int frame;
+            private int started;
+            private bool draining;
+
+            internal ZombieModeSpawnStarts(int runId) { RunId = runId; }
+
+            private bool TryStart()
+            {
+                int current = Time.frameCount;
+                if (current != frame)
+                {
+                    frame = current;
+                    started = 0;
+                }
+                if (started >= StartsPerFrame) return false;
+                started++;
+                return true;
+            }
+
+            internal async UniTask<bool> Enter(ZombieModeRuntimeModule module)
+            {
+                if (waiting.Count == 0 && TryStart()) return true;
+                var turn = new UniTaskCompletionSource<bool>();
+                waiting.Enqueue(turn);
+                if (!draining) Drain(module).Forget();
+                return await turn.Task;
+            }
+
+            // 仅队首驱动一次帧等待。暂停不放行，退局后旧队列独立收尾，不能占用新局名额。
+            private async UniTask Drain(ZombieModeRuntimeModule module)
+            {
+                draining = true;
+                try
+                {
+                    while (waiting.Count > 0)
+                    {
+                        await UniTask.Yield();
+                        while (waiting.Count > 0)
+                        {
+                            if (!module.IsZombieModeRunValid(RunId)) return;
+                            if (module.IsZombieModeRuntimePaused() || !TryStart()) break;
+                            waiting.Dequeue().TrySetResult(true);
+                        }
+                    }
+                }
+                finally
+                {
+                    while (waiting.Count > 0) waiting.Dequeue().TrySetResult(false);
+                    draining = false;
+                }
+            }
+        }
+
+        private ZombieModeSpawnStarts zombieModeSpawnStarts;
+
         internal async UniTask<CharacterMainControl> TrySpawnZombieModeNormalZombieAsync(
             int runId,
             Vector3 position,
@@ -574,15 +659,7 @@ namespace BossRush
                     return null;
                 }
 
-                // 分裂 / 召唤也会直接传入几何偏移点，进入共享生成核心前统一验证。
-                Vector3 reachablePosition;
-                if (!TryResolveZombieModeSpawnPoint(position, false, out reachablePosition) &&
-                    !TryGetZombieModeReliableSpawnPosition(out reachablePosition))
-                {
-                    return null;
-                }
-                position = SpreadZombieModeSpawnPlacement(reachablePosition);
-
+                // 排队也占用在途名额，避免多个来源在等待时重复补足同一缺口。
                 if (!TryReserveZombieModeNormalSpawnSlot(runId))
                 {
                     return null;
@@ -595,81 +672,99 @@ namespace BossRush
                     slotHeld = false;
                     ReleaseZombieModeNormalSpawnSlot(runId);
                 };
-                if (!IsZombieModeNormalSpawnStillAllowed(runId, isSpawnPhaseStillAllowed))
+                try
+                {
+                    if (zombieModeSpawnStarts == null || zombieModeSpawnStarts.RunId != runId)
+                        zombieModeSpawnStarts = new ZombieModeSpawnStarts(runId);
+                    if (!await zombieModeSpawnStarts.Enter(this) ||
+                        !IsZombieModeNormalSpawnStillAllowed(runId, isSpawnPhaseStillAllowed))
+                    {
+                        return null;
+                    }
+
+                    // 分裂 / 召唤也会直接传入几何偏移点。等到真正生成的帧再按当前地形和安全区验证。
+                    Vector3 reachablePosition;
+                    if (!TryResolveZombieModeSpawnPoint(position, false, out reachablePosition) &&
+                        !TryGetZombieModeReliableSpawnPosition(out reachablePosition))
+                    {
+                        return null;
+                    }
+                    position = SpreadZombieModeSpawnPlacement(reachablePosition);
+
+                    // 入口确保 cachedCharacterPresets 已构建（避免依赖 Mode D 先初始化，§1.1）。
+                    owner.EnsureCharacterPresetsCacheReady();
+
+                    bool abortedByPause = false;
+                    UniTaskCompletionSource<CharacterMainControl> tcs = new UniTaskCompletionSource<CharacterMainControl>();
+                    EnemyPresetInfo info = new EnemyPresetInfo
+                    {
+                        name = ZOMBIE_MODE_NORMAL_PRESET_NAME,
+                        displayName = "ZombieMode_NormalZombie",
+                        baseHealth = 100f,
+                    };
+
+                    owner.SpawnEnemyCore(
+                        info,
+                        position,
+                        isBoss: false,
+                        isActiveCheck: () => IsZombieModeNormalSpawnStillAllowed(runId, isSpawnPhaseStillAllowed),
+                        onSpawned: ctx =>
+                        {
+                            CharacterMainControl zombie = ctx.character;
+                            bool phaseStillAllowed = IsZombieModeNormalSpawnStillAllowed(runId, isSpawnPhaseStillAllowed);
+                            bool runtimePaused = IsZombieModeRuntimePaused();
+                            if (!phaseStillAllowed || runtimePaused)
+                            {
+                                abortedByPause = phaseStillAllowed && runtimePaused;
+                                releaseSpawnSlot();
+                                DestroyZombieModePausedSpawnCandidate(zombie);
+                                tcs.TrySetResult(null);
+                                return;
+                            }
+
+                            ZombieModeEnemyKind enemyKind = forceEnemyKind ? forcedEnemyKind : RollZombieModeEnemyKind();
+                            ZombieModeSpecialKind specialKind = enemyKind == ZombieModeEnemyKind.Special
+                                ? RollZombieModeSpecialKind()
+                                : ZombieModeSpecialKind.None;
+                            List<ZombieModeEliteAffix> eliteAffixes = enemyKind == ZombieModeEnemyKind.Elite
+                                ? RollZombieModeEliteAffixes()
+                                : null;
+
+                            zombie.gameObject.name = "ZombieMode_NormalZombie_Run" + runId;
+                            releaseSpawnSlot();
+                            ZombieModeEnemyRuntimeMarker marker = RegisterZombieModeEnemyRuntimeShell(runId, zombie, false, ZombieModeBossKind.Titan, -1, enemyKind, specialKind, eliteAffixes);
+                            owner.SanitizeBossRushZombieSpawn(zombie, "ZombieModeNormal");
+                            PrepareZombieModeSpawnedEnemy(zombie, marker, ZombieModeTuning.NormalZombieForceTraceDistance);
+                            ApplyZombieModeEnemyTuning(zombie, marker);
+                            runState.LivingZombieCount++;
+                            runState.LivingNormalZombieCount++;
+                            // 地图预设点可能落在玩家刚部署的安全区内；生成完成时再次执行边界禁入，
+                            // 避免等到下一次 0.2 秒安全区 tick 才处理。
+                            TryMoveZombieModeEnemyOutsideSafeZone(
+                                zombie.gameObject,
+                                marker,
+                                ShouldSuppressZombieModeEnemyAggroForSafeZone());
+                            owner.RegisterZombieModeEnemyRecoveryAnchorForRuntimeModule(zombie, zombie.transform.position);
+                            tcs.TrySetResult(zombie);
+                        },
+                        onFailed: () =>
+                        {
+                            releaseSpawnSlot();
+                            tcs.TrySetResult(null);
+                        },
+                        applyEquipment: false,
+                        applyBossMultiplier: false,
+                        normalizeDamageMultiplier: false);
+
+                    CharacterMainControl result = await tcs.Task;
+                    if (result != null || !abortedByPause)
+                    {
+                        return result;
+                    }
+                }
+                finally
                 {
                     releaseSpawnSlot();
-                    return null;
-                }
-
-                // 入口确保 cachedCharacterPresets 已构建（避免依赖 Mode D 先初始化，§1.1）。
-                owner.EnsureCharacterPresetsCacheReady();
-
-                bool abortedByPause = false;
-                UniTaskCompletionSource<CharacterMainControl> tcs = new UniTaskCompletionSource<CharacterMainControl>();
-                EnemyPresetInfo info = new EnemyPresetInfo
-                {
-                    name = ZOMBIE_MODE_NORMAL_PRESET_NAME,
-                    displayName = "ZombieMode_NormalZombie",
-                    baseHealth = 100f,
-                };
-
-                owner.SpawnEnemyCore(
-                    info,
-                    position,
-                    isBoss: false,
-                    isActiveCheck: () => IsZombieModeNormalSpawnStillAllowed(runId, isSpawnPhaseStillAllowed),
-                    onSpawned: ctx =>
-                    {
-                        CharacterMainControl zombie = ctx.character;
-                        bool phaseStillAllowed = IsZombieModeNormalSpawnStillAllowed(runId, isSpawnPhaseStillAllowed);
-                        bool runtimePaused = IsZombieModeRuntimePaused();
-                        if (!phaseStillAllowed || runtimePaused)
-                        {
-                            abortedByPause = phaseStillAllowed && runtimePaused;
-                            releaseSpawnSlot();
-                            DestroyZombieModePausedSpawnCandidate(zombie);
-                            tcs.TrySetResult(null);
-                            return;
-                        }
-
-                        ZombieModeEnemyKind enemyKind = forceEnemyKind ? forcedEnemyKind : RollZombieModeEnemyKind();
-                        ZombieModeSpecialKind specialKind = enemyKind == ZombieModeEnemyKind.Special
-                            ? RollZombieModeSpecialKind()
-                            : ZombieModeSpecialKind.None;
-                        List<ZombieModeEliteAffix> eliteAffixes = enemyKind == ZombieModeEnemyKind.Elite
-                            ? RollZombieModeEliteAffixes()
-                            : null;
-
-                        zombie.gameObject.name = "ZombieMode_NormalZombie_Run" + runId;
-                        releaseSpawnSlot();
-                        ZombieModeEnemyRuntimeMarker marker = RegisterZombieModeEnemyRuntimeShell(runId, zombie, false, ZombieModeBossKind.Titan, -1, enemyKind, specialKind, eliteAffixes);
-                        owner.SanitizeBossRushZombieSpawn(zombie, "ZombieModeNormal");
-                        PrepareZombieModeSpawnedEnemy(zombie, marker, ZombieModeTuning.NormalZombieForceTraceDistance);
-                        ApplyZombieModeEnemyTuning(zombie, marker);
-                        runState.LivingZombieCount++;
-                        runState.LivingNormalZombieCount++;
-                        // 地图预设点可能落在玩家刚部署的安全区内；生成完成时再次执行边界禁入，
-                        // 避免等到下一次 0.2 秒安全区 tick 才处理。
-                        TryMoveZombieModeEnemyOutsideSafeZone(
-                            zombie.gameObject,
-                            marker,
-                            ShouldSuppressZombieModeEnemyAggroForSafeZone());
-                        owner.RegisterZombieModeEnemyRecoveryAnchorForRuntimeModule(zombie, zombie.transform.position);
-                        tcs.TrySetResult(zombie);
-                    },
-                    onFailed: () =>
-                    {
-                        releaseSpawnSlot();
-                        tcs.TrySetResult(null);
-                    },
-                    applyEquipment: false,
-                    applyBossMultiplier: false,
-                    normalizeDamageMultiplier: false);
-
-                CharacterMainControl result = await tcs.Task;
-                if (result != null || !abortedByPause)
-                {
-                    return result;
                 }
             }
         }

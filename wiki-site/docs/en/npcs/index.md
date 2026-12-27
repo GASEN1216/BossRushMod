@@ -10,6 +10,26 @@ Three regular companions with their own services and affinity stories, plus the 
 
 <div class="brs-gallery">
 
+![Dingdang](/images/scenes/npc-portrait-goblin.webp)
+*Dingdang*
+
+![Yu Zhi](/images/scenes/npc-portrait-nurse.webp)
+*Yu Zhi*
+
+![Awen](/images/scenes/npc-portrait-courier.webp)
+*Awen*
+
+</div>
+
+
+- **Dingdang** (Goblin Smith) — Reforge, affix forging, shop
+- **Yu Zhi** (Nurse) — Healing, debuff removal, cheaper with affinity
+- **Awen** (Courier) — Item storage & retrieval
+
+## Sky Islands & Raid-Map Residents
+
+<div class="brs-gallery">
+
 ![Fuzhou (Dock Refit & Supplies)](/images/scenes/sky-portrait-fuzhou.webp)
 *Fuzhou (Dock Refit & Supplies)*
 
@@ -21,12 +41,6 @@ Three regular companions with their own services and affinity stories, plus the 
 
 </div>
 
-
-- **Dingdang** (Goblin Smith) — Reforge, affix forging, shop
-- **Yu Zhi** (Nurse) — Healing, debuff removal, cheaper with affinity
-- **Awen** (Courier) — Item storage & retrieval
-
-## Sky Islands & Raid-Map Residents
 
 - **Qinglan Archipelago (six residents)** — Qinghe, Weibai, Fuzhou, Miantai, Zheling and the Silent Bell Keeper: chat, gifts, marriage (see Sky Islands · Qinglan Archipelago).
   - **Fuzhou** (Cloudrise Dock) — Lv.3 sells **Headmaster's Roll-Call Ledger** 20,000 and **License to Pass the Buck** 18,000; same shop at the dock workbench

@@ -82,7 +82,7 @@ namespace BossRush
         private Vector3 moonAt;
         private float moonNext;
 
-        private readonly StormLord lord;
+        private StormLord lord;
         private readonly GameObject root;
         internal readonly List<StormLordDebris> Debris = new List<StormLordDebris>();
         private readonly StormLordDark dark;
@@ -101,14 +101,21 @@ namespace BossRush
         internal bool Owns(Transform t) { return root != null && t.IsChildOf(root.transform); }
         internal Vector3 MoonPoint { get { return moonAt + Vector3.up * MoonHigh; } }
 
-        internal StormLordArena(StormLord lord, Transform stage)
+        internal StormLordArena(Transform stage)
         {
-            this.lord = lord;
             this.stage = stage;
             root = new GameObject("BossRush_StormLordArena");
-            root.transform.position = lord.PlayerAt;
             dark = new StormLordDark(root.transform);
             Safe("rain", BuildRain);
+            root.SetActive(false);
+        }
+
+        internal void Open(StormLord owner)
+        {
+            lord = owner;
+            root.transform.position = lord.PlayerAt;
+            root.SetActive(true);
+            if (rain != null) rain.Play(true);
             Safe("smoke", ClearSmoke);
         }
 
@@ -314,8 +321,26 @@ namespace BossRush
             Vector3 at = d.At + Vector3.up * (d.Size.y * 0.5f);
             BossRushFxKit.PlayBurst(at, BossRushFxKit.Dust(new Color(0.36f, 0.33f, 0.3f), 26));
             BossRushFxKit.PlayBurst(at, BossRushFxKit.Sparks(BossSignatureFx.Gold, 18));
-            StormFx.Thud(d.At, 3f, BossSignatureFx.Ember, 0.45f, BossRushInkSkin.SfxBellShatter);
+            StormFx.Thud(d.At, 3f, BossSignatureFx.Ember, 0.45f, null);
+            lord.Sound.Play(StormCue.Crumble, d.At);
             Clear(i);
+        }
+
+        private float scatterNext = -1.1f;
+
+        /// <summary>打赢以后，它盘到头顶、快要散成风的时候，场上的大件一件接一件碎掉，赶在胜利的曲子起头之前响完；散成风那一下纸月亮收走。都留到收场才拆的话，几只大箱子会在眼前一帧里没掉。since 从散成风那一刻算起，之前是负的。</summary>
+        internal void Scatter(float since)
+        {
+            if (Debris.Count > 0)
+            {
+                if (since < scatterNext) return;
+                scatterNext = since + 0.16f;
+                Shatter(Debris.Count - 1);
+                return;
+            }
+            if (moon == null || since < 0f) return;
+            BossRushFxKit.PlayBurst(MoonPoint, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 3f, 0.35f));
+            ReturnMoon();
         }
 
         // ---------------- 雨和它带起来的风 ----------------
@@ -332,7 +357,6 @@ namespace BossRush
             look.renderMode = ParticleSystemRenderMode.Stretch;
             look.velocityScale = 0.035f;
             look.lengthScale = 1f;
-            rain.Play(true);
         }
 
         private float washDebt, rainDebt;
@@ -473,7 +497,7 @@ namespace BossRush
             if (moonLit || closed) return;
             moonLit = true;
             moonAge = 0f;
-            BossSignatureFx.Sound(BossRushInkSkin.SfxEmberFlare, MoonPoint);
+            lord.Sound.Play(StormCue.Lantern, MoonPoint);
             BossRushFxKit.PlayBurst(MoonPoint, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 5f, 0.35f));
             lord.Stare();
         }
@@ -495,8 +519,8 @@ namespace BossRush
         /// <summary>天暗到几成，中间留一块多大的亮处（半径 ≤ 0 就是整片均匀地暗）。</summary>
         internal void Dim(float level, Vector3 center, float radius) { dark.Show(level, center, radius); }
 
-        /// <summary>望月坝顶那排路灯灭到第几成（在别处打就看不见）：0 全亮，1 全灭，由西往东一盏一盏来；停喂就由东往西亮回来。</summary>
-        internal void Hush(float level) { lampsWanted = Mathf.Clamp01(level); }
+        /// <summary>望月坝顶那排路灯灭到第几成（在别处打就看不见）：0 全亮，1 全灭，由西往东一盏一盏来；停喂就由东往西亮回来。四下的风雨声跟着压下去。</summary>
+        internal void Hush(float level) { lampsWanted = Mathf.Clamp01(level); lord.Sound.Hush(lampsWanted); }
 
         private void Lamps(float now, float dt)
         {

@@ -193,6 +193,8 @@ namespace BossRush
 
         private Material modeFFortificationOutlineMaterial;
         private bool modeFHasActiveFortificationHighlight = false;
+        // 所有轮廓淡出后，记住最早到期时间，等到可销毁时再检查。
+        private float modeFOldestFadedHighlight;
 
         private bool CanUseModeFortificationUtilities()
         {
@@ -411,11 +413,8 @@ namespace BossRush
 
         internal void UpdateModeFRepairSelection()
         {
+            if (!modeFRepairSelectionActive) return;
             if (!InputManager.InputActived || IsModeFBountyRadarSuppressedByOverlay()) return;
-            if (!modeFRepairSelectionActive)
-            {
-                return;
-            }
 
             try
             {
@@ -561,8 +560,9 @@ namespace BossRush
             int repairHoverMask = GetModeFFortificationRepairHoverMask();
             if (Physics.Raycast(ray, out hit, 500f, repairHoverMask, QueryTriggerInteraction.Ignore))
             {
-                ModeFFortificationMarker hoveredMarker = hit.collider != null
-                    ? hit.collider.GetComponentInParent<ModeFFortificationMarker>()
+                Collider collider = hit.collider;
+                ModeFFortificationMarker hoveredMarker = collider != null
+                    ? collider.GetComponentInParent<ModeFFortificationMarker>()
                     : null;
                 if (IsValidModeFRepairTarget(hoveredMarker, player, FORT_REPAIR_RANGE))
                 {
@@ -574,6 +574,8 @@ namespace BossRush
             ModeFFortificationMarker bestTarget = null;
             float bestDistance = float.MaxValue;
             float maxDistanceSqr = FORT_REPAIR_RANGE * FORT_REPAIR_RANGE;
+            int ownerId = player.GetInstanceID();
+            Vector3 origin = player.transform.position;
 
             modeFActiveFortificationSnapshot.Clear();
             foreach (var kvp in modeFState.ActiveFortifications)
@@ -584,17 +586,11 @@ namespace BossRush
             for (int fi = 0; fi < modeFActiveFortificationSnapshot.Count; fi++)
             {
                 ModeFFortificationMarker marker = modeFActiveFortificationSnapshot[fi];
-                if (!IsValidModeFRepairTarget(marker, player, FORT_REPAIR_RANGE))
-                {
-                    continue;
-                }
+                if (!IsDamagedModeFFortification(marker, ownerId)) continue;
+                Vector3 position = marker.transform.position;
+                if (!((position - origin).sqrMagnitude <= maxDistanceSqr)) continue;
 
-                if ((marker.transform.position - player.transform.position).sqrMagnitude > maxDistanceSqr)
-                {
-                    continue;
-                }
-
-                Vector3 worldPoint = marker.transform.position + Vector3.up * 0.8f;
+                Vector3 worldPoint = position + Vector3.up * 0.8f;
                 Vector3 screenPoint = cam.WorldToScreenPoint(worldPoint);
                 if (screenPoint.z <= 0f)
                 {
@@ -774,6 +770,7 @@ namespace BossRush
 
                 modeFActiveFortificationSnapshot.Clear();
                 modeFHasActiveFortificationHighlight = false;
+                modeFOldestFadedHighlight = 0f;
             }
             catch (Exception e)
             {

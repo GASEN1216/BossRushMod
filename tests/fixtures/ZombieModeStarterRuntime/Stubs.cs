@@ -8,7 +8,9 @@ internal static class Probe
     internal static readonly List<string> Trace=new List<string>();
     internal static readonly Queue<bool> Grants=new Queue<bool>();
     internal static bool Enough=true,ThrowEconomy,Ammo=true;
-    internal static int ResourceScans;
+    internal static int ResourceScans, StarLookups;
+    internal static float RuntimeNow;
+    internal static bool ThrowSurgeNotification;
     internal static bool PayoutAvailable=true,ThrowAfterPayout,ThrowPayoutNotification;
     internal static long Money;
 }
@@ -35,7 +37,12 @@ namespace UnityEngine
     }
     public class Transform:Component { public Vector3 localScale,position; }
     public struct Vector3 { public float x,y,z; public Vector3(float x,float y,float z) { this.x=x;this.y=y;this.z=z; } public static Vector3 zero { get { return new Vector3(); } } public static Vector3 up { get { return new Vector3(0,1,0); } } public static Vector3 operator +(Vector3 a,Vector3 b) { return new Vector3(a.x+b.x,a.y+b.y,a.z+b.z); } public static Vector3 operator *(Vector3 a,float n) { return new Vector3(a.x*n,a.y*n,a.z*n); } }
-    public static class Mathf { public static int Max(int a,int b) { return Math.Max(a,b); } }
+    public static class Mathf
+    {
+        public static int Max(int a,int b) { return Math.Max(a,b); }
+        public static int RoundToInt(float value) { return (int)Math.Round(value); }
+        public static float Clamp(float value,float min,float max) { return Math.Clamp(value,min,max); }
+    }
     public static class Debug { public static void LogWarning(string text) { Probe.Trace.Add("warning"); } }
     public static class Resources { public static T[] FindObjectsOfTypeAll<T>() { Probe.ResourceScans++; return new T[0]; } }
 }
@@ -72,11 +79,25 @@ namespace BossRush
     {
         public int RunId=1,PurificationPoints,RemainingInvestedPoints,EarnedPurificationPoints,LastSpendFromInvestedPoints; public long PendingCashInvestment,InvestedCashRemainder; public string StarterAmmoCaliber;
         public ZombieModeStarterLoadout StarterLoadout; public ZombieModeLifecyclePhase LifecyclePhase=ZombieModeLifecyclePhase.WaitingStarterChoice; public ZombieModeCombatPhase CombatPhase;
+        public int CorruptionSurgeCharge,CorruptionSurgeThreshold,CorruptionSurgeOvercharges,BonusSurgePicksPending,FieldRequisitionCharges;
+        public float CorruptionLevel;
         public readonly List<ZombiePurificationStar> PendingPurificationStars=new List<ZombiePurificationStar>();
         public bool ExtractionSuccessHandled,ExtractionChanneling,BeaconChanneling,ActiveSafeZoneActive;
         public Vector3 ActiveSafeZoneCenter; public CountDownArea ActiveExtractionArea;
     }
-    public sealed class ZombiePurificationStar { public bool Settled; public int PointsValue; public GameObject Visual; }
+    public sealed class ZombiePurificationStar
+    {
+        internal int PendingIndex = -1;
+        public bool Settled;
+        public int PointsValue;
+        public GameObject Visual;
+        public override bool Equals(object other) { Probe.StarLookups++; return ReferenceEquals(this,other); }
+        public override int GetHashCode() { return base.GetHashCode(); }
+    }
+    internal static class ZombieModeCombatVfx
+    {
+        internal static void SpawnSurgeOverchargeBurst(int runId, Vector3 pos) { Probe.Trace.Add("burst"); }
+    }
     public sealed class SoulCube:Component { }
     public sealed class SoulCollector:Component { public SoulCube cubePfb; }
     public sealed class ZombieModeVisualScaleRecord { public Transform Target; public Vector3 OriginalScale; }
@@ -87,12 +108,12 @@ namespace BossRush
     }
     public static class ZombieModeFootMarkerPool { public static void Release(GameObject marker) { Probe.Trace.Add("release:"+marker.name); } }
     public static class ZombieModePickupAbsorbFx { public static void Play(GameObject value) { Probe.Trace.Add("absorb:"+value.name); } }
-    public static class ZombieModeTuning { public const int StarterMaxQuality=5,StarterGunnerExtraAmmoCount=2000,CashToPurificationRatio=100; public const float ExtractionCountdownSeconds=15,ExtractionAreaTriggerRadius=3; }
+    public static partial class ZombieModeTuning { public const int StarterMaxQuality=5,StarterGunnerExtraAmmoCount=2000,CashToPurificationRatio=100; public const float ExtractionCountdownSeconds=15,ExtractionAreaTriggerRadius=3; }
     public static class PortableSafeZoneDeviceConfig { public static void EnsureRuntimeFallbackRegistrationShell() { } }
     public static class BossRushItemIds { public const int PortableSafeZoneDevice = 500058; }
     public static class BarbedWirePackConfig { public const int TYPE_ID = 500060; }
     public static class FoldableCoverPackConfig { public const int TYPE_ID = 500059; }
-    public static class L10n { public static string T(string key) { return key; } public static string T(string chinese,string english) { return english; } }
+    public static class L10n { public static string T(string key) { return key=="BossRush_ZombieMode_Notify_SurgeOvercharge" ? "surge:{0}/{1}" : key; } public static string T(string chinese,string english) { return english; } }
     internal enum ZombieModeInkBannerTone { Info, Alert, Horde }
     internal static class ZombieModeInkBanner { internal static void Show(string text, ZombieModeInkBannerTone tone) { Probe.Trace.Add("banner"); } }
     internal enum BossRushCurtainTheme { None, Zombie }
@@ -141,7 +162,9 @@ namespace BossRush
         private bool TryGiveZombieModeOfficialGrenades(int count, bool showPopup) { return true; }
         private void ApplyZombieModeMetaRunStartBonuses(int runId) { }
         private void ApplyInitialCorruptionPactForRunStart(int runId) { }
-        private void AddZombieModeSurgeEssence(int amount, bool allowVfx) { }
+        internal void TrackStar(ZombiePurificationStar star) { TrackZombieModePurificationStar(star); }
+        private float GetZombieModeRuntimeNow() { return Probe.RuntimeNow; }
+        private void TrySpawnZombieModeEliteLootbox(int runId,Vector3 at) { Probe.Trace.Add("box"); }
         private float GetZombieModeCorruptionMultiplier() { return 1f; }
         private void SettleZombieModeRunMedals(bool extracted) { }
         private void RegisterZombieModeRunOnlyObject(int runId,ZombieModeRunOnlyObjectKind kind,GameObject go,UnityEngine.Object target,Action cleanup) { Probe.Trace.Add("register-extraction"); }

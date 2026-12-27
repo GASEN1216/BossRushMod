@@ -82,7 +82,7 @@ internal static class Program
         Vector3 result;
         UnityEngine.AI.NavMesh.SampleSuccess=false;
         Assert(!module.Resolve(new Vector3(20,0,0),false,out result),"Terrain without NavMesh must not become a valid spawn");
-        Assert(module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(20,0,0)).Inner.Result==null && host.Requests.Count==0 && state.PendingNormalZombieSpawns==0,"Normal/summoned enemy must reject invalid terrain before reserving or creating");
+        Assert(module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(20,0,0)).Inner.Result==null && host.Requests.Count==0 && state.PendingNormalZombieSpawns==0,"Normal/summoned enemy must reject invalid terrain without creating or retaining a slot");
         UnityEngine.AI.NavMesh.Reset(); UnityEngine.AI.NavMesh.PathStatus=UnityEngine.AI.NavMeshPathStatus.PathPartial;
         Assert(!module.Resolve(new Vector3(20,0,0),false,out result),"Disconnected navigation islands must be rejected");
         Assert(module.TrySpawnZombieModeBossAsync(1,new Vector3(20,0,0),ZombieModeBossKind.Titan).Inner.Result==null && host.Requests.Count==0,"Boss must reject incomplete paths before creating");
@@ -179,11 +179,24 @@ internal static class Program
         astar.Nearest=p=>{ queries++; return new Pathfinding.NNInfo { node=node,position=p }; };
         UnityEngine.Time.frameCount=102;
         Assert(module.TryGetZombieModeReliableSpawnPosition(out result) && result.x==25,"Snappable anchor resumes the normal nearest-point search");
+        state.SpawnPoints.Clear();
+        foreach (float x in new float[] { 13, 18, -18, 30 }) state.SpawnPoints.Add(new ZombieModeSpawnPoint { Position=new Vector3(x,0,0) });
+        state.NextSpawnPointIndex=2; queries=0;
+        Assert(module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result) && result.x==-18 && state.NextSpawnPointIndex==3 && queries==2,
+            "Equal preferred distances honor rotation and need only the winning target and anchor queries");
+        var island = new Pathfinding.GraphNode { Area=2 };
+        astar.Nearest=p=>new Pathfinding.NNInfo { node=p.x==18 ? island : node, position=p };
+        Assert(module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result) && result.x==-18 && state.NextSpawnPointIndex==3,
+            "The first equal-distance point is disconnected, so another preferred point must beat the fallback");
+        astar.Nearest=p=>new Pathfinding.NNInfo { node=Math.Abs(p.x)>=18 ? island : node, position=p };
+        Assert(module.TryGetNearestZombieModeMapSpawnPositionToPlayer(out result) && result.x==13 && state.NextSpawnPointIndex==1,
+            "When all preferred points disconnect, use the nearest reachable fallback");
         module.VirtualSpawnAvailable=false; AstarPath.active=null;
     }
     private static float HorizontalDistance(Vector3 a,Vector3 b) { float dx=a.x-b.x,dz=a.z-b.z; return (float)Math.Sqrt(dx*dx+dz*dz); }
     private static Vector3 SpawnAt(ZombieModeRuntimeModule module,ModBehaviour host,Vector3 position)
     {
+        Probe.Frame();
         var task=module.TrySpawnZombieModeNormalZombieAsync(1,position).Inner;
         var request=host.Requests.Dequeue(); request.Failure();
         Assert(task.IsCompleted && task.GetAwaiter().GetResult()==null,"Spread test spawn must release its slot");
@@ -228,5 +241,60 @@ internal static class Program
         state.SpawnPoints.Clear();
         Assert(!module.TryGetZombieModeSpreadRecoveryPosition(out recoverB),"No reliable point means no recovery position");
     }
-    public static void Main() { NormalOrder(); GateAndSlot(); PauseRetry(); BossOrder(); NavigationAndPoison(); BossSpawnNearPlayer(); NearestScanAndAnchor(); CompanionIsolationAndKills(); SpreadPlacement(); Console.WriteLine("PASS ZombieModeSpawnRuntime"); }
+    private static void HordeBurst()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state);
+        state.LivingNormalZombieCount=ZombieModeTuning.MaxNormalZombieCount-38;
+        var jobs=Enumerable.Range(0,38).Select(i=>module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(20+i*4,0,0)).Inner).ToArray();
+        Assert(state.PendingNormalZombieSpawns==38 && host.Requests.Count==3,"The entire horde must reserve slots without a creation burst");
+        Probe.Pump();
+        Assert(host.Requests.Count==3,"A second PlayerLoop turn in the same frame must not replenish starts");
+        Assert(module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3()).Inner.Result==null,"Queued members must count towards the cap");
+        module.Paused=true; Probe.Frame(); Assert(host.Requests.Count==3,"No grants during pause"); module.Paused=false;
+        int index=0;
+        for(int frame=0;frame<15 && index<38;frame++)
+        {
+            Assert(host.Requests.Count>0 && host.Requests.Count<=3,"Official creation must be bounded each frame without stalls");
+            while(host.Requests.Count>0)
+            {
+                var request=host.Requests.Dequeue(); Flags(request,false);
+                Assert(request.Position.x==20+index*4,"Burst must be dispatched FIFO");
+                var enemy=new CharacterMainControl("member"); request.Complete(enemy);
+                Assert(jobs[index].IsCompleted && jobs[index].Result==enemy,"Each completion must match the request");
+                index++;
+            }
+            Probe.Frame();
+        }
+        Assert(index==38 && state.PendingNormalZombieSpawns==0 && state.LivingNormalZombieCount==ZombieModeTuning.MaxNormalZombieCount,"No lost horde members or leaked slots");
+    }
+    private static void QueuedInvalidation()
+    {
+        ModBehaviour host; ZombieModeRunState state; var module=New(out host,out state);
+        bool phase=true;
+        var active=Enumerable.Range(0,3).Select(i=>module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(20+i*4,0,0)).Inner).ToArray();
+        var expired=module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(40,0,0),isSpawnPhaseStillAllowed:()=>phase).Inner;
+        var broken=module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(45,0,0),isSpawnPhaseStillAllowed:()=>
+        {
+            if(!phase) throw new InvalidOperationException("phase probe failed");
+            return true;
+        }).Inner;
+        var blocked=module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(50,0,0)).Inner;
+        while(host.Requests.Count>0) host.Requests.Dequeue().Failure();
+        Assert(active.All(t=>t.IsCompleted && t.Result==null) && state.PendingNormalZombieSpawns==3,"Queued jobs must retain their own reservations");
+        phase=false; UnityEngine.AI.NavMesh.SampleSuccess=false; Probe.Frame();
+        Assert(broken.IsFaulted && broken.Exception.InnerException is InvalidOperationException,"An exceptional phase probe must release only its slot and allow the next job to resume");
+        Assert(expired.IsCompleted && expired.Result==null && blocked.IsCompleted && blocked.Result==null && host.Requests.Count==0 && state.PendingNormalZombieSpawns==0,
+            "Queued jobs must recheck both phase and current terrain when admitted");
+        UnityEngine.AI.NavMesh.Reset(); Probe.Frame();
+        var old=Enumerable.Range(0,8).Select(i=>module.TrySpawnZombieModeNormalZombieAsync(1,new Vector3(20+i*4,0,0)).Inner).ToArray();
+        while(host.Requests.Count>0) host.Requests.Dequeue().Failure();
+        state.RunId=2; state.PendingNormalZombieSpawns=0;
+        var fresh=module.TrySpawnZombieModeNormalZombieAsync(2,new Vector3(60,0,0)).Inner;
+        module.Paused=true; Probe.Frame();
+        Assert(old.All(t=>t.IsCompleted && t.Result==null) && host.Requests.Count==1 && state.PendingNormalZombieSpawns==1,
+            "An old run must drain even while paused without dispatching or releasing fresh slots");
+        module.Paused=false; host.Requests.Dequeue().Failure();
+        Assert(fresh.IsCompleted && state.PendingNormalZombieSpawns==0 && Probe.Yields.Count==0,"Fresh failure must release exactly its own slot");
+    }
+    public static void Main() { NormalOrder(); GateAndSlot(); PauseRetry(); BossOrder(); NavigationAndPoison(); BossSpawnNearPlayer(); NearestScanAndAnchor(); CompanionIsolationAndKills(); SpreadPlacement(); HordeBurst(); QueuedInvalidation(); Console.WriteLine("PASS ZombieModeSpawnRuntime"); }
 }

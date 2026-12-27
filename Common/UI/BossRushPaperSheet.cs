@@ -30,6 +30,7 @@ namespace BossRush
         /// <summary>底画一个像素至少画成多大（画布单位）：再小就只取局部，不把整幅画缩进小弹窗。</summary>
         private const float MinArtScale = 0.72f;
         private const float InnerInset = 24f;
+        private const int VerticesPerPoint = 9;   // 投影 3、纸身 2、白茬 4
 
         private static readonly Color RimWhite = new Color(0.995f, 0.975f, 0.925f, 1f);
         private static readonly Color EdgeTint = new Color(0.930f, 0.885f, 0.815f, 1f);
@@ -60,25 +61,39 @@ namespace BossRush
             return true;
         }
 
-        public override Texture mainTexture
+        // 首次绘制直接使用现有渐变。读图完成后只重绘当前启用的纸面，不打断选卡或触发布局。
+        private static event System.Action ArtReady;
+
+        protected override void OnEnable()
         {
-            get
-            {
-                Texture texture = Art;
-                return texture != null ? texture : s_WhiteTexture;
-            }
+            base.OnEnable();
+            if (art != null) return;
+            ArtReady += RefreshArt;
+            ModSprites.RequestPaperTexture(ArtPath, ApplyArt);
         }
 
-        private static Texture Art
+        protected override void OnDisable()
         {
-            get
-            {
-                if (art != null) return art;
-                Sprite sprite = ModSprites.GetUnpacked(ArtPath);
-                art = sprite != null ? sprite.texture : null;
-                return art;
-            }
+            ArtReady -= RefreshArt;
+            base.OnDisable();
         }
+
+        private static void ApplyArt(Texture2D loaded)
+        {
+            art = loaded;
+            System.Action refresh = ArtReady;
+            ArtReady = null;
+            refresh?.Invoke();
+        }
+
+        private void RefreshArt()
+        {
+            if (this == null || !isActiveAndEnabled) return;
+            SetVerticesDirty();
+            SetMaterialDirty();
+        }
+
+        public override Texture mainTexture => art != null ? art : s_WhiteTexture;
 
         protected override void OnPopulateMesh(VertexHelper vh)
         {
@@ -86,7 +101,7 @@ namespace BossRush
             Rect r = GetPixelAdjustedRect();
             if (r.width < 8f || r.height < 8f) return;
 
-            bool painted = Art != null;
+            bool painted = art != null;
             Vector2 artSize = painted ? new Vector2(art.width, art.height) : new Vector2(1440f, 1120f);
             float scale = Mathf.Max(MinArtScale, Mathf.Max((r.width + 24f) / (artSize.x - 24f), (r.height + 24f) / (artSize.y - 24f)));
             // 左右居中、顶边对齐：标题后面总是天空，近处的大岛落在下半页。
@@ -98,20 +113,41 @@ namespace BossRush
             int ny = Mathf.Clamp(Mathf.CeilToInt(r.height / Step), 4, 300);
             int count = (nx + ny) * 2;
 
-            // 一圈投影（三环）：比纸低 7，四周收净。
-            Ring(vh, r, nx, ny, -6f, 7f, new Color(0f, 0f, 0f, 0.50f), white);
-            Ring(vh, r, nx, ny, 5f, 7f, new Color(0f, 0f, 0f, 0.26f), white);
-            Ring(vh, r, nx, ny, 20f, 7f, new Color(0f, 0f, 0f, 0f), white);
-            Strip(vh, 0, count, count);
-            Strip(vh, count, count * 2, count);
-
-            // 纸身：撕口到内框一圈，内框里一整块。
-            int body = vh.currentVertCount;
-            AddBodyRing(vh, r, nx, ny, 0f, painted, uvOrigin, uvScale, EdgeTint);
-            AddBodyRing(vh, r, nx, ny, -InnerInset, painted, uvOrigin, uvScale, Color.white);
-            Strip(vh, body, body + count, count);
+            // 同一采样点的各层共用法线和三项噪声。按点写入，仍按投影、纸身、白茬的顺序绘制。
             float insetX = Mathf.Min(InnerInset, r.width * 0.45f);
             float insetY = Mathf.Min(InnerInset, r.height * 0.45f);
+            Color32 shadowStart = new Color(0f, 0f, 0f, 0.50f) * color;
+            Color32 shadowMid = new Color(0f, 0f, 0f, 0.26f) * color;
+            Color32 shadowEnd = new Color(0f, 0f, 0f, 0f);
+            Color32 rimFade = Fade(RimWhite, 0f) * color;
+            Color32 rimFull = RimWhite * color;
+            Color32 rimSoft = Fade(RimWhite, 0.80f) * color;
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 normal;
+                Vector2 p = OnRect(r, nx, ny, i, out normal);
+                float along = normal.y != 0f ? p.x : p.y;
+                float side = normal.x * 3.1f + normal.y * 7.7f;
+                float broad = 7f * (Noise(along * 0.011f, side) - 0.5f);
+                float fine = 4.5f * (Noise(along * 0.061f, side + 19f) - 0.5f);
+                float grain = 2.4f * (Noise(along * 0.23f, side + 43f) - 0.5f);
+                Vector2 Edge(float offset) => p + normal * (Overhang + offset + broad + fine + grain);
+                Vector2 drop = new Vector2(0f, 7f);
+                vh.AddVert(Edge(-6f) - drop, shadowStart, white);
+                vh.AddVert(Edge(5f) - drop, shadowMid, white);
+                vh.AddVert(Edge(20f) - drop, shadowEnd, white);
+                Vector2 inner = new Vector2(Mathf.Clamp(p.x, r.xMin + insetX, r.xMax - insetX),
+                                            Mathf.Clamp(p.y, r.yMin + insetY, r.yMax - insetY));
+                AddBody(vh, Edge(0f), r, painted, uvOrigin, uvScale, EdgeTint);
+                AddBody(vh, inner, r, painted, uvOrigin, uvScale, Color.white);
+                vh.AddVert(Edge(0.9f), rimFade, white);
+                vh.AddVert(Edge(-0.4f), rimFull, white);
+                vh.AddVert(Edge(-1.8f), rimSoft, white);
+                vh.AddVert(Edge(-5.5f), rimFade, white);
+            }
+            Strip(vh, 0, count);
+            Strip(vh, 1, count);
+            Strip(vh, 3, count);
             int quad = vh.currentVertCount;
             AddBody(vh, new Vector2(r.xMin + insetX, r.yMin + insetY), r, painted, uvOrigin, uvScale, Color.white);
             AddBody(vh, new Vector2(r.xMin + insetX, r.yMax - insetY), r, painted, uvOrigin, uvScale, Color.white);
@@ -120,62 +156,13 @@ namespace BossRush
             vh.AddTriangle(quad, quad + 1, quad + 2);
             vh.AddTriangle(quad, quad + 2, quad + 3);
 
-            // 撕开的白茬：外沿抗锯齿，往里淡进纸面。
-            int rim = vh.currentVertCount;
-            Ring(vh, r, nx, ny, 0.9f, 0f, Fade(RimWhite, 0f), white);
-            Ring(vh, r, nx, ny, -0.4f, 0f, RimWhite, white);
-            Ring(vh, r, nx, ny, -1.8f, 0f, Fade(RimWhite, 0.80f), white);
-            Ring(vh, r, nx, ny, -5.5f, 0f, Fade(RimWhite, 0f), white);
-            for (int i = 0; i < 3; i++) Strip(vh, rim + count * i, rim + count * (i + 1), count);
-        }
-
-        private void Ring(VertexHelper vh, Rect r, int nx, int ny, float outward, float drop, Color tint, Vector2 uv)
-        {
-            int total = (nx + ny) * 2;
-            for (int i = 0; i < total; i++)
-            {
-                Vector2 p = Boundary(r, nx, ny, i, outward);
-                vh.AddVert(new Vector3(p.x, p.y - drop), tint * color, uv);
-            }
-        }
-
-        private void AddBodyRing(VertexHelper vh, Rect r, int nx, int ny, float outward, bool painted, Vector2 uvOrigin, Vector2 uvScale, Color tint)
-        {
-            int total = (nx + ny) * 2;
-            for (int i = 0; i < total; i++)
-            {
-                Vector2 p = outward < 0f ? InnerFrame(r, nx, ny, i) : Boundary(r, nx, ny, i, outward);
-                AddBody(vh, p, r, painted, uvOrigin, uvScale, tint);
-            }
+            for (int i = 5; i < 8; i++) Strip(vh, i, count);
         }
 
         private void AddBody(VertexHelper vh, Vector2 p, Rect r, bool painted, Vector2 uvOrigin, Vector2 uvScale, Color tint)
         {
             if (!painted) tint *= Color.Lerp(CloudBottom, SkyTop, Mathf.InverseLerp(r.center.y, r.yMax, p.y));
             vh.AddVert(p, tint * color, new Vector2(uvOrigin.x + p.x * uvScale.x, uvOrigin.y + p.y * uvScale.y));
-        }
-
-        /// <summary>第 i 个撕口点，再沿外法线推 outward。点序：上边左→右、右边上→下、下边右→左、左边下→上。</summary>
-        private static Vector2 Boundary(Rect r, int nx, int ny, int i, float outward)
-        {
-            Vector2 normal;
-            Vector2 p = OnRect(r, nx, ny, i, out normal);
-            float along = normal.y != 0f ? p.x : p.y;
-            float side = normal.x * 3.1f + normal.y * 7.7f;
-            float depth = Overhang + outward
-                + 7f * (Noise(along * 0.011f, side) - 0.5f)
-                + 4.5f * (Noise(along * 0.061f, side + 19f) - 0.5f)
-                + 2.4f * (Noise(along * 0.23f, side + 43f) - 0.5f);
-            return p + normal * depth;
-        }
-
-        private static Vector2 InnerFrame(Rect r, int nx, int ny, int i)
-        {
-            Vector2 normal;
-            Vector2 p = OnRect(r, nx, ny, i, out normal);
-            float insetX = Mathf.Min(InnerInset, r.width * 0.45f);
-            float insetY = Mathf.Min(InnerInset, r.height * 0.45f);
-            return new Vector2(Mathf.Clamp(p.x, r.xMin + insetX, r.xMax - insetX), Mathf.Clamp(p.y, r.yMin + insetY, r.yMax - insetY));
         }
 
         private static Vector2 OnRect(Rect r, int nx, int ny, int i, out Vector2 normal)
@@ -202,13 +189,14 @@ namespace BossRush
             return new Vector2(r.xMin, Mathf.Lerp(r.yMin, r.yMax, i / (float)ny));
         }
 
-        private static void Strip(VertexHelper vh, int a, int b, int count)
+        private static void Strip(VertexHelper vh, int layer, int count)
         {
             for (int i = 0; i < count; i++)
             {
-                int next = (i + 1) % count;
-                vh.AddTriangle(a + i, b + i, b + next);
-                vh.AddTriangle(a + i, b + next, a + next);
+                int a = i * VerticesPerPoint + layer;
+                int next = i + 1 < count ? a + VerticesPerPoint : layer;
+                vh.AddTriangle(a, a + 1, next + 1);
+                vh.AddTriangle(a, next + 1, next);
             }
         }
 
@@ -224,6 +212,7 @@ namespace BossRush
 
         internal static void ResetStaticCaches()
         {
+            ArtReady = null;
             art = null;   // 贴图归 ModSprites
         }
     }

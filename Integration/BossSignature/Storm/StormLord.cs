@@ -6,13 +6,14 @@
 // 没有场地：平时绕着主角飞（Cruise），主角走到哪它跟到哪；躲进屋里它就在外面等，等久了自己飞走。
 // 出招的一方每帧只说「头在哪」：顺着路线（Fly）、悬在一处（Hover）、朝一处拐过去（Steer）；什么都不说就接着盘旋。
 //   所有路线都从这会儿的位置和朝向接着画（Route），招和招之间不跳、不停。
-// 断招：背脊、额眼、爪子三处金光，各攒满 800 就整条摔在地上躺六秒，那时打头多疼一半；游龙时咬到自己也摔。
+// 断招：背脊、额眼、爪子三处金光，各攒满 3000 就整条摔在地上躺六秒，那时打头多疼一半；游龙时咬到自己也摔。
 //   点亮纸月亮，它放下一切飞过去，愣三秒，每场一次。
 // ============================================================================
 
 using System;
 using System.Collections;
 using Duckov.Utilities;
+using Saves;
 using UnityEngine;
 
 namespace BossRush
@@ -25,7 +26,9 @@ namespace BossRush
         internal CharacterMainControl Boss;
         internal StormLordBody Body;
         internal StormLordArena Arena;
+        internal StormLordSound Sound;
         private LevelManager level;
+        private int saveSlot;
         private Action<StormLord, Vector3> breakDrop, reward;
         private CharacterRandomPreset ownedPreset;
 
@@ -33,15 +36,21 @@ namespace BossRush
         internal Vector3 PlayerVelocity { get; private set; }
         internal int Phase { get; private set; }
         internal bool Fighting { get; private set; }
+        internal bool FirstKill { get; private set; }
 
         private IEnumerator routine;
         private StormLordMove current;
         private StormLordSpot spot;
         private BossSignatureTell tell;
-        private readonly BossMoveBag[] bags = { new BossMoveBag(StormLordRules.Bag(0)), new BossMoveBag(StormLordRules.Bag(1)), new BossMoveBag(StormLordRules.Bag(2)) };
+        private readonly BossMoveBag[] bags = { new BossMoveBag(StormLordChain.Bag(0)), new BossMoveBag(StormLordChain.Bag(1)), new BossMoveBag(StormLordChain.Bag(2)) };
+        // 身子已经去出下一招、地上和天上那一半还没演完的几招
+        private readonly System.Collections.Generic.List<StormLordMove> echoes = new System.Collections.Generic.List<StormLordMove>(3);
+        private bool quiet;
+        /// <summary>这会儿在演的是身子已经走开的那一半。</summary>
+        internal bool Quiet { get { return quiet; } }
         private readonly float[] dealt = new float[3];
         private int casts, lastMove = -1, lastUltimate = -1;
-        private float ultimateAt, hidSince = -1f, roofNext, downUntil;
+        private float ultimateAt, hidSince = -1f, roofNext, downUntil, looseAt;
         private bool falling, dying, leaving, slain, paid, stared, snapped, listening;
 
         /// <summary>读数（实机验收读回）。</summary>
@@ -54,10 +63,10 @@ namespace BossRush
         internal static StormLord Active { get; private set; }
 
         /// <summary>
-        /// 把一只官方角色变成岚君。模型缺一件就抛异常，由调用方收掉那只角色。
+        /// 接过已装好的身体与场景资源。正式登场才接管镜头、天气和血条。
         /// breakDrop 每断一招叫一次，reward 打赢时叫一次，给的都是东西落在哪。
         /// </summary>
-        internal static StormLord Begin(CharacterMainControl boss, CharacterRandomPreset preset, Transform stage, Action<StormLord, Vector3> breakDrop, Action<StormLord, Vector3> reward)
+        internal static StormLord Begin(CharacterMainControl boss, CharacterRandomPreset preset, Action<StormLord, Vector3> breakDrop, Action<StormLord, Vector3> reward, StormLordStandby standby)
         {
             if (Active != null) throw new InvalidOperationException("stormlord_already_here");
             var go = new GameObject("BossRush_StormLord");
@@ -66,22 +75,29 @@ namespace BossRush
             {
                 lord.Boss = boss;
                 lord.level = LevelManager.Instance;
+                lord.saveSlot = SavesSystem.CurrentSlot;
                 lord.breakDrop = breakDrop;
                 lord.reward = reward;
-                lord.Body = StormLordBody.Attach(boss);
+                lord.Body = standby.Body;
+                standby.Body = null;
                 lord.Body.Floor = lord.Floor;
-                if (boss.movementControl != null) boss.movementControl.enabled = false;
                 lord.lastPlayer = lord.Focus = lord.PlayerAt;
                 lord.Axes();
-                lord.Arena = new StormLordArena(lord, stage);
-                boss.Health.SetInvincible(true);
+                lord.Arena = standby.Arena;
+                standby.Arena = null;
+                lord.Sound = new StormLordSound(lord);
+                lord.Arena.Open(lord);
                 boss.Health.OnHurtEvent.AddListener(lord.Struck);
+                boss.Health.OnDeadEvent.AddListener(lord.OnBossDead);
                 lord.listening = true;
                 lord.Place(lord.PlayerAt + lord.Up * 48f + Vector3.up * 30f, (-lord.Up * 2f + Vector3.down).normalized);
                 lord.Body.SetHits(false);
+                lord.startedFrame = Time.frameCount;
                 lord.routine = lord.Enter();
                 lord.ownedPreset = preset;
+                standby.Shell = null;
                 Active = lord;
+                lord.Sound.Begin();
                 return lord;
             }
             catch
@@ -103,8 +119,10 @@ namespace BossRush
             }
         }
 
+        private int startedFrame;
         private void Update()
         {
+            if (Time.frameCount == startedFrame) return;
             Dt = Time.deltaTime;
             if (Dt <= 0f) return;
             if (level == null || LevelManager.Instance != level) { Destroy(gameObject); return; }
@@ -113,13 +131,17 @@ namespace BossRush
             {
                 bool lost = Boss == null || Boss.Health == null;
                 if (slain || !lost && Boss.Health.IsDead) Die();
-                else if (lost) Leave();   // 不是被打死的，是别处把它收走了：飞走，不发掉落
+                else if (lost || RoofExpired) Leave();   // 收走或在屋檐下等久了：飞走，不发掉落
             }
             moved = held = lookSet = wingSet = clawSet[0] = clawSet[1] = false;
             Body.Spine.Bank = Body.Spine.Wave = 1f;
             Body.Shade = StormLordBody.QuietShade;
             bool more = false;
-            try { more = routine != null && routine.MoveNext(); }
+            try
+            {
+                Echoes();
+                more = routine != null && routine.MoveNext();
+            }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[StormLord] [WARNING] 出招出错 " + State + ": " + e);
@@ -135,7 +157,15 @@ namespace BossRush
             }
             Settle();
             Body.Step(Time.time, Dt);
+            if (startedFrame >= 0)
+            {
+                Body.Root.gameObject.SetActive(true);
+                startedFrame = -1;
+            }
             Arena.Step(Time.time, Dt);
+            // 线没断是牵线那段，断的那一刻先静下来，它一挣脱再换成断线那段
+            Sound.Tune(dying || leaving ? null : !snapped ? BossBgmKeys.StormLord : Time.time < looseAt ? null : BossBgmKeys.StormLordLoose);
+            Sound.Step(Dt);
         }
 
         private void FixedUpdate() { if (Body != null) Body.Fix(PlayerAt); }
@@ -166,11 +196,11 @@ namespace BossRush
             }
             if (Fighting) Phase = Mathf.Max(Phase, StormLordRules.Phase(Life));
             if (ultimateAt <= 0f && Fighting && StormLordRules.Ultimate(Life, lastUltimate) >= 0) ultimateAt = Time.time + BossSignatureRules.UltimateFirstDelay;
-            if (Fighting && !dying && !leaving && hidSince >= 0f && Time.time - hidSince > StormLordRules.LeaveSeconds) Leave();
         }
 
         /// <summary>主角躲在屋檐底下：打不着，它在外面等。</summary>
         internal bool Hidden { get { return hidSince >= 0f && Time.time - hidSince > StormLordRules.HideSeconds; } }
+        private bool RoofExpired { get { return Fighting && hidSince >= 0f && Time.time - hidSince > StormLordRules.LeaveSeconds; } }
 
         /// <summary>画面朝上、朝右各是地面上的哪个方向：它总在画面里你看得见的那一侧转。</summary>
         internal Vector3 Up { get; private set; }
@@ -258,15 +288,17 @@ namespace BossRush
         /// <summary>顺着路线飞到第 metres 米；offset 是整条路线跟着主角挪了多少。</summary>
         internal void Fly(StormLordPath path, float metres, Vector3 offset = default(Vector3)) { Carry(path.At(metres) + offset); }
 
-        internal void Carry(Vector3 at) { Body.Joint = at; moved = true; }
+        // 余招演的时候身子归下一招管，它再怎么喊都不算
+        internal void Carry(Vector3 at) { if (quiet) return; Body.Joint = at; moved = true; }
 
         /// <summary>悬在一处（ease 是跟过去要几秒）。</summary>
-        internal void Hover(Vector3 at, float ease) { jointWant = at; jointEase = ease; held = true; }
-        internal void Look(Vector3 at, float ease = 0.16f) { lookWant = at; lookEase = ease; lookSet = true; }
+        internal void Hover(Vector3 at, float ease) { if (quiet) return; jointWant = at; jointEase = ease; held = true; }
+        internal void Look(Vector3 at, float ease = 0.16f) { if (quiet) return; lookWant = at; lookEase = ease; lookSet = true; }
 
         /// <summary>朝 want 拐过去：一秒最多拐 degrees 度，最快 limit。</summary>
         internal void Steer(Vector3 want, float limit, float degrees)
         {
+            if (quiet) return;
             Vector3 d = want - Body.Joint;
             float far = d.magnitude;
             speed = Mathf.MoveTowards(speed, Mathf.Clamp(far * 1.25f + 5f, 6.5f, limit), Dt * 20f);
@@ -277,6 +309,7 @@ namespace BossRush
         /// <summary>这几招自己管翅膀：张开几成、往后收几度、立起几度、拍多快多大。</summary>
         internal void Wings(float open, float sweep, float pitch, float rate, float size, float ease)
         {
+            if (quiet) return;
             wingSet = true;
             float k = 1f - Mathf.Exp(-Dt / Mathf.Max(0.01f, ease));
             Body.WingOpen = Mathf.Lerp(Body.WingOpen, open, k);
@@ -288,6 +321,7 @@ namespace BossRush
 
         internal void Paw(int side, Vector3 at, float yaw, float pitch, float ease)
         {
+            if (quiet) return;
             clawSet[side] = true;
             Body.ClawTucked[side] = false;
             Body.ClawOut[side] = 1f;
@@ -298,7 +332,7 @@ namespace BossRush
         }
 
         /// <summary>整条绕着自己翻一圈（正负是往哪边翻），头翻完尾巴才翻。</summary>
-        internal void Barrel(float turns) { if (Mathf.Abs(rollLeft) < 1f) rollLeft = 360f * turns; }
+        internal void Barrel(float turns) { if (!quiet && Mathf.Abs(rollLeft) < 1f) rollLeft = 360f * turns; }
 
         /// <summary>
         /// 平时怎么飞：在画面上半边来回绕「8」字，隔一阵从你身后兜一整圈，隔一阵翻个身。离你 7–13 米、4–6.5 米高，枪都够得着。
@@ -350,7 +384,7 @@ namespace BossRush
 
             float turn = Mathf.Sign(rollLeft) * Mathf.Min(Mathf.Abs(rollLeft), 400f * Dt);
             rollLeft -= turn;
-            spine.Roll = Mathf.Abs(rollLeft) < 0.01f ? 0f : spine.Roll + turn;
+            spine.Roll = Mathf.Repeat(spine.Roll + turn, 360f);
 
             Face(spine);
             Feather();
@@ -359,17 +393,20 @@ namespace BossRush
             solidSet = false;
         }
 
-        /// <summary>头跟着脖子，眼睛总想看着你：最多偏开脖子一百度，不会拧断。</summary>
+        /// <summary>头跟着脖子，眼睛总想看着你：最多偏开脖子八十度，不会拧断。</summary>
         private void Face(StormLordSpine spine)
         {
             Vector3 neck = spine.Turn[0] * Vector3.forward, want;
             Vector3 toPlayer = PlayerAt + Vector3.up * 0.8f - Body.Joint;
-            if (lookSet) want = Vector3.RotateTowards(neck, (lookWant - Body.Joint).normalized, 100f * Mathf.Deg2Rad, 0f);
+            if (lookSet) want = Vector3.RotateTowards(neck, (lookWant - Body.Joint).normalized, 80f * Mathf.Deg2Rad, 0f);
             else want = Vector3.RotateTowards(Heading, toPlayer.normalized, Mathf.Lerp(62f, 14f, Mathf.Clamp01((speed - 9f) / 14f)) * Mathf.Deg2Rad, 0f);
             if (want.sqrMagnitude < 1e-4f) return;
             Vector3 up = spine.Turn[0] * Vector3.up;
             if (Mathf.Abs(Vector3.Dot(up, want)) > 0.97f) up = spine.Turn[0] * Vector3.back;
-            Body.HeadTurn = Quaternion.Slerp(Body.HeadTurn, Quaternion.LookRotation(want, up), 1f - Mathf.Exp(-Dt / Mathf.Max(0.02f, lookSet ? lookEase : 0.1f)));
+            Quaternion turned = Quaternion.Slerp(Body.HeadTurn, Quaternion.LookRotation(want, up), 1f - Mathf.Exp(-Dt / Mathf.Max(0.02f, lookSet ? lookEase : 0.1f)));
+            // 身子掉头比头快的那几下，头也只能跟着脖子走
+            Vector3 ahead = turned * Vector3.forward;
+            Body.HeadTurn = Quaternion.FromToRotation(ahead, Vector3.RotateTowards(neck, ahead, 82f * Mathf.Deg2Rad, 0f)) * turned;
         }
 
         /// <summary>翅膀自己会飞：慢了大开大合地扇，爬升扇得更急，冲起来整张往后收。</summary>
@@ -396,7 +433,7 @@ namespace BossRush
 
         private bool solidSet;
         /// <summary>这一帧贴着地的身子挡路。</summary>
-        internal void Solid(bool head, bool body) { solidSet = true; Body.SetSolid(head, body); }
+        internal void Solid(bool head, bool body) { if (quiet) return; solidSet = true; Body.SetSolid(head, body); }
 
         // ---------------- 登场 ----------------
 
@@ -411,7 +448,7 @@ namespace BossRush
             float s = UnityEngine.Random.value < 0.5f ? 1f : -1f;
             var path = Route(p + Up * 22f + y * 12f, p + y * 6f, p - Up * 10.5f + Side * (3f * s) + y * 7f, p - Up * 7f + Side * (12.5f * s) + y * 8.5f, p + Up * 3.5f + Side * (15f * s) + y * 7.5f,
                 p + Up * 9.5f + Side * (9f * s) + y * 5.6f, p + Up * 8f + Side * (1.5f * s) + y * 4.2f);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxWarDrum, p);
+            Sound.Play(StormCue.Arrive, p + Up * 40f);
             var show = new StormLordSplash(this);
             const float hush = 0.8f, roar = 1.05f;
             float over = path.RunTo(3), flight = StormLordRules.EnterSeconds - roar;
@@ -428,7 +465,7 @@ namespace BossRush
                 {
                     burst = true;
                     show.Gust(Floor(p), 9f);
-                    BossSignatureFx.Sound(BossRushInkSkin.SfxSoulRise, p);
+                    Sound.Follow(StormCue.Pass, () => Body.HeadAt);
                     DragonKingFxShared.Shake(PlayerAt + Up * 3f, 1f);
                     Barrel(s);
                 }
@@ -454,8 +491,11 @@ namespace BossRush
         private IEnumerator Snap()
         {
             State = "snap";
+            try { BestiaryFxInkBanner.Show(L10n.T("牵着云龙的那根鸢线绷断了，风势骤烈！", "The kite-line tethering the dragon snaps—the gale runs wild!")); }
+            catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 断线横幅失败: " + e.Message); }
             StormLordSplash.Thread(this);
             Vector3 at = Body.Joint;
+            looseAt = Time.time + 0.95f;
             for (float t = 0f; t < 0.95f; t += Dt)
             {
                 // 线越绷越紧，头被往后拽
@@ -482,10 +522,10 @@ namespace BossRush
 
         internal void Roar(float strength)
         {
-            BossSignatureFx.Sound(BossRushInkSkin.SfxSoulRise, Body.HeadAt);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxWarDrum, Body.HeadAt);
+            Sound.Follow(strength > 0.85f ? StormCue.Roar : StormCue.Growl, () => Body.HeadAt);
             DragonKingFxShared.Shake(PlayerAt + Up * 5f, 0.7f * strength);
-            BossFxBrushWave.Launch(Floor(Body.HeadAt), 9f * strength, Ink.Main, 0.9f);
+            Body.Bellow(0.5f + 0.7f * strength);
+            StormLordBurst.Shock(this, Body.MouthAt, Vector3.up, 14f * strength + 4f, 0.8f, 0.08f, 0.5f);
         }
 
         // ---------------- 选招 ----------------
@@ -505,31 +545,26 @@ namespace BossRush
                 while (loose.MoveNext()) yield return null;
             }
             State = "watch";
-            bool combo = Phase == 2 && casts > 0 && lastMove < StormLordRules.Common && UnityEngine.Random.value < StormLordRules.ComboChance;
+            bool combo = casts > 0 && lastMove < StormLordRules.Common && UnityEngine.Random.value < StormLordRules.ComboChance(Phase);
             float wait = casts == 0 ? StormLordRules.FirstMove : combo ? 0.15f : StormLordRules.Gap(Phase);
             for (float t = 0f; t < wait; t += Dt) { Arena.Dim(Gloom, PlayerAt, 0f); yield return null; }
             CharacterMainControl player = CharacterMainControl.Main;
             while (player == null || player.Health.IsDead || Hidden) { player = CharacterMainControl.Main; yield return null; }
             int ultimate = StormLordRules.Ultimate(Life, lastUltimate);
-            int pick = BossSignatureRules.UltimateReady(ultimate >= 0 && ultimateAt > 0f, true, true, Time.time, ultimateAt) ? ultimate : Pick();
-            IEnumerator run = Cast(pick);
+            bool now = BossSignatureRules.UltimateReady(ultimate >= 0 && ultimateAt > 0f, true, true, Time.time, ultimateAt);
+            IEnumerator run = Cast(now ? new[] { ultimate } : Pick());
             while (run.MoveNext()) yield return null;
         }
 
-        private int Pick()
+        /// <summary>下一组连着放哪几招。</summary>
+        private int[] Pick()
         {
             int near = Arena.Near(StormLordRules.DebrisNear);
-            if (casts < StormLordRules.Opening.Length)
-            {
-                int first = StormLordRules.Opening[casts];
-                return StormLordRules.CanCast(first, near) ? first : (int)StormLordCast.Throw;
-            }
-            for (int i = 0; i < 6; i++)
-            {
-                int move = bags[Phase].Next(UnityEngine.Random.value);
-                if (move != lastMove && StormLordRules.CanCast(move, near)) return move;
-            }
-            return lastMove == (int)StormLordCast.Pass ? (int)StormLordCast.Claw : (int)StormLordCast.Pass;
+            if (casts < StormLordChain.Opening.Length) return StormLordChain.Fit(StormLordChain.Opening[casts], near);
+            int[][] sets = StormLordChain.Sets(Phase);
+            int[] set = sets[bags[Phase].Next(UnityEngine.Random.value)];
+            for (int i = 0; i < 6 && !StormLordChain.Follows(set, lastMove); i++) set = sets[bags[Phase].Next(UnityEngine.Random.value)];
+            return StormLordChain.Fit(set, near);
         }
 
         private static StormLordMove Make(int move)
@@ -548,27 +583,41 @@ namespace BossRush
                 case StormLordCast.Sail: return new StormLordSail();
                 case StormLordCast.Furrow: return new StormLordFurrow();
                 case StormLordCast.Decoy: return new StormLordDecoy();
+                case StormLordCast.Flood: return new StormLordFlood();
+                case StormLordCast.Cyclone: return new StormLordCyclone();
                 case StormLordCast.Nine: return new StormLordNine();
                 default: return new StormLordEye();
             }
         }
 
-        private IEnumerator Cast(int pick)
+        /// <summary>一组招连着放：前一招用不着身子了，下一招当帧就起手，剩下的那一半接着演。</summary>
+        private IEnumerator Cast(params int[] set)
         {
-            StormLordMove move = Make(pick);
-            bool ultimate = pick >= StormLordRules.Common;
-            State = ((StormLordCast)pick).ToString();
-            Uses[pick]++;
             casts++;
-            lastMove = pick;
-            if (ultimate) lastUltimate = pick;
-            current = move;
             lap = 0f;
-            StormLordPart part = StormLordRules.PartOf(pick);
-            if (part != StormLordPart.None) spot = StormLordSpot.Begin(this, part, dealt[(int)part] / StormLordRules.BreakDamage);
-            IEnumerator run = move.Begin(this);
-            while (run.MoveNext()) yield return null;
+            StormLordMove before = null;
+            bool ultimate = false;
+            for (int i = 0; i < set.Length; i++)
+            {
+                int pick = set[i];
+                StormLordMove move = Make(pick);
+                ultimate = pick >= StormLordRules.Common;
+                State = ((StormLordCast)pick).ToString();
+                Uses[pick]++;
+                lastMove = pick;
+                if (ultimate) lastUltimate = pick;
+                if (before != null) before.Next = move;
+                move.Link(StormLordChain.Handoff(pick, i + 1 < set.Length ? set[i + 1] : -1, Phase));
+                current = move;
+                Light(StormLordRules.PartOf(pick));
+                IEnumerator run = move.Begin(this);
+                bool more;
+                while ((more = run.MoveNext()) && !move.Free) yield return null;
+                if (more) { move.Rest = run; echoes.Add(move); }
+                before = move;
+            }
             current = null;
+            while (echoes.Count > 0) { Arena.Dim(Gloom, PlayerAt, 0f); yield return null; }
             if (ultimate) ultimateAt = Time.time + BossSignatureRules.UltimateInterval;
             // 招放完金光再亮一会儿，这段喘气也断得了
             float rest = ultimate ? StormLordRules.UltimateRest : StormLordRules.MoveRest;
@@ -577,9 +626,36 @@ namespace BossRush
             spot = null;
         }
 
+        /// <summary>这一招亮在哪。同一处，或者下一招没有亮处，就接着亮原来那块：连着的几招里一直打得断。</summary>
+        private void Light(StormLordPart part)
+        {
+            if (part == StormLordPart.None || spot != null && spot.Part == part) return;
+            if (spot != null) spot.End(0.2f);
+            spot = StormLordSpot.Begin(this, part, dealt[(int)part] / StormLordRules.BreakDamage);
+        }
+
+        /// <summary>让出了身子的那几招，把剩下的一半演完。</summary>
+        private void Echoes()
+        {
+            quiet = true;
+            try
+            {
+                for (int i = echoes.Count - 1; i >= 0; i--)
+                    if (!echoes[i].Rest.MoveNext()) echoes.RemoveAt(i);
+            }
+            finally { quiet = false; }
+        }
+
+        private void StopEchoes()
+        {
+            for (int i = 0; i < echoes.Count; i++) echoes[i].Stop();
+            echoes.Clear();
+        }
+
         /// <summary>把正在放的收掉。</summary>
         private void Drop()
         {
+            StopEchoes();
             if (current != null) current.Stop();
             if (spot != null) spot.End(0.2f);
             if (tell != null) tell.End(0.1f);
@@ -600,7 +676,10 @@ namespace BossRush
         internal bool Hit(float damage, Vector3 from)
         {
             CharacterMainControl player = CharacterMainControl.Main;
-            if (dying || leaving || Time.time < sparedUntil || !BossSignatureStrike.Heavy(Boss, damage, 1f, from)) return false;
+            if (dying || leaving || Time.time < sparedUntil || player == null || player.Health == null) return false;
+            Health health = player.Health;
+            float pierce = StormLordRules.Pierce(damage, health.MaxHealth, health.BodyArmor, health.ElementFactor(ElementTypes.physics));
+            if (!BossSignatureStrike.Heavy(Boss, damage, 1f, from, pierce)) return false;
             sparedUntil = Time.time + StormLordRules.Spare;
             Struck(player, from);
             return true;
@@ -627,6 +706,7 @@ namespace BossRush
         {
             Hits++;
             if (player == null) return;
+            Sound.Play(StormCue.Struck, player.transform.position + StormBossActor.Flat(from - player.transform.position).normalized);
             Vector3 feet = player.transform.position;
             BossSignatureFx.Hit(feet + Vector3.up, Ink.Hot);
             BestiaryHitFeel.Play(BestiaryHitScene.HeavyHitsPlayer, BestiaryHitTier.Heavy, feet, feet - from, BestiaryHitMaterial.Flesh, Boss, player, null);
@@ -670,21 +750,21 @@ namespace BossRush
 
         private void Struck(DamageInfo info)
         {
-            if (Boss != null && Boss.Health != null && Boss.Health.CurrentHealth <= 0f) slain = true;
             CharacterMainControl from = info.fromCharacter;
             if (dying || leaving || from == null || !(info.finalDamage > 0f) || !ZombieModeDamageRuntime.IsPlayerSideAttack(from)) return;
-            Body.Flash(BestiaryHitTier.Light);
             if (info.toDamageReceiver != null) LastPart = PartHit(info);
+            Health health = Boss.Health;
             if (Time.time < downUntil)
             {
-                // 躺着、愣着的时候打头多疼一半
-                if (Boss.Health.CurrentHealth > 1f && Lands(StormLordPart.Eye, info))
-                    Boss.Health.SetHealth(Mathf.Max(1f, Boss.Health.CurrentHealth - BossKillPace.Extra(Boss.Health, BossKillPace.Raw(Boss.Health, info) * (StormLordRules.EyeFactor - 1f))));
+                if (Lands(StormLordPart.Eye, info))
+                    ApplyPartDamage(health, BossKillPace.Raw(health, info), StormLordRules.EyeFactor);
                 return;
             }
             if (spot == null || !Lands(spot.Part, info)) return;
+            float raw = BossKillPace.Raw(health, info);
+            if (!info.isFromBuffOrEffect) ApplyPartDamage(health, raw, StormLordRules.GlowFactor);
             int i = (int)spot.Part;
-            dealt[i] += BossKillPace.Raw(Boss.Health, info);
+            dealt[i] += raw;
             spot.Feed(dealt[i] / StormLordRules.BreakDamage);
             if (dealt[i] < StormLordRules.BreakDamage || Boss.Health.IsDead) return;
             dealt[i] = 0f;
@@ -694,6 +774,15 @@ namespace BossRush
             Topple();
             try { if (breakDrop != null) breakDrop(this, Floor(PlayerAt + Up * 1.8f)); }
             catch (Exception e) { Debug.LogError("[StormLord] 断招的东西没掉出来: " + e); }
+        }
+
+        private static void ApplyPartDamage(Health health, float raw, float factor)
+        {
+            float life = health.CurrentHealth;
+            // 基础伤害已过进度表。额外伤害只能用这次命中剩下的三成额度。
+            float extra = Mathf.Min(raw * (factor - 1f), health.MaxHealth * BossKillPaceRules.HitShare - raw);
+            if (!(life > 1f) || !(extra > 0f)) return;
+            health.SetHealth(Mathf.Max(1f, life - BossKillPace.Extra(health, extra)));
         }
 
         /// <summary>整条摔在地上。</summary>
@@ -709,8 +798,8 @@ namespace BossRush
         internal void Tangle()
         {
             Tangles++;
-            BossSignatureFx.Sound(BossRushInkSkin.SfxBellShatter, Body.MouthAt);
-            BossRushFxKit.PlayBurst(Body.MouthAt, BossRushFxKit.Glint(BossSignatureFx.GoldWhite, 4.6f, 0.24f));
+            Sound.Play(StormCue.Break, Body.MouthAt);
+            StormLordBurst.Glint(Body.MouthAt, BossSignatureFx.GoldWhite, 4.6f, 0.24f);
             BossRushFxKit.PlayBurst(Body.MouthAt, BossRushFxKit.Sparks(BossSignatureFx.Gold, 40));
             Topple();
         }
@@ -793,7 +882,7 @@ namespace BossRush
                 {
                     Vector3 at = Floor(ground[thuds * 8]);
                     if (thuds == 0) show.Crash(at);
-                    else StormFx.Thud(at, 5.5f, BossSignatureFx.Gold, 0.5f);
+                    else { StormFx.Thud(at, 5.5f, BossSignatureFx.Gold, 0.5f, null); Sound.Play(StormCue.Stomp, at); }
                     DragonKingFxShared.Shake(PlayerAt + Up * 3f, thuds == 0 ? 1.1f : 0.45f);
                     thuds++;
                 }
@@ -817,7 +906,9 @@ namespace BossRush
         {
             State = "stare";
             Stares++;
-            BossSignatureFx.Sound(BossRushInkSkin.SfxChimeStone, Body.HeadAt);
+            try { BestiaryFxInkBanner.Show(L10n.T("纸月亮亮了——那双风眼撇下一切，怔怔望向山腰。", "The paper moon lights up—the storm-eye drops everything to stare at the ridge.")); }
+            catch (Exception e) { ModBehaviour.DevLog("[StormLord] [WARNING] 纸月亮横幅失败: " + e.Message); }
+            Sound.Play(StormCue.Moon, Body.HeadAt);
             Vector3 moon = Arena.MoonPoint, beyond = StormBossActor.Flat(moon - PlayerAt);
             beyond = beyond.sqrMagnitude > 0.5f ? beyond.normalized : Up;
             Vector3 post = moon + beyond * 5.6f + Vector3.up * 0.5f;
@@ -840,9 +931,20 @@ namespace BossRush
 
         // ---------------- 收场 ----------------
 
+        private void OnBossDead(DamageInfo info) { ConfirmDeath(); }
+
+        private void ConfirmDeath()
+        {
+            if (slain) return;
+            slain = true;
+            if (level != null && LevelManager.Instance == level)
+                FirstKill = StormEnvoyHost.RecordDefeat(StormEnvoyHost.LordId, saveSlot);
+        }
+
         private void Die()
         {
             dying = true;
+            ConfirmDeath();
             Fighting = false;
             Drop();
             falling = false;
@@ -878,9 +980,10 @@ namespace BossRush
             }
             StormLordPath path = Route(via);
             Roar(1.15f);
-            BossSignatureFx.Sound(BossRushInkSkin.SfxTempleBell, from);
+            Sound.Play(StormCue.Rise, from);
             const float gone = 5f;
             bool scattered = false;
+            show.Rise(Floor(PlayerAt + Up * 2.4f), gone);
             for (float t = 0f; t < StormLordRules.DeathSeconds; t += Dt)
             {
                 float k = Mathf.Clamp01(t / gone);
@@ -892,9 +995,10 @@ namespace BossRush
                 {
                     scattered = true;
                     Body.Veil = true;
-                    BossSignatureFx.Sound(BossRushInkSkin.SfxChimeStone, PlayerAt);
-                    show.Gust(Floor(PlayerAt), 14f);
+                    Sound.Play(StormCue.Scatter, Body.HeadAt);
+                    StormLordSound.Won();
                 }
+                Arena.Scatter(t - gone);
                 if (t >= gone + 0.3f) Pay();
                 yield return null;
             }
@@ -919,6 +1023,7 @@ namespace BossRush
             {
                 float k = t / seconds;
                 Fly(path, path.Total * (0.4f * k + 0.6f * k * k));
+                Arena.Scatter(t - (seconds - 1.2f));
                 yield return null;
             }
         }
@@ -926,11 +1031,17 @@ namespace BossRush
         private void OnDestroy()
         {
             if (Active == this) Active = null;
-            if (listening && Boss != null && Boss.Health != null && Boss.Health.OnHurtEvent != null) Boss.Health.OnHurtEvent.RemoveListener(Struck);
+            if (listening && Boss != null && Boss.Health != null)
+            {
+                Boss.Health.OnHurtEvent?.RemoveListener(Struck);
+                Boss.Health.OnDeadEvent?.RemoveListener(OnBossDead);
+            }
             listening = false;
             routine = null;
+            StopEchoes();
             if (current != null) current.Stop();
             if (spot != null) spot.End(0.1f);
+            if (Sound != null) Sound.Close();
             if (Arena != null) Arena.Close();
             if (Body != null) Body.Dispose();
             if (!dying && Boss != null) Destroy(Boss.gameObject);
@@ -939,13 +1050,13 @@ namespace BossRush
 
 #if BOSSRUSH_DEV
         /// <summary>实机逐招验收：点名放一招。</summary>
-        internal void DevCast(int move)
+        internal void DevCast(params int[] set)
         {
             if (dying || leaving) return;
             Drop();
             falling = false;
             downUntil = 0f;
-            routine = Cast(move);
+            routine = Cast(set);
         }
 
         internal string DevDescribe()

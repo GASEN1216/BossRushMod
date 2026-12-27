@@ -78,31 +78,12 @@ namespace BossRush
             }
         }
 
+        /// <summary>大兴兴的官方名称键。认键不认显示名：显示名随语言变，英文界面叫 Big Xing。</summary>
+        private const string DaXingXingNameKey = "Cname_XING";
+
         internal bool IsDaXingXingPreset(EnemyPresetInfo preset)
         {
-            if (preset == null)
-            {
-                return false;
-            }
-
-            try
-            {
-                if (!string.IsNullOrEmpty(preset.displayName) && (preset.displayName.Contains("大兴兴") || preset.displayName.Contains("小兴兴")))
-                {
-                    return true;
-                }
-
-                if (!string.IsNullOrEmpty(preset.name))
-                {
-                    if (preset.name.IndexOf("daxing", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        return true;
-                    }
-                }
-            }
-            catch {}
-
-            return false;
+            return preset != null && string.Equals(preset.name, DaXingXingNameKey, StringComparison.Ordinal);
         }
 
         internal void TryCleanNonBossRushDaXingXing()
@@ -160,8 +141,8 @@ namespace BossRush
                     }
 
                     // 跳过遗种巢随从：它是玩家方单位，只是沿用了官方 preset 的身份
-                    // （clone 不改 nameKey，DisplayName 仍是「大兴兴」），会命中下面的
-                    // 名字匹配。全仓四条 Destroy 扫描里另外三条都做了这个豁免，
+                    // （clone 不改 nameKey，仍是大兴兴的键），会命中下面的
+                    // 键匹配。全仓四条 Destroy 扫描里另外三条都做了这个豁免，
                     // 漏掉这一条会让该血脉的崽入场即被销毁并循环重生。
                     if (PetNestCompanionAgent.IsCompanionCharacter(c))
                     {
@@ -192,37 +173,7 @@ namespace BossRush
                     try
                     {
                         CharacterRandomPreset preset = c.characterPreset;
-                        if (preset != null)
-                        {
-                            string displayName = null;
-                            try
-                            {
-                                displayName = preset.DisplayName;
-                            }
-                            catch {}
-
-                            if (!string.IsNullOrEmpty(displayName) && (displayName.Contains("大兴兴") || displayName.Contains("小兴兴")))
-                            {
-                                isDaXing = true;
-                            }
-                            else
-                            {
-                                string key = null;
-                                try
-                                {
-                                    key = preset.nameKey;
-                                }
-                                catch {}
-
-                                if (!string.IsNullOrEmpty(key))
-                                {
-                                    if (key.IndexOf("daxing", StringComparison.OrdinalIgnoreCase) >= 0)
-                                    {
-                                        isDaXing = true;
-                                    }
-                                }
-                            }
-                        }
+                        isDaXing = preset != null && string.Equals(preset.nameKey, DaXingXingNameKey, StringComparison.Ordinal);
                     }
                     catch {}
 

@@ -77,6 +77,8 @@ namespace BossRush
         /// <summary>切图、卸载：演到一半的都不管了（台子自己会跟着场景收掉），借的还回去。</summary>
         private void Quiet()
         {
+            foreach (var chain in chains) chain.StopFollowing();
+            foreach (var eye in eyes) eye.StopFollowing();
             chains.Clear();
             eyes.Clear();
             rail = null;

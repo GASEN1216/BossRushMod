@@ -2,7 +2,7 @@
 
 An upstream concrete dam cuts across a mountain gorge, splitting the spillway below into West and East Banks around an island powerhouse and Central Control; beyond the dam stretch five valley districts—Cement Works to the west, Forest Farm to the southwest, Old Street to the south, Visitor Center & Museum to the southeast, and the Lunar Station on the east ridge.
 
-See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 20 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 17 unique items.
+See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonwatch Vale · Valley Districts for the five districts, services and 20 errands; Moonwatch Vale · Chiefs & Gear for the 16 chiefs, enemy resistances and 20 unique items.
 
 ### Getting There & Run Rules
 
@@ -14,6 +14,7 @@ See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonw
 ### Reading the M Map & First-Run Route
 
 - Press **M** to check your live map: green extraction markers are open, while grey markers are closed or waiting on a condition. Opening your backpack or pausing freezes extraction countdowns; stepping out resets them.
+- Inside the powerhouse, diversion tunnel, screening hall, archive and conveyor gallery, **M** shows the floor you are standing on. Hatches that are shut this trip are not marked.
 - Powering the Central Control monitor room marks live dam guards on the map for 30 s. Under Old Street, the Civil Defense Tunnel only draws on the map after reading the wall map. Inside the Lunar Station walls and deep underground shafts, positioning signals drop out—follow posted floor signs instead.
 - **Recommended First Visit**: Starting south of town, head into Old Street first to learn the market red line and meet the residents, then hike northeast to extract on the Visitor Center Coach. On later trips, branch toward the dam or East Hill Tunnel depending on your spawn.
 

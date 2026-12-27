@@ -188,6 +188,9 @@ namespace BossRush
         /// <summary>岚君自己来：三只都打倒过、它还没被打赢过。打赢以后要摇召岚铃。</summary>
         internal static bool LordDue(bool afterFlip, int beaten) { return afterFlip && (beaten & AllBeaten) == AllBeaten && (beaten & LordBeaten) == 0; }
 
+        /// <summary>它的影子还掠不掠：岚潮外溢以后，到打赢它为止，岚使打没打过不管。</summary>
+        internal static bool ShadowDue(bool afterFlip, int beaten) { return afterFlip && (beaten & LordBeaten) == 0; }
+
         /// <summary>打死后掉几块岚晶；断它一招掉几块。兵器和信物都只在打死后掉。</summary>
         internal const int Crystals = 10, BreakCrystals = 2;
 

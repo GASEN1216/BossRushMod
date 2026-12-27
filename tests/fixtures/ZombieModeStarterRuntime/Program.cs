@@ -49,6 +49,90 @@ internal static class Program
         Probe.Trace.Clear();Assert(module.ApplyZombieModeMapIsolationShell(1),"Valid run must isolate its map");module.RestoreZombieModeMapIsolationShell();
         Assert(string.Join(",",Probe.Trace)=="precache,reset-spawners,disable-spawners,disable-extraction,disable-characters,restore-characters,reset-spawners,restore-extraction","Map precache, isolation and restoration order changed");
     }
+    private static void MixedPickups()
+    {
+        ZombieModeRunState state;
+        var module=New(out state);
+        var stars=new ZombiePurificationStar[128];
+        Probe.StarLookups=0;
+        for(int i=0;i<stars.Length;i++)
+        {
+            stars[i]=new ZombiePurificationStar { PointsValue=i+1,Visual=new GameObject(i.ToString()) };
+            module.TrackStar(stars[i]);
+        }
+        // 先取偶数槽和尾球，再由结算按生成逆序收余下的奇数槽。
+        for(int i=0;i<stars.Length;i+=2)
+            module.CollectZombieModePurificationPoint(1,stars[i].PointsValue,stars[i].Visual,stars[i]);
+        module.CollectZombieModePurificationPoint(1,128,stars[127].Visual,stars[127]);
+        Assert(module.HasZombieModePendingPurificationStars(),"A gap must not end settlement early");
+        Probe.Trace.Clear();
+        module.ForceCollectZombieModePendingPurificationStars(1);
+        Assert(!module.HasZombieModePendingPurificationStars() && state.PurificationPoints==8256 &&
+            Probe.Trace.Count==63 && Probe.StarLookups<=128,"Mixed pickups retain all credit without repeated searches");
+        for(int i=0;i<63;i++)
+            Assert(Probe.Trace[i]=="absorb:"+(125-2*i),"Remaining stars must be absorbed newest first");
+        module.CollectZombieModePurificationPoint(1,128,null,stars[127]);
+        Assert(state.PurificationPoints==8256,"A duplicate pickup after settlement must be inert");
+    }
+    private static void SurgeSettlement()
+    {
+        ZombieModeRunState state;
+        var module=New(out state);
+        CharacterMainControl.Main=new GameObject("player").AddComponent<CharacterMainControl>();
+        Probe.RuntimeNow=10;
+        Probe.StarLookups=0;
+        state.CorruptionSurgeThreshold=420;
+        state.FieldRequisitionCharges=8;
+        for(int i=0;i<56;i++) module.TrackStar(new ZombiePurificationStar { PointsValue=420 });
+        module.ForceCollectZombieModePendingPurificationStars(1);
+        Assert(state.PendingPurificationStars.Count==0 && Probe.StarLookups<=56,
+            "Bulk collection must not search the entire list for each star");
+        Assert(state.BonusSurgePicksPending==56 && state.CorruptionSurgeOvercharges==56 &&
+            state.FieldRequisitionCharges==9 && state.PurificationPoints==23520 && Probe.Trace.Count==0,
+            "All 56 pickups must settle before the merged notification");
+        module.FlushZombieModeAggregatedDropBubble(false);
+        module.AddZombieModeSurgeEssence(420);
+        module.FlushZombieModeAggregatedDropBubble(false);
+        Assert(string.Join(",",Probe.Trace)=="surge:56/9,burst" && state.BonusSurgePicksPending==57,
+            "Cooldown must affect only the presentation");
+        module.FlushZombieModeAggregatedDropBubble(true);
+        module.FlushZombieModeAggregatedDropBubble(true);
+        Assert(string.Join(",",Probe.Trace)=="surge:56/9,burst,surge:57/9,burst",
+            "Settlement must flush once even during the cooldown");
+        module.AddZombieModeSurgeEssence(420);
+        module.ResetZombieModeAggregatedDropBubble();
+        Probe.Trace.Clear();
+        module.FlushZombieModeAggregatedDropBubble(true);
+        Assert(Probe.Trace.Count==0,"Pending feedback must not cross a run boundary");
+
+        module=New(out state);
+        module.AddZombieModeSurgeEssence(1200,false);
+        module.FlushZombieModeAggregatedDropBubble(false);
+        Assert(state.CorruptionSurgeThreshold==420 && state.CorruptionSurgeCharge==0 &&
+            string.Join(",",Probe.Trace)=="surge:5/5","A single grant must cross each graduated threshold without forcing VFX");
+        state.CorruptionLevel=75;
+        module.AddZombieModeSurgeEssence(1);
+        module.AddZombieModeSurgeEssence(1);
+        Assert(state.CorruptionSurgeCharge==4,"Scale and round each pickup separately before merging feedback");
+        state.CorruptionSurgeCharge=419;
+        state.BonusSurgePicksPending=int.MaxValue-1;
+        module.AddZombieModeSurgeEssence(int.MaxValue);
+        Assert(state.BonusSurgePicksPending==int.MaxValue && state.CorruptionSurgeCharge==126 &&
+            state.CorruptionSurgeOvercharges==5113062 && state.FieldRequisitionCharges==9,
+            "A very large positive award plus the previous charge must not wrap or discard the remainder");
+        module.HordeReward(true,Vector3.zero);
+        Assert(state.BonusSurgePicksPending==int.MaxValue && Probe.Trace.Contains("box"),
+            "Horde bonus must saturate without losing the separate lootbox");
+        Probe.RuntimeNow+=2f;
+        Probe.ThrowSurgeNotification=true;
+        module.FlushZombieModeAggregatedDropBubble(false);
+        Probe.ThrowSurgeNotification=false;
+        int events=Probe.Trace.Count;
+        module.FlushZombieModeAggregatedDropBubble(true);
+        Assert(Probe.Trace.Contains("surge:2147483647/9") && Probe.Trace.Count==events &&
+            state.BonusSurgePicksPending==int.MaxValue,"Broken notifications must not retry or block reward settlement");
+        UnityEngine.Object.Destroy(CharacterMainControl.Main.gameObject);
+    }
     private static void VisualCleanup()
     {
         Probe.Trace.Clear();var alive=new GameObject("alive");var destroyed=new GameObject("destroyed");UnityEngine.Object.Destroy(destroyed);
@@ -57,5 +141,5 @@ internal static class Program
         marker.VisualFootMarker=new GameObject("foot");marker.VisualFootMarkerFallbackApplied=true;ZombieModeRuntimeModule.ReleaseZombieModeFootMarker(marker);ZombieModeRuntimeModule.ReleaseZombieModeFootMarker(marker);
         Assert(marker.VisualFootMarker==null && !marker.VisualFootMarkerFallbackApplied && string.Join(",",Probe.Trace)=="release:foot","Foot marker must clear owner state and release to the pool exactly once");
     }
-    public static void Main() { Starter();Cash();PurificationAndIsolation();VisualCleanup();ExtractionRegression.Run();Console.WriteLine("PASS ZombieModeStarterRuntime"); }
+    public static void Main() { Starter();Cash();PurificationAndIsolation();MixedPickups();SurgeSettlement();VisualCleanup();ExtractionRegression.Run();Console.WriteLine("PASS ZombieModeStarterRuntime"); }
 }

@@ -49,7 +49,7 @@ namespace BossRush
     internal class AISpecialAttachmentBase {}
     internal sealed class CharacterRandomPreset {public string nameKey;public bool showName,showHealthBar,isBoss,setMeleeDamageMultiplier;public float health,forceTracePlayerDistance,patrolRange,damageMultiplier,meleeDamageMultiplier,shootDelay;public List<AISpecialAttachmentBase> specialAttachmentBases;}
     internal static class TidegateText {public const string MapBossKey="BossRush_TidegateMap_Boss";}
-    internal sealed class AICharacterController {public object searchedEnemy;public float traceTargetChance,combatMoveRange;public Vector3 patrolPosition; public int Moves;public void MoveToPos(Vector3 at){Moves++;patrolPosition=at;}}
+    internal sealed class AICharacterController {public object searchedEnemy;public float traceTargetChance,combatMoveRange;public Vector3 patrolPosition; public int Moves,Stops;public void MoveToPos(Vector3 at){Moves++;patrolPosition=at;}public void StopMove(){Stops++;}}
     internal sealed class TidegateWorld {public bool Ground=true; public bool TryGroundAt(Vector3 pos,out float y){y=0;return Ground;}}
     internal sealed class TidegateTide {public bool Deep;public bool IsDeepAt(Vector3 p){return Deep;}}
     internal static class SkyIslandBossForge
@@ -58,6 +58,14 @@ namespace BossRush
         public static void SetRing(LineRenderer r,float range,float t,Color c){LastRadius=range;}
         public static void ReleaseRing(LineRenderer r){if(r!=null)r.gameObject.SetActive(false);}
         public static void Detonate(CharacterMainControl c,Vector3 at,float radius,float force,bool blast,float shake,Color col){Hits++;Last=at;LastRadius=radius;}
+    }
+    // 钩和锤只是画面：记下什么时候起手、兑现、收回，缺资源时返回 null。
+    internal sealed class TidegateSandRig : MonoBehaviour
+    {public static TidegateSandRig Last;public static bool Missing;public static int Creates;public int Begins,Strikes,Withdraws;public bool Flats,Winding;public Vector3 At;public float Windup;
+        public static TidegateSandRig Create(Transform root,CharacterMainControl boss,TidegateTide tide){Creates++;return Missing?null:Last=new GameObject("rig").AddComponent<TidegateSandRig>();}
+        public void Begin(bool flats,Vector3 at,float windup){Begins++;Flats=flats;At=at;Windup=windup;Winding=true;}
+        public void Strike(){if(!Winding)throw new Exception("rig struck without a windup");Strikes++;Winding=false;}
+        public void Withdraw(){if(Winding){Withdraws++;Winding=false;}}
     }
     internal static class L10n {public static string T(string zh,string en){return en;}}
     internal static class BossRushItemIds {public const int TidegateSoundingLead=500116;}

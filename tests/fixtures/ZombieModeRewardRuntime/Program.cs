@@ -94,15 +94,16 @@ internal static class Program
         {
             RunId = 7, CurrentWave = 2, CombatPhase = ZombieModeCombatPhase.RewardSelection, CurrentRewardNode = node
         };
-        var module = new ZombieModeRuntimeModule(state) { RerolledReward = ZombieModeRewardType.TempNurseNpc };
+        var module = new ZombieModeRuntimeModule(state);
+        SelectionRegression.Only(state, ZombieModeRewardType.TempNurseNpc, ZombieModeRewardType.TempNurse, ZombieModeRewardType.Heal);
         node.Options.Add(ZombieModeRewardType.TempNurseNpc);
         module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurseNpc);
         Assert(node.RemainingSelections == 2 && module.DeliveredNpcRewards.Count == 0,
             "first NPC choice is held until the preparation zone is ready");
+        Assert(!node.Options.Contains(ZombieModeRewardType.TempNurseNpc), "pending NPC is absent from the reroll");
+        node.Options.Add(ZombieModeRewardType.TempNurseNpc); // Simulate a stale card callback with the old entry still present.
         module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurseNpc);
         Assert(node.RemainingSelections == 2, "a duplicate NPC option cannot consume another choice");
-        node.Options.Add(ZombieModeRewardType.TempNurse);
-        module.RerolledReward = ZombieModeRewardType.Heal;
         module.SelectZombieModeReward(7, ZombieModeRewardType.TempNurse);
         module.RewardDeliveryFailed = true;
         module.SelectZombieModeReward(7, ZombieModeRewardType.Heal);
@@ -127,6 +128,7 @@ internal static class Program
 
     public static int Main()
     {
+        SelectionRegression.Run();
         TestTemporaryNpcChoices();
         TestPurchaseGuarantee();
         TestServiceTransactions(); TestEventOwnership(); TestNpcBindingAndRecycle(); SpreadRegression.Run();

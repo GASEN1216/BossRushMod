@@ -203,6 +203,17 @@ namespace BossRush
         public const long CashBetEntryFeeMin = 500L;
 
         /// <summary>
+        /// 局内筹码（2026-12-25 owner：「弄个局内赌注，初始给 xxx 钱，然后结算时最多给 2w 钱给玩家」）：
+        /// 每季开局发这么多筹码，押注输赢只动筹码，不动玩家的钱，也不收入场费（上面两项只剩旧档里挂着的押注在用）。
+        /// 打完六场，手上筹码超过开局数的部分 1:1 换成钱，最多 SeasonCashOutCap；没打完不换。
+        /// 取 1 万：按校准批次的实测对局离线模拟，常见押法一季平均换到两三千，约一成的赛季拿满上限。
+        /// </summary>
+        public const long SeasonStartingChips = 10000L;
+
+        /// <summary>一季筹码最多换多少钱（owner 定 2 万：鸭王杯是娱乐项目，不是赚钱项目）。</summary>
+        public const long SeasonCashOutCap = 20000L;
+
+        /// <summary>
         /// 各赔率档（下标 = 赔率 1–5）的假定胜率（‰），故意取偏高的保守值：宁可赔少也不能让押钱变成印钞机。
         /// 本档实际胜率样本够了（CashBetCalibrationMinSamples）且更高时，改用实际胜率（ModeHCashBetService）。
         /// 实机跑够场次后按账本里的分档统计再调（owner：赢钱概率取决于实战，要实机再调）。

@@ -107,6 +107,7 @@ namespace BossRush
             StopBossMovementAndShooting();
             float side = Random.value < 0.5f ? 1f : -1f;
             BossSignatureTell.Begin(bossCharacter, this, BossSignatureRules.BreathWindup);
+            BossSignatureTell.Say(bossCharacter, L10n.T("连云带骨，一并焚尽！", "Burn—clouds, bone, and all!"));
             KingFlameSweepFx fx = KingFlameSweepFx.Begin(bossCharacter, this, side);
             Vector3 facing = FlatToPlayer().normalized;
             for (float t = 0f; t < BossSignatureRules.BreathWindup && CanSignature(); t += Time.deltaTime)

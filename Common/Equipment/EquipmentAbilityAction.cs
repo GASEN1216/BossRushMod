@@ -44,16 +44,11 @@ namespace BossRush.Common.Equipment
         // ========== 反射缓存（游戏相关） ==========
 
         protected static Type characterMovementType = null;
-        protected static MethodInfo pauseGroundConstraintMethod = null;
 
         // ========== 实例缓存（每帧使用的反射结果） ==========
 
         private FieldInfo cachedCharacterMovementField = null;
         private object cachedCharacterMovement = null;
-
-        // IsOnGround 相关缓存
-        private PropertyInfo cachedIsOnGroundProperty = null;
-        private FieldInfo cachedIsOnGroundField = null;
 
         // ========== 初始化 ==========
 
@@ -71,16 +66,6 @@ namespace BossRush.Common.Equipment
                 if (characterMovementType == null)
                 {
                     characterMovementType = Utils.ReflectionCache.GetType("ECM2.CharacterMovement", "Assembly-CSharp");
-                }
-
-                // 缓存 PauseGroundConstraint 方法
-                if (characterMovementType != null)
-                {
-                    pauseGroundConstraintMethod = Utils.ReflectionCache.GetMethod(
-                        characterMovementType,
-                        "PauseGroundConstraint",
-                        new Type[] { typeof(float) }
-                    );
                 }
 
                 // 官方 AudioManager.Post 由 BossRushOfficialAudio 统一反射（见 PlaySound）
@@ -292,20 +277,18 @@ namespace BossRush.Common.Equipment
         // ========== 辅助方法 ==========
 
         /// <summary>
-        /// 暂停地面约束（用于空中移动）
+        /// 暂停地面约束（用于空中移动）。飞行时每帧都调：直接调官方 ECM2 的公开方法，
+        /// 不走反射，也不为参数另开数组、装箱。
         /// </summary>
         /// <param name="duration">持续时间（秒）</param>
         protected void PauseGroundConstraint(float duration)
         {
             try
             {
-                if (characterController?.movementControl != null && pauseGroundConstraintMethod != null)
+                ECM2.CharacterMovement characterMovement = GetCharacterMovement() as ECM2.CharacterMovement;
+                if (characterMovement != null)
                 {
-                    var characterMovement = GetCharacterMovement();
-                    if (characterMovement != null)
-                    {
-                        pauseGroundConstraintMethod.Invoke(characterMovement, new object[] { duration });
-                    }
+                    characterMovement.PauseGroundConstraint(duration);
                 }
             }
             catch
@@ -362,7 +345,8 @@ namespace BossRush.Common.Equipment
         }
 
         /// <summary>
-        /// 检查角色是否在地面上（带缓存）
+        /// 检查角色是否在地面上。直接读官方 Movement.IsOnGround（公开属性，它所在的程序集本来就在编译清单里），
+        /// 每次都从当前角色的移动组件上读：不走反射、不装箱返回值，也没有会指着旧角色的缓存。
         /// </summary>
         protected bool IsOnGround()
         {
@@ -370,61 +354,13 @@ namespace BossRush.Common.Equipment
 
             try
             {
-                // 尝试通过属性获取（缓存）
-                if (cachedIsOnGroundProperty == null)
-                {
-                    cachedIsOnGroundProperty = Utils.ReflectionCache.GetProperty(
-                        characterController.movementControl.GetType(),
-                        "IsOnGround",
-                        BindingFlags.Public | BindingFlags.Instance
-                    );
-                }
-
-                if (cachedIsOnGroundProperty != null)
-                {
-                    object result = cachedIsOnGroundProperty.GetValue(characterController.movementControl);
-                    if (result is bool onGround)
-                    {
-                        return onGround;
-                    }
-                }
+                return characterController.movementControl.IsOnGround;
             }
             catch
             {
-                // 继续尝试其他方法
+                // 官方属性内部取不到移动体时会抛：当作不在地面，与之前反射读失败后的结果一致
+                return false;
             }
-
-            try
-            {
-                // 尝试从 CharacterMovement 获取
-                var characterMovement = GetCharacterMovement();
-                if (characterMovement != null)
-                {
-                    if (cachedIsOnGroundField == null && characterMovementType != null)
-                    {
-                        cachedIsOnGroundField = Utils.ReflectionCache.GetField(
-                            characterMovementType,
-                            "isOnGround",
-                            BindingFlags.Public | BindingFlags.Instance
-                        );
-                    }
-
-                    if (cachedIsOnGroundField != null)
-                    {
-                        object result = cachedIsOnGroundField.GetValue(characterMovement);
-                        if (result is bool onGround)
-                        {
-                            return onGround;
-                        }
-                    }
-                }
-            }
-            catch
-            {
-                // 静默失败
-            }
-
-            return false;
         }
 
         /// <summary>

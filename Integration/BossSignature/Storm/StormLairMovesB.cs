@@ -33,6 +33,16 @@ namespace BossRush
         {
             from = A.At;
             dir = A.ToPlayer;
+            // 刚推出去就被打断：草垛顺着原路再滚一小段，边滚边散没
+            Fx.After = (dt, left) =>
+            {
+                for (int i = 0; i < bales.Length; i++)
+                {
+                    if (gone[i] || bales[i] == null) continue;
+                    bales[i].position += ways[i] * (StormBossRules.BaleSpeed * 0.5f * left * dt);
+                    StormFx.Shed(bales[i], dt, left, 3f);
+                }
+            };
             flakes = StormFx.Flakes(Root, A.Ink.Dust, 170, 0.9f);
             dust = StormFx.Dust(Root, A.Ink, 60);
             for (int i = 0; i < bales.Length; i++)
@@ -677,6 +687,7 @@ namespace BossRush
         {
             at = A.At;
             heading = A.ToPlayer;
+            Fx.After = (dt, left) => StormFx.Shed(hub, dt, left, 5f);   // 罐子被打断或倒下：这只小的跟着瘪下去
             mark = new StormMark(Root, A.Ink);
             mark.Hide();
             hub = new GameObject("Spawnling").transform;

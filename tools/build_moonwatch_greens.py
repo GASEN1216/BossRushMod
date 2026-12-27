@@ -32,7 +32,7 @@ SEED = 20261222
 DEBUG = False
 
 # 种类编号与 MoonwatchGreens.Kind 一一对应，两边由 tests/MoonwatchGreensGuard.py 核对。
-KINDS = ("Grass", "TallGrass", "Stubble", "Corn", "Rape", "Reed", "Tea", "Cabbage", "Garlic", "Fern", "Flower", "Shrub")
+KINDS = ("Grass", "TallGrass", "Stubble", "Corn", "Rape", "Reed", "Tea", "Cabbage", "Garlic", "Fern", "Flower", "Shrub", "Pebble")
 KIND = {name: i for i, name in enumerate(KINDS)}
 TALL = {"Corn", "Rape", "Reed", "Tea"}
 FURROW = {"Stubble": 1.0, "Plough": .8, "Corn": .95, "Cabbage": 1.1, "Garlic": 1.1}      # 要起垄的田：垄距（米），与行距一致
@@ -140,8 +140,10 @@ def build():
             ok &= ~bare[j, i]
         x, z, i, j = x[ok], z[ok], i[ok], j[ok]
         n = len(x)
-        turn = rng.random(n) if yaw is None else np.full(n, yaw)
-        shade = np.clip(.5 + (n_mid[j, i] - .5) * .9 + rng.normal(0, .12, n), 0, 1) if tint is None else tint
+        turn = rng.random(n)
+        if yaw is not None:                                  # 顺着垄：两头对调着摆，随机数照取，别的植物位置不动
+            turn = yaw + np.round(turn) * .5
+        shade = np.clip(.5 + (n_mid[j, i] - .5) * .9 + rng.normal(0, .12, n), 0, 1) if tint is None else np.full(n, float(tint))
         out.put(kind, x, z, height[j, i], turn, size * (1 + rng.normal(0, spread, n)), shade)
         return n
 
@@ -215,7 +217,7 @@ def build():
             elif crop == "Rape":
                 rows("Rape", *box4, ax, az, soft, .62, .45, yaw=None, bare=tall)
             elif crop == "Tea":
-                rows("Tea", *box4, ax, az, soft, 1.55, .62, .04, yaw=None, spread=.1, bare=tall)
+                rows("Tea", *box4, ax, az, soft, 1.55, .62, .04, yaw=-angle / 360, spread=.1, bare=tall)
             else:
                 rows(crop, *box4, ax, az, soft, 1.1, .5 if crop == "Cabbage" else .34, .1, yaw=None)
             a, b, c, d = max(j.min() - 4, 0), j.max() + 5, max(i.min() - 4, 0), i.max() + 5
@@ -258,7 +260,7 @@ def build():
     wear = nd.distance_transform_edt(~road) * STEP
     verge = np.clip((wear - .6) / 3, 0, 1)
     # 分区之间用 12 m 的缓坡过渡，免得草在矩形分界上一刀切。
-    shape = {FARM: (.47, 3.2, .8), FOREST: (.40, 3.4, .5), SCENIC: (.42, 3.6, .25), EAST: (.47, 2.7, .95), WEST: (.60, 1.8, .6), CORE: (.58, 1.8, .45)}
+    shape = {FARM: (.47, 3.2, .8), FOREST: (.40, 3.4, .5), SCENIC: (.42, 3.6, .25), EAST: (.47, 2.7, .95), WEST: (.55, 2.1, .75), CORE: (.51, 2.4, .7)}
     tables = [np.array([shape.get(k, (1, 0, 0))[n] for k in range(7)], "f4") for n in range(3)]
     cover, density, tall = (nd.zoom(nd.gaussian_filter(t[zone[::8, ::8]], 6), 8, order=1)[:H, :W] for t in tables)
     # 密处连片，稀处也留零星几丛，不出现十几米见方的光地皮。
@@ -273,6 +275,15 @@ def build():
     # 膝盖高的灌丛：坡上、田边、厂区墙根，两三棵一堆；撤离圈和头目空场不长。
     scatter("Shrub", rest & ~low & (zone != CORE) & (zone != FOREST) & (lush > .45) & (n_mid > .38), .15, 3, .75, spread=.22)
     scatter("Shrub", rest & ~low & (zone == CORE) & (lush > .7), .08, 2, .6, spread=.2)
+    # 灰场：只有几丛枯死的高草从灰里戳出来，越往边上越多。
+    far = np.hypot(OX + (np.arange(W) + .5)[None] * STEP + 168, OZ + (np.arange(H) + .5)[:, None] * STEP + 16)
+    dead = free & ~taken & ash & (n_small * .5 + n_mid * .5 > .56 - np.clip((far - 28) / 60, 0, .3))
+    scatter("TallGrass", dead, .16, 4, .28, size=.8, tint=1.)
+    # 散石和土坷垃：灰场、采石场、河滩、陡坡脚下、土路两边多，别处零星；都不高过 5 厘米，踩得过去。
+    rough_ = np.fromfile(SRC / "terrain_splat.u8", "u1").reshape(H, W, 4)[..., 2] > 24
+    stony = .05 + .30 * (zone == WEST) + .22 * (zone == EAST) + .10 * (zone == CORE) + .35 * np.clip(1 - shore / 6, 0, 1) + .5 * np.clip((steep - .22) / .4, 0, 1)
+    stony += .55 * np.clip(1 - (nd.distance_transform_edt(~rough_) * STEP) / 1.6, 0, 1) + .12 * ash
+    scatter("Pebble", free & ~paved, stony * (.35 + 1.3 * n_small), 2, .5, spread=.3)
     if DEBUG:
         Image.fromarray(((paved & walk) * 255).astype("u1")[::-1]).resize((1440, 1200)).save(ROOT / "Build/mw-survey/paved.png")
     rows_all = np.concatenate(out.rows)
@@ -333,7 +344,7 @@ def main():
         base = ROOT / "ArtSource/Moonwatch/minimap/moonwatch_ortho.png"
         image = np.asarray(Image.open(base).convert("RGB"))[::-1].copy()
         colour = np.array([(96, 120, 52), (130, 134, 60), (196, 164, 84), (70, 128, 40), (236, 200, 40), (150, 168, 90), (40, 96, 52),
-                           (120, 176, 80), (90, 150, 80), (50, 110, 40), (230, 120, 150), (60, 74, 30)], "u1")
+                           (120, 176, 80), (90, 150, 80), (50, 110, 40), (230, 120, 150), (60, 74, 30), (210, 205, 195)], "u1")
         i = ((rows[:, 1] - OX) / STEP).astype(int)
         j = ((rows[:, 2] - OZ) / STEP).astype(int)
         for dj, di in ((0, 0), (0, 1), (1, 0), (1, 1)):

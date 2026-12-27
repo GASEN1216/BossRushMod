@@ -60,6 +60,7 @@ namespace BossRush
         public virtual void OnDestroy() { }
     }
     internal sealed class SceneRuntimeContext { internal LoadSceneMode LoadMode; }
+    internal sealed class StormLord { internal static StormLord Active; }
     internal sealed class GreedyMimicInteractable : InteractableBase { internal void Bind(GreedyMimicEncounter encounter, int action) { } internal void RefreshName() { } }
     internal static class FieldAdventureSupport
     {

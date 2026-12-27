@@ -42,7 +42,7 @@ namespace BossRush
         private GoblinInteractable goblin;
         private ZheyueForgeInteractable option;
         private float next;
-        private bool talking;
+        private bool talking, inspectedSpine;
 
         /// <summary>叮当整理选单时报到（幂等）。</summary>
         internal static void RegisterHost(GoblinInteractable host)
@@ -65,7 +65,8 @@ namespace BossRush
         {
             if (goblin == null) { Destroy(this); return; }
             CharacterMainControl player = CharacterMainControl.Main;
-            bool wanted = !talking && player != null && (player.transform.position - transform.position).sqrMagnitude < Near * Near
+            // 对白只禁用交互；同一主体的官方 HUD 不会在组员重新加入时刷新。
+            bool wanted = player != null && (player.transform.position - transform.position).sqrMagnitude < Near * Near
                 && ItemUtilities.GetItemCount(ZheyueConfig.SpineTypeId) > 0;
             if (wanted == (option != null)) return;
             List<InteractableBase> group = NPCInteractionGroupHelper.GetOrCreateGroupList(goblin, Tag);
@@ -96,6 +97,13 @@ namespace BossRush
                     Say(L10n.T("炭和淬火的水都要钱……叮当先记着，你凑够了再来。", "Coal and quench water cost money... Dingdang will remember. Come back when you have enough."));
                     return;
             }
+            if (!inspectedSpine) { InspectAndAsk(); return; }
+            ShowConfirm();
+        }
+
+        private void ShowConfirm()
+        {
+            if (this == null || !CanForge) return;
             BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options
             {
                 Title = L10n.T("让叮当打这把剑？", "Have Dingdang forge the sword?"),
@@ -107,6 +115,42 @@ namespace BossRush
                 Anchor = gameObject,
                 OnConfirm = Forge
             });
+        }
+
+        // 初次递上龙脊时的三屏审视反应，纯内存状态，不写存档。
+        private static readonly string[][] InspectStory =
+        {
+            new[] { "嘶……这东西你打哪儿弄来的？三根金刺还在发抖，叮当手心都被麻了一下。", "Hiss... where did you haul this from? All three golden spines are still shivering—it just stung Dingdang's palm." },
+            new[] { "拿锤背轻敲一声……听见没，里头藏着高天的风！不是死骨头，是活的雷骨。", "Hear that when Dingdang taps it with the flat of the hammer? High wind trapped inside! Not dead bone—living thunder bone." },
+            new[] { "寻常铁砧压不住它，得拿岚晶把雷性拢住。你要是舍得料，叮当替你把这道风折进剑刃里！", "No ordinary anvil holds this. It'll take storm crystals to tame the thunder. Spare the stock, and Dingdang will fold that wind right into a blade!" },
+        };
+
+        private async void InspectAndAsk()
+        {
+            talking = true;
+            GoblinNPCController controller = GetComponent<GoblinNPCController>();
+            bool cancelled = false;
+            try
+            {
+                if (Dialogues.DialogueUI.instance != null && !Dialogues.DialogueUI.Active && !DialogueManager.IsDialogueActive)
+                {
+                    if (controller != null) controller.StartDialogue();
+                    var actor = DialogueActorFactory.CreateBilingual(gameObject, "goblin_dingdang", "叮当", "Dingdang", new Vector3(0f, 2f, 0f));
+                    await DialogueManager.ShowDialogueSequenceBilingual(actor, InspectStory, "BossRush_ZheyueForge_Inspect", this.GetCancellationTokenOnDestroy());
+                }
+            }
+            catch (OperationCanceledException) { cancelled = true; }
+            catch (Exception e) { ModBehaviour.DevLog(Tag + " 审视对话失败: " + e.Message); }
+            finally
+            {
+                if (this != null)
+                {
+                    talking = false;
+                    if (!cancelled) inspectedSpine = true;
+                    if (controller != null) controller.EndDialogueWithStay(6f);
+                }
+            }
+            if (!cancelled && this != null) ShowConfirm();
         }
 
         private static Cost Price(bool withItems)
@@ -208,7 +252,7 @@ namespace BossRush
 
         private void Relabel()
         {
-            string now = L10n.T("用龙脊打一把剑", "Forge a sword from the spine");
+            string now = L10n.T("给叮当看这截龙脊", "Show Dingdang the Dragon Spine");
             if (now == label) return;
             label = now;
             LocalizationHelper.InjectLocalization("BossRush_ZheyueForge", now);

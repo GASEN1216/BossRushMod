@@ -21,6 +21,35 @@ internal static class Program
         return (bool)typeof(EquipmentEffectManager<FlightConfig, FlightAbilityManager>)
             .GetField("sceneTransitionProtection", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(manager);
     }
+    /// <summary>输入动作替身：三个状态各记被问了几次，用来分辨读的是哪一个动作对象。</summary>
+    private sealed class FakeInputAction
+    {
+        public bool Held, Pressed, Released;
+        public int HeldReads, PressedReads, ReleasedReads;
+        public bool IsPressed() { HeldReads++; return Held; }
+        public bool WasPressedThisFrame() { PressedReads++; return Pressed; }
+        public bool WasReleasedThisFrame() { ReleasedReads++; return Released; }
+    }
+    private static MethodInfo AbilityMethod(string name)
+    {
+        return typeof(FlightAbilityManager).BaseType.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance);
+    }
+    private static void SetInputAction(FlightAbilityManager ability, object action)
+    {
+        AbilityMethod("SetInputAction").Invoke(ability, new object[] { action });
+    }
+    private static bool IsInputPressed(FlightAbilityManager ability)
+    {
+        return (bool)AbilityMethod("IsInputPressed").Invoke(ability, null);
+    }
+    /// <summary>基类给子类用的「这一帧松开」读法（断界戟在用）：返回读没读到，released 是读数。</summary>
+    private static bool TryReadReleased(FlightAbilityManager ability, out bool released)
+    {
+        object[] args = { false };
+        bool read = (bool)AbilityMethod("TryReadInputReleasedThisFrame").Invoke(ability, args);
+        released = (bool)args[0];
+        return read;
+    }
     private static void Main()
     {
         // 2026-12-11 开局动画 / 选难度 / 片尾掉帧：这些场景没有关卡服务，场景门必须早返，且不能每帧去扫描找 LevelManager。
@@ -126,6 +155,33 @@ internal static class Program
         Check(!ability.TryExecuteAbility(), "官方面板打开时不得启动飞行");
         Duckov.UI.View.ActiveView = null;
         Check(ability.TryExecuteAbility(), "关闭面板后可重新启动");
+
+        // 2026-12-24：按键状态改由绑在输入动作上的委托读，不再每帧 MethodInfo.Invoke。委托必须跟着动作对象走，
+        // 动作换了或切图以后不能还读旧的；读不到时照旧走备用键。
+        Input.KeyHeld = true;
+        var firstAction = new FakeInputAction { Held = true, Pressed = true };
+        SetInputAction(ability, firstAction);
+        Check(ability.IsFlightInputHeld() && firstAction.HeldReads == 1, "按住状态读的是当前输入动作");
+        firstAction.Held = false;
+        Check(!ability.IsFlightInputHeld() && firstAction.HeldReads == 2, "动作读得到时以它为准，没按住不去看备用键");
+        Check(IsInputPressed(ability) && firstAction.PressedReads == 1, "这一帧按下同样读当前输入动作");
+        bool released;
+        firstAction.Released = true;
+        Check(TryReadReleased(ability, out released) && released && firstAction.ReleasedReads == 1, "这一帧松开读的也是当前输入动作");
+        var secondAction = new FakeInputAction { Held = true };
+        SetInputAction(ability, secondAction);
+        Check(ability.IsFlightInputHeld() && secondAction.HeldReads == 1 && firstAction.HeldReads == 2, "换了动作以后读新的，旧动作不再被问");
+        Check(!IsInputPressed(ability) && secondAction.PressedReads == 1 && firstAction.PressedReads == 1, "按下状态也跟着换到新动作");
+        Check(TryReadReleased(ability, out released) && !released && secondAction.ReleasedReads == 1 && firstAction.ReleasedReads == 1, "松开状态也跟着换到新动作");
+        ability.OnSceneChanged();
+        Check(ability.IsFlightInputHeld() && secondAction.HeldReads == 1, "切图后放下旧动作：读备用键，不再问旧动作");
+        Check(!TryReadReleased(ability, out released) && !released && secondAction.ReleasedReads == 1, "切图后没有动作可读：松开状态报读不到，由调用方走自己的备用检测");
+        SetInputAction(ability, new object());
+        Check(ability.IsFlightInputHeld(), "动作上没有这些方法时走备用键，不抛异常");
+        Check(!TryReadReleased(ability, out released) && !released, "动作上没有这个方法时松开状态同样报读不到");
+        Input.KeyHeld = false;
+        Check(!ability.IsFlightInputHeld(), "备用键没按住就是没按住");
+        SetInputAction(ability, null);
         UnityEngine.Object.Destroy(effect.gameObject);
         FlightAbilityManager.CleanupStatic();
         Check(UnityEngine.Object.FindObjectOfType<FlightAbilityManager>() == null,

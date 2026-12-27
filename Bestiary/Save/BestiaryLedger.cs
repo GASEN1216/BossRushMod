@@ -57,6 +57,7 @@ namespace BossRush
                 BeforeStore = null,
                 NotifySlotChanged = OnSurgeSlotChanged,
                 BeforeCollectSaveData = null,
+                AfterPendingWriteFlushed = () => surgeEngine.NotifyPendingWriteFlushed(),
             });
 
         private static readonly BossRushSaveCoordinatorEngine engine = new BossRushSaveCoordinatorEngine(new LedgerSource(), true);

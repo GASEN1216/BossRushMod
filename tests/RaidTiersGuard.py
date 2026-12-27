@@ -179,12 +179,31 @@ def main() -> int:
         or "Health.MaxHealth" in pick_head
     ):
         errors.append("StormSurgeField.PickHead 必须只按 StormSurgeBuff.BaseValueOf 计岚晶")
-    buff_head = compact(method_body(read_clean("Bestiary/StormSurge/StormSurgeBuff.cs"), "internal static bool TryBuffHead("))
-    if "GetComponent<RaidTierScaledMark>()!=null?RaidTierConfig.BossHealthMultiplier(RaidTierRuntimeModule.ActiveTier):1f" not in buff_head \
-            or "StormSurgeRules.BossLifeOverTier(b.Health/native,tier)" not in buff_head:
-        errors.append("岚化首领加血要按已经乘上的险境倍率折算（RaidTierScaledMark → BossLifeOverTier）")
-    if "if(actualBoss&&StormSurgeBuff.Raised(c))hpMul=StormSurgeRules.DampedTier(hpMul);" not in compact(read_clean("RaidTiers/RaidTierEnemyScaling.cs")):
-        errors.append("险境倍率只对岚潮加过血的首领折算（StormSurgeBuff.Raised → DampedTier），其余照满倍率")
+    buff = read_clean("Bestiary/StormSurge/StormSurgeBuff.cs")
+    buff_head = compact(method_body(buff, "internal static bool TryBuffHead("))
+    raise_boss = compact(method_body(buff, "internal static bool TryRaiseBoss("))
+    over_tier = compact(method_body(buff, "private static float BossLifeOverTier("))
+    if (
+        "boolhealthApplied=hpMul>1.001f&&RuntimeStatModifierTracker.TryAdd(c,ZombieModeStatNames.MaxHealth,hpMul-1f,c," not in apply_scaling
+        or "mark.HealthMultiplier=healthApplied?hpMul:1f;" not in apply_scaling
+        or "mark.TierApplied=tier;" not in apply_scaling
+    ):
+        errors.append("RaidTierEnemyScaling.ApplyNow 必须记录成功挂载的险境生命倍率和档位")
+    if (
+        "BossLifeOverTier(c,b.Health/native)" not in buff_head
+        or "BossLifeOverTier(c,StormSurgeRules.OfficialBossLife)" not in raise_boss
+        or "RaidTierScaledMarkmark=c.GetComponent<RaidTierScaledMark>();if(mark==null)returnlifeFactor;" not in over_tier
+        or "returnStormSurgeRules.BossLifeOverTier(lifeFactor,RaidTierConfig.BossHealthMultiplier(mark.TierApplied),mark.HealthMultiplier);" not in over_tier
+    ):
+        errors.append("StormSurgeBuff 首领加血必须按这只角色已有的险境倍率补差，含预设未标首领的冰原掠夺者")
+    multiplier = compact(method_body(buff, "internal static float RaidHealthMultiplier("))
+    if (
+        "if(actualBoss)hpMul=StormSurgeBuff.RaidHealthMultiplier(c,hpMul);" not in apply_scaling
+        or "if(c==null||!StormSurgeState.AfterFlip)returntierMultiplier;" not in multiplier
+        or "member.Storm&&c.characterPreset!=null?StormSurgeRules.LairTierMultiplier(tierMultiplier,c.characterPreset.health,member.StormMight):tierMultiplier;" not in multiplier
+        or "MapBossRules.TryRow(mark.BossId,outrow)?StormSurgeRules.DampedTier(tierMultiplier):tierMultiplier;" not in multiplier
+    ):
+        errors.append("StormSurgeBuff.RaidHealthMultiplier 应只对岚化巢穴主按创建强度折算，表内地图版 Boss 维持满强度折算")
 
     persist = read_clean("RaidTiers/RaidTierPersistence.cs")
     if (

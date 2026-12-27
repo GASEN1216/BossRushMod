@@ -4,7 +4,13 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using BossRush;
+using BossRush.Utils;
+using Dialogues;
+using Duckov.Quests;
+using Duckov.Quests.UI;
+using Duckov.UI;
 using HarmonyLib;
+using ItemStatsSystem;
 using Pathfinding;
 using UnityEngine;
 
@@ -141,6 +147,98 @@ internal static class Program
         UnityEngine.Object.Destroy(action.MasterInteractableAround);
         Time.time = 21; Invoke(movement, "Update");
         Check(seeker.Requests.Count == 4, "destroyed interaction owner cannot keep the NPC paused");
+
+        // Open interaction UIs hold their owning NPC even when CA_Interact is no longer running or scan moved elsewhere.
+        var npcGiver = new GameObject().AddComponent<QuestGiver>();
+        npcGiver.transform.parent = group.transform;
+        var otherGiver = new GameObject().AddComponent<QuestGiver>();
+        otherGiver.transform.parent = other.transform;
+        var questView = new GameObject().AddComponent<QuestGiverView>();
+        questView.open = true;
+        questView.Setup(npcGiver);
+        View.ActiveView = questView;
+        action.Running = false;
+        action.MasterInteractableAround = other;
+        action.InteractingTarget = null;
+        Time.time = 22; Invoke(movement, "Update");
+        Check(seeker.Requests[3].Cancelled && path.path == null,
+            "open QuestGiverView targeting this NPC stops motion even after CA_Interact ends");
+        int questHolds = seeker.Requests.Count;
+        Time.time = 30; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == questHolds,
+            "NPC stays still for as long as its QuestGiverView remains open");
+
+        questView.Setup(otherGiver);
+        Time.time = 31; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == questHolds + 1,
+            "QuestGiverView targeting another NPC does not hold this one");
+
+        seeker.Deliver(questHolds);
+        View.ActiveView = new GameObject().AddComponent<View>();
+        View.ActiveView.open = true;
+        Time.time = 32; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == questHolds + 2,
+            "plain non-NPC View does not freeze NPCs");
+
+        View.ActiveView = null;
+        var actor = new GameObject().AddComponent<TestDialogueActor>();
+        actor.transform.parent = group.transform;
+        DialogueManager.ActiveSessionActor = actor;
+        Time.time = 33; Invoke(movement, "Update");
+        Check(seeker.Requests[questHolds + 1].Cancelled,
+            "active dialogue owned by NPC child stops motion even without CA_Interact");
+        DialogueManager.ActiveSessionActor = null;
+        Time.time = 34; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == questHolds + 3,
+            "closing dialogue resumes following immediately");
+
+        BossRushConfirmDialog.OpenHierarchy = movement.transform;
+        Time.time = 35; Invoke(movement, "Update");
+        Check(seeker.Requests[questHolds + 2].Cancelled,
+            "confirm dialog anchored to this NPC stops motion");
+        BossRushConfirmDialog.OpenHierarchy = null;
+        Time.time = 36; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == questHolds + 4,
+            "closing confirm dialog resumes following");
+
+        var sweepInventory = new GameObject().AddComponent<Inventory>();
+        var otherInventory = new GameObject().AddComponent<Inventory>();
+        var lootView = new GameObject().AddComponent<LootView>();
+        CourierPaidLootSweepService.SetInteractionForTest(group.transform, group.transform, sweepInventory);
+        Check(NPCInteractionGroupHelper.HasActiveInteractionUI(movement), "an active sweep prompt holds its NPC without a LootView");
+        CourierPaidLootSweepService.SetInteractionForTest(null, group.transform, sweepInventory);
+        Check(!NPCInteractionGroupHelper.HasActiveInteractionUI(movement), "a pending sweep result alone does not hold its NPC");
+
+        View.ActiveView = lootView;
+        lootView.open = true;
+        lootView.TargetInventory = otherInventory;
+        Check(!NPCInteractionGroupHelper.HasActiveInteractionUI(movement), "an unrelated open LootView does not hold the sweep NPC");
+        lootView.TargetInventory = sweepInventory;
+        Check(NPCInteractionGroupHelper.HasActiveInteractionUI(movement), "an open sweep crate holds its NPC");
+        lootView.open = false;
+        Check(!NPCInteractionGroupHelper.HasActiveInteractionUI(movement), "closing the sweep crate releases the NPC while leaving the result pending");
+
+        // Wander mode resets cooldown when held by an interaction page so the NPC does not bolt on the first frame after close.
+        movement.DisablePlayerFollow();
+        questView.Setup(npcGiver);
+        View.ActiveView = questView;
+        Time.time = 40; Invoke(movement, "Update");
+        int wanderBeforeClose = seeker.Requests.Count;
+        View.ActiveView = null;
+        Time.time = 40.01f; Invoke(movement, "Update");
+        Check(seeker.Requests.Count == wanderBeforeClose,
+            "wander mode keeps brief cooldown after QuestGiverView closes");
+
+        View.ActiveView = null;
+        DialogueManager.ActiveSessionActor = null;
+        DialogueUI.Active = false;
+        BossRushConfirmDialog.OpenHierarchy = null;
+        ReforgeUIManager.OpenHierarchy = null;
+        NPCShopSystem.ActiveOwner = null;
+        NPCGiftContainerService.ActiveOwner = null;
+        CourierService.ActiveOwner = null;
+        StorageDepositService.ActiveOwner = null;
+        CourierPaidLootSweepService.SetInteractionForTest(null, null, null);
         CharacterMainControl.Main = null;
     }
 

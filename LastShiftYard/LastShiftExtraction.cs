@@ -15,6 +15,8 @@ namespace BossRush
         internal const float RingWidth = 0.24f, Hold = 5f;
         private static readonly Color AlwaysColor = new Color(0.60f, 0.84f, 0.86f, 0.78f);
         private static readonly Color ConditionalColor = new Color(0.93f, 0.80f, 0.48f, 0.78f);
+        /// <summary>地图上的出口：开着薄荷绿，关着灰蓝，一眼分得出哪个现在能走。</summary>
+        private static readonly Color MapOpenColor = new Color(0.60f, 0.92f, 0.74f), MapShutColor = new Color(0.62f, 0.67f, 0.73f);
 
         private sealed class Exit
         {
@@ -34,9 +36,21 @@ namespace BossRush
         private float held = -1f;
         private int fallbackSeconds = -1;
         private SystemLanguage mapLanguage = LocalizationManager.CurrentLanguage;
-        private bool disposed;
+        private bool disposed, yardClosed;
 
         internal string HudFallback { get; private set; }
+
+        /// <summary>封站后条件出口都落锁：地图上不再写「几时开」。</summary>
+        internal bool YardClosed
+        {
+            get { return yardClosed; }
+            set
+            {
+                if (yardClosed == value) return;
+                yardClosed = value;
+                foreach (Exit exit in exits) RefreshMapPin(exit);
+            }
+        }
 
         internal LastShiftExtraction(LastShiftWorld world)
         {
@@ -99,15 +113,16 @@ namespace BossRush
             exits.Add(exit);
         }
 
-        private static void RefreshMapPin(Exit exit, Sprite icon = null)
+        /// <summary>地图标签两行：短名 + 一句几时开（整句条件在站进圈子时的字幕里说，挤在地图上会互相压住）。</summary>
+        private void RefreshMapPin(Exit exit, Sprite icon = null)
         {
             if (exit.MapPin == null) return;
             try
             {
                 string key = "BossRush_LastShift_ExitMap_" + exit.Id;
-                string status = exit.Open ? L10n.T("可撤离", "Open for extraction") : LastShiftText.ExitRule(exit.Id);
-                LocalizationHelper.InjectLocalization(key, LastShiftText.ExitName(exit.Id) + " · " + status);
-                exit.MapPin.Color = exit.Open ? AlwaysColor : ConditionalColor;
+                LocalizationHelper.InjectLocalization(key, LastShiftText.ExitMapName(exit.Id) + "\n" + LastShiftText.ExitMapState(exit.Id, exit.Open, yardClosed));
+                exit.MapPin.Color = exit.Open ? MapOpenColor : MapShutColor;
+                exit.MapPin.ScaleFactor = 0.85f;
                 // 官方地图条目在绑定时读取文案和颜色，Setup 会刷新该条目。
                 exit.MapPin.Setup(icon, key);
                 // 官方 Setup 先注销再登记、不看自己启没启用：停用着的标记（关着的末班车尾梯）登记进去会照样画在地图上，

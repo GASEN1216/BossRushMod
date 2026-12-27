@@ -34,9 +34,22 @@ namespace BossRush
         private RectTransform panelRect;
         private Button corruptedRefreshBtn;
         private readonly List<ZombieModeRewardType> keyOptions = new List<ZombieModeRewardType>();
-        private string optionsSignature = string.Empty;
+        private readonly List<GameObject> cards = new List<GameObject>(4);
+        private int page;
+        private TextMeshProUGUI titleText;
+        private TextMeshProUGUI infoTmp;
+        private bool chinese;
+        private int displayedFreeRefreshes;
+        private bool displayedCanReroll;
         private bool selecting;
         private bool closing;
+        private TextMeshProUGUI previewBar;
+        internal bool HasActivePanel => isActiveAndEnabled && !closing && inputLease != null &&
+            panel != null && panel.activeInHierarchy && canvas != null && canvas.isActiveAndEnabled &&
+            raycaster != null && raycaster.isActiveAndEnabled;
+        private Canvas canvas;
+        private GraphicRaycaster raycaster;
+        private bool CanInteract => owner != null && !closing && !selecting && !BossRushConfirmDialog.IsOpen;
         private float keyArmTime;
         private float heightFrom;
         private float heightTo;
@@ -62,54 +75,86 @@ namespace BossRush
             }
 
             float previousHeight = panelRect != null ? panelRect.sizeDelta.y : 0f;
+            // 连续领取时只更换卡片和动态文字。编辑休息时间、语言/费用变化或控件丢失时重建整页。
+            bool reuse = selecting && !restEditorExpanded && !newRestEditorExpanded &&
+                panel.activeInHierarchy && titleText != null && infoTmp != null && previewBar != null &&
+                restTitleText != null && corruptedRefreshBtn != null && chinese == L10n.IsChinese &&
+                displayedFreeRefreshes == owner.GetZombieModeRewardFreeRefreshes(runId) &&
+                displayedCanReroll == (ZombieModeRuntimeModule.GetUiCorruptionLevel(runId) < ZombieModeTuning.CorruptionRerollMaxAllowed);
             restEditorExpanded = newRestEditorExpanded;
             pendingRestSeconds = owner.GetZombieModeSelectedPreparationDuration(runId);
-            selecting = false;
-            panel.SetActive(false);
-            Destroy(panel);
-            BuildPanel(false, previousHeight);
+            if (!reuse)
+            {
+                panel.SetActive(false);
+                Destroy(panel);
+            }
+            BuildPanel(false, previousHeight, reuse);
             return true;
         }
 
         internal void ReleaseInput()
         {
             closing = true;
+            if (BossRushConfirmDialog.IsOpenForHierarchy(transform))
+            {
+                BossRushConfirmDialog.Close();
+            }
             RestoreInputState();
         }
 
         private void Build()
         {
-            Canvas canvas = gameObject.AddComponent<Canvas>();
+            canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = BossRushUILayers.ZombieModal;
             CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
             ZombieModeUIHelper.ConfigureCanvasScaler(scaler);
-            gameObject.AddComponent<GraphicRaycaster>();
+            raycaster = gameObject.AddComponent<GraphicRaycaster>();
             BuildPanel(true, 0f);
         }
 
-        private void BuildPanel(bool opening, float previousHeight)
+        private void BuildPanel(bool opening, float previousHeight, bool reuse = false)
         {
             bool bossNode = owner != null && owner.IsZombieModeBossRewardNode(runId);
             IList<ZombieModeRewardType> options = owner != null
                 ? owner.GetZombieModeRewardOptions(runId)
                 : new List<ZombieModeRewardType>();
-            string signature = BuildOptionsSignature(options);
-            bool animateCards = opening || !string.Equals(signature, optionsSignature, System.StringComparison.Ordinal);
-            optionsSignature = signature;
-
-            panel = ZombieModeUIHelper.CreateModalSurface(
-                "Panel",
-                transform,
-                new Vector2(PanelWidth, 620f),
-                BossRushInkColors.Gold,
-                opening);
-            panelRect = panel.GetComponent<RectTransform>();
-            Image panelBg = panel.GetComponent<Image>();
-            if (panelBg != null)
+            if (options == null || options.Count == 0)
             {
-                BossRushInkSkin.ApplyInkPanel(panelBg, false);
+                throw new System.InvalidOperationException("Reward panel has no options.");
             }
+            bool animateCards = opening || options.Count != keyOptions.Count;
+            for (int i = 0; !animateCards && i < options.Count; i++)
+                animateCards = options[i] != keyOptions[i];
+
+            page++;
+            if (reuse)
+            {
+                for (int i = 0; i < cards.Count; i++)
+                {
+                    if (cards[i] == null) continue;
+                    cards[i].SetActive(false);
+                    Destroy(cards[i]);
+                }
+                UpdatePendingRestDurationText();
+            }
+            else
+            {
+                chinese = L10n.IsChinese;
+                panel = ZombieModeUIHelper.CreateModalSurface(
+                    "Panel",
+                    transform,
+                    new Vector2(PanelWidth, 620f),
+                    BossRushInkColors.Gold,
+                    opening);
+                panelRect = panel.GetComponent<RectTransform>();
+                Image panelBg = panel.GetComponent<Image>();
+                if (panelBg != null)
+                {
+                    BossRushInkSkin.ApplyInkPanel(panelBg, false);
+                }
+            }
+            cards.Clear();
 
             float yPos = 0f;
             float headerH = 58f;
@@ -121,12 +166,19 @@ namespace BossRush
                 titleExtra = title.Substring(split + 3).Replace(" | ", " · ");
                 title = title.Substring(0, split);
             }
-            TextMeshProUGUI titleText = ZombieModeUIHelper.CreateText("Title", panel.transform, title, 28f,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -32f), new Vector2(-64f, 44f),
-                TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
-            titleText.fontStyle = FontStyles.Bold;
-            BossRushUI.ApplyGameFont(titleText);
-            BossRushInkTheme.AddTitleStroke(titleText);
+            if (reuse)
+            {
+                titleText.text = title;
+            }
+            else
+            {
+                titleText = ZombieModeUIHelper.CreateText("Title", panel.transform, title, 28f,
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -32f), new Vector2(-64f, 44f),
+                    TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
+                titleText.fontStyle = FontStyles.Bold;
+                BossRushUI.ApplyGameFont(titleText);
+                BossRushInkTheme.AddTitleStroke(titleText);
+            }
             yPos += headerH + 6f;
 
             // ── 顶部态势条（腐化阶位 + 异变充能 + 支援令 + 剩余抉择次数）──
@@ -139,7 +191,7 @@ namespace BossRush
             int reqs = ZombieModeRuntimeModule.GetUiFieldRequisitionCharges(runId);
             int picks = ZombieModeRuntimeModule.GetUiRewardRemainingSelections(runId);
 
-            string pickTag = picks > 1
+            string pickTag = !bossNode && picks > 1
                 ? "  ·  <color=" + GoldHex + ">" + string.Format(L10n.T("BossRush_ZombieMode_Reward_PicksLeft"), picks) + "</color>"
                 : string.Empty;
             string info = string.Format(
@@ -153,30 +205,45 @@ namespace BossRush
             {
                 info += "  ·  " + titleExtra;
             }
-            TextMeshProUGUI infoTmp = ZombieModeUIHelper.CreateText("Info", panel.transform, info, 15f,
-                new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(0f, -(yPos + infoH * 0.5f)), new Vector2(-56f, infoH),
-                TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
-            infoTmp.fontStyle = FontStyles.Bold;
-            infoTmp.enableAutoSizing = true;
-            infoTmp.fontSizeMin = 12f;
-            infoTmp.fontSizeMax = 15f;
+            if (reuse)
+            {
+                infoTmp.text = info;
+            }
+            else
+            {
+                infoTmp = ZombieModeUIHelper.CreateText("Info", panel.transform, info, 15f,
+                    new Vector2(0f, 1f), new Vector2(1f, 1f),
+                    new Vector2(0f, -(yPos + infoH * 0.5f)), new Vector2(-56f, infoH),
+                    TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink);
+                infoTmp.fontStyle = FontStyles.Bold;
+                infoTmp.enableAutoSizing = true;
+                infoTmp.fontSizeMin = 12f;
+                infoTmp.fontSizeMax = 15f;
+            }
             yPos += infoH + 6f;
 
             // ── 下波战术情报横带（焦宣衬底 + 青铜墨边 + 浓墨字，纸面上不再压一条黑带）──
             float previewH = 34f;
             string nextPreview = owner != null ? owner.GetZombieModeNextWavePreviewText(runId) : string.Empty;
-            TextMeshProUGUI previewBar = ZombieModeUIHelper.CreateHighlightBar("NextWavePreview", panel.transform,
-                nextPreview, 14.5f,
-                new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(0f, -(yPos + previewH * 0.5f)), new Vector2(-56f, previewH),
-                TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink,
-                BossRushInkParchmentColors.ScorchedPaper);
-            BossRushInkSkin.AddInkFrame(previewBar.transform.parent.GetComponent<Image>(), BossRushInkParchmentColors.Bronze, 1.5f);
-            previewBar.fontStyle = FontStyles.Bold;
-            previewBar.enableAutoSizing = true;
-            previewBar.fontSizeMin = 11.5f;
-            previewBar.fontSizeMax = 14.5f;
+            if (reuse)
+            {
+                previewBar.color = BossRushInkParchmentColors.Ink;
+                previewBar.text = nextPreview;
+            }
+            else
+            {
+                previewBar = ZombieModeUIHelper.CreateHighlightBar("NextWavePreview", panel.transform,
+                    nextPreview, 14.5f,
+                    new Vector2(0f, 1f), new Vector2(1f, 1f),
+                    new Vector2(0f, -(yPos + previewH * 0.5f)), new Vector2(-56f, previewH),
+                    TextAlignmentOptions.Center, BossRushInkParchmentColors.Ink,
+                    BossRushInkParchmentColors.ScorchedPaper);
+                BossRushInkSkin.AddInkFrame(previewBar.transform.parent.GetComponent<Image>(), BossRushInkParchmentColors.Bronze, 1.5f);
+                previewBar.fontStyle = FontStyles.Bold;
+                previewBar.enableAutoSizing = true;
+                previewBar.fontSizeMin = 11.5f;
+                previewBar.fontSizeMax = 14.5f;
+            }
             yPos += previewH + 16f;
 
             // ── 单排修长立式符箓卡（普通 3 张 / Boss 4 张全部一字排开）──
@@ -194,6 +261,9 @@ namespace BossRush
                 float x = startX + i * (cardW + gap);
                 CreateRewardCard(i, options[i], new Vector2(x, -(yPos + cardH * 0.5f)), cardSize, bossNode, legendary, animateCards);
             }
+            keyArmTime = Time.unscaledTime + KeyArmSeconds;
+            if (reuse) return;
+
             yPos += cardH + 16f;
 
             yPos = BuildRestEditor(yPos);
@@ -221,25 +291,10 @@ namespace BossRush
                 heightElapsed = 0f;
                 panelRect.sizeDelta = new Vector2(PanelWidth, heightFrom);
             }
-            keyArmTime = Time.unscaledTime + KeyArmSeconds;
             if (opening)
             {
                 BossRushInkSkin.PlayInkReveal(panelRect);
             }
-        }
-
-        private static string BuildOptionsSignature(IList<ZombieModeRewardType> options)
-        {
-            if (options == null || options.Count == 0)
-            {
-                return string.Empty;
-            }
-            System.Text.StringBuilder builder = new System.Text.StringBuilder();
-            for (int i = 0; i < options.Count; i++)
-            {
-                builder.Append((int)options[i]).Append(',');
-            }
-            return builder.ToString();
         }
 
         private float BuildRestEditor(float yPos)
@@ -274,7 +329,7 @@ namespace BossRush
                 BossRushInkSkin.StyleInkButton(editButton, BossRushInkButtonRole.Secondary);
                 editButton.onClick.AddListener(delegate
                 {
-                    if (owner != null && !closing)
+                    if (CanInteract)
                     {
                         owner.OpenZombieModePreparationDurationEditor(runId);
                     }
@@ -311,7 +366,7 @@ namespace BossRush
             BossRushInkSkin.StyleInkButton(applyButton, BossRushInkButtonRole.Secondary);
             applyButton.onClick.AddListener(delegate
             {
-                if (owner != null && !closing)
+                if (CanInteract)
                 {
                     owner.SetZombieModePreparationDuration(runId, pendingRestSeconds);
                 }
@@ -324,57 +379,79 @@ namespace BossRush
             GameObject refreshRow = ZombieModeUIHelper.CreateRect("RefreshRow", panel.transform,
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
                 new Vector2(0f, -(yPos + 28f)), new Vector2(-48f, 56f), new Vector2(0.5f, 0.5f));
-            HorizontalLayoutGroup refreshLayout = refreshRow.AddComponent<HorizontalLayoutGroup>();
-            refreshLayout.spacing = 28f;
-            refreshLayout.childAlignment = TextAnchor.MiddleCenter;
-            refreshLayout.childControlWidth = false;
-            refreshLayout.childControlHeight = false;
-            refreshLayout.childForceExpandWidth = false;
-            refreshLayout.childForceExpandHeight = false;
-
+            // 这行只有两种固定宽度的按钮。按原间距居中，避免布局组遍历所有子控件并再次拉伸文字。
+            const float regularWidth = 230f, paidWidth = 300f, spacing = 28f;
             int freeRefreshes = owner != null ? owner.GetZombieModeRewardFreeRefreshes(runId) : 0;
+            displayedFreeRefreshes = freeRefreshes;
+            float width = regularWidth + spacing + paidWidth;
+            if (freeRefreshes > 0) width += regularWidth + spacing;
+            float start = (regularWidth - width) * 0.5f;
+
+            Button skip = ZombieModeUIHelper.CreateButton(
+                "SkipRemaining", refreshRow.transform, L10n.T("BossRush_ZombieMode_Reward_Skip"),
+                new Vector2(0.5f, 0.5f), new Vector2(start, 0f), new Vector2(regularWidth, 44f),
+                BossRushInkColors.SurfaceRaised, 15.5f, new Vector2(212f, 36f), ConfirmSkipRemaining, true);
+            BossRushInkSkin.StyleInkButton(skip, BossRushInkButtonRole.Danger);
+
             if (freeRefreshes > 0)
             {
                 CreateRefreshButton(refreshRow.transform, "FreeRefresh",
-                    string.Format(L10n.T("BossRush_ZombieMode_Reward_RefreshFree"), freeRefreshes), false);
+                    string.Format(L10n.T("BossRush_ZombieMode_Reward_RefreshFree"), freeRefreshes), false, start + regularWidth + spacing, regularWidth);
             }
 
             float corrupt = ZombieModeRuntimeModule.GetUiCorruptionLevel(runId);
             bool canCorruptedReroll = corrupt < ZombieModeTuning.CorruptionRerollMaxAllowed;
+            displayedCanReroll = canCorruptedReroll;
             string deltaStr = "+" + Mathf.RoundToInt(ZombieModeTuning.CorruptionRerollDelta) + "%";
             string costText = canCorruptedReroll
                 ? deltaStr
                 : "<color=" + DangerHex + ">" + L10n.T("BossRush_ZombieMode_Reward_RerollFull") + "</color>";
             corruptedRefreshBtn = CreateRefreshButton(refreshRow.transform, "PaidRefresh",
-                string.Format(L10n.T("BossRush_ZombieMode_Reward_RefreshPaid"), costText), true);
+                string.Format(L10n.T("BossRush_ZombieMode_Reward_RefreshPaid"), costText), true, (width - paidWidth) * 0.5f, paidWidth);
         }
 
-        private Button CreateRefreshButton(Transform parent, string name, string text, bool corruptedReroll)
+        private void ConfirmSkipRemaining()
         {
-            float btnW = corruptedReroll ? 300f : 230f;
+            if (!CanInteract) return;
+
+            int sourcePage = page;
+            GameObject sourcePanel = panel;
+            int remaining = ZombieModeRuntimeModule.GetUiRewardRemainingSelections(runId);
+            BossRushConfirmDialog.Show(new BossRushConfirmDialog.Options
+            {
+                Title = L10n.T("BossRush_ZombieMode_Reward_SkipTitle"),
+                Body = string.Format(L10n.T("BossRush_ZombieMode_Reward_SkipBody"), remaining),
+                ConfirmLabel = L10n.T("BossRush_ZombieMode_Reward_SkipConfirm"),
+                CancelLabel = L10n.T("BossRush_ZombieMode_Reward_SkipCancel"),
+                Danger = true,
+                SortingOrder = BossRushUILayers.ZombieConfirm,
+                Anchor = sourcePanel,
+                OnConfirm = delegate
+                {
+                    if (this != null && CanInteract && sourcePanel != null && sourcePanel == panel && sourcePage == page && sourcePanel.activeInHierarchy)
+                    {
+                        owner.SkipZombieModeRewardSelection(runId);
+                    }
+                }
+            });
+        }
+
+        private Button CreateRefreshButton(Transform parent, string name, string text, bool corruptedReroll, float x, float btnW)
+        {
             float btnH = 44f;
             Button button = ZombieModeUIHelper.CreateButton(
                 name, parent, text,
-                new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(0.5f, 0.5f), new Vector2(x, 0f),
                 new Vector2(btnW, btnH),
                 BossRushInkColors.SurfaceRaised, 15.5f,
                 new Vector2(btnW - 18f, btnH - 8f),
                 null, true);
             BossRushInkSkin.StyleInkButton(button, corruptedReroll ? BossRushInkButtonRole.Danger : BossRushInkButtonRole.Secondary);
 
-            LayoutElement le = button.gameObject.GetComponent<LayoutElement>();
-            if (le == null) le = button.gameObject.AddComponent<LayoutElement>();
-            le.minWidth = btnW;
-            le.preferredWidth = btnW;
-            le.minHeight = btnH;
-            le.preferredHeight = btnH;
-            le.flexibleWidth = 0f;
-            le.flexibleHeight = 0f;
-
             bool capturedCorrupt = corruptedReroll;
             button.onClick.AddListener(delegate
             {
-                if (owner == null || closing || selecting)
+                if (!CanInteract)
                 {
                     return;
                 }
@@ -592,7 +669,13 @@ namespace BossRush
                 TextAlignmentOptions.MidlineLeft, BossRushInkParchmentColors.Bronze);
             pickHint.fontStyle = FontStyles.Bold;
 
-            Button button = ZombieModeClickableCard.Make(card, delegate { Select(rewardType, card.transform as RectTransform); });
+            cards.Add(card);
+            int cardPage = page;
+            ZombieModeClickableCard.Make(card, delegate
+            {
+                if (cardPage == page && card != null && card.activeInHierarchy)
+                    Select(rewardType, card.transform as RectTransform);
+            });
             keyOptions.Add(rewardType);
 
             if (remainingBans > 0)
@@ -610,7 +693,7 @@ namespace BossRush
                 ZombieModeRewardType capturedType = rewardType;
                 banBtn.onClick.AddListener(delegate
                 {
-                    if (!closing && !selecting)
+                    if (cardPage == page && CanInteract)
                     {
                         BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxPaperTurn);
                         ZombieModeRuntimeModule.TryBanRewardOption(runId, capturedType);
@@ -626,21 +709,36 @@ namespace BossRush
 
         private void Select(ZombieModeRewardType rewardType, RectTransform cardRect)
         {
-            if (owner == null || selecting || closing)
-            {
-                return;
-            }
+            if (!CanInteract) return;
 
+            int sourcePage = page;
+            GameObject sourcePanel = panel;
             selecting = true;
-            BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxSealStamp);
-            if (cardRect != null && panel != null)
+            try
             {
-                BossRushInkSkin.SpawnRing(panel.transform, cardRect.anchoredPosition, 110f, BossRushUIColors.Accent, 0.48f, 1.75f, 0.36f);
+                BossRushInkSkin.PlaySfx(BossRushInkSkin.SfxSealStamp);
+                Vector2 center = BossRushInkSkin.CenterInParent(cardRect);
+                owner.SelectZombieModeReward(runId, rewardType);
+                // 只在可见的面板上播放，避免最后一张卡关闭时创建随即销毁的特效。
+                if (cardRect != null && !closing && sourcePanel != null && sourcePanel == panel)
+                {
+                    BossRushInkSkin.SpawnRing(panel.transform, center, 110f, BossRushUIColors.Accent, 0.48f, 1.75f, 0.36f);
+                }
             }
-            owner.SelectZombieModeReward(runId, rewardType);
-            if (!closing)
+            catch (System.Exception exception)
+            {
+                Debug.LogWarning("[ZombieMode] Reward selection failed run=" + runId + " reward=" + rewardType + " " + exception);
+            }
+            finally
             {
                 selecting = false;
+            }
+
+            // 成功会换页或关窗。仍停留在原页时，将失败原因写在遮罩上方，避免提示被挡。
+            if (!closing && page == sourcePage && panel == sourcePanel && previewBar != null)
+            {
+                previewBar.color = BossRushUIColors.DangerText;
+                previewBar.text = L10n.T("BossRush_ZombieMode_Notify_RewardDeliveryFailed");
             }
         }
 
@@ -653,7 +751,7 @@ namespace BossRush
                 panelRect.sizeDelta = new Vector2(PanelWidth, Mathf.Lerp(heightFrom, heightTo, t));
             }
 
-            if (closing || selecting || owner == null || Time.unscaledTime < keyArmTime || BossRushUI.IsGamePaused())
+            if (!CanInteract || Time.unscaledTime < keyArmTime || BossRushUI.IsGamePaused())
             {
                 return;
             }
@@ -664,6 +762,12 @@ namespace BossRush
                     Select(keyOptions[i], null);
                     return;
                 }
+            }
+
+            if (Input.GetKeyDown(KeyCode.K))
+            {
+                ConfirmSkipRemaining();
+                return;
             }
 
             if (Input.GetKeyDown(KeyCode.R))

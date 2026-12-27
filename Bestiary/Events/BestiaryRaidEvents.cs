@@ -159,13 +159,39 @@ namespace BossRush
             if (BestiaryEventRules.Crossed(lastClock, clock, BestiaryEventRules.DawnHour))
             {
                 int dawn = dawns++;
-                if (!horde && BestiaryEventRules.HordeDawnRolled(Seed, lairKilled, dawn)) StartHorde(player, playerScene, now, false);
+                if (!horde && StormLord.Active == null && BestiaryEventRules.HordeDawnRolled(Seed, lairKilled, dawn)) StartHorde(player, playerScene, now, false);
             }
             lastClock = clock;
             if (redMoon && !redMoonForced && !AtNight()) EndRedMoon();
             if (redMoon) SweepDoors(player);
+            if (StormLord.Active != null) HushScout();
             if (scoutPhase != BestiaryScoutPhase.None) TickScout(player, now);
             if (horde) TickHorde(player);
+        }
+
+        /// <summary>岚君在场：还没到的斥候这一趟不来了；到了没惊动的，等它出了画面再收回。</summary>
+        private void HushScout()
+        {
+            if (scoutPhase == BestiaryScoutPhase.Pending) { scoutPhase = BestiaryScoutPhase.Gone; return; }
+            if (scoutPhase != BestiaryScoutPhase.Out || scoutAlerted || scout == null || !scout.Alive || scout.Mode == BestiaryEcoMode.Flee) return;
+            Camera camera = GameCamera.Instance == null ? null : GameCamera.Instance.renderCamera;
+            if (camera == null) return;
+            Vector3 view = camera.WorldToViewportPoint(scout.Character.transform.position + Vector3.up);
+            if (view.z > 0f && view.x >= -0.1f && view.x <= 1.1f && view.y >= -0.1f && view.y <= 1.1f) return;
+            scoutPhase = BestiaryScoutPhase.Gone;
+            RecallScout();
+        }
+
+        private void RecallScout()
+        {
+            BestiaryMember gone = scout;
+            scout = null;
+            for (int i = live.Count - 1; i >= 0; i--)
+            {
+                if (!ReferenceEquals(live[i].Member, gone)) continue;
+                Recall(i, live[i]);
+                break;
+            }
         }
 
         /// <summary>官方时钟（0–24 时）；读不到为 NaN（Crossed 对 NaN 不算走过）。</summary>
@@ -231,14 +257,7 @@ namespace BossRush
             scoutEscapedAt = now;
             BestiaryAbilityFx.ScoutEscape(scoutLastAt, CharacterMainControl.Main != null ? CharacterMainControl.Main.transform.position : scoutLastAt);
             Banner(BestiaryLocalization.EventScoutEscaped);
-            BestiaryMember gone = scout;
-            scout = null;
-            for (int i = live.Count - 1; i >= 0; i--)
-            {
-                if (!ReferenceEquals(live[i].Member, gone)) continue;
-                Recall(i, live[i]);
-                break;
-            }
+            RecallScout();
             Debug.Log(BestiaryData.LogPrefix + "SCOUT_ESCAPED biome=" + Biome.Id + " hunters=" + (scoutPhase == BestiaryScoutPhase.Escaped));
         }
 

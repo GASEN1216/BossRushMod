@@ -121,19 +121,18 @@ def main() -> int:
     select_body = extract_method_body(rewards, "public void SelectZombieModeReward(int runId, ZombieModeRewardType rewardType)")
     if not select_body:
         return fail("SelectZombieModeReward body not found")
-    for snippet in [
-        "if (!ApplyZombieModeReward(rewardType))",
-        "return;",
-        "runState.CurrentRewardNode = null;",
-    ]:
-        result = require(select_body, snippet, "reward selection success gate")
-        if result:
-            return result
-    result = require_before(
-        select_body,
-        "if (!ApplyZombieModeReward(rewardType))",
-        "runState.CurrentRewardNode = null;",
-        "reward apply before consuming node")
+    select_body = " ".join(select_body.split())
+    finish_body = " ".join(extract_method_body(rewards, "private void FinishZombieModeRewardSelection(").split())
+    finish_call = "FinishZombieModeRewardSelection(runId, selectedNode);"
+    failed = extract_method_body(select_body, "if (!ApplyZombieModeReward(rewardType))")
+    if "return;" not in failed or finish_call in failed or "runState.CurrentRewardNode = null;" in select_body:
+        return fail("failed delivery must keep the current node and allow retry")
+    result = require_before(select_body, "if (!ApplyZombieModeReward(rewardType))", finish_call,
+                            "reward apply before consuming node")
+    if result:
+        return result
+    result = require_before(finish_body, "runState.CurrentRewardNode = null;", "ClearZombieModeRewardShell();",
+                            "detach the node before releasing the modal lease")
     if result:
         return result
 

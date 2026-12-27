@@ -131,17 +131,26 @@ namespace BossRush
                 }
             }
 
+            // 对账只关心已有标记。满员时避免为整张图的候选反复读取生命和阵营。
             scanStamp++;
-            for (int i = 0; i < candidates.Count; i++)
+            int remaining = beacons.Count;
+            for (int i = 0; remaining > 0 && i < candidates.Count; i++)
             {
                 CharacterMainControl boss = candidates[i];
-                if (!IsLiveHostile(boss, main)) continue;
                 Beacon beacon = Find(boss);
-                if (beacon != null) beacon.Seen = scanStamp;
+                if (beacon == null || beacon.Seen == scanStamp || !IsLiveHostile(boss, main)) continue;
+                beacon.Seen = scanStamp;
+                remaining--;
             }
             for (int i = beacons.Count - 1; i >= 0; i--)
             {
                 if (beacons[i].Seen != scanStamp) RemoveAt(i);
+            }
+
+            if (beacons.Count >= BossMapBeaconRules.MaxBeacons)
+            {
+                candidates.Clear();
+                return;
             }
 
             Vector3 origin = main.transform.position;
@@ -152,7 +161,7 @@ namespace BossRush
                 for (int i = 0; i < candidates.Count; i++)
                 {
                     CharacterMainControl boss = candidates[i];
-                    if (!IsLiveHostile(boss, main) || Find(boss) != null) continue;
+                    if (Find(boss) != null || !IsLiveHostile(boss, main)) continue;
                     float distance = (boss.transform.position - origin).sqrMagnitude;
                     if (distance < best)
                     {

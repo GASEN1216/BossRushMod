@@ -61,9 +61,10 @@ namespace BossRush
 
         internal List<Lamp> Lamps { get { return lamps; } }
 
-        /// <summary>0 白天，1 夜里。</summary>
+        /// <summary>0 白天，1 夜里。岚君在场时天光定在白天，灯和月光也按白天算。</summary>
         internal static float Night(float hour)
         {
+            if (StormLordWeather.Daylight) return 0f;
             if (hour >= 12f) return Mathf.Clamp01((hour - Dusk) / Fade);
             return Mathf.Clamp01((Dawn + Fade - hour) / Fade);
         }
@@ -193,7 +194,7 @@ namespace BossRush
                 wood = new Material(source.GetComponentInChildren<MeshRenderer>(true).sharedMaterial.shader)
                     { name = "MoonwatchLanternRack", hideFlags = HideFlags.HideAndDontSave };
                 wood.SetFloat("_UseVertexColor", 1f);
-                wood.SetFloat("_Smoothness", .1f);
+                wood.SetFloat("_Class", MoonwatchSurface.Wood);
             }
             var frame = new GameObject("Rack") { layer = source.gameObject.layer };
             frame.transform.SetParent(post.transform, false);

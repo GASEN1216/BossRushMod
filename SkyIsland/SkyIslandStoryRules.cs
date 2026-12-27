@@ -323,8 +323,8 @@ namespace BossRush
                     if (!source.BothBeacons || !source.BellKeeperResolved)
                         required = L10n.T("先修好两盏灯，再过钟守那一关。", "Fix both lights and get past the Bell Keeper first.");
                     // 不叫人去钟架：大钟挂在钟庭北头，交互点「归航钟 · 钟守留言」（Search_H）在西南角，相隔 55 米（2026-10-16 指引复核）。
-                    message = L10n.T("钟守在木牌上写：去敲钟吧。钟庭西南角的「钟守留言」那儿就能敲，地图上圈着；找我也行。敲完回来跟我说一声。",
-                        "The Bell Keeper writes on his slate: Go ring it. You can do it at 'the Bell Keeper's message' in the southwest corner of the Bell Court, circled on the map, or with me. Come tell me when it's done."); break;
+                    message = L10n.T("钟守在铜牌上写：去敲钟吧。钟庭西南角的「钟守留言」那儿就能敲，地图上圈着；找我也行。敲完回来跟我说一声。",
+                        "The Bell Keeper writes on his brass plate: Go ring it. You can do it at 'the Bell Keeper's message' in the southwest corner of the Bell Court, circled on the map, or with me. Come tell me when it's done."); break;
                 case SkyIslandStoryAction.DeliverHomecomingQuest:
                     flag = SkyIslandStoryFlag.HomecomingQuestDelivered;
                     if (!source.Has(SkyIslandStoryFlag.HomecomingQuestAccepted))
@@ -332,10 +332,10 @@ namespace BossRush
                     else if (!source.Has(SkyIslandStoryFlag.Ending))
                         required = L10n.T("先去把钟敲了，再回来跟我说。", "Ring the bell first, then come tell me.");
                     message = source.Has(SkyIslandStoryFlag.BellCourtQuestDelivered)
-                        ? L10n.T("钟守在木牌上添了一行：『听见了。他们都听见了。』",
-                            "The Bell Keeper adds a line to his slate: 'They heard it. All of them.'")
-                        : L10n.T("钟守在木牌上添了一行：『听见了。他们都听见了。』最后一件事：回码头把「钟庭之争」交了。",
-                            "The Bell Keeper adds a line to his slate: 'They heard it. All of them.' One last thing: hand in The Bell Court Standoff at the dock."); break;
+                        ? L10n.T("钟守在铜牌上添了一行：『听见了。他们都听见了。』",
+                            "The Bell Keeper adds a line to his brass plate: 'They heard it. All of them.'")
+                        : L10n.T("钟守在铜牌上添了一行：『听见了。他们都听见了。』最后一件事：回码头把「钟庭之争」交了。",
+                            "The Bell Keeper adds a line to his brass plate: 'They heard it. All of them.' One last thing: hand in The Bell Court Standoff at the dock."); break;
                 case SkyIslandStoryAction.RepairWindBeacon:
                     flag = SkyIslandStoryFlag.WindBeacon;
                     if (!WindBeaconGuardsCleared(source))
@@ -435,8 +435,8 @@ namespace BossRush
                             "The Bell Keeper doubts the lanes are safe. To make peace, the easy way is to call out the Windeater at the twin-beacon gate on the south end of the boardwalk and beat it. Or finish the proof; still missing: ") +
                             MissingProof(source) + L10n.T("。不想等，直接打停守钟装置也行。", ". Or skip all that and stop his bell engine.");
                     // 写地方不写人：钟守婚后留家时，「归航钟」挂在钟庭的「钟守留言」上（2026-10-17 剧情指引全面核查）。
-                    message = L10n.T("钟守在木牌上写：『行，这回敲钟是告诉外头的人，家里有人等。』守钟装置停了。接下来在钟庭接下「归航钟」，去敲钟。",
-                        "The Bell Keeper writes: 'Fine. This time the bell tells them someone's waiting at home.' The bell engine stops. Next, take The Homecoming Bell here at the Bell Court and go ring it."); break;
+                    message = L10n.T("钟守在铜牌上写：『行，这回敲钟是告诉外头的人，家里有人等。』守钟装置停了。接下来在钟庭接下「归航钟」，去敲钟。",
+                        "The Bell Keeper writes on his brass plate: 'Fine. This time the bell tells them someone's waiting at home.' The bell engine stops. Next, take The Homecoming Bell here at the Bell Court and go ring it."); break;
                 case SkyIslandStoryAction.BellKeeperDefeated:
                     flag = SkyIslandStoryFlag.BellKeeperDefeated;
                     if (!source.BothBeacons)

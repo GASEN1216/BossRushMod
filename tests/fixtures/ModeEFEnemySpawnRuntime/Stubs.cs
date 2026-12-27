@@ -136,8 +136,12 @@ namespace BossRush
         public const float DefaultLiftOffset=0.15f;
         public static bool AnchorReady=true;
         public static Predicate<Vector3> Walkable=p=>true;
-        public static bool IsReachableAnchor(Vector3 a) { return AnchorReady; }
-        public static bool TryResolveReachableFrom(Vector3 p,Vector3 a,float r,float h,out Vector3 hit) { hit=p;return Walkable(p); }
+        // 夹具执行真实的选点次序与补位逻辑，导航边界仍由 AnchorReady / Walkable 控制。
+        private struct CombatPointSearch
+        {
+            internal bool TryPrepare(Vector3 anchor) { return AnchorReady; }
+            internal bool TryResolve(Vector3 p,out Vector3 hit) { hit=p;return Walkable(p); }
+        }
         public const float DefaultSafeDistance=50f;
         public static readonly List<string> Calls = new List<string>();
         public static Vector3 FindNearestSafeSpawnPoint(IList<Vector3> points,Vector3 player)

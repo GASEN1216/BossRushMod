@@ -284,7 +284,7 @@ namespace BossRush
         /// </summary>
         internal bool StartModeF()
         {
-            ModeEFSpawnProfiler profiler = new ModeEFSpawnProfiler("StartModeF");
+            ModeEFSpawnProfiler profiler = ModeEFSpawnProfiler.Start("StartModeF");
             try
             {
                 if (modeFActive || modeFState.IsActive)

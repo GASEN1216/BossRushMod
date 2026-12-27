@@ -1186,8 +1186,8 @@
    "x": -185.273,
    "y": 10.05,
    "z": -101.929,
-   "footprint": 0.45,
-   "clearRadius": 0.45,
+   "footprint": 0.5,
+   "clearRadius": 0.5,
    "mesh": "gather_moss"
   },
   {
@@ -1206,8 +1206,8 @@
    "x": -132.929,
    "y": 16.05,
    "z": 90.727,
-   "footprint": 0.45,
-   "clearRadius": 0.45,
+   "footprint": 0.5,
+   "clearRadius": 0.5,
    "mesh": "gather_moss"
   },
   {
@@ -1226,8 +1226,8 @@
    "x": -140.0,
    "y": 16.05,
    "z": 92.0,
-   "footprint": 0.45,
-   "clearRadius": 0.45,
+   "footprint": 0.5,
+   "clearRadius": 0.5,
    "mesh": "gather_moss"
   },
   {
@@ -1266,8 +1266,8 @@
    "x": -2.0,
    "y": 18.05,
    "z": 88.0,
-   "footprint": 0.35,
-   "clearRadius": 0.35,
+   "footprint": 0.42,
+   "clearRadius": 0.42,
    "mesh": "gather_crystal"
   },
   {
@@ -1306,8 +1306,8 @@
    "x": 158.072,
    "y": 15.05,
    "z": -79.0,
-   "footprint": 0.45,
-   "clearRadius": 0.45,
+   "footprint": 0.5,
+   "clearRadius": 0.5,
    "mesh": "gather_moss"
   },
   {
@@ -1366,8 +1366,8 @@
    "x": -296.928,
    "y": 7.05,
    "z": -114.0,
-   "footprint": 0.45,
-   "clearRadius": 0.45,
+   "footprint": 0.5,
+   "clearRadius": 0.5,
    "mesh": "gather_moss"
   },
   {
@@ -1406,8 +1406,8 @@
    "x": -274.5,
    "y": 13.05,
    "z": 82.0,
-   "footprint": 0.45,
-   "clearRadius": 0.45,
+   "footprint": 0.5,
+   "clearRadius": 0.5,
    "mesh": "gather_moss"
   },
   {
@@ -1446,8 +1446,8 @@
    "x": 292.5,
    "y": 10.05,
    "z": -65.0,
-   "footprint": 0.35,
-   "clearRadius": 0.35,
+   "footprint": 0.42,
+   "clearRadius": 0.42,
    "mesh": "gather_crystal"
   },
   {
@@ -1486,8 +1486,8 @@
    "x": -0.343,
    "y": 11.55,
    "z": -1.843,
-   "footprint": 0.35,
-   "clearRadius": 0.35,
+   "footprint": 0.42,
+   "clearRadius": 0.42,
    "mesh": "gather_crystal"
   },
   {
@@ -1546,8 +1546,8 @@
    "x": 167.0,
    "y": 21.05,
    "z": 98.928,
-   "footprint": 0.35,
-   "clearRadius": 0.35,
+   "footprint": 0.42,
+   "clearRadius": 0.42,
    "mesh": "gather_crystal"
   },
   {
@@ -1586,8 +1586,8 @@
    "x": -12.0,
    "y": 26.05,
    "z": 233.0,
-   "footprint": 0.35,
-   "clearRadius": 0.35,
+   "footprint": 0.42,
+   "clearRadius": 0.42,
    "mesh": "gather_crystal"
   },
   {
@@ -1626,8 +1626,8 @@
    "x": 289.928,
    "y": 26.05,
    "z": 96.0,
-   "footprint": 0.35,
-   "clearRadius": 0.35,
+   "footprint": 0.42,
+   "clearRadius": 0.42,
    "mesh": "gather_crystal"
   },
   {
@@ -1658,7 +1658,7 @@
    "z": -238.352,
    "footprint": 0.55,
    "clearRadius": 1.2,
-   "mesh": "fire_particles"
+   "mesh": "hearth"
   },
   {
    "kind": "hearth",
@@ -1668,7 +1668,7 @@
    "z": -102.138,
    "footprint": 0.55,
    "clearRadius": 1.2,
-   "mesh": "fire_particles"
+   "mesh": "hearth"
   },
   {
    "kind": "hearth",
@@ -1678,7 +1678,77 @@
    "z": 91.916,
    "footprint": 0.55,
    "clearRadius": 1.2,
-   "mesh": "fire_particles"
+   "mesh": "hearth"
+  },
+  {
+   "kind": "wind_lamp",
+   "id": "Search_E",
+   "x": -14.379,
+   "y": 18.05,
+   "z": 62.318,
+   "footprint": 0.55,
+   "clearRadius": 1.0,
+   "mesh": "windlamp"
+  },
+  {
+   "kind": "wind_lamp",
+   "id": "Search_F",
+   "x": 207.296,
+   "y": 15.05,
+   "z": -43.779,
+   "footprint": 0.55,
+   "clearRadius": 1.0,
+   "mesh": "windlamp"
+  },
+  {
+   "kind": "wind_lamp",
+   "id": "Search_G",
+   "x": 146.444,
+   "y": 21.05,
+   "z": 56.917,
+   "footprint": 0.55,
+   "clearRadius": 1.0,
+   "mesh": "windlamp"
+  },
+  {
+   "kind": "wind_lamp",
+   "id": "Search_H",
+   "x": -22.613,
+   "y": 26.05,
+   "z": 205.251,
+   "footprint": 0.55,
+   "clearRadius": 1.0,
+   "mesh": "windlamp"
+  },
+  {
+   "kind": "wind_lamp",
+   "id": "Search_S2",
+   "x": -296.171,
+   "y": 13.05,
+   "z": 89.008,
+   "footprint": 0.55,
+   "clearRadius": 1.0,
+   "mesh": "windlamp"
+  },
+  {
+   "kind": "wind_lamp",
+   "id": "Search_S3",
+   "x": 288.295,
+   "y": 10.05,
+   "z": -75.378,
+   "footprint": 0.55,
+   "clearRadius": 1.0,
+   "mesh": "windlamp"
+  },
+  {
+   "kind": "wind_lamp",
+   "id": "Search_S4",
+   "x": 285.356,
+   "y": 26.05,
+   "z": 66.458,
+   "footprint": 0.55,
+   "clearRadius": 1.0,
+   "mesh": "windlamp"
   },
   {
    "kind": "story_gate",
@@ -1743,9 +1813,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K1#0L",
-   "x": -102.4,
+   "x": -102.158,
    "y": 16.0,
-   "z": 42.0,
+   "z": 40.939,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1753,9 +1823,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K1#0R",
-   "x": -97.6,
+   "x": -98.002,
    "y": 16.0,
-   "z": 42.0,
+   "z": 43.339,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1763,9 +1833,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K1#1L",
-   "x": -27.4,
+   "x": -27.158,
    "y": 5.0,
-   "z": -47.5,
+   "z": -48.561,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1773,9 +1843,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K1#1R",
-   "x": -22.6,
+   "x": -23.002,
    "y": 5.0,
-   "z": -47.5,
+   "z": -46.161,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1783,9 +1853,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K2#2L",
-   "x": 120.1,
+   "x": 120.342,
    "y": 21.0,
-   "z": 63.0,
+   "z": 61.939,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1793,9 +1863,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K2#2R",
-   "x": 124.9,
+   "x": 124.498,
    "y": 21.0,
-   "z": 63.0,
+   "z": 64.339,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1803,9 +1873,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K2#3L",
-   "x": 26.6,
+   "x": 26.842,
    "y": 5.0,
-   "z": -47.5,
+   "z": -48.561,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1813,9 +1883,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K2#3R",
-   "x": 31.4,
+   "x": 30.998,
    "y": 5.0,
-   "z": -47.5,
+   "z": -46.161,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1823,9 +1893,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K3#4L",
-   "x": -0.4,
+   "x": -0.158,
    "y": 5.0,
-   "z": -47.5,
+   "z": -48.561,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1833,9 +1903,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K3#4R",
-   "x": 4.4,
+   "x": 3.998,
    "y": 5.0,
-   "z": -47.5,
+   "z": -46.161,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1843,9 +1913,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K3#5L",
-   "x": -16.4,
+   "x": -16.158,
    "y": 18.0,
-   "z": 32.5,
+   "z": 31.439,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1853,9 +1923,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "K3#5R",
-   "x": -11.6,
+   "x": -12.002,
    "y": 18.0,
-   "z": 32.5,
+   "z": 33.839,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1863,9 +1933,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "BellCourt#6L",
-   "x": 10.6,
+   "x": 10.842,
    "y": 18.0,
-   "z": 127.5,
+   "z": 126.439,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1873,9 +1943,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "BellCourt#6R",
-   "x": 15.4,
+   "x": 14.998,
    "y": 18.0,
-   "z": 127.5,
+   "z": 128.839,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1883,9 +1953,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "BellCourt#7L",
-   "x": -5.4,
+   "x": -5.158,
    "y": 26.0,
-   "z": 177.5,
+   "z": 176.439,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1893,9 +1963,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "BellCourt#7R",
-   "x": -0.6,
+   "x": -1.002,
    "y": 26.0,
-   "z": 177.5,
+   "z": 178.839,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1903,9 +1973,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "ZhelingPass#8L",
-   "x": 195.6,
+   "x": 195.842,
    "y": 15.0,
-   "z": -10.0,
+   "z": -11.061,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1913,9 +1983,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "ZhelingPass#8R",
-   "x": 200.4,
+   "x": 199.998,
    "y": 15.0,
-   "z": -10.0,
+   "z": -8.661,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1923,9 +1993,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "ZhelingPass#9L",
-   "x": 179.6,
+   "x": 179.842,
    "y": 21.0,
-   "z": 27.5,
+   "z": 26.439,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"
@@ -1933,9 +2003,9 @@
   {
    "kind": "bridge_sign_post",
    "id": "ZhelingPass#9R",
-   "x": 184.4,
+   "x": 183.998,
    "y": 21.0,
-   "z": 27.5,
+   "z": 28.839,
    "footprint": 0.16,
    "clearRadius": 0.4,
    "mesh": "post"

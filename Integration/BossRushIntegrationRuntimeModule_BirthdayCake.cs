@@ -68,7 +68,8 @@ namespace BossRush
         // 生日蛋糕物品 TypeID（运行时确认）
         private int birthdayCakeTypeId = BIRTHDAY_CAKE_TYPE_ID;
 
-        // 缓存的"高兴"Buff 预制体
+        // "高兴"状态的官方名称键，以及缓存的预制体
+        private const string HappyBuffNameKey = "Buff_Happy";
         private Buff happyBuffPrefab = null;
 
         // ============================================================================
@@ -255,33 +256,13 @@ namespace BossRush
                     return null;
                 }
 
-                // 搜索"高兴"相关的 Buff（尝试多种可能的名称）
-                string[] happyBuffNames = new string[]
-                {
-                    "高兴", "Happy", "happy", "Happiness", "Joy", "joy",
-                    "开心", "愉快", "满足", "Satisfied", "Well", "Good"
-                };
-
+                // 认官方名称键，不认显示名：显示名随语言变，英文界面叫 Happy
                 foreach (Buff buff in allBuffs)
                 {
-                    if (buff == null) continue;
-
-                    string buffName = buff.name ?? "";
-                    string displayName = buff.DisplayName ?? "";
-                    string displayNameKey = buff.DisplayNameKey ?? "";
-
-                    // 检查是否匹配任何高兴相关的名称
-                    foreach (string name in happyBuffNames)
-                    {
-                        if (buffName.Contains(name) ||
-                            displayName.Contains(name) ||
-                            displayNameKey.Contains(name))
-                        {
-                            ModBehaviour.DevLog("[BirthdayCake] 找到高兴Buff: " + buffName + " (DisplayName: " + displayName + ")");
-                            happyBuffPrefab = buff;
-                            return buff;
-                        }
-                    }
+                    if (buff == null || !string.Equals(buff.DisplayNameKey, HappyBuffNameKey, StringComparison.Ordinal)) continue;
+                    ModBehaviour.DevLog("[BirthdayCake] 找到高兴Buff: " + buff.name);
+                    happyBuffPrefab = buff;
+                    return buff;
                 }
 
                 // 如果没找到，打印所有可用的 Buff 供调试

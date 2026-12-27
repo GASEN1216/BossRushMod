@@ -3,7 +3,7 @@ using System;
 
 namespace BossRush
 {
-    internal enum ModeHPage { None, Entry, Brief, Odds, Settlement, Transfer, HallOfFame, ItemBet }
+    internal enum ModeHPage { None, Entry, Brief, Odds, Settlement, Transfer, HallOfFame }
     internal sealed class ModeHPageContent
     {
         internal string Title, FailureText, Body;
@@ -32,7 +32,7 @@ namespace BossRush
     }
     internal partial class UiRouting
     {
-        private bool _commandsClosed, _deferPageRoutes, _showItemBetPicker, _replayCardEntrance;
+        private bool _commandsClosed, _deferPageRoutes, _replayCardEntrance;
         private string _pageFailureText;
         private int _sceneGeneration = 1;
         private RoutingState _runState;
@@ -46,7 +46,6 @@ namespace BossRush
         private void EnsureUi() { if (_ui == null) _ui = new RoutingUi(); }
         private void HideRecoveryShell() { }
         private void ObserveLifecycleForSummary(ModeHLifecycle lifecycle) { }
-        private bool IsItemBetPickerHost(ModeHLifecycle lifecycle) { return IsPageLifecycle(lifecycle); }
         private bool TryDeferPreparedFighterPage(ModeHLifecycle lifecycle) { return false; }
         private void ApplySettlementDefaults() { }
         private void RouteRecoveryLifecycle(ModeHLifecycle lifecycle) { _recoveries++; _ui.ClosePage(); }
@@ -70,7 +69,6 @@ namespace BossRush
         private ModeHPageContent BuildSettlementPageContent() { return Build(); }
         private ModeHPageContent BuildTransferPageContent() { return Build(); }
         private ModeHPageContent BuildHallOfFamePageContent() { return Build(); }
-        private ModeHPageContent BuildItemBetPickerPage() { return Build(); }
 
         internal static void Run()
         {
@@ -84,10 +82,9 @@ namespace BossRush
                 normal.RouteUiForLifecycle(phase);
                 Program.Check(normal._builds == 1 && normal._ui.Opens == 1,
                     "normal page still opens: " + phase);
-                foreach (bool itemPicker in new[] { false, true })
+                // 押物品选择页已下线（2026-12-25）：只剩页面本身这一种重入
                 {
-                    var runtime = new UiRouting { _runState = new RoutingState { Lifecycle = phase },
-                        _showItemBetPicker = itemPicker };
+                    var runtime = new UiRouting { _runState = new RoutingState { Lifecycle = phase } };
                     runtime._onBuild = delegate
                     {
                         runtime._runState.Lifecycle = ModeHLifecycle.Recovering;
@@ -97,7 +94,7 @@ namespace BossRush
                     runtime.RouteUiForLifecycle(phase);
                     Program.Check(runtime._builds == 1 && runtime._recoveries == 1 && runtime._ui.Opens == 0
                         && runtime._ui.Page == ModeHPage.None,
-                        "reentrant recovery cannot be overwritten by stale modal: " + phase + "/picker=" + itemPicker);
+                        "reentrant recovery cannot be overwritten by stale modal: " + phase);
                 }
             }
 
