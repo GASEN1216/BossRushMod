@@ -226,6 +226,44 @@ namespace BossRush
             return true;
         }
 
+        // 官方 Push(true) 先提示，再写树、销毁物品，最后通知 OnItemAddedToBuffer。
+        // 两个通知都可能抛错。只核对本次追加的树，旧存档的实例 ID 可能已被复用。
+        private static bool TryStoreModeFExtractionReward(Item item)
+        {
+            var buffer = PlayerStorageBuffer.Buffer;
+            int start = buffer.Count;
+            int instanceId = item.GetInstanceID();
+            try
+            {
+                PlayerStorage.Push(item, true);
+                return true;
+            }
+            catch (Exception e)
+            {
+                for (int i = start; i < buffer.Count; i++)
+                {
+                    if (buffer[i] != null && buffer[i].rootInstanceID == instanceId) return true;
+                }
+                ModBehaviour.DevLog("[ModeF] [WARNING] 奖励尚未写入，尝试直接寄存: " + e.Message);
+            }
+
+            if (item == null || item.IsBeingDestroyed) return false;
+            try
+            {
+                var tree = ItemStatsSystem.Data.ItemTreeData.FromItem(item);
+                if (tree == null) throw new InvalidOperationException("寄存物品树为空");
+                buffer.Add(tree);
+            }
+            catch (Exception e)
+            {
+                ModBehaviour.DevLog("[ModeF] [ERROR] 寄存缓冲写入失败: " + e.Message);
+                SafeRuntime.Run("ModeF unclaimed reward cleanup", item.DestroyTree);
+                return false;
+            }
+            SafeRuntime.Run("ModeF buffered reward cleanup", item.DestroyTree);
+            return true;
+        }
+
         /// <summary>
         /// 撤离成功处理。
         /// 当前悬赏奖励逐件直接复用共享高品质奖励池，并写入寄存/缓冲，不额外追加 Mode F 专属的 >=6 二次过滤。
@@ -268,28 +306,8 @@ namespace BossRush
                             reward = ItemAssetsCollection.InstantiateSync(rewardTypeId);
                             if (reward != null)
                             {
-                                try
-                                {
-                                    PlayerStorage.Push(reward, true);
-                                    storageRewards++;
-                                }
-                                catch
-                                {
-                                    try
-                                    {
-                                        ItemStatsSystem.Data.ItemTreeData rewardData = ItemStatsSystem.Data.ItemTreeData.FromItem(reward);
-                                        PlayerStorageBuffer.Buffer.Add(rewardData);
-                                        reward.DestroyTree();
-                                        storageRewards++;
-                                        ModBehaviour.DevLog("[ModeF] [WARNING] PlayerStorage.Push 失败，已回退直写寄存缓冲");
-                                    }
-                                    catch (Exception fallbackEx)
-                                    {
-                                        failedRewards++;
-                                        ModBehaviour.DevLog("[ModeF] [ERROR] 撤离奖励写入寄存失败: " + fallbackEx.Message);
-                                        try { reward.DestroyTree(); } catch { }
-                                    }
-                                }
+                                if (TryStoreModeFExtractionReward(reward)) storageRewards++;
+                                else failedRewards++;
                             }
                         }
                         catch (Exception rewardEx)

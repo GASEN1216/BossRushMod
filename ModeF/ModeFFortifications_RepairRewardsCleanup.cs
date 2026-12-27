@@ -698,40 +698,11 @@ namespace BossRush
                 while (remaining > 0)
                 {
                     Item item = null;
-                    bool stored = false;
                     try
                     {
                         item = ItemAssetsCollection.InstantiateSync(typeId);
-                        if (item == null) break;
-                        try { PlayerStorage.Push(item, true); stored = true; }
-                        catch (Exception pushEx)
-                        {
-                            ModBehaviour.DevLog("[ModeF] [WARNING] 工事奖励写入寄存失败，尝试缓冲: " + pushEx.Message);
-                        }
-                        if (!stored)
-                        {
-                            // PlayerStorage 已满，回退到 PlayerStorageBuffer
-                            try
-                            {
-                                ItemStatsSystem.Data.ItemTreeData bufferedData = ItemStatsSystem.Data.ItemTreeData.FromItem(item);
-                                PlayerStorageBuffer.Buffer.Add(bufferedData);
-                                item.DestroyTree();
-                                delivered++;
-                                remaining--;
-                                anyBuffered = true;
-                                ModBehaviour.DevLog("[ModeF] [WARNING] PlayerStorage.Push 失败，工事奖励已回退写入寄存缓冲");
-                            }
-                            catch (Exception bufferEx)
-                            {
-                                ModBehaviour.DevLog("[ModeF] [ERROR] 工事奖励写入寄存缓冲失败: " + bufferEx.Message);
-                                if (item != null)
-                                {
-                                    SafeRuntime.Run("ModeF fortification reward destroy after buffer failure", item.DestroyTree);
-                                }
-                                break;
-                            }
-                            continue;
-                        }
+                        if (item == null || !TryStoreModeFExtractionReward(item)) break;
+                        anyBuffered = true;
                         delivered++;
                         remaining--;
                     }

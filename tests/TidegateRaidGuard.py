@@ -103,10 +103,12 @@ def main():
     if re.search(r"SodaCraft/|FindCompatibleShader", world):
         errors.append("潮闸镇不得退回官方兼容着色器")
 
-    # 互斥：天空岛、试验场、完整 F3 与潮闸镇互相认得。
-    need(session, "潮闸镇准入", "GetComponent<SkyIslandSession>() != null", "GetComponent<ArenaPrototypeSession>() != null",
-         "F3GameplayValidationRunner.IsRunning")
-    need(read("SkyIsland/SkyIslandSession.cs"), "天空岛准入", "GetComponent<TidegateSession>() != null")
+    # 四图共用同一出发门，试验场和完整 F3 保留反向检查。
+    need(body(read("ModMapTravel/ModMapTravelRuntimeModule.cs"), "internal static bool IsDepartureBusy("),
+         "四图互斥", "GetComponent<SkyIslandSession>() != null", "GetComponent<ArenaPrototypeSession>() != null",
+         "GetComponent<TidegateSession>() != null", "GetComponent<MoonwatchSession>() != null", "GetComponent<LastShiftSession>() != null")
+    need(session, "潮闸镇准入", "if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))", "F3GameplayValidationRunner.IsRunning")
+    need(read("SkyIsland/SkyIslandSession.cs"), "天空岛准入", "if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))")
     need(read("DebugAndTools/ArenaPrototype/ArenaPrototypeSession.cs"), "试验场准入", "GetComponent<TidegateSession>() != null")
     need(read("DebugAndTools/F3GameplayValidationRunner.cs"), "完整验收准入", "GetComponent<TidegateSession>() != null")
 

@@ -76,8 +76,7 @@ namespace BossRush
                 reason = L10n.T("少了末班编组站的出击场景包，先更新 Mod 资源", "The Last Shift Yard raid scene bundle is missing. Update the mod's assets");
                 return false;
             }
-            if (owner.GetComponent<LastShiftSession>() != null || owner.GetComponent<TidegateSession>() != null
-                || owner.GetComponent<SkyIslandSession>() != null || owner.GetComponent<ArenaPrototypeSession>() != null)
+            if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("先结束当前的场景旅程，等它收拾完", "End the current scene journey and wait for it to clean up");
                 return false;
@@ -336,6 +335,7 @@ namespace BossRush
             Safe("story", delegate { run = new LastShiftRun(world, Status, IsSessionValid); });
             Safe("map", delegate { map = new LastShiftMap(world, delegate { return trains == null ? null : trains.Chip(); }); });
             Safe("boarding_tip", ArrivalTip);
+            ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);
             Debug.Log(LastShiftRaidScene.LogTag + " ENTER_PASS scene=" + entryScene.path + " nodes=" + navigation.CountWalkableNodes() +
                 " loot=" + world.LootMarkers.Count + " spawns=" + world.SpawnMarkers.Count + " unreachable=" + unreachable.Count +
                 " exits=" + world.Exits.Count + " lamps=" + world.NightLamps.Count + " raidContinued=" + !RaidUtilities.CurrentRaid.ended);

@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$SourceRoot,
     [Parameter(Mandatory=$true)][string]$TargetRoot,
-    [switch]$VerifyOnly
+    [switch]$VerifyOnly,
+    [switch]$PreflightOnly
 )
 $ErrorActionPreference = 'Stop'
 function Get-ResourceHash([string]$Path) {
@@ -9,6 +10,14 @@ function Get-ResourceHash([string]$Path) {
     $algorithm = [Security.Cryptography.SHA256]::Create()
     try { return [BitConverter]::ToString($algorithm.ComputeHash($stream)).Replace('-', '') }
     finally { $algorithm.Dispose(); $stream.Dispose() }
+}
+function Get-BundleSignature([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $header = New-Object byte[] 16
+        $length = $stream.Read($header, 0, $header.Length)
+        return [Text.Encoding]::ASCII.GetString($header, 0, $length).Split([char]0)[0]
+    } finally { $stream.Dispose() }
 }
 function Assert-TargetBundleInventory([string]$Root, $Allowed, $Policy) {
     if ($Policy.rejectUnlisted -ne $true) { throw 'Release manifest must require rejectUnlisted.' }
@@ -23,12 +32,7 @@ function Assert-TargetBundleInventory([string]$Root, $Allowed, $Policy) {
             }
             if ($entry.PSIsContainer) { $pending.Push($entry.FullName); continue }
             $relative = $entry.FullName.Substring($Root.Length + 1).Replace('\', '/')
-            $stream = [IO.File]::OpenRead($entry.FullName)
-            try {
-                $header = New-Object byte[] 16
-                $length = $stream.Read($header, 0, $header.Length)
-                $signature = [Text.Encoding]::ASCII.GetString($header, 0, $length).Split([char]0)[0]
-            } finally { $stream.Dispose() }
+            $signature = Get-BundleSignature $entry.FullName
             $isBundle = $Policy.signatures -contains $signature
             # Damaged/empty extensionless files in Assets are also rejected, not silently ignored.
             if ($relative.StartsWith('Assets/', [StringComparison]::OrdinalIgnoreCase) -and
@@ -57,10 +61,15 @@ try {
             throw "Resource outside release roots: $relative"
         }
         if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing release bundle: $relative" }
+        if ($manifest.targetBundlePolicy.signatures -notcontains (Get-BundleSignature $source)) {
+            throw "Invalid release bundle signature: $relative"
+        }
         $entries += [PSCustomObject]@{ relative=$relative; source=$source; target=$target; sha256=(Get-ResourceHash $source) }
     }
+    if ($entries.Count -eq 0) { throw 'Empty resource manifest.' }
     # Fail closed before backing up or copying even one listed bundle.
     Assert-TargetBundleInventory $targetBase $allowed $manifest.targetBundlePolicy
+    if ($PreflightOnly) { exit 0 }
     $backupRoot = Join-Path $sourceBase ('Build/resource-release-backups/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
     $results = @()
     foreach ($entry in $entries) {

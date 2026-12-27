@@ -4,7 +4,7 @@
 1. 四张图都在目录里，场景 ID 用各图常量，入场费为正。
 2. 开放记录只写 Mod 自己的分槽存档（BossRush_ModMapTravel_v1），不碰官方 BeaconManager 存档键（AGENTS.md §10）。
 3. 出发地图只在普通出击选图里挂（BossRush / 尸潮借用选图不挂），自有条目的 Refresh 由自己接管。
-4. 照官方 LoadTask：确认后才再核 CanDepart、按官方 Cost.Pay 扣费，付成功才出发；基地失败退钱，望月川装配失败回基地后也要退。
+4. 照官方 LoadTask：确认后才再核 CanDepart、按官方 Cost.Pay 扣费，付成功才出发；四图均只在装配成功后确认，失败留到同档基地退款。
 5. 潮闸镇、望月川的出发由各自模块登记（带光照准备）并在 OnDestroy 撤掉；天空岛走码头同一个出发前收尾。
 6. 图里路牌：位置吸到导航面并与锚点连通，读条时长写进官方私有字段并读回核对；M 图上的名字跟着语言走。
 """
@@ -69,8 +69,10 @@ def main():
             errors.append("付款前没问这张图能不能进（缺资源包照样收入场费）: " + raid)
 
     confirm = selection.split("private static IEnumerator Confirm(", 1)[-1].split("private static bool Alive(", 1)[0]
-    order = ["ViewConfirmClicked(view)", "module.CanDepart(dest, out reason) && cost.Enough", "paid = cost.Pay();",
-             "if (!paid)", "yield break;", "module.Depart(dest, dest.Fee);"]
+    confirm = " ".join(clean_source(confirm).split())
+    order = ["ViewConfirmClicked(view)", "module.CanDepart(dest, out reason) && cost.Enough", "trip = module.TryPay(dest, cost, out reason);",
+             "if (trip == null)", "yield break;", "if (!Alive(view, generation)) yield break;", "module.Depart(trip);",
+             "finally", "module.CancelDeparture(trip);"]
     pos = -1
     for token in order:
         nxt = confirm.find(token, pos + 1)
@@ -82,18 +84,37 @@ def main():
     def section(text, start, end):
         return " ".join(clean_source(text).partition(start)[2].partition(end)[0].split())
 
-    report = section(module, "private void Report(", "private void TryRefund()")
-    refund = section(module, "private void TryRefund()", "private bool StillInBase()")
+    gate = section(module, "internal static bool IsDepartureBusy(", "internal Departure TryPay(")
+    for session_name in ("MoonwatchSession", "TidegateSession", "LastShiftSession", "SkyIslandSession", "ArenaPrototypeSession"):
+        if "host.GetComponent<" + session_name + ">() != null" not in gate:
+            errors.append("出发预读期间须互斥，漏查 " + session_name)
+    if "current.pending.AwaitDispatch" not in gate:
+        errors.append("扣费到出发交接间也要拦住免费入口")
+    pay = section(module, "internal Departure TryPay(", "internal void CancelDeparture(")
+    if not re.search(r'pending = trip; bool paid = false; try \{ paid = cost\.Pay\(\);', pay) or any(
+            part not in pay for part in ("account - EconomyManager.Money", "cash - EconomyManager.Cash",
+                                         "if (trip.Amount == dest.Fee) return trip;", "CancelDeparture(trip);")):
+        errors.append("扣款前须绑定交易，异常时核对账户及背包现金，部分扣款撤销")
+    report = section(module, "internal void Depart(", "internal void StartCoroutine(")
+    refund = section(module, "private void TryRefund(", "private static bool StillInBase(")
     tick = section(module, "private void TickRefund()", "private void TryPlaceSignpost()")
-    if "if (error && refundAmount > 0 && StillInBase()) TryRefund();" not in report:
-        errors.append("还在基地就出发失败要退入场费")
-    if 'refundSlot != SavesSystem.CurrentSlot' not in refund or not re.search(
-            r'refundAmount = 0; if \(!BossRushMoneyTransfer\.TryAdd\(amount, "ModMapTravel"\)\)', refund):
+    if "trip.Receipt = report;" not in report or "if (error && pending == trip && StillInBase(trip)) TryRefund(trip);" not in report:
+        errors.append("每趟有独立回执，在出发地失败要退入场费")
+    if "trip.Slot != SavesSystem.CurrentSlot" not in refund or not re.search(
+            r'trip.Amount = 0; if \(!BossRushMoneyTransfer\.TryAdd\(amount, "ModMapTravel"\)\)', refund):
         errors.append("退款只能退给原存档，且必须在到账通知前清掉金额，防止重入")
-    if not re.search(r'if \(moonwatchReceipt != null\) \{ if \(!SceneLoader.IsSceneLoading && LevelManager.AfterInit'
-                     r'.*?LevelManager.Instance.IsBaseLevel.*?owner.GetComponent<MoonwatchSession>\(\) == null\) TryRefund\(\); return; \}'
-                     r' if \(!StillInBase\(\)', tick):
-        errors.append("望月川在装配完成前不能因切图清掉退款，失败须等会话结束回到基地再退")
+    if not re.search(r'if \(trip.Slot != SavesSystem.CurrentSlot\) \{ pending = null; return; \} '
+                     r'if \(!SceneLoader.IsSceneLoading && LevelManager.AfterInit && LevelManager.Instance != null '
+                     r'&& LevelManager.Instance.IsBaseLevel && owner != null && !IsDepartureBusy\(owner\)\) TryRefund\(trip\);', tick):
+        errors.append("装配完成前不能因切图清掉退款，失败须等会话结束回到同档基地再退")
+    for folder, name in (("Moonwatch", "Moonwatch"), ("Tidegate", "Tidegate"), ("LastShiftYard", "LastShift"), ("SkyIsland", "SkyIsland")):
+        source = read(folder + "/" + name + "Session.cs")
+        can_enter = section(source, "internal static bool CanEnter(", "internal static void Enter(")
+        if "if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))" not in can_enter:
+            errors.append(name + " 进图需要检查共享会话和扣款状态")
+        build = section(source, "private IEnumerator Build(", "public bool HasInitialized()")
+        if not re.search(r'moved = ready = true; .*?ModMapTravelRuntimeModule.Current\?\.ConfirmEntry\(report\);', build):
+            errors.append(name + " 需要在装配完成后用本次回调确认入场")
     session = read("Moonwatch/MoonwatchSession.cs")
     can_enter = section(session, "internal static bool CanEnter(", "internal static void Enter(")
     assets = section(read("Moonwatch/MoonwatchRaidScene.cs"), "internal static bool HasWorldAssets()", "internal static bool IsBundleDeployed()")
@@ -102,7 +123,7 @@ def main():
             for field in ("MoonwatchSurface.BundleFile", "MoonwatchGreens.DataFile", "MoonwatchOverheadFade.BundleFile")):
         errors.append("望月川须在付款前检查装配必需的地表、植被和遮挡资源")
     build = section(session, "private IEnumerator Build(", "public bool HasInitialized()")
-    if "MoonwatchRuntimeModule.Visits.Arrived(); ModMapTravelRuntimeModule.Current?.ConfirmMoonwatchEntry(report);" not in build:
+    if "MoonwatchRuntimeModule.Visits.Arrived(); ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);" not in build:
         errors.append("望月川须在装配完成并登记抵达后确认入场费")
 
     for name, text, scene in (("潮闸镇", tidegate, "TidegateRaidScene.SceneId"), ("望月川", moonwatch, "MoonwatchRaidScene.SceneId")):

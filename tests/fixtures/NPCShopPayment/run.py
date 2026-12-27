@@ -29,9 +29,15 @@ def main():
     invocation = Path(tempfile.mkdtemp(prefix="snapshot-", dir=OUT)).resolve()
     (invocation / ".bossrush-fixture-run").write_text(str(invocation.resolve()), encoding="utf-8")
     source = SHOP.read_text(encoding="utf-8-sig")
-    code = "using System; using System.Collections.Generic; using System.Reflection; using UnityEngine; namespace BossRush {\n"
+    code = "using System; using System.Collections.Generic; using System.Reflection; using System.Runtime.CompilerServices; using Cysharp.Threading.Tasks; using UnityEngine; namespace BossRush {\n"
     code += extract(source, "internal sealed class NPCShopPaymentStrategy") + "\n"
+    for filename, name in [("StorageDepositSingleRetrieve", "StorageDepositBuyPatch"),
+                           ("StorageDepositTransactions", "StorageDepositSellPatch")]:
+        patch = (ROOT / "Integration/NPCs/Courier" / (filename + ".cs")).read_text(encoding="utf-8-sig")
+        code += extract(patch, "internal static class " + name).replace("private static ", "internal static ") + "\n"
     code += "public static partial class NPCShopSystem {\n"
+    code += "private static ConditionalWeakTable<StockShop,object> requisitionShops = new ConditionalWeakTable<StockShop,object>();\n"
+    code += "private static RequisitionPurchase pendingPurchase;\n"
     code += "private static NPCShopPaymentStrategy currentPaymentStrategy = NPCShopPaymentStrategy.Cash;\n"
     code += "private static bool isServiceActive; private static StockShop currentShop;\n"
     code += "private static GameObject shopObject; private static string currentNpcId; private static Transform currentNpcTransform; private static ShopController currentController;\n"
@@ -39,14 +45,14 @@ def main():
     code += "private static readonly HashSet<Item> ownedDisplayItems = new HashSet<Item>();\n"
     code += "private static readonly Dictionary<int,int> temporaryRequisitionPrices = new Dictionary<int,int>();\n"
     code += "private static Dictionary<int, NPCShopStockSlot> currentStockSlots;\n"
-    code += 'private const string TemporaryRequisitionPriceUnavailable = "TemporaryRequisitionPriceUnavailable";\n'
     for signature in (
         "private static bool IsRequisitionShop()",
         "private static bool TryGetRequisitionPriceForType(int typeId, out int price)",
         "private static void OnItemPurchased(StockShop shop, Item purchasedItem)",
-        "private static void RollbackTemporaryRequisitionShopPurchase(Item purchasedItem, string reason)",
-        "private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)",
-        "private static void RejectTemporaryRequisitionShopSell(Item soldItem, int price)",
+        "internal static bool OwnsRequisitionShop(",
+        "internal static RequisitionPurchase BeginRequisitionPurchase(",
+        "internal sealed class RequisitionPurchase",
+        "internal static void RejectTemporaryRequisitionShopSell()",
         "public static void CloseShop()",
         "public static void CloseShopIfOwnedBy(Transform npcTransform)",
         "public static void ResetStaticCaches()",
@@ -61,17 +67,16 @@ def main():
     code += "internal static int RefreshCount;\n"
     code += "private static void UpdateTemporaryShopCurrencyUiDeferred() { RefreshCount++; }\n"
     code += "private static void RestoreShopUIText() { } private static void UnregisterShopSelectionEvent() { }\n"
-    code += "internal static void BeginTest(StockShop shop, NPCShopPaymentStrategy strategy, bool hasQuote, Transform owner = null) { UnregisterEvents(); currentShop=shop; shopObject=shop.gameObject; currentNpcId=\"sky_fuzhou\"; currentNpcTransform=owner; currentController=new ShopController(); currentPaymentStrategy=strategy; isServiceActive=true; temporaryRequisitionPrices.Clear(); if(hasQuote && strategy.UsesRequisition) temporaryRequisitionPrices[500001]=strategy.Price; RefreshCount=0; RegisterEvents(); }\n"
+    code += "internal static void BeginTest(StockShop shop, NPCShopPaymentStrategy strategy, bool hasQuote, Transform owner = null) { UnregisterEvents(); currentShop=shop; shopObject=shop.gameObject; currentNpcId=\"sky_fuzhou\"; currentNpcTransform=owner; currentController=new ShopController(); currentPaymentStrategy=strategy; if(strategy.UsesRequisition) requisitionShops.Add(shop,new object()); isServiceActive=true; temporaryRequisitionPrices.Clear(); if(hasQuote && strategy.UsesRequisition) temporaryRequisitionPrices[500001]=strategy.Price; RefreshCount=0; RegisterEvents(); }\n"
     code += "internal static bool ActiveForTest { get { return isServiceActive; } } internal static ShopController ControllerForTest { get { return currentController; } } internal static void CleanupForTest() { Cleanup(); }\n"
     code += "internal static void OwnDisplayForTest(Item item) { ownedDisplayItems.Add(item); }\n"
     code += "internal static void Purchase(StockShop shop, Item item) { OnItemPurchased(shop,item); }\n"
     code += "internal static void TrackStockForTest(int typeId, int remaining) { currentStockSlots = new Dictionary<int, NPCShopStockSlot>(); currentStockSlots[typeId] = new NPCShopStockSlot { TypeId = typeId, Remaining = remaining, RefillDay = 5, Shown = true }; }\n"
     code += "internal static bool TrackingForTest { get { return currentStockSlots != null; } }\n"
-    code += "internal static void Sell(StockShop shop, Item item, int price) { OnItemSoldByPlayer(shop,item,price); }\n"
     code += "}}\n"
     extracted = invocation / "Extracted.cs"
     extracted.write_text(code, encoding="utf-8")
-    paths = [extracted, HERE / "Stubs.cs", HERE / "Program.cs", ROOT / "Integration/Affinity/NPCShopStockLedger.cs"]
+    paths = [extracted, HERE.parent / "NpcAuditFixes/AsyncHost.cs", HERE / "Stubs.cs", HERE / "Program.cs", ROOT / "Integration/Affinity/NPCShopStockLedger.cs"]
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>'
     project += "".join('<Compile Include="' + xml.escape(str(p), {'"': '&quot;'}) + '" />' for p in paths)
     project += "</ItemGroup></Project>"

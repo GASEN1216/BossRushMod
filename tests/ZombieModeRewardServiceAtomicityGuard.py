@@ -255,22 +255,25 @@ def main() -> int:
     for body, label in [(retrieve_all_body, "bulk"), (single_body, "single")]:
         if not body:
             return fail(label + " retrieve body missing")
-        for token in ["TryBeginTransaction()", "IsCurrentTransaction(transaction)", "DepositDataManager.RemoveItem(",
+        for token in ["TryBeginTransaction()", "IsCurrentTransaction(transaction)", "DepositDataManager.TryWithdraw(",
                       "TryDeliverRetrievedItem(", "RefundRetrieveFee(", "EndTransaction(transaction)"]:
             result = require(body, token, label + " retrieve ownership and compensation")
             if result: return result
         result = require_before(body, "await ", "TryPayRetrieveFee(", label + " restore before payment")
         if result: return result
-        result = require_before(body, "TryDeliverRetrievedItem(", "DepositDataManager.RemoveItem(", label + " delivery before record commit")
+        result = require_before(body, "DepositDataManager.TryWithdraw(", "TryDeliverRetrievedItem(", label + " commit before delivery")
+        if result: return result
+        if body.count("DepositDataManager.TryWithdraw(") != 1 or "DepositDataManager.RemoveItem(" in body:
+            return fail(label + " must use one batch commit without per-item saves")
         if result: return result
         if "DepositDataManager.ClearAll();" in body:
             return fail(label + " retrieve must preserve failed records")
-    for token in ["DepositDataManager.RemoveItem(restored.DepositData);", "int refundFee = transaction.Requisition && deliveredFee > 0 ? 0 : paidFee - deliveredFee;",
+    for token in ["byRecord.Add(restored.DepositData, restored);", "DepositDataManager.TryWithdraw(batch, row =>", "int refundFee = transaction.Requisition && deliveredFee > 0 ? 0 : paidFee - deliveredFee;",
                   "RefundRetrieveFee(refundFee, refundFee > 0, transaction);",
                   "if (ReferenceEquals(transactionOwner, transaction))", "CleanupRestoredRetrieveAllItems(restoredItems);"]:
         result = require(retrieve_all_body, token, "bulk uses stable records and cannot release a replacement owner")
         if result: return result
-    for token in ["DepositDataManager.RemoveItem(record);", "if (paid && !delivered) RefundRetrieveFee(fee, true, transaction);",
+    for token in ["DepositDataManager.TryWithdraw(new List<DepositedItemData> { record }, row =>", "if (paid && !delivered) RefundRetrieveFee(fee, true, transaction);",
                   "CleanupSingleRetrievedItem(restoredItem);", "DepositDataManager.IndexOf(record) < 0"]:
         result = require(single_body, token, "single retrieve preserves failed records")
         if result: return result

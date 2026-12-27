@@ -19,10 +19,7 @@ namespace BossRush
     {
         internal void ShowZombieModeRewardSelection(int runId, bool bossNode, bool restEditorExpanded = false)
         {
-            if (!IsZombieModeRunValid(runId))
-            {
-                return;
-            }
+            if (!IsZombieModeRunValid(runId)) return;
 
             runState.CombatPhase = ZombieModeCombatPhase.RewardSelection;
             try
@@ -127,10 +124,7 @@ namespace BossRush
             }
 
             int idx = runState.CurrentRewardNode.Options.IndexOf(rewardType);
-            if (idx < 0)
-            {
-                return false;
-            }
+            if (idx < 0) return false;
 
             runState.RemainingBansThisRun--;
             runState.BannedRewardTypes.Add(rewardType);
@@ -546,6 +540,15 @@ namespace BossRush
 
             switch (rewardType)
             {
+                case ZombieModeRewardType.InsuranceNearFull:
+                case ZombieModeRewardType.InsuranceRandom10:
+                case ZombieModeRewardType.InsuranceRandom20:
+                    return runState.InsuranceState.RandomKeepRatio >= ZombieModeInsuranceState.MaxRandomKeepRatio;
+                case ZombieModeRewardType.InsuranceKeepOne:
+                case ZombieModeRewardType.ContractInsurance:
+                    // 满比例仍可获得首次指定保留，但空背包没有可指定的实物。
+                    return runState.InsuranceState.RandomKeepRatio >= ZombieModeInsuranceState.MaxRandomKeepRatio
+                        && (runState.InsuranceState.SpecifiedKeepItem != null || CollectZombieModeInsuranceCandidates().Count == 0);
                 case ZombieModeRewardType.TempMerchant:
                     return runState.GuaranteedMerchantPurchasePending;
                 case ZombieModeRewardType.TempNurse:
@@ -1000,6 +1003,14 @@ namespace BossRush
             if (selectedNode == null || !selectedNode.Options.Contains(rewardType) ||
                 selectedNode.PendingTemporaryNpcRewards.Contains(rewardType))
             {
+                return;
+            }
+
+            // 面板展开期间可用物品或增益状态可能改变。刷新失效选项，保留选择次数。
+            if (IsZombieModeRewardAtSelectionCap(rewardType))
+            {
+                selectedNode.Options.Clear();
+                ShowZombieModeRewardSelection(runId, selectedNode.BossNode);
                 return;
             }
 

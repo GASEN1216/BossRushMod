@@ -281,8 +281,7 @@ namespace BossRush
                     "Moonwatch terrain, foliage or occlusion assets are missing. Update the mod's assets first.");
                 return false;
             }
-            if (owner.GetComponent<TidegateSession>() != null || owner.GetComponent<MoonwatchSession>() != null || owner.GetComponent<SkyIslandSession>() != null
-                || owner.GetComponent<ArenaPrototypeSession>() != null || owner.GetComponent<LastShiftSession>() != null)
+            if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("上一趟还没收拾完，稍等再走", "Your last trip is still wrapping up. Try again in a moment");
                 return false;
@@ -521,7 +520,7 @@ namespace BossRush
             map = new MoonwatchMap(this, world, navigation, extraction);
             map.Tick(player.transform.position);
             MoonwatchRuntimeModule.Visits.Arrived();
-            ModMapTravelRuntimeModule.Current?.ConfirmMoonwatchEntry(report);
+            ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);
             MarkLoad("ready");
             Debug.Log("[Moonwatch] ENTER_PASS scene=" + entryScene.path + " spawn=" + Spawn + " exits=" + world.Exits.Count);
         }

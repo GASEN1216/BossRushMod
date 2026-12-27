@@ -32,6 +32,7 @@ namespace BossRush
         private CollectionJeffIntro jeffIntro;
         private CollectionRegisterContainer container;
         private bool registering;
+        private Item committedItem;
         private bool reopenBookPending;
         private int reopenBookAfterFrame;
         private bool shopInjectedThisScene;
@@ -41,7 +42,8 @@ namespace BossRush
         {
             owner = host;
             Current = this;
-            persistence = new CollectionBookPersistence(OnSlotChanged, () => !registering);
+            persistence = new CollectionBookPersistence(OnSlotChanged, () => !registering &&
+                (container == null || !container.HasUncommittedItem(committedItem)));
             loot = new CollectibleLootRuntime(host);
             descriptionStatus = new CollectibleDescriptionStatus();
             container = new CollectionRegisterContainer(RegisterItems, IsRegistered, OnRegisterClosed, OnRegisterOpenFailed);
@@ -179,7 +181,7 @@ namespace BossRush
         /// </summary>
         private List<Item> RegisterItems(List<Item> items)
         {
-            if (items == null || items.Count == 0 || !EnsureData() || !Writable) return null;
+            if (registering || items == null || items.Count == 0 || !EnsureData() || !Writable) return null;
             registering = true;
             try
             {
@@ -199,10 +201,22 @@ namespace BossRush
                     newNames.Add(CollectiblesLocalization.Name(CollectibleCatalog.Get(typeIds[index])));
                 }
 
-                // 先写存档，写成功才发奖金、提示、刷新任务；写成功之后无论哪一步出错，物品都照常收走。
-                bool committed = CollectionRegistration.Apply(plan, Commit,
+                if (!OfficialQuestItems.CanCollectAssets(false) || (LevelConfig.SavePet && PetProxy.PetInventory == null) ||
+                    EconomyManager.Instance == null ||
+                    (plan.Cash > 0 && EconomyManager.Money > long.MaxValue - plan.Cash))
+                {
+                    ShowMessage(L10n.T("暂时无法结算，请稍后再登记。", "Can't settle the reward yet. Please try again later."));
+                    return null;
+                }
+                Func<bool> collect = OfficialQuestItems.AssetCollector(false);
+                bool committed = CollectionRegistration.Apply(plan, next =>
+                    {
+                        if (!persistence.TryRegister(next, () => CollectAssets(collect), () => PayCash(plan.Cash))) return false;
+                        committedItem = taken[0];
+                        data = next;
+                        return true;
+                    },
                     warning => Debug.LogWarning(CollectibleTuning.LogPrefix + "登记后续步骤异常（物品照常收走）: " + warning),
-                    () => PayCash(plan.Cash),
                     () => AnnounceRegistered(newNames, plan.Completed, plan.FullNow),
                     () => { if (jeffIntro != null) jeffIntro.NotifyChanged(); });
                 if (!committed)
@@ -215,13 +229,23 @@ namespace BossRush
             finally
             {
                 registering = false;
-                if (persistence != null) persistence.RequestFlush();
+                try { if (persistence != null) persistence.RequestFlush(); }
+                finally { committedItem = null; }
             }
         }
 
-        private static void PayCash(long cash)
+        private static bool PayCash(long cash)
         {
-            if (cash > 0 && !EconomyManager.Add(cash)) Debug.LogWarning(CollectibleTuning.LogPrefix + "集齐奖金发放失败: " + cash);
+            return BossRushMoneyTransfer.TryAdd(cash, "CollectionBook");
+        }
+
+        private static bool CollectAssets(Func<bool> collect)
+        {
+            var economy = EconomyManager.Instance;
+            if (economy == null || (LevelConfig.SavePet && PetProxy.PetInventory == null) || !collect()) return false;
+            if (LevelConfig.SavePet) PetProxy.PetInventory.Save("Inventory_Safe");
+            SavesSystem.Save("EconomyData", (EconomyManager.SaveData)economy.GenerateSaveData());
+            return true;
         }
 
         private void AnnounceRegistered(List<string> names, List<CollectibleSeries> completed, bool fullNow)

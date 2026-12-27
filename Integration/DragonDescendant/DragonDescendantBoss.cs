@@ -58,6 +58,8 @@ namespace BossRush
         /// </summary>
         private readonly HashSet<Health> dragonDescendantBossHealths = new HashSet<Health>();
 
+        internal bool ProtectsFromFire(Health health) { return dragonDescendantBossHealths.Contains(health); }
+
         // ========== 生成方法 ==========
 
         /// <summary>

@@ -219,13 +219,10 @@ namespace BossRush
 
             ModMapTravelRuntimeModule module = ModMapTravelRuntimeModule.Current;
             string reason = null;
-            bool paid = false;
+            ModMapTravelRuntimeModule.Departure trip = null;
             if (go && module != null && module.CanDepart(dest, out reason) && cost.Enough)
-            {
-                try { paid = cost.Pay(); }
-                catch (Exception e) { Debug.LogWarning("[ModMapTravel] 扣入场费失败：" + e.Message); }
-            }
-            if (!paid)
+                trip = module.TryPay(dest, cost, out reason);
+            if (trip == null)
             {
                 if (go && module != null) module.Notify(reason ?? L10n.T("钱不够付入场费。", "Not enough money for the entry fee."));
                 if (group != null && view != null) group.Hide();
@@ -236,20 +233,26 @@ namespace BossRush
 
             try
             {
-                ColorPunch punch = ViewPunch(view);
-                if (punch != null) punch.Punch();
-                BossRushOfficialAudio.Post("UI/destination_confirm");
-            }
-            catch (Exception) { }
-            yield return new WaitForSecondsRealtime(0.5f);
-            if (view != null)
-            {
-                ViewLoading(view) = false;
+                try
+                {
+                    ColorPunch punch = ViewPunch(view);
+                    if (punch != null) punch.Punch();
+                    BossRushOfficialAudio.Post("UI/destination_confirm");
+                }
+                catch (Exception) { }
+                yield return new WaitForSecondsRealtime(0.5f);
+                if (view != null) ViewLoading(view) = false;
+                if (!Alive(view, generation)) yield break;
                 if (group != null) group.Hide();
                 try { view.Close(); } catch (Exception e) { Debug.LogWarning("[ModMapTravel] 关闭出发地图失败：" + e.Message); }
+                module.Depart(trip);
             }
-            confirming = false;
-            if (module != null) module.Depart(dest, dest.Fee);
+            finally
+            {
+                confirming = false;
+                // 出发前界面关闭、被销毁或协程中止时撤销预扣。已交接给会话的交易由入场回执结算。
+                module.CancelDeparture(trip);
+            }
         }
 
         private static bool Alive(MapSelectionView view, int generation)

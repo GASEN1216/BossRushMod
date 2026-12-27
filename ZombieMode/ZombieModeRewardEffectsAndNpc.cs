@@ -414,7 +414,8 @@ namespace BossRush
             interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Requisition(
                 ZombieModeTuning.FieldRequisitionCostPerService,
                 price => CanAffordZombieModeRequisitionForRealNpc(npc.transform, price),
-                price => TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"));
+                price => TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy"),
+                price => RefundZombieModeRequisitionForRealNpc(npc.transform, price, true));
 
             return npc;
         }

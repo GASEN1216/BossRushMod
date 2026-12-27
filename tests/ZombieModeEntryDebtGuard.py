@@ -16,7 +16,7 @@
    绝不能再出现无条件清状态的 `finally`；
 3. **落存档**：两个原始类型 key（SCHEMA+，老档读出 0），写入一律回读核对
    （官方 `SavesSystem.Save` 在没有当前存档文件时只打日志就返回）；
-4. **先送达再销账**：`TrySettleCash` 必须先 `Add` 成功才写 0；邀请函核验实物或 Buffer 回执；
+4. **先送达再销账**：支付前确认回执可写，支付后再采集资产、登记收据、销旧账；邀请函逐张核实送达；
 5. **接得回来**：订阅官方 `OnEconomyManagerLoaded` 与 `OnAfterLevelInitialized`（命名方法、幂等、成对退订），
    另在每次入场扣款前顺手结一次账。
 
@@ -92,43 +92,53 @@ if keys.get('CashKey') != 'BossRush_ZombieMode_RefundDebt_Cash':
 if keys.get('InvitationKey') != 'BossRush_ZombieMode_RefundDebt_Invitations':
     errors.append('邀请函欠账的存档 key 变了（发布后冻结）：%r' % keys.get('InvitationKey'))
 
+for key in ("Owner", "CashReceipt", "InvitationReceipt"):
+    if keys.get(key + "Key") != "BossRush_ZombieMode_RefundDebt_" + key + "_v1":
+        errors.append("欠账所有者或回执键变更: " + key)
+
 # ---- 2. 写入必须回读核对 ----
-for name, loader in (('WriteCash', 'SavesSystem.Load<long>(CashKey) == amount'),
-                     ('WriteInvitations', 'SavesSystem.Load<int>(InvitationKey) == count')):
-    block = body(ledger, 'private static bool %s(' % name, LEDGER)
-    require(block, 'return ' + loader + ';',
-            '%s 写入后必须回读核对（没有当前存档文件时官方 Save 只打日志就返回）' % name)
+write = body(ledger, "private bool WriteDebt(", LEDGER)
+for token in ("SavesSystem.Save<long>(CashKey, amount);", "SavesSystem.Save<int>(InvitationKey, checked((int)amount));",
+              "return LoadDebt() == amount;"):
+    require(write, token, "欠款金额必须按旧键类型写入并回读")
+write_receipt = body(ledger, "private bool WriteReceipt(", LEDGER)
+require(write_receipt, "return SavesSystem.KeyExisits(receiptKey) && SavesSystem.Load<long>(receiptKey) == value;",
+        "支付前后每次写入回执都须核对键和值")
 
-# ---- 3. 读取只退化不抛；负数按 0 ----
-for name, zero in (('ReadCash', 'return value > 0L ? value : 0L;'), ('ReadInvitations', 'return value > 0 ? value : 0;')):
-    block = body(ledger, 'internal static %s %s()' % ('long' if name == 'ReadCash' else 'int', name), LEDGER)
-    require(block, zero, '%s 的负数/缺省一律按 0' % name)
-    require(block, 'catch (Exception e)', '%s 必须 no-throw' % name)
+# ---- 3. 只允许展示读取退化到 0；修改前不得吞掉读取故障 ----
+read_debt = body(ledger, "private long LoadDebt()", LEDGER)
+for token in ("Math.Max(0L, SavesSystem.Load<long>(CashKey))", "Math.Max(0, SavesSystem.Load<int>(InvitationKey))"):
+    require(read_debt, token, "负数应按空账读取")
+forbid(read_debt, "catch", "加载欠款时不能把读取异常伪装成零")
+require(body(ledger, "internal long Read()", LEDGER), "catch (Exception e)", "展示读取必须 no-throw")
+flush = body(ledger, "internal void FlushPending()", LEDGER)
+if not 0 <= flush.find("long owed = LoadDebt();") < flush.find("Reconcile(owner, ref owed);"):
+    errors.append("增量写入前必须确认旧欠款可读")
+require(flush, "!pending.ContainsKey(owner)", "重试必须绑定原档身份")
 
-# ---- 4. 退款：付不出去就落账本，落不下就如实返回 false ----
-refund_cash = body(ledger, 'internal static bool RefundCash(long amount)', LEDGER)
-require(refund_cash, 'paid = EconomyManager.Add(amount);', '退款要看官方 Add 的返回值')
-require(refund_cash, 'return OweCash(amount);', '付不出去要落进存档账本，并把记账结果如实返回')
-refund_inv = body(ledger, 'internal static bool RefundInvitation()', LEDGER)
-require(refund_inv, 'if (!TryDeliverInvitation()) return OweInvitation(1);',
-        '邀请函未交付（含资源/接收方/发送失败）要落进存档账本')
+# ---- 4. 退款：先核对账户变动和实物交付，未交付交给原档 ----
+refund_cash = body(ledger, "internal static bool RefundCash(", LEDGER)
+require(body(ledger, "private static bool TryAddCash(", LEDGER), 'BossRushMoneyTransfer.TryAdd(amount, "ZombieMode")',
+        "退款必须复用能辨别到账后通知异常的转账接口")
+require(refund_cash, "!TryAddCash(amount)) return Cash.Book(amount, boundOwner);", "现金未交付必须挂到原档")
+refund_inv = body(ledger, "internal static bool RefundInvitation(", LEDGER)
+require(refund_inv, "!TryDeliverInvitation(out capture)) return Invitations.Book(1, boundOwner);",
+        "邀请函未交付必须挂到原档")
 
-# ---- 5. 结账：先到账再销账 ----
-settle_cash = body(ledger, 'internal static bool TrySettleCash()', LEDGER)
-pay_at = settle_cash.find('EconomyManager.Add(owed)')
-clear_at = settle_cash.find('WriteCash(0L)')
-if pay_at < 0 or clear_at < 0 or pay_at > clear_at:
-    errors.append('结清现金必须「先 Add 成功、再写 0 销账」，顺序不能倒')
-require(settle_cash, 'ModBehaviour.DevLog(LogPrefix + "经济实例暂不可用，现金欠账继续保留: " + owed);',
-        '付不出去时账目必须原样保留并留下日志')
-settle_inv = body(ledger, 'internal static bool TrySettleInvitations()', LEDGER)
-require(settle_inv, 'owed--;', '邀请函逐张推进：中途失败时剩下的张数还留在账上')
-require(settle_inv, 'if (!TryDeliverInvitation())', '未送达就停在这一张，不继续吃掉剩余账目')
-if not 0 <= settle_inv.find('if (!TryDeliverInvitation())') < settle_inv.find('owed--;'):
-    errors.append('邀请函必须核对交付后才销掉一张')
-deliver = body(ledger, 'private static bool TryDeliverInvitation()', LEDGER)
+# ---- 5. 支付前检查回执可写；支付后先采集再销账 ----
+settle = body(ledger, "internal bool Settle()", LEDGER)
+for call in ("if (!TryAddCash(owed)) return false;", "if (!TryDeliverInvitation(out capture)) return false;"):
+    if not 0 <= settle.find("if (!WriteReceipt(0L)) return false;") < settle.find(call) < settle.find("state.DeliveredAgainst = owed;"):
+        errors.append("交付必须先检查可写，未送达时停下，不得销账: " + call)
+reconcile = body(ledger, "private bool Reconcile(", LEDGER)
+if not 0 <= reconcile.find("state.Capture();") < reconcile.find("!WriteReceipt(receipt)") < reconcile.find("!WriteDebt(remaining)") < reconcile.find("!WriteReceipt(0L)"):
+    errors.append("必须按资产快照、付款回执、销旧账、清回执的顺序提交")
+require(reconcile, "long remaining = cash ? 0L : receipt - 1;", "邀请函每张独立确认")
+require(reconcile, "if (owed != state.Target)", "写后读取异常不得重复累计同一增量")
+require(body(ledger, "private static void CaptureCash()", LEDGER), "EconomyManager.Instance.GenerateSaveData()", "结账采集真实余额")
+deliver = body(ledger, "private static bool TryDeliverInvitation(", LEDGER)
 for token in ('if (!StorageReady()', 'ItemAssetsCollection.GetPrefab(', 'if (refund == null) return false;',
-              'if (HasDeliveryReceipt(refund, instanceId)) return true;', 'refund.DestroyTree();'):
+              'if (HasDeliveryReceipt(refund, instanceId, firstNewTree, out capture)) return true;', 'refund.DestroyTree();'):
     require(deliver, token, '邀请函交付必须门控、核对并清理未交付实例')
 receipt = body(ledger, 'private static bool HasDeliveryReceipt(', LEDGER)
 for token in ('refund.GetCharacterItem()', 'refund.InInventory', 'ItemAgent.AgentTypes.pickUp',
@@ -143,6 +153,9 @@ detach = body(ledger, 'internal static void Detach()', LEDGER)
 require(detach, 'EconomyManager.OnEconomyManagerLoaded -= OnEconomyLoaded;', '必须成对退订')
 require(attach, 'LevelManager.OnAfterLevelInitialized += OnLevelReady;', '经济 Awake 之后还要在关卡就绪补偿')
 require(detach, 'LevelManager.OnAfterLevelInitialized -= OnLevelReady;', '关卡事件必须成对退订')
+for event, handler in (("OnCollectSaveData", "FlushPending"), ("OnSetFile", "ForgetCurrentOwner")):
+    require(attach, f"SavesSystem.{event} += {handler};", "存档事件未订阅")
+    require(detach, f"SavesSystem.{event} -= {handler};", "存档事件未退订")
 require(detach, 'subscribed = false;', '退订后复位标志')
 if re.search(r'OnEconomyManagerLoaded\s*[+-]=\s*(?:delegate|\()', ledger):
     errors.append('订阅不许用 lambda / 匿名委托：退订退不掉（AGENTS 4.6）')
@@ -152,7 +165,7 @@ host_cash = body(entry, 'private void RefundZombieModeCashIfNeeded()', ENTRY)
 require(host_cash, 'module.RefundZombieModeCashIfNeeded();', '宿主现金退款入口必须转发给 RuntimeModule')
 forbid(host_cash, 'EconomyManager', '现金经济与事务状态属于 RuntimeModule/债务账本')
 module_cash = body(module, 'internal void RefundZombieModeCashIfNeeded()', MODULE)
-require(module_cash, 'if (!ZombieModeEntryDebt.RefundCash(entryTransaction.CashWithheldAmount)) return;',
+require(module_cash, 'if (!ZombieModeEntryDebt.RefundCash(entryTransaction.CashWithheldAmount, entryTransaction.RefundOwner)) return;',
         'RuntimeModule 必须按账本返回值决定是否清事务状态')
 forbid(module_cash, 'finally', '退款路径不许再有无条件清事务状态的 finally')
 for token in ('entryTransaction.CashTemporarilyHeld = false;',
@@ -164,7 +177,7 @@ host_inv = body(entry, 'private void RefundZombieModeInvitationIfNeeded()', ENTR
 require(host_inv, 'module.RefundZombieModeInvitationIfNeeded();', '宿主邀请函退款入口必须转发给 RuntimeModule')
 forbid(host_inv, 'ItemAssetsCollection', '实例化属于账本，宿主不该直接造物品（AGENTS 4.15）')
 module_inv = body(module, 'internal void RefundZombieModeInvitationIfNeeded()', MODULE)
-require(module_inv, 'if (!ZombieModeEntryDebt.RefundInvitation()) return;',
+require(module_inv, 'if (!ZombieModeEntryDebt.RefundInvitation(entryTransaction.RefundOwner)) return;',
         'RuntimeModule 必须按账本返回值决定清不清事务状态')
 forbid(module_inv, 'finally', '邀请函返还路径不许再有无条件清事务状态的 finally')
 require(module_inv, 'entryTransaction.InvitationTemporarilyHeld = false;', '了结之后要清邀请函事务状态')
@@ -179,6 +192,13 @@ if settle_at < 0:
     errors.append('入场扣款前要先把上一次欠下的现金/邀请函结清')
 elif 0 <= pay_at < settle_at:
     errors.append('结清旧账必须排在本次扣款之前')
+
+if not 0 <= commit.find("entryTransaction.RefundOwner = ZombieModeEntryDebt.PrepareOwner();") < pay_at:
+    errors.append("暂扣前必须绑定原档退款身份")
+for token in ("ItemUtilities.GetItemCount(BossRushItemIds.ZombieTideInvitation) >= before",
+              "beforeMoney - Duckov.Economy.EconomyManager.Money", "beforeCash - Duckov.Economy.EconomyManager.Cash",
+              "entryTransaction.CashWithheldAmount = debited;", "if (debited != pendingCash)"):
+    require(commit, token, "确认扣款异常时必须核验实扣资产")
 
 # ---- 9. 模块生命周期 ----
 require(body(module, 'public override void OnAwake(ModBehaviour owner)', MODULE),
@@ -198,6 +218,6 @@ if errors:
     print('ZombieModeEntryDebtGuard: FAIL')
     raise SystemExit(1)
 
-print('ZombieModeEntryDebtGuard: PASS（两个存档 key 冻结、写入回读核对、读取只退化；'
+print('ZombieModeEntryDebtGuard: PASS（旧键及回执冻结、写入回读、读失败禁止覆盖；'
       '付不出去落账本、落不下如实返回 false；结账先到账再销账、邀请函逐张推进；'
       '订阅命名方法且幂等成对；宿主只转发且不再无条件清状态；扣款前先结旧账；编译清单与回归清单已登记）')

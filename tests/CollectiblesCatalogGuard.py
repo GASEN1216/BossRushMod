@@ -160,8 +160,14 @@ def main():
     #    它先写存档、写成功才跑后续步骤，且后续步骤逐个 try；执行回归 CollectibleLoot 做故障注入。
     module = compact(sources["CollectiblesRuntimeModule.cs"])
     register = compact(method_body(sources["CollectiblesRuntimeModule.cs"], "private List<Item> RegisterItems(List<Item> items)"))
-    if "CollectionRegistration.Apply(plan, Commit," not in register or "() => PayCash(plan.Cash)" not in register:
-        errors.append("登记事务必须经 CollectionRegistration.Apply(plan, Commit, ...) 提交，奖金放在提交之后的步骤里")
+    if "CollectionRegistration.Apply(plan, next =>" not in register or "if (!persistence.TryRegister(next, () => CollectAssets(collect), () => PayCash(plan.Cash))) return false;" not in register:
+        errors.append("登记事务必须经 Apply 和 TryRegister 绑定实物快照与奖金，拒付不能收走物品")
+    stage = compact(method_body(sources["CollectionBookPersistence.cs"], "internal bool TryRegister(CollectionBookData next,"))
+    if not (0 <= stage.find("if (!store.Store(next)) return false;") < stage.find("paid = pay();")
+            < stage.find("if (!paid && version == slotVersion && slot == Saves.SavesSystem.CurrentSlot) store.Store(previous);")
+            < stage.find("if (!paid || version != slotVersion || slot != Saves.SavesSystem.CurrentSlot) return false;")
+            < stage.find("pendingAssets = collect;")):
+        errors.append("登记必须先暂存，拒付恢复原状态，成功后保留资产采集义务")
     if "EconomyManager.Add" in register:
         errors.append("RegisterItems 不能绕过 Apply 直接发奖金")
     apply = compact(method_body(sources["CollectionBookPersistence.cs"], "internal static bool Apply(CollectionRegistrationPlan plan,"))

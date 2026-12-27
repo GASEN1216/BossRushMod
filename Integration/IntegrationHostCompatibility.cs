@@ -442,6 +442,10 @@ namespace BossRush
 
         private DragonKingRuntimeModule dragonKingRuntimeModule;
 
+        internal static bool IsFireProtectedDragon(Health health) =>
+            Instance != null && health != null && (Instance.dragonDescendantRuntimeModule?.ProtectsFromFire(health) == true
+                || Instance.dragonKingRuntimeModule?.ActiveDragonKingHealths.Contains(health) == true);
+
         internal void AttachDragonKingRuntimeModule(DragonKingRuntimeModule module) { dragonKingRuntimeModule = module; }
         internal void DetachDragonKingRuntimeModule(DragonKingRuntimeModule module)
         {

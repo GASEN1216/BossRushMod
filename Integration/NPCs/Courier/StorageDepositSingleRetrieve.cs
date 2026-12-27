@@ -16,11 +16,26 @@ namespace BossRush
     internal static class StorageDepositBuyPatch
     {
         [HarmonyLib.HarmonyPrefix]
-        private static bool Prefix(StockShop __instance, int itemTypeID, int amount, ref UniTask<bool> __result)
+        private static bool Prefix(StockShop __instance, int itemTypeID, int amount, ref UniTask<bool> __result,
+            out NPCShopSystem.RequisitionPurchase __state)
         {
+            __state = null;
+            if (NPCShopSystem.OwnsRequisitionShop(__instance))
+            {
+                __state = NPCShopSystem.BeginRequisitionPurchase(__instance, itemTypeID, amount);
+                if (__state != null) return true;
+                __result = UniTask.FromResult(false);
+                return false;
+            }
             if (!StorageDepositService.OwnsShop(__instance)) return true;
             __result = StorageDepositService.RetrieveSingleAsync(itemTypeID, amount);
             return false;
+        }
+
+        [HarmonyLib.HarmonyPostfix]
+        private static void Postfix(NPCShopSystem.RequisitionPurchase __state, ref UniTask<bool> __result)
+        {
+            if (__state != null) __result = __state.Finish(__result);
         }
     }
 
@@ -50,11 +65,16 @@ namespace BossRush
                 CustomItemRuntimeStateHelper.RestoreRuntimeState(restoredItem, "StorageDeposit.RetrieveSingle");
                 if (!TryPayRetrieveFee(fee, "ZombieModeTempCourierDepositRetrieveSingle", transaction)) return false;
                 paid = true;
-                delivered = TryDeliverRetrievedItem(restoredItem);
-                if (!delivered) return false;
-                restoredItem = null;
                 int removedIndex = DepositDataManager.IndexOf(record);
-                DepositDataManager.RemoveItem(record);
+                if (!IsCurrentTransaction(transaction) || removedIndex < 0) return false;
+                DepositDataManager.TryWithdraw(new List<DepositedItemData> { record }, row =>
+                {
+                    delivered = IsCurrentTransaction(transaction) && TryDeliverRetrievedItem(restoredItem);
+                    if (delivered) restoredItem = null;
+                    return delivered;
+                });
+                if (!delivered) return false;
+                if (!IsCurrentTransaction(transaction)) return true;
                 RebuildItemInstancesIndex(removedIndex);
                 RefreshShopEntries();
                 RefreshShopUI();
@@ -71,7 +91,9 @@ namespace BossRush
             {
                 if (paid && !delivered) RefundRetrieveFee(fee, true, transaction);
                 CleanupSingleRetrievedItem(restoredItem);
-                if (IsCurrentTransaction(transaction) && !delivered)
+                if (ReferenceEquals(transactionOwner, transaction) && !DepositDataManager.CanWrite)
+                    NotificationText.Push(L10n.T("寄存保存失败，请重新打开寄存。", "Storage save failed. Please reopen storage."));
+                else if (IsCurrentTransaction(transaction) && !delivered)
                     NotificationText.Push(L10n.T("取回失败，寄存物品已保留。", "Retrieve failed. Deposited item was kept."));
                 EndTransaction(transaction);
             }

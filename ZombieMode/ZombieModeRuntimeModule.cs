@@ -355,6 +355,12 @@ namespace BossRush
             // 再扣之前先把上一次入场失败欠下的现金/邀请函还清：这里经济一定可用（正准备扣款），
             // 是除官方「经济加载完成」之外最自然的一个结账点（CR-2026-09-11-019）。
             ZombieModeEntryDebt.TrySettleAll();
+            entryTransaction.RefundOwner = ZombieModeEntryDebt.PrepareOwner();
+            if (entryTransaction.RefundOwner == null)
+            {
+                reason = ZombieModeFailureReason.InvitationConsumeFailed;
+                return false;
+            }
 
             try
             {
@@ -365,7 +371,12 @@ namespace BossRush
                     return false;
                 }
 
-                if (!Duckov.Economy.EconomyManager.Pay(invitationCost, true, true))
+                // 官方先消耗，再派发 OnCostPaid。通知异常或补丁返回 false 时按实际移除的张数认账。
+                int before = ItemUtilities.GetItemCount(BossRushItemIds.ZombieTideInvitation);
+                bool paid = false;
+                try { paid = Duckov.Economy.EconomyManager.Pay(invitationCost, true, true); }
+                catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 核对邀请函扣除: " + e.Message); }
+                if (!paid && ItemUtilities.GetItemCount(BossRushItemIds.ZombieTideInvitation) >= before)
                 {
                     reason = ZombieModeFailureReason.InvitationConsumeFailed;
                     return false;
@@ -393,14 +404,28 @@ namespace BossRush
                         return false;
                     }
 
-                    if (!Duckov.Economy.EconomyManager.Pay(cashCost, true, true))
+                    long beforeMoney = Duckov.Economy.EconomyManager.Money;
+                    long beforeCash = Duckov.Economy.EconomyManager.Cash;
+                    bool paid = false;
+                    try { paid = Duckov.Economy.EconomyManager.Pay(cashCost, true, true); }
+                    catch (Exception e) { ModBehaviour.DevLog("[ZombieMode] 核对入场扣款: " + e.Message); }
+
+                    // OnMoneyChanged 在账户扣完、背包现金扣除之前就会触发。
+                    // 混合支付中断时把实扣金额交给原失败回滚，不能按计划金额给点数或退款。
+                    long debited = pendingCash;
+                    if (!paid)
+                    {
+                        debited = Math.Min(pendingCash, Math.Max(0L, beforeMoney - Duckov.Economy.EconomyManager.Money));
+                        if (debited < pendingCash)
+                            debited += Math.Min(pendingCash - debited, Math.Max(0L, beforeCash - Duckov.Economy.EconomyManager.Cash));
+                    }
+                    entryTransaction.CashWithheldAmount = debited;
+                    entryTransaction.CashTemporarilyHeld = debited > 0L;
+                    if (debited != pendingCash)
                     {
                         reason = ZombieModeFailureReason.CashWithdrawFailed;
                         return false;
                     }
-
-                    entryTransaction.CashTemporarilyHeld = true;
-                    entryTransaction.CashWithheldAmount = pendingCash;
                     runState.ConfirmedCashInvested = pendingCash;
                 }
                 catch (System.Exception e)
@@ -417,7 +442,7 @@ namespace BossRush
         internal void RefundZombieModeCashIfNeeded()
         {
             if (!ShouldRollbackZombieModeEntryResources() || !entryTransaction.CashTemporarilyHeld) return;
-            if (!ZombieModeEntryDebt.RefundCash(entryTransaction.CashWithheldAmount)) return;
+            if (!ZombieModeEntryDebt.RefundCash(entryTransaction.CashWithheldAmount, entryTransaction.RefundOwner)) return;
             entryTransaction.CashTemporarilyHeld = false;
             entryTransaction.CashWithheldAmount = 0L;
             runState.ConfirmedCashInvested = 0L;
@@ -960,7 +985,7 @@ namespace BossRush
         internal void RefundZombieModeInvitationIfNeeded()
         {
             if (!ShouldRollbackZombieModeEntryResources() || !entryTransaction.InvitationTemporarilyHeld) return;
-            if (!ZombieModeEntryDebt.RefundInvitation()) return;
+            if (!ZombieModeEntryDebt.RefundInvitation(entryTransaction.RefundOwner)) return;
             entryTransaction.InvitationTemporarilyHeld = false;
         }
 

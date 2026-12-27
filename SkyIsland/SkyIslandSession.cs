@@ -122,8 +122,7 @@ namespace BossRush
                     "The Sky Islands raid scene bundle is missing or incomplete. Update the mod's assets");
                 return false;
             }
-            if (owner.GetComponent<SkyIslandSession>() != null || owner.GetComponent<ArenaPrototypeSession>() != null || owner.GetComponent<TidegateSession>() != null
-                || owner.GetComponent<LastShiftSession>() != null)
+            if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("先结束当前的场景旅程，等它收拾完",
                     "End the current scene journey and wait for it to clean up");
@@ -375,6 +374,7 @@ namespace BossRush
             if (rendering.CompatibilityMode) Status(L10n.T("天空岛已启用兼容显示", "Sky Islands compatibility rendering enabled"), false);
             // 就绪不再另发一条「已就绪 · 地图键查阅全岛 · 当前目标」：落地大标题（带一次性操作提示）
             // 与右侧目标卡已经把这两件事说完了，再补一条等于同一句话在同一秒出现三遍。
+            ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);
             Debug.Log("[SkyIsland] ENTER_PASS scene=" + entryScene.path + " nodes=" + nodes +
                 " enemyPoints=" + enemyMarkers.Count + " searches=" + searchCount + " landmarks=" + landmarks.Count +
                 " lootPoints=" + (scavenging == null ? 0 : scavenging.PlacedPoints) +

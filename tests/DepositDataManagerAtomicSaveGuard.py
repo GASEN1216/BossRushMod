@@ -116,8 +116,21 @@ def main() -> int:
         if token not in snapshot:
             return fail("snapshot validation missing token: " + token)
 
-    if "Save();" in load or "TryLoadLegacyMinimumDepositLists" in load:
+    retry = extract_method(text, "private static void RetryWithdrawalSave()")
+    if not retry or "if (!recoveryPending || withdrawalActive) return;" not in retry:
+        return fail("only explicitly pending withdrawal compensation can retry a write")
+    if "Save();" in load.replace("RetryWithdrawalSave();", "") or "TryLoadLegacyMinimumDepositLists" in load:
         return fail("load must preserve incomplete snapshots without writing a truncated recovery")
+    claim = extract_method(text, "internal static bool TryWithdraw(")
+    result = require_in_order(claim, [
+        "var selected = new HashSet<DepositedItemData>(records);",
+        "cachedItems = remaining;", "if (!TrySave())", "cachedItems = original;", "recoveryPending = true;",
+        "return false;", "if (deliver(row)) delivered.Add(row);",
+        "cachedItems = original.FindAll(row => !delivered.Contains(row));",
+        "recoveryPending = !TrySave();", "SyncWithdrawalBackup();"
+    ], "withdrawals must commit before delivery and restore only the undelivered subset")
+    if result:
+        return result
     for signature in ["public static bool TryAddItem(Item item)", "public static void RemoveItem(int index)", "public static void ClearAll()"]:
         if "if (!CanWrite) return" not in extract_method(text, signature):
             return fail("write barrier missing from " + signature)

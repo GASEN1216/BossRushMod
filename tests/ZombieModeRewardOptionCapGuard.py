@@ -1,4 +1,5 @@
 from pathlib import Path
+from cs_source_util import clean_source
 import sys
 
 
@@ -37,6 +38,15 @@ def main() -> int:
     entry_index = rewards.find("ZombieModeRewardCatalogEntry entry = new ZombieModeRewardCatalogEntry();")
     if entry_index < 0 or guard_index > entry_index:
         return fail("ZombieModeRewardOptionCapGuard: cap guard must run before catalog entry creation")
+
+    catalog = clean_source(REWARD_PARTS[1].read_text(encoding="utf-8-sig"))
+    check_cap = catalog[catalog.index(helper):catalog.index("ZombieModeOptionRuntimeState options", catalog.index(helper))]
+    for card in ("InsuranceRandom10", "InsuranceRandom20", "InsuranceNearFull", "InsuranceKeepOne", "ContractInsurance"):
+        if "case ZombieModeRewardType." + card + ":" not in check_cap:
+            return fail("ZombieModeRewardOptionCapGuard: missing insurance eligibility: " + card)
+    select = catalog[catalog.index("public void SelectZombieModeReward("):catalog.index("internal void SkipZombieModeRewardSelection(")]
+    if not 0 <= select.find(guard) < select.find("if (!ApplyZombieModeReward(rewardType))"):
+        return fail("ZombieModeRewardOptionCapGuard: stale choices must be checked before granting or charging")
 
     required_tokens = [
         "case ZombieModeRewardType.ProjectilePenetration:",

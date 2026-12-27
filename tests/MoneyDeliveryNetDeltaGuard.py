@@ -66,7 +66,8 @@ def check(raw):
         errors.append("[天空岛] 到账即上闩，排队失败时只有退款成功才撤闩")
 
     achievement = squash(method_body(src["achievement"], "internal bool TryPay(string id, long amount, Func<string, bool> isClaimed)"))
-    if 'if (!BossRushMoneyTransfer.TryAdd(amount, "Achievement")) { store.Store(previous); return false; }' not in achievement:
+    if ('if (!BossRushMoneyTransfer.TryAdd(amount, "Achievement")) { if (slot >= 0 && slot == SavesSystem.CurrentSlot) store.Store(previous); return false; }'
+            ' if (slot < 0 || slot != SavesSystem.CurrentSlot) return false; cashSnapshotRequired = true;' not in achievement):
         errors.append("[成就] 奖金只认 TryAdd 结果，失败撤回账本")
     return errors
 

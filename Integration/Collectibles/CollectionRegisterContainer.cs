@@ -54,6 +54,21 @@ namespace BossRush
         private float openedAt;
         private bool subscribed;
         private bool registeredAny;
+        private int sourceSlot = -1;
+        private CharacterMainControl sourcePlayer;
+
+        // 重试上笔存盘时，格子可能已经换成下一件。待退回的实物不能从资产快照消失。
+        internal bool HasUncommittedItem(Item committed)
+        {
+            Item held = FirstItem();
+            return held != null && held != committed;
+        }
+
+        private bool IsOriginalOwner()
+        {
+            return sourceSlot >= 0 && Saves.SavesSystem.CurrentSlot == sourceSlot
+                && sourcePlayer != null && sourcePlayer == CharacterMainControl.Main;
+        }
 
         /// <param name="onRegister">交给收藏册：传入格子里的那一件，返回已登记、应当收走的那些（写存档失败返回 null）。</param>
         /// <param name="isRegisteredTypeId">这件收集品是否已经登记过（决定按钮能不能点）。</param>
@@ -88,6 +103,8 @@ namespace BossRush
                     return false;
                 }
                 InjectLocalization();
+                sourceSlot = Saves.SavesSystem.CurrentSlot;
+                sourcePlayer = CharacterMainControl.Main;
                 root = new GameObject("BossRush_CollectionRegister");
                 root.SetActive(false);
                 // 放进的物品挂在这个库存下：根对象不跟基地场景一起卸载，切图时由 OnStartedLoadingScene 先退回再关。
@@ -292,6 +309,7 @@ namespace BossRush
 
         private void OnRegisterClicked()
         {
+            if (!IsOriginalOwner()) return;
             Item item = FirstItem();
             if (item == null || CollectibleCatalog.Get(item.TypeID) == null || (isRegistered != null && isRegistered(item.TypeID)))
             {
@@ -335,6 +353,8 @@ namespace BossRush
         internal void CloseAndReturn(bool byPlayer)
         {
             if (root == null) return;
+            // 正常换图在加载前归还。已换档时旧物只能留在原档，不能送到新角色或仓库。
+            if (!IsOriginalOwner()) { Close(); return; }
             var items = new List<Item>();
             try
             {
@@ -411,6 +431,8 @@ namespace BossRush
             }
             root = null;
             inventory = null;
+            sourceSlot = -1;
+            sourcePlayer = null;
             lootbox = null;
             registeredAny = false;
         }

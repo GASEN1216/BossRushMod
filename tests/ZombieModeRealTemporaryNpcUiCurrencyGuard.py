@@ -1,4 +1,5 @@
 from pathlib import Path
+from cs_source_util import clean_source
 import sys
 
 
@@ -175,15 +176,18 @@ def main() -> int:
         if result:
             return result
 
+    sell = extract_method(clean_source(courier_storage), "internal static class StorageDepositSellPatch")
     for snippet in [
-        "StockShop.OnItemSoldByPlayer += OnItemSoldByPlayer",
-        "StockShop.OnItemSoldByPlayer -= OnItemSoldByPlayer",
-        "private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)",
-        "RejectTemporaryRequisitionShopSell",
+        "if (NPCShopSystem.OwnsRequisitionShop(__instance))",
+        "NPCShopSystem.RejectTemporaryRequisitionShopSell();",
+        "__result = UniTask.CompletedTask;",
     ]:
-        result = require(npc_shop, snippet, "npc shop temporary requisition sell rejection")
+        result = require(sell, snippet, "reject sales before the host destroys the item")
         if result:
             return result
+    rejection = extract_method(clean_source(npc_shop), "internal static void RejectTemporaryRequisitionShopSell()")
+    if "暂不收货" not in rejection or "no buybacks" not in rejection:
+        return fail("blocked sale must display a localized notification")
 
     print("ZombieModeRealTemporaryNpcUiCurrencyGuard: PASS")
     return 0

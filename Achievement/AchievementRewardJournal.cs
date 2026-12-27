@@ -37,6 +37,9 @@ namespace BossRush
             if (staging || SavesSystem.IsSaving || SavesSystem.CurrentSlot < 0 || EconomyManager.Instance == null) return false;
             store.LoadOrInit();
             if (store.HasWriteBarrier || store.IsStoreFaulted) return false;
+            // 已有本槽收据只需补交全局标志，不受当前钱包容量影响。
+            bool paid = store.Current.Contains(id);
+            if (!paid && (amount < 0 || EconomyManager.Money > long.MaxValue - amount)) return false;
             slot = SavesSystem.CurrentSlot;
             string intent = SavesSystem.LoadGlobal<string>(IntentKey, string.Empty);
             string expected = "1|" + slot.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + id;
@@ -52,10 +55,8 @@ namespace BossRush
             SavesSystem.SaveGlobal(IntentKey, expected);
             if (SavesSystem.LoadGlobal<string>(IntentKey, string.Empty) != expected) return false;
 
-            if (!store.Current.Contains(id))
+            if (!paid)
             {
-                long before = EconomyManager.Money;
-                if (amount < 0 || before > long.MaxValue - amount) return false;
                 var previous = new List<string>(store.Current);
                 var candidate = new List<string>(previous) { id };
                 staging = true;
@@ -66,9 +67,10 @@ namespace BossRush
                     // 只认官方 Add 的到账结果；余额净变化可能被别的订阅者改动（BossRushMoneyTransfer 文件头）。
                     if (!BossRushMoneyTransfer.TryAdd(amount, "Achievement"))
                     {
-                        store.Store(previous);
+                        if (slot >= 0 && slot == SavesSystem.CurrentSlot) store.Store(previous);
                         return false;
                     }
+                    if (slot < 0 || slot != SavesSystem.CurrentSlot) return false;
                     cashSnapshotRequired = true;
                 }
                 finally { staging = false; }

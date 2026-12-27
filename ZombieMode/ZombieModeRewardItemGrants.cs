@@ -350,7 +350,7 @@ namespace BossRush
             runState.InsuranceState.RandomKeepRatio = Mathf.Clamp(
                 runState.InsuranceState.RandomKeepRatio + Mathf.Max(0f, randomKeepRatio),
                 0f,
-                0.80f);
+                ZombieModeInsuranceState.MaxRandomKeepRatio);
             NotificationText.Push(string.Format(
                 L10n.T("BossRush_ZombieMode_Notify_InsuranceKeepOne"),
                 Mathf.RoundToInt(runState.InsuranceState.RandomKeepRatio * 100f)));
@@ -428,7 +428,7 @@ namespace BossRush
                 return;
             }
 
-            float keepRatio = Mathf.Clamp(runState.InsuranceState.RandomKeepRatio, 0f, 0.80f);
+            float keepRatio = Mathf.Clamp(runState.InsuranceState.RandomKeepRatio, 0f, ZombieModeInsuranceState.MaxRandomKeepRatio);
             Item specified = runState.InsuranceState.SpecifiedKeepItem;
             runState.PurificationPoints = 0;
             runState.RemainingInvestedPoints = 0;
