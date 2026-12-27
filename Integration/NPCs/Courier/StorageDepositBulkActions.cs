@@ -575,14 +575,27 @@ namespace BossRush
                     return;
                 }
                 paidFee = payableFee;
+                var batch = new List<DepositedItemData>(restoredItems.Count);
+                var byRecord = new Dictionary<DepositedItemData, RetrieveAllDepositItem>();
                 foreach (var restored in restoredItems)
                 {
-                    if (!IsCurrentTransaction(transaction)) break;
-                    if (restored == null || restored.RestoredItem == null || DepositDataManager.IndexOf(restored.DepositData) < 0) continue;
-                    if (!TryDeliverRetrievedItem(restored.RestoredItem)) continue;
+                    batch.Add(restored.DepositData);
+                    byRecord.Add(restored.DepositData, restored);
+                }
+                if (!IsCurrentTransaction(transaction)) return;
+                bool committed = DepositDataManager.TryWithdraw(batch, row =>
+                {
+                    if (!IsCurrentTransaction(transaction)) return false;
+                    var restored = byRecord[row];
+                    if (restored.RestoredItem == null || !TryDeliverRetrievedItem(restored.RestoredItem)) return false;
                     restored.RestoredItem = null;
                     deliveredFee += Mathf.Max(0, restored.Fee);
-                    DepositDataManager.RemoveItem(restored.DepositData);
+                    return true;
+                });
+                if (!committed || !DepositDataManager.CanWrite)
+                {
+                    NotificationText.Push(L10n.T("寄存保存失败，请重新打开寄存。", "Storage save failed. Please reopen storage."));
+                    return;
                 }
                 if (IsCurrentTransaction(transaction))
                 {

@@ -28,6 +28,8 @@ namespace BossRush
         private static HashSet<string> unlockedAchievements = new HashSet<string>();
         private static HashSet<string> claimedRewards = new HashSet<string>();
         private static bool isInitialized = false;
+        // 全局两个键必须一起读成功。异常时保留最后一次有效快照，禁止把空集合写回。
+        private static bool dataLoaded;
         private static bool claimingReward;
         private static AchievementRewardJournal rewardJournal;
 
@@ -49,6 +51,7 @@ namespace BossRush
         {
             if (isInitialized)
             {
+                if (!dataLoaded) LoadData();
                 ModBehaviour.DevLog("[Achievement] 成就系统已初始化，跳过");
                 return;
             }
@@ -327,7 +330,7 @@ namespace BossRush
         /// </summary>
         public static bool TryUnlock(string achievementId)
         {
-            if (!isInitialized) return false;
+            if (!EnsureDataLoaded()) return false;
             if (!allAchievements.TryGetValue(achievementId, out var achievement)) return false;
             if (unlockedAchievements.Contains(achievementId)) return false;
 
@@ -394,7 +397,7 @@ namespace BossRush
         /// </summary>
         public static bool ClaimReward(string achievementId)
         {
-            if (!isInitialized) return false;
+            if (!EnsureDataLoaded()) return false;
             if (!allAchievements.TryGetValue(achievementId, out var achievement)) return false;
             if (!unlockedAchievements.Contains(achievementId)) return false;
             if (claimedRewards.Contains(achievementId)) return false;
@@ -452,6 +455,7 @@ namespace BossRush
 
         public static void SaveData()
         {
+            if (!dataLoaded) return;
             try
             {
                 SavesSystem.SaveGlobal(SAVE_KEY_UNLOCKED, unlockedAchievements.ToList());
@@ -463,22 +467,31 @@ namespace BossRush
             }
         }
 
+        private static bool EnsureDataLoaded()
+        {
+            if (!isInitialized) return false;
+            if (!dataLoaded) LoadData();
+            return dataLoaded;
+        }
+
         public static void LoadData()
         {
+            dataLoaded = false;
             try
             {
                 var unlockedList = SavesSystem.LoadGlobal<List<string>>(SAVE_KEY_UNLOCKED, new List<string>());
-                unlockedAchievements = new HashSet<string>(unlockedList);
-
                 var claimedList = SavesSystem.LoadGlobal<List<string>>(SAVE_KEY_CLAIMED, new List<string>());
-                claimedRewards = new HashSet<string>(claimedList);
+                var unlocked = new HashSet<string>(unlockedList);
+                var claimed = new HashSet<string>(claimedList);
+                unlockedAchievements = unlocked;
+                claimedRewards = claimed;
+                dataLoaded = true;
 
                 ModBehaviour.DevLog("[Achievement] 数据已加载 - 解锁: " + unlockedAchievements.Count + ", 领取: " + claimedRewards.Count);
             }
-            catch
+            catch (Exception e)
             {
-                unlockedAchievements = new HashSet<string>();
-                claimedRewards = new HashSet<string>();
+                ModBehaviour.LogError("[Achievement] 未能完整读取成就，已暂停写入: " + e.Message);
             }
         }
 
@@ -488,6 +501,7 @@ namespace BossRush
             claimingReward = false;
             AchievementTracker.ForceSave();
             SaveData();
+            dataLoaded = false;
             allAchievements.Clear();
             unlockedAchievements.Clear();
             claimedRewards.Clear();
@@ -502,6 +516,7 @@ namespace BossRush
 
         public static void DebugUnlockAll()
         {
+            if (!EnsureDataLoaded()) return;
             foreach (var id in allAchievements.Keys)
                 unlockedAchievements.Add(id);
             SaveData();
@@ -510,6 +525,7 @@ namespace BossRush
 
         public static void DebugResetAll()
         {
+            if (!EnsureDataLoaded()) return;
             unlockedAchievements.Clear();
             claimedRewards.Clear();
             SaveData();

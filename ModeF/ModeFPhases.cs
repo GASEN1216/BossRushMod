@@ -440,14 +440,14 @@ namespace BossRush
                     healPercent = MODEF_HEAL_NORMAL_KILL;
                 }
                 float healAmount = initialMaxHealth * healPercent;
-                float newHp = Mathf.Min(health.CurrentHealth + healAmount, health.MaxHealth);
-                health.CurrentHealth = newHp;
+                float beforeHeal = health.CurrentHealth;
+                health.CurrentHealth = Mathf.Min(beforeHeal + healAmount, health.MaxHealth);
+                // 气泡只报实际回复。下方提高上限时补的生命另列。
+                healAmount = Mathf.Max(0f, health.CurrentHealth - beforeHeal);
                 ModBehaviour.DevLog("[ModeF] 击杀回血: " + healAmount.ToString("F1") + " (bounty=" + isBountyBoss + ")");
 
                 float growthUnit = initialMaxHealth * MODEF_MAX_HP_GROWTH_RATIO_NORMAL;
-                float growthReward = isBountyBoss
-                    ? growthUnit * Mathf.Max(1, resolvedVictimMarks)
-                    : growthUnit;
+                float growthReward = isBountyBoss ? growthUnit * Mathf.Max(1, resolvedVictimMarks) : growthUnit;
                 float growthCap = Mathf.Max(1f, initialMaxHealth * MODEF_MAX_HP_GROWTH_CAP_RATIO);
                 float previousGrowth = Mathf.Clamp(modeFState.TempMaxHealthGrowth, 0f, growthCap);
                 float appliedGrowth = Mathf.Min(growthReward, Mathf.Max(0f, growthCap - previousGrowth));

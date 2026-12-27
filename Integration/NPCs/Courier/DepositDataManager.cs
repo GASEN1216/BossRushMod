@@ -125,6 +125,9 @@ namespace BossRush
         /// <summary>是否已加载</summary>
         private static bool isLoaded = false;
         private static bool loadWriteBlocked;
+        private static bool withdrawalActive;
+        private static bool recoveryPending;
+        private static bool loadedFromBackup;
         public static bool CanWrite { get { EnsureLoaded(); return !loadWriteBlocked; } }
         
         // ============================================================================
@@ -136,8 +139,16 @@ namespace BossRush
         /// </summary>
         public static void Load()
         {
+            // 正在交付时不能因回调重开而换掉商品身份。补偿落盘失败时先重试原内存数据。
+            if (withdrawalActive) return;
+            if (recoveryPending)
+            {
+                RetryWithdrawalSave();
+                return;
+            }
             cachedItems.Clear();
             isLoaded = true;
+            loadedFromBackup = false;
             loadWriteBlocked = true;
             List<ItemTreeData> items = null;
             List<long> times = null;
@@ -164,6 +175,7 @@ namespace BossRush
                 {
                     RebuildCacheFromLists(items, times, values, false);
                     loadWriteBlocked = false;
+                    loadedFromBackup = true;
                     // 恢复只交换内存；首次成功业务提交才写主快照，保留故障原字节。
                     return;
                 }
@@ -183,7 +195,31 @@ namespace BossRush
         /// </summary>
         public static void Save()
         {
-            TrySave();
+            if (!withdrawalActive) TrySave();
+        }
+
+        // 只有本进程刚才明确未交付的记录才能补写。读取失败或损坏的快照永远不进此分支。
+        private static void RetryWithdrawalSave()
+        {
+            if (!recoveryPending || withdrawalActive) return;
+            isLoaded = true;
+            loadWriteBlocked = false;
+            // 保留最后一份完整备份，直到内存中的应有数据已提交。
+            loadedFromBackup = true;
+            recoveryPending = !TrySave();
+            if (recoveryPending) return;
+            SyncWithdrawalBackup();
+        }
+
+        private static void SyncWithdrawalBackup()
+        {
+            try { SaveBackupFromCurrentCommittedData(); }
+            catch (Exception e)
+            {
+                loadWriteBlocked = true;
+                recoveryPending = true;
+                ModBehaviour.DevLog("[DepositDataManager] 交付后同步备份失败: " + e.Message);
+            }
         }
 
         private static bool TrySave()
@@ -203,7 +239,7 @@ namespace BossRush
                     values.Add(data.itemValue);
                 }
 
-                SaveBackupFromCurrentCommittedData();
+                if (!loadedFromBackup) SaveBackupFromCurrentCommittedData();
 
                 long generation = CreateNextDepositSaveGeneration(KEY_COMMIT_GENERATION);
                 SaveDepositListsWithGeneration(
@@ -219,6 +255,7 @@ namespace BossRush
                     times,
                     values);
 
+                loadedFromBackup = false;
                 ModBehaviour.DevLog("[DepositDataManager] 数据保存成功，共 " + items.Count + " 件物品");
                 return true;
             }
@@ -242,6 +279,7 @@ namespace BossRush
         public static bool TryAddItem(Item item)
         {
             if (!CanWrite) return false;
+            if (withdrawalActive) return false;
             
             if (item == null)
             {
@@ -293,23 +331,55 @@ namespace BossRush
                 return;
             }
             
+            RemoveItem(cachedItems[index]);
+        }
+
+        /// <summary>同一批只预提交一次。原记录按对象身份匹配，避免同型号、不同配件的物品互相顶替。</summary>
+        internal static bool TryWithdraw(List<DepositedItemData> records, Func<DepositedItemData, bool> deliver)
+        {
+            if (!CanWrite || withdrawalActive || records == null || records.Count == 0 || deliver == null) return false;
+            var selected = new HashSet<DepositedItemData>(records);
+            if (selected.Contains(null) || selected.Count != records.Count) return false;
+            var original = cachedItems;
+            var remaining = original.FindAll(row => !selected.Contains(row));
+            if (remaining.Count + records.Count != original.Count) return false;
+
+            withdrawalActive = true;
             try
             {
-                cachedItems.RemoveAt(index);
-                ModBehaviour.DevLog("[DepositDataManager] 移除物品索引: " + index);
-                
-                // 立即保存
-                Save();
+                cachedItems = remaining;
+                if (!TrySave())
+                {
+                    cachedItems = original;
+                    // SaveGlobal 可能在更新 ES3 内存后才报错。即使报错发生在最后一个标记，也要把原记录留作补偿。
+                    recoveryPending = true;
+                    return false;
+                }
+
+                var delivered = new HashSet<DepositedItemData>();
+                try
+                {
+                    foreach (var row in records)
+                        if (deliver(row)) delivered.Add(row);
+                }
+                finally
+                {
+                    if (delivered.Count < records.Count)
+                    {
+                        cachedItems = original.FindAll(row => !delivered.Contains(row));
+                        recoveryPending = !TrySave();
+                    }
+                    // 已交付的记录不能留在可恢复的旧备份中。主提交成功后只需再同步一次整批备份。
+                    if (delivered.Count > 0 && !recoveryPending) SyncWithdrawalBackup();
+                }
+                return true;
             }
-            catch (Exception e)
+            finally
             {
-                ModBehaviour.DevLog("[DepositDataManager] [ERROR] 移除物品失败: " + e.Message);
+                withdrawalActive = false;
             }
         }
-        
-        /// <summary>
-        /// 获取所有寄存物品
-        /// </summary>
+
         public static int IndexOf(DepositedItemData record)
         {
             EnsureLoaded();
@@ -318,10 +388,7 @@ namespace BossRush
 
         public static bool RemoveItem(DepositedItemData record)
         {
-            int index = IndexOf(record);
-            if (!CanWrite || index < 0) return false;
-            RemoveItem(index);
-            return true;
+            return TryWithdraw(new List<DepositedItemData> { record }, row => true);
         }
 
         public static List<DepositedItemData> GetAllItems()
@@ -345,6 +412,7 @@ namespace BossRush
         public static void ClearAll()
         {
             if (!CanWrite) return;
+            if (withdrawalActive) return;
             cachedItems.Clear();
             Save();
             ModBehaviour.DevLog("[DepositDataManager] 已清空所有寄存物品");
@@ -498,6 +566,7 @@ namespace BossRush
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[DepositDataManager] [WARNING] 保存备份寄存数据失败: " + e.Message);
+                throw;
             }
         }
 

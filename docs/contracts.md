@@ -70,7 +70,7 @@ Breaking:
 - `BossRush_BirthdayGift_<年份>` / `BossRush_BirthdayPetCake_<年份>` — `BirthdayCalendar.GiftKey` / `PetCakeKey`，官方 `SavesSystem` 布尔（2026-12-09，`SCHEMA+`）。前者为这个存档这一年的 12 月生日礼包（蛋糕 + 当年小猪鲨的研究成果 + 年礼收集品）已送到，整份礼包进入背包、仓库或快递缓冲之后才写；后者为这一年生日活动周（12-16 起 7 天）里遗种巢伙伴已经叼过一块生日蛋糕。缺 key 即未送。`BossRush_BirthdayGiftSent_<年份>` 是逐件交付的进度，旧档缺键按 0 读，交付失败时退回上一个已送达的件数。旧版每存档一次的 `BossRush_BirthdayCakeGiven_2024` 不再读写，老存档今年照样收到礼包。
 - `BossRush_RaidTiers_v1` — `RaidTierPersistenceService.StorageKey`，独立槽位 JSON，`Version = 1`（2026-12-07，`SCHEMA+`，随 2.8.0 首发）。`Records` 为 `{MapId, LastSelectedTier, HighestExtractedTier}` 数组：`MapId` 是七张官方出击图的主场景 ID（`MultiSceneCore.MainSceneID`）或三张 Mod 图的身份 sceneID；两个档位都夹到 0–12，`HighestExtractedTier` 只在活着撤离时抬高。迷宫（`Level_SnowMilitaryBase_ColdStorage_Main`）自己没选过档时随 37 号（`ResolveTierOwnerMapId`）。缺键按全部 0 档读；读写经 `BossRushSlotJsonStore` + `BossRushSaveCoordinatorEngine`，不写官方存档键。
 - `BossRush_ZombieMode_Meta_v1` — `ZombieModeMetaService` 的 `SaveKey`，独立槽位 JSON，`schemaVersion = 1`（2026-12-07，`SCHEMA+`，随 2.8.0 首发）。`medals` / `totalMedalsEarned` / `highestWave` / `totalBossKills` / `highestMilestoneWave` 非负；勋章圣所等级 `freeRefreshLevel` 0–2、`starterPurificationLevel` 0–4、`terminalDiscountLevel` 0–3、`eliteQualityLevel` 0–3、`banSlotLevel` 0–3，`starterFreePickUnlocked` / `engineerUnlocked` / `demolitionistUnlocked` 为布尔，越界读入时夹回。2026-12-08 零通货改造后字段名不变、含义改为：`starterPurificationLevel` 每级开局涌动充能 +25%，`terminalDiscountLevel` 每级每波多 1 次征用；这份存档发版前未进任何玩家存档，按改造后的含义冻结。缺键按全未解锁读。
-- `BossRush_CollectionBook_v1` — `CollectionBookPersistence.StorageKey`，独立槽位 JSON，`schemaVersion = 1`（2026-11-19，`SCHEMA+`）。`registered` 为已登记的收集品 TypeID 升序数组（只收 500119-500218，越界或重复整份拒收），`paidSeries` 为已发过集齐奖励的系列下标数组（`CollectibleSeries` 枚举值，只能在末尾追加，未知值整份拒收），`fullPaid` 为 11 个系列全集大奖已发，`jeffAccepted` / `jeffDone` 为杰夫引导 590217 的接取与交付；缺键按全未发生读，未知 schema 只读不覆盖。登记即销毁物品：先写这份事实、写成功才发奖金和收物品；系列加成是运行时 Modifier，不进存档。
+- `BossRush_CollectionBook_v1` 由 `CollectionBookPersistence` 管理，按槽保存 JSON，保留 `schemaVersion = 1`。`registered` 按升序保存 `CollectibleCatalog.KnownRecord` 接受的 TypeID，含已登记的非连续号段。`paidSeries` 按升序保存已发奖系列下标，枚举只能在末尾追加。未知值、重复项、数组或布尔字段类型不符及未知版本均整册只读。旧档缺字段按默认值。`fullPaid` 表示全集奖金已发，`jeffAccepted` 与 `jeffDone` 保存杰夫引导 590217 进度。先暂存登记，奖金拒付恢复旧册。角色、仓库、缓冲、启用的宠物仓与余额快照先于登记事实写入同槽同一批次。切槽中止旧操作，系列加成仅在运行时生效。
   寄信、交表与 Dev 专用槽重置涉及物品。当前槽的主角物品、仓库、待取快递及剧情须同批进入缓存；确认谢礼已有归属、剧情写入并回读成功后才消耗怀表。缓存发布失败恢复旧缓存与物品；物理写盘失败保留完整的新状态等待重试，切槽不转移待办。重置只移除指定剧情物品，容器内的普通物品仍可领取；不改变 schema。
 
 新持久化 key 使用 `BossRush_` 前缀，避免与原版或其他 Mod 碰撞。
@@ -134,6 +134,7 @@ Mode G 冻结 key：
 
 成就现金领奖补偿（2026-09-22，`SCHEMA+ / COMPAT`，修 `CR-2026-09-21-007`）：
 
+- `BossRush_Achievements` 和 `BossRush_AchievementRewards` 必须均读取成功后才允许保存。首次发奖先检查余额上限，已有收据可在余额已满时补交全局标志。支付同步回调切槽后禁止发布或回滚到新槽。
 - `BossRush_AchievementCashIntent_v1`：全局字符串，空值表示无待结清领奖；非空采用 `1|slot|achievementId`，先成功落盘才允许发钱。其他槽不能接管未结清意向。
 - `BossRush_AchievementCashReceipts_v1`：当前槽 JSON，`schemaVersion=1`，`receipts` 为已发现金的成就 ID 数组；缺键即空，未知版本、坏数组或重复 ID 建立写屏障。
 
@@ -146,11 +147,10 @@ Dev 专用测试档的 `BossRush_Validation_AutotestSnapshot_v1` 保持 version=
 - `BossRush_ZombieMode_RefundDebt_Cash` — `long`，入场回滚时退不出去的现金总额。
 - `BossRush_ZombieMode_RefundDebt_Invitations` — `int`，退不出去的尸潮邀请函张数。
 
-两个 key 由 `ZombieMode/ZombieModeEntryDebt.cs` 独占读写，**老档缺键即为 0（不欠）**，
-因此是纯扩展、不需要迁移。之所以必须落存档：入场回滚发生在切图途中，官方
-`EconomyManager.Instance` 已随场景销毁（`Add` 返回 false）、`ItemAssetsCollection.InstantiateSync`
-可能因资源未就绪返回 null，只靠当前对象重试会随对象一起消失。
-纪律：写入后回读核对；结账**先到账再销账**（销账失败只会重发，绝不吞玩家的钱物）；
+2026-12-27 增加三个槽内原始键（SCHEMA+），仍由 ZombieMode/ZombieModeEntryDebt.cs 独占。BossRush_ZombieMode_RefundDebt_Owner_v1 是 N 格式 GUID，暂扣前与槽号共同绑定本次入场。BossRush_ZombieMode_RefundDebt_CashReceipt_v1 和 BossRush_ZombieMode_RefundDebt_InvitationReceipt_v1 均为 long。旧档欠账和回执缺键都为 0，身份在首次有事务时建立。
+
+正数回执记录本次已交付那一笔对应的旧欠账余额。现金一次付清，邀请函一次减一。结账前验证回执键可写，成功交付后将余额或实物快照和支付回执放入同一存档缓存，再减旧键、清回执。旧键已经扣减时只补清回执。如果只有回执写入失败，仍凭已确认的当次交付尝试直接扣减原欠款。两处都失败时保留内存凭据，下次结账或官方采集补写。读不到旧账时禁止覆盖，尚未写入的增量只在本进程内按原档身份重试，持续无法读写直至进程退出时不能保证增量落盘。
+
 邀请函逐张推进，中途资源或接收方掉线时剩余张数留在账上。实例化成功不等于送达：先确认角色或完整仓库就绪，
 再核对角色物品树、仓库、有效拾取代理或官方 Buffer 内同实例 ID 的树回执。投递前失败保留欠账，
 投递后通知异常已有回执则不重发。结账点是官方 `EconomyManager.OnEconomyManagerLoaded`、

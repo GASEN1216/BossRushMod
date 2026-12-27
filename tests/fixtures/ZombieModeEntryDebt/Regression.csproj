@@ -5,5 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../ZombieMode/ZombieModeEntryDebt.cs" Link="Production/ZombieModeEntryDebt.cs" />
+    <Compile Include="../../../Common/Infrastructure/BossRushMoneyTransfer.cs" Link="Production/BossRushMoneyTransfer.cs" />
+    <Compile Include="$(EntrySource)" Link="Production/EntrySource.cs" Condition="'$(EntrySource)' != ''" />
   </ItemGroup>
 </Project>

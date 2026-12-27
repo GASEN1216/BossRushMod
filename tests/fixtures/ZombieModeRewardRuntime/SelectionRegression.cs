@@ -161,6 +161,41 @@ internal static class SelectionRegression
         Closed(state, module, Phase.ExtractionOpportunity);
     }
 
+    private static void InsuranceCap()
+    {
+        var state = new ZombieModeRunState { RunId = RunId, CurrentWave = 4, PurificationPoints = 200, EarnedPurificationPoints = 200 };
+        var module = new ZombieModeRuntimeModule(state);
+        Only(state, Card.InsuranceRandom10, Card.InsuranceRandom20, Card.InsuranceNearFull,
+            Card.InsuranceKeepOne, Card.ContractInsurance, Card.Heal);
+        state.InsuranceState.RandomKeepRatio = 0.8f;
+        module.ShowZombieModeRewardSelection(RunId, false);
+        var node = state.CurrentRewardNode;
+        Check(node.Options.Count == 1 && node.Options[0] == Card.Heal, "empty inventory cannot use a specified-item card at cap");
+        var item = new ItemStatsSystem.Item();
+        module.InsuranceCandidates.Add(item);
+        module.RefreshZombieModeRewardSelection(RunId, false);
+        Check(node.Options.Count == 3 && node.Options.Contains(Card.InsuranceKeepOne) && node.Options.Contains(Card.ContractInsurance)
+            && node.Options.Contains(Card.Heal), "the first specified item is still valuable at 80%");
+        module.InsuranceCandidates.Clear();
+        module.SelectZombieModeReward(RunId, Card.ContractInsurance);
+        Check(state.CurrentRewardNode == node && node.Options.Count == 1 && node.Options[0] == Card.Heal &&
+            state.PurificationPoints == 200 && state.PollutionFromContracts == 0 && module.AppliedRewards == 0,
+            "a stale purchase cannot charge or spend a pick after the last item disappears");
+        module.InsuranceCandidates.Add(item);
+        module.RefreshZombieModeRewardSelection(RunId, false);
+        module.SelectZombieModeReward(RunId, Card.ContractInsurance);
+        Check(state.CurrentRewardNode == null && state.InsuranceState.SpecifiedKeepItem == item &&
+            state.PurificationPoints == 120 && state.PollutionFromContracts == 2, "one useful contract still works");
+        state.CurrentWave = 6;
+        module.ShowZombieModeRewardSelection(RunId, false);
+        node = state.CurrentRewardNode;
+        Check(node.Options.Count == 1 && node.Options[0] == Card.Heal, "all insurance is capped once the specified item is covered");
+        node.Options.Add(Card.InsuranceNearFull);
+        module.SelectZombieModeReward(RunId, Card.InsuranceNearFull);
+        Check(state.CurrentRewardNode == node && state.PollutionFromContracts == 2 && module.AppliedRewards == 1 &&
+            node.Options.Count == 1 && node.Options[0] == Card.Heal, "stale high-cost card cannot spend the next pick");
+    }
+
     internal static void Run()
     {
         BossSequence();
@@ -170,6 +205,7 @@ internal static class SelectionRegression
         SkipAndRetry(false);
         SkipAndRetry(true);
         SaturatedBacklog();
+        InsuranceCap();
         Console.WriteLine("Selection PASS: 59 boss picks, empty pools, bans, rerolls, skips, failed delivery/rebuild, saturation");
     }
 }

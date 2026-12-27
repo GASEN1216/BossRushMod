@@ -6,6 +6,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../Achievement/AchievementRewardJournal.cs" Link="Production/AchievementRewardJournal.cs" />
+    <Compile Include="../../../Achievement/BossRushAchievementManager.cs" />
+    <Compile Include="../../../Achievement/BossRushAchievementDef.cs" />
+    <Compile Include="../../../Integration/Collectibles/CollectionBookPersistence.cs" />
+    <Compile Include="../../../Integration/Collectibles/CollectibleCatalog.cs" />
+    <Compile Include="../../../Integration/Collectibles/CollectibleTuning.cs" />
+    <Compile Include="../../../Localization/CollectiblesLocalization.cs" />
     <Compile Include="$(SkyQuestGeneratedSource)" />
     <Compile Include="../../../Build/runtime-regressions/SkyIslandStory/AssetCollectors.cs" Link="Generated/AssetCollectors.cs" />
     <Compile Include="../../../SkyIsland/SkyIslandNoteBridge.cs" Link="Production/SkyIslandNoteBridge.cs" />

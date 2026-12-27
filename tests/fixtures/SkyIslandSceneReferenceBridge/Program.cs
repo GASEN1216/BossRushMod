@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
+using Duckov.UI;
 using BossRush;
 using Duckov.Scenes;
 using Eflatun.SceneReference;
@@ -34,8 +37,99 @@ internal static class Program
             return 1;
         }
     }
+    // 模拟 CharacterDieTask 在等待死亡页后才查询目标和加载器。走真实 Harmony 重载。
+    private static void CheckDeathClosure(Scene sky, Scene other)
+    {
+        var gm = GameManager.Instance;
+        var loader = gm.Loader;
+        var page = new TaskCompletionSource<bool>();
+        ClosureView.Pending = page.Task;
+        SceneManager.Active = other;
+        Check(ReferenceEquals(ClosureView.ShowAndReturnTask(new DamageInfo()).Inner, page.Task),
+            "unregistered scene retains the original death task");
+        SceneManager.Active = sky;
+        Check(ReferenceEquals(ClosureView.ShowAndReturnTask(1f).Inner, page.Task),
+            "normal evacuation overload is untouched");
+        var normal = ClosureView.ShowAndReturnTask(new DamageInfo());
+        Check(!normal.Inner.IsCompleted, "the player can stay on the death page");
+        page.SetResult(true);
+        Check(normal.Inner.Status == TaskStatus.RanToCompletion, "healthy loader adds no frame after confirmation");
+
+        var failed = new TaskCompletionSource<bool>();
+        ClosureView.Pending = failed.Task;
+        var fault = ClosureView.ShowAndReturnTask(new DamageInfo());
+        var cause = new InvalidOperationException("official closure failed");
+        failed.SetException(cause);
+        Check(fault.Inner.IsFaulted && ReferenceEquals(fault.Inner.Exception.InnerException, cause),
+            "official failure is propagated, not converted to success");
+
+        int calls = ClosureView.DeathCalls, loads = SceneLoader.LoadCalls;
+        page = new TaskCompletionSource<bool>();
+        ClosureView.Pending = page.Task;
+        var frame = new TaskCompletionSource<bool>();
+        UniTask.NextFrameTask = frame.Task;
+        var result = ClosureView.ShowAndReturnTask(new DamageInfo(), 1f);
+        gm.Loader = null;
+        page.SetResult(true);
+        Check(!result.Inner.IsCompleted, "missing loader at confirmation defers the official continuation");
+        var later = new TaskCompletionSource<bool>();
+        UniTask.NextFrameTask = later.Task;
+        frame.SetResult(true);
+        Check(!result.Inner.IsCompleted, "a missing loader remains pending across frames");
+        gm.Loader = loader;
+        later.SetResult(true);
+        Check(result.Inner.Status == TaskStatus.RanToCompletion && ClosureView.DeathCalls == calls + 1 &&
+            SceneLoader.LoadCalls == loads, "one page, no competing scene load, official continuation resumes");
+
+        ClosureView.Pending = Task.CompletedTask;
+        for (int i = 0; i < 5; i++)
+        {
+            frame = new TaskCompletionSource<bool>();
+            UniTask.NextFrameTask = frame.Task;
+            gm.Loader = null;
+            result = ClosureView.ShowAndReturnTask(new DamageInfo());
+            Check(!result.Inner.IsCompleted, "wait starts before external transition " + i);
+            if (i == 0) SceneManager.Active = Scene(sky.path, sky.handle + 10);
+            if (i == 1) SceneLoader.IsSceneLoading = true;
+            if (i == 2) Application.isPlaying = false;
+            if (i == 3) GameManager.Instance = new GameManager { Loader = loader };
+            if (i == 4) gm.Destroyed = true;
+            gm.Loader = loader;
+            frame.SetResult(true);
+            Check(result.Inner.IsCanceled, "late continuation canceled on scene / load / exit / owner change " + i);
+            Check(GameManager.LazyCreations == 0, "never rebuild a destroyed game manager while exiting");
+            SceneManager.Active = sky;
+            SceneLoader.IsSceneLoading = false;
+            Application.isPlaying = true;
+            gm.Destroyed = false;
+            GameManager.Instance = gm;
+        }
+        // 宿主先销毁，但原地图尚未卸载。退出请求不能吃掉官方死亡续程。
+        page = new TaskCompletionSource<bool>();
+        ClosureView.Pending = page.Task;
+        result = ClosureView.ShowAndReturnTask(new DamageInfo());
+        SkyIslandSceneReferenceBridge.Shutdown();
+        page.SetResult(true);
+        Check(result.Inner.Status == TaskStatus.RanToCompletion && SceneLoader.LoadCalls == loads,
+            "shutdown with a live scene and manager preserves the official return");
+        ClosureView.Pending = Task.CompletedTask;
+        frame = new TaskCompletionSource<bool>();
+        UniTask.NextFrameTask = frame.Task;
+        gm.Loader = null;
+        result = ClosureView.ShowAndReturnTask(new DamageInfo());
+        Check(!result.Inner.IsCompleted, "deferred shutdown still protects a temporarily missing loader");
+        gm.Loader = loader;
+        frame.SetResult(true);
+        Check(result.Inner.Status == TaskStatus.RanToCompletion && SceneLoader.LoadCalls == loads,
+            "loader recovery during deferred shutdown resumes the original task only");
+        Check(SkyIslandSceneReferenceBridge.EnsureRegistered(), "reacquire owner before other scene checks");
+        UniTask.NextFrameTask = Task.CompletedTask;
+    }
+
     private static void Run()
     {
+        Application.isPlaying = true;
+        GameManager.Instance = new GameManager { Loader = new SceneLoader() };
         var other = Scene("Assets/Other/SkyIslandRaid.unity", 1);
         var sky = Scene(SkyIslandSceneReferenceBridge.ScenePath, 2);
         SceneManager.Scenes.Add(other);
@@ -52,6 +146,7 @@ internal static class Program
         core.SubScenes.Add(new SubSceneEntry { sceneID = SkyIslandSceneReferenceBridge.SceneId });
 
         Check(SkyIslandSceneReferenceBridge.EnsureRegistered(), "bridge installs actual Harmony patches");
+        CheckDeathClosure(sky, other);
         var reference = SkyIslandSceneReferenceBridge.SceneReference;
         Check(reference.BuildIndex == -1, "bundle build index remains -1");
         Check(reference.Path == sky.path && reference.Name == "SkyIslandRaid", "actual path and scene name resolve");

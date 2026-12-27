@@ -72,6 +72,7 @@ namespace UnityEngine
     public static class Mathf
     {
         public static int Min(int a,int b) { return Math.Min(a,b); }
+        public static float Clamp(float value,float min,float max) { return Math.Clamp(value,min,max); }
         public static int Clamp(int value,int min,int max) { return Math.Clamp(value,min,max); }
         public static int Max(int a,int b) { return Math.Max(a,b); }
         public static float Max(float a,float b) { return Math.Max(a,b); }
@@ -201,6 +202,8 @@ namespace BossRush
     internal sealed class ZombieModeRunState
     {
         internal int RunId, CurrentWave, PurificationPoints, FieldRequisitionCharges, RemainingInvestedPoints, EarnedPurificationPoints, LastSpendFromInvestedPoints, GuaranteedMerchantPurchaseMinQuality;
+        internal int PollutionFromContracts;
+        internal readonly ZombieModeInsuranceState InsuranceState = new ZombieModeInsuranceState();
         internal long InvestedCashRemainder;
         internal bool GuaranteedMerchantPurchasePending;
         internal bool StarterFreePickPending;
@@ -247,9 +250,12 @@ namespace BossRush
             if (ThrowOnPresentation) throw new InvalidOperationException("reward panel failed");
         }
         private void ClearZombieModeRewardShell() { RewardOpen = false; CloseCount++; }
+        internal readonly List<ItemStatsSystem.Item> InsuranceCandidates = new List<ItemStatsSystem.Item>();
+        private List<ItemStatsSystem.Item> CollectZombieModeInsuranceCandidates() { return InsuranceCandidates; }
         private bool ApplyZombieModeReward(ZombieModeRewardType reward)
         {
             if (RewardDeliveryFailed) return false;
+            if (reward == ZombieModeRewardType.ContractInsurance) return ApplyZombieModeContractInsurance();
             switch (GetZombieModeRewardCategory(reward))
             {
                 case ZombieModeRewardCategory.Trigger:

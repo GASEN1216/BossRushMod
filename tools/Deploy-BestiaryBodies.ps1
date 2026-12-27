@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$SourceRoot,
-    [Parameter(Mandatory)][string]$TargetRoot
+    [Parameter(Mandatory)][string]$TargetRoot,
+    [switch]$PreflightOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,6 +39,7 @@ $source = Join-Path $SourceRoot 'Assets/Bestiary/Bodies'
 $target = Join-Path $TargetRoot 'Assets/Bestiary/Bodies'
 # Preflight the whole source so a missing piece cannot produce a partial installation.
 foreach ($id in $counts.Keys) {
+    if ($id -notmatch '^[A-Za-z0-9_-]+$') { throw "Invalid bestiary body directory: $id" }
     $dir = Join-Path $source $id
     if (@(Get-ChildItem -LiteralPath $dir -Filter 'part_*.brcm' -File).Count -ne $counts[$id]) {
         throw "Incorrect body part count: $id"
@@ -47,6 +49,19 @@ foreach ($id in $counts.Keys) {
         if (-not (Test-Path -LiteralPath $part -PathType Leaf)) { throw "Missing body part: $part" }
     }
 }
+# The storm dragon and the three storm envoys are assembled in code from named pieces (Integration/BossSignature/Storm); without all of them they never spawn.
+$named = [ordered]@{
+    stormlord = @('head.brcm', 'body.brcm', 'tail.brcm', 'wing.brcm', 'claw.brcm', 'limb.brcm', 'ribbon.png', 'stormlord_fx', 'stormlord_shadow')
+    tg_envoy_anchor = @('hull.brcm', 'boom_hook.brcm', 'hook.brcm', 'boom_chain.brcm', 'chain.brcm', 'anchor.brcm')
+    ls_envoy_derail = @('engine.brcm', 'tender.brcm', 'car.brcm')
+    si_envoy_longsail = @('body.brcm', 'head.brcm', 'wing_right.brcm', 'wing_left.brcm', 'leg_right.brcm', 'leg_left.brcm')
+}
+foreach ($id in $named.Keys) {
+    foreach ($name in $named[$id]) {
+        if (-not (Test-Path -LiteralPath (Join-Path $source "$id/$name") -PathType Leaf)) { throw "Missing storm boss piece: $id/$name" }
+    }
+}
+if ($PreflightOnly) { return }
 $verified = 0
 foreach ($id in $counts.Keys) {
     $dir = Join-Path $target $id
@@ -63,18 +78,6 @@ foreach ($id in $counts.Keys) {
     }
     if (@(Get-ChildItem -LiteralPath $dir -Filter 'part_*.brcm' -File).Count -ne $counts[$id]) {
         throw "Unexpected installed body part: $dir"
-    }
-}
-# The storm dragon and the three storm envoys are assembled in code from named pieces (Integration/BossSignature/Storm); without all of them they never spawn.
-$named = [ordered]@{
-    stormlord = @('head.brcm', 'body.brcm', 'tail.brcm', 'wing.brcm', 'claw.brcm', 'limb.brcm', 'ribbon.png', 'stormlord_fx', 'stormlord_shadow')
-    tg_envoy_anchor = @('hull.brcm', 'boom_hook.brcm', 'hook.brcm', 'boom_chain.brcm', 'chain.brcm', 'anchor.brcm')
-    ls_envoy_derail = @('engine.brcm', 'tender.brcm', 'car.brcm')
-    si_envoy_longsail = @('body.brcm', 'head.brcm', 'wing_right.brcm', 'wing_left.brcm', 'leg_right.brcm', 'leg_left.brcm')
-}
-foreach ($id in $named.Keys) {
-    foreach ($name in $named[$id]) {
-        if (-not (Test-Path -LiteralPath (Join-Path $source "$id/$name") -PathType Leaf)) { throw "Missing storm boss piece: $id/$name" }
     }
 }
 foreach ($id in $named.Keys) {

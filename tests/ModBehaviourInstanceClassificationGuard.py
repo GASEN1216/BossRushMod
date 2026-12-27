@@ -21,9 +21,13 @@ EXCLUDE_DIRS = {
     "鸭科夫源码",
 }
 
-EXPECTED_COUNTS = {'Audio': 9, 'Campaign': 12, 'SkyIsland': 3, 'Integration': 234, 'Interactables': 22, 'MapSelection': 3, 'ModeD': 1, 'ModeE': 26, 'ModeF': 14, 'ModeG': 4, 'ModeH': 1, 'Patches': 10, 'PetNest': 1, 'RandomEvents': 5, 'WavesArena': 2, 'ZombieMode': 40}
+EXPECTED_COUNTS = {'Audio': 9, 'Campaign': 12, 'SkyIsland': 3, 'Integration': 234, 'Interactables': 22, 'MapSelection': 3, 'ModeD': 1, 'ModeE': 26, 'ModeF': 14, 'ModeG': 4, 'ModeH': 1, 'Patches': 10, 'PetNest': 1, 'RandomEvents': 5, 'Utilities': 1, 'WavesArena': 2, 'ZombieMode': 41}
 
-EXPECTED_TOTAL = 387
+EXPECTED_TOTAL = 389
+
+# 两个可独立合入的补丁在审查基线中各占一行。按编译表核实文件是否随本版交付，
+# 不能直接使用扫描所得的总数作基线，否则无法发现新增的直接引用。
+CLASSIFIED_SOURCES = ("Utilities/ModMapLabelLayout.cs", "ZombieMode/ZombieModePopTextPoolPatch.cs")
 
 
 def fail(message: str) -> int:
@@ -54,13 +58,29 @@ def main() -> int:
     if not DOC.exists():
         return fail("classification doc is missing: " + str(DOC.relative_to(ROOT)))
 
+    expected = EXPECTED_COUNTS.copy()
+    expected_total = EXPECTED_TOTAL
+    build = (ROOT / "compile_official.bat").read_text(encoding="utf-8-sig").replace("\\", "/").splitlines()
+    for rel in CLASSIFIED_SOURCES:
+        path = ROOT / rel
+        if ("echo(" + rel in build) != path.is_file():
+            return fail("source and compile list disagree: " + rel)
+        if path.is_file():
+            if sum("ModBehaviour.Instance" in line for line in path.read_text(encoding="utf-8-sig").splitlines()) != 1:
+                return fail("expected exactly one classified host reference in " + rel)
+        else:
+            group = rel.split("/")[0]
+            expected[group] -= 1
+            if not expected[group]:
+                del expected[group]
+            expected_total -= 1
     counts = count_instance_lines()
-    if counts != EXPECTED_COUNTS:
+    if counts != expected:
         return fail("current counts differ from documented baseline: " + repr(counts))
 
     total = sum(counts.values())
-    if total != EXPECTED_TOTAL:
-        return fail("expected " + str(EXPECTED_TOTAL)
+    if total != expected_total:
+        return fail("expected " + str(expected_total)
                     + " ModBehaviour.Instance lines, got " + str(total))
 
     doc = DOC.read_text(encoding="utf-8")

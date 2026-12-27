@@ -1,5 +1,6 @@
 using System;
 using BossRush;
+using Cysharp.Threading.Tasks;
 
 internal static class Program
 {
@@ -13,7 +14,7 @@ internal static class Program
     private static StockShop Shop(out StockShop.Entry entry)
     {
         var shop = new StockShop();
-        entry = new StockShop.Entry { CurrentStock = 2, Show = false };
+        entry = new StockShop.Entry { CurrentStock = 2, Show = true };
         shop.entries.Add(entry);
         StockShopView.Instance = new StockShopView();
         NotificationText.Messages.Clear();
@@ -30,44 +31,72 @@ internal static class Program
         Check(!cashItem.Detached && entry.CurrentStock == 2 && NPCShopSystem.RefreshCount == 0,
             "cash purchases follow the official callback without a second payment");
 
-        int spent = 0;
-        var requisition = NPCShopPaymentStrategy.Requisition(1,
-            price => price == 1, price => { spent += price; return true; });
-        var paidItem = new Item();
+        UniTask<bool> result = default(UniTask<bool>);
+        UniTask sale = default(UniTask);
+        NPCShopSystem.RequisitionPurchase state;
+        Check(StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state) && state == null
+            && StorageDepositSellPatch.Prefix(shop, cashItem, ref sale), "cash shops pass through both prefixes");
+
+        int balance = 1, oldStack = 4, spendCalls = 0;
+        var requisition = NPCShopPaymentStrategy.Requisition(1, price => balance >= price,
+            price => { spendCalls++; if (balance < price) return false; balance -= price; return true; },
+            price => balance += price);
+        shop = Shop(out entry);
         NPCShopSystem.BeginTest(shop, requisition, true);
-        NPCShopSystem.Purchase(shop, paidItem);
-        Check(spent == 1 && !paidItem.Detached && NPCShopSystem.RefreshCount == 1,
-            "requisition payment follows the official purchase callback");
-
-        shop = Shop(out entry);
-        var denied = new Item();
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Requisition(1,
-            price => false, price => false), true);
-        NPCShopSystem.Purchase(shop, denied);
-        Check(denied.Detached && denied.gameObject.Destroyed && entry.CurrentStock == 3 && entry.Show,
-            "failed payment removes delivery and restores exactly one stock unit");
-        Check(StockShopView.Instance.Refreshes == 1 && NPCShopSystem.RefreshCount == 1,
-            "failed payment refreshes stock and currency UI");
-
-        shop = Shop(out entry);
-        var missingPrice = new Item();
-        NPCShopSystem.BeginTest(shop, requisition, false);
-        NPCShopSystem.Purchase(shop, missingPrice);
-        Check(missingPrice.Detached && entry.CurrentStock == 3 && spent == 1,
-            "missing price cannot become a free purchase");
-
-        shop = Shop(out entry);
-        var foreign = new Item();
-        NPCShopSystem.BeginTest(shop, requisition, true);
-        NPCShopSystem.Purchase(new StockShop(), foreign);
-        Check(!foreign.Detached && spent == 1 && NPCShopSystem.RefreshCount == 0,
-            "another shop's callback cannot spend this shop's requisitions");
-
+        Check(StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state) && state != null
+            && balance == 0 && entry.CurrentStock == 2, "charge before official merge");
+        NPCShopSystem.RequisitionPurchase reentered;
+        Check(!StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out reentered) && reentered == null
+            && spendCalls == 1, "overlap cannot deliver or reserve twice");
+        // 官方先合并旧堆，销毁新物，再扣库存和通知购买者。
+        oldStack++;
+        var incoming = new Item();
+        incoming.DestroyTree();
+        entry.CurrentStock--;
+        NPCShopSystem.Purchase(shop, incoming);
+        result = UniTask.FromResult(true);
+        StorageDepositBuyPatch.Postfix(state, ref result);
+        Check(result.GetAwaiter().GetResult() && balance == 0 && spendCalls == 1 && NPCShopSystem.RefreshCount == 1,
+            "merge + post-purchase event does not charge a second time");
+        if (StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state)) oldStack++;
+        Check(!result.GetAwaiter().GetResult() && oldStack == 5 && entry.CurrentStock == 1 && balance == 0,
+            "fast interaction at zero balance cannot merge into an existing stack");
         var sold = new Item();
-        Cost.Cash = 20;
-        NPCShopSystem.Sell(shop, sold, 5);
-        Check(Cost.Cash == 15 && ItemUtilities.Returned == sold,
-            "requisition shop rejects selling and returns the sold item");
+        if (StorageDepositSellPatch.Prefix(shop, sold, ref sale)) { sold.Detach(); sold.DestroyTree(); }
+        Check(sold != null && !sold.Detached, "requisition sale stops before the host destroys the item");
+        balance = 1;
+        Check(!StorageDepositBuyPatch.Prefix(shop, 500001, 2, ref result, out state) && balance == 1,
+            "multi-amount cannot consume stock for one token");
+        entry.CurrentStock = 0;
+        Check(!StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state) && balance == 1,
+            "out-of-stock cannot charge");
+        entry.CurrentStock = 1;
+        Check(StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state) && balance == 0,
+            "second attempt reserved");
+        result = UniTask.FromResult(false);
+        StorageDepositBuyPatch.Postfix(state, ref result);
+        Check(!result.GetAwaiter().GetResult() && balance == 1 && entry.CurrentStock == 1, "host rejection refunds the same token");
+        Check(StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state), "third attempt reserved");
+        entry.CurrentStock--;
+        result = new UniTask<bool> { task = System.Threading.Tasks.Task.FromException<bool>(new Exception("after stock notification")) };
+        StorageDepositBuyPatch.Postfix(state, ref result);
+        Check(result.GetAwaiter().GetResult() && balance == 0, "committed stock survives observer exception without a refund");
+        NPCShopSystem.CloseShop();
+        Check(!StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state)
+            && !StorageDepositSellPatch.Prefix(shop, sold, ref sale), "stale shop cannot fall back to cash");
+        balance = 1;
+        shop = Shop(out entry);
+        NPCShopSystem.BeginTest(shop, requisition, false);
+        Check(!StorageDepositBuyPatch.Prefix(shop, 500001, 1, ref result, out state)
+            && entry.CurrentStock == 2 && balance == 1, "missing quote refuses the purchase before charging");
+        var foreign = new StockShop();
+        Check(StorageDepositBuyPatch.Prefix(foreign, 500001, 1, ref result, out state) && state == null
+            && StorageDepositSellPatch.Prefix(foreign, sold, ref sale), "foreign shops untouched");
+        StorageDepositService.Owned = foreign;
+        Check(!StorageDepositBuyPatch.Prefix(foreign, 500001, 1, ref result, out state) && result.GetAwaiter().GetResult()
+            && !StorageDepositSellPatch.Prefix(foreign, sold, ref sale) && sold.Detached,
+            "deposit store keeps its independent buy/sell hooks");
+        StorageDepositService.Owned = null;
         ShopLifecycle();
         StockPersistence();
         Console.WriteLine("NPCShopPayment: PASS (" + assertions + " assertions)");
@@ -174,7 +203,7 @@ internal static class Program
 
         shop = Shop(out entry);
         AffinityManager.Writes = 0;
-        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Requisition(1, price => true, price => true), true);
+        NPCShopSystem.BeginTest(shop, NPCShopPaymentStrategy.Requisition(1, price => true, price => true, price => { }), true);
         NPCShopSystem.Purchase(shop, new Item());
         NPCShopSystem.CloseShop();
         Check(AffinityManager.Writes == 0, "requisition shops (zombie runs) never write base stock");

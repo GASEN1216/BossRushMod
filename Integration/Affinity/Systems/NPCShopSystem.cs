@@ -10,6 +10,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 using Duckov.Economy;
@@ -24,27 +26,31 @@ namespace BossRush
 {
     internal sealed class NPCShopPaymentStrategy
     {
-        internal static readonly NPCShopPaymentStrategy Cash = new NPCShopPaymentStrategy(0, null, null);
+        internal static readonly NPCShopPaymentStrategy Cash = new NPCShopPaymentStrategy(0, null, null, null);
 
         private readonly Func<int, bool> canAfford;
         private readonly Func<int, bool> trySpend;
+        private readonly Action<int> refund;
 
-        private NPCShopPaymentStrategy(int price, Func<int, bool> canAfford, Func<int, bool> trySpend)
+        private NPCShopPaymentStrategy(int price, Func<int, bool> canAfford, Func<int, bool> trySpend, Action<int> refund)
         {
             Price = price;
             this.canAfford = canAfford;
             this.trySpend = trySpend;
+            this.refund = refund;
         }
 
         internal static NPCShopPaymentStrategy Requisition(
-            int price, Func<int, bool> canAfford, Func<int, bool> trySpend)
+            int price, Func<int, bool> canAfford, Func<int, bool> trySpend, Action<int> refund)
         {
             if (canAfford == null || trySpend == null)
                 throw new ArgumentNullException(canAfford == null ? "canAfford" : "trySpend");
             if (price <= 0) throw new ArgumentOutOfRangeException(nameof(price));
-            return new NPCShopPaymentStrategy(price, canAfford, trySpend);
+            if (refund == null) throw new ArgumentNullException(nameof(refund));
+            return new NPCShopPaymentStrategy(price, canAfford, trySpend, refund);
         }
 
+        internal void Refund(int price) { refund(price); }
         internal int Price { get; }
         internal bool UsesRequisition { get { return canAfford != null; } }
         internal bool CanAfford(int price) { return canAfford != null && canAfford(price); }
@@ -83,7 +89,9 @@ namespace BossRush
         // 常量
         private const float BUBBLE_Y_OFFSET = 1.2f;
         private const float BUBBLE_DURATION = 3f;
-        private const string TemporaryRequisitionPriceUnavailable = "TemporaryRequisitionPriceUnavailable";
+        // 关闭后 Unity 对象可能在帧末才销毁。弱键让旧引用继续拒绝交易，且不常驻持有商店。
+        private static readonly ConditionalWeakTable<StockShop, object> requisitionShops = new ConditionalWeakTable<StockShop, object>();
+        private static RequisitionPurchase pendingPurchase;
         // 官方 StockShop.merchantID 默认是 "Albert"（基地官方商人），不改的话商店开着时触发存档，
         // 会把 NPC 商品的库存写进 StockShop_Albert。换成 Mod 自己的命名空间。
         private const string MerchantIdPrefix = "BossRushNpc_";
@@ -145,6 +153,12 @@ namespace BossRush
             if (!IsShopUnlocked(npcId))
             {
                 ModBehaviour.DevLog("[NPCShop] 商店未解锁: " + npcId);
+                return;
+            }
+
+            if (paymentStrategy != null && paymentStrategy.UsesRequisition && !HasRequisitionPatches())
+            {
+                NotificationText.Push(L10n.T("战地支援令商店暂不可用。", "Field Requisition shop unavailable."));
                 return;
             }
 
@@ -371,6 +385,7 @@ namespace BossRush
             // 创建商店对象
             shopObject = new GameObject("NPCShop_" + npcId);
             currentShop = shopObject.AddComponent<StockShop>();
+            if (IsRequisitionShop()) requisitionShops.Add(currentShop, new object());
 
             // 设置 accountAvaliable = true，允许使用银行账户付款（而不仅仅是现金物品）
             try
@@ -612,14 +627,12 @@ namespace BossRush
         private static void RegisterEvents()
         {
             StockShop.OnItemPurchased += OnItemPurchased;
-            StockShop.OnItemSoldByPlayer += OnItemSoldByPlayer;
             ManagedUIElement.onClose += OnManagedUIElementClose;
         }
 
         private static void UnregisterEvents()
         {
             StockShop.OnItemPurchased -= OnItemPurchased;
-            StockShop.OnItemSoldByPlayer -= OnItemSoldByPlayer;
             ManagedUIElement.onClose -= OnManagedUIElementClose;
             UnregisterShopSelectionEvent();
         }
@@ -843,6 +856,7 @@ namespace BossRush
             currentNpcTransform = null;
             currentController = null;
             currentPaymentStrategy = NPCShopPaymentStrategy.Cash;
+            pendingPurchase = null;
             temporaryRequisitionPrices.Clear();
             currentStockSlots = null;
         }
@@ -872,7 +886,7 @@ namespace BossRush
                 return false;
             }
 
-            return currentPaymentStrategy.CanAfford(price);
+            return pendingPurchase == null && entry.CurrentStock > 0 && currentPaymentStrategy.CanAfford(price);
         }
 
         private static IEnumerator UpdateTemporaryShopCurrencyUiNextFrame()
@@ -1000,134 +1014,118 @@ namespace BossRush
 
         private static void OnItemPurchased(StockShop shop, Item purchasedItem)
         {
-            if (!isServiceActive || shop != currentShop || purchasedItem == null)
-            {
-                return;
-            }
-
-            if (!IsRequisitionShop())
-            {
+            if (isServiceActive && shop == currentShop && purchasedItem != null && !IsRequisitionShop())
                 PersistShopStock();
-                return;
-            }
-
-            int price;
-            bool priceAvailable = TryGetRequisitionPriceForType(purchasedItem.TypeID, out price);
-            if (!priceAvailable)
-            {
-                RollbackTemporaryRequisitionShopPurchase(purchasedItem, TemporaryRequisitionPriceUnavailable);
-                NotificationText.Push(L10n.T("价格不可用，请重新打开商店。", "Price unavailable. Please reopen the shop."));
-                UpdateTemporaryShopCurrencyUiDeferred();
-                return;
-            }
-
-            if (!currentPaymentStrategy.TrySpend(price))
-            {
-                RollbackTemporaryRequisitionShopPurchase(purchasedItem, "NotEnoughRequisition");
-                NotificationText.Push(L10n.T("战地支援令不足。", "Not enough Field Requisitions."));
-            }
-
-            UpdateTemporaryShopCurrencyUiDeferred();
         }
 
-        private static void RollbackTemporaryRequisitionShopPurchase(Item purchasedItem, string reason)
+        private static bool HasRequisitionPatches()
         {
-            if (purchasedItem == null)
-            {
-                return;
-            }
-
-            int typeId = purchasedItem.TypeID;
-            int stockRollbackCount = 1;
             try
             {
-                purchasedItem.Detach();
-                if (purchasedItem.gameObject != null)
-                {
-                    UnityEngine.Object.Destroy(purchasedItem.gameObject);
-                }
+                var buy = HarmonyLib.Harmony.GetPatchInfo(typeof(StockShop).GetMethod("Buy", new[] { typeof(int), typeof(int) }));
+                var sell = HarmonyLib.Harmony.GetPatchInfo(HarmonyLib.AccessTools.DeclaredMethod(typeof(StockShop), "Sell", new[] { typeof(Item) }));
+                return buy != null && sell != null
+                    && System.Linq.Enumerable.Any(buy.Prefixes, p => p.PatchMethod.DeclaringType == typeof(StorageDepositBuyPatch))
+                    && System.Linq.Enumerable.Any(buy.Postfixes, p => p.PatchMethod.DeclaringType == typeof(StorageDepositBuyPatch))
+                    && System.Linq.Enumerable.Any(sell.Prefixes, p => p.PatchMethod.DeclaringType == typeof(StorageDepositSellPatch));
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[NPCShop] [WARNING] 回滚战地支援令商店购买物品失败: " + e.Message);
+                ModBehaviour.DevLog("[NPCShop] 校验支援令交易拦截失败: " + e.Message);
+                return false;
             }
-
-            if (currentShop != null && currentShop.entries != null)
-            {
-                foreach (var entry in currentShop.entries)
-                {
-                    if (entry != null && entry.ItemTypeID == typeId)
-                    {
-                        entry.CurrentStock += stockRollbackCount;
-                        entry.Show = true;
-                        break;
-                    }
-                }
-            }
-
-            try
-            {
-                var shopView = StockShopView.Instance;
-                if (shopView != null)
-                {
-                    var setupAndShow = typeof(StockShopView).GetMethod("SetupAndShow", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                    if (setupAndShow != null)
-                    {
-                        setupAndShow.Invoke(shopView, new object[] { currentShop });
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[NPCShop] [WARNING] 刷新战地支援令商店 UI 失败: " + e.Message);
-            }
-
-            ModBehaviour.DevLog("[NPCShop] 临时战地支援令商店购买已回滚: " + reason);
         }
 
-        private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)
+        internal static bool OwnsRequisitionShop(StockShop shop)
         {
-            if (!isServiceActive || shop != currentShop || soldItem == null || !IsRequisitionShop())
-            {
-                return;
-            }
-
-            RejectTemporaryRequisitionShopSell(soldItem, price);
-            UpdateTemporaryShopCurrencyUiDeferred();
+            object marker;
+            return !ReferenceEquals(shop, null) && requisitionShops.TryGetValue(shop, out marker);
         }
 
-        private static void RejectTemporaryRequisitionShopSell(Item soldItem, int price)
+        // 同一商店内，鼠标与快捷交互均经过 StockShop.Buy。官方会先合并到背包旧堆，再发购买事件。
+        // 在它进入之前预扣，保留官方发货、库存、收据与事件。回调只观察现金商店。
+        internal sealed class RequisitionPurchase
         {
-            if (soldItem == null)
-            {
-                return;
-            }
+            internal NPCShopPaymentStrategy Payment;
+            internal StockShop.Entry Entry;
+            internal int PreviousStock;
+            internal int Price;
 
-            if (price > 0)
+            internal async UniTask<bool> Finish(UniTask<bool> purchase)
             {
+                bool success = false;
                 try
                 {
-                    Cost cost = new Cost(price);
-                    if (cost.Enough)
-                    {
-                        cost.Pay(true, true);
-                    }
+                    success = await purchase;
                 }
                 catch (Exception e)
                 {
-                    ModBehaviour.DevLog("[NPCShop] [WARNING] 回收临时战地支援令商店现金出售收益失败: " + e.Message);
+                    ModBehaviour.DevLog("[NPCShop] 支援令购买异常: " + e.Message);
                 }
+                // 官方扣库存后通知观察者；此时观察者抛错也已交付，不得退令。
+                success = success || Entry.CurrentStock < PreviousStock;
+                try
+                {
+                    if (!success) Payment.Refund(Price);
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog("[NPCShop] 支援令退款异常: " + e.Message);
+                }
+                finally
+                {
+                    if (ReferenceEquals(pendingPurchase, this))
+                    {
+                        pendingPurchase = null;
+                        UpdateTemporaryShopCurrencyUiDeferred();
+                    }
+                }
+                return success;
             }
+        }
 
+        internal static RequisitionPurchase BeginRequisitionPurchase(StockShop shop, int typeId, int amount)
+        {
+            if (!isServiceActive || shop == null || !ReferenceEquals(currentShop, shop) || !IsRequisitionShop()
+                || amount != 1 || pendingPurchase != null || shop.Busy || shop.entries == null) return null;
+            var entry = shop.entries.Find(e => e != null && e.ItemTypeID == typeId);
+            if (entry == null || !entry.Show || entry.CurrentStock <= 0) return null;
+            int price;
+            if (!TryGetRequisitionPriceForType(typeId, out price))
+            {
+                NotificationText.Push(L10n.T("价格不可用，请重新打开商店。", "Price unavailable. Please reopen the shop."));
+                return null;
+            }
+            var purchase = new RequisitionPurchase
+            {
+                Payment = currentPaymentStrategy, Price = price, Entry = entry, PreviousStock = entry.CurrentStock
+            };
+            pendingPurchase = purchase;
+            bool paid = false;
             try
             {
-                ItemUtilities.SendToPlayer(soldItem, true, true);
+                paid = currentPaymentStrategy.TrySpend(price);
+                if (paid) return purchase;
+                NotificationText.Push(L10n.T("战地支援令不足。", "Not enough Field Requisitions."));
+                return null;
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[NPCShop] [WARNING] 返还临时战地支援令商店售出物品失败: " + e.Message);
+                ModBehaviour.DevLog("[NPCShop] 支援令扣款异常: " + e.Message);
+                return null;
             }
+            finally
+            {
+                if (!paid && ReferenceEquals(pendingPurchase, purchase))
+                {
+                    pendingPurchase = null;
+                    UpdateTemporaryShopCurrencyUiDeferred();
+                }
+            }
+        }
 
+        internal static void RejectTemporaryRequisitionShopSell()
+        {
             NotificationText.Push(L10n.T(
                 "叮当这趟只收战地支援令，暂不收货。",
                 "Dingdang only takes Field Requisitions out here - no buybacks."));

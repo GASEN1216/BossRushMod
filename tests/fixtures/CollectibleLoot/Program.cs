@@ -277,6 +277,8 @@ internal static class Program
         Check(back != null && back.Registered.SetEquals(data.Registered) && back.PaidSeries.SetEquals(data.PaidSeries)
             && back.JeffAccepted && !back.JeffDone && !back.FullPaid, "encode/decode round trip");
         Check(CollectionBookPersistence.ReadSchemaVersion(json) == 1, "schema 1");
+        foreach (string bad in new[] { "\"registered\":false", "\"paidSeries\":true", "\"paidSeries\":null", "\"fullPaid\":0", "\"jeffDone\":[]" })
+            Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1," + bad + "}") == null, "reject damaged field " + bad);
         Check(json.IndexOf("[500119,500150]", StringComparison.Ordinal) >= 0 || json.IndexOf("500119", StringComparison.Ordinal) < json.IndexOf("500150", StringComparison.Ordinal),
             "registered ids are written sorted");
         Check(CollectionBookPersistence.Decode("{\"schemaVersion\":1,\"registered\":[500118]}") == null, "out-of-range id rejects the save");

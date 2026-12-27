@@ -55,7 +55,7 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 ## Resistances and Weak Spots
 
 - Multipliers are in each boss page's Base Stats: 1 is normal, below 1 resisted, above 1 extra.
-- Fire on the Dragon Descendant and Skyburner Dragon Lord heals right back, so fire weapons do nothing.
+- The Dragon Descendant and Skyburner Dragon Lord are immune to fire. Other elements in a mixed attack still deal damage.
 - Physical barely scratches the Phantom Witch, fire and poison do nothing, ice and Psionic land in full.
 
 ## When Do Wave Bosses Appear?

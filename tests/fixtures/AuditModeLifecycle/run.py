@@ -53,6 +53,22 @@ def execute(name, files, generated=''):
     code=subprocess.call(['dotnet','run','--project',str(project),'--configuration','Release','--',str(ROOT)],cwd=ROOT)
     if code: raise SystemExit(code)
 
+phase = ROOT / 'ModeF/ModeFPhases.cs'
+fort = ROOT / 'ModeF/ModeFFortifications_RepairRewardsCleanup.cs'
+tip = ROOT / 'ModeF/ModeFUI_KillRewardBubble.cs'
+mode_f_rewards = '\n'.join([
+    member(ROOT / 'ModeF/ModeFExtraction.cs', 'internal void OnModeFExtractionSuccess()'),
+    member(ROOT / 'ModeF/ModeFExtraction.cs', 'private static bool TryStoreModeFExtractionReward('),
+    member(fort, 'private int GetModeFPendingUtilityRewardCount('),
+    member(fort, 'private int DeliverModeFPendingUtilityRewardsToStorage()'),
+    member(phase, 'private (float healAmount, float maxHealthGain,'),
+    member(tip, 'private string BuildModeFKillRewardBubbleText('),
+    member(tip, 'private static string JoinModeFRewardPart('),
+] + [line for line in phase.read_text(encoding='utf-8-sig').splitlines()
+     if line.strip().startswith(('private const float MODEF_HEAL', 'private const float MODEF_MAX_HP_GROWTH'))])
+execute('mode_f_rewards', [HERE / 'ModeFRewards.cs'],
+        'using System; using ItemStatsSystem; partial class ModeFRuntimeModule {\n' + mode_f_rewards + '\n}')
+
 transfer_module=ROOT/'ZombieMode/ZombieModeRuntimeModule.cs'
 transfer_inventory_module=ROOT/'ZombieMode/ZombieModeRuntimeModule_InventoryTransfer.cs'
 transfer_host=ROOT/'ZombieMode/ZombieModeEntryHostBridge.cs'

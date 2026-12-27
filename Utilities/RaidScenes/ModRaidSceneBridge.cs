@@ -231,6 +231,15 @@ namespace BossRush
                 harmony = null;
                 throw;
             }
+            // 阵亡页的兼容补丁独立降级。签名变动时仍允许登记地图并走完整的官方死亡流程。
+            try
+            {
+                MethodInfo closure = RequireMethod(typeof(ClosureView), "ShowAndReturnTask", typeof(DamageInfo), typeof(float));
+                if (closure.ReturnType != typeof(UniTask)) throw new MissingMethodException("ClosureView death result");
+                harmony.Patch(closure, postfix: new HarmonyMethod(RequireMethod(typeof(ModRaidSceneBridge),
+                    nameof(AfterDeathClosure), typeof(UniTask).MakeByRefType())));
+            }
+            catch (Exception e) { Debug.LogWarning("[RaidScene] 未能绑定阵亡页加载器等待，沿用官方流程: " + e.Message); }
             if (!subscribed)
             {
                 SceneLoader.onStartedLoadingScene += OnSceneLoadStarted;
@@ -239,6 +248,44 @@ namespace BossRush
                 subscribed = true;
             }
             patched = true;
+        }
+
+        // 只包装带 DamageInfo 的重载。撤离使用另一个重载，原版图也直接返回原任务。
+        // CharacterDieTask 已写盘，等待此任务后才决定死亡转向或返回基地，再取 SceneLoader.Instance。
+        // 让它自己继续，绝不重新发通知、调租约或重放死亡任务。
+        private static void AfterDeathClosure(ref UniTask __result)
+        {
+            if (identities.Count == 0 || !Application.isPlaying) return;
+            Scene scene = SceneManager.GetActiveScene();
+            ModRaidSceneIdentity identity = Find(scene);
+            if (identity == null || !scene.isLoaded) return;
+            GameManager owner = GameManager.Instance;
+            if (owner != null) __result = WaitForDeathLoader(__result, scene, identity, owner);
+        }
+
+        private static async UniTask WaitForDeathLoader(UniTask closure, Scene scene,
+            ModRaidSceneIdentity identity, GameManager owner)
+        {
+            await closure;
+            bool warned = false;
+            for (;;)
+            {
+                // 不在已切换的场景接续旧死亡任务。退出时先看原对象，避免 Instance 在销毁后重建管理器。
+                // 宿主请求注销后，旧场景卸载前身份仍然有效。阵亡时只有官方任务负责返航。
+                if (!Application.isPlaying || owner == null || !identity.Registered ||
+                    !scene.isLoaded || SceneManager.GetActiveScene().handle != scene.handle || SceneLoader.IsSceneLoading ||
+                    GameManager.Instance != owner)
+                    throw new OperationCanceledException();
+
+                if (SceneLoader.Instance != null) return;
+                if (!warned)
+                {
+                    Debug.LogWarning(identity.LogTag + " 阵亡结算已结束，等待官方场景加载器恢复");
+                    warned = true;
+                }
+                // 暂停时仍会推进帧。等待期间保持上面的退出条件，不以固定延迟猜测加载器何时恢复。
+                await UniTask.NextFrame();
+            }
         }
 
         private static FieldInfo RequireField(Type type, string name)

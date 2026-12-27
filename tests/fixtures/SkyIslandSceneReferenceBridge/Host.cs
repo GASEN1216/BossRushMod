@@ -13,6 +13,7 @@ namespace System.Runtime.CompilerServices
 
 namespace Cysharp.Threading.Tasks
 {
+    [AsyncMethodBuilder(typeof(FixtureVoidBuilder))]
     public struct UniTask
     {
         internal Task Inner;
@@ -27,6 +28,20 @@ namespace Cysharp.Threading.Tasks
         internal Task<T> Inner;
         public TaskAwaiter<T> GetAwaiter() { return Inner.GetAwaiter(); }
         public static UniTask<T> FromResult(T value) { return new UniTask<T> { Inner = Task.FromResult(value) }; }
+    }
+    public struct FixtureVoidBuilder
+    {
+        private AsyncTaskMethodBuilder builder;
+        public static FixtureVoidBuilder Create() { return new FixtureVoidBuilder { builder = AsyncTaskMethodBuilder.Create() }; }
+        public UniTask Task { get { return new UniTask { Inner = builder.Task }; } }
+        public void SetResult() { builder.SetResult(); }
+        public void SetException(Exception e) { builder.SetException(e); }
+        public void SetStateMachine(IAsyncStateMachine value) { builder.SetStateMachine(value); }
+        public void Start<TStateMachine>(ref TStateMachine state) where TStateMachine : IAsyncStateMachine { builder.Start(ref state); }
+        public void AwaitOnCompleted<TAwaiter, TStateMachine>(ref TAwaiter awaiter, ref TStateMachine state)
+            where TAwaiter : INotifyCompletion where TStateMachine : IAsyncStateMachine { builder.AwaitOnCompleted(ref awaiter, ref state); }
+        public void AwaitUnsafeOnCompleted<TAwaiter, TStateMachine>(ref TAwaiter awaiter, ref TStateMachine state)
+            where TAwaiter : ICriticalNotifyCompletion where TStateMachine : IAsyncStateMachine { builder.AwaitUnsafeOnCompleted(ref awaiter, ref state); }
     }
     public struct FixtureTaskBuilder<T>
     {
@@ -46,6 +61,7 @@ namespace Cysharp.Threading.Tasks
 
 namespace UnityEngine
 {
+    public static class Application { public static bool isPlaying; }
     public class AnimationCurve { }
     public class AsyncOperation
     {
@@ -81,6 +97,20 @@ namespace FOW
 
 namespace Duckov.UI
 {
+    public static class ClosureView
+    {
+        public static Task Pending;
+        public static int DeathCalls;
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static Cysharp.Threading.Tasks.UniTask ShowAndReturnTask(DamageInfo damage, float duration = 0.5f)
+        {
+            DeathCalls++;
+            return new Cysharp.Threading.Tasks.UniTask { Inner = Pending };
+        }
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static Cysharp.Threading.Tasks.UniTask ShowAndReturnTask(float duration = 0.5f)
+        { return new Cysharp.Threading.Tasks.UniTask { Inner = Pending }; }
+    }
     public sealed class BlackScreen
     {
         public static BlackScreen Instance = new BlackScreen();
@@ -161,6 +191,33 @@ public static class SceneInfoCollection
     [MethodImpl(MethodImplOptions.NoInlining)] public static string GetSceneID(Eflatun.SceneReference.SceneReference sceneRef) { return null; }
     public static string GetSceneID(int buildIndex) { return null; }
 }
+public struct DamageInfo { }
+public class GameManager
+{
+    private static GameManager current;
+    public static int LazyCreations;
+    public static GameManager Instance
+    {
+        get
+        {
+            // 模拟官方 getter。销毁后再读可能把 GameManager 从预制体重新建出来。
+            if (current == null) { LazyCreations++; current = new GameManager(); }
+            return current;
+        }
+        set { current = value; }
+    }
+    public SceneLoader Loader;
+    public bool Destroyed;
+    public static bool operator ==(GameManager a, GameManager b)
+    {
+        if (ReferenceEquals(a, null)) return ReferenceEquals(b, null) || b.Destroyed;
+        if (ReferenceEquals(b, null)) return a.Destroyed;
+        return ReferenceEquals(a, b);
+    }
+    public static bool operator !=(GameManager a, GameManager b) { return !(a == b); }
+    public override bool Equals(object other) { return ReferenceEquals(this, other); }
+    public override int GetHashCode() { return base.GetHashCode(); }
+}
 public class SceneLoadingContext { }
 public class Health { public bool IsDead; }
 public class CharacterMainControl
@@ -195,7 +252,7 @@ public class SceneLoader
     public static event Action<SceneLoadingContext> onStartedLoadingScene;
     public static event Action<SceneLoadingContext> onFinishedLoadingScene;
     public static void Finish() { IsSceneLoading = false; onFinishedLoadingScene?.Invoke(new SceneLoadingContext()); }
-    public static readonly SceneLoader Instance = new SceneLoader();
+    public static SceneLoader Instance { get { return GameManager.Instance.Loader; } }
     public static int LoadCalls;
     public static bool ThrowAfterBlack;
     public static UnityEngine.AsyncOperation PendingOperation;

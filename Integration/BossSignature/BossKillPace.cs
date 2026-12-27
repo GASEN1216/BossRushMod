@@ -48,6 +48,9 @@ namespace BossRush
             paced = false;
             try
             {
+                // 官方在派发 OnHurt 之前先判死。过滤后的同一组分量供进度表与官方扣血使用。
+                // 纯火保留零系数，空列表会被官方自动补成物理伤害。
+                if (damage > 0f && ModBehaviour.IsFireProtectedDragon(health)) RemoveDragonFire(ref info);
                 if (!(damage > 0f) || Scripted(info) || health == null || health.IsMainCharacterHealth
                     || !ZombieModeDamageRuntime.IsPlayerSideAttack(info.fromCharacter)) return damage;
                 BossKillPace pace = Of(health.TryGetCharacter());
@@ -66,6 +69,21 @@ namespace BossRush
                 ModBehaviour.CriticalLog("boss-kill-pace", "[BossKillPace] [WARNING] 这一下没减伤: " + e.Message);
                 return damage;
             }
+        }
+
+        // DamageInfo 按值传递，元素列表却可能被同一发攻击的其他目标复用。
+        private static void RemoveDragonFire(ref DamageInfo info)
+        {
+            List<ElementFactor> factors = info.elementFactors;
+            if (factors == null) return;
+            List<ElementFactor> filtered = null;
+            for (int i = 0; i < factors.Count; i++)
+            {
+                if (factors[i].elementType != ElementTypes.fire || !(factors[i].factor > 0f)) continue;
+                if (filtered == null) filtered = new List<ElementFactor>(factors);
+                filtered[i] = new ElementFactor(ElementTypes.fire, 0f);
+            }
+            if (filtered != null) info.elementFactors = filtered;
         }
 
         /// <summary>脚本扣的血（处决、清场、撞车、砸月亮）不减。灼烧也可能是真实伤害：龙息那条每层每跳扣最大生命的 0.3%，漏过去半分钟就能烧死任何 Boss。</summary>

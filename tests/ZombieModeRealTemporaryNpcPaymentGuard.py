@@ -213,11 +213,11 @@ def main() -> int:
         "currentPaymentStrategy = NPCShopPaymentStrategy.Cash",
         "return currentPaymentStrategy != null && currentPaymentStrategy.UsesRequisition",
         "private static void OnItemPurchased(StockShop shop, Item purchasedItem)",
-        "private static void OnItemSoldByPlayer(StockShop shop, Item soldItem, int price)",
+        "internal static RequisitionPurchase BeginRequisitionPurchase(StockShop shop, int typeId, int amount)",
         "StockShop.OnItemPurchased +=",
         "StockShop.OnItemPurchased -=",
-        "StockShop.OnItemSoldByPlayer +=",
-        "StockShop.OnItemSoldByPlayer -=",
+        "internal static void RejectTemporaryRequisitionShopSell()",
+        "if (!success) Payment.Refund(Price);",
     ]:
         result = require(npc_shop, snippet, "npc shop requisition path")
         if result:
@@ -227,6 +227,7 @@ def main() -> int:
         (rewards, "interactable.ShopPaymentStrategy = NPCShopPaymentStrategy.Requisition(", "temporary NPC creator payment policy"),
         (rewards, "CanAffordZombieModeRequisitionForRealNpc(npc.transform, price)", "temporary NPC afford delegate"),
         (rewards, 'TrySpendZombieModeRequisitionForRealNpc(npc.transform, price, "ZombieModeTempGoblinShopBuy")', "temporary NPC spend delegate"),
+        (rewards, "RefundZombieModeRequisitionForRealNpc(npc.transform, price, true)", "temporary NPC refund delegate"),
         (goblin_interactable, "component.PaymentStrategy = shopPaymentStrategy", "goblin grouped shop policy"),
         (npc_shop_interactable, "NPCShopSystem.OpenShop(npcId, npcTransform, npcController, PaymentStrategy)", "shop interaction payment policy"),
     ]:

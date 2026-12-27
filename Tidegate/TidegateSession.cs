@@ -76,8 +76,7 @@ namespace BossRush
                 reason = L10n.T("少了潮闸镇的出击场景包，先更新 Mod 资源", "The Tidegate raid scene bundle is missing. Update the mod's assets");
                 return false;
             }
-            if (owner.GetComponent<TidegateSession>() != null || owner.GetComponent<SkyIslandSession>() != null
-                || owner.GetComponent<ArenaPrototypeSession>() != null || owner.GetComponent<LastShiftSession>() != null)
+            if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("先结束当前的场景旅程，等它收拾完", "End the current scene journey and wait for it to clean up");
                 return false;
@@ -319,6 +318,7 @@ namespace BossRush
                 if (loot != null) loot.Opened += OnLootOpened;
             });
             Safe("scenery", delegate { if (devices != null) scenery = new TidegateScenery(world, tide, devices, extraction, enemies, player); });
+            ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);
             Debug.Log(TidegateRaidScene.LogTag + " ENTER_PASS scene=" + entryScene.path + " nodes=" + navigation.CountWalkableNodes() +
                 " loot=" + world.LootMarkers.Count + " spawns=" + world.SpawnMarkers.Count + " exits=" + world.Exits.Count +
                 " tide=" + tide.Level.ToString("F2") + " phase=" + tide.Phase + " seed=" + seed);

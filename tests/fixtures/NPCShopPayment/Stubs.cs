@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace UnityEngine
 {
+    public static class Time { public static float realtimeSinceStartup; }
     public class Object
     {
         public bool Destroyed;
@@ -63,6 +64,7 @@ namespace BossRush
 
     internal sealed class StockShop : UnityEngine.Component
     {
+        internal bool Busy;
         internal static event Action<StockShop, Item> OnItemPurchased;
         internal static event Action<StockShop, Item, int> OnItemSoldByPlayer;
         internal static int PurchaseListeners { get { return OnItemPurchased == null ? 0 : OnItemPurchased.GetInvocationList().Length; } }
@@ -109,19 +111,14 @@ namespace BossRush
         internal void EndDialogueWithStay(float seconds, bool farewell) { Farewells++; }
     }
 
-    internal sealed class Cost
+    internal static class StorageDepositService
     {
-        internal static int Cash;
-        private readonly int price;
-        internal Cost(int price) { this.price = price; }
-        internal bool Enough { get { return Cash >= price; } }
-        internal void Pay(bool a, bool b) { Cash -= price; }
-    }
-
-    internal static class ItemUtilities
-    {
-        internal static Item Returned;
-        internal static void SendToPlayer(Item item, bool a, bool b) { Returned = item; }
+        internal static StockShop Owned;
+        internal static bool OwnsShop(StockShop shop) { return ReferenceEquals(shop, Owned); }
+        internal static Cysharp.Threading.Tasks.UniTask<bool> RetrieveSingleAsync(int itemTypeID, int amount)
+        { return Cysharp.Threading.Tasks.UniTask.FromResult(true); }
+        internal static Cysharp.Threading.Tasks.UniTask HandleDepositAsync(Item item)
+        { item.Detach(); return Cysharp.Threading.Tasks.UniTask.CompletedTask; }
     }
 
     internal static class NotificationText
@@ -148,4 +145,9 @@ namespace BossRush
         internal static int Writes;
         internal static void SetShopStockTokens(string npcId, string tokens) { LastNpc = npcId; LastTokens = tokens; Writes++; }
     }
+}
+namespace HarmonyLib
+{
+    public class HarmonyPrefix : Attribute { }
+    public class HarmonyPostfix : Attribute { }
 }

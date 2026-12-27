@@ -69,8 +69,10 @@ if not can_enter or not re.search(r'RaidUtilities\.CurrentRaid\.ended\s*\)', can
         or 'return CanEnter(owner, true, out reason);' not in session:
     errors.append('LastShiftSession.cs: CanEnter 必须拒绝已结束的出击（只在一趟没结束的官方出击里上车，继续同一趟、不新开）')
 need('LastShiftSession.cs', session, 'ModRaidOfficialContract.Verify(profile, entryScene, out contractError)', '官方初始化后验合同')
-for other in ('TidegateSession', 'SkyIslandSession', 'ArenaPrototypeSession'):
-    need('LastShiftSession.cs', session, 'GetComponent<' + other + '>() != null', '与 ' + other + ' 互斥')
+need('LastShiftSession.cs', session, 'if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))', '四图共用出发门')
+gate = code('ModMapTravel/ModMapTravelRuntimeModule.cs').partition('internal static bool IsDepartureBusy(')[2].partition('internal Departure TryPay(')[0]
+for other in ('TidegateSession', 'MoonwatchSession', 'SkyIslandSession', 'LastShiftSession', 'ArenaPrototypeSession'):
+    need('ModMapTravelRuntimeModule.cs', gate, 'host.GetComponent<' + other + '>() != null', '与 ' + other + ' 互斥')
 
 entry = files.get('LastShiftEntry.cs', '')
 yuxiang = files.get('LastShiftYuXiang.cs', '')
@@ -217,9 +219,10 @@ tens, ones = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(), 'o
 spoken = tens[slow // 10 - 2] + ('-' + ones[slow % 10 - 1] if slow % 10 else '')
 need('LastShiftText.cs', files['LastShiftText.cs'], f'stands for {spoken} seconds', f'慢车停 {slow} 秒，英文广播里的秒数要一样')
 checks = {
-    'Tidegate/TidegateSession.cs': 'GetComponent<LastShiftSession>() != null',
+    'ModMapTravel/ModMapTravelRuntimeModule.cs': 'host.GetComponent<LastShiftSession>() != null',
+    'Tidegate/TidegateSession.cs': 'if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))',
     'Tidegate/TidegateRuntimeModule.cs': 'GetComponent<LastShiftSession>() == null',
-    'SkyIsland/SkyIslandSession.cs': 'GetComponent<LastShiftSession>() != null',
+    'SkyIsland/SkyIslandSession.cs': 'if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))',
     'DebugAndTools/ArenaPrototype/ArenaPrototypeSession.cs': 'GetComponent<LastShiftSession>() != null',
     'DebugAndTools/F3GameplayValidationRunner.cs': 'GetComponent<LastShiftSession>() != null',
     'Common/World/RaidIndoorRoofs.cs': 'g.name == "LastShiftIndoorRooms"',

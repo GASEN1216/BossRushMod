@@ -35,7 +35,7 @@ def main():
     fields = member(effects, 'internal sealed partial class ZombieModeRuntimeModule')
     source = 'using System; using System.Collections.Generic; using UnityEngine; using Random = UnityEngine.Random; using ItemStatsSystem; using ItemStatsSystem.Stats;\nnamespace BossRush {\n' + fields
     models = read('ZombieModeModels.cs')
-    for signature in ('public enum ZombieModeCombatPhase', 'public enum ZombieModeRewardType',
+    for signature in ('public enum ZombieModeCombatPhase', 'public enum ZombieModeRewardType', 'public sealed class ZombieModeInsuranceState',
                       'public enum ZombieModeStarterLoadout', 'public sealed class ZombieModeRewardCatalogEntry',
                       'public enum ZombieModeRewardCategory', 'public sealed class ZombieModeRewardNode'):
         source += member(models, signature) + '\n'
@@ -55,6 +55,7 @@ def main():
             'public bool TryUseZombieModeNurseService(',
         ],
         'ZombieModeRewardItemGrants.cs': [
+            'private bool ApplyZombieModeContractInsurance()', 'private void ApplyZombieModeInsuranceReward(',
             'internal string GetZombieModeAttributeKey(',
             'internal float GetZombieModeAttributeCap(',
             'internal static bool IsZombieModeAttributeBonusAtCap(',
