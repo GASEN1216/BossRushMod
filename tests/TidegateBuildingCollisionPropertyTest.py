@@ -15,6 +15,11 @@ from tidegate_collision_boxes import box_distance_sq, blocks_player, verify_stan
 SOURCE = ROOT / 'Tidegate/TidegateBuildingCollision.cs'
 ART = ROOT / 'ArtSource/Tidegate'
 BUNDLE = ROOT / 'Assets/arenas/tidegate_raid'
+FIT = ART / 'fit_colliders.json'
+KIT = ART / 'fbx/tidegate_building_colliders.json'
+LEDGER = ART / 'collision_boxes.json'
+LAYOUT = ART / 'export/tidegate_layout.json'
+SCATTER = ART / 'export/tidegate_scatter.glb'
 STEP = .1
 # CA_Interact.SearchInteractableAround，按脚点向上、朝向偏移后对原版交互层做 OverlapSphere。
 PROBE_Y, PROBE_FORWARD, PROBE_RADIUS = .5, .2, .3
@@ -30,7 +35,6 @@ def read_json(path):
 def source_check():
     source = SOURCE.read_text(encoding='utf-8')
     world = (ROOT / 'Tidegate/TidegateWorld.cs').read_text(encoding='utf-8')
-    ramp_check(source, read_json(ART / 'fit_colliders.json'))
     assert source.count('node.gameObject.AddComponent<BoxCollider>().size = part.Size;') == 1
     assert world.count('TidegateBuildingCollision.RestoreMissingParts(Root.transform);') == 1
     assert world.index('TidegateBuildingCollision.RestoreMissingParts(Root.transform);') < world.index('foreach (Collider collider')
@@ -38,11 +42,18 @@ def source_check():
     assert blocks_player(box, (0, 0, 0))
     assert not blocks_player(dict(box, center=(0, 1.75, 0)), (0, 0, 0)), '上方门楣不可当成地面障碍'
     assert not blocks_player(box, (.72, 0, .72)), '胶囊不可按方形脚印判断转角'
+    ramps = re.findall(r'AlignRamp\(fit, "([^"]+)", ([\d.-]+)f, ([\d.-]+)f\);', source)
+    defs = {name: (float(foot), float(top)) for name, foot, top in ramps}
+    assert len(ramps) == len(defs) and defs.keys() == {
+        'COL_Wall_Fit_Flight0_Ramp', 'COL_Wall_Fit_Flight1_Ramp',
+        'COL_Prop_Fit_MouthRamp', 'COL_Wall_Fit_StoopRamp',
+    }, '生产恢复必须登记四处斜面，各一次'
+    assert all(foot < top for foot, top in defs.values()), '坡顶必须高于坡脚'
+    return defs
 
 
-def ramp_check(source, data):
+def ramp_check(defs, data):
     """用实际发布的凸体和平台标高复核四处斜面。新包齐平，旧包在运行时只调整纵轴。"""
-    defs = {n: (float(f), float(t)) for n, f, t in re.findall(r'AlignRamp\(fit, "([^"]+)", ([\d.-]+)f, ([\d.-]+)f\);', source)}
     plan = data['plan']
     targets = {
         'COL_Wall_Fit_StoopRamp': (plan['stoop'], 0),
@@ -266,19 +277,25 @@ def verify_scatter(scene, original, parts):
     return checked
 
 
-def artifact_check():
-    from tidegate_legacy_collision import legacy_interactions, legacy_parts, runtime_rows, scatter_bounds
-    from verify_raid_indoor_roofs import Scene
+def author_check():
+    from tidegate_legacy_collision import legacy_parts, runtime_rows, scatter_bounds
 
-    kit = read_json(ART / 'fbx/tidegate_building_colliders.json')
+    kit = read_json(KIT)
     kit_source = ROOT / 'docs/design/tidegate-town/v2/js/kit-buildings.js'
     if kit_source.is_file():
         assert hashlib.sha256(kit_source.read_bytes()).hexdigest() == kit['sourceSha256'], '建筑生成器已变，请重算部件'
-    ledger = read_json(ART / 'collision_boxes.json')
-    layout = read_json(ART / 'export/tidegate_layout.json')
-    parts = legacy_parts(kit, ledger, layout, scatter_bounds(ART / 'export/tidegate_scatter.glb'))
+    ledger = read_json(LEDGER)
+    layout = read_json(LAYOUT)
+    parts = legacy_parts(kit, ledger, layout, scatter_bounds(SCATTER))
     actual = [line for line in SOURCE.read_text(encoding='utf-8').splitlines() if 'new Part("' in line]
     assert actual == list(runtime_rows(parts)), '生产恢复盒与作者部件尺寸或位置不一致'
+    return layout, parts, actual
+
+
+def artifact_check(layout, parts, actual):
+    from tidegate_legacy_collision import legacy_interactions
+    from verify_raid_indoor_roofs import Scene, world_matrix
+
     scene = Scene(BUNDLE)
     original = list(serialized_boxes(scene))
     existing = {row['id'] for row in original}
@@ -286,7 +303,6 @@ def artifact_check():
     verify_visuals(scene, parts)
     scattered = verify_scatter(scene, original, parts)
     boxes = original + parts
-    from verify_raid_indoor_roofs import world_matrix
     spawn_height = world_matrix(scene, scene.indexed('Markers')['PlayerSpawn'])[1, 3]
     verify_standing_markers(layout, boxes, spawn_height)
     open_doors = verify_door_openings(layout['buildings'], original, parts)
@@ -306,14 +322,18 @@ def artifact_check():
 
 
 def main():
-    source_check()
-    if os.environ.get('BOSSRUSH_GUARD_SOURCE_ONLY') == '1':
-        print('TidegateBuildingCollisionPropertyTest: PARTIAL 仅检查生产接线与几何判据')
-        return 2
-    if not (BUNDLE.is_file() and (ART / 'fbx/tidegate_building_colliders.json').is_file()):
-        print('TidegateBuildingCollisionPropertyTest: PARTIAL 缺本地发布包或作者部件数据')
-        return 2
-    artifact_check()
+    ramps = source_check()
+    if FIT.exists():
+        ramp_check(ramps, read_json(FIT))
+    author_files = (KIT, LEDGER, LAYOUT, SCATTER)
+    authored = author_check() if all(path.exists() for path in author_files) else None
+    missing = [path.relative_to(ROOT).as_posix() for path in (FIT, *author_files, BUNDLE) if not path.exists()]
+    if missing:
+        source_only = os.environ.get('BOSSRUSH_GUARD_SOURCE_ONLY') == '1'
+        status = 'PARTIAL' if source_only else 'FAIL'
+        print(f"TidegateBuildingCollisionPropertyTest: {status} 缺 {', '.join(missing)}。已检查生产接线与几何判据")
+        return 2 if source_only else 1
+    artifact_check(*authored)
     print('TidegateBuildingCollisionPropertyTest: PASS')
     return 0
 

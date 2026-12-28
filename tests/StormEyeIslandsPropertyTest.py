@@ -2,12 +2,17 @@
 from pathlib import Path
 import json
 import math
+import os
 import re
 import struct
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = (ROOT / "Bestiary/StormSurge/StormEyeIslands.cs").read_text("utf-8-sig")
 NUM = r"(-?[\d.]+)f"
+GROUND = ROOT / "ArtSource/Tidegate/surface/ground"
+SEA_GRID = GROUND / "fine.json"
+SEA_HEIGHTS = GROUND / "fine_walk.bin"
 
 
 def values(text, pattern):
@@ -61,10 +66,18 @@ def bridge():
     return count
 
 
-def sea():
-    folder = ROOT / "ArtSource/Tidegate/surface/ground"
-    grid = json.loads((folder / "fine.json").read_text("utf-8"))
-    raw = (folder / "fine_walk.bin").read_bytes()
+def sea_parameters():
+    tide = (ROOT / "Tidegate/TidegateTide.cs").read_text("utf-8-sig")
+    natural = (ROOT / "Tidegate/TidegateTideRules.cs").read_text("utf-8-sig")
+    low, high = values(natural, "LowLevel = " + NUM + ", HighLevel = " + NUM)
+    dry, = values(tide, r"Lerp\(astronomical, " + NUM)
+    assert dry + .10 < low - .50 < high, "极低潮货箱滩面的水位区间不存在"
+    xs = values(SRC, r"float x = \(i == 0 \? " + NUM + " : " + NUM)
+    zs = values(SRC, r"k < 4 \? " + NUM + " : " + NUM)
+    return xyz("Shipwreck"), low, high, dry, xs, zs
+
+
+def sea(grid, raw, parameters):
     assert len(raw) == grid["cols"] * grid["rows"] * 4
 
     def ground(x, z):
@@ -73,15 +86,9 @@ def sea():
         assert 0 <= i < grid["cols"] and 0 <= j < grid["rows"]
         return struct.unpack_from("<f", raw, 4 * (j * grid["cols"] + i))[0]
 
-    x, y, z = xyz("Shipwreck")
+    (x, y, z), low, high, dry, xs, zs = parameters
     assert abs(ground(x, z) - y) < .10, "风眼锚点偏离沉船"
-    tide = (ROOT / "Tidegate/TidegateTide.cs").read_text("utf-8-sig")
-    natural = (ROOT / "Tidegate/TidegateTideRules.cs").read_text("utf-8-sig")
-    low, high = values(natural, "LowLevel = " + NUM + ", HighLevel = " + NUM)
-    dry, = values(tide, r"Lerp\(astronomical, " + NUM)
     assert ground(0, -17) > high + .15, "回水时码头落脚点被淹"
-    xs = values(SRC, r"float x = \(i == 0 \? " + NUM + " : " + NUM)
-    zs = values(SRC, "k < 4 \\? " + NUM + " : " + NUM)
     out = []
     for xx in xs:
         candidates = [ground(xx, zz) for zz in zs]
@@ -102,5 +109,24 @@ def finds():
     return a, b
 
 
+def main():
+    approaches = bridge()
+    parameters = sea_parameters()
+    local_finds = finds()
+    grid = None
+    if SEA_GRID.exists():
+        grid = json.loads(SEA_GRID.read_text("utf-8"))
+        assert isinstance(grid, dict) and grid["cols"] > 0 and grid["rows"] > 0 and grid["cellsPerMetre"] > 0, "潮闸镇地形格网无效"
+    missing = [path.relative_to(ROOT).as_posix() for path in (SEA_GRID, SEA_HEIGHTS) if not path.exists()]
+    if missing:
+        source_only = os.environ.get("BOSSRUSH_GUARD_SOURCE_ONLY") == "1"
+        status = "PARTIAL" if source_only else "FAIL"
+        print(f"StormEyeIslandsPropertyTest: {status} 缺 {', '.join(missing)}。已检查 {approaches} 个桥头、潮位区间与首采藏品 {local_finds}")
+        return 2 if source_only else 1
+    wreck = sea(grid, SEA_HEIGHTS.read_bytes(), parameters)
+    print("StormEyeIslandsPropertyTest: PASS", approaches, "approaches, wreck", wreck, "local finds", local_finds)
+    return 0
+
+
 if __name__ == "__main__":
-    print("StormEyeIslandsPropertyTest: PASS", bridge(), "approaches, wreck", sea(), "local finds", finds())
+    sys.exit(main())

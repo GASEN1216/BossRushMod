@@ -57,6 +57,7 @@ EXTERNAL_ARTIFACT_GUARDS = {
     "PortableSafeZoneDeviceBundleGuard.py", "BaseBuildingResourcePropertyTest.py",
     "DailyReportArtPropertyTest.py",
     "SkyIslandFxBundleGuard.py", "SkyIslandCollisionNavigationPropertyTest.py",
+    "SkyIslandSurfaceGuard.py",  # 公开源码不含作者工程里的着色器和地表产物
     "SkyIslandShadowStabilityPropertyTest.py",
     "SkyIslandFloraGeometryPropertyTest.py",
     "StormEyeIslandsPropertyTest.py",  # 两图作者原件中的导航三角面与潮滩高度
@@ -67,7 +68,7 @@ EXTERNAL_ARTIFACT_GUARDS = {
     "LastShiftSquadPlacementPropertyTest.py", "LastShiftNavSurfacePropertyTest.py",
     "TidegateSurfaceRepairPropertyTest.py", "LastShiftGroundFinishPropertyTest.py", "LastShiftCollisionPropertyTest.py",
     # 2026-11-17 背对镜头的门前区：门表比对用的布局在 local-only 的 ArtSource 下
-    "TidegateDoorwayPropertyTest.py",
+    "TidegateDoorwayPropertyTest.py", "TidegateClearancePropertyTest.py",
 }
 
 
