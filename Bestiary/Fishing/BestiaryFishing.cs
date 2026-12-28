@@ -73,6 +73,13 @@ namespace BossRush
             // 新落钩：上一竿（不管是不是改写的）都已结束。正在刷的那一竿不动（它的饵在刷完后结算）。
             cast = null;
             Casts++;
+            stormCast = null;
+            angler = null;
+            if (owner && action && bait && StormSurgeState.AfterFlip)
+            {
+                stormCast = action;
+                angler = CharacterMainControl.Main;
+            }
             BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
             Scene? activeSubScene = MultiSceneCore.ActiveSubScene;
             if (owner == null || action == null || bait == null || module == null || !module.OfficialRaidNow()
@@ -94,6 +101,8 @@ namespace BossRush
             BestiaryFishingTier tier = BestiaryFishingRules.Decide(crownworm, farmSpot, championReady, redMoon, redMoonFamily, roll);
             LastTier = tier;
             if (!BestiaryFishingRules.SkipsOfficialSpawn(tier)) return true;
+            stormCast = null;
+            angler = null;
             cast = new Cast
             {
                 Action = action, Tier = tier, Bait = bait, Family = redMoonFamily, Scene = action.gameObject.scene,
@@ -148,6 +157,7 @@ namespace BossRush
         internal void Frame(float now)
         {
             champion.Frame();
+            if (!ReferenceEquals(stormCast, null)) StormCatch();
             if (resolving != null && !IsCurrentCast(resolving)) resolving = null;
             Cast c = cast;
             if (c == null) return;
@@ -263,6 +273,37 @@ namespace BossRush
             }
         }
 
+        // 官方钓获单独观察成功收竿。普通鱼、饵和冠军之影的结算都由各自原入口处理。
+        private Action_FishingV2 stormCast;
+        private CharacterMainControl angler;
+
+        private void StormCatch()
+        {
+            Action_FishingV2 hook = stormCast;
+            CharacterMainControl main = angler;
+            if (!hook || !main || main != CharacterMainControl.Main || !main.Health || main.Health.IsDead
+                || SceneLoader.IsSceneLoading || !hook.Running)
+            {
+                stormCast = null;
+                angler = null;
+                return;
+            }
+            switch (hook.fishingState)
+            {
+                case Action_FishingV2.FishingStates.waiting:
+                case Action_FishingV2.FishingStates.ring: return;
+            }
+            // 先清再发，以免 successBack 动画数十帧重复给鱼。
+            stormCast = null;
+            angler = null;
+            if (hook.fishingState != Action_FishingV2.FishingStates.successBack) return;
+            Vector3 bobber = hook.targetPoint ? hook.targetPoint.position : hook.transform.position;
+            if (!StormSurgeRuntime.InMovingEye(bobber)) return;
+            Vector3 basket = main.transform.position + Vector3.up * .45f;
+            if (BestiaryDrops.DropStack(BossRushItemIds.Stormscale, 1, basket) > 0)
+                NotificationText.Push(L10n.T("风眼里还跟来一条岚鳞鱼，落在脚边。", "A Stormscale followed the hook. Look by your feet."));
+        }
+
         private static void Nothing(Vector3 bobber)
         {
             BestiaryAbilityFx.FishingEmpty(bobber);
@@ -274,6 +315,8 @@ namespace BossRush
         internal void Close()
         {
             cast = null;
+            stormCast = null;
+            angler = null;
             resolving = null;
             champion.Close();
         }

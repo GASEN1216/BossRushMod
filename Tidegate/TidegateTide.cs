@@ -80,6 +80,9 @@ namespace BossRush
         /// <summary>此刻落在白色东西上的天光（官方太阳 + 环境色，压到 0–1）：雾、浪花、水沫按它着色，不自己发光。</summary>
         internal Color Daylight { get; private set; } = new Color(0.8f, 0.8f, 0.8f, 1f);
 
+        // 风眼只改海面。泻湖、开闸和时段事件仍随本来的潮汐走，风息时由海浪渐次回填。
+        private float stormDepth;
+        internal float StormEbb { get; set; }
         internal float Level { get { return level; } }
         internal float LagoonLevel { get { return lagoon; } }
         internal TidegateTidePhase Phase { get { return phase; } }
@@ -189,10 +192,14 @@ namespace BossRush
         {
             if (disposed || world == null) return;
             double hours = ClockHours();
-            level = TidegateTideRules.LevelAt(hours);
+            float astronomical = TidegateTideRules.LevelAt(hours);
+            float target = Mathf.Clamp01(StormEbb);
+            // 收回由风眼给出的倒灌进度控制，退出和死亡直接交回本来水位。
+            stormDepth = target <= stormDepth ? target : Mathf.MoveTowards(stormDepth, target, Mathf.Max(0f, deltaTime) * .5f);
+            level = Mathf.Lerp(astronomical, -3.15f, stormDepth);
             TidegateTidePhase next = TidegateTideRules.PhaseAt(hours);
             // 泻湖放水与湿痕按会话传进来的游戏帧时间走：暂停与拍照模式压 timeScale 时和潮位一起停，不在菜单里偷偷放干。
-            lagoon = TidegateTideRules.StepLagoon(lagoon, level, sluiceOpen, deltaTime);
+            lagoon = TidegateTideRules.StepLagoon(lagoon, astronomical, sluiceOpen, deltaTime);
             wetTide = TidegateTideRules.StepWetLine(wetTide, level, deltaTime);
             wetLagoon = TidegateTideRules.StepWetLine(wetLagoon, lagoon, deltaTime);
             night = SkyIslandLighting.StreetLampNightFactor(SkyIslandLighting.ClockHours());

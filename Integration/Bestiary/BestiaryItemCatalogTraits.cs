@@ -58,11 +58,11 @@ namespace BossRush
             return GearSlotOf(typeId) == BestiaryItemIds.GearWeapon ? BiomeOf(typeId) : -1;
         }
 
-        /// <summary>单体持续秒伤：名册秒伤，注射枪再乘标记增伤（连锁、溅射只打别的敌人，不算）。</summary>
+        /// <summary>单体持续秒伤：岚染注射枪已计入标记，普通版另乘标记增伤（连锁、溅射只打别的敌人，不算）。</summary>
         internal static float EffectiveSingleTargetDps(int typeId)
         {
             int dps = WeaponSustainedDpsOf(typeId);
-            return TraitOf(typeId) == TraitMark ? dps * (1f + MarkBonus) : dps;
+            return TraitOf(typeId) == TraitMark && !IsStormGear(typeId) ? dps * (1f + MarkBonus) : dps;
         }
 
         internal static float DpsCapOf(int typeId)

@@ -175,7 +175,7 @@ namespace BossRush
             }
         }
 
-        /// <summary>看得见的大块头拦得住人。站着的用墙那一层（考古学家会绕开），飘着的跟别的百兽一样只在脚下立一根。</summary>
+        /// <summary>站立的两只用墙层，挡住主角，考古学家也会绕开。悬空的长帆脚下只有角色层胶囊，主角可以穿过。</summary>
         private void Stand(Guest guest)
         {
             var go = new GameObject("Stand_" + StormEnvoyRules.Ids[(int)guest.Kind]);

@@ -16,7 +16,6 @@ namespace BossRush
         private const float ValveSeconds = 3f, LighthouseSeconds = 2f;
         private const float BoatDelay = 45f, LureRadius = 60f, RevealSeconds = 40f;
         /// <summary>光束转速（度 / 秒）：一圈约 12 秒，夜里远处也看得见在转。</summary>
-        private const float BeamSpeed = 30f;
         /// <summary>灯头那盏灯进灯数组的半径（米）：灯头离地约 6.65 m，地上照亮约 13 m 一圈，和官方点光照到角色的范围相当。</summary>
         private const float BeaconRange = 16f;
         private static readonly Color BeaconColor = new Color(1f, 0.9f, 0.7f) * 1.8f;
@@ -55,7 +54,7 @@ namespace BossRush
         {
             progress = 0f;
             TidegateDeviceInteractable handle = index >= 0 && index < valveHandles.Length ? valveHandles[index] : null;
-            if (handle == null || valves[index] || !handle.Interacting) return false;
+            if (handle == null || valves[index] || !handle.Interacting || !valid()) return false;
             var bar = handle.GetProgress();
             if (bar.total > 0f) progress = Mathf.Clamp01(bar.current / bar.total);
             return bar.inProgress;
@@ -258,7 +257,6 @@ namespace BossRush
         internal void Tick()
         {
             if (disposed) return;
-            if (beam != null) beam.Rotate(0f, BeamSpeed * Time.deltaTime, 0f, Space.World);
             if (reinforceAt > 0f && Time.time >= reinforceAt)
             {
                 reinforceAt = -1f;

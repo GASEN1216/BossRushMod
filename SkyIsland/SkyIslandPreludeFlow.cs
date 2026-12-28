@@ -178,6 +178,7 @@ namespace BossRush
         internal void Schedule()
         {
             bundleDeployed = SkyIslandRaidLease.IsBundleDeployed();
+            if (bundleDeployed) SkyIslandRaidLease.CheckSurface();
             jeffAttempts = 12;
             nextJeffAttempt = Time.unscaledTime + 0.5f;
             nextTick = 0f;

@@ -151,6 +151,9 @@ namespace BossRush
                     if (current.Id == "ferry" && (!session.CanStartFerry || session.FloodPhase == "peak"))
                         session.Announce(L10n.T("洪峰下来了！渡船撤缆避水，改走坝顶或桥上！",
                             "Flood crest incoming! The ferry pulled off — cross by the crest or the bridges!"), false);
+                    else if (current.Id == "bus" && !session.Bus)
+                        session.Announce(L10n.T("大巴开走了！改走东山隧道！",
+                            "The coach has left! Head for the East Hill Tunnel!"), false);
                     HideCountdown();
                 }
                 current = null;

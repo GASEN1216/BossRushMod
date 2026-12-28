@@ -16,6 +16,13 @@ namespace BossRush
         internal static void ModifyFinalDamage(Health health, ref DamageInfo info) { Calls++; }
     }
 
+    // 官方 IL 验证不生成可穿戴物。嵌套和独立防具快照由 Program.cs 实跑。
+    internal static class StormQuench
+    {
+        internal struct Defense { internal Health Owner; }
+        internal static Defense Capture(Health health, DamageInfo hit) { return default(Defense); }
+    }
+
     // 止语钟罩同一入口，IL 探针只需它可编译。
     internal static class SilenceBellRuntime
     {

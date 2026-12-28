@@ -23,6 +23,7 @@
     <Compile Include="../../../Integration/Bestiary/BestiaryItemCatalog.cs" />
     <Compile Include="../../../Integration/Bestiary/BestiaryItemCatalogText.cs" />
     <Compile Include="../../../Integration/Bestiary/BestiaryItemCatalogTraits.cs" />
+    <Compile Include="../../../Integration/Bestiary/StormWeaponRhythm.cs" />
     <Compile Include="../../../Integration/Bestiary/BestiaryDropRules.cs" />
     <Compile Include="../../../Integration/Bestiary/BestiaryRecipeRules.cs" />
     <Compile Include="../../../Integration/Bestiary/GearSetRegistry.cs" />

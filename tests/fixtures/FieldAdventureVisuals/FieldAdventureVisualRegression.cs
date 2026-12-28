@@ -24,7 +24,9 @@ namespace BossRush
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var tags = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
-            tags.FindProperty("layers").GetArrayElementAtIndex(8).stringValue = "DamageReceiver"; tags.ApplyModifiedPropertiesWithoutUndo();
+            tags.FindProperty("layers").GetArrayElementAtIndex(8).stringValue = "DamageReceiver";
+            tags.FindProperty("layers").GetArrayElementAtIndex(9).stringValue = "Wall";
+            tags.ApplyModifiedPropertiesWithoutUndo();
             const string rendererPath = "Assets/FieldPreviewRenderer.asset", pipelinePath = "Assets/FieldPreviewPipeline.asset";
             UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
             if (renderer == null) { renderer = ScriptableObject.CreateInstance<UniversalRendererData>(); AssetDatabase.CreateAsset(renderer, rendererPath); }
@@ -110,6 +112,11 @@ namespace BossRush
             Execute(StationCapture);
             Execute(ClearSubjects);
             yield return null;
+            Execute(() =>
+            {
+                foreach (var part in stationParts) Require(part == null, "station retained native model resource");
+                stationParts.Clear();
+            });
             Execute(() => PrototypeCreate(DangerousPrototypeKind.JetCannon));
             yield return null;
             Execute(() => PrototypeCapture("05-jet-cannon", true));
@@ -244,8 +251,36 @@ namespace BossRush
             stationB = new OddParcelVisual(Anchor("Receipt", new Vector3(0, 0, 0)), OddParcelKind.QuackingEgg, true, true);
             stationBench = DangerousPrototypeVisuals.CreateStation(new Vector3(3.6f, 0, 0)); owned.Add(stationBench);
         }
+        private readonly List<UnityEngine.Object> stationParts = new List<UnityEngine.Object>();
         private void StationCapture()
         {
+            Physics.SyncTransforms();
+            foreach (var root in owned)
+            {
+                if (root != null && (root.name == "Dispatch" || root.name == "Receipt"))
+                {
+                    var barriers = root.GetComponentsInChildren<BoxCollider>();
+                    Require(barriers.Length == 2, "a station lost its foot or top");
+                    int mask = LayerMask.GetMask("Wall");
+                    Vector3 eye = root.transform.position + Vector3.up * .75f;
+                    foreach (Vector3 direction in new[] { Vector3.forward, Vector3.back, Vector3.left, Vector3.right })
+                    {
+                        Require(Physics.Raycast(eye + direction * 1.6f, -direction, 1.6f, mask, QueryTriggerInteraction.Ignore),
+                                "station walk-through on " + direction);
+                        Require(!Physics.CheckSphere(eye + direction * 1.48f, .43f, mask, QueryTriggerInteraction.Ignore),
+                                "station has no space to pass on " + direction);
+                    }
+                    foreach (var part in root.GetComponentsInChildren<MeshFilter>())
+                    {
+                        var mesh = part.sharedMesh;
+                        if (mesh == null || !mesh.name.StartsWith("OddParcel_")) continue;
+                        var mat = part.GetComponent<MeshRenderer>().sharedMaterial;
+                        stationParts.Add(mesh); stationParts.Add(mat); stationParts.Add(mat.GetTexture("_BaseMap"));
+                    }
+                }
+            }
+            Require(stationParts.Count == 18 && stationParts.TrueForAll(o => o != null),
+                    "handmade station missing a mesh, material or color map");
             float before = Fingerprint(owned); stationB.Burst(true);
             for (int i = 0; i < 30; i++) { stationA.Tick(1f / 60, 0, false); stationB.Tick(1f / 60, 0, false); }
             Capture("04-field-stations", new Vector3(.4f, 1.5f, 0), 6.7f, Mathf.Abs(Fingerprint(owned) - before));

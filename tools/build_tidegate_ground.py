@@ -233,12 +233,17 @@ def main():
     walkway &= ~slab
     # 断头路：两条路的尽头原先是刀切的直角，还包着一圈人行道。改成年久碎掉的沥青，一块块啃进去，前面是车掉头碾出来的土场；人行道停在路端，头上也缺几块
     square, turned = (road.copy(), walkway.copy()), np.zeros((H, W), F)
-    for u, v, half, near in ends():
+    for end, (u, v, half, near) in zip(DEAD_ENDS, ends()):
         bite = .25 + 3.4 * np.clip(cloud(1.7, 111) - .22, 0, 1)
         crumbs = (u < 1.3 - bite) & (cloud(.46, 113, .1) > .60)                                                         # 边上还剩几块没碎完的
         road &= ~(near & (np.abs(v) < half + .1) & (u > -bite) & ~crumbs)
         walkway &= ~(near & (np.abs(v) < half + 2.2) & (u > .9 - 3.2 * cloud(1.1, 112)))
-        turned = np.maximum(turned, near * step(1.12, .50, np.hypot((u - .3) / 3.7, v / (half + .7))))
+        shape = np.hypot((u - .3) / 3.7, v / (half + .7))
+        if end[1] == (1, 0):
+            # 顺着车辙拉长；让旧车辙在泥地边缘散开。北侧路端沿用原轮廓。
+            shape = np.hypot((u - .72) / 4.55, (v + .13 * u) / (half + .46))
+            shape += (cloud(1.4, 114) - .5) * .34 + (cloud(.42, 115) - .5) * .14
+        turned = np.maximum(turned, near * step(1.12, .50, shape))
 
     # ---------------- 软地：草 沙 泥 岩 干土
     n4, n12 = cloud(4., 11), cloud(1.2, 12)

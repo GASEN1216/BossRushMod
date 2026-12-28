@@ -90,6 +90,12 @@ namespace BossRush
             base.OnDestroy();
         }
 
+        protected override void OnAfterActivate(CharacterMainControl character, Item item)
+        {
+            base.OnAfterActivate(character, item);
+            FlightTotemRuntimeModule.ConfigureFlightTotemEquipment(item);
+        }
+
         // ========== 装备检测 ==========
 
         /// <summary>

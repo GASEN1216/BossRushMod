@@ -102,7 +102,9 @@ internal static class Program
             SceneRuntimeGate.StoneOutpostResourceScenePath.ToLowerInvariant() })
         {
             SceneManager.Load(official);
+            FlightTotemRuntimeModule.Configured = null;
             player.SetSlot(slot, totem);
+            Check(FlightTotemRuntimeModule.Configured == totem, "每次激活应刷新本次穿戴的存量图腾");
             Check(ability.IsAbilityEnabled && player.dashAction == null, "穿上图腾应调用生产注册流程并暂存 Dash：" + path);
             Scene resource = new Scene { name = "Resource", path = path };
             SceneManager.Load(resource);

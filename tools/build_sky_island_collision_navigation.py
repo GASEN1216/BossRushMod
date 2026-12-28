@@ -168,6 +168,8 @@ for marker in layout['markers']:
   if connected.distance(Point(p[0],p[2]))>.00003:
    raise RuntimeError('Required footing disconnected: '+marker['id'])
 report={'version':1,'sourceCollisionSha256':source['sourceCollisionSha256'],'sourceLayoutSha256':source_text_sha256(args.layout.read_bytes()),'navigation':out,'preciseSolids':sorted(precise_solids),'approachRefinements':refinements,'planarRegions':{k:v['height'] for k,v in islands.items()},'obstacleBuffer':.50+tolerance,'simplificationTolerance':tolerance,'sourceSolids':source['signatureSolids'],'connectedTriangles':len(seen),'blockedFootprints':{k:json.loads(__import__('shapely').to_geojson(v)) for k,v in blocked.items()}}
+from sky_island_cover_navigation import bake
+bake(report)
 args.output.parent.mkdir(parents=True,exist_ok=True)
 staging=args.output.with_suffix(args.output.suffix+'.candidate')
 staging.write_text(json.dumps(report,separators=(',',':')),encoding='utf-8')

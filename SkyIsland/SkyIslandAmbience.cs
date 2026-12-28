@@ -267,7 +267,12 @@ namespace BossRush
                 Duckov.AudioObject audio = device.Audio;
                 if (ReferenceEquals(audio, null) && device.Root != null) audio = device.Root.GetComponent<Duckov.AudioObject>();
                 Exception error;
-                if (!ReferenceEquals(audio, null) && BossRushOfficialAudio.HasStopAll && !BossRushOfficialAudio.TryStopAll(audio, out error)) throw error;
+                if (!ReferenceEquals(audio, null) && BossRushOfficialAudio.HasStopAll)
+                {
+                    if (!BossRushOfficialAudio.TryStopAll(audio, out error)) throw error;
+                    // 循环已停，折返即可重播。启动失败和单次音效仍沿用原有间隔。
+                    if (device.Looping) device.NextSound = 0f;
+                }
             }
             catch (Exception e) { ModBehaviour.DevLog("[SkyIsland] [WARNING] 局部音效停止失败：" + e.Message); }
             device.Looping = false;

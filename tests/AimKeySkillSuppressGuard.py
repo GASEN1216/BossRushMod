@@ -130,6 +130,13 @@ def main():
         if not ok:
             errors.append(message)
 
+    shortcuts = read("Patches/UI/ModalInputShortcutPatch.cs")
+    targets = body(shortcuts, "private static IEnumerable<MethodBase> TargetMethods()")
+    for name in ("OnUIInventoryInput", "OnUIMapInput", "OnUIQuestViewInput", "OnReloadInput"):
+        require("nameof(CharacterInputControl." + name + ")" in targets, "模态输入缺少拦截 " + name)
+    require("BossRushUIKit.BlocksOfficialViewKeys" in shortcuts and "[HarmonyPrefix]" in shortcuts,
+            "模态输入需要在官方回调之前拦截")
+
     # ---- 1. 三把跟官方瞄准动作走的武器
     for name, path in MANAGERS:
         source = read(path)
@@ -138,6 +145,9 @@ def main():
             continue
         require('protectedoverridestringGetInputActionName(){return"ADS";}' in compact(source),
                 path + "：" + name + " 的技能要跟官方瞄准动作 ADS 走")
+        press = body(source, "private bool IsAdsPressed()")
+        require("returnIsInputPressed();" in press and "GetMouseButton" not in press,
+                path + "：技能只走官方动作，失效时由基类回退右键")
         text = body(source, "private void SuppressVanillaAdsIfNeeded()")
         require(text, path + "：找不到唯一的 SuppressVanillaAdsIfNeeded")
         require(before(text, "if(!adsPressed){try{boolheld;if(TryReadInputHeld(outheld))adsPressed=held;}catch{}}",
@@ -177,8 +187,15 @@ def main():
         require(state, HALBERD + "：找不到唯一的 GetAdsInputState")
         require("held=IsAdsInputHeld();" in state and "pressed=IsInputPressed();" in state,
                 HALBERD + "：GetAdsInputState 要问到官方瞄准动作（按下和按住）")
-        require("TryReadInputHeld(outheld)&&held" in body(halberd, "private bool IsAdsInputHeld()"),
-                HALBERD + "：IsAdsInputHeld 要读官方瞄准动作的按住状态")
+        require("GetMouseButton" not in state and "released=IsAdsReleasedThisFrame();" in state,
+                HALBERD + "：不要在读取官方动作前直接响应鼠标")
+        for method, action, flag, fallback in (
+            ("IsAdsInputHeld", "Held", "held", "GetMouseButton"),
+            ("IsAdsReleasedThisFrame", "ReleasedThisFrame", "released", "GetMouseButtonUp"),
+        ):
+            check = body(halberd, "private bool " + method + "()")
+            require(before(check, "if(TryReadInput" + action + "(out" + flag + ")){" + "return" + flag + ";}",
+                           "Input." + fallback + "(1)"), HALBERD + "：只有读不到官方动作才能回退鼠标 " + method)
         flat = compact(halberd)
         require(before(flat, "GetAdsInputState(outbooladsHeld,outbooladsPressed,outbooladsReleased);if(!adsHeld&&!adsPressed&&!adsReleased&&!IsActionRunning&&!isPreviewing){return;}",
                        SUPPRESS),

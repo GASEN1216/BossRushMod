@@ -242,8 +242,8 @@ def main():
          "if (atOnce)", "if (spare < 0) spare = shownLamps.FindIndex(lamp => !lamp.Wanted);", "shownLamps.RemoveAt(spare);")
     # 2026-12-25 潮位站门前坡道比门口矮 8 厘米，12 帧上不去：开局盖一块斜面。名字带 _Fit_ 才不会被当成半掩体。
     collide = read("Tidegate/TidegateBuildingCollision.cs")
-    need(body(collide, "internal static void RestoreMissingParts(Transform world)"), "潮位站坡道", "CoverStationRampLip(holder);")
-    need(body(collide, "private static void CoverStationRampLip(Transform holder)"), "潮位站坡道", '"COL_Wall_Fit_StationRampLip"', "holder.Find(name) != null")
+    need(body(collide, "internal static void RestoreMissingParts(Transform world)"), "四处旧包坡道", "COL_Wall_Fit_StoopRamp", "COL_Wall_Fit_Flight0_Ramp", "COL_Wall_Fit_Flight1_Ramp", "COL_Prop_Fit_MouthRamp")
+    need(body(collide, "private static void AlignRamp(Transform fit, string name, float foot, float top)"), "旧包坡道兼容", "collider.sharedMesh.bounds.max.y", "top - height - 0.08f")
     # 先顶街灯：点灯塔那一轮屋里四盏还没认领，先顶它们会一盏接一盏从黑里重来。
     want_rt = body(tide_rt, "private void Want(Vector4 at, Color color, float dayShare, bool atOnce)") or ""
     street, other = want_rt.find("!lamp.Wanted && lamp.DayShare <= 0f"), want_rt.find("FindIndex(lamp => !lamp.Wanted)")
@@ -267,6 +267,18 @@ def main():
     need(left, "吸口离图清零", "Shader.SetGlobalVector(IntakeId, Vector4.zero);")
     if any("IntakeId" in line and "marks != null" in line for line in left.splitlines()):
         errors.append("吸口离图清零不能带 marks != null 的条件")
+    # 倒下后只让布景走，吸口只更新水位和浮筒。必须从 Update 能到达。
+    need(update, "死亡布景入口", "if (!ready) { if (deathPending) TickAfterDeath(); return; }")
+    after = body(session, "private void TickAfterDeath()") or ""
+    floats = "if (hazards != null) hazards.TickFloats(at, Time.deltaTime);"
+    need(after, "死亡布景", "if (root == null || !entryScene.isLoaded) return;", "tide.Tick(Time.deltaTime);",
+         floats, "scenery.Tick(at, Time.deltaTime);")
+    if re.search(r"\b(enemies|hazards|extraction|loot|devices|sounds|water|map)\b", after.replace(floats, "")):
+        errors.append("死亡布景不应推进玩法")
+    intake = body(sluice_rt, "internal void TickFloats(Vector3 at, float delta)") or ""
+    need(intake, "死亡后浮筒", "DrawIntake(lake, delta, dx * dx + dz * dz, false, flowing);")
+    if any(x in intake for x in ("hold.", "announce(", "PlayAlarm(")):
+        errors.append("死亡后浮筒不应推进机关")
     # 021 声音：会话持有、每帧推进、清理时先停循环再销毁；提示音接到换相与机关；部署自检认得 Tidegate 目录。
     sounds_src = read("Tidegate/TidegateSounds.cs")
     need(build, "音效装配", "sounds = new TidegateSounds(world)")

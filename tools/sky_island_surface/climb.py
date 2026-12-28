@@ -27,7 +27,7 @@ AROUND = np.ones((3, 3))
 def walls(sid, new=True):
     """这座岛挡人的东西：旧碰撞、新盒子、岛边护栏。"""
     rows = [(r[0], np.asarray(r[1], float).reshape(-1, 3, 3)) for r in solid.gather(sid)[0]]
-    return [r for r in rows if new or not r[0].startswith("新盒")] + [("护栏", np.load(geo.GEO.parent / "col.npz")["COL_Rail_Perimeter"].astype(float).reshape(-1, 3, 3))]
+    return [r for r in rows if new or not r[0].startswith("新盒")] + [("护栏", np.load(geo.collision_path())["COL_Rail_Perimeter"].astype(float).reshape(-1, 3, 3))]
 
 
 def field(sid, rows, crop=None):

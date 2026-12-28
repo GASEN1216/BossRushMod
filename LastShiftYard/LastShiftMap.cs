@@ -30,14 +30,15 @@ namespace BossRush
         private static readonly Color PlaceColor = new Color(0.98f, 0.90f, 0.72f);
         /// <summary>第一次打开时框里要留的边：站场 168 × 132 m，四周再留这么多米放标签。</summary>
         private const float FrameMargin = 10f;
-        /// <summary>官方标题栏压着地图框顶上这一成高：站场让开它，北公路出口才不会藏在标题底下。</summary>
-        private const float HeaderShare = 0.10f;
+        /// <summary>给官方标题和班次副标题留出上方空间：站场让开它，北公路出口才不会藏在标题底下。</summary>
+        private const float HeaderShare = 0.25f;
 
         private readonly MiniMapSettings settings, previous;
         private readonly Func<string> subtitle;
         private readonly List<GameObject> places = new List<GameObject>();
         private SystemLanguage language;
         private MiniMapView framed;
+        private readonly ModMapLabelLayout labels = new ModMapLabelLayout();
         private float savedZoom;
         private MiniMapCompass compass;
         private Transform compassArrow;
@@ -126,6 +127,19 @@ namespace BossRush
             string line = subtitle == null ? null : subtitle();
             if (info != null && line != null) info.text = line;
             Frame(view, display);
+            labels.Open(view, display, title, info, LabelPriority);
+        }
+
+        private static ModMapLabelLayout.Placement LabelPriority(PointOfInterestEntry entry)
+        {
+            if (!entry.Target) return ModMapLabelLayout.Placement.Fixed;
+            string key = entry.Target.gameObject.name;
+            if (key.StartsWith("LastShiftExitMap_", StringComparison.Ordinal)) return ModMapLabelLayout.Placement.Primary;
+            if (key.StartsWith("LastShiftCluePin_", StringComparison.Ordinal) ||
+                key.StartsWith("LastShiftMapPlace_", StringComparison.Ordinal) ||
+                key == "AwenOddParcelDispatch" || entry.Target.GetComponentInParent<ModMapTravelSignpost>())
+                return ModMapLabelLayout.Placement.Secondary;
+            return ModMapLabelLayout.Placement.Fixed;
         }
 
         /// <summary>第一次打开把整座站场放进框里；之后用玩家自己调的缩放。整张图都看得见时居中站场，放大看时居中主角。</summary>
@@ -202,6 +216,7 @@ namespace BossRush
         {
             if (disposed) return;
             disposed = true;
+            labels.Close();
             MiniMapLeaseHooks.Release(this);
             ReleaseCompass();
             if (framed != null) Zoom.SetValue(framed, savedZoom, null);

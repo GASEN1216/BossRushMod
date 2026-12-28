@@ -147,7 +147,7 @@ All ten minor chiefs have **1,000** HP and a 10% chance to drop a grade 5 item:
 - **Roof Cat** (Old Street roofs): after 3 creaks within 12 m outdoors, pounces onto the street for 14% HP in 2 m (roll to dodge or hug deep eaves).
 - **Pawnbroker** (Old Street pawnshop): neutral until you crack back-room Locker 3.
 - **Wirer** (Dam Museum): strings up to 3 extra tripwires mid-fight (3 s each).
-- **Coach Driver** (Visitor Center): sleeps in the cab; noise within 40 m wakes him to drive off 60 s later.
+- **Coach Driver** (Visitor Center): sleeps in the cab. After your first visit, noise within 40 m wakes him and starts a 60 s countdown. If he spots an enemy in the last 3 s, departure is delayed. Boarding takes 3 s after combat ends and restarts if he spots another enemy.
 - **Tower Scope** (Lunar Station): only sniper on the map, watching the gate road; 1 s after lens glint deals 22% HP in 1.2 m (roll to dodge; station laser blinds him 20 s).
 - **Signalman** (Lunar Station): while alive, radar pings you inside the station wall every 45 s—hunt him first.
 

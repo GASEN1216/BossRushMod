@@ -257,6 +257,8 @@ namespace BossRush
             if (overlapCount == 1)
             {
                 character.AddnearByHalfObsticles(registeredParts);
+                character.OnSetPositionEvent -= OnCharacterMoved;
+                character.OnSetPositionEvent += OnCharacterMoved;
             }
         }
 
@@ -281,7 +283,31 @@ namespace BossRush
                 return;
             }
 
+            Unregister(character);
             overlapCounts.Remove(character);
+        }
+
+        // SetPosition 可能没有对应的 Exit。按触发盒局部坐标检查，距离换回米，
+        // 以免带旋转和缩放的沙袋按世界包围盒误留登记。
+        private void OnCharacterMoved(CharacterMainControl character, Vector3 position)
+        {
+            if (!overlapCounts.ContainsKey(character)) return;
+            BoxCollider area = GetComponent<BoxCollider>();
+            if (area != null && area.enabled)
+            {
+                Transform frame = area.transform;
+                Vector3 local = frame.InverseTransformPoint(position);
+                Vector3 closest = new Bounds(area.center, area.size).ClosestPoint(local);
+                const float radius = 0.30f;
+                if ((frame.TransformPoint(closest) - position).sqrMagnitude <= radius * radius) return;
+            }
+            Unregister(character);
+            overlapCounts.Remove(character);
+        }
+
+        private void Unregister(CharacterMainControl character)
+        {
+            character.OnSetPositionEvent -= OnCharacterMoved;
             character.RemoveNearByHalfObsticles(registeredParts);
         }
 
@@ -333,10 +359,7 @@ namespace BossRush
             foreach (var kvp in overlapCounts)
             {
                 CharacterMainControl character = kvp.Key;
-                if (character != null && registeredParts.Count > 0)
-                {
-                    character.RemoveNearByHalfObsticles(registeredParts);
-                }
+                if (character != null) Unregister(character);
             }
 
             overlapCounts.Clear();

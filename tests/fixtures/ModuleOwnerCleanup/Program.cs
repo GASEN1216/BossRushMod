@@ -158,7 +158,7 @@ namespace BossRush
         public static void EnsureInstance() { if (Instance == null) Instance = new GameObject().AddComponent<ReverseScaleEffectManager>(); }
         public void CheckCurrentEquipment() { Checks++; }
     }
-    internal partial class FlightTotemRuntimeModule { private void InitializeFlightTotemItem() { } private void InjectFlightTotemLocalization() { } }
+    internal partial class FlightTotemRuntimeModule { private void WatchLoadedFlightTotems(bool enabled) { } private void InitializeFlightTotemItem() { } private void InjectFlightTotemLocalization() { } }
     internal partial class ReverseScaleRuntimeModule { private void InitializeReverseScaleItem() { } private void InjectReverseScaleLocalization() { } }
     public class FrostmourneAbilityManager : MonoBehaviour
     {

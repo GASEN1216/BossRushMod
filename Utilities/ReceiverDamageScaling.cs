@@ -12,15 +12,21 @@ namespace BossRush
     /// </summary>
     internal static class ReceiverDamageScaling
     {
-        private static readonly Dictionary<DamageReceiver, Func<DamageInfo, float>> scalers =
-            new Dictionary<DamageReceiver, Func<DamageInfo, float>>();
+        private struct ScalingRule
+        {
+            internal Func<DamageInfo, float> Multiplier;
+            internal bool ProtectsHealth;
+        }
+
+        private static readonly Dictionary<DamageReceiver, ScalingRule> scalers =
+            new Dictionary<DamageReceiver, ScalingRule>();
 
         internal static bool IsArmed { get { return scalers.Count > 0; } }
 
-        internal static void Register(DamageReceiver receiver, Func<DamageInfo, float> multiplier)
+        internal static void Register(DamageReceiver receiver, Func<DamageInfo, float> multiplier, bool protectsHealth = false)
         {
             if (receiver == null || multiplier == null) return;
-            scalers[receiver] = multiplier;
+            scalers[receiver] = new ScalingRule { Multiplier = multiplier, ProtectsHealth = protectsHealth };
         }
 
         internal static void Unregister(DamageReceiver receiver)
@@ -31,14 +37,33 @@ namespace BossRush
         internal static void Apply(DamageReceiver receiver, ref DamageInfo info)
         {
             if (scalers.Count == 0 || ReferenceEquals(receiver, null) || !(info.damageValue > 0f)) return;
-            Func<DamageInfo, float> multiplier;
-            if (!scalers.TryGetValue(receiver, out multiplier)) return;
+            ScalingRule rule;
+            if (scalers.TryGetValue(receiver, out rule)) Scale(rule.Multiplier, ref info);
+        }
+
+        private static void Scale(Func<DamageInfo, float> multiplier, ref DamageInfo info)
+        {
             try
             {
                 float scale = multiplier(info);
                 if (scale >= 0f && scale < 1f) info.damageValue *= scale;
             }
             catch (Exception e) { ModBehaviour.DevLog("[ReceiverDamageScaling] 倍率计算失败，按原伤害处理: " + e.Message); }
+        }
+
+        // 主动命中直接扣血时，仍按核心受击体的保护计算。只取一次，避免同一条血量重复缩放。
+        internal static void ApplyTo(Health health, ref DamageInfo info)
+        {
+            if (scalers.Count == 0 || health == null || !(info.damageValue > 0f)) return;
+            foreach (var entry in scalers)
+            {
+                // 货箱、铁皮等局部护甲只保护对应部位，不应扩大到整条生命值。
+                if (!entry.Value.ProtectsHealth) continue;
+                DamageReceiver receiver = entry.Key;
+                if (receiver == null || receiver.useSimpleHealth || receiver.health != health) continue;
+                Scale(entry.Value.Multiplier, ref info);
+                return;
+            }
         }
 
         internal static void ResetStaticCaches()

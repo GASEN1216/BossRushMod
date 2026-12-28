@@ -177,6 +177,22 @@ def prepare(project, invocation):
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / BUNDLE, destination)
     hashes[BUNDLE] = sha(ROOT / BUNDLE)
+    # 仅读入 BRCM 的生产代码。物品系统及其配置不属于本夹具。
+    codec = ROOT / "Integration/Collectibles/CollectibleShowcaseModels.cs"
+    raw = codec.read_text(encoding="utf-8-sig")
+    constants = [line for line in raw.splitlines() if "private const " in line and
+                 any(k in line for k in ("BrcmMagic", "MaxVertices"))]
+    start = raw.index("internal sealed class DecodedModel")
+    stop = raw.index("private static ItemGraphicInfo BuildStandeeTemplate", start)
+    (assets / codec.name).write_text("using System; using System.IO; using UnityEngine;\n"
+        "namespace BossRush { internal static class CollectibleShowcaseModels {\n"
+        + "\n".join(constants) + "\n" + raw[start:stop] + "\n} }\n", encoding="utf-8")
+    hashes[codec.relative_to(ROOT).as_posix()] = sha(codec)
+    for model in sorted((ROOT / "Assets/FieldAdventures").glob("*.brcm")):
+        relative = model.relative_to(ROOT)
+        (mod_root / relative).parent.mkdir(exist_ok=True, parents=True)
+        shutil.copy2(model, mod_root / relative)
+        hashes[relative.as_posix()] = sha(model)
     packages = project / "Packages"
     packages.mkdir(exist_ok=True)
     dependencies = {"com.unity.render-pipelines.universal": "14.0.11"}

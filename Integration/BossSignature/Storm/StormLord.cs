@@ -1023,7 +1023,9 @@ namespace BossRush
             {
                 float k = t / seconds;
                 Fly(path, path.Total * (0.4f * k + 0.6f * k * k));
-                Arena.Scatter(t - (seconds - 1.2f));
+                // Scatter 在零点之前 1.1 秒就会砸第一件。先等到最后 1.2 秒再让它接手，
+                // 给三只箱子留一秒，纸月亮在结束前 0.2 秒收走，避免和拆场同帧。
+                if (t >= seconds - 1.2f) Arena.Scatter(t - (seconds - 0.2f));
                 yield return null;
             }
         }

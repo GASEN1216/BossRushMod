@@ -27,7 +27,7 @@ using UnityEngine;
 
 namespace BossRush
 {
-    internal static class BestiaryWeaponTraits
+    internal static partial class BestiaryWeaponTraits
     {
         private const string ModifierContext = "Bestiary weapon trait";
         private const int PendingSlots = 32, SlowSlots = 12, MarkSlots = 16, ShoveSlots = 24, RecentSlots = 16, ShockSlots = 16, OverlapSlots = 32;
@@ -57,7 +57,15 @@ namespace BossRush
             internal readonly List<BossRushStatModifierRecord> Records = new List<BossRushStatModifierRecord>(2);
         }
 
-        private struct Mark { internal Health Health; internal float Until; }
+        private struct Mark
+        {
+            internal Health Health;
+            internal float Until;
+            internal int Weapon;
+            internal UnityEngine.Events.UnityAction<DamageInfo> Listener;
+            internal bool Killed;
+            internal Vector3 Point;
+        }
         private struct Shove { internal CharacterMainControl Who; internal Vector3 Velocity; internal float Until; }
         private struct Recent { internal Health Health; internal CharacterMainControl Victim; internal int Biome; internal Vector3 Point; internal float At; }
         private struct Shock { internal Health Health; internal float At; }
@@ -194,6 +202,7 @@ namespace BossRush
                 lastMain = main;
             }
             PollHeld(main, now);
+            StormFrame(main, now);
             if (pendingCount == 0 && slowCount == 0 && shoveCount == 0 && recentCount == 0 && markCount == 0) return;
             try
             {
@@ -228,6 +237,7 @@ namespace BossRush
                 heldTrait = BestiaryItemCatalog.TraitOf(heldTypeId);
                 lastBullets = heldGun != null ? heldGun.BulletCount : 0;
                 lastSwing = false;
+                StormSwitch(main, heldTypeId);
             }
             if (heldTrait < 0 || agent == null) return;
             try
@@ -246,6 +256,7 @@ namespace BossRush
                     fired = swing && !lastSwing;
                     lastSwing = swing;
                 }
+                StormHeld(main, now, fired);
                 if (!fired || now - lastFireFeelAt < FireFeelGap) return;
                 lastFireFeelAt = now;
                 Vector3 dir = main.CurrentAimDirection;
@@ -288,6 +299,12 @@ namespace BossRush
                         if (travel > 0.05f)
                         {
                             StartShove(victim, -dir * BestiaryItemCatalog.PullSpeed, now + travel / BestiaryItemCatalog.PullSpeed);
+                            if (p.Storm && heldTypeId == p.Weapon && lineOwner == main)
+                            {
+                                hooked = victim;
+                                pulledAt = now;
+                                pullDistance = travel;
+                            }
                             Pulls++;
                             TraitProcs[p.Trait]++;
                             Vector3 lift = Vector3.up * BestiaryAbilityFx.BodyLift;
@@ -296,7 +313,7 @@ namespace BossRush
                     }
                     break;
                 case BestiaryItemCatalog.TraitMark:
-                    if (!dead && AddMark(h, now + BestiaryItemCatalog.MarkSeconds)) BestiaryAbilityFx.HitPuff(p.Point, BestiaryFxStyle.Acid);
+                    if (!dead && AddMark(h, now + BestiaryItemCatalog.MarkSeconds, p.Storm ? p.Weapon : 0)) BestiaryAbilityFx.HitPuff(p.Point, BestiaryFxStyle.Acid);
                     TraitProcs[p.Trait]++;
                     break;
                 case BestiaryItemCatalog.TraitFrost:
@@ -311,7 +328,19 @@ namespace BossRush
                     }
                     break;
                 case BestiaryItemCatalog.TraitChain:
-                    Chain(p, main, now);
+                    if (!p.Storm) Chain(p, main, now);
+                    else
+                    {
+                        var gear = MoonwatchRuntimeModule.Gear;
+                        var electric = GameplayDataSettings.Buffs.Electric;
+                        bool wet = victim.BodyInWater || victim.HeadInWater || victim.Swimming || gear != null && gear.Soaked(victim);
+                        if (StormWeaponRhythm.Conducts(wet, electric && victim.HasBuff(electric.ID)))
+                        {
+                            int before = ChainHits;
+                            Chain(p, main, now);
+                            if (ChainHits > before) StormMoveUses[p.Trait]++;
+                        }
+                    }
                     break;
                 case BestiaryItemCatalog.TraitBurst:
                     Burst(p, main);
@@ -518,12 +547,43 @@ namespace BossRush
         // ---------------- 注射枪：标记 ----------------
 
         /// <summary>标上（或续上）；返回 true 表示是新标上的（出一次特效）。满了顶掉最早到期的那个。</summary>
-        private static bool AddMark(Health h, float until)
+        private static void Unmark(int i)
+        {
+            var m = marks[i];
+            marks[i] = default(Mark);
+            if (m.Health && m.Listener != null && m.Health.OnDeadEvent != null)
+                m.Health.OnDeadEvent.RemoveListener(m.Listener);
+        }
+
+        private static void ArmMark(int index, Health h, int weapon)
+        {
+            if (weapon == 0 || marks[index].Listener != null || h.OnDeadEvent == null) return;
+            marks[index].Weapon = weapon;
+            marks[index].Listener = delegate(DamageInfo info)
+            {
+                if (!ReferenceEquals(info.fromCharacter, lastMain) || !lastMain) return;
+                for (int i = 0; i < markCount; i++)
+                {
+                    if (!ReferenceEquals(marks[i].Health, h) || Time.time >= marks[i].Until) continue;
+                    marks[i].Point = h.transform.position;
+                    marks[i].Killed = true;
+                    break;
+                }
+            };
+            h.OnDeadEvent.AddListener(marks[index].Listener);
+        }
+
+        private static bool AddMark(Health h, float until, int weapon)
         {
             for (int i = 0; i < markCount; i++)
             {
                 if (!ReferenceEquals(marks[i].Health, h)) continue;
-                if (until > marks[i].Until) marks[i].Until = until;
+                if (marks[i].Killed) return false;
+                if (weapon != 0 || marks[i].Weapon == 0)
+                {
+                    if (until > marks[i].Until) marks[i].Until = until;
+                    ArmMark(i, h, weapon);
+                }
                 return false;
             }
             int slot = markCount;
@@ -533,7 +593,9 @@ namespace BossRush
                 for (int i = 1; i < MarkSlots; i++) if (marks[i].Until < marks[slot].Until) slot = i;
             }
             else markCount++;
+            Unmark(slot);
             marks[slot] = new Mark { Health = h, Until = until };
+            ArmMark(slot, h, weapon);
             return true;
         }
 
@@ -542,9 +604,16 @@ namespace BossRush
             for (int i = markCount - 1; i >= 0; i--)
             {
                 Health h = marks[i].Health;
-                if (h != null && !h.IsDead && now < marks[i].Until) continue;
+                if (!marks[i].Killed && h != null && !h.IsDead && now < marks[i].Until) continue;
+                Mark mark = marks[i];
+                Unmark(i);
                 marks[i] = marks[--markCount];
                 marks[markCount] = default(Mark);
+                if (mark.Killed && lastMain && lastMain.Health && !lastMain.Health.IsDead)
+                {
+                    MakeZone(mark.Weapon, mark.Point, BestiaryFxStyle.Acid, 2.6f, 3.6f, 14f, now);
+                    StormMoveUses[BestiaryItemCatalog.TraitMark]++;
+                }
             }
         }
 
@@ -718,7 +787,8 @@ namespace BossRush
             }
             shoveCount = 0;
             for (int i = 0; i < PendingSlots; i++) pending[i] = default(Pending);
-            for (int i = 0; i < MarkSlots; i++) marks[i] = default(Mark);
+            for (int i = 0; i < markCount; i++) Unmark(i);
+            ClearStorm();
             for (int i = 0; i < RecentSlots; i++) recents[i] = default(Recent);
             for (int i = 0; i < ShockSlots; i++) shocks[i] = default(Shock);
             for (int i = 0; i < OverlapSlots; i++) overlap[i] = null;

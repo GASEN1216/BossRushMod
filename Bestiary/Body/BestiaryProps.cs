@@ -196,6 +196,14 @@ namespace BossRush
                 else holder.transform.localScale = Vector3.one * look.Size;
                 Pose(holder.transform, look);
                 Bind(holder, character);
+                if (look.Model == "night_subject_blindfold")
+                {
+                    // 布条与头顶留有空隙，俯视会看到白眼。只在布成功挂上后收起这只角色的眼睛。
+                    CustomFaceInstance face = character.characterModel.CustomFace;
+                    CustomFacePart eyes = face != null && face.eyePart != null ? face.eyePart.PartInstance : null;
+                    if (eyes != null && !holder.transform.IsChildOf(eyes.transform))
+                        holder.AddComponent<BestiaryBlindfold>().Cover(eyes.gameObject);
+                }
             }
             catch
             {
@@ -503,6 +511,34 @@ namespace BossRush
             return agent != null && agent.gameObject.activeSelf ? 1 : 0;
         }
 #endif
+    }
+
+    /// <summary>蒙眼布和眼睛一起随角色显隐。只恢复自己关过的眼睛，卸下布条时保留原来的脸。</summary>
+    internal sealed class BestiaryBlindfold : MonoBehaviour
+    {
+        private GameObject eyes;
+        private bool covered;
+
+        internal void Cover(GameObject eyePart)
+        {
+            eyes = eyePart;
+            if (isActiveAndEnabled) HideEyes();
+        }
+
+        private void OnEnable() { HideEyes(); }
+
+        private void HideEyes()
+        {
+            if (eyes == null || !eyes.activeSelf) return;
+            eyes.SetActive(false);
+            covered = true;
+        }
+
+        private void OnDisable()
+        {
+            if (covered && eyes != null) eyes.SetActive(true);
+            covered = false;
+        }
     }
 
     /// <summary>招牌件复制品身上的租约：销毁时还给 BestiaryBodyAssets 一次（幂等）。</summary>

@@ -24,6 +24,12 @@ ISLANDS = {"A": (0, 0, -220, 110, 85), "B": (0, 5, -95, 130, 105), "C": (-165, 1
            "S1": (-290, 7, -100, 60, 50), "S2": (-282.5, 13, 100, 55, 55), "S3": (302.5, 10, -65, 65, 65), "S4": (295, 26, 75, 65, 65)}
 
 
+def collision_path():
+    """优先用本次导出物，缺失时回到与场景包一起归档的三角面。"""
+    candidate = WORK / "col.npz"
+    return candidate if candidate.is_file() else ROOT / "ArtSource/SkyIsland/surface/col.npz"
+
+
 def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 

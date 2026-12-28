@@ -48,6 +48,7 @@ namespace BossRush
             it.Listen(false);
             it.Quiet();
             StormBellFormula.Remove();
+            CraftingRecipeRegistry.Remove(StormKiteFormula.Id);
             Destroy(it.gameObject);
         }
 
@@ -103,6 +104,7 @@ namespace BossRush
             {
                 nextRecipe = Time.unscaledTime + 2f;
                 StormBellFormula.EnsureInjected();
+                if (!CraftingRecipeRegistry.IsInjected(StormKiteFormula.Id)) CraftingRecipeRegistry.EnsureInjected(StormKiteFormula.Id);
             }
             int now = NewWeaponEquipState.HeldWeaponTypeId;
             if (now != held) Switch(now);

@@ -178,8 +178,10 @@ def inline_payload(tree, meshes):
 
 
 def inline_record(raw, payload):
-    assert len(payload) > 0 and len(payload) % 4 == 0 and raw.endswith(ZERO_STREAM)
-    record = pack('<I', len(payload)) + payload
+    assert len(payload) > 0 and raw.endswith(ZERO_STREAM)
+    # Unity 把内嵌字节数组补齐到四字节边界。潮闸镇的单通道水面遮罩有一个尾垫字节，
+    # 它只属于序列化记录，写进流式成员的大小仍是有效数据的长度。
+    record = pack('<I', len(payload)) + payload + bytes(-len(payload) % 4)
     position = raw.find(record)
     assert position >= 0 and raw.find(record, position + 1) == -1, '无法唯一定位原始内嵌数据字段'
     assert position + len(record) <= len(raw) - len(ZERO_STREAM)

@@ -36,8 +36,8 @@ namespace BossRush
     }
 
     /// <summary>
-    /// 涨潮时从水里上岸。官方游泳把浮得比水线高的人往下压（每秒 1 米），这时人又不贴地，每帧往坡上推的那一点随帧率变小：
-    /// 帧率越高越上不去，石阶和岸坡都会顶在半路。主角在往前游、脚下已经是能走的面时，不再往下压。
+    /// 官方 UpdateSwim 在本帧移动后关闭贴地并写入浮力。只清掉下压速度，下一帧仍会撞坡，
+    /// 每次碰撞都损失一部分水平速度，帧率越高越慢。往可走坡面上游时让下一步沿地面走。
     /// </summary>
     [HarmonyPatch(typeof(CharacterMainControl), "UpdateSwim")]
     [BossRushPack(BossRushPackIds.Tidegate)]
@@ -47,17 +47,25 @@ namespace BossRush
         {
             if (!__instance.Swimming || !TidegateSwimDashPatch.BlocksDash(__instance)) return;
             Movement movement = __instance.movementControl;
-            if (movement == null || movement.Velocity.y >= 0f || movement.MoveInput.sqrMagnitude < 0.01f) return;
-            if (FootingBelow(__instance.transform.position)) movement.SetYVelocity(0f);
+            if (movement == null || movement.Velocity.y >= 0f) return;
+            Vector3 input = movement.MoveInput;
+            if (input.sqrMagnitude < 0.01f) return;
+            RaycastHit hit;
+            if (!FootingBelow(__instance.transform.position, out hit)) return;
+
+            movement.SetYVelocity(0f);
+            // 正在逆坡前进时沿用步行的重力和贴地。下一次 UpdateSwim 会先按实际水深重新设置。
+            // 门槛避开平地和横游时法线的微小误差，不给人物额外冲量。
+            Vector3 normal = hit.normal;
+            if (input.x * normal.x + input.z * normal.z < -0.05f) movement.SetGravityFactor(1f);
         }
 
         /// <summary>脚底往下 12 厘米以内有没有坡度 45 度以内的地面或台阶。</summary>
-        private static bool FootingBelow(Vector3 feet)
+        private static bool FootingBelow(Vector3 feet, out RaycastHit hit)
         {
             int ground = GameplayDataSettings.Layers.groundLayerMask.value | GameplayDataSettings.Layers.wallLayerMask.value;
-            RaycastHit hit;
             return Physics.SphereCast(feet + Vector3.up * 0.6f, 0.27f, Vector3.down, out hit, 0.45f, ground, QueryTriggerInteraction.Ignore)
-                && hit.normal.y > 0.7f;
+                && hit.normal.y >= 0.70710677f; // cos(45°)
         }
     }
 }

@@ -193,6 +193,8 @@ namespace BossRush
             return region == "main" && (player.transform.position - at).sqrMagnitude < distance * distance;
         }
 
+        private const float CoachBoardingSeconds = 3f;
+
         private void DriveAway()
         {
             if (luggage && !Watching(luggage.position, 40))
@@ -202,9 +204,19 @@ namespace BossRush
             }
             if (departure <= 0 || !Bus) return;
             Post driver = chiefs["dabasiji"];
-            if (driver.Dead) { StopCoach(); return; }
-            // 没在打架的司机先走到车门口
-            if (!boarding && elapsed >= departure - 3 && driver.Alive && driver.AI && !driver.AI.searchedEnemy && !driver.Sleeping)
+            if (driver.Dead || driver.Issued && !driver.Alive) { StopCoach(); return; }
+            if (elapsed < departure - CoachBoardingSeconds) return;
+
+            // 即使在最后一刻交火，也要在脱战后留足三秒上车。交火期间由官方 AI 接管。
+            var target = driver.Alive && driver.AI ? driver.AI.searchedEnemy : null;
+            if (target && !target.IsDead)
+            {
+                departure = elapsed + CoachBoardingSeconds;
+                if (boarding && driver.March?.Id == "board") driver.March = null;
+                boarding = false;
+                return;
+            }
+            if (!boarding && driver.Alive && driver.AI && !driver.Sleeping)
             {
                 boarding = true;
                 driver.March = new Route { Id = "board", Points = new[] { CoachDoor }, Wait = new float[1] };
@@ -217,8 +229,8 @@ namespace BossRush
             luggage.position = new Vector3(398, 9.5f, -199);
             foreach (var part in platform.GetComponentsInChildren<Renderer>(true))
                 if (part.name != "VIS_Prop_p008") part.transform.SetParent(luggage, true);
-            foreach (var part in platform.GetComponentsInChildren<Collider>(true))
-                if (part.bounds.center.z < -197.5f) part.transform.SetParent(luggage, true);
+            // 开走后导航会开放站台。旧碰撞留在 bus_on，随 StartMotion 一起停用，
+            // 不让已经开放的通道中央残留一排挡住守备的箱子。
             states.StartMotion("outer.bus", "bus");
             Bus = false;
             Transform body = states.Mover("bus");

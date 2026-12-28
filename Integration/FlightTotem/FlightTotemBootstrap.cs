@@ -26,6 +26,7 @@ namespace BossRush
         public override void OnAwake(ModBehaviour owner)
         {
             _owner = owner;
+            WatchLoadedFlightTotems(true);
         }
 
         public override void OnDestroy()
@@ -41,6 +42,7 @@ namespace BossRush
         /// </summary>
         internal void InitializeFlightTotemSystem()
         {
+            if (systemCleanupCompleted) WatchLoadedFlightTotems(true);
             systemCleanupCompleted = false;
             AbilitySystemHelper.InitializeSystem(
                 config: FlightConfig.Instance,
@@ -123,6 +125,7 @@ namespace BossRush
             CancelPendingEquipmentCheck();
             if (systemCleanupCompleted) return;
             systemCleanupCompleted = true;
+            WatchLoadedFlightTotems(false);
             AbilitySystemHelper.CleanupSystem(
                 config: FlightConfig.Instance,
                 cleanupManager: () => FlightAbilityManager.Cleanup(),

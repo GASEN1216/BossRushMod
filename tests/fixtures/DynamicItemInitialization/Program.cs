@@ -304,6 +304,9 @@ internal static class Program
     {
         int[] published = BossRushDynamicItemRegistry.GetPublishedTypeIds();
         int[] itemLedger = Ledger.Ids.Except(new[] { DragonBreathConfig.BUFF_ID, PhantomWitchConfig.CurseBuffID }).ToArray();
+        Check(new[] { 500534, 500535, 500536 }.All(id =>
+            published.Count(value => value == id) == 1 && StormArmsConfig.TypeIds().Contains(id)),
+            "Storm Kite, Storm Heart and Stormscale must each be published once via StormArms");
         Check(published.SequenceEqual(itemLedger),
             "published registration plans differ from the TypeID ledger. Missing: "
             + string.Join(", ", itemLedger.Except(published)) + ". Extra: " + string.Join(", ", published.Except(itemLedger)));

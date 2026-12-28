@@ -162,6 +162,17 @@ namespace BossRush
             if (mark) Pin(mark.name, mark.position, text, new Color(.98f,.82f,.5f), null, Secondary);
         }
 
+        private readonly ModMapLabelLayout labels = new ModMapLabelLayout();
+        private readonly System.Collections.Generic.HashSet<GameObject> priorityPoints =
+            new System.Collections.Generic.HashSet<GameObject>();
+
+        private ModMapLabelLayout.Placement LabelPriority(PointOfInterestEntry entry)
+        {
+            if (!entry.Target || !points.Contains(entry.Target.gameObject)) return ModMapLabelLayout.Placement.Fixed;
+            return priorityPoints.Contains(entry.Target.gameObject)
+                ? ModMapLabelLayout.Placement.Primary : ModMapLabelLayout.Placement.Secondary;
+        }
+
         private void Flush()
         {
             foreach (var near in specs)
@@ -187,6 +198,7 @@ namespace BossRush
                 LocalizationHelper.InjectLocalization(key, spec.Label);
                 var go = new GameObject(key);
                 points.Add(go);
+                if (spec.Icon || spec.Boss) priorityPoints.Add(go);
                 go.transform.SetParent(root, false);
                 go.transform.position = spec.At;
                 var poi = go.AddComponent<SimplePointOfInterest>();
@@ -201,9 +213,11 @@ namespace BossRush
 
         private void ClearPoints()
         {
+            labels.Invalidate();
             foreach (GameObject point in points)
                 if (point) { point.SetActive(false); UnityEngine.Object.Destroy(point); }
             points.Clear();
+            priorityPoints.Clear();
         }
 
         internal void Invalidate() { dirty = true; }
@@ -422,7 +436,13 @@ namespace BossRush
             foreach (var entry in display.GetComponentsInChildren<MiniMapDisplayEntry>())
                 if (entry.Master == display && entry.SceneID == sheet.SceneID)
                     ((RectTransform)entry.transform).sizeDelta = new Vector2(sheet.imageWorldSize, height);
-            if (shownRegion == "main") { view.CeneterPlayer(); return; }
+            if (shownRegion == "main")
+            {
+                view.CeneterPlayer();
+                labels.Open(view, display, title, null, LabelPriority);
+                return;
+            }
+            labels.Close();
             var frame = display.transform.parent as RectTransform;
             if (!frame || Zoom == null || ZoomMax == null || !floorPlan) return;
             originalMax = (float)ZoomMax.GetValue(view);
@@ -463,6 +483,7 @@ namespace BossRush
         public void Dispose()
         {
             disposed = true;
+            labels.Close();
             MiniMapLeaseHooks.Release(this);
             RestoreZoom();
             ReleaseCompass();

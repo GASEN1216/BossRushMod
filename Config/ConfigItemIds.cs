@@ -292,5 +292,8 @@ namespace BossRush
         public const int AnchorChainCannon = 500531; // 锚链炮（沉锚）
         public const int SpikeRepeater = 500532; // 道钉连弩（脱轨）
         public const int Sailblade = 500533; // 帆刃（长帆）
+        public const int StormKite = 500534;
+        public const int StormHeart = 500535;
+        public const int Stormscale = 500536;
     }
 }

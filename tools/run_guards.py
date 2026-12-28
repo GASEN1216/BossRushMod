@@ -51,6 +51,7 @@ DURATIONS_FILE = os.path.join(REPO_ROOT, "Build", "guard-durations.json")
 # 需要实机日志/游戏进程的脚本，不属于结构守卫，默认不跑
 SKIP_ALWAYS = {"SmokeLogScan.py"}
 EXTERNAL_ARTIFACT_GUARDS = {
+    "ResourceReleaseManifestCoverageGuard.py", "RaidBundleStreamGuard.py",
     "EclipseBloomAuthoredBundleGuard.py",
     "ModeGPresentationAssetGuard.py", "ModeHPresentationAssetGuard.py",
     "PortableSafeZoneDeviceBundleGuard.py", "BaseBuildingResourcePropertyTest.py",
@@ -58,6 +59,7 @@ EXTERNAL_ARTIFACT_GUARDS = {
     "SkyIslandFxBundleGuard.py", "SkyIslandCollisionNavigationPropertyTest.py",
     "SkyIslandShadowStabilityPropertyTest.py",
     "SkyIslandFloraGeometryPropertyTest.py",
+    "StormEyeIslandsPropertyTest.py",  # 两图作者原件中的导航三角面与潮滩高度
     # 2026-11-12 读图通则：证据在 local-only 的 ArtSource 下
     "TidegateReadabilityPropertyTest.py", "TidegateBuildingCollisionPropertyTest.py",
     "LastShiftReadabilityPropertyTest.py", "SkyIslandReadabilityPropertyTest.py",

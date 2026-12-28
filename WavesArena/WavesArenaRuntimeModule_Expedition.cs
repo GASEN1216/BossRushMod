@@ -21,8 +21,10 @@ namespace BossRush
             {
                 order = ArenaExpeditionOrder.FromLegacyMode(BossesPerWave, InfiniteHellMode);
             }
-            ArenaExpeditionRun run = ArenaExpeditionRun.Create(order, filtered,
-                preset => preset != null && IsEarlyWaveExcludedBoss(preset.name));
+            var unlocked = order.Lineup == ArenaExpeditionLineup.Single && owner != null && !owner.IsModeDActive
+                ? ArenaStormDuel.Unlocked() : null;
+            ArenaExpeditionRun run = ArenaExpeditionRun.WithStorm(order, filtered, unlocked,
+                preset => preset != null && (IsEarlyWaveExcludedBoss(preset.name) || ArenaStormDuel.Handles(preset)));
             ArenaExpeditionState.Begin(run);
             expeditionWaveHeld = false;
             ArenaTrials.Begin(this, run, IsExpeditionTrialLive);
@@ -66,6 +68,7 @@ namespace BossRush
         private List<EnemyPresetInfo> ResolveRunPresets(List<EnemyPresetInfo> filtered)
         {
             ArenaExpeditionRun run = ArenaExpeditionState.Current;
+            if (!InfiniteHellMode && run != null && run.StormPool != null) return run.StormPool;
             if (InfiniteHellMode || run == null || !run.HasQueue) return filtered;
             return run.Queue;
         }
@@ -336,7 +339,8 @@ namespace BossRush
             string suffix = string.Empty;
             if (run.Order.Tier != ArenaExpeditionTier.Standard) suffix += " · " + ArenaExpeditionTuning.TierName(run.Order.Tier);
             if (run.Order.Raise > 0) suffix += " · " + ArenaExpeditionRaise.Label(run.Order.Raise);
-            if (run.HasQueue) suffix += " · " + ArenaExpeditionTuning.LengthName(run.Order.Length);
+            if (run.IsDuel) suffix += " · " + run.Finale.displayName;
+            else if (run.HasQueue) suffix += " · " + ArenaExpeditionTuning.LengthName(run.Order.Length);
             return suffix;
         }
 

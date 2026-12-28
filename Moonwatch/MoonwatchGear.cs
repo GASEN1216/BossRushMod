@@ -198,6 +198,7 @@ namespace BossRush
         }
 
         private readonly MoonwatchAbilities abilities = new MoonwatchAbilities();
+        internal bool Soaked(CharacterMainControl who) { return abilities.Soaked(who); }
         internal void Soak(CharacterMainControl who) { abilities.Soak(who); }
 
         internal readonly MoonwatchTools Tools = new MoonwatchTools();

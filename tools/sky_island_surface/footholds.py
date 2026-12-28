@@ -1,7 +1,7 @@
 """旧图上没有、后来新立的三样硬件：
 
 HalfStone / HalfHay  鸣风栈道、悬根林、青穗梯田空地上的半身掩体（苔石、草垛），一米二到一米四高。
-        只落在原来就有散石的地方：寻路网给每块散石留了一圈空，新石头整个待在这圈里，离寻路网边至少 GAP 米，敌人照样绕得开。旧散石正好被包在里头。
+        鸣风栈道 E7、E8 用专门烘的两圈，其余落在原来的散石处：寻路网给每块石头留了一圈空，新石头整个待在这圈里，离寻路网边至少 GAP 米，敌人照样绕得开。旧散石正好被包在里头。
 StairDock     码头屋侧面的五级台阶，每级高 35 到 51 厘米，人抬脚只够 25：每级前头加半高的垫脚石，再压一块看不见的斜面（和 steps.py 的门阶同一个做法）。
 StairLookout  残星瞭台背后的石阶太陡（两米六的高差只有一米七的进深），前头接出一段缓的石阶，盖住旧的，上半截补两块木踏板。
 
@@ -29,7 +29,8 @@ from wares import haymow  # noqa: E402
 GAP, SKIN = .42, .03                                         # 石头离寻路网边多远；碰撞盒比石头缩进多少
 # 岛 → [(空圈中心 x, z, 种类, 顶多高)]：中心写大概的就行，落到最近的一圈空里
 COVER = {
-    "E": [(-7.4, 54.9, "Stone", 1.34), (0.1, 113.9, "Stone", 1.30), (56.6, 81.5, "Stone", 1.38), (51.1, 92.4, "Stone", 1.26), (12.1, 117.0, "Stone", 1.24), (64.1, 83.7, "Stone", 1.22), (3.8, 49.0, "Stone", 1.24)],
+    "E": [(-7.4, 54.9, "Stone", 1.34), (0.1, 113.9, "Stone", 1.30), (56.6, 81.5, "Stone", 1.38), (51.1, 92.4, "Stone", 1.26), (12.1, 117.0, "Stone", 1.24), (64.1, 83.7, "Stone", 1.22), (3.8, 49.0, "Stone", 1.24),
+          (5., 74., "Stone", 1.34), (-24., 48., "Stone", 1.30)],
     "D": [(-113.4, 77.7, "Stone", 1.34), (-112.8, 64.5, "Stone", 1.26), (-123.0, 71.7, "Stone", 1.30), (-116.2, 47.6, "Stone", 1.38), (-166.1, 29.9, "Stone", 1.32), (-213.8, 93.0, "Stone", 1.24), (-213.1, 106.4, "Stone", 1.34),
           (-147.9, 81.9, "Stone", 1.28), (-212.3, 72.6, "Stone", 1.30), (-170.2, 53.1, "Stone", 1.24), (-102.2, 56.4, "Stone", 1.30)],
     "C": [(-168.2, -72.6, "Hay", 1.36), (-209.2, -103.8, "Stone", 1.28), (-138.8, -94.9, "Hay", 1.30), (-148.1, -78.0, "Stone", 1.26), (-191.4, -94.5, "Hay", 1.34), (-215.8, -93.2, "Stone", 1.34), (-168.4, -47.4, "Stone", 1.30),
@@ -289,7 +290,13 @@ def solids(sid, made):
         if row["island"] != sid:
             continue
         if row["kind"] == "HalfHay":
-            out += [dict(r, name="%s%s" % (row["id"], r["name"])) for r in steps.column("", ground, row["at"][[0, 2]], 1.74, row["tall"] - .10)]
+            # 用实测切面收肩。三层共九盒，末尾必须恰好一位数字，RegisterCovers 才能按垛分组。
+            tall = row["tall"]
+            bottom = ground
+            for layer, (width, top) in enumerate(((1.74, tall * .56), (1.36, tall * .77), (1.12, tall - .10))):
+                for k, box in enumerate(steps.column("", bottom, row["at"][[0, 2]], width, ground + top - bottom)):
+                    out.append(dict(box, name=row["id"] + str(layer * 3 + k)))
+                bottom = ground + top
         else:
             out += boxes(row["id"], made[row["id"]], ground)
     for k, (isle, x, z, long, deep, turn, tall) in enumerate(TOES):

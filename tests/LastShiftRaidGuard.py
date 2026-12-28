@@ -82,6 +82,11 @@ def body(text, signature):
     return m.group(0) if m else ''
 
 
+# 只管游戏副作用。车身、信号、灯光的运动由实机判定。
+death = body(session, 'private void TickAfterDeath()')
+visual = body(files.get('LastShiftTrains.cs', ''), 'internal void TickScenery(')
+if not death or not visual or re.search(r'(?:enemies|loot|extraction|trains)\??\.Tick\(|\.Damage\(|\.Hurt\(|\.TryExtract\(', death + visual):
+    errors.append('阵亡镜头不得推进战斗、撤离、战利品或列车伤害')
 completed = body(entry, 'protected override void OnInteractCompleted()')
 board = body(yuxiang, 'private async UniTask Board(')
 converse = body(yuxiang, 'private async UniTask Converse(')

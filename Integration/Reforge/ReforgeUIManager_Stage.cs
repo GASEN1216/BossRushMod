@@ -58,7 +58,7 @@ namespace BossRush
             get
             {
                 return panelHeight - Padding - MainButtonHeight - StatusHeight - 10f
-                    - (affixMode ? LineHeight : AutoButtonHeight + 10f + ReforgeControlsHeight);
+                    - (affixMode || quenchMode ? LineHeight : AutoButtonHeight + 10f + ReforgeControlsHeight);
             }
         }
 

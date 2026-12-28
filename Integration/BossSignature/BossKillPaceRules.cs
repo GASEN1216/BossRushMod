@@ -70,6 +70,22 @@ namespace BossRush
         /// <summary>现在超前几成，负数是落后。seconds 是最快几秒；进度条放长到「超前到顶时正好这么多秒打完」。</summary>
         internal float Lead(float seconds) { return Dealt - Elapsed * (1f - BossKillPaceRules.Burst) / seconds; }
 
+        /// <summary>火焰吸收晚一帧到账，先记下本次实际扣掉、且确实计入进度的血。被盾挡住的部分不能再退一次。</summary>
+        internal float RefundLimit(float life, float maxHealth)
+        {
+            if (!running || !(maxHealth > 0f) || !(life < lastLife)) return 0f;
+            return Math.Min(lastShare * maxHealth, lastLife - life);
+        }
+
+        /// <summary>两击之间可能还插了别的命中。只退这次补回的份额，下一击核账时也要从同一基准比较。</summary>
+        internal void Refund(float restored, float limit, float maxHealth)
+        {
+            if (!running || !(restored > 0f) || !(limit > 0f) || !(maxHealth > 0f)) return;
+            float amount = Math.Min(limit, restored);
+            Dealt = Math.Max(0f, Dealt - amount / maxHealth);
+            lastLife += amount;
+        }
+
         /// <summary>
         /// 玩家打中一下：raw 是减伤前的伤害，life 是挨打前的血，返回实际该掉的血。
         /// 上一下没真掉的不算数：被盾吃掉的、当场补回去的（龙裔和龙皇吃火伤会补回）不推进度，不会白白把人压住。

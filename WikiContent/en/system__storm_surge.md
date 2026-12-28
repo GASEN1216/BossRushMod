@@ -15,25 +15,36 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 
 ### Storm Eyes
 
-- The surge only holds a few Beast Dens on each map, called **Storm Eyes**: 1–2 in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so every den there is a Storm Eye.
-- They show up as slate-blue "Storm Eye" marks on the M map. Regular enemies away from a Storm Eye are the same as before the surge.
+- The surge settles over some Beast Dens on each map, called **Storm Eyes**: 1–2 in clear or cloudy weather, about half in rain or snow, all of them in storms. The Storm Zone is always stormy, so every den there is a Storm Eye.
+- They show up as slate-blue "Storm Eye" marks on the M map. Watch for moving eyes nearby, too.
 - **Storm-touched variants** live inside: around **400** health (rare 320, elite 640, more if they were already tough), harder hits, and one storm trait each: Thunder Remains, Wind Blade, Conductive Shell, Gust Step or Call Thunder.
 - Enemies within **40 m** of a Storm Eye get storm-touched too: weak ones go up to about **190–235** health, give more experience and always drop **1** Storm Crystal.
 - Each Storm Eye grows **2** crystal clusters. Walk up and hold to shatter one: **3** Storm Crystals plus 1 of the region's storm-touched material.
 - Clear the den and shatter both clusters, and the Storm Eye is gone.
 
+### Following the wind
+
+Press **M** to see the **Moving Eye** and its **Next Stop**. It visits four stops in about **8 minutes**. Rain and snow stretch the journey to 9 minutes 36 seconds. Storms bring two eyes. Check the Daily Report for the location of today's greater eye. Look for a wide gold ring.
+
+- A direct shot fired across the rim in either direction from over 5 m deals **45%** damage. Find cover inside the ring before you shoot.
+- Crystal clusters along the trail fade after **90 seconds**. Enemies touched in passing lose the effect **10 seconds** after leaving the eye and keep the same percentage of health.
+- Defeat storm-touched enemies inside the eye. It grows at 3 and 6 kills. At 6 it becomes a greater eye and can wake a lair lord or draw out the local Storm Envoy.
+- Pick up your first **Storm Kite** when you trigger the surge. Craft more at the workbench with **3 Storm Crystals and 1 Blindfold**.
+- Use the kite inside the ring to tie it to your waist. You can still shoot. Lead the eye away from an exit and use the same kite again to anchor it at your feet. You can tether once per raid. The wind still fades on schedule.
+- Bring two eyes together in a storm to merge them. In Last Shift Yard, use the kite a second time beside a wagon to hitch a greater eye to the train.
+
 ### The stormbound boss
 
-- In rain, snow or storms, one boss on the map becomes **stormbound** and is marked on the map. At most one per raid.
+- A moving eye can make one boss **stormbound** at a time. Look for its map marker. This happens in any weather on official maps. On custom maps, wait for rain, snow or a storm, or tether the eye yourself. The effect fades 10 seconds after the boss leaves the eye.
 - **×6** health (7,750–12,000), harder hits, **×2** experience, and **5–20** extra Storm Crystals; the more health, the more crystals.
-- Regular kill quests still count.
+- Defeat an official boss while it is stormbound to earn a **Storm Heart** for tempering at the forge. Regular kill quests still count.
 - Every so often it draws in the wind and slashes **three gales** at you; the third is the widest and comes half a beat late. The gold glow takes turns between its front and its side; deal 750 damage from that side to interrupt it for **4** Storm Crystals and 3 seconds on the ground.
 - Every other official boss has **×2** health in any weather; damage stays the same. Chiefs on the mod maps are the same as before the surge.
 
 ### Lair lords and events
 
 - Every lair lord becomes **stormbound**: **10,000** health each, home 60% of the time, and they have all learned new moves; see the next section.
-- During events like a beast tide, 2 more creatures can be out at once, 3 more in the Storm Zone. In storms, those creatures are storm-touched too.
+- During events like a beast tide, 2 more creatures can be out at once, 3 more in the Storm Zone. Passing eyes can temporarily touch roaming beasts, too.
 - Red moon families, the scout drone and the Windscar have no storm-touched variants.
 - Moves from storm-touched enemies and lair lords are tuned for level 6 armor on every map. Level 7 storm-touched armor or the level 8 Moonsquall Set takes noticeably less.
 
@@ -94,3 +105,19 @@ The storm in the Storm Zone has broken loose. Defeat the Storm Zone's Koko Koko 
 
 - Tidegate, Last Shift Yard and the Sky Islands each hold one **Storm Envoy**. Clear a Storm Eye and it comes. Kill it for its weapon and a keepsake; see "The Three Storm Envoys".
 - Beat all three once and a column of wind rises from the water in Moonwatch Vale. Walk up to it and you meet **the Stormlord**; see "The Stormlord".
+
+### Nine storm-touched weapon moves
+
+The single-target base rate is 190 damage per second including reloads. The injector’s figure includes the mark bonus. Armor, critical hits and area attacks change the result in combat.
+
+- **Rusty Nail Shotgun**. Load a shell after firing the last one to send a rust wave through nearby enemies within 4.5 m.
+- **Nail Gun**. Aim your last round into a crowd. It sweeps 4 m to either side of the impact.
+- **Flare Gun**. Hit bare ground to leave burning coals for 3.2 seconds. A direct hit retains the usual burn and shock effects.
+- **Pitchfork**. Stab three times to ignite a fan in front of you. Keep each gap within 1.45 seconds.
+- **Harpoon Gun**. Reel in an enemy and release the trigger to toss it up on a mud spout. Bosses resist the lift.
+- **Injector Gun**. Kill the marked enemy yourself within 5 seconds. Any weapon can finish the job. The acid pool lasts 3.6 seconds.
+- **Frost Sniper**. Hold still and aim down sights for 1.05 seconds. Your shot raises an ice ridge stretching up to 15 m or until it hits a wall.
+- **Arc Pistol**. Hit a soaked or electrified enemy to chain lightning to two more targets, up to 5 m per jump.
+- **Floatstone Launcher**. Aim at open, level ground to raise low cover for 15 seconds. A fourth stone replaces the oldest.
+
+[tip] The Daily Report tells you where to find today’s greater eye. Reel in a regular catch with your bobber inside a moving eye to find an extra Stormscale at your feet.

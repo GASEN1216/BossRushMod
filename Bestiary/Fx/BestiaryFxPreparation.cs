@@ -229,7 +229,7 @@ namespace BossRush
         {
             return new Delegate[]
             {
-                (Action<Vector3, BestiaryFxStyle, float>)Impact, (Action<Vector3, BestiaryFxStyle>)HitPuff,
+                (Action<Vector3, BestiaryFxStyle, float, bool>)Impact, (Action<Vector3, BestiaryFxStyle>)HitPuff,
                 (Action<Vector3, BestiaryFxStyle>)Emerge, (Action<Vector3, float, BestiaryFxStyle>)Whistle,
                 (Action<Vector3, Vector3, BestiaryFxStyle>)Blink,
                 (Func<Vector3, Vector3, BestiaryFxStyle, ParticleSystem>)BlinkWithDeparture,

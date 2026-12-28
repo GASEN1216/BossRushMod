@@ -260,7 +260,13 @@ def main():
         return re.findall(r"^    '(\w+)':\s*\('[^']*',\s*'?([A-Za-z]*)", m.group(1), re.M)
 
     # 岚潮六件（望月、月岚盔甲、三把岚使武器）和百兽志装备同包：键取自 StormArmsConfig.Pieces 的 Model
-    storm_models = re.findall(r'\bModel\s*=\s*"Bestiary(\w+)_(Helmet|Armor|Gun|Melee)"', read("Integration/NewWeapons/StormArms/StormArmsConfig.cs"))
+    arms = clean_source(read("Integration/NewWeapons/StormArms/StormArmsConfig.cs"))
+    storm_models = re.findall(r'\bModel\s*=\s*"Bestiary(\w+)_(Helmet|Armor|Gun|Melee)"', arms)
+    pieces = re.findall(r"new\s+StormArmsPiece\s*\{([^{}]+)\}", arms)
+    for name in ("StormKite", "StormHeart", "Stormscale"):
+        matches = [p for p in pieces if re.search(r"\bTypeId\s*=\s*BossRushItemIds\." + name + r"\b", p)]
+        if len(matches) != 1 or not re.search(r"\bShape\s*=\s*StormArmsShape\.Small\b", matches[0]) or re.search(r"\bModel\s*=", matches[0]):
+            err(name + " 必须唯一登记为小件，不得要求装备模型")
     storm = {kind: [k for k, t in storm_models if t == kind] for kind in ("Helmet", "Armor", "Gun", "Melee")}
     if len(storm_models) != 6 or len(set(storm_models)) != 6:
         err("StormArmsConfig.Pieces 要正好 6 件带模型的（Bestiary<键>_<类型>），解析到 %r" % storm_models)

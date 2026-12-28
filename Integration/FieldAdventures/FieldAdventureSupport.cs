@@ -135,7 +135,7 @@ namespace BossRush
         }
 
         /// <summary>有限候选，必须有真实导航连通性、实体地面、身体净空，且玩家沿真实路线走得到；找不到就延后尝试。</summary>
-        internal static bool TryFindGround(Vector3 origin, float minDistance, float maxDistance, out Vector3 position)
+        internal static bool TryFindGround(Vector3 origin, float minDistance, float maxDistance, out Vector3 position, bool station = false)
         {
             position = Vector3.zero;
             if (!IsFinite(origin.x) || !IsFinite(origin.y) || !IsFinite(origin.z)
@@ -165,7 +165,8 @@ namespace BossRush
                     Vector3 bottom = ground.point + Vector3.up * 0.9f;
                     if (Physics.CheckCapsule(bottom, ground.point + Vector3.up * 2f, 0.8f,
                             GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
-                    Vector3 placed = ground.point + Vector3.up * 0.04f;
+                    if (station && !HasCounterRoom(ground.point)) continue;
+                    Vector3 placed = station ? ground.point : ground.point + Vector3.up * 0.04f;
                     // 最贵的一步放最后：真算路并沿路扫墙，导航图铺出空气墙外的点在这里作废。
                     if (!FieldAdventureRoute.IsWalkable(origin, placed)) continue;
                     position = placed;
@@ -183,15 +184,36 @@ namespace BossRush
         /// 由远到近逐档找落点：bands 按 {min, max} 成对给出，前一档整轮落空才试下一档。
         /// 拥挤地图里远档的 12 个候选常常全落在墙里或楼外；放宽只缩短距离，连通、地面与净空判据不变。
         /// </summary>
-        internal static bool TryFindGroundBands(Vector3 origin, float[] bands, out Vector3 position)
+        internal static bool TryFindGroundBands(Vector3 origin, float[] bands, out Vector3 position, bool station = false)
         {
             position = Vector3.zero;
             if (bands == null) return false;
             for (int i = 0; i + 1 < bands.Length; i += 2)
             {
-                if (TryFindGround(origin, bands[i], bands[i + 1], out position)) return true;
+                if (TryFindGround(origin, bands[i], bands[i + 1], out position, station)) return true;
             }
             return false;
+        }
+
+        // 台子有实体。脚座四角要贴地，玩家脚边留出绕行的一圈，不能只用中心射线跨沟架台。
+        private static bool HasCounterRoom(Vector3 ground)
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                bool foot = i < 4;
+                float angle = (i - 4) * (Mathf.PI / 4f);
+                Vector3 offset = foot
+                    ? new Vector3((i & 1) == 0 ? -.67f : .67f, 0f, (i & 2) == 0 ? -.42f : .42f)
+                    : new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 1.48f;
+                Vector3 at = ground + offset;
+                RaycastHit hit;
+                if (!Physics.Raycast(at + Vector3.up * .5f, Vector3.down, out hit, 1f,
+                        GameplayDataSettings.Layers.groundLayerMask, QueryTriggerInteraction.Ignore)
+                    || Mathf.Abs(hit.point.y - ground.y) > (foot ? .06f : .22f)) return false;
+                if (Physics.CheckCapsule(at + Vector3.up * .81f, at + Vector3.up * 1.72f, .57f,
+                        GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) return false;
+            }
+            return true;
         }
 
         private static bool IsFinite(float value) { return !float.IsNaN(value) && !float.IsInfinity(value); }

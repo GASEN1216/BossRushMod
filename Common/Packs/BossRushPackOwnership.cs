@@ -77,7 +77,7 @@ namespace BossRush
             new IdRange(500471, 500482, BossRushPackIds.SkyIsland),  // 天空岛居民配方与蓝图
             new IdRange(500483, 500520, BossRushPackIds.Moonwatch),  // 望月川物品
             new IdRange(500521, 500521, BossRushPackIds.Companions),  // 沙鹰刺客模组（老吴任务，捐赠物品）
-            new IdRange(500522, 500533, BossRushPackIds.Bestiary),  // 折月、龙脊、望月、月岚套、召岚铃、岚使的信物与兵器
+            new IdRange(500522, 500536, BossRushPackIds.Bestiary),  // 折月、龙脊、望月、月岚套、召岚铃、岚使的信物与兵器
         };
 
         private static readonly IdRange[] QuestOwners =

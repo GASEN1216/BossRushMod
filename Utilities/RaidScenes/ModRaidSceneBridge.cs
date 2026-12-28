@@ -452,6 +452,7 @@ namespace BossRush
         private static bool SaveBeforeLoadPrefix(LevelManager __instance)
         {
             if (!ShouldSaveBeforeLoad(__instance)) return false;
+            StormEyeJourney.BeforeDeparture(__instance);
             BestiaryLostItems.OnBeforeSceneSave(__instance);
             return true;
         }

@@ -384,11 +384,25 @@ namespace BossRush
         }
 
         /// <summary>喊话气泡：不是每招都喊，至少隔 7 秒（<paramref name="force"/> 时照喊）。</summary>
-        private void Say(string text, float now, bool force)
+        private void Say(string text, float now, bool force, bool atDeath = false)
         {
             if (!force && now < nextBark) return;
             nextBark = now + 7f;
-            try { DialogueBubblesManager.Show(text, transform, 2.2f, false, false, -1f, 1.2f).Forget(); }
+            try
+            {
+                Transform speaker = transform;
+                if (atDeath)
+                {
+                    // 角色在掉落生成后会被移走。让最后一句留在倒下位置，随本场景或计时结束清除。
+                    var anchor = new GameObject("BossRush_LastShiftChiefFarewell");
+                    Destroy(anchor, 3f);
+                    if (anchor.scene != gameObject.scene)
+                        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(anchor, gameObject.scene);
+                    speaker = anchor.transform;
+                    speaker.position = transform.position;
+                }
+                DialogueBubblesManager.Show(text, speaker, 2.2f, false, false, -1f, 1.2f).Forget();
+            }
             catch (Exception e) { ModBehaviour.DevLog(LastShiftRaidScene.LogTag + " 押运长喊话气泡失败：" + e.Message); }
         }
 
@@ -400,7 +414,7 @@ namespace BossRush
         {
             if (settled || !subscribed) return;
             settled = true;
-            Say(L10n.T("这班车……准点……", "This train... on time..."), Time.time, true);
+            Say(L10n.T("这班车……准点……", "This train... on time..."), Time.time, true, atDeath: true);
             Stop(Time.time);
             if (fx != null) fx.Lamp(false, 0f);
             if (defeated != null) { try { defeated(); } catch (Exception e) { Debug.LogWarning(LastShiftRaidScene.LogTag + " 押运长倒下回调失败：" + e.Message); } }

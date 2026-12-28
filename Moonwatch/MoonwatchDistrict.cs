@@ -274,7 +274,19 @@ namespace BossRush
             bool outOfPower = elapsed < blackout && (InMuseum(at) || InModelRoom(at));
             SetUnderground(!outside);
             bool cinema = outside && at.x > 160 && at.x < 175 && at.z > 22 && at.z < 34 && world.Sheltered(at);
+            bool changedCinema = inCinema != cinema;
             inCinema = cinema;
+            // 切层落脚会在上一帧的屋顶和放映状态下先画一次。同步处理厅门两侧，不推进放映机或战斗时钟。
+            if (changedCinema)
+            {
+                if (cinema)
+                {
+                    world.Focus(at, states?.Revision ?? 0, false);
+                    foreach (var lamp in fixtures)
+                        if (lamp.Projector && lamp.Hits < 3 && lamp.Head) RefreshFilm(lamp);
+                }
+                else screenGlow?.Hide();
+            }
             // 副图和主图的楼里都收掉雨丝：官方的雨挂在镜头上，不认图里自己盖的房子。
             SetInteriorWeather(!outside || world.Inside);
             if (region != lightRegion)

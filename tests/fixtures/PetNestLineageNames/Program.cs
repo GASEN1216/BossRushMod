@@ -79,6 +79,11 @@ class Program
         PetNestLineageCatalog.EnsureBuilt(owner);
         Check(PetNestLineageCatalog.IsKnownLineage(PetNestBeasts.Key) && !PetNestLineageCatalog.IsBossLineage(PetNestBeasts.Key), "百兽能孵，但不算 Boss 血脉");
         foreach (PetNestLineageInfo listed in PetNestLineageCatalog.All) Check(!listed.IsBeast, "百兽不进 Boss 血脉清单");
+        var envoy = new PetNestLineageInfo { LineageKey = "BossRush_StormEnvoy_Anchor", IsBeast = true, DisplayName = "default" };
+        L10n.Chinese = true;
+        Check(envoy.DisplayName == "沉锚", "envoy name does not depend on a live boss preset");
+        L10n.Chinese = false;
+        Check(envoy.DisplayName == "Sunken Anchor", "envoy name tracks the current language");
         Console.WriteLine("PetNestLineageNames: " + checks + " assertions passed");
     }
 }
@@ -133,6 +138,10 @@ namespace BossRush
     internal static class DragonKingConfig { internal const string BossNameKey = "boss_dragonking", BossNameCN = "龙王", BossNameEN = "Dragon King"; }
     internal static class DragonDescendantConfig { internal const string BOSS_NAME_KEY = "boss_dragon_descendant", BOSS_NAME_CN = "龙裔", BOSS_NAME_EN = "Dragon Descendant"; }
     internal static class PhantomWitchConfig { internal const string BossNameKey = "boss_phantomwitch", BossNameCN = "幽灵女巫", BossNameEN = "Phantom Witch"; }
+    internal static class StormEnvoyHost
+    {
+        internal static string DisplayName(string key) { return key == "BossRush_StormEnvoy_Anchor" ? L10n.T("沉锚", "Sunken Anchor") : null; }
+    }
     internal static class PetNestBeasts
     {
         internal const string Key = "BossRush_Bestiary_gz_grass_pup";

@@ -695,6 +695,7 @@ echo(Patches\Death\DeathPatchGroup.cs
 echo(Patches\Economy\StockShopGetItemInstanceDirectPatch.cs
 echo(Patches\ItemStatsSystem\ItemAssetsCollectionDynamicRegistrationPatch.cs
 echo(Patches\UI\ItemUIUtilitiesElementFactorFormatPatch.cs
+echo(Patches\UI\ModalInputShortcutPatch.cs
 echo(Patches\Compatibility\MagicBlendInitializationOrderPatch.cs
 echo(Patches\AI\StaleAITaskCallbackPatch.cs
 echo(Patches\Compatibility\InteractableAwakeGroupInitializationPatch.cs
@@ -780,6 +781,7 @@ echo(Utilities\BossMapBeacon\BossMapBeaconRules.cs
 echo(Utilities\BossMapBeacon\BossMapBeaconFx.cs
 echo(Utilities\BossMapBeacon\BossMapBeaconRuntimeModule.cs
 echo(Utilities\MapSelectionEntryInjectionHelper.cs
+echo(Utilities\ModMapLabelLayout.cs
 echo(Utilities\OfficialQuests\OfficialQuestBinding.cs
 echo(Utilities\OfficialQuests\OfficialQuestProjection.cs
 echo(Utilities\OfficialQuests\OfficialQuestComponents.cs
@@ -832,6 +834,7 @@ echo(WavesArena\WavesArenaRuntimeModule_VictoryRewards.cs
 echo(WavesArena\WavesArenaRuntimeModule_Expedition.cs
 echo(WavesArena\ArenaExpeditionTuning.cs
 echo(WavesArena\ArenaExpeditionOrder.cs
+echo(WavesArena\ArenaStormDuel.cs
 echo(WavesArena\ArenaExpeditionRaise.cs
 echo(WavesArena\ArenaExpeditionRaiseRow.cs
 echo(WavesArena\ArenaExpeditionHud.cs
@@ -1093,6 +1096,7 @@ echo(ZombieMode\ZombieModeMapIsolation.cs
 echo(ZombieMode\ZombieModePollution_RuntimeComponents.cs
 echo(ZombieMode\ZombieModeBossController.cs
 echo(ZombieMode\ZombieModeDamageRuntime.cs
+echo(ZombieMode\ZombieModePopTextPoolPatch.cs
 echo(ZombieMode\ZombieModeBossVisuals.cs
 echo(ZombieMode\ZombieModeBossGear.cs
 echo(ZombieMode\ZombieModeBossZoneArt.cs
@@ -1104,6 +1108,7 @@ echo(ZombieMode\ZombieModeHordeMass.cs
 echo(ZombieMode\ZombieModeHordeFx.cs
 echo(ZombieMode\ZombieModeHordeFormation.cs
 echo(ZombieMode\ZombieModeHordeRuntime.cs
+echo(ZombieMode\ZombieModeStormHorde.cs
 echo(ZombieMode\ZombieModeHordeWall.cs
 echo(ZombieMode\ZombieModeHordeSnake.cs
 echo(ZombieMode\ZombieModeHordeBall.cs
@@ -1687,6 +1692,7 @@ echo(PetNest\PetNestQuirks.cs
 echo(PetNest\PetNestSniff.cs
 echo(PetNest\PetNestAdoption.cs
 echo(PetNest\PetNestBeasts.cs
+echo(PetNest\PetNestWindCub.cs
 echo(PetNest\PetNestEmote.cs
 echo(PetNest\PetNestLife.cs
 echo(PetNest\PetNestDen.cs
@@ -1983,6 +1989,8 @@ echo(Integration\Bestiary\GearSetRegistry.cs
 echo(Integration\Bestiary\BestiaryGearSetEffects.cs
 echo(Integration\Bestiary\BestiaryItemCatalogTraits.cs
 echo(Integration\Bestiary\BestiaryWeaponTraits.cs
+echo(Integration\Bestiary\BestiaryStormWeapons.cs
+echo(Integration\Bestiary\StormWeaponRhythm.cs
 echo(Bestiary\Save\BestiarySaveCodec.cs
 echo(Bestiary\Save\BestiaryLedgerRules.cs
 echo(Bestiary\Save\BestiaryLedger.cs
@@ -2033,6 +2041,14 @@ echo(Integration\BossSignature\Storm\StormEnvoyHost.cs
 echo(Integration\BossSignature\Storm\StormLordShadow.cs
 echo(Integration\BossSignature\Storm\StormSurgeCall.cs
 echo(Bestiary\StormSurge\StormSurgeRuntime.cs
+echo(Bestiary\StormSurge\StormEyeRails.cs
+echo(Bestiary\StormSurge\StormEyeRules.cs
+echo(Bestiary\StormSurge\StormEyeJourney.cs
+echo(Bestiary\StormSurge\StormEyeIslands.cs
+echo(Bestiary\Fx\BestiaryFxStormEye.cs
+echo(Integration\NewWeapons\StormArms\StormKite.cs
+echo(Integration\Reforge\StormQuench.cs
+echo(Integration\Reforge\ReforgeUIManager_StormQuench.cs
 echo(Bestiary\StormSurge\BestiaryEcologyStormAffix.cs
 echo(Bestiary\Events\BestiaryEventRules.cs
 echo(Bestiary\Events\BestiaryRedMoon.cs
@@ -2314,6 +2330,15 @@ exit /b %BUILD_EXIT_CODE%
                 echo ERROR: item icon deploy failed.
             ) else (
                 echo Deployed item icons to: "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\Items"
+            )
+        )
+        REM Awen's dispatch and receipt stations use six standard BRCM parts.
+        if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\FieldAdventures" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\FieldAdventures"
+        for %%B in (DispatchPedestal WingedDispatchBox DispatchWingLeft DispatchWingRight Counter GiantReceiptStamp) do (
+            copy /Y "Assets\FieldAdventures\%%B.brcm" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\FieldAdventures\%%B.brcm" >nul 2>nul
+            if errorlevel 1 (
+                echo [ERROR] Cannot deploy FieldAdventures\%%B.brcm
+                exit /b 1
             )
         )
         REM Collectible showcase models are .brcm files, read on demand by CollectibleShowcaseModels from <modDir>\Assets\Collectibles\Models.

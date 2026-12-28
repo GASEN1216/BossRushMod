@@ -14,11 +14,13 @@ internal static class Program
     /// <summary>造一个假包：包头照官方的写法，里面写的总长就是文件长度。</summary>
     private static void WriteBundle(string path)
     {
-        var data=new byte[4096];
+        var data=new byte[131072];
         // 签名、格式号 8（四字节，高位在前）、两段引擎版本，再接八字节总长。
         byte[] head=System.Text.Encoding.ASCII.GetBytes("UnityFS\0\0\0\0\b5.x.x\0"+"2022.3.62f3\0");
         head.CopyTo(data,0);
         for(int i=0;i<8;i++)data[head.Length+i]=(byte)((long)data.Length>>(56-8*i));
+        data[head.Length+19]=0x43;
+        for(int i=64;i<data.Length;i++)data[i]=(byte)(i%251);
         File.WriteAllBytes(path,data);
     }
     /// <summary>下载断在半路：文件在，开头是好的，后半截没有。</summary>
@@ -72,6 +74,7 @@ internal static class Program
         WriteBundle(surface);
         Check(SkyIslandRaidLease.IsBundleDeployed() && SkyIslandRaidLease.MissingBundle()==null,"deployed bundles are detected before any entry is offered");
         IncompleteBundleChecks(raid,surface);
+        DigestChecks(surface);
         var lease=New();int callbacks=0;AssetBundle bundle=AssetBundle.Last;
         Check(AssetBundle.Surface!=null && !AssetBundle.Surface.Unloaded && SceneLoader.Loads==0,"the surface bundle is already open at the base, before the official load starts");
         lease.Release(()=>callbacks++);
@@ -229,10 +232,46 @@ internal static class Program
 
     /// <summary>
     /// 文件在、但没下完整：出发前就得认出来，还得说对是哪一个包。
-    /// MissingBundle 出了异常会一律报场景包，所以坏的是观感包时报的也必须是观感包，才算没抛。
+    /// 文件独占或不完整时应准确指出损坏的是哪一个包。
     /// </summary>
+    private static void DigestChecks(string path)
+    {
+        byte[] good=File.ReadAllBytes(path);
+        var hash=System.Security.Cryptography.SHA256.HashData(good);
+        var verifier=new SkyIslandRaidLease.SurfaceVerifier(good.Length,Convert.ToHexString(hash));
+        Func<SkyIslandRaidLease.Verification> poll=()=>
+        {
+            SkyIslandRaidLease.Verification state=SkyIslandRaidLease.Verification.Pending;
+            Check(System.Threading.SpinWait.SpinUntil(()=> (state=verifier.Check(path))!=SkyIslandRaidLease.Verification.Pending,5000),
+                "a completed digest is available on the next check");
+            return state;
+        };
+        Check(poll()==SkyIslandRaidLease.Verification.Ready,"good release accepted");
+        Check(verifier.Check(path)==SkyIslandRaidLease.Verification.Ready,"unchanged digest available immediately");
+        long stamp=File.GetLastWriteTimeUtc(path).Ticks;
+        good[17777]^=1;
+        File.WriteAllBytes(path,good);
+        File.SetLastWriteTimeUtc(path,new DateTime(stamp,DateTimeKind.Utc).AddMinutes(-1));
+        Check(ModRaidLease.IsWhole(path),"single-byte corruption outside the fast probes needs full validation");
+        Check(poll()==SkyIslandRaidLease.Verification.Damaged,"detect a single flipped byte in a compressed block");
+        WriteBundle(path);
+        File.SetLastWriteTimeUtc(path,new DateTime(stamp,DateTimeKind.Utc));
+        Check(poll()==SkyIslandRaidLease.Verification.Ready,"restored known release accepted without restarting");
+    }
+
     private static void IncompleteBundleChecks(string raid,string surface)
     {
+        foreach (int start in new[] { 64, 131072 / 2, 131072 / 4 })
+        {
+            using (var broken = File.OpenWrite(surface))
+            {
+                broken.Position = start;
+                broken.Write(new byte[10748], 0, 10748);
+            }
+            Check(SkyIslandRaidLease.MissingBundle()==SkyIslandRaidLease.SurfaceRelativePath, "empty range rejected at " + start);
+            WriteBundle(surface);
+            Check(SkyIslandRaidLease.IsBundleDeployed(), "restored bundle is rechecked in the same process");
+        }
         CutInHalf(raid);
         Check(!SkyIslandRaidLease.IsBundleDeployed() && SkyIslandRaidLease.MissingBundle()==SkyIslandRaidLease.BundleRelativePath,
             "a half-downloaded raid bundle blocks every entry and is named");
@@ -249,6 +288,27 @@ internal static class Program
         Check(SkyIslandRaidLease.MissingBundle()==SkyIslandRaidLease.SurfaceRelativePath,"a git-lfs pointer left in place of the bundle is not a bundle");
         WriteBundle(surface);
         Check(SkyIslandRaidLease.IsBundleDeployed(),"both bundles whole again reopens the entry");
+        using(var held = File.Open(surface,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+            Check(SkyIslandRaidLease.MissingBundle()==SkyIslandRaidLease.SurfaceRelativePath,"locked surface is named, not raid");
+        var profile = new ModRaidProfile {BundleRelativePath=SkyIslandRaidLease.BundleRelativePath};
+        foreach (int start in new[] { 64, 131072 / 2, 131072 / 4 })
+        {
+            using (var broken = File.OpenWrite(surface))
+            {
+                broken.Position = start;
+                broken.Write(new byte[10748], 0, 10748);
+            }
+            Check(SkyIslandRaidLease.MissingBundle()==SkyIslandRaidLease.SurfaceRelativePath, "empty range rejected at " + start);
+            WriteBundle(surface);
+            Check(SkyIslandRaidLease.IsBundleDeployed(), "restored bundle is rechecked in the same process");
+        }
+        CutInHalf(raid);
+        Check(!ModRaidLease.IsBundleDeployed(profile),"other raid maps reject a truncated download");
+        WriteBundle(raid);
+        using(var file=File.OpenWrite(raid)) file.WriteByte(42);
+        Check(!ModRaidLease.IsBundleDeployed(profile),"matching length cannot disguise a non-UnityFS bundle");
+        WriteBundle(raid);
+        Check(ModRaidLease.IsBundleDeployed(profile) && SkyIslandRaidLease.IsBundleDeployed(),"restored downloads work without restarting");
         // 本机有真包就拿真包再量一遍：包头写的总长和文件对不上，所有人都进不去岛。
         string repo=Environment.CurrentDirectory;
         if(File.Exists(Path.Combine(repo,SkyIslandRaidLease.BundleRelativePath)) && File.Exists(Path.Combine(repo,SkyIslandRaidLease.SurfaceRelativePath)))

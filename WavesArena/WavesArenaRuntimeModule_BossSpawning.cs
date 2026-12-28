@@ -128,8 +128,11 @@ namespace BossRush
                     BossesInCurrentWaveRemaining = 1;
                     CurrentWaveBosses.Clear();
 
-                    Vector3 point;
-                    Vector3? spawnPos = Placement.TryFindBoss(spawnPoints, out point) ? (Vector3?)point : null;
+                    Vector3 point = Vector3.zero;
+                    // 岚使离原点 34 米会休战。优先走现有 17 / 23 米安全环，摆不下再找地图点。
+                    bool nearby = ArenaStormDuel.Handles(preset) && preset.name != StormLordHost.NameKey
+                        && Placement.TryFindBoss(null, out point);
+                    Vector3? spawnPos = nearby || Placement.TryFindBoss(spawnPoints, out point) ? (Vector3?)point : null;
                     SpawnBossWithVerificationAsync(preset, spawnPos, spawnPoints, isSpawnCurrent).Forget();
                 }
                 else

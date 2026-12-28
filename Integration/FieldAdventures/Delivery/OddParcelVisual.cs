@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 
 namespace BossRush
@@ -139,25 +140,81 @@ namespace BossRush
                     new Vector3(.065f, .1f, .06f), i < 6 ? cyan : i < 8 ? orange : new Color(1f, .17f, .28f, 1f));
         }
 
+        private static readonly Vector3 StampRest = new Vector3(.27f, 1.2765f, -.015f);
+
+        private Transform StationPart(string name, Vector3 pivot)
+        {
+            string path = System.IO.Path.Combine(ModBehaviour.GetModPath(), "Assets", "FieldAdventures", name + ".brcm");
+            var lease = root.GetComponent<FieldAdventureVisualLease>();
+            Mesh mesh = null;
+            Texture2D map = null;
+            try
+            {
+                // 每件独立色表，UV 指向整块纯色中心。复用物品的封包与解码，保持颜色空间和预览一致。
+                var info = new System.IO.FileInfo(path);
+                if (!info.Exists || info.Length < 64 || info.Length > 1024 * 1024
+                    || !CollectibleShowcaseModels.Parse(File.ReadAllBytes(path), name, out mesh, out map))
+                    throw new System.IO.InvalidDataException("Odd parcel station part unavailable: " + name);
+            }
+            catch (System.IO.IOException e)
+            {
+                throw new System.IO.InvalidDataException("Cannot read parcel station part: " + name, e);
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                throw new System.IO.InvalidDataException("Cannot access parcel station part: " + name, e);
+            }
+            finally
+            {
+                // 上传途中抛错也可能已有原生对象。构造失败、离场或外部销毁都由同一租约释放。
+                lease.Own(mesh);
+                lease.Own(map);
+            }
+            mesh.name = map.name = "OddParcel_" + name;
+            map.filterMode = FilterMode.Point;
+            var material = new Material(FieldAdventureVisualAssets.Solid);
+            lease.Own(material);
+            material.name = mesh.name;
+            material.SetTexture("_BaseMap", map);
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Smoothness", .29f);
+            var part = new GameObject(name);
+            part.transform.SetParent(body, false);
+            part.transform.localPosition = pivot;
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            part.AddComponent<MeshRenderer>().sharedMaterial = material;
+            return part.transform;
+        }
+
+        private void StationWall(int layer, string name, Vector3 center, Vector3 size)
+        {
+            var wall = new GameObject(name);
+            wall.layer = layer;
+            wall.transform.SetParent(root.transform, false);
+            BoxCollider box = wall.AddComponent<BoxCollider>();
+            box.center = center;
+            box.size = size;
+        }
+
         private void BuildStation(bool destination)
         {
-            Piece(body, "HeavyFoot", PrimitiveType.Cylinder, new Vector3(0f, .12f, 0f), new Vector3(1.55f, .13f, 1.55f), Ink);
-            Piece(body, "Post", PrimitiveType.Cylinder, new Vector3(0f, .64f, 0f), new Vector3(.25f, .52f, .25f), orange);
-            Piece(body, "Counter", PrimitiveType.Cube, new Vector3(0f, 1.17f, 0f), new Vector3(1.85f, .19f, 1.02f), cyan);
+            int wall = LayerMask.NameToLayer("Wall");
+            if (wall < 0) throw new InvalidOperationException("Missing wall layer for parcel station");
             if (destination)
             {
-                stamp = new GameObject("GiantReceiptStamp").transform;
-                stamp.SetParent(body, false);
-                Piece(stamp, "StampPad", PrimitiveType.Cube, new Vector3(0f, 1.6f, 0f), new Vector3(1.1f, .18f, .72f), orange);
-                Piece(stamp, "StampHandle", PrimitiveType.Cylinder, new Vector3(0f, 2.05f, 0f), new Vector3(.25f, .4f, .25f), Ink);
-                Piece(stamp, "StampGrip", PrimitiveType.Sphere, new Vector3(0f, 2.42f, 0f), new Vector3(.8f, .35f, .45f), cyan);
+                StationPart("Counter", Vector3.zero);
+                stamp = StationPart("GiantReceiptStamp", StampRest);
+                StationWall(wall, "ReceiptBase", new Vector3(0f, .46f, 0f), new Vector3(1.36f, .98f, .85f));
+                StationWall(wall, "ReceiptTop", new Vector3(0f, 1.07f, -.02f), new Vector3(1.74f, .34f, 1.04f));
             }
             else
             {
-                Piece(body, "WingedDispatchBox", PrimitiveType.Cube, new Vector3(0f, 1.65f, 0f), new Vector3(1.3f, .84f, .85f), orange);
-                Piece(body, "MailSlot", PrimitiveType.Cube, new Vector3(0f, 1.73f, .44f), new Vector3(.9f, .13f, .04f), Ink);
-                leftWing = Piece(body, "DispatchWingLeft", PrimitiveType.Sphere, new Vector3(-.85f, 1.8f, 0f), new Vector3(.62f, .17f, .45f), Color.white);
-                rightWing = Piece(body, "DispatchWingRight", PrimitiveType.Sphere, new Vector3(.85f, 1.8f, 0f), new Vector3(.62f, .17f, .45f), Color.white);
+                StationPart("DispatchPedestal", Vector3.zero);
+                StationPart("WingedDispatchBox", Vector3.zero);
+                leftWing = StationPart("DispatchWingLeft", new Vector3(-.59f, 1.59f, .04f));
+                rightWing = StationPart("DispatchWingRight", new Vector3(.59f, 1.59f, .04f));
+                StationWall(wall, "DispatchBase", new Vector3(0f, .54f, 0f), new Vector3(1.08f, 1.14f, .82f));
+                StationWall(wall, "DispatchTop", new Vector3(0f, 1.48f, -.04f), new Vector3(1.32f, .82f, 1.12f));
             }
             // 地面一圈柔光环，亮弧绕着转：远处也认得出这是能交互的快递台。
             orbit = new GameObject("RotatingDeliveryHalo").transform;
@@ -172,7 +229,7 @@ namespace BossRush
                 float a = i * Mathf.PI * 2f / 48f;
                 halo.SetPosition(i, new Vector3(Mathf.Cos(a) * 1.5f, 0f, Mathf.Sin(a) * 1.5f));
             }
-            Color tone = destination ? cyan : orange;
+            Color tone = destination ? new Color(.26f, .82f, .76f) : new Color(.98f, .65f, .25f);
             Gradient arc = new Gradient();
             arc.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(tone, .18f), new GradientColorKey(tone, 1f) },
                 new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(.55f, .3f), new GradientAlphaKey(.12f, .75f), new GradientAlphaKey(.9f, 1f) });
@@ -229,7 +286,7 @@ namespace BossRush
             bounce = Mathf.Max(0f, bounce - dt);
             shout = Mathf.Max(0f, shout - dt);
             float agitation = pressure / 100f;
-            float hop = bounce > 0f ? Mathf.Sin((1f - bounce) * Mathf.PI) * 2.2f : 0f;
+            float hop = !station && bounce > 0f ? Mathf.Sin((1f - bounce) * Mathf.PI) * 2.2f : 0f;
             body.localPosition = new Vector3(0f, hop + (station ? 0f : Mathf.Sin(phase * 3f) * .065f), 0f);
             body.localRotation = Quaternion.Euler(agitation * Mathf.Sin(phase * 19f) * 7f,
                 station ? 0f : Mathf.Sin(phase * 2.2f) * 5f, agitation * Mathf.Cos(phase * 23f) * 11f);
@@ -237,7 +294,12 @@ namespace BossRush
             if (leftWing != null) leftWing.localRotation = Quaternion.Euler(0f, 0f, -flap);
             if (rightWing != null) rightWing.localRotation = Quaternion.Euler(0f, 0f, flap);
             if (orbit != null) orbit.localRotation = Quaternion.Euler(0f, phase * 32f, 0f);
-            if (stamp != null) stamp.localPosition = Vector3.up * (bounce > 0f ? -.4f * Mathf.Sin((1f - bounce) * Mathf.PI) : Mathf.Sin(phase * 2f) * .08f);
+            if (stamp != null)
+            {
+                // 印章抬起、压回垫面，台脚始终留在地上。空闲摆动时也不穿过印台。
+                float lift = bounce > 0f ? .45f * Mathf.Sin((1f - bounce) * Mathf.PI) : .045f * (1f + Mathf.Sin(phase * 2f));
+                stamp.localPosition = StampRest + Vector3.up * lift;
+            }
             if (beak != null && kind == OddParcelKind.QuackingEgg) beak.localScale = new Vector3(.67f, shout > 0f ? .32f : .16f, .56f);
             // 压力灯按每格电量连续升起；最后两格接近满时跟着心跳一样跳。
             float beat = pressure >= 80f ? 1f + Mathf.Abs(Mathf.Sin(phase * 9f)) * .35f : 1f;

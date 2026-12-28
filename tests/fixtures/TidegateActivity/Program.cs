@@ -62,6 +62,8 @@ namespace Duckov.Utilities
 public class Movement : Component
 {
     public Vector3 Velocity, MoveInput; public void SetYVelocity(float y){Velocity=new Vector3(Velocity.x,y,Velocity.z);}
+    public float GravityFactor;
+    public void SetGravityFactor(float value){GravityFactor=value;}
 }
 namespace Pathfinding { public class Seeker : Component { public int graphMask,Cancelled; public void CancelCurrentPathRequest(){Cancelled++;} } }
 namespace HarmonyLib
@@ -173,6 +175,35 @@ internal static class Program
         npc.Swimming=true;Check(press(npc,-1f,1f,.1f,.74f)==-1f,"NPC swim untouched");
         TidegateRaidScene.IsActiveScene=false;Check(press(player,-1f,1f,.1f,.74f)==-1f,"other maps swim untouched");TidegateRaidScene.IsActiveScene=true;
         player.Swimming=false;Check(press(player,-1f,1f,.1f,.74f)==-1f,"ashore untouched");
+        // 角色面对斜坡、侧游、转身和离岸。每次官方先切回浮力，补丁不能把贴地带出本次上坡。
+        Action<Vector3,Vector3,float> approach=(input,normal,depth)=>
+        {
+            var m=player.movementControl;
+            m.SetGravityFactor(0f);
+            m.Velocity=new Vector3(.64f,-1f,.32f);
+            m.MoveInput=input;
+            Physics.Normal=normal;Physics.Below=depth;
+            typeof(TidegateSwimAshorePatch).GetMethod("Postfix",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{player});
+            Check(m.Velocity.x==.64f&&m.Velocity.z==.32f&&m.Velocity.y<=0f,"no climb impulse or horizontal override");
+        };
+        player.Swimming=true;
+        var slope=new Vector3(-.6f,.8f,0f);var up=new Vector3(1f,0f,0f);
+        approach(up,slope,.04f);
+        Check(player.movementControl.GravityFactor==1f,"climbing swimmer regains walkable ground");
+        approach(up* -1f,slope,.04f);
+        Check(player.movementControl.GravityFactor==0f,"swimming away releases slope");
+        approach(new Vector3(0,0,1),slope,.04f);
+        Check(player.movementControl.GravityFactor==0f,"swimming across slope stays afloat");
+        approach(up,new Vector3(-.70710677f,.70710677f,0),.04f);
+        Check(player.movementControl.GravityFactor==1f,"exactly 45 degrees is walkable");
+        approach(up,new Vector3(-.71f,.7042f,0),.04f);
+        Check(player.movementControl.GravityFactor==0f&&player.movementControl.Velocity.y<0f,"no attachment to steep wall");
+        approach(up,slope,.18f);
+        Check(player.movementControl.GravityFactor==0f&&player.movementControl.Velocity.y<0f,"no attachment above submerged terrain");
+        approach(new Vector3(.6f,0,.8f),new Vector3(0,.74f,-.6726f),.04f);
+        Check(player.movementControl.GravityFactor==1f,"diagonal landing at quay");
+        approach(Vector3.zero,slope,.04f);
+        Check(player.movementControl.GravityFactor==0f&&player.movementControl.Velocity.y<0f,"letting go restores flotation");
         Console.WriteLine("TidegateActivity PASS assertions="+assertions);
     }
 }

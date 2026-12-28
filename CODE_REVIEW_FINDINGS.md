@@ -46,9 +46,9 @@
 | CR-2026-12-25-010 | P2 SCHEMA+ · L2 / L3 | 满钱包应付款从当季筹码分离。新季已下注时补领旧季 4,556，余下 9,500 筹码不变。多季累计、损坏字段和溢出保护由夹具验证。 |
 | CR-2026-12-25-011 | P3 COMPAT · L3 | `MoonwatchFolk.PickAmbientChatter` 仅在夜游灯任务完成的夜间说五盏灯全亮。实机设置 1 至 5 盏状态，前四次均不触发。 |
 
-### UNVERIFIED　头盔显示字段的来源
+### 已核实　官方头盔空字段（2026-12-27，L3）
 
-隔离测试的进出图调用栈定位到官方 `CharacterModel.OnHelmatSlotContentChange` → `CustomData.GetBool`。部分装备的 `ShowHair` 或 `ShowMouth` 为零字节，官方捕获异常后回退为 false。样本包含原版和模组预设，也有一次经 `DuckNpcOutfitter` 装备触发。尚未确认字段的生成环节及实际显示影响，单列跟踪。
+隔离装机 2.9.1 给主角戴上月岚盔 500525，官方特警头盔 43 和克隆件的 ShowHair 原始长度都为 0，均无 ShowMouth。装备期间新增一条 startIndex，人物模型实际读到 hair=False、mouth=True，摘下后恢复原槽和外观。旧审查定位到 CharacterModel.OnHelmatSlotContentChange 调用 CustomData.GetBool，53 件官方装备和 19 件沿用模板的装备共享这一来源。按 OT-02 甲关闭，保留模板语义。记录见 docs/reports/testing/2026-12-27-backlog/helmet.log 和 helmet-player.log。
 
 ## 2026-12-25 异变选卡纸底重建和集中创建（CR-2026-12-25-ZM03，COMPAT，L1 / L2 / L3，已修复同步读图与同帧集中派发，未部署）
 

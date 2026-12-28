@@ -25,12 +25,16 @@ internal static partial class Program
     private static void RegistryTable()
     {
         List<CraftingRecipe> all = CraftingRecipeRegistry.All;
-        Eq(135, all.Count, "祝融 1 + 百兽志 101 + NPC 委托 31 + 转枪模组 1 + 召岚铃 1");
+        Eq(136, all.Count, "祝融 1 + 百兽志 101 + NPC 委托 31 + 转枪模组 1 + 召岚铃 1 + 岚鸢 1");
         Eq(Zid, all[0].Id, "祝融是第一条");
         Eq("BossRush_NpcBlueprint_DragonHelm", all[102].Id, "NPC 委托的九条排在百兽志之后");
         Eq<CraftingRecipe>(all[110], CraftingRecipeRegistry.FindByBlueprint(500460), "按蓝图号找得到委托配方");
         Eq("BossRush_DeagleSpin", all[133].Id, "转枪模组排在委托之后");
-        Eq("BossRush_StormBell", all[134].Id, "召岚铃排在最后");
+        Eq("BossRush_StormBell", all[134].Id, "召岚铃排在转枪模组之后");
+        Eq("BossRush_StormKite", all[135].Id, "岚鸢排在召岚铃之后");
+        Eq(500534, all[135].ResultTypeId, "岚鸢成品号");
+        Eq(0, all[135].BlueprintTypeId, "岚鸢跟随岚潮进度，不占蓝图号");
+        Check(ReferenceEquals(CraftingRecipeRegistry.Find("BossRush_StormKite"), all[135]), "按号找得到岚鸢");
         Eq<CraftingRecipe>(null, CraftingRecipeRegistry.FindByBlueprint(0), "没有蓝图的配方不占蓝图号");
         Check(ReferenceEquals(all[0], CraftingRecipeRegistry.Find(Zid)), "按号找得到祝融");
         Eq<CraftingRecipe>(null, CraftingRecipeRegistry.Find(null), "空号找不到");

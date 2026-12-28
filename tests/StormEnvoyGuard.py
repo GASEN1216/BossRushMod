@@ -123,7 +123,7 @@ def main():
     tick = body(call, "internal void Tick(")
     need("StormEnvoyRules.Due(true, den.Kind, eyeCleared, came)" in tick and "StormEnvoyRules.LordDue(true, StormEnvoyHost.Beaten())" in tick, "5 出场条件走测试跑的那一份")
     field = read("Bestiary/StormSurge/StormSurgeField.cs")
-    ordered(body(field, "internal void Tick("), ["!StormSurgeState.AfterFlip) return;", "call.Tick(player, Quiet());"], "5 只在岚潮后")
+    ordered(body(field, "internal void Tick("), ["!StormSurgeState.AfterFlip) return;", "journey.Tick(now, player);", "call.Tick(player, Quiet() || journey.Full);"], "5 只在岚潮后")
     need("call.Dispose();" in body(field, "public void Dispose()"), "5 离图收掉")
     gone = body(call, "public void Dispose()")
     need("envoy.gameObject" in gone and "gate.gameObject" in gone, "5 离图时岚使和风柱都收掉")

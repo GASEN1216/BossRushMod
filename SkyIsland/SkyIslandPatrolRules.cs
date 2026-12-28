@@ -57,7 +57,7 @@ namespace BossRush
         internal const string DataFileName = "Patrols.json";
         internal const int Version = 1;
         // 固定坐标的采样来源；与 JSON 一起由定向几何验收核对当前 NAV。
-        internal const string SourceNavigationSha256 = "dc446f697e2eb6846b7b73dad499ab01e14877c10908abe9382767dc97605d4f";
+        internal const string SourceNavigationSha256 = "64f5a70e09ecc124c31b3ddb1195a44ffe41a739df5c7542d10f9e7482398c3c";
         // 仅属于普通巡逻。既有 SkyIslandEncounters 的自动组上限和剧情预留保持独立。
         // 2026-10-01 加密后：全图任一点 70 m 内最多 26 个槽位（残星工坊腹地），32 = 26 + 6 个近远滞回余量；
         // 挂起半径从 110 m 收到 95 m，走过桥后上一座岛的活体早点让出名额（离线路线复算：56 m 内从不因预算缺人）。
@@ -287,12 +287,12 @@ namespace BossRush
                 new SkyIslandPatrolSlot("Patrol_E_07", "E", 43.254226f, 18.0f, 59.939343f),
                 new SkyIslandPatrolSlot("Patrol_E_08", "E", 25.810687f, 18.0f, 104.645784f),
                 new SkyIslandPatrolSlot("Patrol_E_09", "E", 20.218393f, 18.0f, 58.400396f),
-                new SkyIslandPatrolSlot("Patrol_E_10", "E", -24.748399f, 18.0f, 54.377564f),
+                new SkyIslandPatrolSlot("Patrol_E_10", "E", -23.322745f, 18.0f, 54.852745f),
                 new SkyIslandPatrolSlot("Patrol_E_11", "E", -28.733333f, 18.0f, 73.1f),
                 new SkyIslandPatrolSlot("Patrol_E_12", "E", -14.941206f, 18.0f, 118.323288f),
                 new SkyIslandPatrolSlot("Patrol_E_13", "E", -25.276604f, 18.0f, 93.421501f),
                 new SkyIslandPatrolSlot("Patrol_E_14", "E", 4.559026f, 18.0f, 89.95833f),
-                new SkyIslandPatrolSlot("Patrol_E_15", "E", 7.146495f, 18.0f, 70.566434f),
+                new SkyIslandPatrolSlot("Patrol_E_15", "E", 6.624358f, 18.0f, 67.639125f),
                 new SkyIslandPatrolSlot("Patrol_E_16", "E", 43.97757f, 18.0f, 99.262586f),
                 new SkyIslandPatrolSlot("Patrol_E_17", "E", 10.508756f, 18.0f, 42.216209f),
                 new SkyIslandPatrolSlot("Patrol_E_18", "E", 41.12277f, 18.0f, 79.455485f),

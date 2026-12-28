@@ -116,3 +116,9 @@ Blender 后台遇到 Python 异常默认**仍返回退出码 0**：可加 `--pyt
 固定模型、朝向或原始道路变化时先运行 Blender 生成器 `--prepare-roads`，导出作者工程 `ArtSource/SkyIsland/sky_island_registered_bounds.json` 和 `sky_island_road_inputs.json`，不覆盖生产 FBX。随后在 Shapely 2.1 环境运行 `tools/sky_island_road_layout.py --baseline <作者工程>/ArtSource/SkyIsland/sky_island_road_inputs.json --actual <作者工程>/ArtSource/SkyIsland/sky_island_registered_bounds.json`。确认道路属性回归后，继续本页的 `--prepare-navigation`、碰撞导航烘焙和正式模型生成顺序。生产生成会核对实际包络，旧道路不可静默沿用。
 
 阴影修复需要重建 prefab 和 raid 包：作者构建器将反绕序共面配对信息存入 UV8，Shader 使用 TEXCOORD7；只换 Shader 不能给旧网格补标记。完整作者资产检查用 `SkyIslandShadowStabilityPropertyTest`；源码 CI 中作者部分为 PARTIAL。`SkyIslandRoadPlacementPropertyTest` 需要 Shapely，CI 已声明相同依赖。
+
+## 2026-12-27 鸣风栈道 E7、E8
+
+半掩体中心为 (5,18,74)、(−24,18,48)，各自切出八角避障区。修改前三角网 4073 顶点、4777 面，修改后 4089 顶点、4797 面。现仅余 6 顶点。tools/sky_island_cover_navigation.py 与常规导航重建共用步骤，原有 footprint 避障断言保持启用。只替换已发布场景包中的导航对象之前，必须确认其余实例与资源流未变；今后任意其他几何改动需回到完整生产流程。
+
+巡守 E10、E15 随之改到相邻可用三角面，Assets/Data/SkyIsland/Patrols.json 和 SkyIslandPatrolRules.cs 同步。tools/sky_island_runtime_placements.py 复算后 499 个运行时点位仅这两个中心有差异。复核全部 1,279 个已发布场景实例的占地、道路与运行时净空，另查这两名巡守身边 0.5 米无硬件。原 23 处设计接触保留，未引入未决冲突。明确区分本轮导航增量和原 Blender 场景静态审计。详见[定稿复核](../../docs/reports/sky-island/live-2026-12-27/adoption/README.md)。

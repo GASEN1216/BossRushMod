@@ -87,7 +87,15 @@ def exercise(base):
     run('metadata absent', 1, 'Missing required mod info.ini.')
     assert not mod.exists()
     write(src / 'info.ini', metadata)
+    stations = ['Assets/FieldAdventures/' + part + '.brcm' for part in
+                'DispatchPedestal WingedDispatchBox DispatchWingLeft DispatchWingRight Counter GiantReceiptStamp'.split()]
+    for path in stations[:-1]:
+        write(src / path, path.encode())
+    run('incomplete station', 1, 'Missing station part GiantReceiptStamp')
+    assert not mod.exists()
+    write(src / stations[-1], b'receipt')
     run('first install', 0, 'Published BossRush', GAME_PATH=str(game) + os.sep)
+    assert all((mod / path).read_bytes() == (src / path).read_bytes() for path in stations)
     assert (mod / 'BossRush.dll').read_bytes() == b'new-dll'
     assert all((mod / path).read_bytes() == (src / path).read_bytes() for path in names)
 

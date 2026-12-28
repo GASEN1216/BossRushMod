@@ -276,6 +276,7 @@ namespace BossRush
         {
             if (frozen) return;
             frozen = true;
+            stormField.Dispose();
             EndEvents();
             Debug.Log(BestiaryData.LogPrefix + "RAID_FREEZE biome=" + Biome.Id + " spawned=" + spawned);
         }
@@ -321,6 +322,9 @@ namespace BossRush
                 lastBlock = BestiarySpawnBlock.Frozen;
                 return;
             }
+            if (StormSurgeState.AfterFlip)
+                for (int i = 0; i < live.Count; i++)
+                    if (!lairs.IsBoss(live[i].Member)) stormField.Touch(live[i].Member, families[live[i].Family], player);
             context = PickContext(now);
             TickEvents(player, playerScene, now);
             // 兽潮至少要有一只能打。第一只优先使用自己腾出的格子；已有目标后仍按原顺序补手下、巢穴和斥候。
@@ -349,6 +353,7 @@ namespace BossRush
         {
             if (disposed) return;
             if (!frozen && Time.deltaTime > 0f) BestiaryFxPreparation.PrepareNextLayer();
+            if (!frozen) stormField.Frame(now);
             ecology.Frame(now);
             lairs.Frame(now, Time.deltaTime);
             pins.Frame();

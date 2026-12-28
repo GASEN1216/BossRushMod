@@ -115,6 +115,7 @@ namespace BossRush
         private float jawNow, bellow, bellowFor, charged, spark;
         // 头的路线上突然变速的那一下摊开几分之一秒：换招时不顿
         private Vector3 ease, easeSpeed, lastJoint, lastPace, nape;
+        private readonly Vector3[] elbowLocal = new Vector3[2];
         private readonly Vector3[] clawSwing = new Vector3[2], clawPace = new Vector3[2];
         private bool placed;
         private bool hitsOn = true;
@@ -472,9 +473,13 @@ namespace BossRush
             LineRenderer line = BossSignatureFx.Line(root.transform, name, BossRushFxBlend.Alpha, BossRushFxKit.GainSoft, width, order);   // 软边、撑满宽度：盘起来也不叠出一根根辐条
             if (line == null) return null;
             line.alignment = alignment;
-            line.widthCurve = wing
-                ? new AnimationCurve(new Keyframe(0f, 0.12f), new Keyframe(0.3f, 0.8f), new Keyframe(0.5f, 1f), new Keyframe(0.7f, 0.8f), new Keyframe(1f, 0.12f))
-                : new AnimationCurve(new Keyframe(0f, 0.8f), new Keyframe(0.12f, 1f), new Keyframe(0.6f, 0.85f), new Keyframe(1f, 0.1f));
+            if (wing)
+                line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.12f), new Keyframe(0.3f, 0.8f), new Keyframe(0.5f, 1f), new Keyframe(0.7f, 0.8f), new Keyframe(1f, 0.12f));
+            else if (alignment == LineAlignment.TransformZ)
+                // 条带的纹理只在两侧渐隐。贴地的影子从零宽展开，免得头端露出一块平切的黑边。
+                line.widthCurve = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.06f, 0.55f), new Keyframe(0.14f, 1f), new Keyframe(0.6f, 0.85f), new Keyframe(1f, 0.1f));
+            else
+                line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.8f), new Keyframe(0.12f, 1f), new Keyframe(0.6f, 0.85f), new Keyframe(1f, 0.1f));
             line.enabled = false;
             return line;
         }
@@ -658,7 +663,7 @@ namespace BossRush
             placed = false;
             nape = Vector3.zero;
             Spine.Lay(joint, -heading);
-            for (int i = 0; i < 2; i++) { ClawAt[i] = joint; clawSwing[i] = clawPace[i] = Vector3.zero; }
+            for (int i = 0; i < 2; i++) { ClawAt[i] = joint; elbowLocal[i] = clawSwing[i] = clawPace[i] = Vector3.zero; }
             for (int i = 0; i < wakes.Length; i++) if (wakes[i] != null) wakes[i].Clear();
             System.Array.Clear(wakeFrom, 0, wakeFrom.Length);
             wakeFresh = true;
@@ -683,6 +688,8 @@ namespace BossRush
                 Vector3 chest = Vector3.Lerp(Spine.Point(4.2f) + at * new Vector3(s * 1.5f, -2.9f, 1.3f), Spine.Point(SweptAt) + Spine.Facing(SweptAt) * new Vector3(s * 0.75f, -1.75f, 0f), rush);
                 at = Quaternion.Slerp(at, Spine.Facing(SweptAt), rush);
                 chest += Swing(side, chest, dt);
+                // 腕从胸前绕肩下方收向肋后。摆动先算，免得惯性把这段弧线抵消。两端仍是原来的姿势。
+                chest += body * new Vector3(s * 0.6f, -1.25f, 0f) * (4f * rush * (1f - rush));
                 ClawAt[side] = chest + Vector3.ClampMagnitude(ClawAt[side] - chest, TuckReach) * ClawOut[side];
                 ClawYaw[side] = Mathf.LerpAngle(at.eulerAngles.y + s * 14f * (1f - rush), ClawYaw[side], ClawOut[side]);
                 ClawPitch[side] = Mathf.LerpAngle(Mathf.Lerp(34f, 118f, rush), ClawPitch[side], ClawOut[side]);
@@ -692,14 +699,46 @@ namespace BossRush
             Vector3 wrist = claw.TransformPoint(new Vector3(WristLocal.x * s, WristLocal.y, WristLocal.z));
             Vector3 along = wrist - shoulder;
             float reach = along.magnitude;
+            const float clearance = UpperArm * 0.5f;
+            if (ClawTucked[side] && reach < clearance)
+            {
+                Vector3 direction = reach > 0.01f ? along / reach : body * Vector3.down;
+                along = direction * clearance;
+                ClawAt[side] += shoulder + along - wrist;
+                claw.position = ClawAt[side];
+                wrist = shoulder + along;
+                reach = clearance;
+            }
             if (reach < 0.2f) return;
             along /= reach;
             // 两截胳膊：够得着就弯着肘，肘朝外朝后；够不着两截一起抻
             float stretch = Mathf.Max(1f, reach / (ArmLength * 0.97f)), upper = UpperArm * stretch, fore = ForeArm * stretch;
             float bend = Mathf.Clamp((reach * reach + upper * upper - fore * fore) / (2f * reach), 0f, upper);
             Vector3 pole = Vector3.ProjectOnPlane(body * Vector3.Lerp(new Vector3(s * 0.9f, 0.45f, -0.75f), Vector3.Lerp(new Vector3(s * 0.5f, -0.35f, -0.8f), new Vector3(s * 0.55f, -0.8f, 0f), rush), ClawTucked[side] ? 1f - ClawOut[side] : 0f), along);
-            pole = pole.sqrMagnitude > 1e-4f ? pole.normalized : body * Vector3.up;
-            Vector3 elbow = shoulder + along * bend + pole * Mathf.Sqrt(Mathf.Max(0f, upper * upper - bend * bend));
+            if (pole.sqrMagnitude < 1e-4f) pole = Vector3.ProjectOnPlane(body * (Vector3.right * s), along);
+            if (pole.sqrMagnitude < 1e-4f) pole = Vector3.ProjectOnPlane(body * Vector3.up, along);
+            pole.Normalize();
+            Vector3 arm = along * bend + pole * Mathf.Sqrt(Mathf.Max(0f, upper * upper - bend * bend));
+            // 收爪时参考方向可能掠过肩腕连线。限制肩部局部转角，腕随肘走，保持两节骨长。
+            // 主动出爪和按地仍逐帧使用招式给的落点。传送时 Place 清掉上一姿态。
+            if (ClawTucked[side] && elbowLocal[side] != Vector3.zero)
+            {
+                float turn = Mathf.Min(30f, 1440f * dt) * Mathf.Deg2Rad;
+                Vector3 previous = body * elbowLocal[side];
+                if (Vector3.Dot(previous, arm) < upper * Mathf.Cos(turn))
+                {
+                    Vector3 next = Vector3.RotateTowards(previous, arm / upper, turn, 0f);
+                    Quaternion correction = Quaternion.FromToRotation(arm, next);
+                    arm = correction * arm;
+                    pole = correction * pole;
+                    Vector3 offset = correction * (wrist - shoulder);
+                    ClawAt[side] += shoulder + offset - wrist;
+                    claw.position = ClawAt[side];
+                    wrist = shoulder + offset;
+                }
+            }
+            elbowLocal[side] = Quaternion.Inverse(body) * arm.normalized;
+            Vector3 elbow = shoulder + arm;
             // 腿肚朝里：没有鳞的那一面对着身子
             arms[side][0].SetPositionAndRotation(shoulder, Quaternion.LookRotation(elbow - shoulder, pole));
             arms[side][1].SetPositionAndRotation(elbow, Quaternion.LookRotation(wrist - elbow, pole));

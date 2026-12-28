@@ -372,7 +372,7 @@ namespace BossRush
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, !ready || returnRequested || deathPending);
             TidegateFrameProbe.Mark(TidegateTickPart.Hud);
             if (returnRequested) { DispatchReturnIfReady(); return; }
-            if (!ready) return;
+            if (!ready) { if (deathPending) TickAfterDeath(); return; }
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
             { Close(false, "owner_lost"); return; }
             string mode;
@@ -439,6 +439,16 @@ namespace BossRush
                 }
             }
             TidegateFrameProbe.Mark(TidegateTickPart.GroundExitHud);
+        }
+
+        // 官方结算接管角色后，只继续潮水、吸口浮筒和布景，不再判断受伤、交互或撤离。
+        private void TickAfterDeath()
+        {
+            if (root == null || !entryScene.isLoaded) return;
+            Vector3 at = player != null ? player.transform.position : safePosition;
+            try { if (tide != null) tide.Tick(Time.deltaTime); } catch (Exception e) { TickFault("tide", e); }
+            try { if (hazards != null) hazards.TickFloats(at, Time.deltaTime); } catch (Exception e) { TickFault("floats", e); }
+            try { if (scenery != null) scenery.Tick(at, Time.deltaTime); } catch (Exception e) { TickFault("scenery", e); }
         }
 
         /// <summary>
@@ -590,6 +600,14 @@ namespace BossRush
             if (closed || !ready) return;
             try { MiniMapView.Show(); }
             catch (Exception e) { Debug.LogWarning(TidegateRaidScene.LogTag + " open map failed: " + e); }
+        }
+
+        // 大风眼退去时海滩可能还被记作上次落脚点。由本趟会话把自救点与人物一起带回干岸。
+        internal void ReturnFromStorm(Vector3 shore)
+        {
+            if (!IsReady || player == null || playerHealth == null || playerHealth.IsDead) return;
+            safePosition = shore + Vector3.up * .35f;
+            Rescue();
         }
 
         private void Rescue()

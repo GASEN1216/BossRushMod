@@ -364,8 +364,13 @@ def main():
     stop = need_body(ambience, "private void Stop(Device device)", "局部音效停止")
     # 2026-11-19：StopAll 的反射统一到 BossRushOfficialAudio.TryStopAll（同样按 ReferenceEquals 判空）。
     ordered(stop, ["Duckov.AudioObject audio = device.Audio;",
-                   "if (!ReferenceEquals(audio, null) && BossRushOfficialAudio.HasStopAll && !BossRushOfficialAudio.TryStopAll(audio, out error)) throw error;"],
-            "停止优先用记下的引用并绕开 Unity 判空，发声体先销毁也停得掉")
+                   "if (!ReferenceEquals(audio, null) && BossRushOfficialAudio.HasStopAll) {",
+                   "if (!BossRushOfficialAudio.TryStopAll(audio, out error)) throw error;",
+                   "if (device.Looping) device.NextSound = 0f; }",
+                   "catch (Exception e)", "device.Looping = false;"],
+            "即使发声体已销毁也优先停掉记下的引用。只有成功停掉循环后，折返才能立即重播")
+    if stop.count("device.NextSound") != 1:
+        errors.append("停止不能重置单次声或播放失败的重试间隔")
     tick = need_body(ambience, "internal void Tick(Vector3 position)", "声场逐帧")
     require(tick, "if (device.Root == null) { if (device.Looping) Stop(device); continue; }", "发声体被别处销毁时要补停循环音")
     require(session, "ambience.ApplyStory(story.Current)", "环境回馈必须收到包含 Frog_n 笔记的完整剧情快照")

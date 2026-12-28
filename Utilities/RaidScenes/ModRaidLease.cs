@@ -80,9 +80,54 @@ namespace BossRush
             return now < deadline;
         }
 
+        /// <summary>在收费前检查签名、长度和压缩包的几段数据。每个包独立处理异常。</summary>
+        internal static bool IsWhole(string path)
+        {
+            try
+            {
+                using (FileStream file = File.OpenRead(path))
+                {
+                    var head = new byte[64];
+                    int read = file.Read(head, 0, head.Length);
+                    if (read < head.Length || System.Text.Encoding.ASCII.GetString(head, 0, 8) != "UnityFS\0") return false;
+                    // 格式号之后两段以零结尾的引擎版本，再接 8 字节大端长度。
+                    int at = 12;
+                    for (int ends = 0; ends < 2 && at < read; at++) if (head[at] == 0) ends++;
+                    if (at + 8 > read) return false;
+                    long total = 0;
+                    for (int i = 0; i < 8; i++) total = total << 8 | head[at + i];
+                    if (total != file.Length || at + 20 > read) return false;
+                    // 当前随包发的五个 UnityFS 文件都是分块压缩。只抽查目录和数据，不能代替完整性校验。
+                    // 未压缩资源可能真的有连续整段的零，不能按此规则拒绝。
+                    if ((head[at + 19] & 0x3f) == 0 || total < 65536) return true;
+                    byte[] sample = new byte[4096];
+                    return HasBundleData(file, 64, sample) && HasBundleData(file, total / 2, sample)
+                        && HasBundleData(file, total / 4, sample) && HasBundleData(file, total * 3 / 4, sample)
+                        && HasBundleData(file, total - sample.Length, sample);
+                }
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        private static bool HasBundleData(FileStream file, long at, byte[] sample)
+        {
+            file.Position = at;
+            int count = 0;
+            while (count < sample.Length)
+            {
+                int n = file.Read(sample, count, sample.Length - count);
+                if (n == 0) return false;
+                for (int i = count; i < count + n; i++)
+                    if (sample[i] != 0) return true;
+                count += n;
+            }
+            return false;
+        }
+
         internal static bool IsBundleDeployed(ModRaidProfile profile)
         {
-            try { return File.Exists(BossRushPacks.AssetPath(profile.BundleRelativePath)); }
+            try { return IsWhole(BossRushPacks.AssetPath(profile.BundleRelativePath)); }
             catch (Exception) { return false; }
         }
 

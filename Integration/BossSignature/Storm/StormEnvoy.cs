@@ -114,6 +114,8 @@ namespace BossRush
         internal Vector3 PlayerVelocity { get; private set; }
         /// <summary>醒着、没走远、没倒下：这时候才打得动它，图里的东西也才砸得着它。</summary>
         internal bool Fighting { get; private set; }
+        // 竞技场默认安全距离不小于野外唤醒半径，点名出征时须直接开始入场。
+        internal bool ArenaSummoned;
         internal string State = "";
         /// <summary>读数（实机验收读回）。</summary>
         internal readonly int[] Uses = new int[StormEnvoyRules.Casts];
@@ -328,7 +330,7 @@ namespace BossRush
             State = "sleep";
             Body.SetSolid(true);
             float near = StormEnvoyRules.WakeRange;
-            while (StormBossActor.Flat(PlayerAt - Home).sqrMagnitude > near * near || Mathf.Abs(PlayerAt.y - Home.y) > 6f)
+            while (!ArenaSummoned && (StormBossActor.Flat(PlayerAt - Home).sqrMagnitude > near * near || Mathf.Abs(PlayerAt.y - Home.y) > 6f))
             {
                 Gait.Sleep();
                 yield return null;

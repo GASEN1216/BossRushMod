@@ -100,14 +100,17 @@ namespace BossRush
         }
 
         /// <summary>兑现：在当前位置播放该风格的落点爆发（等价 BestiaryAbilityFx.Impact(at, style, radius)），符环 0.25 秒内淡尽。</summary>
-        internal void Fire()
+        internal void Fire() { Fire(true); }
+
+        /// <summary>已有专用落地声时仍要保留火星和光斑。</summary>
+        internal void Fire(bool playFireSound)
         {
             if (done || this == null) return;
             try
             {
                 Vector3 at = transform.position;
                 End(0.25f);
-                BestiaryAbilityFx.Impact(at, style, radius);
+                BestiaryAbilityFx.Impact(at, style, radius, playFireSound);
             }
             catch (Exception e)
             {

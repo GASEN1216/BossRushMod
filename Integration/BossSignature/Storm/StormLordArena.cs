@@ -199,7 +199,7 @@ namespace BossRush
         }
 
         /// <summary>缩放到最长边 longest 米，底面落在原点；返回实际大小。</summary>
-        private static Vector3 Fit(GameObject go, float longest)
+        internal static Vector3 Fit(GameObject go, float longest)
         {
             Bounds b;
             if (!Measure(go, out b)) return Vector3.one * longest;

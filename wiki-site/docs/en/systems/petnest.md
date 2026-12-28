@@ -123,3 +123,7 @@
 
 ## Tips
 - Sending four away pays for one egg of the bloodline you want, so you can always finish the collection.
+
+## Storm Envoy cubs
+
+With the Nest enabled, each Envoy drops its egg on the first victory and has a 1 in 8 chance on repeat wins. Hatch it like any other egg. Take the cub into a moving eye to see Sunken Anchor dive into a splash, Derailed chase a carriage or Longsail spread its wings and glide.

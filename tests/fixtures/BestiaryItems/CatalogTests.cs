@@ -17,7 +17,7 @@ internal static partial class Program
     private static readonly int[] RosterArmorLevel = { 2, 3, 4, 5, 6 };
     private static readonly int[] RosterDps = { 70, 90, 105, 120, 130 };
     private static readonly int[] RosterDurability = { 100, 100, 150, 220, 300 };
-    private static readonly int[] RosterStormDps = { 100, 130, 150, 175, 190 };
+    private const int StormDps = 190;
     private static readonly int[] RosterStormDurability = { 175, 260, 375, 550, 750 };
     // 名册 2.1：群系档位（零号区 1、仓库区 2、末班编组站 2、农场镇 3、潮闸镇 3、J-Lab 4、37 号 4、风暴区 5、天空岛 5）。
     private static readonly int[] RosterTier = { 1, 2, 2, 3, 3, 4, 4, 5, 5 };
@@ -158,12 +158,12 @@ internal static partial class Program
                 {
                     Eq(0, BestiaryItemCatalog.ArmorLevelOf(gear), "武器没有护甲等级");
                     Eq(RosterDps[t], BestiaryItemCatalog.WeaponSustainedDpsOf(gear), "武器持续秒伤 " + gear);
-                    Eq(RosterStormDps[t], BestiaryItemCatalog.WeaponSustainedDpsOf(storm), "岚染武器持续秒伤 " + storm);
+                    Eq(StormDps, BestiaryItemCatalog.WeaponSustainedDpsOf(storm), "岚染武器持续秒伤 " + storm);
                     Eq((float)RosterDurability[t], BestiaryItemCatalog.MaxDurabilityOf(gear), "武器满耐久 " + gear);
                     Eq((float)RosterStormDurability[t], BestiaryItemCatalog.MaxDurabilityOf(storm), "岚染武器满耐久 " + storm);
                     Check(BestiaryItemCatalog.WeaponSustainedDpsOf(gear) <= 132, "翻转前不超过官方最好的枪 132: " + gear);
                     WeaponDamageAfterPelletSplit(gear, RosterDps[t]);
-                    WeaponDamageAfterPelletSplit(storm, RosterStormDps[t]);
+                    WeaponDamageAfterPelletSplit(storm, StormDps);
                 }
                 else
                 {
@@ -195,6 +195,11 @@ internal static partial class Program
             float damagePerPellet = damage / pellets;
             float magazineDamage = damagePerPellet * capacity * pellets;
             dps = magazineDamage / (capacity / rate + BestiaryItemCatalog.WeaponReload[biome]);
+        }
+        if (biome == 5 && BestiaryItemCatalog.IsStormGear(weapon))
+        {
+            Check(dps < 176f && dps > 175f, "岚染注射枪首次命中不可提前吃标记 " + dps);
+            dps *= 1.08f;
         }
         Check(Math.Abs(dps - expectedDps) < 0.01f, "官方分摊后的持续秒伤 " + weapon + ": " + dps + " vs " + expectedDps);
     }

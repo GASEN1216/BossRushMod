@@ -247,8 +247,8 @@ def main():
                   "tickTimer -= deltaTime; if (tickTimer > 0f) return; tickTimer = BestiaryRules.TickSeconds; Tick();"):
         errors.append("OnUpdate 每帧只许判空、出击的 Frame、小动物与钓鱼的 Frame、地图 Boss 遭遇的 Frame（P10）、消耗品的 Frame（PC1）、打击感的 Frame（顿帧与推力到点还原）、群系武器特性的 Frame（PC3）与计时（§4.12），到点才 Tick，实际: " + update)
     if compact(method_body(raid, "internal void Frame(float now)")) != \
-            "if (disposed) return; if (!frozen && Time.deltaTime > 0f) BestiaryFxPreparation.PrepareNextLayer(); ecology.Frame(now); lairs.Frame(now, Time.deltaTime); pins.Frame(); FrameEvents(now);":
-        errors.append("BestiaryRaid.Frame 只许在没关闭时分帧准备特效（每帧至多一层，备齐后 O(1) 早返），再转给习性层、巢穴（P2）、地图图钉（P2）与世界事件（P8）的 Frame")
+            "if (disposed) return; if (!frozen && Time.deltaTime > 0f) BestiaryFxPreparation.PrepareNextLayer(); if (!frozen) stormField.Frame(now); ecology.Frame(now); lairs.Frame(now, Time.deltaTime); pins.Frame(); FrameEvents(now);":
+        errors.append("BestiaryRaid.Frame 只许在没关闭时分帧准备特效（每帧至多一层，备齐后 O(1) 早返），再转给未冻结的风眼、习性层、巢穴（P2）、地图图钉（P2）与世界事件（P8）的 Frame")
     atlas = sources.get("BestiaryFxAtlas.cs", "")
     preparation = sources.get("BestiaryFxPreparation.cs", "")
     release = compact(method_body(preparation, "internal static void Release()"))
@@ -639,8 +639,8 @@ def main():
              "Recall（销毁前撤事件身体、从事件名单拿掉）", errors)
     if "lairs.Dispose(); stormField.Dispose(); habitats.Dispose(); DisposeEvents(); pins.Dispose();" not in compact(method_body(raid, "public void Dispose()")):
         errors.append("BestiaryRaid.Dispose 在巢穴之后收岚潮的落点（晶簇）、关兽窝、再收掉事件（DisposeEvents），最后关图钉")
-    if "frozen = true; EndEvents();" not in compact(method_body(raid, "internal void Freeze()")):
-        errors.append("Freeze 要当场收掉事件（EndEvents：赤月夜、兽潮、斥候记账）")
+    if "frozen = true; stormField.Dispose(); EndEvents();" not in compact(method_body(raid, "internal void Freeze()")):
+        errors.append("Freeze 要当场释放风眼并收掉事件（EndEvents：赤月夜、兽潮、斥候记账）")
     ev_spawns = re.findall(r"(?<![\w.])Spawn\(", ev)
     if len(ev_spawns) != 4:
         errors.append("事件文件里的 Spawn 只许斥候、猎杀队、兽潮、钓鱼第 2 档（TrySpawnFished）四处，实际 %d 处" % len(ev_spawns))

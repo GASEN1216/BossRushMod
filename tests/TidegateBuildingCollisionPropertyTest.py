@@ -30,7 +30,7 @@ def read_json(path):
 def source_check():
     source = SOURCE.read_text(encoding='utf-8')
     world = (ROOT / 'Tidegate/TidegateWorld.cs').read_text(encoding='utf-8')
-    station_lip_check(source, read_json(ART / 'fit_colliders.json'))
+    ramp_check(source, read_json(ART / 'fit_colliders.json'))
     assert source.count('node.gameObject.AddComponent<BoxCollider>().size = part.Size;') == 1
     assert world.count('TidegateBuildingCollision.RestoreMissingParts(Root.transform);') == 1
     assert world.index('TidegateBuildingCollision.RestoreMissingParts(Root.transform);') < world.index('foreach (Collider collider')
@@ -40,20 +40,26 @@ def source_check():
     assert not blocks_player(box, (.72, 0, .72)), '胶囊不可按方形脚印判断转角'
 
 
-def station_lip_check(source, data):
-    """潮位站坡道顶上那块斜面，坐标写在代码里：顶端顺到门口平台，脚贴着坡道，夹在两道挡墙中间，坡不过 45 度。石阶挪了它也得跟着挪。"""
-    line = re.search(r'foot = new Vector3\((\S+)f, (\S+)f, (\S+)f\), top = new Vector3\((\S+)f, (\S+)f, (\S+)f\)', source)
-    size = re.search(r'size = new Vector3\(run\.magnitude, 0\.2f, (\S+)f\)', source)
-    assert line and size, '潮位站的斜面找不到了'
-    foot_x, foot_y, foot_z, top_x, top_y, top_z = map(float, line.groups())
-    stoop = data['plan']['stoop']
-    assert abs(top_x - stoop['head']) < .02 and abs(top_y - stoop['top']) < .01, '斜面顶端没接上门口的平台'
-    assert foot_z == top_z == stoop['z'], '斜面没对准石阶正中'
-    assert 1.8 < float(size.group(1)) < 2 * (stoop['half'] - stoop['cheek']) + .01, '斜面伸进了两边的挡墙，或者太窄'
-    assert 0 < top_y - foot_y < top_x - foot_x, '斜面陡过 45 度'
-    ramp = next(r for r in data['ramps'] if r[4] == 'x' and abs(r[7] - stoop['head']) < .01 and r[0] <= foot_x <= r[1])
-    under = ramp[6] + (ramp[8] - ramp[6]) * (foot_x - ramp[5]) / (ramp[7] - ramp[5])
-    assert 0 <= foot_y - under < .06, '斜面的脚没贴着坡道'
+def ramp_check(source, data):
+    """用实际发布的凸体和平台标高复核四处斜面。新包齐平，旧包在运行时只调整纵轴。"""
+    defs = {n: (float(f), float(t)) for n, f, t in re.findall(r'AlignRamp\(fit, "([^"]+)", ([\d.-]+)f, ([\d.-]+)f\);', source)}
+    plan = data['plan']
+    targets = {
+        'COL_Wall_Fit_StoopRamp': (plan['stoop'], 0),
+        'COL_Prop_Fit_MouthRamp': (plan['mouth'], 2),
+        **{f'COL_Wall_Fit_Flight{i}_Ramp': (plan['quay'], 2) for i in range(len(plan['quay']['flights']))},
+    }
+    assert defs.keys() == targets.keys()
+    for name, (item, axis) in targets.items():
+        points = next(r['points'] for r in data['solids'] if r['name'] == name)
+        foot, head = sorted({y for _, y, _ in points})[-2:]
+        top = item['top']
+        assert defs[name] == (foot, top), name
+        assert abs(top - head) < .001 or abs(top - head - .08) < .001, name
+        run = max(p[axis] for p in points) - min(p[axis] for p in points)
+        assert 0 < top - foot < run, f'{name} 坡度不得达到 45 度'
+        lip = item['z'] if item is plan['mouth'] else item['head'] - (item['tread'] if item is plan['quay'] else 0)
+        assert [p[axis] for p in points if p[1] == head] == [lip, lip], f'{name} 坡顶未接上平台'
 
 
 def serialized_boxes(scene):

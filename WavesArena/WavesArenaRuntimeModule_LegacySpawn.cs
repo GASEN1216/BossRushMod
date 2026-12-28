@@ -41,6 +41,7 @@ namespace BossRush
             try
             {
                 if (isActiveCheck != null && !isActiveCheck()) return null;
+                if (ArenaStormDuel.Handles(preset)) return await ArenaStormDuel.SpawnAsync(owner, preset, position, isActiveCheck);
                 if (SandstormChampionPoolAdapter.IsPreset(preset))
                 {
                     CharacterMainControl champion = await SandstormChampionPoolAdapter.SpawnAsync(owner, position,

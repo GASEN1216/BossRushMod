@@ -611,7 +611,8 @@ def check_steps(code):
 def check_footholds(code):
     """三座岛空地上的半身掩体，和补得走得上去的两处台阶。"""
     cover = ast.literal_eval(re.search(r"^COVER = (\{.*?^\})", code["footholds"], re.S | re.M).group(1))
-    assert {sid: len(rows) for sid, rows in cover.items()} == {"E": 7, "D": 11, "C": 11}, "半身掩体的处数和 owner 点头的三座岛对不上"
+    assert {sid: len(rows) for sid, rows in cover.items()} == {"E": 9, "D": 11, "C": 11}, "鸣风栈道原有七处，加上西南两处新挖的导航空圈"
+    assert [(x, z) for x, z, *_ in cover["E"][7:]] == [(5, 74), (-24, 48)], "新掩体须落在避让圈内"
     assert all(1.2 <= tall <= 1.4 for rows in cover.values() for *_, tall in rows), "半身掩体按一米二到一米四立"
     assert "nd.binary_fill_holes(top > f.ground + 2)" in code["ground"] and "added(sid)" in code["ground"], "亭子正中央要算屋里（下雨才不积水），新立的石头脚下要有遮蔽"
     assert 'geo.blocks("footholds", sid, footholds.solids(sid, rocks))' in code["restock"], "掩体和石阶的碰撞盒跟着网格一起重写"

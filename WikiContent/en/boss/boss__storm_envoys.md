@@ -47,3 +47,7 @@ After the Storm Surge, three things got dragged out of shape by the storm: **Sun
 - **Storm Crystals:** 10 for the kill, plus 2 for each interrupt.
 
 [tip] Beat all three once and a column of wind rises from the water in Moonwatch Vale. See "The Stormlord".
+
+### Rematches
+
+Enable the Nest to receive an egg on each Envoy’s first defeat. Further victories have a 1 in 8 chance to drop one. Pick a defeated Envoy in the upper right of the War Writ for a rematch. The arena’s wind brake replaces the crane, train or beacon for one interrupt against a regular move.

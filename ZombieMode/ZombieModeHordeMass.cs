@@ -85,7 +85,7 @@ namespace BossRush
                     if (r == null || !r.enabled) continue;
                     int layer = r.gameObject.layer;
                     if (layer != shown && layer != hidden) continue;
-                    Part part = new Part { Materials = Solid(r.sharedMaterials) };
+                    Part part = new Part();
                     SkinnedMeshRenderer skinned = r as SkinnedMeshRenderer;
                     if (skinned != null)
                     {
@@ -110,14 +110,7 @@ namespace BossRush
                         baking = null;
                         continue;
                     }
-                    part.Key = MaterialKey(part.Materials, part.Mesh.subMeshCount);
-                    if (r.HasPropertyBlock())
-                    {
-                        part.Block = new MaterialPropertyBlock();
-                        r.GetPropertyBlock(part.Block);
-                    }
-                    pose.Parts.Add(part);
-                    baking = null; // 纳入姿势库后由 Release 统一释放。
+                    // 脚和喙等静态部件即使不能合批，也要计入原来的姿势中心，避免整具身体偏移。
                     Bounds b = part.Mesh.bounds;
                     Vector3 c = part.Local.MultiplyPoint3x4(b.center);
                     if (!any) { bounds = new Bounds(c, Vector3.zero); any = true; }
@@ -126,6 +119,17 @@ namespace BossRush
                         Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((k & 1) == 0 ? -1f : 1f, (k & 2) == 0 ? -1f : 1f, (k & 4) == 0 ? -1f : 1f));
                         bounds.Encapsulate(part.Local.MultiplyPoint3x4(corner));
                     }
+                    // CombineMeshes 需要 CPU 可读的源网格。蒙皮部件用上面独立烘出的网格。
+                    if (!part.Owned && !part.Mesh.isReadable) continue;
+                    part.Materials = Solid(r.sharedMaterials);
+                    part.Key = MaterialKey(part.Materials, part.Mesh.subMeshCount);
+                    if (r.HasPropertyBlock())
+                    {
+                        part.Block = new MaterialPropertyBlock();
+                        r.GetPropertyBlock(part.Block);
+                    }
+                    pose.Parts.Add(part);
+                    baking = null; // 纳入姿势库后由 Release 统一释放。
                 }
                 if (pose.Parts.Count == 0) return false;
                 pose.Center = bounds.center;

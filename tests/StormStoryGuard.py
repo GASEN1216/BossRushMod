@@ -91,6 +91,9 @@ def main():
             and "weapon.TypeID==BossRushItemIds.Zheyue;" in equipped,
             "StormStoryQuests 590356 需单独识别主角近战槽里的折月")
 
+    require(not re.search(r"\b(?:StormKite|StormHeart|Stormscale|50053[456])\b", goal),
+            "StormStoryQuests 590356 不得把岚鸢、岚心或岚鳞鱼当作召岚铃或折月")
+
     note_src = clean_source(read("Integration/StormStory/StormStoryNoteBridge.cs"))
     require('NoteKeyPrefix = "BossRushStorm_"' in note_src, "StormStoryNoteBridge 前缀必须为 BossRushStorm_")
     require("BestiaryLedger.HasWriteBarrier" in note_src and "BestiaryLedger.IsStoreFaulted" in note_src

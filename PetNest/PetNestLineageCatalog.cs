@@ -266,6 +266,8 @@ namespace BossRush
         internal static string ResolveCurrentDisplayName(string key, string fallback)
         {
             if (string.IsNullOrEmpty(key)) return fallback ?? string.Empty;
+            string wind = StormEnvoyHost.DisplayName(key);
+            if (!string.IsNullOrEmpty(wind)) return wind;
             for (int i = 0; i < CustomBossLineageKeys.Length; i++)
                 if (string.Equals(key, CustomBossLineageKeys[i], StringComparison.Ordinal))
                     return ResolveCustomDisplayName(key);

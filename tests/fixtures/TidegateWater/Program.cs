@@ -14,8 +14,32 @@ internal static class Program
     private static void Near(float actual, float expected, string label) { Check(Finite(actual) && Math.Abs(actual-expected)<0.006f,label+": "+actual+" expected "+expected); }
     private static Transform Child(Transform parent, string name) { var go=new GameObject(name); go.transform.SetParent(parent,false); return go.transform; }
 
+    private static void CheckRamp(string name, float foot, float top, float height)
+    {
+        Transform world = new GameObject("World").transform;
+        Transform collision = Child(world, "Collision");
+        Child(collision, "COL_Objects");
+        Transform ramp = Child(Child(collision, "COL_Fit"), name);
+        ramp.gameObject.AddComponent<MeshCollider>().sharedMesh = new Mesh { bounds = new Bounds { max = new Vector3(1f, height, 1f) } };
+        for (int pass = 0; pass < 2; pass++)
+        {
+            TidegateBuildingCollision.RestoreMissingParts(world);
+            Near(ramp.TransformPoint(new Vector3(0f, foot, 0f)).y, foot, "ramp foot " + name);
+            Near(ramp.TransformPoint(new Vector3(0f, height, 0f)).y, top, "ramp head " + name);
+            if (top == height) Near(ramp.localScale.y, 1f, "new ramp left alone");
+        }
+        UnityEngine.Object.Destroy(world.gameObject);
+    }
+
     private static int Main()
     {
+        foreach (float gap in new[] { 0f, .08f })
+        {
+            CheckRamp("COL_Wall_Fit_Flight0_Ramp", -.77f, .75f, .75f - gap);
+            CheckRamp("COL_Wall_Fit_Flight1_Ramp", -.77f, .75f, .75f - gap);
+            CheckRamp("COL_Prop_Fit_MouthRamp", .92f, 1.6f, 1.6f - gap);
+            CheckRamp("COL_Wall_Fit_StoopRamp", -.88f, 1.6f, 1.6f - gap);
+        }
         string input=Path.Combine(AppContext.BaseDirectory,"..","..","..","lagoon-mask.bin");
         // run_project_fixture 使用 run-*/bin/Release/net8.0；输入在本次夹具输出根，不依赖默认 bin。
         DirectoryInfo search=new DirectoryInfo(AppContext.BaseDirectory);

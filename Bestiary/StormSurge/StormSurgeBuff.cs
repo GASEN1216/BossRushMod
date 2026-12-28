@@ -94,7 +94,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 门槛公式（StormSurgeRules.GruntBuff）写进这只角色：生命 × 系数并补满，枪伤新增部分套单次扣扳机保险，近战伤害与经验照门槛公式。
+        /// 门槛公式（StormSurgeRules.GruntBuff）写进这只角色：生命 × 系数并保留血量比例，枪伤新增部分套单次扣扳机保险，近战伤害与经验照门槛公式。
         /// 近战怪（手上没枪）的强度按近战倍率。strength 是玩家旋钮（Strength()）。
         /// </summary>
         internal static bool TryBuffGrunt(CharacterMainControl c, float strength)
@@ -137,7 +137,7 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 岚化首领（StormSurgeRules.BossBuff）：生命 ×6、夹在 7750–12000 之间并补满，险境倍率已经乘上的按折算后的数补差；
+        /// 岚化首领（StormSurgeRules.BossBuff）：生命 ×6、夹在 7750–12000 之间并保留血量比例，险境倍率已经乘上的按折算后的数补差；
         /// 伤害 ×1.3 套单次扣扳机保险（高伤害首领 ×1.15 不套），经验 ×2。返回是否写成并读回一致。
         /// </summary>
         internal static bool TryBuffHead(CharacterMainControl c, float strength)
@@ -157,7 +157,7 @@ namespace BossRush
             return ok;
         }
 
-        /// <summary>其余官方首领：只把血 ×2 并补满。已经乘着险境倍率的，和岚化首领一样折算后补差。</summary>
+        /// <summary>其余官方首领：只把血 ×2 并保留血量比例。已经乘着险境倍率的，和岚化首领一样折算后补差。</summary>
         internal static bool TryRaiseBoss(CharacterMainControl c, float strength)
         {
             Item item = c != null ? c.CharacterItem : null;
@@ -175,10 +175,11 @@ namespace BossRush
             if (factor == 1f) return true;
             Stat stat = item.GetStat(HealthHash);
             if (stat == null) return false;
+            Health h = c.Health;
+            float fraction = h == null ? 0f : StormEyeRules.HealthFraction(h.CurrentHealth, h.MaxHealth);
             float want = stat.BaseValue * factor;
             stat.BaseValue = want;
-            Health h = c.Health;
-            if (h != null) h.SetHealth(h.MaxHealth);
+            if (h != null && !h.IsDead && fraction > 0f) h.SetHealth(h.MaxHealth * fraction);
             return Mathf.Abs(stat.BaseValue - want) <= 0.01f * Mathf.Max(1f, want);
         }
 

@@ -2,7 +2,7 @@
 // StormSurgeVariants.cs - 岚染变种（BestiaryRaid.Spawn 的三行转发进来，P6；2026-12-22 改成看窝是不是岚眼）
 // ============================================================================
 //   是不是岚染  Roll：翻转前恒否；岚眼里的窝整窝是；巢穴主翻转后全部岚化；精英的手下跟着领队；不在窝里的（兽潮、诱饵引来的）
-//               只在暴风天是；分裂 / 蛋 / 召唤代刷出来的不另算。没岚染的本体照翻转前的数，不加强。
+//               改由行动中的风眼临时赋予；分裂 / 蛋 / 召唤代刷出来的不另算。没岚染的本体照翻转前的数，不加强。
 //   造之前      TuneClone（在克隆上，官方创建之前）：生命按槽位（500 / 550 / 400 / 1000，乘生命系数，不低于本体两倍），枪与近战伤害倍率 2.2，
 //               经验按生命涨的倍数；岚化巢穴主生命 = BestiaryLairRules.HealthOf(档位, 岚化, 生命系数)。
 //               玩家旋钮「岚潮强度」把多出来的部分按比例收回（StormSurgeRules.Toward / Blend）。
@@ -32,6 +32,8 @@ namespace BossRush
 #if BOSSRUSH_DEV
             if (DevForceStorm >= 0 && afterFlip && !brood && leader == null && family.Slot != BestiarySlot.Lair && family.Slot != BestiarySlot.Event) return DevForceStorm >= 1;
 #endif
+            // 离窝的队伍由移动风眼逐只判定。临时沾染的领队不能把属性固化进下一只的预设。
+            if (family.Slot != BestiarySlot.Lair && (leader == null ? !nest : leader.InPassingStorm)) return false;
             return StormSurgeRules.IsStorm(afterFlip, family.Slot, brood, leader != null, leader != null && leader.Storm, nest, eye, CurrentWeather());
         }
 

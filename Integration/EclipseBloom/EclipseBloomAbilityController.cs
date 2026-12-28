@@ -137,7 +137,7 @@ namespace BossRush
             receiver.OnHurtEvent.AddListener(OnCoreHurt);
             coreReceiver = receiver;
             // 花瓣护核：伤害进入官方 Health 之前按剩余花瓣数缩小（DamageReceiver.Hurt 前缀消费）。
-            ReceiverDamageScaling.Register(receiver, info => EclipseBloomTuning.CoreDamageScale(rules.Phase, rules.IntactMask));
+            ReceiverDamageScaling.Register(receiver, info => EclipseBloomTuning.CoreDamageScale(rules.Phase, rules.IntactMask), protectsHealth: true);
             coreHit.transform.position = body.GetCorePosition();
             coreHit.SetActive(true);
             Collider physical = boss.GetComponent<Collider>();

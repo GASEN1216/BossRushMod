@@ -963,7 +963,7 @@ namespace BossRush
                 // 延迟治疗（在伤害计算完成后）
                 if (fireHealAmount > 0f)
                 {
-                    StartCoroutine(DelayedDragonKingBossHeal(health, fireHealAmount));
+                    StartCoroutine(DelayedDragonKingBossHeal(health, fireHealAmount, BossKillPace.FireRefundLimit(health, damageInfo)));
                 }
             }
             catch (Exception e)
@@ -975,13 +975,15 @@ namespace BossRush
         /// <summary>
         /// 延迟治疗龙王Boss（在伤害计算完成后）
         /// </summary>
-        private System.Collections.IEnumerator DelayedDragonKingBossHeal(Health health, float amount)
+        private System.Collections.IEnumerator DelayedDragonKingBossHeal(Health health, float amount, float refundLimit)
         {
             yield return null; // 等待一帧
             
             if (health != null && !health.IsDead)
             {
+                float before = health.CurrentHealth;
                 health.AddHealth(amount);
+                BossKillPace.RefundFire(health, before, refundLimit);
                 DevLog("[DragonKing] Boss火焰能量治疗: +" + amount.ToString("F1"));
                 
                 // 显示治疗数字（使用Health组件的transform获取位置，不依赖单实例引用）

@@ -155,6 +155,21 @@ namespace BossRush
         }
 
         /// <summary>该刷的那一处（-1 为没有）：在家、没打倒、场上没有、没在途、同一子场景、在 25–75 m 带里。</summary>
+        private bool answeredEye;
+        internal void WakeForEye()
+        {
+            if (answeredEye || disposed || boss == null) return;
+            answeredEye = true;
+            for (int i = 0; i < sites.Count; i++)
+                if (sites[i].Home && !sites[i].Defeated) return;
+            for (int i = 0; i < sites.Count; i++)
+            {
+                if (sites[i].Defeated || sites[i].Boss != null) continue;
+                sites[i].Home = true;
+                return;
+            }
+        }
+
         internal int Due(CharacterMainControl player, int playerScene)
         {
             if (disposed || player == null || boss == null || spawning != NoSpawn || bodyUnavailable || Time.time < retryAt) return -1;

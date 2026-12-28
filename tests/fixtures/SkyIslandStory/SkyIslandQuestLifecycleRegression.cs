@@ -28,6 +28,7 @@ namespace BossRush
         internal static bool Deployed;
         internal static int Checks;
         internal static bool IsBundleDeployed() { Checks++; return Deployed; }
+        internal static void CheckSurface() { }
     }
     internal static class SceneRuntimeGate
     {

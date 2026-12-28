@@ -138,6 +138,12 @@ namespace BossRush
             struck.Clear();
         }
 
+        internal bool Soaked(CharacterMainControl who)
+        {
+            foreach (var entry in soaked) if (entry.Actor == who && Time.time < entry.End) return true;
+            return false;
+        }
+
         internal void Soak(CharacterMainControl who)
         {
             if (!who || !who.CharacterItem || !who.Health || who.Health.IsDead) return;
@@ -268,6 +274,7 @@ namespace BossRush
         {
             var info = new DamageInfo(main) { damagePoint = at ?? who.transform.position + Vector3.up * .7f, damageValue = power };
             info.AddElementFactor(type, 1);
+            ReceiverDamageScaling.ApplyTo(who.Health, ref info);
             who.Health.Hurt(info);
         }
 

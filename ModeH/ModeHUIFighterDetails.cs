@@ -297,7 +297,9 @@ namespace BossRush
         private static void CreateCompactFighterGrid(Transform column, Vector2 panelSize, List<ModeHCardData> fighters,
             float width, float topY, float height, Color sideColor)
         {
-            int columns = Mathf.Max(1, Mathf.FloorToInt((width + CompactTileGap) / (CompactTileMinWidth + CompactTileGap)));
+            // 英文战力来源和多词名称需要更宽的卡片，为滚动条和立绘留出宽度。
+            float minimumWidth = L10n.IsChinese ? CompactTileMinWidth : 244f;
+            int columns = Mathf.Max(1, Mathf.FloorToInt((width + CompactTileGap) / (minimumWidth + CompactTileGap)));
             int rows = (fighters.Count + columns - 1) / columns;
             float totalHeight = rows * (CompactTileHeight + CompactTileGap) - CompactTileGap;
             Transform host = column;
@@ -332,13 +334,17 @@ namespace BossRush
                 TextMeshProUGUI name = DetailText(card.transform, "Name", fighter.Title,
                     new Vector2(nameLeft, -8f), new Vector2(nameWidth, 29f),
                     17f, BossRushUIColors.TextPrimary, TextAlignmentOptions.Left);
-                name.enableAutoSizing = false;
+                name.fontSizeMin = 13f;
+                name.fontSizeMax = 17f;
+                name.enableAutoSizing = true;
                 name.enableWordWrapping = false;
                 name.overflowMode = TextOverflowModes.Ellipsis;
                 TextMeshProUGUI role = DetailText(card.transform, "Role", fighter.Subtitle,
                     new Vector2(nameLeft, -37f), new Vector2(nameWidth, 25f),
                     14f, BossRushUIColors.TextSecondary, TextAlignmentOptions.Left);
-                role.enableAutoSizing = false;
+                role.fontSizeMin = 12f;
+                role.fontSizeMax = 14f;
+                role.enableAutoSizing = true;
                 role.enableWordWrapping = false;
                 role.overflowMode = TextOverflowModes.Ellipsis;
             }

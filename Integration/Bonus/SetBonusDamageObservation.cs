@@ -17,6 +17,7 @@ namespace BossRush
         internal sealed class Observation
         {
             internal Observation Parent;
+            internal StormQuench.Defense Defense;
             internal ModBehaviour Owner;
             internal Health Target;
             internal List<ElementFactor> Factors;
@@ -31,6 +32,12 @@ namespace BossRush
         private static bool missingReported;
         private static string supportDetail = "Health.Hurt 元素观察补丁尚未安装";
 
+        // 淬岚只读本次扣耐久前的防具。复用元素观察的嵌套和异常清理，不再另开受击补丁。
+        internal static StormQuench.Defense CurrentDefense
+        {
+            get { return current == null ? default(StormQuench.Defense) : current.Defense; }
+        }
+
         internal static bool IsSupported { get { return supported; } }
         internal static string SupportDetail { get { return supportDetail; } }
 
@@ -43,10 +50,12 @@ namespace BossRush
                 && __instance != null && __instance.IsMainCharacterHealth;
             // 不穿套装时零上下文分配。正在观察的外层若嵌套另一 Hurt，也要放一层屏障，
             // 避免同一 Health 的重入把两个命中的贡献混到一起。
-            if (!observe && current == null) return;
+            StormQuench.Defense defense = StormQuench.Capture(__instance, damageInfo);
+            if (!observe && current == null && defense.Owner == null) return;
             __state = new Observation
             {
                 Parent = current,
+                Defense = defense,
                 Owner = observe ? owner : null,
                 Target = __instance,
                 Factors = damageInfo.elementFactors

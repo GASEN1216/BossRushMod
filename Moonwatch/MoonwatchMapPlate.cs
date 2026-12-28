@@ -15,7 +15,7 @@ namespace BossRush
         /// <summary>每米几个像素；整张图最窄、最宽多少像素。</summary>
         private const float Density = 12f, Narrow = 640f, Wide = 1536f;
         /// <summary>楼里从脚上多高切开；移动的货架、吊车隔多久重拍一次。</summary>
-        private const float CutHeight = 2.3f, Fresh = 20f, GalleryDeck = 6.85f;
+        private const float CutHeight = 2.3f, Fresh = 20f, GalleryDeck = 6.85f, GalleryDoor = 2.6f;
         private static readonly int Band = Shader.PropertyToID("_MoonwatchMapBand"), Decal = Shader.PropertyToID("_Decal"),
             BaseMap = Shader.PropertyToID("_BaseMap");
 
@@ -53,10 +53,10 @@ namespace BossRush
             takenAt = Time.unscaledTime;
             Transform region = regions.Find(id);
             // 厂房只拿掉头顶的桥机；露天的几层不切
-            // 维修廊道分两截，门口比长廊低四米多：站在门口也从长廊上头切，不然长廊整条是空的
-            float ceiling = roofed ? (id == "gallery" ? Mathf.Max(feet.y, GalleryDeck) : feet.y) + CutHeight : id == "G" ? origin.y + 5.5f : 60f;
+            // 维修廊道上下差七米多：下门口比长廊低四米，坝顶那头又高三米。站哪儿都从长廊上头切、从下门口起算亮，不然要么长廊是空的，要么画成坝顶的路面
+            float ceiling = roofed ? (id == "gallery" ? GalleryDeck : feet.y) + CutHeight : id == "G" ? origin.y + 5.5f : 60f;
             float cut = roofed || id == "G" ? 1f : 0f;
-            var band = region ? new Vector4(0f, 0f, 1f, cut) : new Vector4(feet.y - .9f, .2f, .4f, cut);
+            var band = region ? new Vector4(0f, 0f, 1f, cut) : new Vector4((id == "gallery" ? GalleryDoor : feet.y) - .9f, .2f, .4f, cut);
             plate = Shoot(id, region, origin, width, depth, ceiling, band);
             return plate;
         }

@@ -24,6 +24,7 @@ See Moonwatch Vale · The Dam for the dam facilities and interior tunnels; Moonw
 - Press **M** to check your live map: green extraction markers are open, while grey markers are closed or waiting on a condition. Opening your backpack or pausing freezes extraction countdowns; stepping out resets them.
 - Inside the powerhouse, diversion tunnel, screening hall, archive and conveyor gallery, **M** shows the floor you are standing on. Hatches that are shut this trip are not marked.
 - Powering the Central Control monitor room marks live dam guards on the map for 30 s. Under Old Street, the Civil Defense Tunnel only draws on the map after reading the wall map. Inside the Lunar Station walls and deep underground shafts, positioning signals drop out—follow posted floor signs instead.
+- **Camp Cover**: Fire through the gaps between metal panels. The panels and car cabins stop rounds. You can trade shots over the hood.
 - **Recommended First Visit**: Starting south of town, head into Old Street first to learn the market red line and meet the residents, then hike northeast to extract on the Visitor Center Coach. On later trips, branch toward the dam or East Hill Tunnel depending on your spawn.
 
 ## Run Variations & Major Events
@@ -62,7 +63,7 @@ All ten extractions and hold timers:
 - **River-Mouth Road** (far south): always open from west spawns, 10 s.
 - **Lunar Station Back Trail** (northeast corner outside the wall): always open from west or town-south spawns, 10 s.
 - **Cement Works South Gate Truck**: open when the truck spawns, 10 s.
-- **Visitor Center Coach**: open when the coach spawns and hasn't been scared off, 10 s.
+- **Visitor Center Coach**: stay in the zone for 10 s while the coach is at the stop. If it leaves during extraction, follow the prompt to the East Hill Tunnel. If the driver encounters an enemy just before departure, he takes 3 s to board once combat ends.
 
 ## Auntie Bell, the Old Film & Duty Log
 
@@ -139,7 +140,8 @@ All ten extractions and hold timers:
 - The **Moonwatch Dam Night Tour Magnet** is also awarded directly by the Shopkeeper's **Stamp Book** errand.
 - Registering all 18 pays **60,000** and grants a permanent **+10% view distance**.
 - **Dam & Film Set (8)**: Scene 7 Clapperboard, Dam Commuter Pass, Worker Tag No. 41, Spillway Siren Lens, Film Splicer, Unit 3 Nameplate, Director's Megaphone, Shard of the Prop Moon.
-- **Valley Districts (10)**: Dam Builder's Rosette, Factory Director's Abacus, Vet's Stethoscope, Poacher's Fang Necklace, Reservoir Eave Tile, Teahouse Clapper, Moonwatch Dam Night Tour Magnet, Miniature Dam, Laser Reflector, Twenty Years of Moon Charts.
+
+## Valley Collectibles (10 Pieces)
 
 <div class="brs-gallery">
 
@@ -176,21 +178,9 @@ All ten extractions and hold timers:
 </div>
 
 
+Dam Builder's Rosette, Factory Director's Abacus, Vet's Stethoscope, Poacher's Fang Necklace, Reservoir Eave Tile, Teahouse Clapper, Moonwatch Dam Night Tour Magnet, Miniature Dam, Laser Reflector, Twenty Years of Moon Charts.
+
 ## Achievements (9)
-
-- **Count Heads First**: hand the **Uncut Final Reel** to **Auntie Bell**. Reward `$150,000`
-- **Perfect Attendance**: fill all twelve Moonwatch Dam duty log entries. Reward `$500,000`
-- **Breaker Down**: defeat **Captain Breaker**. Reward `$150,000`
-- **Moonfall**: flatten three enemies in a single prop-moon roll. Reward `$250,000`
-- **No Tracks in the Snow**: open the Director's Safe without leaving ash footprints. Reward `$250,000`
-- **Back to the Wild**: let freed beasts defeat three Poachers. Reward `$250,000`
-- **Not a Penny**: defeat the **Racketeer** without paying protection money. Reward `$150,000`
-- **Untouched**: take the Treasure Case loot without tripping a museum wire (small cases excluded). Reward `$250,000`
-- **Facing the Moon**: defeat **Wangshu** beneath the open observatory dome at night. Reward `$250,000`
-
-::: tip
-Wearing **Ash Treads** lets you cross the ash yard cleanly for No Tracks in the Snow; without them, hug ash-free eaves and stone walkways to reach the old control room.
-:::
 
 <div class="brs-gallery">
 
@@ -224,7 +214,22 @@ Wearing **Ash Treads** lets you cross the ash yard cleanly for No Tracks in the 
 </div>
 
 
+- **Count Heads First**: hand the **Uncut Final Reel** to **Auntie Bell**. Reward `$150,000`
+- **Perfect Attendance**: fill all twelve Moonwatch Dam duty log entries. Reward `$500,000`
+- **Breaker Down**: defeat **Captain Breaker**. Reward `$150,000`
+- **Moonfall**: flatten three enemies in a single prop-moon roll. Reward `$250,000`
+- **No Tracks in the Snow**: open the Director's Safe without leaving ash footprints. Reward `$250,000`
+- **Back to the Wild**: let freed beasts defeat three Poachers. Reward `$250,000`
+- **Not a Penny**: defeat the **Racketeer** without paying protection money. Reward `$150,000`
+- **Untouched**: take the Treasure Case loot without tripping a museum wire (small cases excluded). Reward `$250,000`
+- **Facing the Moon**: defeat **Wangshu** beneath the open observatory dome at night. Reward `$250,000`
+
+::: tip
+Wearing **Ash Treads** lets you cross the ash yard cleanly for No Tracks in the Snow; without them, hug ash-free eaves and stone walkways to reach the old control room.
+:::
+
 ## After the Storm Surge
 
-- Beat all three Storm Envoys once and a column of wind rises from the water by the dam. Walk up to it and **the Stormlord** comes. See "The Stormlord".
+- After you defeat all three Storm Envoys and before you beat the Stormlord, a **Greater Storm Eye** starts over the water by the dam. Follow it on the surface to make progress on Storm Tempering.
+- The wind column stays by the dam. Approach it to summon **the Stormlord**. See "The Stormlord".
 - Once you have won, ring a **Storm Bell** under open sky to call it back.

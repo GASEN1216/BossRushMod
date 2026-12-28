@@ -373,3 +373,5 @@ Several notes quietly point to side paths: the dock's waiting list, the contract
 ## After the Storm Surge
 
 - Clear a Storm Eye and the envoy **Longsail** comes to the cloud valley lawn. See "The Three Storm Envoys".
+
+- **Wind bridge**. When a Greater Storm Eye reaches the southern edge of Windsong Boardwalk, cross the glowing bridge south to a floating island. Strike the three crystal clusters there. The first also drops a Starlamp Shade Shard. Once the eye leaves, you have 9 seconds to head north. Anyone still on the bridge or island returns to the bridgehead when the bridge fades. Each cluster yields loot once per raid.

@@ -247,10 +247,21 @@ internal static partial class Program
         var guarded = new DamageInfo(CharacterMainControl.Main) { damageValue = 100f };
         ReceiverDamageScaling.Apply(receiver, ref guarded);
         Check(Math.Abs(guarded.damageValue - 28f) < 0.001f, "four intact petals shield the core down to 28 percent");
+        var direct = new DamageInfo(CharacterMainControl.Main) { damageValue = 65f };
+        var localArmor = CharacterMainControl.Main.mainDamageReceiver;
+        ReceiverDamageScaling.Register(localArmor, hitInfo => 0.5f);
+        ReceiverDamageScaling.ApplyTo(CharacterMainControl.Main.Health, ref direct);
+        ReceiverDamageScaling.Unregister(localArmor);
+        Check(direct.damageValue == 65f, "core ward does not protect a different health owner");
+        ReceiverDamageScaling.ApplyTo(battle.Boss.Health, ref direct);
+        Check(Math.Abs(direct.damageValue - 18.2f) < 0.001f, "direct blade hit respects the four-petal ward exactly once");
         battle.Controller.BreakPetal(0); battle.Controller.BreakPetal(1);
         var opened = new DamageInfo(CharacterMainControl.Main) { damageValue = 100f };
         ReceiverDamageScaling.Apply(receiver, ref opened);
         Check(battle.Rules.IntactMask == 12 && Math.Abs(opened.damageValue - 64f) < 0.001f, "each broken petal opens the core further");
+        var water = new DamageInfo(CharacterMainControl.Main) { damageValue = 4f };
+        ReceiverDamageScaling.ApplyTo(battle.Boss.Health, ref water);
+        Check(Math.Abs(water.damageValue - 2.56f) < 0.001f, "water hit follows the two remaining petals");
         Check(!SavesCounter.Keys.Contains(EclipseBloomBoss.NameKey), "custom identity is not written into official kill counters before death");
         battle.Boss.Health.Kill(new DamageInfo(CharacterMainControl.Main));
         Check(battle.Boss.characterPreset == Resources.FindObjectsOfTypeAll<CharacterRandomPreset>().First()

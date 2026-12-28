@@ -44,6 +44,9 @@ namespace BossRush
                 case BossRushItemIds.Moonwatcher: return "bestiary_item_moonwatcher";
                 case BossRushItemIds.MoonsquallHelm: return "bestiary_item_moonsquall_helm";
                 case BossRushItemIds.MoonsquallArmor: return "bestiary_item_moonsquall_armor";
+                case BossRushItemIds.StormKite: return "bestiary_item_storm_kite";
+                case BossRushItemIds.StormHeart: return "bestiary_item_storm_heart";
+                case BossRushItemIds.Stormscale: return "bestiary_item_stormscale";
                 case BossRushItemIds.StormBell: return "bestiary_item_storm_bell";
                 case BossRushItemIds.EnvoyTokenTide: return "bestiary_item_envoy_token_tide";
                 case BossRushItemIds.EnvoyTokenIron: return "bestiary_item_envoy_token_iron";
