@@ -42,7 +42,7 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 
 ## Hit Too Fast and It Hardens
 
-- Every original boss has a shortest possible fight. The stronger the boss, the longer it is, and no amount of damage beats it.
+- Each custom boss has a minimum time to defeat it. The timer starts with the first hit from you or your companion.
 - **Arena:** about 6–12 seconds for the Dragon Descendant, Phantom Witch and Skyburner Dragon Lord, about 22 for the Eclipse Bloom and the Shadow of the Champion.
 - **On the maps:** about 40 seconds for the Dragon Descendant, 75 for the Phantom Witch, 90 for each Storm Envoy, 2 minutes for the Skyburner Dragon Lord and **3 minutes** for the Stormlord.
 - Drop its health faster than that and it gets harder and harder to hurt. Back off for a while and it softens again; the longer the fight, the longer that takes.
@@ -50,7 +50,7 @@ Custom Bosses have their own skills, phases and exclusive loot. For the Sky Isla
 - Don't hold the trigger down. Fire a magazine, dodge for a while, then fire the next, and no bullets go to waste.
 - Burns and other damage over time follow the same rule and can't get around it.
 - Interrupting its moves counts your damage before hardening.
-- The stormbound boss, lair lords and Zombie Mode bosses count too. Regular official bosses don't.
+- Base-game bosses use this timer while temporarily stormbound by a Moving Eye, with a fixed **8-second** minimum. The minimum is capped at **10 seconds** for regular lair lords and **18 seconds** for stormbound lair lords. Zombie Mode bosses follow their own rules.
 
 ## Resistances and Weak Spots
 

@@ -20,7 +20,17 @@ namespace BossRush
     internal sealed class BossKillPace : MonoBehaviour
     {
         /// <summary>伤害再高，最快也要打几秒。</summary>
-        internal float Seconds { get { return seconds > 0f ? seconds : BossKillPaceRules.SecondsFor(health != null ? health.MaxHealth : 0f, strength); } }
+        internal float Seconds
+        {
+            get
+            {
+                if (seconds > 0f) return seconds;
+                // 险境等倍率可能在登记后才生效，每次用当前生命上限。
+                float maxHealth = health != null ? health.MaxHealth : 0f;
+                return stormLair.HasValue ? BossKillPaceRules.LairSecondsFor(maxHealth, stormLair.Value)
+                    : BossKillPaceRules.SecondsFor(maxHealth, strength);
+            }
+        }
         /// <summary>不归这里管的 Boss（官方的、别的 Mod 的）也挂一个空的，免得每一发子弹都重认一遍。</summary>
         internal bool Exempt { get; private set; }
         // 暂时岚化不得重置已有首领的时钟，也不得在离开风眼后多留一个限速器。
@@ -30,6 +40,7 @@ namespace BossRush
             bool wasExempt = original == null || original.Exempt;
             float scale = original != null ? original.strength : 1f;
             float limit = original != null ? original.seconds : 0f;
+            bool? lair = original != null ? original.stormLair : null;
             return () =>
             {
                 if (boss == null) return;
@@ -38,18 +49,21 @@ namespace BossRush
                 current.Exempt = wasExempt;
                 current.strength = scale;
                 current.seconds = limit;
+                current.stormLair = lair;
             };
         }
 
         private BossKillClock clock;
         private Health health;
         private float seconds, strength = 1f, raw;
+        // null 为非巢穴主。巢穴主在生成时定型，分裂体不登记。
+        private bool? stormLair;
 
         internal float Dealt { get { return clock.Dealt; } }
         internal float Elapsed { get { return clock.Elapsed; } }
 
         /// <summary>给这只 Boss 定时长：strength 是强度系数，时长跟着生命上限走；seconds 填了就写死秒数。重复调用不清进度。</summary>
-        internal static void Enroll(CharacterMainControl boss, float strength = 1f, float seconds = 0f)
+        internal static void Enroll(CharacterMainControl boss, float strength = 1f, float seconds = 0f, bool? stormLair = null)
         {
             if (boss == null) return;
             BossKillPace pace = boss.GetComponent<BossKillPace>();
@@ -58,6 +72,7 @@ namespace BossRush
             pace.health = boss.Health;
             pace.strength = strength;
             pace.seconds = seconds;
+            pace.stormLair = stormLair;
         }
 
         /// <summary>官方算完暴击与护甲后的伤害（还没乘元素抗性）进来，减完出去。出错就照原样。</summary>

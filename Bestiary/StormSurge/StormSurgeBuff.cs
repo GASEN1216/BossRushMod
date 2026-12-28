@@ -152,7 +152,11 @@ namespace BossRush
             if (gun > 0f) ok &= ScaleStat(item, GunHash, StormSurgeRules.Blend(target / gun, strength));
             ok &= ScaleStat(item, MeleeHash, StormSurgeRules.Blend(b.Insured ? StormSurgeRules.BossDamageFactor : StormSurgeRules.BossHeavyDamageFactor, strength));
             ok &= ScaleExp(item, StormSurgeRules.Blend(b.ExpFactor, strength));
-            BossKillPace.Enroll(c, BossKillPaceRules.StormHead);
+            // 未登记的第三方首领也可能带 isBoss 标记，只有原版名单里的首领使用短时长。
+            if (IsOfficialBoss(c) && CodexOfficialBossRegistry.IsOfficialBoss(c.characterPreset.nameKey))
+                BossKillPace.Enroll(c, seconds: BossKillPaceRules.OfficialStormHeadSeconds);
+            else
+                BossKillPace.Enroll(c, BossKillPaceRules.StormHead);
             if (!ok) WarnOnce("岚化首领写完读回对不上: " + (c.characterPreset != null ? c.characterPreset.nameKey : c.name), null);
             return ok;
         }

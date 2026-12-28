@@ -10,6 +10,7 @@ internal static partial class Program
         PaceSeconds();
         PacePass();
         PaceClock();
+        PaceLocalBosses();
         PaceFights();
     }
 
@@ -17,16 +18,16 @@ internal static partial class Program
     {
         float descendant = BossKillPaceRules.SecondsFor(7500f), witch = BossKillPaceRules.SecondsFor(18000f), envoy = StormEnvoyRules.KillSeconds;
         float king = BossKillPaceRules.SecondsFor(22000f, BossKillPaceRules.FinalBoss);
-        float head = BossKillPaceRules.SecondsFor(StormBossRules.HeadHealth, BossKillPaceRules.StormHead), lair = BossKillPaceRules.SecondsFor(StormBossRules.LairHealth, BossKillPaceRules.Lair);
-        Console.WriteLine("  最快几秒：岚化首领 " + head.ToString("F0") + " 龙裔 " + descendant.ToString("F0") + " 巢穴主 " + lair.ToString("F0") + " 女巫 " + witch.ToString("F0")
+        float mapHead = BossKillPaceRules.SecondsFor(StormBossRules.HeadHealth, BossKillPaceRules.StormHead);
+        Console.WriteLine("  最快几秒：岚化 Mod 图具名首领 " + mapHead.ToString("F0") + " 龙裔 " + descendant.ToString("F0") + " 女巫 " + witch.ToString("F0")
             + " 岚使 " + envoy.ToString("F0") + " 龙皇 " + king.ToString("F0") + " 岚君 " + StormLordRules.KillSeconds + "；竞技场 龙裔 " + BossKillPaceRules.SecondsFor(500f).ToString("F0")
             + " 女巫 " + BossKillPaceRules.SecondsFor(1000f).ToString("F0") + " 龙皇 " + BossKillPaceRules.SecondsFor(800f, BossKillPaceRules.FinalBoss).ToString("F0")
             + " 沙老大 " + BossKillPaceRules.SecondsFor(1500f).ToString("F0") + " 花冠 " + BossKillPaceRules.SecondsFor(3000f).ToString("F0") + " 冠军之影 " + BossKillPaceRules.SecondsFor(20000f).ToString("F0"));
-        Check(Math.Round(head) == 40 && Math.Round(descendant) == 41 && Math.Round(lair) == 49 && Math.Round(witch) == 76 && Math.Round(BossKillPaceRules.SecondsFor(20000f)) == 82
-            && envoy == 89f && Math.Round(king) == 123, "owner 选的那一档：40 / 41 / 49 / 76 / 82 / 89 / 123");
+        Check(Math.Round(mapHead) == 40 && Math.Round(descendant) == 41 && Math.Round(witch) == 76 && Math.Round(BossKillPaceRules.SecondsFor(20000f)) == 82
+            && envoy == 89f && Math.Round(king) == 123, "岚化 Mod 图具名首领和其他自定义 Boss 仍为 40 / 41 / 76 / 82 / 89 / 123 秒");
         Check(BossKillPaceRules.ArenaChampionSeconds == 22f && Math.Round(BossKillPaceRules.SecondsFor(3000f)) == 22, "竞技场最久的两只都是二十二秒");
         Check(StormLordRules.KillSeconds == 180f && StormLordRules.KillSeconds > BossKillPaceRules.Longest, "岚君三分钟，谁也不比它久");
-        Check(head < lair && descendant < witch && lair < envoy && witch < envoy && envoy < king && king < StormLordRules.KillSeconds, "越强打得越久");
+        Check(mapHead < descendant && descendant < witch && witch < envoy && envoy < king && king < StormLordRules.KillSeconds, "这些自定义 Boss 越强打得越久");
         Check(BossKillPaceRules.SecondsFor(15000f) < BossKillPaceRules.SecondsFor(7500f) * 2f, "血翻倍，时长不翻倍");
         Check(BossKillPaceRules.SecondsFor(9e9f, 9f) == BossKillPaceRules.Longest && BossKillPaceRules.SecondsFor(10f) == BossKillPaceRules.Shortest, "两头夹住");
         Check(BossKillPaceRules.SecondsFor(0f) == BossKillPaceRules.Shortest && BossKillPaceRules.SecondsFor(float.NaN) == BossKillPaceRules.Shortest, "血量不合法用最短的");
@@ -131,6 +132,49 @@ internal static partial class Program
         return 600f;
     }
 
+    private static void PaceLocalBosses()
+    {
+        float lowHealth = 500f;
+        float oldLowSeconds = BossKillPaceRules.SecondsFor(lowHealth, BossKillPaceRules.Lair);
+        Check(BossKillPaceRules.LairSecondsFor(lowHealth, false) == oldLowSeconds &&
+            BossKillPaceRules.LairSecondsFor(lowHealth, true) == oldLowSeconds, "低血量巢穴主沿用原时长曲线");
+
+        foreach (float health in BestiaryLairRules.HealthByTier)
+            Check(BossKillPaceRules.LairSecondsFor(health, false) == 10f, "普通巢穴主各档时长下限封顶 10 秒：" + health);
+
+        float head = StormBossRules.HeadHealth, heavyHead = StormSurgeRules.BossLifeMax;
+        float lair = BestiaryLairRules.HealthOf(5, false, 1f);
+        float stormLair = BestiaryLairRules.HealthOf(5, true, 1f), heavyStormLair = BestiaryLairRules.HealthOf(5, true, 4f);
+        var fights = new[]
+        {
+            (Name: "原版岚化首领", Health: head, Seconds: BossKillPaceRules.OfficialStormHeadSeconds,
+                Expected: 8f, OldStrength: BossKillPaceRules.StormHead),
+            (Name: "高血量原版岚化首领", Health: heavyHead, Seconds: BossKillPaceRules.OfficialStormHeadSeconds,
+                Expected: 8f, OldStrength: BossKillPaceRules.StormHead),
+            (Name: "普通巢穴主", Health: lair, Seconds: BossKillPaceRules.LairSecondsFor(lair, false),
+                Expected: 10f, OldStrength: BossKillPaceRules.Lair),
+            (Name: "岚化巢穴主", Health: stormLair, Seconds: BossKillPaceRules.LairSecondsFor(stormLair, true),
+                Expected: 18f, OldStrength: BossKillPaceRules.Lair),
+            (Name: "高血量岚化巢穴主", Health: heavyStormLair, Seconds: BossKillPaceRules.LairSecondsFor(heavyStormLair, true),
+                Expected: 18f, OldStrength: BossKillPaceRules.Lair)
+        };
+        foreach (var fight in fights)
+        {
+            Check(fight.Seconds == fight.Expected, fight.Name + " 定为 " + fight.Expected + " 秒");
+            float oldSeconds = BossKillPaceRules.SecondsFor(fight.Health, fight.OldStrength);
+            float current = PaceFight(fight.Health, 1e7f, 0.05f, 600f, 0f, fight.Seconds);
+            float old = PaceFight(fight.Health, 1e7f, 0.05f, 600f, 0f, oldSeconds);
+            Check(current >= fight.Expected - 0.05f && current <= fight.Expected + 0.5f && current + 2f < old,
+                fight.Name + " 同样血量和输出下的击杀时间：" + old.ToString("F2") + " → " + current.ToString("F2"));
+
+            var clock = new BossKillClock();
+            float lightHit = fight.Health * 0.01f;
+            float first = clock.Take(lightHit, fight.Health, fight.Health, fight.Seconds, 0f);
+            float followup = clock.Take(lightHit, fight.Health - first, fight.Health, fight.Seconds, 2f);
+            Check(Math.Abs(followup - lightHit) < 0.01f, fight.Name + " 落后进度时伤害全额通过");
+        }
+    }
+
     private static void PaceFights()
     {
         // 刀：配满的断界戟每秒四千；枪：满重铸满图腾每秒一千一。真打起来大半时间在躲，枪一半时间能开火。
@@ -138,8 +182,10 @@ internal static partial class Program
         {
             Tuple.Create("竞技场龙裔", 500f, 0f), Tuple.Create("竞技场龙皇", 800f, BossKillPaceRules.SecondsFor(800f, BossKillPaceRules.FinalBoss)), Tuple.Create("沙老大", 1500f, 0f),
             Tuple.Create("竞技场冠军之影", 5000f, BossKillPaceRules.ArenaChampionSeconds), Tuple.Create("终章冠军之影", 8000f, BossKillPaceRules.ArenaChampionSeconds), Tuple.Create("蚀日花冠", 3000f, 0f), Tuple.Create("地图龙裔", 7500f, 0f),
-            Tuple.Create("岚化首领", StormBossRules.HeadHealth, BossKillPaceRules.SecondsFor(StormBossRules.HeadHealth, BossKillPaceRules.StormHead)),
-            Tuple.Create("岚化巢穴主", StormBossRules.LairHealth, BossKillPaceRules.SecondsFor(StormBossRules.LairHealth, BossKillPaceRules.Lair)),
+            Tuple.Create("岚化 Mod 图具名首领", StormBossRules.HeadHealth, BossKillPaceRules.SecondsFor(StormBossRules.HeadHealth, BossKillPaceRules.StormHead)),
+            Tuple.Create("原版岚化首领", StormBossRules.HeadHealth, BossKillPaceRules.OfficialStormHeadSeconds),
+            Tuple.Create("普通巢穴主", BestiaryLairRules.HealthByTier[4], BossKillPaceRules.LairSecondsFor(BestiaryLairRules.HealthByTier[4], false)),
+            Tuple.Create("岚化巢穴主", StormBossRules.LairHealth, BossKillPaceRules.LairSecondsFor(StormBossRules.LairHealth, true)),
             Tuple.Create("地图女巫", 18000f, 0f), Tuple.Create("岚使", StormEnvoyRules.Health, StormEnvoyRules.KillSeconds),
             Tuple.Create("地图龙皇", 22000f, BossKillPaceRules.SecondsFor(22000f, BossKillPaceRules.FinalBoss)), Tuple.Create("岚君", StormLordRules.Health, StormLordRules.KillSeconds)
         };

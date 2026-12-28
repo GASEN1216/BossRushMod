@@ -21,8 +21,18 @@ namespace BossRush
         internal const float Scale = 0.08f, Power = 0.7f;
         /// <summary>没单独定的，最短四秒，最长两分半（险境把血乘到几十倍的时候）。岚君和岚使单独定。</summary>
         internal const float Shortest = 4f, Longest = 150f;
-        /// <summary>同样的血量，强度不同的给不同系数：焚天龙皇是压轴的；岚化首领四十秒起、岚化巢穴主四十九秒（owner 2026-12-23 选）；丧尸 Boss 旁边还围着一群。</summary>
+        /// <summary>同样的血量，强度不同的给不同系数：焚天龙皇是压轴的；岚化的自制地图首领沿用血量曲线，巢穴主另有上限；丧尸 Boss 旁边还围着一群。</summary>
         internal const float FinalBoss = 1.4f, StormHead = 0.95f, Lair = 0.97f, Horde = 0.6f;
+        /// <summary>只有临时岚化的原版首领固定八秒，险境倍率仍作用于血量。</summary>
+        internal const float OfficialStormHeadSeconds = 8f;
+        private const float LairCap = 10f, StormLairCap = 18f;
+
+        /// <summary>巢穴主沿用当前生命曲线，低强度下原本更短的时长不拉长。</summary>
+        internal static float LairSecondsFor(float maxHealth, bool storm)
+        {
+            return Math.Min(SecondsFor(maxHealth, Lair), storm ? StormLairCap : LairCap);
+        }
+
         /// <summary>竞技场和终章的冠军之影：五千血按默认要三十一秒，终章八千血四十三秒，都定成二十二秒（owner 2026-12-23 选；竞技场一律 6–22 秒）。水边钓出来的不管，照旧八十二秒。</summary>
         internal const float ArenaChampionSeconds = 22f;
         /// <summary>最多能超前几成。</summary>

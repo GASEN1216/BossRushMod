@@ -264,7 +264,7 @@ namespace BossRush
             }
             ReleasePreparedBody();
             member.Body = body;
-            BossKillPace.Enroll(c, BossKillPaceRules.Lair);
+            BossKillPace.Enroll(c, stormLair: member.Storm);
             bool anchored = site >= 0 && site < sites.Count;
             member.LairCenter = anchored ? sites[site].Center : at;
             member.LairRadius = anchored ? sites[site].Data.Radius : DevRadius;

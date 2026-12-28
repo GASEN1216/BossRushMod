@@ -21,8 +21,11 @@ from cs_source_util import clean_source
 ROOT = Path(__file__).resolve().parents[1]
 SKIP = {"tests", "Build", "docs", "output", "tmp", "wiki-site", "鸭科夫源码", ".git", ".claude", ".codex_tmp", ".kiro"}
 ENROLLED = {
-    "Bestiary/StormSurge/StormSurgeBuff.cs": ("internal static bool TryBuffHead(", "BossKillPace.Enroll(c, BossKillPaceRules.StormHead);"),
-    "Bestiary/Lair/BestiaryLairs.cs": ("internal bool OnBossCreated(", "BossKillPace.Enroll(c, BossKillPaceRules.Lair);"),
+    "Bestiary/StormSurge/StormSurgeBuff.cs": ("internal static bool TryBuffHead(",
+        "if (IsOfficialBoss(c) && CodexOfficialBossRegistry.IsOfficialBoss(c.characterPreset.nameKey)) "
+        "BossKillPace.Enroll(c, seconds: BossKillPaceRules.OfficialStormHeadSeconds); "
+        "else BossKillPace.Enroll(c, BossKillPaceRules.StormHead);"),
+    "Bestiary/Lair/BestiaryLairs.cs": ("internal bool OnBossCreated(", "BossKillPace.Enroll(c, stormLair: member.Storm);"),
     "ZombieMode/ZombieModeRuntimeModule_EnemyRuntime.cs":
         ("internal ZombieModeEnemyRuntimeMarker RegisterZombieModeEnemyRuntimeShell(", "if (isBoss) BossKillPace.Enroll(enemy, BossKillPaceRules.Horde);"),
     "Moonwatch/MoonwatchCrewChief.cs": ("internal static bool TryApply(", "BossKillPace.Enroll(created);"),
@@ -93,6 +96,16 @@ def main():
 
     for path, (signature, call) in ENROLLED.items():
         need(call in body(read(path), signature), "3 " + path + " 里要有 " + call)
+    need(ordered(body(pace, "internal float Seconds"), [
+        "if (seconds > 0f) return seconds;", "float maxHealth = health != null ? health.MaxHealth : 0f;",
+        "return stormLair.HasValue ? BossKillPaceRules.LairSecondsFor(maxHealth, stormLair.Value)",
+        ": BossKillPaceRules.SecondsFor(maxHealth, strength);"
+    ]) and "pace.stormLair = stormLair;" in body(pace, "internal static void Enroll("),
+         "3 巢穴主根据生成时的岚化状态与当前生命上限限时，其他首领保留定时或生命曲线")
+    need(ordered(body(pace, "internal static System.Action SaveEnrollment("), [
+        "bool? lair = original != null ? original.stormLair : null;",
+        "current.Exempt = wasExempt;", "current.strength = scale;", "current.seconds = limit;", "current.stormLair = lair;"
+    ]), "3 临时岚化退出后恢复原先的免限伤、系数、固定时长和巢穴主状态")
     for name in ("StormEnvoy", "StormBossPilot", "StormHeadGale"):
         src = read("Integration/BossSignature/Storm/" + name + ".cs")
         need(re.search(r"dealt\[\w+\] \+= BossKillPace\.Raw\(", src) and not re.search(r"dealt\[\w+\] \+= info\.finalDamage", src),

@@ -420,10 +420,12 @@ owner 转新档玩家反馈「血厚伤害不高，像在打木桩」，拍板 [
 
 ## 2026-12-23 按强度定最快时长（COMPAT / WIRE+）
 
-自定义 Boss（老的、岚潮的、以后新加的）都有一个伤害再高也打不进的最快秒数，官方首领没有。
+玩家一方首次命中后，首领掉血过快会触发减伤。原版首领只在游动风眼临时岚化期间受限。
+
+2026-12-28 主版本地调整（COMPAT）。临时岚化的原版首领固定 8 秒，退出时恢复原先的计时状态。原版首领按 [岚潮首领判定](file://Bestiary/StormSurge/StormSurgeBuff.cs) 和官方名单共同识别。自制地图具名首领临时岚化仍用 0.95 系数。[巢穴主](file://Bestiary/Lair/BestiaryLairs.cs) 生成时记录普通或岚化身份，按每次命中时的最大生命计算，下限分别不超过 10 秒和 18 秒。更短的原值保留。
 
 - 算法在 [BossKillPaceRules](file://Integration/BossSignature/BossKillPaceRules.cs)：默认 0.08 × 生命^0.7 × 强度系数，夹在 4–150 秒；岚君单独写死 180 秒、岚使 89 秒。掉血跑在进度前面就减伤，超前一成五到顶。
-- 进度表 [BossKillPace](file://Integration/BossSignature/BossKillPace.cs) 挂在 Boss 身上。身份是 Boss 且名字是本 Mod 的（`BossRush_` 开头或已登记的老 Boss 键）自动认，别的 Mod 的 Boss 不碰；竞技场和终章的冠军之影写死 22 秒；岚化首领、巢穴主、丧尸 Boss、望月川合龙班、岚使和岚君在生成处 `Enroll`。
+- 进度表 [BossKillPace](file://Integration/BossSignature/BossKillPace.cs) 挂在 Boss 身上。身份是 Boss 且名字是本 Mod 的（`BossRush_` 开头或已登记的老 Boss 键）自动认，别的 Mod 的 Boss 不碰；竞技场和终章的冠军之影写死 22 秒；巢穴主、丧尸 Boss、望月川合龙班、岚使和岚君在生成处 `Enroll`。风眼用 `SaveEnrollment` 保存首领原设置，临时登记后在退出时恢复。
 - 入口 [BossKillPacePatch](file://Patches/Combat/BossKillPacePatch.cs)：`Health.Hurt` 的 transpiler，插在暴击与护甲之后、元素循环之前，跳出来的数字就是真掉的血。
 - 新 Boss 要注意：断招、碎部位用 `BossKillPace.Raw` 攒伤害；招式里直接扣血的走 `BossKillPace.Extra`；脚本处决写 `DamageTypes.realDamage`，别标 `isFromBuffOrEffect`（龙焰灼烧也是真实伤害，靠这一位区分，照减）。
 - `BossKillPaceGuard` 钉接线，`BestiaryRules` 的 `BossKillPaceTests` 逐只跑击杀秒数，`IntegrationThirdReviewFixes` 核官方 IL。
