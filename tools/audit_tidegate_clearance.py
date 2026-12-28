@@ -31,11 +31,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
-import UnityPy
 from PIL import Image
 from scipy import ndimage
 from scipy.spatial.transform import Rotation
-from UnityPy.helpers.MeshHelper import MeshHandler
 
 ROOT = Path(__file__).resolve().parent.parent
 CELL, RISE, BODY, STEP, TALL = 0.1, 0.125, 0.30, 0.25, 1.45   # 后三个是主角 CharacterMovement 的实测：半径 0.3、台阶 0.25、身高按连帽算
@@ -76,6 +74,10 @@ def outward(tri):
 
 
 def load(bundle):
+    # 只有实包校验需要 UnityPy，源码检查直接使用构造的碰撞体。
+    import UnityPy
+    from UnityPy.helpers.MeshHelper import MeshHandler
+
     env = UnityPy.load(str(bundle))
     nodes, meshes, solids, looks = {}, {}, [], []
 
