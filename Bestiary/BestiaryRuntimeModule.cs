@@ -64,6 +64,7 @@ namespace BossRush
             owner = host;
             Current = this;
             surge.Attach(host, this);
+            StormQuench.Install();
             critters.Attach(host, this);
             fishing.Attach(host);
             encounters = new BestiaryBossEncounters(host);
@@ -289,6 +290,7 @@ namespace BossRush
             BestiaryHitFeel.Clear();
             BestiaryWeaponTraits.ResetStaticCaches();
             surge.Shutdown();
+            StormQuench.Clear();
             critters.Shutdown();
             fishing.Shutdown();
             if (encounters != null) encounters.Dispose();

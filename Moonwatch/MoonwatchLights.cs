@@ -54,7 +54,10 @@ namespace BossRush
                     if (!world.TryGroundAt(center, out float y)) return;
                     center.y = y + .035f;
                     projection = new MoonwatchProjection(root.transform, lens, center);
-                    screenGlow = new MoonwatchGlow(world, root.transform, "MoonwatchFilmGlow", center + Vector3.up * 1.1f, 8.5f);
+                    // 南墙在 z=22，灯光不受墙体遮挡。只将座席映光移至厅内 (167.2, 27.9)，
+                    // 半径 5.2 米，最南侧止于 z=22.7。银幕、投影落点及人物投影不动。
+                    Vector3 seats = center + new Vector3(1.2f, 1.1f, 1.35f);
+                    screenGlow = new MoonwatchGlow(world, root.transform, "MoonwatchFilmGlow", seats, 5.2f);
                 }
                 // 画面映亮前几排座位：换片那一下暗下去再起来，平时轻轻地抖。
                 float level = 1.1f - .5f * Mathf.Exp(-(elapsed % 4f) * 6f) + .07f * Mathf.Sin(elapsed * 5.1f) * Mathf.Sin(elapsed * 2.3f);
@@ -240,6 +243,26 @@ namespace BossRush
             else show?.Stop("searchlight", 1, f.Head);
         }
 
+        private void RefreshFilm(Fixture f)
+        {
+            if (Event != MoonwatchEvent.Moon && region == "main" &&
+                (player.transform.position - f.Head.position).sqrMagnitude < 900)
+            {
+                int frame = 1 + (int)(elapsed / 4f) % 4;
+                if (f.Frame != frame)
+                {
+                    f.Frame = frame;
+                    var strip = ModSprites.Get(System.IO.Path.Combine("Assets", "ui", "Moonwatch",
+                        "moonwatch_film_frame_" + frame + ".png"));
+                    still = strip ? strip.texture : null;
+                    if (still) ProjectFrame(f.Beam, still);
+                    else HideFilm();
+                }
+                CastFilm(f);
+            }
+            else HideFilm();
+        }
+
         private void TickLights(float dt)
         {
             if ((nightCheck -= dt) <= 0)
@@ -265,22 +288,7 @@ namespace BossRush
                 }
                 if (f.Projector)
                 {
-                    if (Event != MoonwatchEvent.Moon && region == "main" &&
-                        (player.transform.position - f.Head.position).sqrMagnitude < 900)
-                    {
-                        int frame = 1 + (int)(elapsed / 4f) % 4;
-                        if (f.Frame != frame)
-                        {
-                            f.Frame = frame;
-                            var strip = ModSprites.Get(System.IO.Path.Combine("Assets", "ui", "Moonwatch",
-                                "moonwatch_film_frame_" + frame + ".png"));
-                            still = strip ? strip.texture : null;
-                            if (still) ProjectFrame(f.Beam, still);
-                            else HideFilm();
-                        }
-                        CastFilm(f);
-                    }
-                    else HideFilm();
+                    RefreshFilm(f);
                     // turn 是整机倾倒，卷盘绕机身纵轴自转。旧包只在事件放映时做光强变化。
                     if (f.ReelFront && f.ReelBack)
                     {

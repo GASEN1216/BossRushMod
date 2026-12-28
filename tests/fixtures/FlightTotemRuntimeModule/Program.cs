@@ -33,16 +33,42 @@ internal static class Program
 
     private static void CheckConfigured(Item item)
     {
-        Assert(item.Variables.Values.Count == 7, "The loaded item must receive all seven flight variables");
-        Assert(item.Variables.Values[FlightConfig.VAR_MAX_UPWARD_SPEED] == 10f, "Upward speed changed");
-        Assert(item.Variables.Values[FlightConfig.VAR_ACCELERATION_TIME] == 0.3f, "Acceleration time changed");
-        Assert(item.Variables.Values[FlightConfig.VAR_GLIDING_MULTIPLIER] == 0.8f, "Gliding multiplier changed");
-        Assert(item.Variables.Values[FlightConfig.VAR_DESCENT_SPEED] == 0.8f, "Displayed descent speed must remain positive");
-        Assert(item.Variables.Values[FlightConfig.VAR_STARTUP_STAMINA] == 5f, "Startup stamina changed");
-        Assert(item.Variables.Values[FlightConfig.VAR_FLIGHT_STAMINA_DRAIN] == 50f, "Flight drain changed");
-        Assert(item.Variables.Values[FlightConfig.VAR_GLIDING_STAMINA_DRAIN] == 30f, "Gliding drain changed");
-        Assert(item.Variables.Displays.Count == 7 && item.Variables.Displays.Values.All(value => value),
-            "Configured flight variables must remain visible");
+        Assert(item.Variables.GetString(FlightConfig.VAR_MAX_UPWARD_SPEED) == "10", "Upward speed changed");
+        Assert(item.Variables.GetString(FlightConfig.VAR_ACCELERATION_TIME) == "0.3s", "Acceleration time changed");
+        Assert(item.Variables.GetString(FlightConfig.VAR_STARTUP_STAMINA) == "5", "Startup stamina changed");
+        Assert(item.Variables.GetString(FlightConfig.VAR_FLIGHT_STAMINA_DRAIN) == "50/s", "Flight drain changed");
+        Assert(item.Variables.Displays.Count(entry => entry.Value) == 5, "The Dash action and four effective flight stats are shown");
+        item.Variables.Values["RF_old"] = "preserve";
+        item.Variables.Values[FlightConfig.VAR_DESCENT_SPEED] = "-2";
+        item.Variables.Displays[FlightConfig.VAR_DESCENT_SPEED] = true;
+        FlightTotemRuntimeModule.ConfigureFlightTotemEquipment(item);
+        Assert(!item.Variables.Displays[FlightConfig.VAR_DESCENT_SPEED] && item.Variables.GetString("RF_old") == "preserve",
+            "Refresh hides old glide data without rewriting reforge history");
+    }
+
+    private static void TestRestoreBeforeEquip()
+    {
+        TestTrace.Reset();
+        ModBehaviour host;
+        var owner = Create(out host);
+        var other = new Item(42);
+        var saved = new Item(FlightConfig.TotemTypeIdBase);
+        saved.Variables.Set(FlightConfig.VAR_MAX_UPWARD_SPEED, "7.5");
+        saved.Variables.Set(FlightConfig.VAR_ABILITY_KEY, "腾云");
+        saved.Variables.Set("RF_old", "keep");
+        ItemStatsSystem.Data.ItemTreeData.Load(other);
+        ItemStatsSystem.Data.ItemTreeData.Load(saved);
+        Assert(other.Variables.Values.Count == 0 && saved.Variables.GetString("RF_old") == "keep",
+            "Loading must preserve other items and reforge history");
+        CheckConfigured(saved);
+        string abilityKey = saved.Variables.GetString(FlightConfig.VAR_ABILITY_KEY);
+        L10n.English = true;
+        FlightTotemRuntimeModule.InjectFlightTotemStatLocalizations();
+        Assert(LocalizationHelper.Values[abilityKey] == "Soar", "Loaded values must localize even after a language switch");
+        owner.OnDestroy();
+        saved.Variables.Set(FlightConfig.VAR_MAX_UPWARD_SPEED, "7.5");
+        ItemStatsSystem.Data.ItemTreeData.Load(saved);
+        Assert(saved.Variables.GetString(FlightConfig.VAR_MAX_UPWARD_SPEED) == "7.5", "A destroyed owner must stop observing loads");
     }
 
     private static void TestInitializationOwnershipAndReuse()
@@ -153,6 +179,7 @@ internal static class Program
 
     public static int Main()
     {
+        TestRestoreBeforeEquip();
         TestInitializationOwnershipAndReuse();
         TestFailureLatch();
         TestSceneWaitAndCleanup();

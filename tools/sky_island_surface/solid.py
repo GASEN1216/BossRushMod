@@ -77,7 +77,7 @@ def scatter(tri, step=STEP):
 @functools.lru_cache(None)
 def footing():
     """有地可站的地方：场景包里的地面件往外放一米。"""
-    book = np.load(geo.GEO.parent / "col.npz")
+    book = np.load(geo.collision_path())
     tri = np.concatenate([book[n] for n in book.files if n.startswith("COL_Ground_")])[..., [0, 2]]
     return unary_union([sg.Polygon(t).buffer(.01) for t in tri]).buffer(1.0)
 
@@ -86,7 +86,7 @@ def footing():
 def yards():
     """护栏围起来的地方（全岛连桥是一整圈）。"""
     lines = set()
-    for q in np.load(geo.GEO.parent / "col.npz")["COL_Rail_Perimeter"]:
+    for q in np.load(geo.collision_path())["COL_Rail_Perimeter"]:
         p = {tuple(np.round(v[[0, 2]], 2)) for v in q}
         if len(p) == 2:
             lines.add(tuple(sorted(p)))
@@ -234,7 +234,7 @@ def survey(sid):
     walls, kept, fresh = gather(sid)
     cut = lambda rows, a, b: [(r[0],) + tuple(part[band(r[1], a, b)] for part in r[1:]) for r in rows if band(r[1], a, b).any()]
     look = np.concatenate([scatter(r[1])[0] for r in cut(kept + fresh, low - .4, high + .4)])
-    rail = np.load(geo.GEO.parent / "col.npz")["COL_Rail_Perimeter"].astype(float)
+    rail = np.load(geo.collision_path())["COL_Rail_Perimeter"].astype(float)
     rail = rail[band(rail, low - .4, high + .4) & (rail[..., [0, 2]] > look[:, [0, 2]].min(0) - 2).all((1, 2)) & (rail[..., [0, 2]] < look[:, [0, 2]].max(0) + 2).all((1, 2))]
     touch = np.concatenate([scatter(r[1])[0] for r in cut(walls, low - .4, high + .4)] + [scatter(rail)[0]])      # 桥栏、崖边的护栏也挡人
     shown, block = (np.concatenate([r[1] for r in cut(rows, low - .4, high + .4)]) for rows in (kept + fresh, walls))

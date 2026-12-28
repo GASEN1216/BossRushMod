@@ -103,6 +103,27 @@ namespace BossRush
                 DescCN = "铃舌是一小截龙的骨刺。声音不大，它听得见。\n到望月川，站在露天的地方摇响，岚君会来。只能摇一次。",
                 DescEN = "The clapper is a sliver of dragon spine. It isn't loud, but it carries.\nRing it under open sky in Moonwatch Vale and the Stormlord comes. Good for one ring."
             },
+            new StormArmsPiece
+            {
+                TypeId = BossRushItemIds.StormKite, Shape = StormArmsShape.Small, Key = "BossRush_StormKite", Icon = "bestiary_item_storm_kite", Quality = 4, Value = 2400, Weight = 0.2f,
+                Durability = 1f, NameCN = "岚鸢", NameEN = "Storm Kite",
+                DescCN = "线一绷，风也得听你的。\n在风眼内使用，系在腰间牵着风走。再用一次钉在脚边或挂到近旁的车厢上。每次出击只可牵一次。",
+                DescEN = "Draw the line taut and the wind follows.\nUse inside a moving eye to tether it. Use again to anchor it on the ground or a nearby wagon. One tether per raid."
+            },
+            new StormArmsPiece
+            {
+                TypeId = BossRushItemIds.StormHeart, Shape = StormArmsShape.Small, Key = "BossRush_StormHeart", Icon = "bestiary_item_storm_heart", Quality = 6, Value = 7500, Weight = 0.18f,
+                NameCN = "岚心", NameEN = "Storm Heart",
+                DescCN = "岚化首领倒下时，风声结成了这一小块。\n交给叮当，给一把原装枪、一顶头盔或一件护甲开淬。",
+                DescEN = "Wind crystallized at the fall of a storm-touched boss.\nTake it to Dingdang to temper a standard gun, helmet or vest."
+            },
+            new StormArmsPiece
+            {
+                TypeId = BossRushItemIds.Stormscale, Shape = StormArmsShape.Small, Key = "BossRush_Stormscale", Icon = "bestiary_item_stormscale", Quality = 5, Value = 4200, Weight = 0.55f,
+                NameCN = "岚鳞鱼", NameEN = "Stormscale",
+                DescCN = "只在风眼里的水面咬钩。捞上岸以后，鳞片间还跳着一缕金色的电光。",
+                DescEN = "It only bites in the eye of the storm. A gold spark still skips between its scales on shore."
+            },
         };
 
         internal static StormArmsPiece Find(int typeId)
@@ -166,7 +187,7 @@ namespace BossRush
             item.Quality = piece.Quality;
             item.DisplayQuality = (DisplayQuality)piece.Quality;
             item.Value = piece.Value;
-            item.MaxStackCount = piece.Shape == StormArmsShape.Small && piece.TypeId != BossRushItemIds.StormBell ? 9 : 1;
+            item.MaxStackCount = piece.Shape == StormArmsShape.Small && piece.TypeId != BossRushItemIds.StormBell && piece.TypeId != BossRushItemIds.StormKite ? 9 : 1;
             if (item.StackCount <= 0) item.StackCount = 1;
             // 先写上限再写当前值：Durability 会被上限钳住
             item.MaxDurability = piece.Durability;
@@ -178,6 +199,7 @@ namespace BossRush
                 item.useSpriteForPickup = true;
                 foreach (Renderer r in item.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
                 if (piece.TypeId == BossRushItemIds.StormBell) StormBellUsage.Attach(item);
+                if (piece.TypeId == BossRushItemIds.StormKite) StormKiteUsage.Attach(item);
                 return;
             }
             EquipmentHelper.AddRepairableTag(item);

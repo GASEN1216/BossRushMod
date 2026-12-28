@@ -138,10 +138,8 @@ namespace BossRush
             var caps = Layout.GetArray("grove");
             if (caps.Count > 0)
             {
-                Mesh whole;
                 Texture2D unused;
-                Read("Grove", true, out whole, out unused, ChunkDir, true);
-                var source = new SliceSource(whole);
+                var source = ReadSlices("Grove", out unused, true);
                 Material wing = Material("Wing");
                 foreach (BossRushJsonValue row in caps)
                 {
@@ -356,6 +354,17 @@ namespace BossRush
             return go;
         }
 
+        /// <summary>只供随后按段切开的网格。SliceSource 复制了顶点、索引和名称，子网格不再依赖原件。</summary>
+        internal SliceSource ReadSlices(string name, out Texture2D texture, bool tangents = false)
+        {
+            Mesh whole;
+            Read(name, true, out whole, out texture, ChunkDir, tangents);
+            var source = new SliceSource(whole);
+            owned.Remove(whole);
+            UnityEngine.Object.Destroy(whole);
+            return source;
+        }
+
         internal sealed class SliceSource
         {
             internal readonly int[] Triangles;
@@ -435,6 +444,14 @@ namespace BossRush
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
         }
 
+        // 盒子的每三个顶点直接描述一个碰撞体。只留下顶点供分帧搭建，不创建不会显示的网格和贴图。
+        private static Vector3[] WallVertices()
+        {
+            var model = CollectibleShowcaseModels.Decode(File.ReadAllBytes(FileAt(ChunkDir, WallFile + ".brcm")));
+            if (model == null) throw new InvalidDataException("地景块格式不对：" + WallFile);
+            return model.Vertices;
+        }
+
         /// <summary>
         /// 挡墙是一个个实心盒子，网格里每三个点说一个：正面一角的底、另一角的顶、第一角往实物里退到底的那点。
         /// 不能整圈用一张网格：官方移动组件贴着其中一段时查不到它的其余部分，每秒十几帧时一步就迈到厅外去了。
@@ -443,10 +460,7 @@ namespace BossRush
         /// </summary>
         private IEnumerator Walls(int boxes)
         {
-            Mesh mesh;
-            Texture2D texture;
-            Read(WallFile, true, out mesh, out texture);
-            Vector3[] v = mesh.vertices;
+            Vector3[] v = WallVertices();
             // 布局和挡墙不是同一版（拆分版的核心和内容包分开更新，真会一新一旧）：当场停下、不开厅，不能让人走进墙是坏的厅里。
             if (boxes <= 0 || v.Length != boxes * 3) throw new InvalidDataException(string.Format("{0} 里有 {1} 个点，{2} 写的是 {3} 个盒子，两份不是同一版", WallFile, v.Length, LayoutFile, boxes));
             for (int i = 0; i < v.Length; i += 3)

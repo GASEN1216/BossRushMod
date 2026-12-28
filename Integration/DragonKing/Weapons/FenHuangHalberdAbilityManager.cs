@@ -260,25 +260,6 @@ namespace BossRush
 
         private void GetAdsInputState(out bool held, out bool pressed, out bool released)
         {
-            held = false;
-            pressed = false;
-            released = false;
-
-            try
-            {
-                held = Input.GetMouseButton(1);
-                pressed = Input.GetMouseButtonDown(1);
-                released = Input.GetMouseButtonUp(1);
-            }
-            catch
-            {
-            }
-
-            if (held || pressed || released)
-            {
-                return;
-            }
-
             if (!inputActionCached)
             {
                 TryCacheInputAction();
@@ -686,11 +667,10 @@ namespace BossRush
 
             try
             {
-                // 按住状态由基类绑好的委托读（不走 MethodInfo.Invoke）；没读到按住时照旧再看一眼鼠标右键
                 bool held;
-                if (TryReadInputHeld(out held) && held)
+                if (TryReadInputHeld(out held))
                 {
-                    return true;
+                    return held;
                 }
             }
             catch
@@ -716,11 +696,10 @@ namespace BossRush
 
             try
             {
-                // 松开状态同样由基类绑好的委托读；没读到松开时照旧再看一眼鼠标右键
                 bool released;
-                if (TryReadInputReleasedThisFrame(out released) && released)
+                if (TryReadInputReleasedThisFrame(out released))
                 {
-                    return true;
+                    return released;
                 }
             }
             catch

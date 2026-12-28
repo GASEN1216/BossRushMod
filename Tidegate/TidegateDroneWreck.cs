@@ -54,7 +54,7 @@ namespace BossRush
                 wreck.BuildTrail();
                 Kindle(nowhere);
                 wreck.Step(0f, .02f);
-                if (wreck.warning != null) { wreck.warning.Fire(); wreck.warning = null; }
+                if (wreck.warning != null) { wreck.warning.Fire(false); wreck.warning = null; }
                 BestiaryFxRingWave.Launch(nowhere, BestiaryHitFx.ImpactHeavy, BestiaryFxStyle.Slam);
                 wreck.Settle();
                 wreck.Blast();
@@ -196,7 +196,7 @@ namespace BossRush
                 return;
             }
             phase = Phase.Smolder;
-            if (warning != null) { warning.Fire(); warning = null; }
+            if (warning != null) { warning.Fire(false); warning = null; }
             EnemyStrikeMark.Crash(target, Radius * .7f, CrashCue, .8f);
             Settle();
             Blast();

@@ -122,6 +122,7 @@ namespace BossRush
                     "The Sky Islands raid scene bundle is missing or incomplete. Update the mod's assets");
                 return false;
             }
+            if (!SurfaceReady(out reason)) return false;
             if (ModMapTravelRuntimeModule.IsDepartureBusy(owner))
             {
                 reason = L10n.T("先结束当前的场景旅程，等它收拾完",
@@ -658,7 +659,7 @@ namespace BossRush
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, HudSuppressed());
             SkyIslandFrameProfile.Mark(SkyIslandFrameSegment.Hud);
             if (returnRequested) { DispatchReturnIfReady(); return; }
-            if (!ready) return;
+            if (!ready) { if (deathPending) TickAfterDeath(); return; }
             try { if (worldStory != null) worldStory.Tick(); } catch (Exception e) { TickFault("world_story", e); }
             SkyIslandFrameProfile.Mark(SkyIslandFrameSegment.StoryRest);
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)

@@ -81,6 +81,36 @@ internal static partial class Program
         float first = half.Take(1000f, 20000f, 20000f, 30f, 0f);
         half.Take(0.001f, 20000f - first * 0.5f, 20000f, 30f, 0f);
         Check(Math.Abs(half.Dealt - first * 0.5f / 20000f) < 1e-4f, "补回一半就只算一半");
+        // 真实回归：龙皇和龙裔的火焰治疗等一帧。两次火伤后接物理，治疗抵达时最后一击已经是物理。
+        foreach (float max in new[] { 500f, 800f, 7500f, 22000f })
+        {
+            var c = new BossKillClock();
+            float life = max, seconds = BossKillPaceRules.SecondsFor(max);
+            life -= c.Take(35f, life, max, seconds, 1f);
+            float fire1 = c.RefundLimit(life, max);
+            life -= c.Take(40f, life, max, seconds, 1f);
+            float fire2 = c.RefundLimit(life, max);
+            float physical = c.Take(20f, life, max, seconds, 1f);
+            life -= physical;
+            c.Refund(fire2, fire2, max);
+            c.Refund(fire1, fire1, max);
+            life += fire1 + fire2;
+            Check(Math.Abs(c.Dealt * max - physical) < .01f, "两次延迟吸收不能留下假进度，也不能退掉物理命中");
+            life -= c.Take(1f, life, max, seconds, 1.1f);
+            Check(Math.Abs(c.Dealt * max - (max - life)) < .01f, "下一次物理命中不重复退延迟治疗");
+            c.Take(45f, life, max, seconds, 1.2f);
+            Check(c.RefundLimit(life, max) == 0f, "被盾全拦时没有第二次抵扣");
+            float fire = c.Take(15f, life, max, seconds, 1.3f);
+            life -= fire;
+            float paid = c.RefundLimit(life, max);
+            c.Refund(fire / 4f, paid, max);
+            life += fire / 4f;
+            life -= c.Take(3f, life, max, seconds, 1.4f);
+            Check(Math.Abs(c.Dealt * max - (max - life)) < .01f, "火伤只回四分之一就只退四分之一");
+            float real = c.Dealt * max;
+            c.Refund(100f, 1f, max);
+            Check(Math.Abs(c.Dealt * max - (real - 1f)) < .01f, "额外治疗不能多退本次已记的份额");
+        }
         var ally = new BossKillClock();
         ally.Take(1000f, 20000f, 20000f, 30f, 0f);
         ally.Take(0.001f, 5000f, 20000f, 30f, 0f);

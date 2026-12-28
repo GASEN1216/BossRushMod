@@ -60,6 +60,7 @@ namespace UnityEngine
     internal struct Bounds
     {
         internal Vector3 center, size;
+        internal Vector3 max { get { return center + size * .5f; } }
         internal Bounds(Vector3 center, Vector3 size) { this.center = center; this.size = size; }
     }
 
@@ -133,6 +134,7 @@ namespace UnityEngine
     {
         internal Vector3 position;
         internal Vector3 localPosition;
+        internal Vector3 localScale = new Vector3(1f, 1f, 1f);
         internal Quaternion localRotation;
         internal Transform parent;
         private readonly List<Transform> children = new List<Transform>();
@@ -205,7 +207,8 @@ namespace UnityEngine
     }
 
     internal sealed class BoxCollider : Collider { internal Vector3 size; }
-    internal sealed class MeshCollider : Collider { }
+    internal sealed class Mesh { internal Bounds bounds; }
+    internal sealed class MeshCollider : Collider { internal Mesh sharedMesh; }
     internal static class Mathf
     {
         internal static float Sqrt(float value) { return (float)Math.Sqrt(value); }

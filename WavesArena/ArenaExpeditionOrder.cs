@@ -29,11 +29,13 @@ namespace BossRush
         internal readonly ArenaExpeditionLength Length;
         /// <summary>加码级数（2026-11-27，见 ArenaExpeditionRaise）；按这一档的梯子长度夹取，轻松 / 噩梦恒为 0。</summary>
         internal readonly int Raise;
+        internal readonly string StormTarget;
 
         internal ArenaExpeditionOrder(ArenaExpeditionLineup lineup, ArenaExpeditionTier tier, ArenaExpeditionLength length,
-            int raise = 0)
+            int raise = 0, string stormTarget = null)
         {
             Lineup = lineup;
+            StormTarget = lineup == ArenaExpeditionLineup.Single ? stormTarget : null;
             Tier = tier;
             Length = lineup == ArenaExpeditionLineup.Hell ? ArenaExpeditionLength.Full : length;
             Raise = ArenaExpeditionRaise.Clamp(tier, raise);
@@ -89,6 +91,22 @@ namespace BossRush
         internal readonly List<EnemyPresetInfo> Queue;
         /// <summary>压轴 Boss（只有建了队列才有）。</summary>
         internal readonly EnemyPresetInfo Finale;
+        internal List<EnemyPresetInfo> StormPool { get; private set; }
+        internal bool IsDuel { get { return HasQueue && Queue.Count == 1 && !string.IsNullOrEmpty(Order.StormTarget); } }
+
+        internal static ArenaExpeditionRun WithStorm(ArenaExpeditionOrder order, List<EnemyPresetInfo> filtered,
+            List<EnemyPresetInfo> unlocked, Func<EnemyPresetInfo, bool> isStrong)
+        {
+            if (order.Lineup != ArenaExpeditionLineup.Single || unlocked == null || unlocked.Count == 0)
+                return Create(order, filtered, isStrong);
+            var pool = ArenaStormDuel.Include(filtered, unlocked);
+            EnemyPresetInfo duel = unlocked.Find(p => p.name == order.StormTarget);
+            if (duel != null)
+                return new ArenaExpeditionRun(order, pool.Count, new List<EnemyPresetInfo> { duel }, duel);
+            ArenaExpeditionRun run = Create(order, pool, isStrong);
+            if (!run.HasQueue) run.StormPool = pool;
+            return run;
+        }
 
         private ArenaExpeditionRun(ArenaExpeditionOrder order, int poolCount, List<EnemyPresetInfo> queue, EnemyPresetInfo finale)
         {

@@ -360,7 +360,8 @@ namespace BossRush
                 go.transform.SetParent(transform, false);
                 SimplePointOfInterest poi = go.AddComponent<SimplePointOfInterest>();
                 poi.Color = marked ? MarkedPinColor : LockedPinColor;
-                poi.ScaleFactor = marked ? 1f : 1.6f;
+                // 末班东台靠近押运门，放大整枚路牌会让英文标签碰到出口名。
+                poi.ScaleFactor = marked ? 1f : dest.Id == LastShiftRaidScene.SceneId ? 1.25f : 1.6f;
                 poi.IsArea = false;
                 poi.Setup(PinIcon(), key);
                 return go;

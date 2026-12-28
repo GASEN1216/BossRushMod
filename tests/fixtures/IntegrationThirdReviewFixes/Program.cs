@@ -343,16 +343,27 @@ internal static class Program
     private static void TestNestedAndFailure()
     {
         var test = new HitCase(); var h = MakeHealth(test, 1000); bool nested = false;
+        StormQuench.Enabled = true;
         Health.OnHurt = (health, info) =>
         {
+            Near(SetBonusDamageObservation.CurrentDefense.Damage, nested ? 20 : test.Base, "armor snapshot belongs to this hit");
             if (nested) { Near(ModBehaviour.ReadPortion(health, info, ElementTypes.electricity), 10, "nested hit has its own contribution"); return; }
             Near(ModBehaviour.ReadPortion(health, info, ElementTypes.electricity), 50, "outer contribution before nesting");
             nested = true; var inner = new HitCase { Base = 20, Physics = 0 }; health.Hurt(MakeInfo(inner));
             Near(ModBehaviour.ReadPortion(health, info, ElementTypes.electricity), 50, "outer contribution restored after nesting");
+            Near(SetBonusDamageObservation.CurrentDefense.Damage, test.Base, "outer armor snapshot restored after nesting");
         };
         h.Hurt(MakeInfo(test));
         FieldInfo current = typeof(SetBonusDamageObservation).GetField("current", BindingFlags.Static | BindingFlags.NonPublic);
         Check(current.GetValue(null) == null, "normal Finalizer releases context");
+        ModBehaviour.Instance.thunderSetActive = false;
+        h = MakeHealth(test, 1000);
+        bool armorOnly = false;
+        Health.OnHurt = (target, info) => armorOnly = object.ReferenceEquals(SetBonusDamageObservation.CurrentDefense.Owner, target);
+        h.Hurt(MakeInfo(test));
+        Check(armorOnly && SetBonusDamageObservation.CurrentDefense.Owner == null, "armor snapshot works and clears without elemental set");
+        ModBehaviour.Instance.thunderSetActive = true;
+        StormQuench.Enabled = false;
         h = MakeHealth(test, 1000); h.BeforeElement = type => { throw new InvalidOperationException("injected element failure"); };
         bool threw = false; try { h.Hurt(MakeInfo(test)); } catch (InvalidOperationException) { threw = true; }
         Check(threw && current.GetValue(null) == null, "exception preserved and Finalizer releases context");

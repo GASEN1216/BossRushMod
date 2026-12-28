@@ -182,12 +182,6 @@ namespace BossRush
 
         private bool IsAdsPressed()
         {
-            try
-            {
-                if (Input.GetMouseButtonDown(1)) return true;
-            }
-            catch  { /* best-effort fallback intentionally ignored */ }
-
             if (!inputActionCached)
             {
                 TryCacheInputAction();

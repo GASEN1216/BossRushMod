@@ -356,6 +356,12 @@ namespace Duckov.Scenes
 
 namespace BossRush
 {
+    internal static class StormEyeJourney
+    {
+        internal static System.Action<LevelManager> Capture;
+        internal static void BeforeDeparture(LevelManager level) { Capture?.Invoke(level); }
+    }
+
     internal static class BestiaryLostItems
     {
         internal static System.Action<LevelManager> BeforeSave, Capture;

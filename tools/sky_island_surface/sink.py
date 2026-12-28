@@ -40,7 +40,7 @@ class Isle:
         x, self.ground, z, wide, deep = geo.ISLANDS[sid]
         self.low = np.array([x - wide / 2 - 10, z - deep / 2 - 10])
         self.size = (int((deep + 20) / CELL), int((wide + 20) / CELL))
-        book = np.load(geo.GEO.parent / "col.npz")
+        book = np.load(geo.collision_path())
         near = lambda t, reach: t[(np.abs(t[:, :, 1] - self.ground).max(1) < reach) & (np.abs(t[:, :, 0].mean(1) - x) < wide) & (np.abs(t[:, :, 2].mean(1) - z) < deep)]
         self.floor = self.fill(near(np.concatenate([book[n] for n in book.files if n.startswith("COL_Ground_")]).astype(float), .4))
         nav = json.loads(NAV.read_text(encoding="utf-8"))["navigation"]

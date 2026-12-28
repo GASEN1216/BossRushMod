@@ -577,7 +577,11 @@ namespace BossRush
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, !ready || returnRequested || deathPending);
             if (dip != null) dip.Tick(Time.unscaledDeltaTime);
             if (returnRequested) { DispatchReturnIfReady(); return; }
-            if (!ready) return;
+            if (!ready)
+            {
+                if (deathPending) TickAfterDeath();
+                return;
+            }
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
             { Close(false, "owner_lost"); return; }
             string mode;
@@ -666,6 +670,42 @@ namespace BossRush
         {
             if (MoonwatchRaidScene.IsScene(scene) || string.Equals(scene.path, MoonwatchRaidScene.ScenePath, StringComparison.OrdinalIgnoreCase))
                 Cleanup("raid_unloaded");
+        }
+
+        private float sceneryAge;
+
+        // 官方阵亡流程接管后，直到黑幕只更新布景。撤离、搜刮、刷怪和伤害保持停用。
+        private void TickAfterDeath()
+        {
+            if (player == null || root == null || !entryScene.isLoaded) return;
+            float dt = Time.deltaTime;
+            if (states == null || dt <= 0f) return;
+            sceneryAge += dt;
+            try
+            {
+                AnimateGates(dt);
+                // 洪峰预警水位取决于倒计时。只给画面换算剩余秒数，不能推进洪峰的玩法阶段。
+                tide?.Tick(FloodPhase, Mathf.Max(0, floodRemaining - sceneryAge),
+                    MoonwatchTide.Short(states.Mover("spillway_2").position.y, gateRest), baseSeep != "high", dt);
+            }
+            catch (Exception e) { TickFault("tide", e); }
+            try
+            {
+                coachRide?.Step(dt, false);
+                if (coachRide != null) PlaceTail();
+                vanRide?.Step(dt, false);
+                if (callingFerry && FloodPhase != "peak")
+                    states.Move("ferry", Mathf.Clamp01((ferrySeconds + sceneryAge) / 15));
+                if (mixing && region == "main" && NearDistrict(player.transform.position, 35, 75, 60))
+                    states.Move("mixer", Mathf.Repeat((elapsed + sceneryAge) / 5, 1));
+                if (lowering > 0) PositionGantry(Mathf.Max(0f, lowering - sceneryAge) / 36);
+                else if (winch.Running) PositionGantry(Mathf.Clamp01((winch.Seconds + sceneryAge) / 40), true);
+            }
+            catch (Exception e) { TickFault("machinery", e); }
+            try { MoveMoonAfterDeath(rollingTime + sceneryAge); }
+            catch (Exception e) { TickFault("moon", e); }
+            try { lamps?.Tick(Time.time, dt); }
+            catch (Exception e) { TickFault("lights", e); }
         }
 
         private void OnPlayerDied(DamageInfo damage)

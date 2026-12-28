@@ -65,6 +65,7 @@ namespace BossRush
         internal readonly ZombieModeHordeCombos Combos;
 
         private ZombieModeHordeFormation active;
+        private readonly ZombieModeStormHorde storm = new ZombieModeStormHorde();
         private int runId;
         private int wave = -1;
         private int eventsLeft;
@@ -162,6 +163,7 @@ namespace BossRush
                 active.Tick(dt, now);
                 if (active == null) return; // 伤害回调结束本局，Reset 已清理尸团与组合技。
                 if (active.Phase == ZombieModeHordePhase.Ended) active = null;
+                else storm.Follow(active.Center);
             }
             else if (pendingSummons.Count > 0 && now >= nextSummonAt)
             {
@@ -203,6 +205,7 @@ namespace BossRush
         private void BeginWave(int currentWave)
         {
             wave = currentWave;
+            storm.Begin(currentWave);
             float corruption = Host.HordeCorruption;
             eventsLeft = ZombieModeHordeRules.EventsForWave(currentWave, corruption);
             attempts = 0;
@@ -743,6 +746,7 @@ namespace BossRush
             float damage = ZombieModeHordeRules.PlayerDamage(player.Health.MaxHealth, fraction);
             if (!Host.HordeDamagePlayer(source, at, 1f, damage, armorPiercing)) return;
             ModBehaviour.DevLog("[ZombieMode] 尸团打中主角: " + fraction.ToString("P0") + " 击退 " + knockMeters + " 倒地 " + downSeconds + " " + tier + (active != null ? " 形态 " + active.Kind + "/" + active.Phase : ""));
+            if (active != null && active.Active) knockMeters = storm.Knock(knockMeters);
             if (knockMeters > 0f) KnockPlayer(dir, knockMeters);
             if (downSeconds > 0f) Host.HordeSlowPlayer(slowPercent, downSeconds);
             try
@@ -782,7 +786,7 @@ namespace BossRush
 
         internal void OnFormed(ZombieModeHordeFormation formation)
         {
-            ZombieModeInkBanner.Show(L10n.T(formation.NameKey), ZombieModeInkBannerTone.Horde);
+            ZombieModeInkBanner.Show(storm.Title(L10n.T(formation.NameKey)), ZombieModeInkBannerTone.Horde);
         }
 
         internal void OnEnded(ZombieModeHordeFormation formation, ZombieModeHordePhase was, ZombieModeHordeEndReason reason, float time)
@@ -797,6 +801,7 @@ namespace BossRush
                 Host.HordeReward(true, formation.Center);
                 ZombieModeInkBanner.Show(L10n.T("BossRush_ZombieMode_Horde_Defeated"), ZombieModeInkBannerTone.Alert);
             }
+            storm.EndFormation(Host, reason, formation.Center);
             if (eventsLeft > 0) nextEventAt = Mathf.Max(nextEventAt, time + ZombieModeHordeTuning.SecondEventGapSeconds);
             ModBehaviour.DevLog("[ZombieMode] 尸团结束: " + formation.Kind + " " + was + " → " + reason);
         }
@@ -849,6 +854,7 @@ namespace BossRush
         /// <summary>整局清理：不吐、不奖、表现全拆，接管的全部放回，排期归零。</summary>
         internal void Reset()
         {
+            storm.Reset();
             if (active != null) active.Abort();
             active = null;
             Combos.Reset();
@@ -884,7 +890,7 @@ namespace BossRush
         {
             ZombieModeHordeFormation f = active;
             if (f == null || f.Phase == ZombieModeHordePhase.Ended) return string.Empty;
-            string name = L10n.T(f.NameKey);
+            string name = storm.Title(L10n.T(f.NameKey));
             if (f.Gathering)
             {
                 // 集结时给出打断进度：还差几只就能打散。

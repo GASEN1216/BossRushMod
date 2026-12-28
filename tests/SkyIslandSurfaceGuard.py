@@ -43,6 +43,7 @@ import functools
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -52,7 +53,8 @@ from BestiarySpawnBudgetGuard import compact, method_body
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/sky_island_surface")]
-ART = ROOT / "ArtSource/SkyIsland/surface"
+SKY = ROOT / "ArtSource/SkyIsland"
+ART = SKY / "surface"
 FILES = {
     "surface": "SkyIsland/SkyIslandSurface.cs", "part": "SkyIsland/SkyIslandSessionSurface.cs", "session": "SkyIsland/SkyIslandSession.cs",
     "props": "SkyIsland/SkyIslandPointProps.cs", "gates": "SkyIsland/SkyIslandGates.cs", "ring": "SkyIsland/SkyIslandGroundRing.cs",
@@ -61,9 +63,18 @@ FILES = {
     "crate": "SkyIsland/SkyIslandLootCrateLook.cs", "loot": "tools/sky_island_surface/loot.py", "themes": "tools/sky_island_surface/themes.py",
     "odd": "tools/sky_island_surface/oddments.py", "yard": "tools/sky_island_surface/yard.py", "footholds": "tools/sky_island_surface/footholds.py", "restock": "tools/sky_island_surface/restock.py", "ground": "tools/sky_island_surface/ground.py", "carpentry": "tools/sky_island_surface/carpentry.py",
     "sweep": "tools/sky_island_surface/leftover.py", "touch": "tools/sky_island_surface/solid.py", "sink": "tools/sky_island_surface/sink.py", "steps": "tools/sky_island_surface/steps.py", "geo": "tools/sky_island_surface/geo.py", "match": "tools/sky_island_surface/bodies.py",
+    "warekit": "tools/sky_island_surface/warekit.py", "landmarks": "tools/sky_island_surface/landmarks.py",
     "manifest": "tools/resource_release_manifest.json", "catalog": "Utilities/Curtains/BossRushCurtainCatalog.cs", "half": "Utilities/RaidHalfCover.cs",
 }
-LOCAL = {"blocks": ART / "out/blocks.json", "solid": ART / "SkySolid.shader", "cloud": ART / "SkyCloud.shader", "bundle": ART / "SkyIslandSurfaceBundle.cs.txt", "runner": ART / "run_surface.py"}      # 不进公开仓库，没有就不核
+# 这些作者原件不进公开仓库。
+LOCAL = {
+    "blocks": ART / "out/blocks.json",
+    "land": ART / "SkyLand.shader",
+    "solid": ART / "SkySolid.shader",
+    "cloud": ART / "SkyCloud.shader",
+    "bundle": ART / "SkyIslandSurfaceBundle.cs.txt",
+    "runner": ART / "run_surface.py",
+}
 
 
 ODDMENTS = 13
@@ -75,8 +86,14 @@ def load():
         text = (ROOT / path).read_text(encoding="utf-8-sig", errors="ignore").replace("\r\n", "\n")
         code[key] = clean_source(text) if path.endswith(".cs") else text
     for key, path in LOCAL.items():
-        code[key] = path.read_text(encoding="utf-8") if path.exists() else ""
+        code[key] = path.read_text(encoding="utf-8") if path.exists() else None
+        assert code[key] is None or code[key].strip(), "%s 为空" % path.relative_to(ROOT)
     return code
+
+
+@functools.lru_cache(None)
+def layout():
+    return json.loads((SKY / "layout.json").read_text(encoding="utf-8"))
 
 
 def body(code, key, signature):
@@ -135,10 +152,9 @@ def check_weather(code):
     look = body(code, "surface", "private void WriteLook(Vector3 hero, bool alive, Vector4 rain)")
     assert "Shader.SetGlobalVector(Rain, rain);" in look and "WriteLook(hero, true, rain);" in body(code, "surface", "internal void Tick(Vector3 hero, Camera camera, bool beacon, Vector4 rain)"), "雨要每帧递给着色器"
     assert "lighting == null ? Vector4.zero : lighting.Rain);" in body(code, "part", "private void TickSurface()"), "观感层的雨取自光照"
-    land, solid = ART / "SkyLand.shader", ART / "SkySolid.shader"
-    if land.exists() and solid.exists():
-        for path in (land, solid):
-            assert "SkyRain(o, p, " in path.read_text(encoding="utf-8"), path.name + " 下雨不湿"
+    for key in ("land", "solid"):
+        if code[key] is not None:
+            assert "SkyRain(o, p, " in code[key], LOCAL[key].name + " 下雨不湿"
 
 
 def check_reach(code):
@@ -221,12 +237,14 @@ def check_chart(code):
     dispose = body(code, "fog", "public void Dispose()")
     for piece in ("before.Entry.sprite = before.Sprite;", "before.Entry.imageWorldSize = before.Size;"):
         assert piece in dispose, "离岛先把原图换回去：" + piece
-    record, layout = ART / "out/map/map.json", ROOT / "ArtSource/SkyIsland/layout.json"
-    if not record.exists() or not layout.exists():
+    if code["bundle"] is not None:
+        assert "if (width != height || !Mathf.IsPowerOfTwo(width)) throw" in compact(code["bundle"]) and "sprite.texture.format != TextureFormat.BC7" in code["bundle"], "打包时要核对地图真的压成了 BC7"
+    record = ART / "out/map/map.json"
+    if not record.exists():
         return "map SKIP (local-only)"
     from build_sky_island_minimap import geometry_digest
     made = json.loads(record.read_text(encoding="utf-8"))
-    assert made["geometrySha256"] == geometry_digest(json.loads(layout.read_text(encoding="utf-8"))), "地图是按另一版地面拍的：重跑 run_surface.py --chart 与 chart.py"
+    assert made["geometrySha256"] == geometry_digest(layout()), "地图是按另一版地面拍的：重跑 run_surface.py --chart 与 chart.py"
     old = json.loads((ROOT / "ArtSource/SkyIsland/Validation/sky_island_minimap.json").read_text(encoding="utf-8"))
     want = {"sky_island_minimap": old["imageWorldSize"]}
     want.update({row["texture"][:-4]: row["imageWorldSize"] for row in old["regionLayers"]})
@@ -237,8 +255,6 @@ def check_chart(code):
         head = (ART / "out/map" / (name + ".png")).read_bytes()[:24]
         width, height = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
         assert width == height and width & (width - 1) == 0, "%s 的边长须是 2 的幂，不然压不成 BC7：%d×%d" % (name, width, height)
-    if code["bundle"]:
-        assert "if (width != height || !Mathf.IsPowerOfTwo(width)) throw" in compact(code["bundle"]) and "sprite.texture.format != TextureFormat.BC7" in code["bundle"], "打包时要核对地图真的压成了 BC7"
     return "map 13"
 
 
@@ -290,10 +306,11 @@ def check_veil(code):
 def check_meshes(code):
     """打包脚本按文件名前缀装网格：没有前缀认领的文件就是漏装。"""
     shelf, text = ART / "out/mesh", code["bundle"]
-    if not shelf.is_dir() or not text:
+    if text is not None:
+        seal = method_body(text, "private static Mesh Seal(Mesh mesh)")
+        assert seal and 'knobs.FindProperty("m_IsReadable").boolValue = false;' in seal and "return Seal(made);" in text and "return Seal(mesh);" in text, "岛上的网格只画不读，不许在内存里再留一份 CPU 副本"
+    if not shelf.is_dir() or text is None:
         return "mesh SKIP (local-only)"
-    seal = method_body(text, "private static Mesh Seal(Mesh mesh)")
-    assert seal and 'knobs.FindProperty("m_IsReadable").boolValue = false;' in seal and "return Seal(made);" in text and "return Seal(mesh);" in text, "岛上的网格只画不读，不许在内存里再留一份 CPU 副本"
     island = "(?:%s)" % "|".join(row["id"] for row in json.loads((ART / "out/themes.json").read_text(encoding="utf-8"))["islands"])
     claims = [re.escape(p) + island + "_" for p in re.findall(r'Batch\(island, "([a-z_]+)" \+ t\.id \+ "_"', text)]
     claims += [re.escape(p) for p in re.findall(r'Batch\(bridges, "([a-z_]+)"', text)]
@@ -326,11 +343,13 @@ def check_lean(code):
         assert rule and piece in rule, "哪些材质读 UV：" + piece
     assert 'Shape(name, "mesh", !Mapped(material))' in text, "装网格时按材质决定带不带 UV"
     assert "[branch] if (_Skin.y > 0.01)" in shade and len(re.findall(r"input\.uv\b", shade)) == UV_READS, "着色器读 UV 的地方变了：石、铜、瓦、墙、土的网格没有 UV，先核 Mapped"
-    assert not re.search(r"\buv\b", (ART / "SkyLand.shader").read_text(encoding="utf-8")), "地面着色器读了 UV：地面网格没有"
+    if code["land"] is not None:
+        assert not re.search(r"\buv\b", code["land"]), "地面着色器读了 UV：地面网格没有"
     gem = shade[shade.index("else if (_MaterialKind > 2.5h)"):shade.index("else if (_MaterialKind > 1.5h)")]
     for piece in ("float2 edge = input.uv * _Baked,", "SkyMirror(bent, view, p, 0.95h)", "dot(n, UNITY_MATRIX_V[1].xyz * 0.50h - UNITY_MATRIX_V[0].xyz * 0.86h)", "* lerp(0.34h, 1.10h, tall)"):
         assert piece in gem, "晶体白天要看得出棱面：面按朝向分明暗、根深尖亮、棱上描光、映出周围：" + piece
-    ribs()
+    if (ART / "out/mesh").is_dir():
+        ribs()
     skins = {name: [float(v.strip().rstrip("f")) for v in row.split(",")] for name, row in re.findall(r'(\w+)\.SetVector\("_Skin", new Vector4\(([^)]*)\)\)', text)}
     odd = {name for name, kind in re.findall(r'(\w+)\.SetFloat\("_MaterialKind", (\d+)\)', text) if kind in "68"} | set(re.findall(r'(\w+)\.SetFloat\("_Sway"', text))
     plain = {name for name, row in skins.items() if row[0] >= 0 and row[1] > .01 and name not in odd} - {"stuff"}
@@ -345,10 +364,11 @@ def check_dark(code):
     keep = re.search(r"\* Mathf\.Lerp\(1f, ([.\d]+)f, night\);", light)
     assert near and keep, "远处天色夜里要压暗"
     want = [float(v) for v in near.groups()] + [float(keep.group(1))]
+    assert 0 < want[-1] < 1, "夜雾亮度系数必须使远处天色变暗"
     skies = re.findall(r"new Preset\([^)]*?new Color\([^)]*\), new Color\(([^)]*)\)", code["light"])
     dim = [sum(k * float(v.strip().rstrip("f")) for k, v in zip(want[1:4], row.split(","))) < want[0] for row in skies]
     assert dim == [False, False, True, False], "只有星夜够得着夜里压暗，现在是 %s" % dim
-    if not (ART / "SkyCloud.shader").exists():
+    if code["cloud"] is None:
         return "night SKIP (local-only)"
     cloud = re.search(r"lerp\(1\.0h, ([.\d]+)h, saturate\(\(([.\d]+)h - dot\(SkyAmbientColor\(\), half3\(([.\d]+)h, ([.\d]+)h, ([.\d]+)h\)\)\) \* ([.\d]+)h\)\)", code["cloud"])
     assert cloud, "云海着色器夜里要压暗"
@@ -361,7 +381,9 @@ def check_life(code):
     """生活摆件：摊子、推车、帐篷、茶灶……整件重做，旧件只剩碰撞。"""
     paths = re.search(r"VanePaths = \{([^}]*)\}", code["surface"])
     vanes = set(re.findall(r'"(\w+)/(vane_\w+)"', paths.group(1))) if paths else set()
-    assert len(vanes) == 3 and all(name.startswith("vane_%s_" % sid) for sid, name in vanes), "三座风车菜圃的风叶按「岛/件名」找"
+    expected = {(row["island"], "vane_%s_%s" % (row["island"], row["id"].split("_Life", 1)[1][:2]))
+                for row in layout()["obstacles"] if row.get("kind") == "life_prop" and row["model"] == "windmill_planter"}
+    assert len(vanes) == 3 and vanes == expected, "三座风车菜圃的风叶须按公开布置中的岛和编号查找"
     shelf, record = ART / "out/mesh", ART / "out/vanes.json"
     if not shelf.is_dir() or not record.exists():
         return "life SKIP (local-only)"
@@ -381,14 +403,19 @@ def check_wares(code):
     cups = re.search(r'CupsPath = "(\w+)/(vane_\w+)"', code["surface"])
     turn = body(code, "surface", "private void TurnCups(bool freed)")
     assert cups and "TurnCups(beacon);" in body(code, "surface", "internal void Tick(Vector3 hero, Camera camera, bool beacon, Vector4 rain)"), "风标的风杯要每帧转"
+    island, = (row["island"] for row in layout()["obstacles"] if row.get("kind") == "wind_beacon")
+    spin = re.search(r's\.spin = \([^\n]+, "(\w+)", wind_cups\)', code["landmarks"])
+    assert spin and cups.groups() == (island, "vane_%s_%s" % (island, spin.group(1))), "风杯按风标所在岛和生成器的件名查找"
     assert "freed ? 1f : 0f" in turn and "if (!cups.isVisible) return;" in turn, "风杯校准前卡着、校准后转起来，看不见时不写变换"
     assert "story != null && story.Current.Has(SkyIslandStoryFlag.WindBeacon), " in body(code, "part", "private void TickSurface()"), "风杯转不转只看风标校准过没有"
     listing = re.search(r"^RESTOCKED = \((.*?)\)", code["themes"], re.S | re.M)
     kinds = set(re.findall(r'"(\w+)"', listing.group(1))) if listing else set()
-    assert len(kinds) == 26, "重做的小物件 %d 种" % len(kinds)
+    base = ast.literal_eval(re.search(r"^BASE = (\{.*?^\})", code["warekit"], re.M | re.S).group(1))
+    assert len(kinds) == 26 and kinds == base.keys(), "退掉的小物件与生成器的替代件不一致"
     rails = re.search(r"^MEASURED = \((.*?)\)", code["odd"], re.M)
     odd = set(re.findall(r'^    "(\w+)": \[\("', code["odd"], re.M)) | set(re.findall(r'"(\w+)"', rails.group(1)) if rails else ())
-    assert len(odd) == ODDMENTS, "重做的方盒子小件 %d 种" % len(odd)
+    models = re.search(r"^MODELS = dict\((.*?)\)", code["odd"], re.M | re.S)
+    assert len(odd) == ODDMENTS and models and odd == set(re.findall(r"(\w+)\s*=", models.group(1))), "重做的方盒子小件和生成模型不一致"
     kinds |= odd
     timber = re.search(r"^KINDS = \((.*?)\)", code["yard"], re.M)
     timber = set(re.findall(r'"(\w+)"', timber.group(1))) if timber else set()
@@ -541,8 +568,9 @@ def check_blocks(code):
     """新立的硬件自带的碰撞盒。"""
     loose = re.findall(r'\("([A-H]|S\d)", "(\w+)", (-?[\d.]+), (-?[\d.]+), [\d.]+, [\d.]+, \d+, [\d.]+\)', re.search(r"^LOOSE = \[(.*?)\]$", code["odd"], re.S | re.M).group(1))
     assert len(loose) >= 24, "散石、矮灯、断柱石座的碰撞盒登记少了：%d" % len(loose)
-    nav = ROOT / "ArtSource/SkyIsland/collision_navigation.json"
-    if not code["blocks"] or not nav.exists():
+    nav = SKY / "collision_navigation.json"
+    assert nav.is_file(), "缺公开天空岛导航数据"
+    if not code["blocks"]:
         return "blocks SKIP (local-only)"
     rows = json.loads(code["blocks"])["rows"]
     names = [(r["island"], r["name"]) for r in rows]
@@ -611,7 +639,8 @@ def check_steps(code):
 def check_footholds(code):
     """三座岛空地上的半身掩体，和补得走得上去的两处台阶。"""
     cover = ast.literal_eval(re.search(r"^COVER = (\{.*?^\})", code["footholds"], re.S | re.M).group(1))
-    assert {sid: len(rows) for sid, rows in cover.items()} == {"E": 7, "D": 11, "C": 11}, "半身掩体的处数和 owner 点头的三座岛对不上"
+    assert {sid: len(rows) for sid, rows in cover.items()} == {"E": 9, "D": 11, "C": 11}, "鸣风栈道原有七处，加上西南两处新挖的导航空圈"
+    assert [(x, z) for x, z, *_ in cover["E"][7:]] == [(5, 74), (-24, 48)], "新掩体须落在避让圈内"
     assert all(1.2 <= tall <= 1.4 for rows in cover.values() for *_, tall in rows), "半身掩体按一米二到一米四立"
     assert "nd.binary_fill_holes(top > f.ground + 2)" in code["ground"] and "added(sid)" in code["ground"], "亭子正中央要算屋里（下雨才不积水），新立的石头脚下要有遮蔽"
     assert 'geo.blocks("footholds", sid, footholds.solids(sid, rocks))' in code["restock"], "掩体和石阶的碰撞盒跟着网格一起重写"
@@ -666,12 +695,21 @@ def check_half_cover(code):
     assert "if (RaidHalfCover.RegisterGroup(world.transform, parts)) made++;" in sort and "if (nearest != null) nearest.Add(toe);" in sort, "一处的盒子要一起登记，石头脚边补的小盒子也算在内"
     assert "area.isTrigger = true;" in group and "objects[i] = part.gameObject;" in group and "SetRegisteredParts(objects);" in group, "整处共用一个触发区，登记这一处的每一只盒子"
     assert "part.transform.TransformPoint(part.center + reach)" in group and ".bounds" not in group, "装配时岛还没启用，Collider.bounds 是空的，外框要按变换自己算"
-    if not code["blocks"] or not code["bundle"]:
-        return "half cover SKIP (local-only)"
     front = "COL_Wall_New_"
-    assert '"%s" + ' % front in code["bundle"], "打包脚本给碰撞盒起名的前缀变了，认名字的写法要一起改"
     form = re.compile(re.search(r'new Regex\(@"([^"]+)"', sort).group(1))
     cover = ast.literal_eval(re.search(r"^COVER = (\{.*?^\})", code["footholds"], re.S | re.M).group(1))
+    for sid, spots in cover.items():
+        for k, (_, _, kind, _) in enumerate(spots):
+            name = "_Half%s_%s%d" % (kind, sid, k)
+            # 石头按盒子高度 L/M/H 分层，草垛直接在组名后追加一个盒子序号。
+            suffixes = ("L0", "M0", "H0") if kind == "Stone" else ("0", "8")
+            for suffix in suffixes:
+                found = form.search(front.rstrip("_") + name + suffix)
+                assert found and found.group(0) == name, "碰撞盒 %s%s 认不出是哪一处掩体" % (name, suffix)
+    if code["bundle"] is not None:
+        assert '"%s" + ' % front in code["bundle"], "打包脚本给碰撞盒起名的前缀变了，认名字的写法要一起改"
+    if not code["blocks"] or not code["bundle"]:
+        return "half cover SKIP (local-only)"
     rows = [r for r in json.loads(code["blocks"])["rows"] if r["name"].startswith("Half")]
     made = {}
     for r in rows:
@@ -798,7 +836,9 @@ def run(code):
     check_ring(code)
     chart = check_chart(code)
     check_ship(code)
-    return ", ".join(["%d pieces" % count, chart, check_shader(code), check_meshes(code), check_lean(code), check_dark(code), check_life(code), check_wares(code), check_leftover(code), check_flocks(code), check_blocks(code), check_steps(code), check_footholds(code), check_half_cover(code), check_curtain(code), check_cloth(code), check_overhead()])
+    return ["%d pieces" % count, chart, check_shader(code), check_meshes(code), check_lean(code), check_dark(code), check_life(code),
+            check_wares(code), check_leftover(code), check_flocks(code), check_blocks(code), check_steps(code), check_footholds(code),
+            check_half_cover(code), check_curtain(code), check_cloth(code), check_overhead()]
 
 
 PROBES = (
@@ -907,11 +947,31 @@ PROBES = (
 )
 
 
+# 这些反例验证生成件与生产规则之间的关系，作者检查缺席时没有判据。
+ARTIFACT_PROBES = {
+    "uv": ("tiled mesh keeps uv", "mapped mesh loses uv", "wood tiled by world", "crystal ribs gone", "crystal lit flat", "stone reads uv"),
+    "flocks": ("gulls stiff",),
+    "blocks": ("root tip walk-through", "mill kerb walk-through", "loose stone walk-through"),
+    "steps": ("door ramp gone", "door step pokes through", "sack climbable", "root step back", "pond corner open"),
+    "footholds": ("half cover gone", "dock step pokes through", "dock terrace unreachable", "lookout ramp gone",
+                  "lookout step pokes through", "lookout rail climbable"),
+    "cloth": ("shadow left behind", "cloth glows", "cloth nailed down"),
+    "curtain": ("live global in curtain",),
+}
+
+
 def main():
     code = load()
-    summary = run(code)
+    results = run(code)
+    skipped = {item.removesuffix(" SKIP (local-only)") for item in results if item.endswith(" SKIP (local-only)")}
+    missing = {key for key in LOCAL if code[key] is None}
+    partial = bool(skipped or missing)
+    if partial:
+        assert os.environ.get("BOSSRUSH_GUARD_SOURCE_ONLY") == "1", "完整核验缺作者输入：" + ", ".join(sorted(skipped | missing))
+    deferred = {label for check in skipped for label in ARTIFACT_PROBES.get(check, ())}
+    rejected = 0
     for label, key, old, new in PROBES:
-        if key in LOCAL and not code[key]:
+        if key in missing or label in deferred:
             continue
         assert old in code[key], "反向探针过期：" + label
         broken = dict(code)
@@ -919,14 +979,17 @@ def main():
         try:
             run(broken)
         except (AssertionError, ValueError):
+            rejected += 1
             continue
         raise AssertionError("改坏了却没转红：" + label)
-    print("SkyIslandSurfaceGuard: PASS (%s, %d probes rejected)" % (summary, len(PROBES)))
+    print("SkyIslandSurfaceGuard: %s (%s, %d/%d probes rejected)" % (
+        "PARTIAL" if partial else "PASS", ", ".join(results), rejected, len(PROBES)))
+    return 2 if partial else 0
 
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except AssertionError as error:
         print("SkyIslandSurfaceGuard: FAIL " + str(error))
         sys.exit(1)

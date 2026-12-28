@@ -34,7 +34,7 @@ namespace BossRush
         /// <summary>叫一声；surprised 用惊叫那一条。失败只是少一声，不影响别的。</summary>
         internal static void Speak(CharacterMainControl self, PetNestPetRecord pet, bool surprised)
         {
-            if (self == null || pet == null) return;
+            if (self == null || pet == null || !self.gameObject.activeInHierarchy) return;
             object instance;
             Exception error;
             if (!BossRushOfficialAudio.TryPost("Char/Voice/vo_" + Species(self, pet) + (surprised ? "_surprise" : "_normal"),

@@ -15,6 +15,12 @@ An abandoned marshalling yard where freight still runs at night: a train every t
 - After the demonstration the switch is yours: climb to the **suspended cab** and "Throw the switch".
 - From train 2 on, **a head-on hit from the engine kills you outright**. Cars are solid, blocking people and bullets; brushing one only pushes you.
 
+## Towing the eye
+
+Set the switch first. Use a Storm Kite inside a Greater Storm Eye, then use it again within 6 metres of the side of a wagon. When you see “The wagon tows the eye”, the line is attached. Once the wagon enters the shed, the eye stays where the wagon disappeared.
+
+If you are too far from the wagon or towing a smaller eye, the second use anchors the eye at your feet. You get one tether per raid. Stay clear of the locomotive.
+
 ## The switch and the timetable
 
 - The tannoy says where the escorts are heading; the rails to that platform light up for 8 seconds and its signal arm goes up; west is under a shed with guards close, east means open ground.

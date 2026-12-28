@@ -706,6 +706,29 @@
       ]
     },
     {
+      "id": "storm_eye_journey",
+      "for": "storm:eye",
+      "owner": "F",
+      "status": "review",
+      "code": "BestiaryFxStormEye",
+      "tier": "boss",
+      "particles": 0,
+      "lights": 0,
+      "sound": [],
+      "layers": {
+        "形": "风墙落圈，五道弧线裹着碎叶卷上去。系鸢时从腰间伸出鸢线，落锚时线头改在锚点。",
+        "质": "共用材质。弧线和叶片只在生成时取样，圈随档位扩张，岚鸢取物品图标。",
+        "光": "小风眼青色、大风眼金色，不加点光。",
+        "声": "保留环境底声，避免两道风柱叠音。"
+      },
+      "phases": {
+        "起": 0.25,
+        "承": "整趟随风移动，四站或牵引。系线时轻微摆动。",
+        "收": 0
+      },
+      "todo": ["在不同天气下复核远景辨识度和近身遮挡。"]
+    },
+    {
       "id": "storm_taint_body",
       "for": "storm:taint",
       "owner": "F",

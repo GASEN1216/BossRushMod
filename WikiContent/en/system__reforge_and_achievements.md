@@ -6,6 +6,14 @@
 - Dingdang (the goblin artisan) rerolls equipment stats.
 - Reforging changes **numbers**, affix forging changes **behavior**; they never interfere, reforging never wipes affixes, and one item can have both.
 
+### Storm Tempering
+
+Bring a Storm Heart from a storm-touched boss in your backpack. At Dingdang’s forge, open Storm Tempering and pick a base game item you wear, carry or keep in storage. Each item costs one Heart, paid once.
+
+- **Guns**. Stand in the moving eye and defeat 12 enemies with the gun to gain 30% more gun damage.
+- **Helmets and body armor**. While in the eye, block a full health bar of damage with that piece to raise its armor level by 1. Head and body progress separately. Hits that ignore armor give no progress.
+- Check progress at the forge. It carries over between raids along with your reforged stats and affixes.
+
 ### Reforgeable Equipment
 - Armor, helmets, masks, backpacks, headsets; firearms, melee weapons; totems.
 - Only the item's own stats shown on its detail panel are rerolled.

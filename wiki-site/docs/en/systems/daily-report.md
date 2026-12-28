@@ -75,3 +75,7 @@ Offline time and pauses don't advance the Daily.
 ## Do I need to enable it?
 
 - It's on by default. No mailbox means no way to read it, but days keep counting, so building one later is fine.
+
+## Eye forecast
+
+After the Storm Surge, look below the weather in your Daily Report. The Eye line names the map with today’s greater eye.

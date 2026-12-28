@@ -27,7 +27,7 @@ Below the dam lie five interconnected districts—Cement Works in the west, Fore
 
 - **Infrared Halls**: One hall stays closed for repairs each run; the other two hold two infrared beams each (one blinking 1.5 s on / 1.5 s off). Tripping a beam drops that hall's shutter for 30 s and alerts 2–3 Scenic Security on the first trip.
 - **Treasure & Small Display Cases**: The central north-wall Treasure Case takes 3 s and holds grade 5–6 loot (20% grade 6); claiming it without tripping any wire unlocks **Untouched** (small cases take 3 s for grade 3–4 and don't count).
-- **Scale Model & Coach**: Running water on the scale model (3 s toggle, 40 s run) silences footsteps within 112 m while drawing up to 10 Scenic Security from 70 m. Noise within 40 m wakes the sleeping **Coach Driver** so the coach departs 60 s later (never on trip 1); pull him out (2 s) or drop him to keep the exit open.
+- **Scale Model & Coach**: Running water on the scale model (3 s toggle, 40 s run) silences footsteps within 112 m while drawing up to 10 Scenic Security from 70 m. Noise within 40 m wakes the sleeping **Coach Driver** and starts a 60 s countdown (never on trip 1). Combat near departure delays the coach until the driver has been clear for 3 s. Pull him out (2 s) or drop him to keep the exit open.
 - **Dam Museum Archives**: Take the treasure hall freight lift down to the **Old Guide**'s restoration room draft, exiting through the gift stockroom or loading dock.
 
 ### East · Lunar Station

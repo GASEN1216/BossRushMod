@@ -2471,6 +2471,18 @@
       "maxSize": 512
     },
     {
+      "path": "Assets/Items/bestiary_item_storm_kite.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_storm_heart.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/bestiary_item_stormscale.png",
+      "maxSize": 512
+    },
+    {
       "path": "Assets/Items/bestiary_item_grass_down.png",
       "maxSize": 512
     },

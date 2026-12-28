@@ -1,4 +1,5 @@
 """天空岛正式玩家入口、探索地图与手柄服务接线；不替代真实船点/UI smoke。"""
+import hashlib
 from pathlib import Path
 import re
 
@@ -60,12 +61,31 @@ def main():
     # 岛面在另一个包里：只问场景包的话，漏装观感包也照样收入场费，读条之后装不出岛才把人送回来，钱不退。
     missing = lease.split("internal static string MissingBundle()", 1)[-1].split("\n        }", 1)[0]
     if "return MissingBundle() == null;" not in lease or not all(token in missing for token in (
-            "if (!IsWhole(BossRushPacks.AssetPath(BundleRelativePath))) return BundleRelativePath;",
-            "return IsWhole(BossRushPacks.AssetPath(SurfaceRelativePath)) ? null : SurfaceRelativePath;")):
+            "if (!ModRaidLease.IsWhole(BossRushPacks.AssetPath(BundleRelativePath))) return BundleRelativePath;",
+            "return ModRaidLease.IsWhole(BossRushPacks.AssetPath(SurfaceRelativePath)) ? null : SurfaceRelativePath;")):
         errors.append("出发前要把场景包和观感包都查一遍")
+    if "surfaceVerifier.Check(BossRushPacks.AssetPath(SurfaceRelativePath))" not in lease:
+        errors.append("完整性复查须和进岛加载使用同一个已选内容包路径")
+    surface = ROOT / "Assets/SkyIsland/skyisland_surface"
+    if surface.exists():
+        hasher = hashlib.sha256()
+        with surface.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                hasher.update(chunk)
+        if f'SurfaceReleaseBytes = {surface.stat().st_size}L;' not in lease or f'SurfaceReleaseHash = "{hasher.hexdigest()}";' not in lease:
+            errors.append("本版观感包与出发前校验值不同，请用 run_surface.py 更新")
+    surface_session = read("SkyIsland/SkyIslandSessionSurface.cs")
+    if ("if (!SurfaceReady(out reason)) return false;" not in session or "SkyIslandRaidLease.CheckSurface()" not in surface_session
+            or "verification != SkyIslandRaidLease.Verification.Ready" not in surface_session):
+        errors.append("出发收费以前必须确认本版观感包摘要已通过校验")
+    if "if (bundleDeployed) SkyIslandRaidLease.CheckSurface();" not in read("SkyIsland/SkyIslandPreludeFlow.cs"):
+        errors.append("进入基地后应提前在后台检查观感包")
     # 文件在还不够：下载断在半路时文件照样在，要拿包头里写的总长和文件长度比，对不上就算没装好。
-    whole = lease.split("private static bool IsWhole(string path)", 1)[-1].split("\n        }", 1)[0]
-    for token in ("if (!File.Exists(path)) return false;", "long total = 0;", "total = total << 8 | head[at + i];", "return total == file.Length;"):
+    shared = read("Utilities/RaidScenes/ModRaidLease.cs")
+    if "return IsWhole(BossRushPacks.AssetPath(profile.BundleRelativePath));" not in shared:
+        errors.append("共享出击图也要先核对下载是否完整")
+    whole = shared.split("internal static bool IsWhole(string path)", 1)[-1].split("\n        }", 1)[0]
+    for token in (r'GetString(head, 0, 8) != "UnityFS\0"', "catch (IOException) { return false; }", "long total = 0;", "total = total << 8 | head[at + i];", "total != file.Length", "HasBundleData(file, 64, sample)", "HasBundleData(file, total / 2, sample)"):
         if token not in whole:
             errors.append("没下完整的包也会照样收入场费：IsWhole 缺 " + token)
     # 长度对、却打不开的包：趁人还在基地就打开观感包，打不开当场报错，出发地图把入场费退回去；等读完条再报，钱就不退了。

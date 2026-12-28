@@ -10,6 +10,7 @@
 6. 月岚套：穿齐才订受击，脱下、死亡、切图都退掉；只推开，不减伤、不无敌。
 7. 召岚铃：只在望月川露天、岚君没来、没有风柱时摇得响；请来以后才消耗原铃；三只岚使都打倒过才有配方。
 8. 注册、运行时补配、常驻物体、静态缓存、配方登记都接上。
+9. 核对岚鸢的工作台解锁、材料、使用时机和消耗。
 """
 
 from pathlib import Path
@@ -21,10 +22,11 @@ from cs_source_util import clean_source
 ROOT = Path(__file__).resolve().parents[1]
 B = "Integration/NewWeapons/StormArms/"
 FILES = [B + n + ".cs" for n in ("StormArmsRules", "StormArmsCombat", "StormArmsParts", "StormArmsChain", "StormArmsRail", "StormArmsSail",
-                                 "StormArmsEye", "MoonsquallSet", "StormArmsController", "StormArmsConfig", "StormBell")]
+                                 "StormArmsEye", "MoonsquallSet", "StormArmsController", "StormArmsConfig", "StormBell", "StormKite")]
 CONTROLLER, CONFIG, COMBAT, SET, BELL, EYE, CHAIN, PARTS = (B + n + ".cs" for n in (
     "StormArmsController", "StormArmsConfig", "StormArmsCombat", "MoonsquallSet", "StormBell", "StormArmsEye", "StormArmsChain", "StormArmsParts"))
 SAIL = B + "StormArmsSail.cs"
+KITE = B + "StormKite.cs"
 RUNTIME = "Integration/NewWeapons/Common/NewWeaponRuntime.cs"
 REGISTRY = "Integration/BossRushDynamicItemRegistry.cs"
 CONTENT = "Integration/Items/ItemContentRegistry.cs"
@@ -149,10 +151,44 @@ def check(src):
     entry = src[BELL]
     for text in ('FormulaId = "BossRush_StormBell"', "官方配方表字段 list 不在了，召岚铃配方未登记"):
         need(text in entry and text in stubs, "8 夹具替身的配方号与告警原句要和生产一样：" + text)
+    # 9 岚鸢和召岚铃分别登记，岚鸢使用时复查出击、活人及物品归属。
+    kite = src[KITE]
+    for text in ('Id = "BossRush_StormKite"', "工作台配方表不可用，岚鸢未登记"):
+        need(text in kite and text in stubs, "9 岚鸢配方号及告警要与夹具一致：" + text)
+    entry = body(kite, "internal static CraftingRecipe Entry()")
+    need(flat(src[RECIPES]).count("Register(StormKiteFormula.Entry());") == 1
+         and "IsUnlocked=()=>StormSurgeState.FlippedNow," in entry
+         and "IsAvailable=()=>StormArmsConfig.EnsureRegistered(BossRushItemIds.StormKite)," in entry
+         and "BlueprintTypeId=0," in entry and "ResultTypeId=BossRushItemIds.StormKite" in entry,
+         "9 岚鸢随岚潮解锁，不占蓝图，能登记成品后才有配方")
+    formula = body(kite, "private static CraftingFormula Build()")
+    need("constintFabric=848;" in flat(kite) and "money=0L," in formula
+         and "result=newCraftingFormula.ItemEntry{id=BossRushItemIds.StormKite,amount=1}" in formula
+         and "ZhurongFormula.WorkbenchTag" in formula and formula.count("newCost.ItemEntry{") == 2
+         and "newCost.ItemEntry{id=BestiaryItemIds.StormCrystal,amount=3}" in formula
+         and "newCost.ItemEntry{id=Fabric,amount=1}" in formula,
+         "9 工作台耗三枚岚晶和一份遮眼布，零金币做一件岚鸢")
+    need("if(piece.TypeId==BossRushItemIds.StormKite)StormKiteUsage.Attach(item);" in flat(cfg)
+         and "piece.TypeId!=BossRushItemIds.StormKite?9:1;" in flat(cfg)
+         and "usage.useDurability=true;usage.durabilityUsage=0;" in body(kite, "internal static void Attach(Item item)"),
+         "9 岚鸢要挂上使用行为、单件存放，牵引和钉住之间不得由官方流程扣除")
+    can = body(kite, "public override bool CanBeUsed(Item item, object user)")
+    need(all(t in can for t in ("BossRushPacks.IsOn(BossRushPackIds.Bestiary)", "main==CharacterMainControl.Main",
+          "!main.Health.IsDead", "item.TypeID==BossRushItemIds.StormKite", "!item.IsBeingDestroyed",
+          "item.GetRoot()==main.CharacterItem", "!SceneLoader.IsSceneLoading", "StormEyeJourney.CanUse(item,main)"))
+         and "if(CanBeUsed(item,user))StormEyeJourney.Use(item,(CharacterMainControl)user);" in
+         body(kite, "protected override void OnUse(Item item, object user)"),
+         "9 岚鸢只允许存活的主角在自己的背包使用，实际出手要再核一次")
     return errors
 
 
 REVERSE = [
+    ("未开岚潮就能做", KITE, "IsUnlocked = () => StormSurgeState.FlippedNow", "IsUnlocked = () => true"),
+    ("一件只用一枚岚晶", KITE, "BestiaryItemIds.StormCrystal, amount = 3", "BestiaryItemIds.StormCrystal, amount = 1"),
+    ("岚鸢提前扣耐久", KITE, "usage.durabilityUsage = 0;", "usage.durabilityUsage = 1;"),
+    ("失去物品后仍能放飞", KITE, "item.GetRoot() == main.CharacterItem &&", ""),
+    ("成品无法使用", CONFIG, "StormKiteUsage.Attach(item);", ""),
+    ("岚鸢未进表", RECIPES, "Register(StormKiteFormula.Entry());", ""),
     ("没拿时不早返", CONTROLLER, "Return();\n                return;", "Return();"),
     ("不退订开枪", CONTROLLER, "else ItemAgent_Gun.OnMainCharacterShootEvent -= OnShot;", ""),
     ("切图不收", CONTROLLER, "internal void OnSceneChanged() { Quiet(); }", "internal void OnSceneChanged() { }"),

@@ -455,7 +455,11 @@ namespace BossRush
             if (closed) return;
             if (hud != null) hud.Tick(Time.unscaledDeltaTime, !ready || returnRequested || deathPending);
             if (returnRequested) { DispatchReturnIfReady(); return; }
-            if (!ready) return;
+            if (!ready)
+            {
+                if (deathPending) TickAfterDeath();
+                return;
+            }
             if (player == null || player != CharacterMainControl.Main || root == null || !entryScene.isLoaded)
             { Close(false, "owner_lost"); return; }
             string mode;
@@ -580,6 +584,18 @@ namespace BossRush
         {
             if (LastShiftRaidScene.IsScene(scene) || string.Equals(scene.path, LastShiftRaidScene.ScenePath, StringComparison.OrdinalIgnoreCase))
                 Cleanup("raid_unloaded");
+        }
+
+        // 官方阵亡流程接管后，直到黑幕只更新布景。撤离、搜刮、刷怪和伤害保持停用。
+        private void TickAfterDeath()
+        {
+            if (player == null || root == null || !entryScene.isLoaded) return;
+            try { lights?.Tick(); }
+            catch (Exception e) { TickFault("lights", e); }
+            try { trains?.TickScenery(player, Time.deltaTime); }
+            catch (Exception e) { TickFault("trains", e); }
+            try { if (yard != null && trains != null) yard.Tick(trains.Timetable.LineUsed, trains.Timetable.YardClosed, lights); }
+            catch (Exception e) { TickFault("yard_fx", e); }
         }
 
         private void OnPlayerDied(DamageInfo damage)

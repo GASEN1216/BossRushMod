@@ -29,16 +29,16 @@ namespace UnityEngine
     public struct RaycastHit { public Vector3 point, normal; }
     public static class Physics
     {
-        public static bool Ground = true, Wall;
+        public static bool Ground = true, Wall, CounterEdge, CounterPinch;
         public static float Slope = 1, GroundOffset;
         public static int Raycasts;
         public static bool Raycast(Vector3 from, Vector3 direction, out RaycastHit hit, float length, int mask, QueryTriggerInteraction triggers)
         {
             Raycasts++;
-            hit = new RaycastHit { point = new Vector3(from.x, from.y-1.5f+GroundOffset, from.z), normal = new Vector3(0,Slope,0) };
-            return Ground;
+            hit = new RaycastHit { point = new Vector3(from.x, from.y-length*.5f+GroundOffset, from.z), normal = new Vector3(0,Slope,0) };
+            return Ground && !(CounterEdge && length == 1f);
         }
-        public static bool CheckCapsule(Vector3 a, Vector3 b, float r, int mask, QueryTriggerInteraction triggers) { return Wall; }
+        public static bool CheckCapsule(Vector3 a, Vector3 b, float r, int mask, QueryTriggerInteraction triggers) { return Wall || (CounterPinch && r < .7f); }
     }
     public class GameObject { public UnityEngine.SceneManagement.Scene scene; }
 }

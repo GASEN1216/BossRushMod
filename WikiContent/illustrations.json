@@ -1828,18 +1828,18 @@
     ],
     "map__tidegate": [
       { "at": 2, "section": "潮汐", "mode": "section-end", "kind": "figure", "keys": ["diag-tidegate"] },
-      { "at": 11, "section": "委托：潮闸旧事", "mode": "after-heading", "kind": "gallery", "keys": ["sc-tidegate-letter", "sc-tidegate-handwheel", "sc-tidegate-watch", "sc-tidegate-lead"] }
+      { "at": 12, "section": "委托：潮闸旧事", "mode": "after-heading", "kind": "gallery", "keys": ["sc-tidegate-letter", "sc-tidegate-handwheel", "sc-tidegate-watch", "sc-tidegate-lead"] }
     ],
     "map__lastshiftyard": [
-      { "at": 3, "section": "道岔与班次", "mode": "section-end", "kind": "figure", "keys": ["diag-lastshift"] },
-      { "at": 10, "section": "委托：末班车", "mode": "after-heading", "kind": "gallery", "keys": ["sc-lastshift-stamp", "sc-lastshift-stub"] }
+      { "at": 4, "section": "道岔与班次", "mode": "section-end", "kind": "figure", "keys": ["diag-lastshift"] },
+      { "at": 11, "section": "委托：末班车", "mode": "after-heading", "kind": "gallery", "keys": ["sc-lastshift-stamp", "sc-lastshift-stub"] }
     ],
     "map__moonwatch": [
       { "at": 0, "section": "望月川", "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch"] },
       { "at": 6, "section": "钟姨、老胶片与值班簿", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-film-1", "sc-mw-film-2", "sc-mw-film-3", "sc-mw-film-4"] },
       { "at": 8, "section": "收藏品（18 件）", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-col-clapperboard", "sc-mw-col-commuter-ticket", "sc-mw-col-worker-badge", "sc-mw-col-siren-lens", "sc-mw-col-film-splicer", "sc-mw-col-generator-plate", "sc-mw-col-director-megaphone", "sc-mw-col-moon-shard"] },
-      { "at": 8, "section": "收藏品（18 件）", "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-col-merit-rosette", "sc-mw-col-abacus", "sc-mw-col-vet-stethoscope", "sc-mw-col-fang-string", "sc-mw-col-eave-tile", "sc-mw-col-storyteller-block", "sc-mw-col-souvenir-magnet", "sc-mw-col-model-dam", "sc-mw-col-laser-reflector", "sc-mw-col-moon-chart"] },
-      { "at": 9, "section": "成就（9 项）", "mode": "section-end", "kind": "gallery", "keys": ["sc-mw-ach-count-heads", "sc-mw-ach-attendance", "sc-mw-ach-breaker", "sc-mw-ach-moonfall", "sc-mw-ach-no-tracks", "sc-mw-ach-beasts-loose", "sc-mw-ach-no-toll", "sc-mw-ach-untouched", "sc-mw-ach-face-moon"] }
+      { "at": 9, "section": "收藏品 · 河谷五区（10 件）", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-col-merit-rosette", "sc-mw-col-abacus", "sc-mw-col-vet-stethoscope", "sc-mw-col-fang-string", "sc-mw-col-eave-tile", "sc-mw-col-storyteller-block", "sc-mw-col-souvenir-magnet", "sc-mw-col-model-dam", "sc-mw-col-laser-reflector", "sc-mw-col-moon-chart"] },
+      { "at": 10, "section": "成就（9 项）", "mode": "after-heading", "kind": "gallery", "keys": ["sc-mw-ach-count-heads", "sc-mw-ach-attendance", "sc-mw-ach-breaker", "sc-mw-ach-moonfall", "sc-mw-ach-no-tracks", "sc-mw-ach-beasts-loose", "sc-mw-ach-no-toll", "sc-mw-ach-untouched", "sc-mw-ach-face-moon"] }
     ],
     "map__moonwatch_dam": [
       { "at": 0, "section": "望月川 · 坝区", "mode": "section-end", "kind": "figure", "keys": ["diag-moonwatch-dam"] }
@@ -1953,7 +1953,7 @@
       { "at": 0, "section": "Boss 筛选器", "mode": "section-end", "kind": "gallery", "keys": ["sc-adventure-journal", "codex-book"] }
     ],
     "system__reforge_and_achievements": [
-      { "at": 9, "section": "冷淬液锁定", "mode": "after-heading", "kind": "gallery", "keys": ["sc-cold-quench", "sc-tempering-solvent", "sc-ach-medal"] }
+      { "at": 10, "section": "冷淬液锁定", "mode": "after-heading", "kind": "gallery", "keys": ["sc-cold-quench", "sc-tempering-solvent", "sc-ach-medal"] }
     ],
     "npc__overview": [
       { "at": 2, "section": "三位伙伴", "mode": "after-heading", "kind": "gallery", "keys": ["npc-portrait-goblin", "npc-portrait-nurse", "npc-portrait-courier"] },

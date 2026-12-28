@@ -163,16 +163,13 @@ namespace BossRush
                 progress = Mathf.Clamp01((lift + shift) * .5f);
             }
             gantryPosition = progress;
-            foreach (var part in craneParts)
-            {
-                states.Move(part, progress);
-                if (part == "gantry_hoist" && lifting)
-                {
-                    var drum = states.Mover(part);
-                    drum.rotation *= Quaternion.AngleAxis(360 * Reel("gantry_crane", "winch_loop",
-                        "gantry_drum", elapsed), Vector3.right);
-                }
-            }
+            foreach (var part in craneParts) states.Move(part, progress);
+            // 钢丝绳的模型是放到水底那么长（导出数据里这四个位置的绳长是 9.92、0.67、0.67、4.2 米），
+            // 按小车到吊钩的距离收放。不收的话，箱子吊上来以后绳子还垂在下面九米。
+            var rope = states.Mover("gantry_hoist");
+            var hook = states.Mover("gantry_hook");
+            if (rope && hook)
+                rope.localScale = new Vector3(1, Mathf.Clamp((rope.position.y - hook.position.y - .38f) / 9.92f, .05f, 1), 1);
         }
 
         private void TickMachinery(float dt)

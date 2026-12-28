@@ -222,7 +222,7 @@ namespace BossRush
 
             string line = run.Order.IsHell
                 ? ArenaExpeditionTuning.LineupName(run.Order.Lineup)
-                : (run.HasQueue ? ArenaExpeditionTuning.LengthName(run.Order.Length) : ArenaExpeditionTuning.LengthName(ArenaExpeditionLength.Full));
+                : run.IsDuel ? L10n.T("单挑", "Duel") : (run.HasQueue ? ArenaExpeditionTuning.LengthName(run.Order.Length) : ArenaExpeditionTuning.LengthName(ArenaExpeditionLength.Full));
             if (L10n.IsChinese) line += "\n" + ArenaExpeditionTuning.TierNameEn(run.Order.Tier).ToUpperInvariant();
             TextMeshProUGUI label = ZombieModeUIHelper.CreateText("Line", anchor.transform, line, 14f,
                 new Vector2(0f, -36f), new Vector2(120f, 44f), TextAlignmentOptions.Center, BossRushInkColors.Paper);

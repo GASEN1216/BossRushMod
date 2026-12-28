@@ -414,14 +414,15 @@ namespace BossRush
             Bounds whole = spot.Skin.bounds;
             spot.Reach = Vector3.Distance(whole.center, spot.World) + whole.extents.magnitude * 1.4f + 5f;
 
-            // 黑影顶点是厅内坐标，已知展品会浮动、转身。两者的名牌和实体都固定在原角色的脚点。
+            // 黑影顶点是厅内坐标，已知展品会浮动、转身。两者的名牌和胶囊都固定在原角色的脚点。
             // 沿用实机 Character 根胶囊的层、半径与高度，不挂 AI、装备、伤害接收器或动画控制器。
             float scale = Scale(spot.Family);
             var stand = new GameObject("Stand_" + spot.Family.Id) { layer = LayerMask.NameToLayer("Character") };
             spot.Anchor = stand.transform;
             spot.Anchor.SetParent(scenery.Root.transform, false);
             spot.Anchor.localPosition = spot.Local;
-            // 整只飘在头顶上的（雷云团、斥候无人机）脚底下是空的，不立实体：看着是空地就走得过去。
+            // 展品胶囊与官方鸭子同在角色层，主角行走时忽略这一层，可以穿过所有展品。
+            // 雷云团、斥候无人机整只悬在头顶，省去脚下的胶囊不影响通行。
             if (whole.min.y - spot.World.y > 1.3f) return;
             CapsuleCollider body = stand.AddComponent<CapsuleCollider>();
             body.radius = 0.3f * scale;

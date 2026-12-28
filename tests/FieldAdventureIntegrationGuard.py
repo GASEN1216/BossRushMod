@@ -244,7 +244,8 @@ def validate(root=ROOT):
                 "if (interactCollider != null) interactCollider.enabled = false;")
 
     tick = require(delivery, "private void Tick(float deltaTime)",
-                   "if (!ReferenceEquals(level, raidOwner)) { ClearWorld(); raidOwner = level; acceptedOrders = 0; }",
+                   "if (!ReferenceEquals(level, raidOwner)) { ClearWorld(); raidOwner = level; acceptedOrders = 0; stationUnavailable = false; }",
+                   "if (stationUnavailable) return;",
                    "if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out currentPlayer, out scene)) { if (worldRoot != null || cancellation != null) ClearWorld(); return; }",
                    "if (BossRushUI.IsGamePaused() || deltaTime <= 0f) return;")
     ordered(tick, delivery + ": 暂停冻结包裹", "if (BossRushUI.IsGamePaused() || deltaTime <= 0f) return;",
@@ -275,7 +276,7 @@ def validate(root=ROOT):
             "parcel.SetActive(true);", "destination.SetActive(true);",
             'SetupMapPoint(destination, "BossRush_OddParcel_ReceiptMap");', "acceptedOrders++;")
     require(delivery, "private GameObject NewAnchor(",
-            "go.SetActive(false);", "collider.center = new Vector3(0f, .35f, 0f);", "collider.radius = .95f;")
+            "go.SetActive(false);", "collider.center = new Vector3(0f, .35f, 0f);", "collider.radius = station ? 1.24f : .95f;", "collider.isTrigger = true;")
     pay = body(PREFIX + "Delivery/OddParcelRules.cs", "internal bool TryPay(")
     ordered(pay, "OddParcelCondition: 收款重入与拒绝", "if (Paid || paying || Ruined || addMoney == null) return false;",
             "paying = true;", "if (!addMoney(Reward)) return false;", "Paid = true;", "finally { paying = false; }")

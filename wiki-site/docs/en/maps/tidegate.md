@@ -24,6 +24,11 @@ A seaside town that rises and falls with the tide; every trip lands at a differe
 </div>
 
 
+## The ebb beneath a Storm Eye
+
+- A Greater Storm Eye over the southern wreck draws the sea below its usual low tide. Head south of the wreck and break the crystal seals on two old chests. The first seal also drops a Dredger's Ship Bell. Each chest pays out once per raid.
+- When the eye leaves, the sea rushes in from the south. Run north as soon as the warning appears. After 9 seconds, the surge returns you to dry ground if you are still deep in the wreck flats. The lagoon still needs its sluice opened.
+
 ## Swimming and load
 
 - You float only at **14 kg** total load or less (backpack + worn gear); a **Dry Bag** adds 6 kg.

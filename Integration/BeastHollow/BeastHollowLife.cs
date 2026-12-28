@@ -59,10 +59,8 @@ namespace BossRush
 
         private void Movers()
         {
-            Mesh whole;
             Texture2D texture;
-            scenery.Read("Moving", true, out whole, out texture, BeastHollowScenery.ChunkDir, true);
-            var source = new BeastHollowScenery.SliceSource(whole);
+            var source = scenery.ReadSlices("Moving", out texture, true);
             Material material = scenery.Lit("Moving", texture, scenery.Layout.GetString("movingGlow", null));
             if (scenery.Layout.GetBool("movingDetail", false)) scenery.Dress(material, "Moving");
             foreach (BossRushJsonValue row in scenery.Layout.GetArray("moving"))
@@ -81,10 +79,8 @@ namespace BossRush
 
         private void Eyes()
         {
-            Mesh whole;
             Texture2D texture;
-            scenery.Read("Eyes", true, out whole, out texture);
-            var source = new BeastHollowScenery.SliceSource(whole);
+            var source = scenery.ReadSlices("Eyes", out texture);
             List<BossRushJsonValue> cut = scenery.Layout.GetArray("eyes");
             for (int i = 0; i < lids.Length; i++) lids[i] = scenery.Cut(source, cut[i].AsInt(0), cut[i + 1].AsInt(0));
             eyes = scenery.Piece("Eyes", scenery.Root.transform, lids[0], scenery.Lit("Eyes", texture, null)).GetComponent<MeshFilter>();
@@ -93,10 +89,8 @@ namespace BossRush
         /// <summary>光柱、极光、车灯、培养舱和火苗，一张小图管颜色和浓淡。</summary>
         private void Lights()
         {
-            Mesh whole;
             Texture2D texture;
-            scenery.Read("Light", true, out whole, out texture);
-            var source = new BeastHollowScenery.SliceSource(whole);
+            var source = scenery.ReadSlices("Light", out texture);
             Material template = BossRushFxMaterials.Get(BossRushFxBlend.Additive);
             if (template == null) return;
             Material material = scenery.Own(new Material(template));

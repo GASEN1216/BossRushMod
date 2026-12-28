@@ -77,7 +77,7 @@ namespace BossRush
 
         private async UniTaskVoid Bring(int scene)
         {
-            envoy = await StormEnvoyHost.SpawnAsync(den, Ground(den.At), den.Yaw, () => !disposed);
+            envoy = await StormEnvoyHost.SpawnAsync(den, Ground(den.At), den.Yaw, () => !disposed, BestiaryRuntimeModule.Current?.Host);
             landed = true;
             if (envoy == null) { told = "failed"; return; }
             if (disposed) { UnityEngine.Object.Destroy(envoy.gameObject); return; }

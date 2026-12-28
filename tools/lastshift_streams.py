@@ -1,4 +1,4 @@
-"""把末班出击包里的贴图和显示网格顶点搬进包内的流式成员（.resS），别的一个字节不动，再逐件核对。
+"""把末班、望月川、潮闸镇和天空岛出击包里的贴图和显示网格顶点搬进包内的流式成员（.resS），别的一个字节不动，再逐件核对。
 
 Unity 打场景包时把这些数据塞在主文件里，进图要在普通内存里整份过一遍，这块池子进图后也不还给系统。
 放进 .resS 就直接上传显卡。画面数据不变，文件还是一个。做法照 tools/moonwatch_streams.py（望月川 2026-12-15 实测）。
@@ -7,11 +7,12 @@ Unity 打场景包时把这些数据塞在主文件里，进图要在普通内�
     python -X utf8 tools/lastshift_streams.py build  <Unity 打出来的包> <新包>
     python -X utf8 tools/lastshift_streams.py verify <Unity 打出来的包> <新包> [--report 清单.tsv]
 
-deliver 不写包路径就用作者工程的 LastShiftRaidExport/lastshift_raid。三个动作最后都会逐件核对，成功标记 LASTSHIFT_STREAM_OK。
+用 --map tidegate / sky_island / moonwatch 选择其他地图，默认 lastshift。其他地图需显式传入源包。
+末班 deliver 不写包路径就用作者工程的 LastShiftRaidExport/lastshift_raid。三个动作最后都会逐件核对，成功标记 LASTSHIFT_STREAM_OK。
 build 遇到新包已存在时不覆盖。忘了跑这一步，画面和玩法都看不出来，只是进图多占内存，所以判包工具和 tests/LastShiftBundleStreamGuard.py 都会查。
 """
 if not __debug__:
-    raise SystemExit('末班改包工具要求启用断言，去掉 -O / PYTHONOPTIMIZE 再跑')
+    raise SystemExit('改包工具要求启用断言，去掉 -O / PYTHONOPTIMIZE 再跑')
 
 import argparse
 import csv
@@ -27,25 +28,36 @@ from UnityPy.streams import EndianBinaryWriter
 
 from moonwatch_mesh_streams import EMPTY_STREAM, find_mesh_users, has_eligible_buffers, object_key
 from moonwatch_streams import (UNITYPY_VERSION, ZERO_LENGTH, ZERO_STREAM, bundle_facts, digest, hash_range,
-                               inline_record, normalized_metadata, splice_member, stream_record)
+                               inline_record, normalized_metadata, splice_member, stream_record, transfer)
 from unity_project_path import find_unity_project
 
-SCENE = 'BuildPlayer-LastShiftYardRaid'
-SHARED = SCENE + '.sharedAssets'
-RESOURCE = SHARED + '.resS'
-RESOURCE_PATH = 'archive:/%s/%s' % (SCENE, RESOURCE)
-SCENE_PATH = 'Assets/LastShiftYard/LastShiftYardRaid.unity'
 TEXTURES = 'Texture2D', 'Texture2DArray', 'Texture3D'
 ROOT = Path(__file__).resolve().parents[1]
-RELEASED = ROOT / 'Assets/arenas/lastshift_raid'
-STAGING = ROOT / 'Build/lastshift-streams/lastshift_raid'
 
 
-def load(path, streamed):
+class Layout:
+    def __init__(self, name, folder):
+        self.name = name
+        self.scene = 'BuildPlayer-' + folder + 'Raid'
+        self.shared = self.scene + '.sharedAssets'
+        self.resource = self.shared + '.resS'
+        self.resource_path = 'archive:/' + self.scene + '/' + self.resource
+        self.scene_path = 'Assets/' + folder + '/' + folder + 'Raid.unity'
+        self.released = ROOT / 'Assets/arenas' / (name + '_raid')
+        self.staging = ROOT / 'Build' / (name + '-streams') / self.released.name
+
+
+LAYOUTS = {name: Layout(name, folder) for name, folder in (
+    ('lastshift', 'LastShiftYard'), ('tidegate', 'Tidegate'),
+    ('sky_island', 'SkyIsland'), ('moonwatch', 'Moonwatch'))}
+DEFAULT = LAYOUTS['lastshift']
+
+
+def load(path, streamed, layout=DEFAULT):
     [bundle] = UnityPy.load(str(path)).files.values()
     assert bundle.signature == 'UnityFS' and (bundle._block_info_flags & 63) in (2, 3), '不是 LZ4 分块的 UnityFS 包'
-    assert list(bundle.files) == [SHARED, SCENE] + [RESOURCE] * streamed, list(bundle.files)
-    assert [p.lower() for p in bundle.container] == [SCENE_PATH.lower()], list(bundle.container)
+    assert list(bundle.files) == [layout.shared, layout.scene] + [layout.resource] * (streamed or layout.name == 'moonwatch'), list(bundle.files)
+    assert [p.lower() for p in bundle.container] == [layout.scene_path.lower()], list(bundle.container)
     return bundle
 
 
@@ -53,10 +65,10 @@ def payload(tree, kind):
     return bytes(tree['image data'] if kind in TEXTURES else tree['m_VertexData']['m_DataSize'])
 
 
-def movable(bundle):
+def movable(bundle, layout=DEFAULT):
     """能搬、还没搬的：不留内存副本的贴图；只给显示用、不留内存副本的网格。碰撞、粒子、会合批的小网格不动。"""
-    shared, skipped, rows = bundle.files[SHARED], Counter(), {}
-    users, excluded, drawn = find_mesh_users((shared, bundle.files[SCENE]))
+    shared, skipped, rows = bundle.files[layout.shared], Counter(), {}
+    users, excluded, drawn = find_mesh_users((shared, bundle.files[layout.scene]))
     for path_id, obj in shared.objects.items():
         kind = obj.type.name
         if kind in TEXTURES:
@@ -74,33 +86,48 @@ def movable(bundle):
     return rows, skipped
 
 
-def choose(bundle):
-    rows, skipped = movable(bundle)
+def choose(bundle, layout=DEFAULT):
+    rows, skipped = movable(bundle, layout)
     assert rows, '没有能搬的数据'
     return rows, skipped
 
 
-def problems(path):
+def problems(path, layout=DEFAULT):
     """给判包工具和守卫用：这个出击包是不是流式的，不是就说清楚差在哪。约 1 秒。"""
     [bundle] = UnityPy.load(str(path)).files.values()
-    if SHARED not in bundle.files or SCENE not in bundle.files:
-        return ['不是末班编组站的出击包：' + ', '.join(bundle.files)]
-    rows, _ = movable(bundle)
-    objects = bundle.files[SHARED].objects
+    if layout.shared not in bundle.files or layout.scene not in bundle.files:
+        return [layout.name + ' 出击包成员不符：' + ', '.join(bundle.files)]
+    rows, _ = movable(bundle, layout)
+    objects = bundle.files[layout.shared].objects
     size = sum(len(payload(objects[i].read_typetree(), kind)) for i, kind in rows.items())
-    errors = [] if RESOURCE in bundle.files else ['包里没有流式成员 ' + RESOURCE]
+    errors = []
+    resource = bundle.files.get(layout.resource)
+    if resource is None or not resource.Length:
+        errors.append('包里没有有效流式成员 ' + layout.resource)
+    else:
+        for obj in objects.values():
+            if obj.type.name not in TEXTURES + ('Mesh',):
+                continue
+            st = obj.read_typetree()['m_StreamData']
+            if st['size'] and (st['path'] != layout.resource_path or st['offset'] < 0 or
+                               st['offset'] + st['size'] > resource.Length):
+                errors.append('流式引用不在包内 ' + str(obj.path_id))
     if rows:
         names = sorted((objects[i].peek_name() or '无名') for i in rows)
         errors.append('还有 %d 件贴图和网格塞在主文件里，共 %.1f MB：%s' % (len(rows), size / 1e6, '、'.join(names[:4])))
     return errors
 
 
-def build(source, target):
-    bundle = load(source, False)
-    shared, scene = bundle.files[SHARED], bundle.files[SCENE]
-    rows, skipped = choose(bundle)
+def build(source, target, layout=DEFAULT):
+    bundle = load(source, False, layout)
+    shared, scene = bundle.files[layout.shared], bundle.files[layout.scene]
+    rows, skipped = choose(bundle, layout)
     resource, replaced, total = EndianBinaryWriter(), {}, Counter()
     resource.flags = 0
+    if layout.resource in bundle.files:
+        prefix = bundle.files[layout.resource]
+        resource.flags = prefix.flags
+        transfer(prefix, 0, prefix.Length, resource.write_bytes)
     for path_id, kind in sorted(rows.items(), key=lambda r: (r[1] == 'Mesh', r[0])):        # 贴图在前，网格在后
         obj = shared.objects[path_id]
         data, raw = payload(obj.read_typetree(), kind), obj.get_raw_data()
@@ -108,12 +135,12 @@ def build(source, target):
         resource.align_stream(16)
         offset = resource.Position
         resource.write_bytes(data)
-        replaced[path_id] = raw[:position] + ZERO_LENGTH + raw[position + len(record):-len(ZERO_STREAM)] + stream_record(RESOURCE_PATH, offset, len(data))
+        replaced[path_id] = raw[:position] + ZERO_LENGTH + raw[position + len(record):-len(ZERO_STREAM)] + stream_record(layout.resource_path, offset, len(data))
         total[kind] += len(data)
-    bundle.files[SHARED] = splice_member(shared, replaced)
+    bundle.files[layout.shared] = splice_member(shared, replaced)
     scene.reader.flags = scene.flags
-    bundle.files[SCENE] = scene.reader
-    bundle.files[RESOURCE] = resource
+    bundle.files[layout.scene] = scene.reader
+    bundle.files[layout.resource] = resource
     packed = bundle.save(packer='original')
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open('xb') as f:
@@ -134,12 +161,12 @@ def looks(obj, kind):
     return digest(repr(parts).encode()), handler.m_VertexCount
 
 
-def verify(source, target, report=None):
-    old, new = load(source, False), load(target, True)
-    rows, _ = choose(old)
-    a, b, resource = old.files[SHARED], new.files[SHARED], new.files[RESOURCE]
+def verify(source, target, report=None, layout=DEFAULT):
+    old, new = load(source, False, layout), load(target, True, layout)
+    rows, _ = choose(old, layout)
+    a, b, resource = old.files[layout.shared], new.files[layout.shared], new.files[layout.resource]
     # 场景成员、对象表、没搬的对象：逐字节相同
-    assert hash_range(old.files[SCENE].reader, old.files[SCENE].reader.Length) == hash_range(new.files[SCENE].reader, new.files[SCENE].reader.Length), '场景成员变了'
+    assert hash_range(old.files[layout.scene].reader, old.files[layout.scene].reader.Length) == hash_range(new.files[layout.scene].reader, new.files[layout.scene].reader.Length), '场景成员变了'
     assert normalized_metadata(a) == normalized_metadata(b), '对象表变了'
     assert list(a.objects) == list(b.objects) and all(a.objects[i].type_id == b.objects[i].type_id for i in a.objects)
     still = [i for i in a.objects if i not in rows]
@@ -150,14 +177,18 @@ def verify(source, target, report=None):
         raw, tree = b.objects[path_id].get_raw_data(), b.objects[path_id].read_typetree()
         before, st = a.objects[path_id].get_raw_data(), tree['m_StreamData']
         data = payload(a.objects[path_id].read_typetree(), kind)
-        assert not payload(tree, kind) and st['path'] == RESOURCE_PATH and st['offset'] % 16 == 0 and st['size'] == len(data), tree['m_Name']
+        assert not payload(tree, kind) and st['path'] == layout.resource_path and st['offset'] % 16 == 0 and st['size'] == len(data), tree['m_Name']
         resource.Position = st['offset']
         assert resource.read_bytes(st['size']) == data, tree['m_Name']
         position, record = inline_record(before, data)
-        tail = stream_record(RESOURCE_PATH, st['offset'], st['size'])
+        tail = stream_record(layout.resource_path, st['offset'], st['size'])
         assert raw.endswith(tail) and raw[:position] + record + raw[position + 4:-len(tail)] + ZERO_STREAM == before, tree['m_Name']
         spans.append((st['offset'], st['offset'] + st['size']))
     end = 0
+    if layout.resource in old.files:
+        prefix = old.files[layout.resource]
+        end = prefix.Length
+        assert hash_range(prefix, end) == hash_range(resource, end), '原流式数据被改写'
     for start, stop in sorted(spans):
         assert 0 <= start - end < 16, '流式成员里有空洞或重叠'
         end = stop
@@ -182,21 +213,23 @@ def verify(source, target, report=None):
     for path in (source, target):
         facts = bundle_facts(path)
         print(facts['bytes'], facts['sha256'], path)
-    print('LASTSHIFT_STREAM_OK', len(rows), '件搬进流式成员，共 %.1f MB' % (resource.Length / 1e6), flush=True)
+    print(layout.name.upper() + '_STREAM_OK', len(rows), '件搬进流式成员，共 %.1f MB' % (sum(b-a for a, b in spans) / 1e6), flush=True)
 
 
-def deliver(source):
+def deliver(source, layout=DEFAULT):
     if source is None:
+        assert layout is DEFAULT, '请明确指定源包路径'
         project = find_unity_project()
         assert project, '找不到作者工程，把 Unity 打出来的包写在命令后面'
         source = Path(project) / 'LastShiftRaidExport/lastshift_raid'
-    STAGING.unlink(missing_ok=True)
-    build(source, STAGING)
+    assert source.resolve() != layout.staging.resolve(), '不能直接以暂存包为源包'
+    layout.staging.unlink(missing_ok=True)
+    build(source, layout.staging, layout)
     gc.collect()
-    verify(source, STAGING, STAGING.with_name('逐件比对.tsv'))
+    verify(source, layout.staging, layout.staging.with_name('逐件比对.tsv'), layout)
     gc.collect()
-    os.replace(STAGING, RELEASED)
-    print('LASTSHIFT_DELIVERED', bundle_facts(RELEASED)['sha256'], RELEASED, flush=True)
+    os.replace(layout.staging, layout.released)
+    print(layout.name.upper() + '_DELIVERED', bundle_facts(layout.released)['sha256'], layout.released, flush=True)
 
 
 def main():
@@ -205,17 +238,19 @@ def main():
     p.add_argument('source', type=Path, nargs='?')
     p.add_argument('target', type=Path, nargs='?')
     p.add_argument('--report', help='逐件比对清单写到哪')
+    p.add_argument('--map', choices=LAYOUTS, default=DEFAULT.name)
     a = p.parse_args()
+    layout = LAYOUTS[a.map]
     assert UnityPy.__version__ == UNITYPY_VERSION, '要 UnityPy ' + UNITYPY_VERSION
     if a.action == 'deliver':
-        return deliver(a.source)
+        return deliver(a.source, layout)
     if a.source is None or a.target is None:
         p.error('build 和 verify 要写两个包路径')
     assert a.source.resolve() != a.target.resolve(), '新包不能盖住原包'
     if a.action == 'build':
-        build(a.source, a.target)
+        build(a.source, a.target, layout)
         gc.collect()
-    verify(a.source, a.target, a.report)
+    verify(a.source, a.target, a.report, layout)
 
 
 if __name__ == '__main__':

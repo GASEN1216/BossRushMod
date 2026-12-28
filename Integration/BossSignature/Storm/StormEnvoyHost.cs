@@ -111,7 +111,7 @@ namespace BossRush
         }
 
         /// <summary>把这只岚使放进它的场子里睡着。刷不出来返回 null，原因写日志。</summary>
-        internal static async UniTask<StormEnvoy> SpawnAsync(StormEnvoyDen den, Vector3 home, float yaw, Func<bool> isCurrent)
+        internal static async UniTask<StormEnvoy> SpawnAsync(StormEnvoyDen den, Vector3 home, float yaw, Func<bool> isCurrent, ModBehaviour owner = null)
         {
             if (den == null || spawning || StormEnvoy.Active != null) return null;
             spawning = true;
@@ -122,7 +122,7 @@ namespace BossRush
             {
                 InjectLocalization();
                 shell = await StormShell.BorrowAsync(den.NameKey, den.NameKey, home, StormEnvoyRules.Health, still);
-                StormEnvoy envoy = StormEnvoy.Begin(shell.Boss, shell.Preset, den.Kind, home, yaw, Broken, Beat);
+                StormEnvoy envoy = StormEnvoy.Begin(shell.Boss, shell.Preset, den.Kind, home, yaw, Broken, (boss, point) => Beat(boss, point, owner));
                 BossKillPace.Enroll(shell.Boss, 1f, StormEnvoyRules.KillSeconds);
                 shell.ShowHealth();
                 ModBehaviour.DevLog("[StormEnvoy] " + den.NameCN + "来了，生命 " + shell.Boss.Health.MaxHealth + " 位置 " + home);
@@ -146,13 +146,23 @@ namespace BossRush
         }
 
         /// <summary>打死了：它自己的那把兵器、信物和岚晶。</summary>
-        private static void Beat(StormEnvoy envoy, Vector3 at)
+        private static void Beat(StormEnvoy envoy, Vector3 at, ModBehaviour owner)
         {
             StormEnvoyDen den = DenOf(envoy.Kind);
             Vector3 up = Vector3.up * 0.5f;
             BestiaryDrops.DropStack(den.Weapon, 1, at + up);
             BestiaryDrops.DropStack(den.Token, 1, at + up);
             BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, StormEnvoyRules.Crystals, at + up);
+            // 初胜必出，复战八分之一。孵化与蛋的发放沿用遗种巢的启用条件。
+            if (envoy.FirstKill || UnityEngine.Random.value < .125f)
+            {
+                try
+                {
+                    if (owner != null && PetNestDropService.TryDropEgg(owner, den.NameKey, at + up))
+                        BestiaryAbilityFx.BlueprintWisp(at);
+                }
+                catch (Exception e) { ModBehaviour.DevLog("[StormEnvoy] 留蛋失败 " + e.Message); }
+            }
             if (!envoy.FirstKill) return;
             try
             {

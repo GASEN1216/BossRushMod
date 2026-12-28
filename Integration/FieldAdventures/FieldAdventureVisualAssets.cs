@@ -72,12 +72,25 @@ namespace BossRush
     /// <summary>租约跟随实体根生命周期，显式 Dispose 与宿主直接销毁都归同一条释放路径。</summary>
     internal sealed class FieldAdventureVisualLease : MonoBehaviour
     {
+        private System.Collections.Generic.List<UnityEngine.Object> owned;
+        internal void Own(UnityEngine.Object part)
+        {
+            if (part == null) return;
+            if (owned == null) owned = new System.Collections.Generic.List<UnityEngine.Object>(12);
+            owned.Add(part);
+        }
         internal bool IsLeased { get; private set; }
         internal void Bind() { IsLeased = true; }
         internal void Release()
         {
             if (!IsLeased) return;
             IsLeased = false;
+            if (owned != null)
+            {
+                for (int i = owned.Count - 1; i >= 0; i--)
+                    if (owned[i] != null) UnityEngine.Object.Destroy(owned[i]);
+                owned.Clear();
+            }
             FieldAdventureVisualAssets.Release();
         }
         private void OnDestroy() { Release(); }

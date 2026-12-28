@@ -141,6 +141,8 @@ namespace BossRush
                 BossRushItemIds.Moonwatcher, BossRushItemIds.MoonsquallHelm, BossRushItemIds.MoonsquallArmor, BossRushItemIds.StormBell,
                 BossRushItemIds.EnvoyTokenTide, BossRushItemIds.EnvoyTokenIron, BossRushItemIds.EnvoyTokenCloud,
                 BossRushItemIds.AnchorChainCannon, BossRushItemIds.SpikeRepeater, BossRushItemIds.Sailblade,
+                // 岚鸢、岚心、岚鳞鱼走制作、首领与钓鱼。
+                BossRushItemIds.StormKite, BossRushItemIds.StormHeart, BossRushItemIds.Stormscale,
                 500053, 500054, 500055, 500056,
 
                 FactionFlagConfig.RANDOM_FLAG_TYPE_ID,

@@ -116,6 +116,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'AssetBundle preflight failed.' }
     & (Join-Path $PSScriptRoot 'Deploy-BestiaryBodies.ps1') -SourceRoot $source -TargetRoot $live -PreflightOnly
 
+    $stationParts = @('DispatchPedestal','WingedDispatchBox','DispatchWingLeft','DispatchWingRight','Counter','GiantReceiptStamp')
+    foreach ($part in $stationParts) {
+        $asset = Join-Path $source "Assets\FieldAdventures\$part.brcm"
+        if (-not [IO.File]::Exists($asset) -or (Get-Item -LiteralPath $asset).Length -eq 0) {
+            throw "Missing station part $part"
+        }
+    }
     $hadInstall = [IO.Directory]::Exists($live)
     if (Test-Path -LiteralPath $work) { throw 'Release scratch path is already occupied.' }
     [void][IO.Directory]::CreateDirectory($stage)
@@ -123,7 +130,20 @@ try {
     [IO.File]::WriteAllText((Join-Path $work '.bossrush-stage'), $id)
     $env:BOSSRUSH_STAGE_ROOT = $work
     & (Join-Path $source 'compile_official.bat') --stage-release
-    if ($LASTEXITCODE -ne 0) { throw 'Staged installation failed.' }
+    if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Staged installation failed.' }
+    # Validate first installs too. Windows PowerShell may lose the batch exit code
+    # after a nested script. Do not publish a partial stage in that case.
+    foreach ($part in $stationParts) {
+        $rel = "Assets\FieldAdventures\$part.brcm"
+        $dest = Join-Path $stage $rel
+        if (-not [IO.File]::Exists($dest) -or (Get-ReleaseDigest $dest) -ne (Get-ReleaseDigest (Join-Path $source $rel))) {
+            throw "Staged station part missing or corrupt: $part"
+        }
+    }
+    if (-not $hadInstall) {
+        & $bundleTool -SourceRoot $source -TargetRoot $stage -VerifyOnly
+        if ($LASTEXITCODE -ne 0) { throw 'First installation verification failed.' }
+    }
 
     # Never seed a stage with hardlinks. Preserve configuration and custom files
     # that the release does not supply. Keep changed originals in the build backup.

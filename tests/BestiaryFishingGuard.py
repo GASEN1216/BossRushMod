@@ -260,8 +260,8 @@ def check(texts, raws):
 
     # ---- 4. 每帧 O(1) ----
     frame = compact(body_after(fishing, r"internal\s+void\s+Frame\s*\(\s*float\s+now\s*\)"))
-    if not frame.startswith("champion.Frame(); if (resolving != null && !IsCurrentCast(resolving)) resolving = null; Cast c = cast; if (c == null) return;"):
-        err("4 Frame 要先推冠军之影、作废过期请求，再在没有改写的竿时早返，实际: " + frame[:120])
+    if not frame.startswith("champion.Frame(); if (!ReferenceEquals(stormCast, null)) StormCatch(); if (resolving != null && !IsCurrentCast(resolving)) resolving = null; Cast c = cast; if (c == null) return;"):
+        err("4 Frame 要先推冠军之影、有竿时观察额外渔获、作废过期请求，再在没有改写的竿时早返，实际: " + frame[:120])
     if not update.startswith("Cast c = cast; if (c == null || !ReferenceEquals(c.Action, action) || c.Bit) return;"):
         err("4 BeforeOfficialUpdate 第一句只许一次引用比较，实际: " + update[:120])
     cframe = compact(body_after(champion, r"internal\s+void\s+Frame\s*\(\s*\)"))

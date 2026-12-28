@@ -123,10 +123,8 @@ namespace BossRush
 
         private void Water()
         {
-            Mesh whole;
             Texture2D texture;
-            scenery.Read("Water", true, out whole, out texture);
-            var source = new BeastHollowScenery.SliceSource(whole);
+            var source = scenery.ReadSlices("Water", out texture);
             Material material = Sheet("Water", texture, BossRushFxBlend.Additive);
             List<BossRushJsonValue> rows = scenery.Layout.GetArray("pools"), cut = scenery.Layout.GetArray("water");
             for (int i = 0; i < rows.Count; i++)

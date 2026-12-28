@@ -376,6 +376,17 @@ namespace BossRush
         }
     }
 
+    // 只提供可区别的命中前快照，嵌套和异常复位由生产的 SetBonusDamageObservation 完成。
+    internal static class StormQuench
+    {
+        internal struct Defense { internal Health Owner; internal float Damage; }
+        internal static bool Enabled;
+        internal static Defense Capture(Health health, DamageInfo hit)
+        {
+            return Enabled ? new Defense { Owner = health, Damage = hit.damageValue } : default(Defense);
+        }
+    }
+
     public partial class ModBehaviour : UnityEngine.Object
     {
         public static ModBehaviour Instance;

@@ -22,6 +22,7 @@ namespace BossRush
         [HarmonyPostfix]
         public static void Postfix(Projectile __instance)
         {
+            BestiaryWeaponTraits.WatchStormRound(__instance);
             if (__instance == null || !__instance.context.ignoreHalfObsticle || __instance.damagedObjects == null)
             {
                 return;

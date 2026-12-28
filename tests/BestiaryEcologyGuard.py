@@ -344,6 +344,23 @@ def main():
             if src.count(SOUND_SUB) != 1 or src.count(SOUND_UNSUB) != 1:
                 errors.append("D4/G1 BestiaryEcologyMechanics.cs 的枪声订阅 / 退订必须各正好一处：%s / %s" % (SOUND_SUB, SOUND_UNSUB))
             src = src.replace(SOUND_SUB, "").replace(SOUND_UNSUB, "")
+        if name == "StormEyeJourney.cs":
+            sub = "LevelManager.OnEvacuated += field.Evacuated;"
+            unsub = "LevelManager.OnEvacuated -= Evacuated;"
+            use = compact(method_body(src, "internal static void Use("))
+            consume = compact(method_body(src, "private void Consume("))
+            depart = compact(method_body(src, "internal static void BeforeDeparture("))
+            finish = compact(method_body(src, "private void EndJourney(bool expired)"))
+            if src.count(sub) != 1 or src.count(unsub) != 1 or not (
+                    0 <= use.find("if (field.tether == null)") < use.find(sub) < use.find("field.tether = field.Locate(")
+                    and 0 <= consume.find("if (tether != null) " + unsub) < consume.find("tether = null;") < consume.find("item.DestroyTree();")
+                    and 0 <= depart.find("field.raid.Level != level") < depart.find("field.Consume();")
+                    and "EndJourney(false);" in method_body(src, "public void Dispose()")
+                    and "EndJourney(true);" in method_body(src, "internal void Tick(")
+                    and 0 <= finish.find("active = null;") < finish.find("if (expired) StormEyeIslands.Clear();")
+                    < finish.find("else StormEyeIslands.EndRaid();") < finish.find("finally { Consume(); }")):
+                errors.append("D4 岚鸢只在系绳时订阅一次撤离，消耗前退订，切图核对本趟关卡，销毁时兜底")
+            src = src.replace(sub, "").replace(unsub, "")
         if name == "BestiaryLostItems.cs":
             for sub, unsub in THEFT_SUBS:
                 if src.count(sub) != 1 or src.count(unsub) != 1:

@@ -301,6 +301,17 @@ namespace BossRush
         /// </summary>
         internal double Tick(double dt, double playerX, double playerZ)
         {
+            return Advance(dt, playerX, playerZ, true);
+        }
+
+        // 阵亡过场只走车。班次变更订阅者还包括押运队、货柜和字幕，不能通知。
+        internal void TickScenery(double dt, double playerX, double playerZ)
+        {
+            Advance(dt, playerX, playerZ, false);
+        }
+
+        private double Advance(double dt, double playerX, double playerZ, bool notify)
+        {
             double oldZ = LeadZ;
             SweptFromZ = oldZ;
             Clock += dt;
@@ -319,21 +330,21 @@ namespace BossRush
             if (Phase == LastShiftPhase.Dwell && PhaseTime >= EastUnloadSeconds && LineUsed == 'E') EastUnloaded = true;
             if (PhaseTime >= PhaseLength(Phase) - 1e-7)
             {
-                if (Phase == LastShiftPhase.Clear) NextTrain();
-                else if (Phase == LastShiftPhase.Depart && IsLastTrain) { YardClosed = true; SetPhase(LastShiftPhase.Clear); }
-                else SetPhase(Phase == LastShiftPhase.Arrival && IsExpress ? LastShiftPhase.Depart : (LastShiftPhase)((int)Phase + 1));
+                if (Phase == LastShiftPhase.Clear) NextTrain(notify);
+                else if (Phase == LastShiftPhase.Depart && IsLastTrain) { YardClosed = true; SetPhase(LastShiftPhase.Clear, notify); }
+                else SetPhase(Phase == LastShiftPhase.Arrival && IsExpress ? LastShiftPhase.Depart : (LastShiftPhase)((int)Phase + 1), notify);
             }
             return oldZ;
         }
 
-        private void NextTrain()
+        private void NextTrain(bool notify)
         {
             Training = false; DispatchWait = false; Trip++;
             Event = RollEvent(Trip);
-            SetPhase(LastShiftPhase.Approach);
+            SetPhase(LastShiftPhase.Approach, notify);
         }
 
-        private void SetPhase(LastShiftPhase next)
+        private void SetPhase(LastShiftPhase next, bool notify)
         {
             LastShiftPhase previous = Phase;
             if (previous == LastShiftPhase.Depart) { leftAt = Clock; leftLine = LineUsed; leftHeavy = IsHeavy; }
@@ -343,7 +354,7 @@ namespace BossRush
             if (next == LastShiftPhase.Dwell && LockedLine == '\0') LockedLine = Line;
             if (next == LastShiftPhase.Depart && LineUsed == 'E' && !IsExpress) EastUnloaded = true;
             Action<LastShiftPhase, LastShiftPhase> handler = PhaseChanged;
-            if (handler != null) handler(previous, next);
+            if (notify && handler != null) handler(previous, next);
         }
 
         /// <summary>道岔还给不给扳；不给时 <paramref name="reason"/> 是玩家能看懂的原因。</summary>

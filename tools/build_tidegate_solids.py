@@ -130,15 +130,15 @@ def tilted(x, z, w, d, y0, y1, degrees):
     return prism([(x + u * c - v * s, z + u * s + v * c) for u, v in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))], y0, y1)
 
 
-RAMP = .08   # 斜面比踏步的棱低这么多：最高处脚离踏面 14 厘米，接到平台只剩 8 厘米的坎
+RAMP = .08   # 坡脚沉入首级，坡顶和平台齐平，低帧上岸时不用再迈一道坎
 
 
 def wedge(axis, foot, head, bottom, drop, top, a, b):
     """顺着踏步铺的斜面：foot、head 是最低一级外沿和平台边在 axis 上的坐标，drop 是总高差，a、b 是左右两边。
     官方走路组件迈台阶时先抬脚、再往前送满这一帧的路程；一级一级砌的话，掉到十几帧时这一步会直接顶到再上面那一级，迈不上去，下一帧还是一样
-    （2026-12-25 固定步长实测：四处台阶各走、各跑三条线，每秒 20 帧以上 24 条全过，12 帧只过 4 条）。斜面在多低的帧率下都走得上去。"""
+    （2026-12-25 固定步长实测：四处台阶各走、各跑三条线，每秒 20 帧以上 24 条全过，12 帧只过 4 条）。斜面省掉中间各级的坎，坡顶也要与平台齐平。"""
     out = []
-    for at, y in ((foot, bottom), (foot, top - drop - RAMP), (head, top - RAMP), (head, bottom)):
+    for at, y in ((foot, bottom), (foot, top - drop - RAMP), (head, top), (head, bottom)):
         for side in (a, b):
             out.append([round(float(at), 3), round(float(y), 3), round(float(side), 3)] if axis == 'x' else [round(float(side), 3), round(float(y), 3), round(float(at), 3)])
     return out

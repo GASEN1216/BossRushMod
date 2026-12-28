@@ -24,6 +24,17 @@ namespace BossRush
             get { return _modalInputLeaseCount > 0; }
         }
 
+        // 已打开的官方窗口仍需通过原快捷键退出。第一人称适配用的占位视图不能放行。
+        internal static bool BlocksOfficialViewKeys
+        {
+            get
+            {
+                if (!IsModalInputPaused) return false;
+                View active = View.ActiveView;
+                return active == null || active is ModalPointerView;
+            }
+        }
+
         /// <summary>只读诊断计数。用于跨场景清理和 F3 验收，不改变租约语义。</summary>
         internal static int ModalInputLeaseCount
         {

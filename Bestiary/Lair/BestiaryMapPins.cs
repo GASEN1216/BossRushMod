@@ -84,6 +84,13 @@ namespace BossRush
         }
 
         /// <summary>换样式（巢穴主倒下后巢穴图钉转淡色这类）：重新 Setup，官方地图才会刷新颜色。</summary>
+        internal void MoveEye(int id, Vector3 position)
+        {
+            Pin pin = Find(id);
+            if (pin != null && pin.Root != null && pin.Target == null)
+                pin.Root.transform.position = position;
+        }
+
         internal void Restyle(int id, BestiaryPinStyle style)
         {
             Pin pin = Find(id);

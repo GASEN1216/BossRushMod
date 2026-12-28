@@ -146,3 +146,10 @@ On Hard and Nightmare the omens, calamities, affixes and curses are rolled durin
 
 - **First Steps** (first clear), **Easy Peasy / Getting Serious**, **Flawless A Snap / Flawless Getting Interesting**, **Nightmare Cleared**.
 - Speedruns **Lightning Run / Speed Demon / Time Assassin**; clear achievements only count on a Full Campaign with Standard or harder. See the full achievement list.
+
+### Storm duel
+
+After the Storm Surge, each Envoy and the Stormlord joins the single-boss pool once you have defeated it. Press **Storm duel** in the upper right of the War Writ to cycle through opponents. Select a lineup card to return to an ordinary campaign.
+
+- A duel lasts one wave. The victory chest scales to one wave and there is no full clear, flawless, speedrun or Nightmare clear credit.
+- Look for a lit tripod near you when an Envoy arrives. Its wind brake interrupts one regular move. An ultimate resists it and leaves the brake ready. The Stormlord still brings the paper moon.

@@ -81,6 +81,10 @@ namespace BossRush
             Check(string.Join(",",Probe.Events)=="factory,team,multiplier,tier,active,wake,mutator,loot,target,notice,coroutine,anchor","ordinary spawn applies expedition tier after global multiplier and preserves activation mutator loot aggro and recovery order");
             Check(ai.noticed&&ai.forceTracePlayerDistance==500&&ai.searchedEnemy==CharacterMainControl.Main.mainDamageReceiver,"ordinary spawn restores full player aggro");
 
+            Reset();owner=new Owner();ObjectCache.Presets=new[]{preset};
+            var envoy=await owner.Runtime.SpawnEnemyAtPositionAsync(Info("BossRush_StormEnvoy_Anchor"),Vector3.zero,()=>true);
+            Check(envoy!=null&&Probe.Events.SequenceEqual(new[]{"wind-brake"}),"envoys use the dedicated factory without ground recovery or an ordinary fallback");
+            Check(await owner.Runtime.SpawnEnemyAtPositionAsync(Info("BossRush_StormEnvoy_Anchor"),Vector3.zero,()=>false)==null&&Probe.Events.Count==1,"cancelled duel never reaches the content factory");
             foreach(var key in new[]{"descendant","king","witch"})
             {
                 Reset();owner=new Owner {Special=new CharacterMainControl(key)};

@@ -51,13 +51,16 @@ DURATIONS_FILE = os.path.join(REPO_ROOT, "Build", "guard-durations.json")
 # 需要实机日志/游戏进程的脚本，不属于结构守卫，默认不跑
 SKIP_ALWAYS = {"SmokeLogScan.py"}
 EXTERNAL_ARTIFACT_GUARDS = {
+    "ResourceReleaseManifestCoverageGuard.py", "RaidBundleStreamGuard.py",
     "EclipseBloomAuthoredBundleGuard.py",
     "ModeGPresentationAssetGuard.py", "ModeHPresentationAssetGuard.py",
     "PortableSafeZoneDeviceBundleGuard.py", "BaseBuildingResourcePropertyTest.py",
     "DailyReportArtPropertyTest.py",
     "SkyIslandFxBundleGuard.py", "SkyIslandCollisionNavigationPropertyTest.py",
+    "SkyIslandSurfaceGuard.py",  # 公开源码不含作者工程里的着色器和地表产物
     "SkyIslandShadowStabilityPropertyTest.py",
     "SkyIslandFloraGeometryPropertyTest.py",
+    "StormEyeIslandsPropertyTest.py",  # 两图作者原件中的导航三角面与潮滩高度
     # 2026-11-12 读图通则：证据在 local-only 的 ArtSource 下
     "TidegateReadabilityPropertyTest.py", "TidegateBuildingCollisionPropertyTest.py",
     "LastShiftReadabilityPropertyTest.py", "SkyIslandReadabilityPropertyTest.py",
@@ -65,7 +68,7 @@ EXTERNAL_ARTIFACT_GUARDS = {
     "LastShiftSquadPlacementPropertyTest.py", "LastShiftNavSurfacePropertyTest.py",
     "TidegateSurfaceRepairPropertyTest.py", "LastShiftGroundFinishPropertyTest.py", "LastShiftCollisionPropertyTest.py",
     # 2026-11-17 背对镜头的门前区：门表比对用的布局在 local-only 的 ArtSource 下
-    "TidegateDoorwayPropertyTest.py",
+    "TidegateDoorwayPropertyTest.py", "TidegateClearancePropertyTest.py",
 }
 
 

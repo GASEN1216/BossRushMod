@@ -153,7 +153,17 @@ def main():
     for path in ("docs/contracts.md", "AGENTS.md"):
         read(path)
     expected = ", ".join(str(type_id) for type_id in range(low, high + 1) if type_id not in holes)
-    body = declarations(registry, read)
+    # Keep the provider on the actual registration order. Unity prefab creation stays stubbed.
+    arms = clean_source(read("Integration/NewWeapons/StormArms/StormArmsConfig.cs"))
+    pieces = re.findall(r"\bTypeId\s*=\s*(BossRushItemIds\.\w+)\s*,", arms)
+    if len(pieces) != 13 or len(set(pieces)) != len(pieces):
+        raise ValueError(f"Expected 13 distinct StormArms piece IDs, got {pieces}")
+    provider = (
+        "\ninternal static class StormArmsConfig {\n"
+        "internal static int[] TypeIds() { return new[] { " + ", ".join(pieces) + " }; }\n"
+        "internal static bool EnsureRegistered(int id) { return false; }\n}\n"
+    )
+    body = declarations(registry + provider, read) + provider
     (OUT / "Production.cs").write_text(
         registry + body + f"\ninternal static class Ledger {{ internal static readonly int[] Ids = {{ {expected} }}; }}\n}}",
         encoding="utf-8",

@@ -230,6 +230,15 @@ namespace BossRush
             return false;
         }
 
+        internal void TickScenery(CharacterMainControl player, float advance)
+        {
+            if (disposed || player == null || advance <= 0f) return;
+            Vector3 p = player.transform.position;
+            timetable.TickScenery(advance, p.x, -p.z);
+            Place(true);
+            TickFx(advance, player);
+        }
+
         private void TickTutorialNotes(double px, double pz)
         {
             if (!timetable.Training) return;
@@ -323,7 +332,7 @@ namespace BossRush
             return list.Count > 0 ? list : timetable.LeavingCars();
         }
 
-        private void Place()
+        private void Place(bool sceneryOnly = false)
         {
             List<LastShiftCar> list = OnTrack();
             Array.Clear(used, 0, used.Length);
@@ -337,6 +346,7 @@ namespace BossRush
                 Vector3 at = new Vector3((float)c.X, 0.06f, -(float)c.Z);
                 cars[m].transform.SetPositionAndRotation(at, yaw * baseRotation[m]);
                 if (!cars[m].activeSelf) cars[m].SetActive(true);
+                if (sceneryOnly) continue;
                 BoxCollider body = bodies[m];
                 body.transform.SetPositionAndRotation(at + Vector3.up * (BodyHeight * 0.5f), yaw);
                 body.size = new Vector3((float)c.Width, BodyHeight, (float)c.Depth);
@@ -344,7 +354,7 @@ namespace BossRush
             }
             for (int i = 0; i < cars.Length; i++)
                 if (!used[i] && cars[i].activeSelf) { cars[i].SetActive(false); bodies[i].gameObject.SetActive(false); }
-            PlaceVanStep();
+            if (!sceneryOnly) PlaceVanStep();
             if (cart != null)
             {
                 double x, y, z;

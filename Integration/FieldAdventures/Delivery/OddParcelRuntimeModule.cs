@@ -18,7 +18,7 @@ namespace BossRush
     {
         private const int MaxOrders = 2;
         // 落点由远到近逐档放宽：签收台要走一段路才有意思，但只认 28–45 米时拥挤地图里常常整轮落空、接了单却说没地方签收。
-        private static readonly float[] DispatchBands = { 3f, 7f, 1.5f, 10f };
+        private static readonly float[] DispatchBands = { 3f, 7f, 2.5f, 10f };
         private static readonly float[] ReceiptBands = { 28f, 45f, 20f, 36f, 14f, 28f };
         private static readonly float[] ParcelBands = { 1.5f, 3f, .8f, 4.5f };
         private ModBehaviour owner;
@@ -32,7 +32,7 @@ namespace BossRush
         private CourierInteractable courierMaster;
         private OddParcelCondition condition;
         private CancellationTokenSource cancellation;
-        private bool carried, dialogueOpen;
+        private bool carried, dialogueOpen, stationUnavailable;
         private int generation;
         private float gateDelay, sceneAge, sampleElapsed, labelElapsed, noiseElapsed, destinationExitTime;
         private float courierRetryElapsed;
@@ -60,12 +60,21 @@ namespace BossRush
                 if (parcelFx != null) parcelFx.SyncVoiceVolume();
                 Tick(deltaTime);
             }
+            catch (System.IO.InvalidDataException e) { DisableStation(e); }
             catch (Exception e)
             {
                 ModBehaviour.DevLog("[OddParcel] [WARNING] 快递运行时已清理：" + e.Message);
                 ClearWorld();
                 gateDelay = 5f;
             }
+        }
+
+        // 发行资源缺失时不要每隔几秒重建场景根、读同一批损坏的文件。
+        private void DisableStation(System.IO.InvalidDataException error)
+        {
+            stationUnavailable = true;
+            ClearWorld();
+            ModBehaviour.CriticalLog("odd-parcel-station", "[OddParcel] [ERROR] 本趟收发台资源不可用：" + error.Message);
         }
 
         private void Tick(float deltaTime)
@@ -76,7 +85,9 @@ namespace BossRush
                 ClearWorld();
                 raidOwner = level;
                 acceptedOrders = 0;
+                stationUnavailable = false;
             }
+            if (stationUnavailable) return;
             Scene scene;
             CharacterMainControl currentPlayer;
             if (!FieldAdventureSupport.TryGetRaidThisFrame(owner, out currentPlayer, out scene))
@@ -167,7 +178,7 @@ namespace BossRush
             if (courierOption == null)
             {
                 Vector3 position;
-                if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, DispatchBands, out position))
+                if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, DispatchBands, out position, true))
                 {
                     // 此时只建了空根与取消源；就地撤掉并保留场景、额度与录制标记，4 秒后原样重试。
                     // 走 ClearWorld 会把场景号清成 -1，下一帧被当成换区再清一遍，录制模式随之丢掉「只放身边发件台」。
@@ -175,7 +186,7 @@ namespace BossRush
                     cancellation.Cancel(); cancellation.Dispose(); cancellation = null;
                     gateDelay = 4f; return;
                 }
-                dispatch = NewAnchor("AwenOddParcelDispatch", position);
+                dispatch = NewAnchor("AwenOddParcelDispatch", position, true);
                 dispatchInteract = dispatch.AddComponent<OddParcelInteractable>();
                 dispatchInteract.Configure(this, OddParcelAction.Offer);
                 dispatchFx = new OddParcelVisual(dispatch, OddParcelKind.QuackingEgg, true, false);
@@ -228,7 +239,7 @@ namespace BossRush
             courierOption.RefreshVisibleGroup(courierMaster, selected);
         }
 
-        private GameObject NewAnchor(string name, Vector3 position)
+        private GameObject NewAnchor(string name, Vector3 position, bool station = false)
         {
             var go = new GameObject(name);
             go.SetActive(false);
@@ -238,7 +249,7 @@ namespace BossRush
             if (layer >= 0) go.layer = layer;
             SphereCollider collider = go.AddComponent<SphereCollider>();
             // 官方只在脚边向前 0.2 米、抬高 0.5 米处检测半径 0.3 的球；携带时也要够得到。
-            collider.radius = .95f; collider.center = new Vector3(0f, .35f, 0f); collider.isTrigger = true;
+            collider.radius = station ? 1.24f : .95f; collider.center = new Vector3(0f, .35f, 0f); collider.isTrigger = true;
             return go;
         }
 
@@ -341,6 +352,10 @@ namespace BossRush
                 if (operation == generation && (choice == 0 || choice == 1)) StartOrder((OddParcelKind)choice, from.transform.position);
             }
             catch (OperationCanceledException) { return; }
+            catch (System.IO.InvalidDataException e)
+            {
+                if (operation == generation) DisableStation(e);
+            }
             catch (Exception e) { ModBehaviour.DevLog("[OddParcel] [WARNING] 货单对话失败：" + e.Message); }
             finally
             {
@@ -352,9 +367,9 @@ namespace BossRush
         {
             if (worldRoot == null || condition != null || acceptedOrders >= MaxOrders || player == null) return;
             Vector3 end, start;
-            // 阿稳站在台阶或屋里时以他为圆心整轮落空，再以玩家为圆心找一次。
-            if (!(FieldAdventureSupport.TryFindGroundBands(origin, ReceiptBands, out end)
-                    || FieldAdventureSupport.TryFindGroundBands(player.transform.position, ReceiptBands, out end))
+            // 阿稳站在台阶或屋里时改从玩家找。实体发件台的中心在墙内，直接从玩家脚下验路。
+            if (!(dispatch == null && FieldAdventureSupport.TryFindGroundBands(origin, ReceiptBands, out end, true)
+                    || FieldAdventureSupport.TryFindGroundBands(player.transform.position, ReceiptBands, out end, true))
                 || !FieldAdventureSupport.TryFindGroundBands(player.transform.position, ParcelBands, out start))
             {
                 FieldAdventureSupport.Notify("阿稳：附近没有合适的签收落点，这单先不算。", "Awen: no suitable receipt location nearby. This attempt uses no order slot.");
@@ -370,7 +385,7 @@ namespace BossRush
                 List<InteractableBase> group = NPCInteractionGroupHelper.PrepareGroupedInteractionOwner(parcelInteract, "[OddParcel]");
                 inspectInteract = NPCInteractionGroupHelper.AddSubInteractable<OddParcelInteractable>(parcel.transform,
                     "InspectParcel", group, entry => entry.Configure(this, OddParcelAction.Inspect, true));
-                destination = NewAnchor("AwenOddParcelReceipt", end);
+                destination = NewAnchor("AwenOddParcelReceipt", end, true);
                 deliveryInteract = destination.AddComponent<OddParcelInteractable>();
                 deliveryInteract.Configure(this, OddParcelAction.Deliver);
                 destinationFx = new OddParcelVisual(destination, kind, true, true);

@@ -267,7 +267,11 @@ namespace BossRush
                     : L10n.T("距离下期 " + displayedMinutes + " 分钟",
                         "Next issue in " + displayedMinutes + " min"));
 
-                SetText(weatherText, issue.WeatherLine);
+                // 日报头条报昨天，风讯按打开当天的实际大风眼读取。
+                string weather = issue.WeatherLine;
+                if (StormSurgeState.AfterFlip)
+                    weather += "\n" + L10n.T("风讯 · ", "Eye · ") + StormSurgeRuntime.TodayEyeName();
+                SetText(weatherText, weather);
                 SetText(statsText, BuildIncomeBlock(issue, data));
                 SetText(bountyText, BuildBountyValueBlock(issue));
                 SetText(headlineText, BuildBountyBlock(issue));

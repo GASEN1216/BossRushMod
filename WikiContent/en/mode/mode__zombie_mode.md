@@ -313,3 +313,7 @@
 - When Corruption reaches 50%+, a pulsing crimson vignette warns at screen edges—use Medical **Detox** or **First Aid** to pull Corruption down by 25%.
 - Open the Supply Terminal's **Synergies** tab to check exact 7-Lineage tier bonuses matching the Resonance preview on reward selection.
 - Open fire during a horde's 3-second gathering: breaking it up is far easier than fighting it formed. Sidestep the Corpse Ball; flank the Corpse Wall or throw grenades at it.
+
+### Gale hordes
+
+After the Storm Surge, a gale sweeps through wave 7 and every tenth wave after that. The horde trails mist and knocks you back an extra 0.75 m. Interrupt its gathering, defeat it or make it crash to leave a crystal on nearby open ground. Hold to break it before the next wave for 30 Surge charge and 1 Field Requisition. Only one crystal can appear per wave.

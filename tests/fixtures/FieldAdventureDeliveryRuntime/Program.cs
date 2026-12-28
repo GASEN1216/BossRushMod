@@ -46,7 +46,17 @@ internal static partial class Program
     private static void Setup()
     {
         SetupHost();
-        runtime=new OddParcelRuntimeModule(); runtime.OnAwake(new ModBehaviour()); runtime.OnUpdate(2.1f,2.1f);
+        runtime=new OddParcelRuntimeModule(); runtime.OnAwake(new ModBehaviour());
+        OddParcelVisual.MissingStation=true;
+        runtime.OnUpdate(2.1f,2.1f);
+        Check(Probe.Get<GameObject>(runtime,"worldRoot")==null,"missing station leaves no root or collision");
+        OddParcelVisual.MissingStation=false;
+        runtime.OnUpdate(10f,10f);
+        Check(ModBehaviour.MissingAssetLogs==1 && OddParcelVisual.StationReads==1,"unavailable station logs once without polling");
+        LevelManager.Instance=new GameObject("FreshLevel").AddComponent<LevelManager>();
+        LevelManager.Instance.MainCharacter=player;
+        runtime.OnUpdate(2.1f,2.1f);
+        Check(OddParcelVisual.StationReads==2,"fresh raid retries station");
         OddParcelInteractable dispatch=Probe.Get<OddParcelInteractable>(runtime,"dispatchInteract");
         Probe.Call(dispatch,"Awake"); Probe.Call(dispatch,"Start");
         player.transform.position=dispatch.transform.position; Search();

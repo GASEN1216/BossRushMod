@@ -1,5 +1,5 @@
 // ============================================================================
-// ReforgeUIManager.cs - 叮当的锻造界面（重铸、词缀锻造共用）
+// ReforgeUIManager.cs - 叮当的锻造界面（重铸、词缀锻造和淬岚共用）
 // ============================================================================
 // 左边选装备，中间是锻台和付钱的按钮，右边看属性或词缀。
 //   - 本文件：开关、骨架、装备列表；_Stage.cs：锻台；
@@ -59,6 +59,9 @@ namespace BossRush
 
         private GoblinNPCController currentController;
         private bool affixMode;
+        private bool quenchMode;
+        private enum ForgePage { Reforge, Affix, Quench }
+        private ForgePage nextPage;
         private ZombieModeUIHelper.ModalInputLease inputLease;
         private PetNestCancelKey cancelKey;
 
@@ -241,7 +244,8 @@ namespace BossRush
             BuildHeader();
             BuildStage();
             BuildActionColumn();
-            if (affixMode)
+            if (quenchMode) BuildQuenchPage();
+            else if (affixMode)
             {
                 BuildAffixPage();
             }
@@ -255,7 +259,7 @@ namespace BossRush
             SelectItem(!ReferenceEquals(keep, null) && cells.ContainsKey(keep) ? keep : first);
         }
 
-        /// <summary>在重铸和词缀锻造之间切换，装备照旧选着。</summary>
+        /// <summary>切换锻造工艺，装备照旧选着。</summary>
         private void SwitchPage()
         {
             StopAutoReforge();
@@ -268,18 +272,23 @@ namespace BossRush
             stageSeal = null;
             stageRingTarget = 0f;
             Destroy(panel.gameObject);
-            affixMode = !affixMode;
+            affixMode = nextPage == ForgePage.Affix;
+            quenchMode = nextPage == ForgePage.Quench;
             BuildPanel(keep);
         }
 
         private void BuildHeader()
         {
             float tabLeft = Padding - 14f;
-            CreateTab("ReforgeTab", L10n.T("重铸", "Reforge"), !affixMode, ref tabLeft);
+            CreateTab("ReforgeTab", L10n.T("重铸", "Reforge"), !affixMode && !quenchMode, ForgePage.Reforge, ref tabLeft);
             // 丧尸模式的临时叮当只重铸
             if (affixMode || (AffixForgeSystem.IsForgeEnabled() && !IsPaidWithRequisition()))
             {
-                CreateTab("AffixTab", L10n.T("词缀锻造", "Affix Forging"), affixMode, ref tabLeft);
+                CreateTab("AffixTab", L10n.T("词缀锻造", "Affix Forging"), affixMode, ForgePage.Affix, ref tabLeft);
+            }
+            if (!IsPaidWithRequisition())
+            {
+                CreateTab("QuenchTab", L10n.T("淬岚", "Storm Tempering"), quenchMode, ForgePage.Quench, ref tabLeft);
             }
 
             float closeLeft = PanelWidth - Padding - CloseSize;
@@ -293,7 +302,7 @@ namespace BossRush
             IntegrationUIFeedback.StyleGhostCloseButton(close, close.GetComponentInChildren<TextMeshProUGUI>(true));
         }
 
-        private void CreateTab(string name, string text, bool selected, ref float left)
+        private void CreateTab(string name, string text, bool selected, ForgePage destination, ref float left)
         {
             Button tab = CreateActionButton(name, panel, text, left, 10f, 240f, 56f, BossRushUIColors.ButtonSurface, TitleFontSize, null);
             TextMeshProUGUI label = tab.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -306,16 +315,16 @@ namespace BossRush
             IntegrationUIFeedback.StyleSegment(tab, selected);
             if (!selected)
             {
-                tab.onClick.AddListener(SwitchPage);
+                tab.onClick.AddListener(delegate { nextPage = destination; SwitchPage(); });
             }
         }
 
-        /// <summary>锻台下面的提示与主按钮，两页共用。</summary>
+        /// <summary>锻台下面的提示与主按钮，三页共用。</summary>
         private void BuildActionColumn()
         {
             float top = panelHeight - Padding - MainButtonHeight;
             mainButton = CreateActionButton("Main", panel, string.Empty, ActionLeft, top, ActionWidth, MainButtonHeight,
-                BossRushUIColors.AccentFill, NameFontSize, affixMode ? (UnityAction)OnAffixRollClick : OnReforgeButtonClick);
+                BossRushUIColors.AccentFill, NameFontSize, quenchMode ? (UnityAction)OnQuenchClick : affixMode ? (UnityAction)OnAffixRollClick : OnReforgeButtonClick);
             mainButtonLabel = mainButton.GetComponentInChildren<TextMeshProUGUI>(true);
             // 印章那样的内框
             Image inline = CreateBox("Inline", mainButton.transform, 6f, 6f, ActionWidth - 12f, MainButtonHeight - 12f).AddComponent<Image>();
@@ -328,7 +337,7 @@ namespace BossRush
             inline.raycastTarget = false;
             inline.transform.SetAsFirstSibling();
             statusText = CreateLabel("Status", panel, NoteFontSize, ActionLeft,
-                top - (affixMode ? 0f : AutoButtonHeight + 10f) - StatusHeight - 6f,
+                top - (affixMode || quenchMode ? 0f : AutoButtonHeight + 10f) - StatusHeight - 6f,
                 ActionWidth, StatusHeight, TextAlignmentOptions.Bottom, BossRushUIColors.DangerText);
         }
 
@@ -361,7 +370,9 @@ namespace BossRush
             {
                 TextMeshProUGUI empty = CreateLabel("Empty", panel, BodyFontSize, Padding + TrayPadding + 6f, BodyTop + TrayPadding + 6f, ListWidth - 12f, 160f,
                     TextAlignmentOptions.TopLeft, BossRushUIColors.TextSecondary);
-                empty.text = affixMode
+                empty.text = quenchMode
+                    ? L10n.T("给原版枪械、头盔或护甲淬岚。可从身上、背包或仓库选择。", "Bring a base game gun, helmet or body armor. You can also choose gear from storage.")
+                    : affixMode
                     ? L10n.T("没有能附词缀的装备。枪械、近战武器、护甲、头盔和面罩可以。",
                         "Nothing you own can carry affixes. Guns, melee weapons, armor, helmets and face masks can.")
                     : L10n.T("没有能重铸的装备。", "Nothing you own can be reforged.");
@@ -381,7 +392,7 @@ namespace BossRush
             int count = 0;
             foreach (Item item in items)
             {
-                if (item == null || !(affixMode ? AffixForgeSystem.CanAffixForge(item) : ReforgeSystem.CanReforge(item)))
+                if (item == null || !(quenchMode ? StormQuench.Eligible(item) : affixMode ? AffixForgeSystem.CanAffixForge(item) : ReforgeSystem.CanReforge(item)))
                 {
                     continue;
                 }
@@ -468,7 +479,8 @@ namespace BossRush
             ShowOnStage(item);
             mainButton.gameObject.SetActive(item != null);
             detail.SetActive(item != null);
-            if (affixMode)
+            if (quenchMode) ShowQuenchItem();
+            else if (affixMode)
             {
                 ShowAffixItem();
             }

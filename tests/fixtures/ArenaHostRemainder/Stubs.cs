@@ -128,6 +128,15 @@ namespace BossRush
     public static class Team { public static bool IsEnemy(Teams a, Teams b) { return b==Teams.wolf || b==Teams.scav; } }
     public class EnemyPresetInfo { public string name, displayName; public int team; }
     // 入池 Boss（冠军之影、蚀日花冠）走各自专属工厂并另有夹具；本夹具只验证普通预设的竞技场刷怪与维护顺序。
+    internal static class ArenaStormDuel
+    {
+        internal static bool Handles(EnemyPresetInfo preset) { return preset != null && preset.name == "BossRush_StormEnvoy_Anchor"; }
+        internal static UniTask<CharacterMainControl> SpawnAsync(ModBehaviour owner, EnemyPresetInfo preset, Vector3 position, Func<bool> live)
+        {
+            Probe.Events.Add("wind-brake");
+            return new UniTask<CharacterMainControl>(Task.FromResult(owner != null && live != null && live() ? new CharacterMainControl(preset.name) : null));
+        }
+    }
     internal static class SandstormChampionPoolAdapter
     {
         internal static bool IsPreset(EnemyPresetInfo preset) { return false; }

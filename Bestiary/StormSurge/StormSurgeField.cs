@@ -1,20 +1,7 @@
-// ============================================================================
-// StormSurgeField.cs - 岚潮在一趟出击里的落点：岚眼、岚晶簇、沾上岚染的原版敌人、岚化首领（BestiaryRaid 持有的普通 C# 对象）
-// ============================================================================
-// 2026-12-22 重新设计（owner：「很多人喷岚潮外溢……如果有必要允许你重新设计一下」）。原先岚潮后所有图、所有原版敌人都被抬血抬伤害，
-//   玩家的老装备一夜之间打不动老图，换来的却是每只多一两颗岚晶。现在原来的小怪全部照旧，岚潮只占几处地方，想去才去：
-//   岚眼      开图时按这会儿的天气从本趟兽窝里挑几处（晴约一处、雨雪约一半、暴风全部；StormSurgeRules.EyeCount / IsEye），
-//             地图上单独标出来。这几处窝整窝岚染（StormSurgeVariants.Roll）。
-//   岚晶簇    窝醒来以后，窝中心旁边长出两簇，按住敲碎：岚晶加本地岚染材料。窝打完、晶簇敲完，图钉才摘。
-//   沾岚染    岚眼 40 m 内的原版敌人与 Mod 图守备队员也沾上（StormSurgeBuff.TryBuffGrunt），倒下必掉一颗岚晶；这处岚眼清干净以后不再沾。
-//   岚化首领  雨雪、暴风天每趟至多一位：出击建立几秒后从在场的官方首领与 Mod 图具名首领里按种子挑，没有就给之后出生的第一位；跟着走的图钉，
-//             倒下按加强后的生命补岚晶。
-//   官方首领  其余在场的官方首领血 ×2（RaiseBosses，2026-12-23 owner 选），排在挑岚化首领之后，一只只加一次。
-// 谁沾、谁当首领都从 BestiaryRoster 的只读名单里每秒看一遍（官方刷怪根与 Mod 图守备队都记在里面），不另开 Harmony 写入点。
-// 只改这一只自己的属性，不碰共享 preset 与名字键：官方击杀任务照常计数。已经挨过打的不沾、不当首领，免得打到一半突然回满。
-// 岚潮前（开图快照）每秒一次早返；模式占了图以后 BestiaryRaid 不再调 Tick。
-// ============================================================================
-
+// 每趟出击保留固定岚眼和巢穴主，另有一至两只移动的风眼。
+// 接触后只改这只角色的物品。离开十秒按当时的血量占比撤销，切图、死亡或模式接管时清退。
+// 普通官方首领的岚潮常驻生命单独记账，避免再变成岚化首领时叠乘。
+// 只读 BestiaryRoster 及百兽志活动名单，不另行搜索场景。
 using System;
 using System.Collections.Generic;
 using Duckov.Utilities;
@@ -26,6 +13,174 @@ namespace BossRush
 {
     internal sealed class StormSurgeField : IDisposable
     {
+
+        // 只记录本次风眼实际写入的增量，离开十秒后撤回。敌人掉血、别的系统新叠的倍率均保留。
+        private sealed class Exposure
+        {
+            private struct Stats
+            {
+                internal float Life, Gun, Melee;
+                internal int Experience;
+                internal Stats(CharacterMainControl c)
+                {
+                    Life = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);
+                    Gun = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatGun);
+                    Melee = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatMelee);
+                    Experience = c.CharacterItem.GetInt(StormSurgeBuff.ExpKey, 0);
+                }
+            }
+            internal readonly CharacterMainControl Target;
+            private readonly Item item;
+            private readonly Stats before;
+            private Stats after;
+            private readonly float start;
+            private readonly BestiaryMember creature;
+            internal float Left = -1f;
+            internal StormHeadGale Gale;
+            internal BestiaryFxStormAura Aura;
+            internal Action ReleasePace;
+
+            internal Exposure(CharacterMainControl c, BestiaryMember member = null)
+            {
+                Target = c;
+                creature = member;
+                item = c.CharacterItem;
+                before = new Stats(c);
+                start = StormEyeRules.HealthFraction(c.Health.CurrentHealth, c.Health.MaxHealth);
+            }
+
+            internal void Applied()
+            {
+                after = new Stats(Target);
+                if (Target.Health != null && !Target.Health.IsDead && start > 0f)
+                    Target.Health.SetHealth(start * Target.Health.MaxHealth);
+            }
+
+            private void Restore(string name, float oldValue, float written)
+            {
+                if (oldValue == written) return;
+                Stat stat = item.GetStat(name.GetHashCode());
+                if (stat != null) stat.BaseValue = StormEyeRules.Undo(stat.BaseValue, oldValue, written);
+            }
+
+            internal void Release()
+            {
+                if (Aura != null) Aura.Release();
+                if (Gale != null) UnityEngine.Object.Destroy(Gale);
+                if (ReleasePace != null) ReleasePace();
+                if (Target == null || item == null || Target.CharacterItem != item) return;
+                if (creature != null)
+                {
+                    creature.InPassingStorm = false;
+                    creature.Storm = false;
+                    creature.StormMight = 0f;
+                    creature.StormAffix = -1;
+                    creature.StormAffixReadyAt = 0f;
+                    if (creature.StormFx != null) creature.StormFx.Release(Target.transform);
+                    creature.StormFx = null;
+                }
+                Health hp = Target.Health;
+                if (hp == null || hp.IsDead) return;
+                float keep = StormEyeRules.HealthFraction(hp.CurrentHealth, hp.MaxHealth);
+                Restore(StormSurgeBuff.StatHealth, before.Life, after.Life);
+                Restore(StormSurgeBuff.StatGun, before.Gun, after.Gun);
+                Restore(StormSurgeBuff.StatMelee, before.Melee, after.Melee);
+                if (after.Experience != before.Experience)
+                    item.SetInt(StormSurgeBuff.ExpKey, Math.Max(0, item.GetInt(StormSurgeBuff.ExpKey, 0)
+                        + before.Experience - after.Experience), true);
+                if (!hp.IsDead && keep > 0f) hp.SetHealth(hp.MaxHealth * keep);
+            }
+        }
+
+        private readonly List<Exposure> affected = new List<Exposure>(16);
+        private readonly List<StormSurgeCluster> trail = new List<StormSurgeCluster>(6);
+        private readonly List<float> fadedAt = new List<float>(6);
+        private StormEyeJourney journey;
+
+        internal void Frame(float now)
+        {
+            if (disposed || journey == null) return;
+            CharacterMainControl player = CharacterMainControl.Main;
+            if (player != null && player.Health != null && player.Health.IsDead) { Dispose(); return; }
+            if (player != null) journey.Tick(now, player);
+        }
+
+        private void Leave(float now)
+        {
+            for (int i = affected.Count - 1; i >= 0; i--)
+            {
+                Exposure change = affected[i];
+                CharacterMainControl c = change.Target;
+                if (c != null && c.Health != null && !c.Health.IsDead &&
+                    !StormEyeRules.Expired(tainted.ContainsKey(c) ? InActiveEye(c.transform.position)
+                        : StormEyeJourney.Contains(c.transform.position), now, ref change.Left)) continue;
+                affected.RemoveAt(i);
+                BestiaryFxStormTaint fx;
+                if (tainted.TryGetValue(c, out fx))
+                {
+                    if (c != null && fx != null && fx.Target == c.transform) fx.Release(c.transform);
+                    tainted.Remove(c);
+                }
+                if (ReferenceEquals(c, head))
+                {
+                    raid.Pins.RemoveOn(c);
+                    head = null;
+                    HeadPicked = false;
+                }
+                change.Release();
+            }
+            for (int i = trail.Count - 1; i >= 0; i--)
+            {
+                if (trail[i] != null && now < fadedAt[i]) continue;
+                if (trail[i] != null) UnityEngine.Object.Destroy(trail[i].gameObject);
+                trail.RemoveAt(i);
+                fadedAt.RemoveAt(i);
+            }
+        }
+
+        private void PlantTrail(Vector3 center)
+        {
+            if (disposed || CharacterMainControl.Main == null) return;
+            Eye trial = new Eye();
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = StormSurgeRules.Roll(seed, 743 + i + Grown) * 6.28318f;
+                Vector3 raw = center + new Vector3(Mathf.Sin(angle) * 6f, 0, Mathf.Cos(angle) * 6f);
+                Vector3 spot;
+                if (!TrySpot(trial, raw, center, CharacterMainControl.Main.transform.position, out spot)) continue;
+                var cluster = StormSurgeCluster.Create(spot, angle * Mathf.Rad2Deg, OnStruck);
+                if (cluster == null) return;
+                Grown++;
+                trail.Add(cluster);
+                fadedAt.Add(Time.time + StormEyeRules.ClusterLife);
+                return;
+            }
+        }
+
+        // 野外百兽志个体沿用自己的外形和预设。只在角色物品上叠加可撤销的数值。
+        internal void Touch(BestiaryMember member, BestiaryFamily family, CharacterMainControl player)
+        {
+            if (journey == null || member == null || member.Storm || family == null || family.Slot == BestiarySlot.Event || player == null) return;
+            CharacterMainControl c = member.Character;
+            if (c == null || c.Health == null || c.Health.IsDead || c.CharacterItem == null ||
+                !StormEyeJourney.Contains(c.transform.position)) return;
+            float strength = StormSurgeBuff.Strength();
+            if (!(strength > 0)) return;
+            var change = new Exposure(c, member);
+            bool great = StormEyeJourney.GreaterAt(c.transform.position);
+            float scale = StormSurgeRules.Blend(great ? 1.5f : 1.25f, strength);
+            bool ok = StormSurgeBuff.ScaleHealth(c, c.CharacterItem, scale);
+            ok &= StormSurgeBuff.ScaleExp(c.CharacterItem, scale);
+            change.Applied();
+            if (!ok) { change.Release(); return; }
+            affected.Add(change);
+            member.InPassingStorm = true;
+            member.Storm = true;
+            member.StormAffix = StormSurgeRules.PickAffix(BestiaryAbilityRules.Find(family.Ability), seed, c.GetInstanceID());
+            member.StormMight = strength;
+            member.StormFx = BestiaryFxStormTaint.Attach(c.transform, player.transform);
+        }
+
         private sealed class Eye
         {
             internal int Den;
@@ -52,6 +207,7 @@ namespace BossRush
         private readonly Dictionary<CharacterMainControl, BestiaryFxStormTaint> tainted = new Dictionary<CharacterMainControl, BestiaryFxStormTaint>();
         /// <summary>血已经动过的官方首领（含这一趟的岚化首领），一只只加一次。</summary>
         private readonly HashSet<CharacterMainControl> raised = new HashSet<CharacterMainControl>();
+        private readonly Dictionary<CharacterMainControl, float> bossLife = new Dictionary<CharacterMainControl, float>();
         private readonly List<CharacterMainControl> headChoices = new List<CharacterMainControl>(8);
         private readonly StormSurgeCall call;
         private bool planned, headDue, disposed;
@@ -84,12 +240,18 @@ namespace BossRush
         {
             if (disposed || player == null || !StormSurgeState.AfterFlip) return;
             if (!planned) Plan();
+            if (journey == null) journey = new StormEyeJourney(raid, habitats, roster, player, Weather, now, PlantTrail);
+            journey.Tick(now, player);
+            Leave(now);
             Vector3 at = player.transform.position;
             for (int i = 0; i < eyes.Count; i++) Tend(eyes[i], at);
             TaintNearby(player, at);
-            if (headDue && !HeadPicked && now - openedAt >= StormSurgeRules.BossPickDelay) PickHead(player);
+            // 晴天可主动把风眼牵到具名首领身边，未使用岚鸢时仍按天气出场。
+            headDue |= journey.WasTethered;
             if (now - openedAt >= StormSurgeRules.BossPickDelay) RaiseBosses();
-            call.Tick(player, Quiet());
+            if (headDue && !HeadPicked && now - openedAt >= StormSurgeRules.BossPickDelay) PickHead(player);
+            call.Tick(player, Quiet() || journey.Full);
+            if (journey.Full && raid.Biome.Official) raid.Lairs.WakeForEye();
         }
 
         /// <summary>这一趟的岚眼与有没有岚化首领：按这会儿的天气定一次，之后变天不改。</summary>
@@ -105,6 +267,7 @@ namespace BossRush
                 eyes.Add(new Eye { Den = i });
             }
             headDue = StormSurgeRules.BossDue(true, Weather);
+            headDue |= raid.Biome.Official;
             Debug.Log(BestiaryData.LogPrefix + "STORM_FIELD weather=" + Weather + " eyes=" + eyes.Count + "/" + habitats.Count + " head=" + headDue);
         }
 
@@ -205,9 +368,13 @@ namespace BossRush
                     if (fx == null || fx.Target != c.transform) tainted[c] = BestiaryFxStormTaint.Attach(c.transform, player.transform);
                     continue;
                 }
-                if (!(strength > 0f) || !InActiveEye(c.transform.position) || !Untouched(c) || !StormSurgeBuff.IsGuard(c)) continue;
-                // 写没写全都只写一次：失败时加强处已经记过警告，重来会把已经写上的那几样再乘一遍。
-                StormSurgeBuff.TryBuffGrunt(c, strength);
+                if (!(strength > 0f) || !InActiveEye(c.transform.position) || !StormSurgeBuff.IsGuard(c)) continue;
+                if (c.CharacterItem == null) continue;
+                var change = new Exposure(c);
+                bool ok = StormSurgeBuff.TryBuffGrunt(c, strength);
+                change.Applied();
+                if (!ok) { change.Release(); continue; }
+                affected.Add(change);
                 tainted.Add(c, BestiaryFxStormTaint.Attach(c.transform, player.transform));
                 Tainted++;
             }
@@ -215,6 +382,7 @@ namespace BossRush
 
         private bool InActiveEye(Vector3 p)
         {
+            if (StormEyeJourney.Contains(p)) return true;
             for (int i = 0; i < eyes.Count; i++)
             {
                 Vector3 c = habitats.Center(eyes[i].Den);
@@ -241,7 +409,7 @@ namespace BossRush
             for (int i = 0; i < officials.Count; i++)
             {
                 CharacterMainControl c = officials[i];
-                if (c != null && c.Health != null && !c.Health.IsDead && StormSurgeBuff.IsHead(c) && Untouched(c)) headChoices.Add(c);
+                if (c != null && c.Health != null && !c.Health.IsDead && c.CharacterItem != null && StormSurgeBuff.IsHead(c) && StormEyeJourney.Contains(c.transform.position)) headChoices.Add(c);
             }
             if (headChoices.Count == 0) return;
             CharacterMainControl chosen = headChoices[Mathf.Min(headChoices.Count - 1, (int)(StormSurgeRules.Roll(seed, 4211) * headChoices.Count))];
@@ -249,18 +417,29 @@ namespace BossRush
             HeadPicked = true;
             raised.Add(chosen);
             float before = StormSurgeBuff.BaseValueOf(chosen, StormSurgeBuff.StatHealth);
-            if (!StormSurgeBuff.TryBuffHead(chosen, strength)) return;
+            var change = new Exposure(chosen) { ReleasePace = BossKillPace.SaveEnrollment(chosen) };
+            float baseline;
+            if (bossLife.TryGetValue(chosen, out baseline) && baseline > 0f)
+            {
+                // 先还原生命基数，Exposure 仍持有进入前的真实值，离开时恢复常驻倍率。
+                Stat stat = chosen.CharacterItem.GetStat(StormSurgeBuff.StatHealth.GetHashCode());
+                if (stat != null) stat.BaseValue /= baseline;
+            }
+            bool ok = StormSurgeBuff.TryBuffHead(chosen, strength);
+            change.Applied();
+            if (!ok) { change.Release(); HeadPicked = false; return; }
+            affected.Add(change);
             head = chosen;
             float after = StormSurgeBuff.BaseValueOf(chosen, StormSurgeBuff.StatHealth);
             headCrystals = BestiaryDropRules.StormedBossCrystals(after, chosen.Health.BodyArmor, NativeLootValue(chosen));
-            BestiaryFxStormAura.Attach(chosen.transform, player.transform, 1.3f, () => chosen == null || chosen.Health == null || chosen.Health.IsDead);
-            StormHeadGale.Attach(chosen, strength);
+            change.Aura = BestiaryFxStormAura.Attach(chosen.transform, player.transform, 1.3f, () => chosen == null || chosen.Health == null || chosen.Health.IsDead);
+            change.Gale = StormHeadGale.Attach(chosen, strength);
             raid.Pins.PinOn(chosen, chosen.gameObject.scene.buildIndex, BestiaryLocalization.PinStormHead, BestiaryPinStyle.Storm);
             Debug.Log(BestiaryData.LogPrefix + "STORM_HEAD " + chosen.characterPreset.nameKey + " life=" + before.ToString("0") + "->" + after.ToString("0")
                 + " crystals=" + headCrystals);
         }
 
-        /// <summary>其余官方首领血 ×2。排在 PickHead 后面：岚化首领按原来的血算，不会乘两遍。</summary>
+        /// <summary>建立官方首领的常驻生命基准。临时岚化时按实际倍率折回，离开后恢复同一基准。</summary>
         private void RaiseBosses()
         {
             float strength = StormSurgeBuff.Strength();
@@ -271,7 +450,12 @@ namespace BossRush
                 CharacterMainControl c = officials[i];
                 if (c == null || raised.Contains(c) || c.Health == null || c.Health.IsDead || !StormSurgeBuff.IsOfficialBoss(c) || !Untouched(c)) continue;
                 raised.Add(c);
-                if (StormSurgeBuff.TryRaiseBoss(c, strength)) Raised++;
+                float native = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth);
+                if (native > 0f && StormSurgeBuff.TryRaiseBoss(c, strength))
+                {
+                    bossLife[c] = StormSurgeBuff.BaseValueOf(c, StormSurgeBuff.StatHealth) / native;
+                    Raised++;
+                }
             }
         }
 
@@ -300,8 +484,17 @@ namespace BossRush
         internal void OnDown(CharacterMainControl c)
         {
             if (disposed || c == null) return;
+            if (c.IsMainCharacter) { StormEyeJourney.BeforeDeparture(raid.Level); return; }
+            BestiaryMember member = c.GetComponent<BestiaryMember>();
+            if (journey != null && (tainted.ContainsKey(c) || ReferenceEquals(c, head) || (member != null && member.Storm)))
+            {
+                journey.Feed(c.transform.position);
+                if (StormEyeJourney.GreaterAt(c.transform.position))
+                    BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, 1, c.transform.position);
+            }
             if (ReferenceEquals(c, head))
             {
+                if (StormSurgeBuff.IsOfficialBoss(c)) BestiaryDrops.DropStack(BossRushItemIds.StormHeart, 1, c.transform.position);
                 head = null;
                 HeadDown = true;
                 if (headCrystals > 0) BestiaryDrops.DropStack(BestiaryItemIds.StormCrystal, headCrystals, c.transform.position);
@@ -327,14 +520,27 @@ namespace BossRush
         {
             if (disposed) return;
             disposed = true;
+            if (journey != null) journey.Dispose();
+            journey = null;
+            for (int i = 0; i < affected.Count; i++) affected[i].Release();
+            affected.Clear();
+            for (int i = 0; i < trail.Count; i++)
+                if (trail[i] != null) UnityEngine.Object.Destroy(trail[i].gameObject);
+            trail.Clear();
+            fadedAt.Clear();
             call.Dispose();
             for (int i = 0; i < eyes.Count; i++)
                 for (int k = 0; k < eyes[i].Clusters.Count; k++)
                     if (eyes[i].Clusters[k] != null) UnityEngine.Object.Destroy(eyes[i].Clusters[k].gameObject);
             eyes.Clear();
+            foreach (var entry in tainted)
+                if (entry.Key != null && entry.Value != null && entry.Value.Target == entry.Key.transform)
+                    entry.Value.Release(entry.Key.transform);
+            if (head != null) raid.Pins.RemoveOn(head);
             tainted.Clear();
             headChoices.Clear();
             raised.Clear();
+            bossLife.Clear();
             head = null;
         }
     }

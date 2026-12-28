@@ -154,7 +154,7 @@
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 2
+      "assetVersion": 3
     },
     {
       "id": "sky-island",
@@ -165,7 +165,7 @@
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 2
+      "assetVersion": 3
     },
     {
       "id": "tidegate",
@@ -176,7 +176,7 @@
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 2
+      "assetVersion": 3
     },
     {
       "id": "last-shift",
@@ -187,7 +187,7 @@
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 2
+      "assetVersion": 3
     },
     {
       "id": "moonwatch",
@@ -198,7 +198,7 @@
       "hardDeps": [
         "core"
       ],
-      "assetVersion": 3
+      "assetVersion": 4
     }
   ],
   "fileOverrides": [
@@ -741,7 +741,7 @@
     },
     {
       "from": 500522,
-      "to": 500533,
+      "to": 500536,
       "pack": "bestiary",
       "note": "折月、龙脊、望月、月岚套、召岚铃、岚使的信物与兵器"
     }

@@ -372,8 +372,8 @@ namespace BossRush
             "A reed raincoat steeped in storm mist that crackles when shaken.\nWear both pieces: harder to spot while walking, plus shock resistance.",
             // 89 StormTouchedRustyNailShotgun
             "岚染 · 锈钉霰弹枪", "Storm-Touched Rusty Nail Shotgun",
-            "淬过岚雾的锈钉霰弹枪，枪膛滋滋蹿电。\n近身撕裂更为狂暴，命中流血，偶能触电。",
-            "A rusty nail shotgun steeped in storm mist, sparks dancing in the bore.\nFerocious up close; hits cause bleeding and occasional shock.",
+            "淬过岚雾的锈钉霰弹枪，枪膛滋滋蹿电。\n近身撕裂更为狂暴，命中流血，偶能触电。\n打空后装入第一发，震开近身的敌人。",
+            "A rusty nail shotgun steeped in storm mist, sparks dancing in the bore.\nFerocious up close; hits cause bleeding and occasional shock.\nEmpty the magazine, then load a shell to knock nearby foes back.",
             // 90 StormTouchedForkliftCap
             "岚染 · 叉车工帽", "Storm-Touched Forklift Cap",
             "浸过岚雾的叉车安全帽，表面浮着淡淡青光。\n头和甲一起穿：近战击退更远，负重提高且绝缘。",
@@ -384,8 +384,8 @@ namespace BossRush
             "Forklift coveralls steeped in storm mist, static humming in the seams.\nWear both pieces: melee knocks back, carries more, plus shock resistance.",
             // 92 StormTouchedNailGun
             "岚染 · 钉枪", "Storm-Touched Nail Gun",
-            "浸过岚雾的气动钉枪，连发声沉稳凛冽。\n能把目标钉住减速，弹体偶会炸出电流。",
-            "A nail gun steeped in storm mist, its pneumatic punch sharper than ever.\nPins and slows targets, with a chance to shock on hit.",
+            "浸过岚雾的气动钉枪，连发声沉稳凛冽。\n能把目标钉住减速，弹体偶会炸出电流。\n弹匣最后一发横扫落点两侧。",
+            "A nail gun steeped in storm mist, its pneumatic punch sharper than ever.\nPins and slows targets, with a chance to shock on hit.\nThe last nail in a magazine sweeps across the impact point.",
             // 93 StormTouchedTrackwalkerCap
             "岚染 · 巡道员帽", "Storm-Touched Trackwalker Cap",
             "浸过岚雾的巡道员帽，帽檐总带着一丝寒意。\n头和甲一起穿：受击后迸发急行步，兼能绝缘。",
@@ -396,8 +396,8 @@ namespace BossRush
             "A trackwalker coat steeped in storm mist, glowing faint blue in the dark.\nWear both pieces: speed burst on hit, plus shock resistance.",
             // 95 StormTouchedFlareGun
             "岚染 · 信号枪", "Storm-Touched Flare Gun",
-            "浸过岚雾的信号枪，退壳时总冒出一缕青烟。\n烈焰信号弹不仅灼伤敌人，偶还能带出电击。",
-            "A flare gun steeped in storm mist that vents pale blue smoke.\nFlares ignite targets on impact and sometimes jolt them.",
+            "浸过岚雾的信号枪，退壳时总冒出一缕青烟。\n烈焰信号弹不仅灼伤敌人，偶还能带出电击。\n打中空地，留下一片燃烧 3.2 秒的煤。",
+            "A flare gun steeped in storm mist that vents pale blue smoke.\nFlares ignite targets on impact and sometimes jolt them.\nA shot into the ground leaves burning coals for 3.2 seconds.",
             // 96 StormTouchedScarecrowHood
             "岚染 · 稻草人头套", "Storm-Touched Scarecrow Hood",
             "浸过岚雾的稻草人头套，麻布里掺了电芒。\n头和甲一起穿：站定后极难被察觉，兼能绝缘。",
@@ -408,8 +408,8 @@ namespace BossRush
             "A scarecrow cloak steeped in storm mist; rain beads off it like glass.\nWear both pieces: stand still to vanish from sight, plus shock resistance.",
             // 98 StormTouchedPitchfork
             "岚染 · 草叉", "Storm-Touched Pitchfork",
-            "浸过岚雾的三齿草叉，叉尖泛着青蓝寒芒。\n破甲直刺愈发凛冽，偶能顺着铁杆传出电弧。",
-            "A pitchfork steeped in storm mist, blue sparks tracing its tines.\nHeavier piercing thrusts that occasionally jolt what they skewered.",
+            "浸过岚雾的三齿草叉，叉尖泛着青蓝寒芒。\n破甲直刺愈发凛冽，偶能顺着铁杆传出电弧。\n连续刺出三下，第三下点燃前方。",
+            "A pitchfork steeped in storm mist, blue sparks tracing its tines.\nHeavier piercing thrusts that occasionally jolt what they skewered.\nThree quick thrusts ignite a fan of ground ahead.",
             // 99 StormTouchedFrogmanMask
             "岚染 · 蛙人面罩", "Storm-Touched Frogman Mask",
             "浸过岚雾的蛙人面罩，呼吸阀嘶嘶作响。\n头和甲一起穿：涉水步履如常，兼能绝缘。",
@@ -420,8 +420,8 @@ namespace BossRush
             "A tidal frogman suit steeped in storm mist, crusted with storm salt.\nWear both pieces: wade unhindered through deep water, plus shock resistance.",
             // 101 StormTouchedHarpoonGun
             "岚染 · 鱼叉枪", "Storm-Touched Harpoon Gun",
-            "浸过岚雾的倒钩鱼叉枪，绞盘咬合声像雷鸣。\n铁叉把敌人狠狠扯回，偶还会过出一道电。",
-            "A harpoon gun steeped in storm mist, its steel winch groaning with charge.\nReels enemies right into range and occasionally shocks them.",
+            "浸过岚雾的倒钩鱼叉枪，绞盘咬合声像雷鸣。\n铁叉把敌人狠狠扯回，偶还会过出一道电。\n把敌人拉近再松开扳机，用泥柱顶起它。",
+            "A harpoon gun steeped in storm mist, its steel winch groaning with charge.\nReels enemies right into range and occasionally shocks them.\nReel in a foe and release the trigger to lift it on a column of mud.",
             // 102 StormTouchedHazmatMask
             "岚染 · 防化面具", "Storm-Touched Hazmat Mask",
             "浸过岚雾的防化面具，滤罐里隐约有电流流转。\n头和甲一起穿：剧毒不侵，抗雷电更上一层。",
@@ -432,8 +432,8 @@ namespace BossRush
             "A hazmat suit steeped in storm mist, rimed blue along the seams.\nWear both pieces: poison protection and superior shock resistance.",
             // 104 StormTouchedInjectorGun
             "岚染 · 注射枪", "Storm-Touched Injector Gun",
-            "浸过岚雾的改造注射枪，药管里的液体自己发亮。\n标记目标使后继命中更疼，偶还会附带电伤。",
-            "An injector gun steeped in storm mist, vials glowing pale cyan.\nMarks foes to amplify follow-up wounds, with a chance to shock.",
+            "浸过岚雾的改造注射枪，药管里的液体自己发亮。\n标记目标使后继命中更疼，偶还会附带电伤。\n在标记的 5 秒内亲手击杀，留下一滩酸液。",
+            "An injector gun steeped in storm mist, vials glowing pale cyan.\nMarks foes to amplify follow-up wounds, with a chance to shock.\nKill a foe within 5 seconds of marking it to leave a pool of acid.",
             // 105 StormTouchedWhiteBearHood
             "岚染 · 白熊兜帽", "Storm-Touched White Bear Hood",
             "浸过岚雾的白熊兜帽，毛尖常年竖着静电。\n头和甲一起穿：御寒且冲刺更远，兼能绝缘。",
@@ -444,8 +444,8 @@ namespace BossRush
             "A white bear cloak steeped in storm mist that spills chill when shaken.\nWear both pieces: cold protection, longer sprints, plus shock resistance.",
             // 107 StormTouchedFrostSniper
             "岚染 · 冰霜狙", "Storm-Touched Frost Sniper",
-            "浸过岚雾的重型冰霜狙，拉栓时电花与冰渣齐飞。\n寒弹彻骨减速，命中偶还会炸出一道电芒。",
-            "A frost sniper steeped in storm mist, ice and sparks flaking off the bolt.\nChilled precision rounds slow targets and occasionally shock.",
+            "浸过岚雾的重型冰霜狙，拉栓时电花与冰渣齐飞。\n寒弹彻骨减速，命中偶还会炸出一道电芒。\n站定开镜 1.05 秒再开火，沿弹道竖起冰脊。",
+            "A frost sniper steeped in storm mist, ice and sparks flaking off the bolt.\nChilled precision rounds slow targets and occasionally shock.\nHold still and aim down sights for 1.05 seconds to fire a line of ice spikes.",
             // 108 StormTouchedInsulatedRainHat
             "岚染 · 绝缘雨帽", "Storm-Touched Insulated Rain Hat",
             "浸过岚雾的绝缘雨帽，暴风越猛帽檐压得越稳。\n头和甲一起穿：更耐雷电，暴风天行如平地。",
@@ -456,8 +456,8 @@ namespace BossRush
             "An insulated raincoat steeped in storm mist that turns gale and thunder aside.\nWear both pieces: superior shock resistance and faster stride in storms.",
             // 110 StormTouchedArcPistol
             "岚染 · 电弧手枪", "Storm-Touched Arc Pistol",
-            "浸过岚雾的电弧手枪，连发间电网密得骇人。\n电链能连窜附近多名敌人，并偶发高压触电。",
-            "An arc pistol steeped in storm mist, snapping chains of blue fire.\nHits arc across nearby targets and sometimes deliver a heavy jolt.",
+            "浸过岚雾的电弧手枪，连发间电网密得骇人。\n命中湿身或带电的敌人，闪电再跳两次。",
+            "An arc pistol steeped in storm mist, snapping chains of blue fire.\nHit a wet or electrified foe to arc lightning to two more targets.",
             // 111 StormTouchedCloudSilkHeadscarf
             "岚染 · 云丝头巾", "Storm-Touched Cloud Silk Headscarf",
             "浸过岚雾的云丝头巾，织纹里像卷着一道细电。\n头和甲一起穿：高坠缓落、翻滚更远，兼能绝缘。",
@@ -468,8 +468,8 @@ namespace BossRush
             "A cloud silk cape steeped in storm mist that billows like a thunderhead.\nWear both pieces: softer falls, longer rolls, plus shock resistance.",
             // 113 StormTouchedFloatstoneLauncher
             "岚染 · 浮石投掷器", "Storm-Touched Floatstone Launcher",
-            "浸过岚雾的浮石抛射器，炮口终日嗡嗡低鸣。\n直接命中敌人即刻爆裂溅伤四周，偶能触电。",
-            "A floatstone launcher steeped in storm mist, humming inside the breech.\nHits on enemies burst over nearby foes and may shock the target.",
+            "浸过岚雾的浮石抛射器，炮口终日嗡嗡低鸣。\n直接命中敌人即刻爆裂溅伤四周，偶能触电。\n落地后留一块可藏身的浮石，最多三块，各留 15 秒。",
+            "A floatstone launcher steeped in storm mist, humming inside the breech.\nHits on enemies burst over nearby foes and may shock the target.\nShots leave cover for 15 seconds wherever space allows. Up to three stones can stand at once.",
             // 114 GrassSlopeBlueprint
             "荒草坡蓝图", "Grass Slope Blueprint",
             "锈泥团掉的蓝图，纸上糊着锈斑。\n在工作台录入，能做零号区的头、甲和武器。",

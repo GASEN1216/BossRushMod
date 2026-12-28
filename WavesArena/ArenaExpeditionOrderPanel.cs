@@ -98,6 +98,11 @@ namespace BossRush
         private bool closing;
         private BossRushInteractable source;
         private int poolCount;
+        private int normalCount;
+        private List<EnemyPresetInfo> stormOptions;
+        private TextMeshProUGUI stormLabel;
+        private int duelIndex;
+        private EnemyPresetInfo Duel { get { return duelIndex == 0 ? null : stormOptions[duelIndex - 1]; } }
 
         private ArenaExpeditionLineup lineup;
         private ArenaExpeditionTier tier;
@@ -139,6 +144,7 @@ namespace BossRush
                 instance = root.gameObject.AddComponent<ArenaExpeditionOrderPanel>();
                 instance.canvas = root;
                 instance.source = source;
+                instance.normalCount = count;
                 instance.poolCount = count;
                 instance.Build();
             }
@@ -202,6 +208,15 @@ namespace BossRush
 
             RectTransform title = BossRushInkSkin.CreateBrushTitle(surface.transform, "出征令", "War Writ", 48f);
             title.anchoredPosition = new Vector2(0f, 319f);
+            stormOptions = ArenaStormDuel.Unlocked();
+            if (stormOptions.Count != 0)
+            {
+                Button next = ZombieModeUIHelper.CreateButton("StormDuel", surface.transform, L10n.T("岚潮单挑", "Storm duel"),
+                    new Vector2(.5f, .5f), new Vector2(318f, 319f), new Vector2(268f, 50f), BossRushUIColors.ButtonSurface,
+                    17f, new Vector2(252f, 40f), NextDuel, true);
+                BossRushInkSkin.StyleInkButton(next, BossRushInkButtonRole.Secondary);
+                stormLabel = next.GetComponentInChildren<TextMeshProUGUI>(true);
+            }
 
             // 加码紧贴在战帖卡下面（它是战帖的细分，不另隔一道分隔笔）
             BuildLineupRow(surface.transform, 194f);
@@ -607,7 +622,7 @@ namespace BossRush
             float left = -StackWidth * 0.5f;
             float y = 0f;
 
-            TextMeshProUGUI course = NoticeText(stack, "Course", ArenaExpeditionTuning.CourseLine(lineup, length, poolCount), 14.5f,
+            TextMeshProUGUI course = NoticeText(stack, "Course", Duel != null ? Duel.displayName + L10n.T(" · 单挑一波", " · One duel") : ArenaExpeditionTuning.CourseLine(lineup, length, poolCount), 14.5f,
                 NoticeInkSoft, TextAlignmentOptions.Top, true);
             y -= PlaceBlock(course, left, y, StackWidth) + 14f;
 
@@ -640,7 +655,9 @@ namespace BossRush
 
             y -= 8f;
             y -= SectionHeader(stack, "赏　格", "REWARDS", y) + 8f;
-            List<KeyValuePair<string, bool>> rewards = ArenaExpeditionTuning.RewardLines(tier, lineup, length, poolCount, raise);
+            List<KeyValuePair<string, bool>> rewards = Duel == null
+                ? ArenaExpeditionTuning.RewardLines(tier, lineup, length, poolCount, raise)
+                : ArenaExpeditionTuning.RewardLines(tier, lineup, length, poolCount, raise, true);
             for (int i = 0; i < rewards.Count; i++)
             {
                 y -= PlaceReward(stack, rewards[i].Key, rewards[i].Value, y) + 3f;
@@ -776,9 +793,18 @@ namespace BossRush
         // 选择
         // ------------------------------------------------------------------
 
+        private void NextDuel()
+        {
+            if (closing) return;
+            lineup = ArenaExpeditionLineup.Single;
+            duelIndex = (duelIndex + 1) % (stormOptions.Count + 1);
+            RefreshAll(true);
+        }
+
         private void SelectLineup(ArenaExpeditionLineup value)
         {
-            if (lineup == value) return;
+            if (lineup == value && Duel == null) return;
+            duelIndex = 0;
             lineup = value;
             RefreshAll(true);
         }
@@ -818,7 +844,11 @@ namespace BossRush
 
         private void RefreshAll(bool animate)
         {
-            bool hell = lineup == ArenaExpeditionLineup.Hell;
+            poolCount = normalCount + (lineup == ArenaExpeditionLineup.Single ? stormOptions.Count : 0);
+            if (stormLabel != null)
+                stormLabel.text = Duel == null ? L10n.T("岚潮单挑  >", "Storm duel  >")
+                    : L10n.T("单挑 · ", "Duel · ") + Duel.displayName + "  >";
+            bool hell = lineup == ArenaExpeditionLineup.Hell || Duel != null;
             for (int i = 0; i < lineupCards.Length; i++) ApplyCardState(lineupCards[i], i == (int)lineup, false, animate);
             for (int i = 0; i < tierCards.Length; i++)
             {
@@ -833,6 +863,7 @@ namespace BossRush
             if (raiseRow != null) raiseRow.Show(tier, CurrentRaise, animate);
             for (int i = 0; i < lengthCards.Length; i++)
             {
+                lengthCards[i].Sub.text = ArenaExpeditionTuning.LengthCardLine((ArenaExpeditionLength)i, poolCount);
                 ApplyCardState(lengthCards[i], !hell && i == (int)length, false, animate);
                 if (lengthCards[i] != null && lengthCards[i].Button != null) lengthCards[i].Button.interactable = !hell;
             }
@@ -891,7 +922,7 @@ namespace BossRush
         {
             if (closing) return;
             closing = true;
-            ArenaExpeditionOrder order = new ArenaExpeditionOrder(lineup, tier, length, CurrentRaise);
+            ArenaExpeditionOrder order = new ArenaExpeditionOrder(lineup, tier, length, CurrentRaise, Duel != null ? Duel.name : null);
             order.Remember(length);
 
             // 朱印落在悬赏令的赏格上，落定后墨池收拢，再开第一波。

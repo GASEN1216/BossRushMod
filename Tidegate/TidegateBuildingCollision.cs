@@ -336,21 +336,26 @@ namespace BossRush
                 node.localRotation = Quaternion.Euler(0f, part.Yaw, 0f);
                 node.gameObject.AddComponent<BoxCollider>().size = part.Size;
             }
-            CoverStationRampLip(holder);
+            Transform fit = collision.Find("COL_Fit");
+            if (fit == null) return;
+            AlignRamp(fit, "COL_Wall_Fit_Flight0_Ramp", -0.77f, 0.75f);
+            AlignRamp(fit, "COL_Wall_Fit_Flight1_Ramp", -0.77f, 0.75f);
+            AlignRamp(fit, "COL_Prop_Fit_MouthRamp", 0.92f, 1.6f);
+            AlignRamp(fit, "COL_Wall_Fit_StoopRamp", -0.88f, 1.6f);
         }
 
-        /// <summary>潮位站门前的坡道顶端比门口那级矮 8 厘米，坡又陡，低帧时走着跑着都迈不上去：盖一块顺到门口的斜面（42.5 度，和坡道同宽）。</summary>
-        private static void CoverStationRampLip(Transform holder)
+        /// <summary>旧包的凸体坡顶低 8 厘米。保持坡脚不动，只拉伸这件碰撞的高度，补齐低帧上岸时会顶住的台差。</summary>
+        private static void AlignRamp(Transform fit, string name, float foot, float top)
         {
-            const string name = "COL_Wall_Fit_StationRampLip";
-            if (holder.Find(name) != null) return;
-            Vector3 foot = new Vector3(73.5f, -0.05f, -34f), top = new Vector3(75.3f, 1.6f, -34f), run = top - foot;
-            Vector3 up = new Vector3(-run.y, run.x, 0f).normalized;
-            var node = new GameObject(name).transform;
-            node.SetParent(holder, false);
-            node.localRotation = Quaternion.LookRotation(Vector3.forward, up);
-            node.localPosition = (foot + top) * 0.5f - up * 0.1f;
-            node.gameObject.AddComponent<BoxCollider>().size = new Vector3(run.magnitude, 0.2f, 2.1f);
+            Transform ramp = fit.Find(name);
+            MeshCollider collider = ramp != null ? ramp.GetComponent<MeshCollider>() : null;
+            if (collider == null || collider.sharedMesh == null) return;
+            // 作者工程把顶点直接写在 COL_Fit 的局部坐标里。可读包围盒，无需给碰撞网格保留 CPU 顶点。
+            float height = collider.sharedMesh.bounds.max.y;
+            if (Mathf.Abs(top - height - 0.08f) > 0.001f) return;
+            float scale = (top - foot) / (height - foot);
+            ramp.localScale = new Vector3(1f, scale, 1f);
+            ramp.localPosition = new Vector3(0f, foot * (1f - scale), 0f);
         }
     }
 }

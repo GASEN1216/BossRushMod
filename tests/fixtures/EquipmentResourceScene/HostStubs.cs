@@ -152,6 +152,11 @@ namespace BossRush
         public void UpdateAction(float delta) { }
         public bool StartActionByCharacter(CharacterMainControl character) { return true; }
     }
+    public static class FlightTotemRuntimeModule
+    {
+        public static ItemStatsSystem.Item Configured;
+        public static void ConfigureFlightTotemEquipment(ItemStatsSystem.Item item) { Configured = item; }
+    }
     public static class AchievementTracker { public static void OnUseFlightTotem() { } }
     public static class BossRushAchievementManager { public static void TryUnlock(string key) { } }
 }

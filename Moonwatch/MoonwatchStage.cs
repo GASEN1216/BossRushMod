@@ -76,6 +76,18 @@ namespace BossRush
             show?.Cue("moonfall", 2, new Vector3(moon.position.x, below, moon.position.z));
         }
 
+        private void MoveMoonAfterDeath(float time)
+        {
+            if (!rolling || !moon) return;
+            if (time < 2)
+            {
+                SwayMoon("cut_drop", Mathf.Min(1.499f, time));
+                return;
+            }
+            states.Move("moon", Mathf.Clamp01((time - 2) / 8));
+            if (time < 10) SwayMoon("roll_wobble", time);
+        }
+
         private void TickStage(float dt)
         {
             if (dt <= 0) return;

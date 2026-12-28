@@ -198,11 +198,11 @@ def validate(root=ROOT):
         else:
             bestiary_count = sum(counts)
             expected |= set(range(bestiary_first, bestiary_first + bestiary_count))
-    # 岚使武器、望月、月岚套、信物、召岚铃：物品号在 StormArmsConfig.Pieces 表里，一件一行。
+    # 岚使武器、望月、月岚套、信物、召岚铃、岚鸢、岚心及岚鳞鱼的物品号都在 StormArmsConfig.Pieces 表中。
     if "StormArmsConfig.TypeIds()" in plans:
         pieces = [ref_value(t) for t in re.findall(r"\bTypeId\s*=\s*(BossRushItemIds\.\w+)\s*,", source(STORM_ARMS))]
-        if len(pieces) != 10 or None in pieces or len(set(pieces)) != 10:
-            errors.append("StormArmsConfig.Pieces 要正好 10 件、物品号各不相同，解析到 %r" % pieces)
+        if len(pieces) != 13 or None in pieces or len(set(pieces)) != 13:
+            errors.append("StormArmsConfig.Pieces 要正好 13 件、物品号各不相同，解析到 %r" % pieces)
         expected |= {p for p in pieces if p is not None}
     if len(expected) < 200:
         errors.append("注册计划解析到的物品号过少（%d），解析可能失明" % len(expected))
@@ -277,6 +277,19 @@ def validate(root=ROOT):
             declare(ref_value(sling_id.group(1)), sling_icon.group(1), "BestiarySlingshot")
         if "return BestiarySlingshot.IconName;" not in bestiary_of:
             errors.append("BestiaryItems.IconNameOf 必须交出弹弓的图标名")
+
+    # 图标互换仍满足「一号一图」。单独核对发布前写入的图标和查询入口使用的图标。
+    pieces = re.findall(r"new\s+StormArmsPiece\s*\{([^{}]+)\}", source(STORM_ARMS))
+    for type_id, member, icon in ((500534, "StormKite", "bestiary_item_storm_kite"),
+                                  (500535, "StormHeart", "bestiary_item_storm_heart"),
+                                  (500536, "Stormscale", "bestiary_item_stormscale")):
+        matching = [p for p in pieces if re.search(r"\bTypeId\s*=\s*BossRushItemIds\." + member + r"\b", p)]
+        if ref_value("BossRushItemIds." + member) != type_id or type_id not in expected:
+            errors.append("%s 需在注册计划内使用物品号 %d" % (member, type_id))
+        if len(matching) != 1 or not re.search(r'\bIcon\s*=\s*"' + icon + '"', matching[0]):
+            errors.append("%s 的配置图标必须为 %s" % (member, icon))
+        if [name for name, _ in declared.get(type_id, [])] != [icon]:
+            errors.append("物品号 %d 在统一入口应绑定 %s" % (type_id, icon))
 
     for type_id in sorted(expected):
         rows = declared.get(type_id, [])

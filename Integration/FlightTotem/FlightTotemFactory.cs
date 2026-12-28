@@ -26,6 +26,21 @@ namespace BossRush
     {
         // ========== 状态 ==========
 
+        private const string AbilityNameKey = "BossRush_FlightTotem_Ability";
+
+        // 恢复存档变量后再刷新，覆盖从未穿上过的仓库、背包和巢穴中的旧图腾。
+        private void WatchLoadedFlightTotems(bool enabled)
+        {
+            ItemStatsSystem.Data.ItemTreeData.OnItemLoaded -= OnItemLoaded;
+            if (enabled) ItemStatsSystem.Data.ItemTreeData.OnItemLoaded += OnItemLoaded;
+        }
+
+        private void OnItemLoaded(Item item)
+        {
+            if (item != null && item.TypeID == FlightConfig.TotemTypeIdBase)
+                ConfigureFlightTotemEquipment(item);
+        }
+
         private bool flightTotemInitialized = false;
         private int flightTotemTypeId = FlightConfig.TotemTypeIdBase;
         private Item flightTotemPrefab = null;
@@ -84,50 +99,49 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 配置飞行图腾装备属性（使用 Float 存储以支持重铸）
+        /// 预制体、加载和旧装备共用。只刷新说明字段，保留旧存档及重铸记录。
         /// </summary>
-        private void ConfigureFlightTotemEquipment(Item item)
+        internal static void ConfigureFlightTotemEquipment(Item item)
         {
             if (item == null) return;
-
             try
             {
-                var config = FlightConfig.Instance;
-                DevLog("[FlightTotem] 配置飞行图腾属性...");
-
-                // 最大向上速度（Float存储，支持重铸）
-                item.Variables.Set(FlightConfig.VAR_MAX_UPWARD_SPEED, config.MaxUpwardSpeed);
-                item.Variables.SetDisplay(FlightConfig.VAR_MAX_UPWARD_SPEED, true);
-
-                // 加速时间（Float存储，支持重铸）
-                item.Variables.Set(FlightConfig.VAR_ACCELERATION_TIME, config.AccelerationTime);
-                item.Variables.SetDisplay(FlightConfig.VAR_ACCELERATION_TIME, true);
-
-                // 滑翔水平系数（Float存储，支持重铸）
-                item.Variables.Set(FlightConfig.VAR_GLIDING_MULTIPLIER, config.GlidingHorizontalSpeedMultiplier);
-                item.Variables.SetDisplay(FlightConfig.VAR_GLIDING_MULTIPLIER, true);
-
-                // 缓慢下落速度（Float存储，取绝对值便于显示）
-                item.Variables.Set(FlightConfig.VAR_DESCENT_SPEED, Mathf.Abs(config.SlowDescentSpeed));
-                item.Variables.SetDisplay(FlightConfig.VAR_DESCENT_SPEED, true);
-
-                // 启动体力消耗（Float存储，支持重铸）
-                item.Variables.Set(FlightConfig.VAR_STARTUP_STAMINA, config.StartupStaminaCost);
-                item.Variables.SetDisplay(FlightConfig.VAR_STARTUP_STAMINA, true);
-
-                // 飞行体力消耗（Float存储，支持重铸）
-                item.Variables.Set(FlightConfig.VAR_FLIGHT_STAMINA_DRAIN, config.StaminaDrainPerSecond);
-                item.Variables.SetDisplay(FlightConfig.VAR_FLIGHT_STAMINA_DRAIN, true);
-
-                // 滑翔体力消耗（Float存储，支持重铸）
-                item.Variables.Set(FlightConfig.VAR_GLIDING_STAMINA_DRAIN, config.SlowDescentStaminaDrainPerSecond);
-                item.Variables.SetDisplay(FlightConfig.VAR_GLIDING_STAMINA_DRAIN, true);
-
-                DevLog("[FlightTotem] 属性配置完成（Float存储，支持重铸）");
+                // 官方 CustomData 在展示字符串时查本地化表，存键可让同一件物品跟随语言切换。
+                if (item.Variables.GetString(FlightConfig.VAR_ABILITY_KEY) != AbilityNameKey)
+                    item.Variables.Set(FlightConfig.VAR_ABILITY_KEY, AbilityNameKey);
+                item.Variables.SetDisplay(FlightConfig.VAR_ABILITY_KEY, true);
+                SetFlightStats(item);
+                // 滑翔横移、实际下落速度和体力变化不能用旧面板的三个常量描述。
+                item.Variables.SetDisplay(FlightConfig.VAR_GLIDING_MULTIPLIER, false);
+                item.Variables.SetDisplay(FlightConfig.VAR_DESCENT_SPEED, false);
+                item.Variables.SetDisplay(FlightConfig.VAR_GLIDING_STAMINA_DRAIN, false);
             }
             catch (Exception e)
             {
                 DevLog($"[FlightTotem] 配置属性失败: {e.Message}");
+            }
+        }
+
+        private static void SetFlightStats(Item item)
+        {
+            var config = FlightConfig.Instance;
+            SetFlightStat(item, FlightConfig.VAR_MAX_UPWARD_SPEED, config.MaxUpwardSpeed);
+            SetFlightStat(item, FlightConfig.VAR_ACCELERATION_TIME, config.AccelerationTime, "s");
+            SetFlightStat(item, FlightConfig.VAR_STARTUP_STAMINA, config.StartupStaminaCost);
+            SetFlightStat(item, FlightConfig.VAR_FLIGHT_STAMINA_DRAIN, config.StaminaDrainPerSecond, "/s");
+        }
+
+        private static void SetFlightStat(Item item, string key, float value, string unit = "")
+        {
+            string text = value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + unit;
+            if (item != null)
+            {
+                if (item.Variables.GetString(key) != text) item.Variables.Set(key, text);
+                item.Variables.SetDisplay(key, true);
+            }
+            else
+            {
+                LocalizationHelper.InjectLocalization(text, text);
             }
         }
 
@@ -187,14 +201,12 @@ namespace BossRush
         /// 注入飞行图腾属性本地化
         /// 注意：CustomData 使用 "Var_" + 键 作为本地化键
         /// </summary>
-        private void InjectFlightTotemStatLocalizations()
+        internal static void InjectFlightTotemStatLocalizations()
         {
-            var config = FlightConfig.Instance;
 
             // 翻滚键
             LocalizationHelper.InjectLocalization("Var_" + FlightConfig.VAR_ABILITY_KEY, L10n.T("翻滚键", "Dash"));
-            LocalizationHelper.InjectLocalization("腾云", "腾云");
-            LocalizationHelper.InjectLocalization("Soar", "Soar");
+            LocalizationHelper.InjectLocalization(AbilityNameKey, L10n.T("腾云", "Soar"));
 
             // 最大向上速度
             LocalizationHelper.InjectLocalization("Var_" + FlightConfig.VAR_MAX_UPWARD_SPEED, L10n.T("最大向上速度", "Max Upward Speed"));
@@ -217,34 +229,7 @@ namespace BossRush
             // 滑翔体力消耗
             LocalizationHelper.InjectLocalization("Var_" + FlightConfig.VAR_GLIDING_STAMINA_DRAIN, L10n.T("滑翔体力消耗", "Gliding Stamina Drain"));
 
-            // ========== 属性值本地化（防止显示星号）==========
-            // 最大向上速度值
-            string maxSpeedVal = config.MaxUpwardSpeed.ToString("0.#");
-            LocalizationHelper.InjectLocalization(maxSpeedVal, maxSpeedVal);
-
-            // 加速时间值
-            string accelVal = config.AccelerationTime.ToString("0.#") + "s";
-            LocalizationHelper.InjectLocalization(accelVal, accelVal);
-
-            // 滑翔水平系数值
-            string glidingVal = config.GlidingHorizontalSpeedMultiplier.ToString("0.#");
-            LocalizationHelper.InjectLocalization(glidingVal, glidingVal);
-
-            // 缓慢下落速度值
-            string descentVal = config.SlowDescentSpeed.ToString("0.#");
-            LocalizationHelper.InjectLocalization(descentVal, descentVal);
-
-            // 启动体力消耗值
-            string startupVal = config.StartupStaminaCost.ToString("0.#");
-            LocalizationHelper.InjectLocalization(startupVal, startupVal);
-
-            // 飞行体力消耗值
-            string flightDrainVal = config.StaminaDrainPerSecond.ToString("0.#") + "/s";
-            LocalizationHelper.InjectLocalization(flightDrainVal, flightDrainVal);
-
-            // 滑翔体力消耗值
-            string glidingDrainVal = config.SlowDescentStaminaDrainPerSecond.ToString("0.#") + "/s";
-            LocalizationHelper.InjectLocalization(glidingDrainVal, glidingDrainVal);
+            SetFlightStats(null);
         }
     }
 }

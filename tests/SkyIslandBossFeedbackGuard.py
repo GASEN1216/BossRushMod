@@ -1,7 +1,7 @@
 """天空岛头目 / 岛主招式的「光 + 声」回执接线（2026-09-27 发版复审补的两层）。
 
 此前所有头目招式都没有音效、结算没有光、换阶段与倒下只有字幕。这里钉住：
-1. 五种一次性音效由 tools/gen_sky_island_sfx.py 可复现生成，且 SkyIslandBossSfx.Files 与枚举顺序、生成表逐一对应；
+1. 四声头目回执由 tools/gen_map_sfx.py 取自录音，桩碎继续由 tools/gen_sky_island_sfx.py 可复现生成，且 SkyIslandBossSfx.Files 与枚举顺序、生成表逐一对应；
 2. 音效有节流（同一种 0.08 s 内一次）与距离门（45 m），闪光有同时盏数上限（URP 逐像素光预算）；
 3. 调用点：每个 Boss 预警圈画出来就响蓄力声；custom 招式（无官方火球）补落地闷响、官方火球招式不重复；
    十一位档案 Boss 倒下统一经 RaiseDefeated 放倒下回执且先于剧情回调；四位多阶段 Boss 跨档时放换阶段回执；
@@ -27,6 +27,7 @@ FILES = {
     "storm": SKY / "SkyIslandStormBoss.cs",
     "voice": SKY / "SkyIslandBossVoice.cs",
     "gen": ROOT / "tools" / "gen_sky_island_sfx.py",
+    "recorded": ROOT / "tools" / "gen_map_sfx.py",
 }
 CUES = ["boss_telegraph.wav", "boss_impact.wav", "boss_shatter.wav", "boss_phase.wav", "boss_defeat.wav", "homecoming_bell.wav"]
 
@@ -85,6 +86,10 @@ def check(code):
     for i, name in enumerate(["Telegraph", "Impact", "Shatter", "Phase", "Defeat", "Toll"]):
         need(errors, enum, "%s = %d" % (name, i), "SkyIslandBossCue.%s 必须等于 %d（下标对应 Files）" % (name, i))
     for cue in CUES:
+        if cue.startswith("boss_") and cue != "boss_shatter.wav":
+            if code["recorded"].count('"SkyIsland/' + cue + '"') != 1 or cue in gen:
+                errors.append(cue + " 应当只由 gen_map_sfx.py 剪辑")
+            continue
         if not re.search(r'"%s":\s*[0-9.]+' % re.escape(cue), gen):
             errors.append("tools/gen_sky_island_sfx.py 的 DURATIONS 缺 %s（音效必须可复现生成并过 --check）" % cue)
         if 'name == "%s"' % cue not in gen:
@@ -154,7 +159,7 @@ def reverse_checks(code):
         ("forge", "tint, 0, !blast);", "tint, 0, true);"),
         ("forge", "SkyIslandImpactFx.DefeatBurst(null, position, DefeatTint(profile));", ""),
         ("sickle", "SkyIslandImpactFx.PhaseBurst(context.Root, boss.transform.position, SweepTint);", ""),
-        ("gen", '"boss_phase.wav": 1.6', '"boss_phase_x.wav": 1.6'),
+        ("recorded", '"SkyIsland/boss_phase.wav"', '"SkyIsland/boss_phase_x.wav"'),
         ("voice", "if (profile == null)", "if (profile != null)"),
     ]
     failures = []

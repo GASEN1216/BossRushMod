@@ -3343,9 +3343,9 @@
   {
    "kind": "patrol_slot",
    "id": "Patrol_E_10",
-   "x": -24.748,
+   "x": -23.323,
    "y": 18.0,
-   "z": 54.378,
+   "z": 54.853,
    "footprint": 0.0,
    "clearRadius": 0.5,
    "mesh": "character"
@@ -3393,9 +3393,9 @@
   {
    "kind": "patrol_slot",
    "id": "Patrol_E_15",
-   "x": 7.146,
+   "x": 6.624,
    "y": 18.0,
-   "z": 70.566,
+   "z": 67.639,
    "footprint": 0.0,
    "clearRadius": 0.5,
    "mesh": "character"

@@ -36,6 +36,7 @@ internal static class Program
         FirstTrainFallsBack();
         DemoThenSwitch();
         ExpressSkipsDwell();
+        SceneryDoesNotDispatch();
         ConditionalExits();
         ReturnVisit();
         Determinism();
@@ -123,6 +124,27 @@ internal static class Program
             if (t.Event == wanted && t.Phase == phase) return t;
         }
         throw new InvalidOperationException("找不到种子");
+    }
+
+    private static void SceneryDoesNotDispatch()
+    {
+        int seed;
+        var active = FindReturn(LastShiftEvent.Express, LastShiftPhase.Approach, out seed);
+        var scenery = new LastShiftTimetable(seed, true);
+        int events = 0, dispatches = 0;
+        active.PhaseChanged += (a, b) => events++;
+        scenery.PhaseChanged += (a, b) => dispatches++;
+        bool same = true;
+        for (int frame = 0; frame < 12 * 200; ++frame)
+        {
+            active.Tick(1.0 / 12, 0, 0);
+            scenery.TickScenery(1.0 / 12, 0, 0);
+            same &= active.Trip == scenery.Trip && active.Phase == scenery.Phase
+                && active.Cars().Count == scenery.Cars().Count
+                && Math.Abs(active.LeadZ - scenery.LeadZ) < 1e-6;
+        }
+        Check(events >= 4 && same, "阵亡镜头里的列车按原时刻表过站并换班");
+        Check(dispatches == 0, "阵亡镜头里换班不得派发押运、补货、字幕事件");
     }
 
     private static void ExpressSkipsDwell()

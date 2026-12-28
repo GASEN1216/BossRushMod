@@ -63,6 +63,11 @@ namespace BossRush
             return true;
         }
 
+        internal void TickFloats(Vector3 at, float delta)
+        {
+            if (sluice != null) sluice.TickFloats(at, delta);
+        }
+
         internal bool Tick(CharacterMainControl player, float advance)
         {
             if (advance <= 0f || player == null || player != CharacterMainControl.Main || player.Health == null || player.Health.IsDead

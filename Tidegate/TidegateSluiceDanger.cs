@@ -101,6 +101,23 @@ namespace BossRush
             inMarkedCore = core;
             bool training = hold.Teach(active && range <= Approach * Approach, delta);
             bool fatal = hold.Step(core && !training, delta);
+            DrawIntake(lake, delta, range, core, active);
+            return fatal;
+        }
+
+        // 浮筒与水面同高，倒下后不再推进卷入计时、预警与伤害。
+        internal void TickFloats(Vector3 at, float delta)
+        {
+            if (marks == null || boundary == null || !boundary.enabled || !marks.activeInHierarchy || !(delta > 0f)) return;
+            float lake = tide.LagoonLevel;
+            flowing = TidegateIntakeHold.Flowing(tide.SluiceOpen, previousLake, lake, tide.Level, bed, delta, flowing);
+            previousLake = lake;
+            float dx = at.x - center.x, dz = at.z - center.z;
+            DrawIntake(lake, delta, dx * dx + dz * dz, false, flowing);
+        }
+
+        private void DrawIntake(float lake, float delta, float range, bool core, bool active)
+        {
             float y = Math.Max(lake, bed) + 0.12f;
             if (Math.Abs(markY - y) > 0.01f)
             {
@@ -122,7 +139,6 @@ namespace BossRush
             }
             Drift(lake, delta);
             if (range < BoomSight * BoomSight) DriftBoom(lake);
-            return fatal;
         }
 
         private Color Quiet { get { return floats != null ? Color.clear : Idle; } }

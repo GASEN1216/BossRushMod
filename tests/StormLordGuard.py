@@ -189,7 +189,13 @@ def main():
         if any(k in move for k in ("AddComponent<MeshRenderer>", "CopyPart(", "new BossFxFan(", "new StormEnvoyLamp(")):
             need(lets_go(move), "13 %s 地上铺着扇面或手里提着灯，被打断时没人收它" % name)
     need("ink.Paint(BossSignatureFx.Ink, shade * left, 1f, 0f); heat.Paint(fire, glow * left, 1f, 0f);" in body(lairs, "private void Fans(float left)"), "13 添煤的两层扇面要按剩几成淡")
-    need("Arena.Scatter(t - (seconds - 1.2f));" in body(lord, "private IEnumerator Away()"), "13 等不到人飞走时，场上的大件也要一件件收")
+    away = body(lord, "private IEnumerator Away()")
+    # Scatter 的零点收月亮，之前 1.1 秒就开始砸箱子。提前调用会从 2.2 秒起就拆场。
+    need(away.count("Arena.Scatter(") == 1
+         and "if (t >= seconds - 1.2f) Arena.Scatter(t - (seconds - 0.2f));" in away,
+         "13 飞走时只在最后 1.2 秒逐件收箱子，纸月亮在拆场前 0.2 秒收走")
+    ordered(away, ["const float seconds = 4.5f;", "for (float t = 0f; t < seconds; t += Dt)",
+                   "Arena.Scatter(", "yield return null;"], "13 飞走时每帧最多收一件")
     rain = body(moves, "class StormLordRain :")
     need("Fx.After = (dt, left) => { limp = true; ebb = left; Draw(dt); };" in rain and "if (limp) { p.y -= sunk;" in rain and "? 0f : here) * ebb;" in rain and "? 0f : ebb * here * spin" in rain, "13 悬雨被打断时雨针要掉下来、连落影一起淡")
     need("L.Body.Stain(parts[i][k], shade[i] * left);" in body(moves, "class StormLordDecoy :") and "shade[i] = 0.55f * show;" in body(moves, "class StormLordDecoy :"), "13 疑影演到一半它倒下，地上的剪影要跟着淡")

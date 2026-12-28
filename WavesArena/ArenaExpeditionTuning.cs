@@ -515,7 +515,7 @@ namespace BossRush
 
         /// <summary>悬赏令「赏格」一栏：每行一句，第二项为 true 的是吃亏的那句（朱字）。</summary>
         internal static List<KeyValuePair<string, bool>> RewardLines(ArenaExpeditionTier tier, ArenaExpeditionLineup lineup,
-            ArenaExpeditionLength length, int poolCount, int raise)
+            ArenaExpeditionLength length, int poolCount, int raise, bool duel = false)
         {
             List<KeyValuePair<string, bool>> lines = new List<KeyValuePair<string, bool>>();
             raise = ArenaExpeditionRaise.Clamp(tier, raise);
@@ -558,8 +558,8 @@ namespace BossRush
                     lines.Add(new KeyValuePair<string, bool>(L10n.T("带词缀的首领多掉 " + extra + " 件",
                         "Bosses with affixes drop " + extra + " extra"), false));
                 }
-                int waves = WavesFor(length, poolCount);
-                bool partial = length != ArenaExpeditionLength.Full && waves < poolCount;
+                int waves = duel ? 1 : WavesFor(length, poolCount);
+                bool partial = duel || length != ArenaExpeditionLength.Full && waves < poolCount;
                 if (partial)
                 {
                     lines.Add(new KeyValuePair<string, bool>(L10n.T("通关箱按 " + waves + " / " + poolCount + " 波折算",

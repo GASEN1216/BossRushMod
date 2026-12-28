@@ -109,6 +109,7 @@ internal static class Program
         Check(Time.timeScale == 0f && Cursor.visible && Cursor.lockState == CursorLockMode.None,
             "first consumer pauses and opens cursor");
         View first = View.ActiveView;
+        Check(BossRushUIKit.BlocksOfficialViewKeys, "camera placeholder cannot let shortcuts through");
         Check(first != null && first.gameObject.Disabled, "a captured cursor is released through the game's active view");
         var zombie = ZombieModeUIHelper.ClaimModalInput(zombieToken, "ZombieChoice");
         Check(BossRushUIKit.ModalInputLeaseCount == 2 && ZombieModeUIHelper.ModalInputLeaseCount == 2,
@@ -197,16 +198,19 @@ internal static class Program
         var nest = BossRushUIKit.ClaimModalInput(new GameObject(), "PetNest");
         BossRushUIKit.EnforceModalInputPause();
         Check(View.ActiveView == null, "normal free cursor does not change active views");
+        Check(BossRushUIKit.BlocksOfficialViewKeys, "free pointer does not let inventory open under a modal");
         Cursor.visible = false;
         BossRushUIKit.EnforceModalInputPause();
         Check(View.ActiveView != null, "capture that starts after opening is detected even without a lock");
         var mailbox = new GameObject().AddComponent<View>();
         mailbox.Open();
+        Check(!BossRushUIKit.BlocksOfficialViewKeys, "a real view can still be dismissed with its shortcut");
         BossRushUIKit.EnforceModalInputPause();
         nest.Release();
         Check(View.ActiveView == mailbox && Cursor.visible && !mailbox.gameObject.Reactivated,
             "a real view replacing the modal keeps its cursor and input block");
         mailbox.Close();
+        Check(!BossRushUIKit.BlocksOfficialViewKeys, "shortcuts restored after last lease");
 
         DialogueManager.IsDialogueActive = true;
         Cursor.visible = false;

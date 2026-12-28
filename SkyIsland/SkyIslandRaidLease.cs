@@ -17,6 +17,9 @@ namespace BossRush
         internal const string BundleRelativePath = "Assets/arenas/sky_island_raid";
         /// <summary>岛面、房屋、草木、水、云海都在这一包里（SkyIslandSurface）。缺了它场景进得去、岛装不出来，人被送回基地，入场费已经收了。</summary>
         internal const string SurfaceRelativePath = "Assets/SkyIsland/skyisland_surface";
+        // 由 run_surface.py 按最终发布文件写入。旧资源包长度不同，仍按原来的兼容规则检查。
+        internal const long SurfaceReleaseBytes = 219586852L;
+        internal const string SurfaceReleaseHash = "e6a2cd3f1c2dea73136d96999124fbbde936a6320b6fa4f66f3530676da58f5e";
         private AssetBundle bundle, surface;
         private bool releaseRequested, subscribed, loading, returning, initializing, returnFailed, evacuationSettled;
         private TimeOfDayConfig timeOfDay;
@@ -79,31 +82,84 @@ namespace BossRush
         {
             try
             {
-                if (!IsWhole(BossRushPacks.AssetPath(BundleRelativePath))) return BundleRelativePath;
-                return IsWhole(BossRushPacks.AssetPath(SurfaceRelativePath)) ? null : SurfaceRelativePath;
+                if (!ModRaidLease.IsWhole(BossRushPacks.AssetPath(BundleRelativePath))) return BundleRelativePath;
+                return ModRaidLease.IsWhole(BossRushPacks.AssetPath(SurfaceRelativePath)) ? null : SurfaceRelativePath;
             }
             catch (Exception) { return BundleRelativePath; }
         }
 
-        /// <summary>
-        /// 文件在，长度也和包头里写的一样。下载断在半路时文件照样在，Unity 只读开头的目录也照样打得开，
-        /// 要到读完条、装岛的时候才报错，入场费已经收了。只读开头几十个字节。
-        /// </summary>
-        private static bool IsWhole(string path)
+        internal enum Verification { Ready, Pending, Damaged }
+
+        /// <summary>同一版文件只读一次。校验线程不引用 Unity 对象，不占用装载器，不保留大数组。</summary>
+        internal sealed class SurfaceVerifier
         {
-            if (!File.Exists(path)) return false;
-            using (FileStream file = File.OpenRead(path))
+            private readonly object gate = new object();
+            private readonly long expectedBytes;
+            private readonly string expectedHash;
+            private string path;
+            private long modified;
+            private Verification result;
+            private bool running;
+
+            internal SurfaceVerifier(long bytes, string hash)
             {
-                var head = new byte[64];
-                int read = file.Read(head, 0, head.Length);
-                // 包头：签名、4 字节格式号、两段引擎版本，三段文字都以 0 收尾；接着 8 字节总长，高位在前。
-                int at = "UnityFS".Length + 1 + 4;
-                for (int ends = 0; ends < 2 && at < read; at++) if (head[at] == 0) ends++;
-                if (at + 8 > read) return false;
-                long total = 0;
-                for (int i = 0; i < 8; i++) total = total << 8 | head[at + i];
-                return total == file.Length;
+                expectedBytes = bytes;
+                expectedHash = hash;
             }
+
+            internal Verification Check(string file)
+            {
+                try
+                {
+                    FileInfo info = new FileInfo(file);
+                    if (!info.Exists) return Verification.Damaged;
+                    if (info.Length != expectedBytes) return Verification.Ready; // 旧版仍须通过 IsWhole
+                    long stamp = info.LastWriteTimeUtc.Ticks;
+                    lock (gate)
+                    {
+                        if (running) return Verification.Pending;
+                        if (file == path && modified == stamp) return result;
+                        running = true;
+                        try
+                        {
+                            if (System.Threading.ThreadPool.QueueUserWorkItem(_ => Verify(file, stamp)))
+                                return Verification.Pending;
+                        }
+                        catch (Exception) { running = false; throw; }
+                        running = false;
+                        return Verification.Damaged;
+                    }
+                }
+                catch (Exception) { return Verification.Damaged; }
+            }
+
+            private void Verify(string file, long stamp)
+            {
+                string digest = null;
+                try
+                {
+                    using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                        128 * 1024, FileOptions.SequentialScan))
+                    using (var hash = System.Security.Cryptography.SHA256.Create())
+                        digest = BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "");
+                }
+                catch (Exception) { /* 文件可能正在替换。下次进门时再试，不缓存读取异常。 */ }
+                lock (gate)
+                {
+                    path = digest == null ? null : file;
+                    modified = stamp;
+                    result = string.Equals(digest, expectedHash, StringComparison.OrdinalIgnoreCase)
+                        ? Verification.Ready : Verification.Damaged;
+                    running = false;
+                }
+            }
+        }
+
+        private static readonly SurfaceVerifier surfaceVerifier = new SurfaceVerifier(SurfaceReleaseBytes, SurfaceReleaseHash);
+
+        internal static Verification CheckSurface()
+        {
+            return surfaceVerifier.Check(BossRushPacks.AssetPath(SurfaceRelativePath));
         }
 
         internal void Prepare(string modDirectory, TimeOfDayConfig template)

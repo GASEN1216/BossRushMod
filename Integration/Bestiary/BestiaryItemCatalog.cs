@@ -49,7 +49,7 @@ namespace BossRush
         private static readonly int[] ArmorLevelByTier = { 2, 3, 4, 5, 6 };
         internal const int StormArmorLevel = 7;
         private static readonly int[] WeaponDpsByTier = { 70, 90, 105, 120, 130 };
-        private static readonly int[] StormWeaponDpsByTier = { 100, 130, 150, 175, 190 };
+        private const int StormWeaponDps = 190;
         private static readonly int[] WeaponDurabilityByTier = { 100, 100, 150, 220, 300 };
         private static readonly int[] StormWeaponDurabilityByTier = { 175, 260, 375, 550, 750 };
         /// <summary>岚染版装备价值是本体的 2.5 倍（名册 3.1）。</summary>
@@ -249,7 +249,7 @@ namespace BossRush
         {
             if (GearSlotOf(typeId) != BestiaryItemIds.GearWeapon) return 0;
             int t = TierOf(typeId) - 1;
-            return IsStormGear(typeId) ? StormWeaponDpsByTier[t] : WeaponDpsByTier[t];
+            return IsStormGear(typeId) ? StormWeaponDps : WeaponDpsByTier[t];
         }
 
         /// <summary>
@@ -280,7 +280,9 @@ namespace BossRush
         /// <summary>武器每发伤害（近战是每下）：按名册持续秒伤与上面的手感参数反解。不是武器返回 0。</summary>
         internal static float WeaponDamageOf(int typeId)
         {
-            int dps = WeaponSustainedDpsOf(typeId);
+            float dps = WeaponSustainedDpsOf(typeId);
+            // 岚染注射枪把标记的 8% 也算进 190，首次未标记命中较低。
+            if (IsStormGear(typeId) && TraitOf(typeId) == TraitMark) dps /= 1f + MarkBonus;
             if (dps <= 0) return 0f;
             int biome = BiomeOf(typeId);
             if (IsMeleeWeapon(biome)) return dps / WeaponFireRate[biome];

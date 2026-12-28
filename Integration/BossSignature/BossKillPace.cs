@@ -23,6 +23,24 @@ namespace BossRush
         internal float Seconds { get { return seconds > 0f ? seconds : BossKillPaceRules.SecondsFor(health != null ? health.MaxHealth : 0f, strength); } }
         /// <summary>不归这里管的 Boss（官方的、别的 Mod 的）也挂一个空的，免得每一发子弹都重认一遍。</summary>
         internal bool Exempt { get; private set; }
+        // 暂时岚化不得重置已有首领的时钟，也不得在离开风眼后多留一个限速器。
+        internal static System.Action SaveEnrollment(CharacterMainControl boss)
+        {
+            BossKillPace original = Of(boss);
+            bool wasExempt = original == null || original.Exempt;
+            float scale = original != null ? original.strength : 1f;
+            float limit = original != null ? original.seconds : 0f;
+            return () =>
+            {
+                if (boss == null) return;
+                BossKillPace current = boss.GetComponent<BossKillPace>();
+                if (current == null || (original != null && current != original)) return;
+                current.Exempt = wasExempt;
+                current.strength = scale;
+                current.seconds = limit;
+            };
+        }
+
         private BossKillClock clock;
         private Health health;
         private float seconds, strength = 1f, raw;
@@ -56,6 +74,13 @@ namespace BossRush
                 BossKillPace pace = Of(health.TryGetCharacter());
                 if (pace == null || pace.Exempt) return damage;
                 float weight = Weight(health, info.elementFactors);
+                // 原版雨天火倍率再减 0.15，基础免火的幽灵因此会被断界戟打出超过上限的血。
+                // 只截住玩家对本 Mod 首领造成的负总伤害。保留正和混合元素的折算、原生治疗和脚本伤害。
+                if (weight < 0f)
+                {
+                    pace.raw = 0f;
+                    return 0f;
+                }
                 pace.raw = damage * weight;
                 if (!(pace.raw > 0f)) return damage;
                 float life = health.CurrentHealth, maxHealth = health.MaxHealth, seconds = pace.Seconds;
@@ -84,6 +109,25 @@ namespace BossRush
                 filtered[i] = new ElementFactor(ElementTypes.fire, 0f);
             }
             if (filtered != null) info.elementFactors = filtered;
+        }
+
+        /// <summary>兼容未经过元素过滤的受伤事件，记录延迟治疗最多可退的进度。</summary>
+        internal static float FireRefundLimit(Health health, DamageInfo info)
+        {
+            if (health == null || !(info.finalDamage > 0f) || Scripted(info)
+                || !ZombieModeDamageRuntime.IsPlayerSideAttack(info.fromCharacter)) return 0f;
+            BossKillPace pace = health.GetComponentInParent<BossKillPace>();
+            return pace == null || pace.Exempt ? 0f : Math.Min(info.finalDamage,
+                pace.clock.RefundLimit(health.CurrentHealth, health.MaxHealth));
+        }
+
+        /// <summary>只在延迟治疗实际到账时退进度，没加上的血不算。</summary>
+        internal static void RefundFire(Health health, float before, float limit)
+        {
+            if (health == null || !(limit > 0f) || !(health.CurrentHealth > before)) return;
+            BossKillPace pace = health.GetComponentInParent<BossKillPace>();
+            if (pace != null && !pace.Exempt)
+                pace.clock.Refund(health.CurrentHealth - before, limit, health.MaxHealth);
         }
 
         /// <summary>脚本扣的血（处决、清场、撞车、砸月亮）不减。灼烧也可能是真实伤害：龙息那条每层每跳扣最大生命的 0.3%，漏过去半分钟就能烧死任何 Boss。</summary>

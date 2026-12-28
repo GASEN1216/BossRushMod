@@ -12,6 +12,7 @@ internal static partial class Program
         TraitTable();
         TraitDpsCaps();
         TraitRules();
+        StormRhythm();
         SetConditionTable();
     }
 
@@ -44,22 +45,60 @@ internal static partial class Program
             float dps = BestiaryItemCatalog.EffectiveSingleTargetDps(weapon);
             float sdps = BestiaryItemCatalog.EffectiveSingleTargetDps(storm);
             Check(dps <= 132f + 1e-3f, "本体单体秒伤不超过 132：群系 " + b + " = " + dps);
-            Check(sdps <= 190f + 1e-3f, "岚染单体秒伤不超过 190：群系 " + b + " = " + sdps);
+            Check(Math.Abs(sdps - 190f) <= 1e-3f, "岚染持续秒伤等于 190，群系 " + b + " = " + sdps);
             Check(sdps > dps, "岚染比本体强 " + b);
             Eq(132f, BestiaryItemCatalog.DpsCapOf(weapon), "本体上限 " + b);
             Eq(190f, BestiaryItemCatalog.DpsCapOf(storm), "岚染上限 " + b);
             Check(dps >= RosterDps[RosterTier[b] - 1] - 1e-3f, "特性不削名册秒伤 " + b);
         }
-        // 注射枪（J-Lab，4 档 120 / 175）：标记 +8% 后 129.6 / 189。
+        // 注射枪（J-Lab）标记 +8% 后 129.6 / 190。
         float jl = BestiaryItemCatalog.EffectiveSingleTargetDps(BestiaryItemIds.Gear(5, BestiaryItemIds.GearWeapon, false));
         float jls = BestiaryItemCatalog.EffectiveSingleTargetDps(BestiaryItemIds.Gear(5, BestiaryItemIds.GearWeapon, true));
         Check(Math.Abs(jl - 129.6f) < 0.01f, "注射枪本体 129.6，实际 " + jl);
-        Check(Math.Abs(jls - 189f) < 0.01f, "注射枪岚染 189，实际 " + jls);
+        Check(Math.Abs(jls - 190f) < 0.01f, "注射枪岚染 190，实际 " + jls);
         float sz = BestiaryItemCatalog.EffectiveSingleTargetDps(BestiaryItemIds.Gear(7, BestiaryItemIds.GearWeapon, true));
         Check(sz >= 185f && sz <= 190f, "风暴区岚染在祝融档（约 188），实际 " + sz);
         // 连锁与溅射只打别的敌人：单体秒伤就是名册秒伤。
         Eq(130f, BestiaryItemCatalog.EffectiveSingleTargetDps(BestiaryItemIds.Gear(7, BestiaryItemIds.GearWeapon, false)), "电弧手枪单体 = 名册 130");
         Eq(130f, BestiaryItemCatalog.EffectiveSingleTargetDps(BestiaryItemIds.Gear(8, BestiaryItemIds.GearWeapon, false)), "浮石投掷器单体 = 名册 130");
+    }
+
+    private static void StormRhythm()
+    {
+        var move = new StormWeaponRhythm();
+        Check(!move.Refilled(4), "空仓拿起再填弹不触发");
+        move.Shot(2);
+        Check(!move.Refilled(5), "提前补弹不触发");
+        move.Shot(1);
+        Check(!move.Refilled(0) && move.Refilled(1) && !move.Refilled(2), "打空后第一颗进膛只出一次锈浪");
+        Check(!StormWeaponRhythm.LastRound(0) && !StormWeaponRhythm.LastRound(2) && StormWeaponRhythm.LastRound(1), "扣弹前末发");
+        Check(!move.Stab(.1f) && !move.Stab(.7f) && !move.Stab(2.3f), "草叉超时不接招");
+        Check(!move.Stab(2.9f) && move.Stab(3.5f) && !move.Stab(4.1f), "第三戳后重新计数");
+        Check(!move.Aim(true, true, false, 10f) && !move.Aim(true, false, false, 11f)
+              && !move.Aim(true, true, true, 11.2f), "冰霜狙移动打断");
+        Check(!move.Aim(true, true, false, 12f) && !move.Aim(false, true, false, 13f)
+              && !move.Aim(true, true, true, 13.2f), "关镜清空蓄力");
+        Check(!move.Aim(true, true, false, 14f) && move.Aim(true, true, true, 15.1f)
+              && !move.Aim(true, true, true, 15.2f), "瞄满一次只出一列冰脊");
+        Check(!StormWeaponRhythm.Hoist(false, 3f, 2f, 2.1f, 2.16f)
+              && StormWeaponRhythm.Hoist(false, 3f, 2f, 2.1f, 2.3f), "先拉满再顶");
+        Check(!StormWeaponRhythm.Hoist(true, 3f, 2f, 2.3f, 2.4f)
+              && !StormWeaponRhythm.Hoist(false, 3f, 2f, 1.1f, 2.4f)
+              && !StormWeaponRhythm.Hoist(false, 3f, 2f, 4f, 4f), "首领、旧松手和超时不顶");
+        Check(!StormWeaponRhythm.Conducts(false, false) && StormWeaponRhythm.Conducts(false, true)
+              && StormWeaponRhythm.Conducts(true, false), "只有带电和湿身目标导电");
+        Eq(3, StormWeaponRhythm.MaxStones, "最多三块真掩体");
+        string[] families = { "gz_lair_rustslime", "wh_lair_stackworm", "ls_lair_coalgolem", "fm_lair_haystack",
+            "tg_lair_mudeel", "jl_lair_vat", "ta_lair_iceworm", "sz_lair_thundercloud", "si_lair_floatstone" };
+        int[] counters = { 6, 3, 4, 2, 7, 1, 0, 8, 5 };
+        for (int i = 0; i < families.Length; i++)
+            for (int j = 0; j < families.Length; j++)
+            {
+                int id = BestiaryItemIds.Gear(j, BestiaryItemIds.GearWeapon, true);
+                bool good = StormBossRules.Counters(families[i], id);
+                Check(good == (counters[i] == j), "巢主克制配错 " + families[i] + " / " + id);
+                if (good) Eq(375f, StormBossRules.BreakDamage / StormBossRules.CounterFactor, "对应武器半伤断招");
+            }
     }
 
     private static void TraitRules()

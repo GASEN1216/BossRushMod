@@ -297,6 +297,8 @@ namespace BossRush
                 if (beamRise > 0f) { beamRise = 0f; Shader.SetGlobalVector(BeamAtId, Vector4.zero); }
                 return;
             }
+            const float BeamSpeed = 30f;
+            beam.Rotate(0f, BeamSpeed * dt, 0f, Space.World);
             beamRise = Mathf.MoveTowards(beamRise, 1f, dt / BeamRiseSeconds);
             Vector3 at = beam.position, aim = beam.right;
             Shader.SetGlobalVector(BeamAtId, new Vector4(at.x, at.y, at.z, BeamReach));

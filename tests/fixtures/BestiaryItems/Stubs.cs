@@ -217,6 +217,27 @@ namespace BossRush
         }
     }
 
+    /// <summary>只检查配方登记与检索。岚潮进度和材料表由 StormArmsGuard 读取生产代码核对。</summary>
+    internal static class StormKiteFormula
+    {
+        internal const string Id = "BossRush_StormKite";
+
+        internal static CraftingRecipe Entry()
+        {
+            return new CraftingRecipe
+            {
+                Id = Id,
+                LogPrefix = "[StormArms] ",
+                Build = delegate { return new CraftingFormula { id = Id }; },
+                ListMissingWarning = "工作台配方表不可用，岚鸢未登记",
+                IsUnlocked = delegate { return false; },
+                IsAvailable = delegate { return false; },
+                BlueprintTypeId = 0,
+                ResultTypeId = 500534,
+            };
+        }
+    }
+
     /// <summary>生产 StormBellFormula.Entry() 的替身：配方号与告警原句同生产（StormArmsGuard 核），只用来核注册表的条数、顺序与不重名；永远不可进表。</summary>
     internal static class StormBellFormula
     {

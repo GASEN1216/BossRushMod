@@ -204,7 +204,7 @@ namespace BossRush
         private void TickWaders(Vector3 position)
         {
             float level = tide.WaterLevelAt(position), depth = level - position.y;
-            if (depth > 0.03f && player != null)
+            if (depth > 0.03f && player != null && player.gameObject.activeInHierarchy)
             {
                 Vector3 going = player.Velocity;
                 going.y = 0f;

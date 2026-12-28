@@ -97,6 +97,15 @@ namespace UnityEngine.SceneManagement
 }
 
 namespace ItemStatsSystem.Stats { }
+namespace ItemStatsSystem.Data
+{
+    public static class ItemTreeData
+    {
+        public static event Action<Item> OnItemLoaded;
+        public static void Load(Item item) { OnItemLoaded?.Invoke(item); }
+    }
+}
+
 namespace ItemStatsSystem
 {
     public sealed class Item : UnityEngine.Object
@@ -107,9 +116,10 @@ namespace ItemStatsSystem
     }
     public sealed class VariableCollection
     {
-        internal readonly Dictionary<string, float> Values = new Dictionary<string, float>();
+        internal readonly Dictionary<string, string> Values = new Dictionary<string, string>();
         internal readonly Dictionary<string, bool> Displays = new Dictionary<string, bool>();
-        public void Set(string key, float value)
+        public string GetString(string key) => Values.TryGetValue(key, out var value) ? value : null;
+        public void Set(string key, string value)
         {
             TestTrace.Events.Add("set:" + key);
             Values[key] = value;

@@ -51,6 +51,7 @@ namespace BossRush
         internal float ModelScale;
         /// <summary>是否已激活进入战场。</summary>
         internal bool Activated;
+        internal System.Action ReleaseWindCub;
         /// <summary>CleanupOnce 幂等标记。</summary>
         internal bool CleanedUp;
         /// <summary>炫彩 / 异色特效（普通崽为 null，零对象零成本）。</summary>
@@ -240,6 +241,9 @@ namespace BossRush
                 // 激活后玩家看到的第一帧就是完整造型。其它血脉保留官方 preset 的随机装备。
                 await EquipCustomBossGearAsync(character, lineageKey);
                 PetNestBeasts.Dress(character, lineageKey);
+                // 从未激活的组件收不到 OnDestroy，取消补员也得归还模型租约。
+                var windCub = character.GetComponent<PetNestWindCub>();
+                if (windCub != null) handle.ReleaseWindCub = windCub.Release;
                 character.gameObject.name = "PetNest_Companion_" + (string.IsNullOrEmpty(lineageKey) ? "unknown" : lineageKey);
                 character.gameObject.SetActive(false);
             }
@@ -566,6 +570,9 @@ namespace BossRush
         {
             if (handle == null || handle.CleanedUp) return;
             handle.CleanedUp = true;
+            var release = handle.ReleaseWindCub;
+            handle.ReleaseWindCub = null;
+            if (release != null) release();
 
             DetachChromaAura(handle);
             if (handle.Character != null)
@@ -910,6 +917,15 @@ namespace BossRush
         {
             CharacterRandomPreset custom = ResolveCustomLineageBasePreset(lineageKey);
             if (custom != null) return custom;
+            if (PetNestWindCub.Kind(lineageKey) != StormEnvoyKind.None)
+            {
+                foreach (string key in SandstormChampionConfig.BasePresetNames)
+                {
+                    var source = ResolveSourcePreset(key);
+                    if (source != null) return source;
+                }
+                return null;
+            }
             if (PetNestBeasts.FamilyOf(lineageKey) != null) return PetNestBeasts.SourcePreset(lineageKey);
             return ResolveSourcePreset(lineageKey);
         }

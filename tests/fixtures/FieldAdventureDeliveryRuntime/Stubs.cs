@@ -269,6 +269,8 @@ namespace BossRush
     public class ModBehaviour
     {
         public GameObject GoblinCourierNpcInstanceForRuntime;
+        public static int MissingAssetLogs;
+        public static void CriticalLog(string key,string text) { if(key=="odd-parcel-station") MissingAssetLogs++; }
         public static void DevLog(string m) { Console.WriteLine(m); }
     }
     public struct SceneRuntimeContext { }
@@ -302,7 +304,7 @@ namespace BossRush
         { return TryGetRaid(owner,out player,out scene); }
         public static bool TryFindGround(Vector3 origin,float min,float max,out Vector3 result)
         { result=FixedGround ? GroundPosition : origin + new Vector3(min>20 ? 40 : min>2.9f ? 3 : 1,0,0); return Ground; }
-        public static bool TryFindGroundBands(Vector3 origin,float[] bands,out Vector3 result)
+        public static bool TryFindGroundBands(Vector3 origin,float[] bands,out Vector3 result,bool station=false)
         { result=default(Vector3); for(int i=0;i+1<bands.Length;i+=2) if(TryFindGround(origin,bands[i],bands[i+1],out result)) return true; return false; }
         public static void Notify(string cn,string en) { }
     }
@@ -323,8 +325,11 @@ namespace BossRush
         private AudioClip quack;
         private float shout,bounce;
         private ParticleSystem spray;
+        internal static bool MissingStation;
+        internal static int StationReads;
         public OddParcelVisual(GameObject parent,OddParcelKind kind,bool station,bool destination)
-        { this.kind=kind; root=new GameObject("VoiceHost"); root.transform.SetParent(parent.transform,false); if(!station) BuildVoice(); }
+        { if(station){ StationReads++; if(MissingStation) throw new System.IO.InvalidDataException(); }
+          this.kind=kind; root=new GameObject("VoiceHost"); root.transform.SetParent(parent.transform,false); if(!station) BuildVoice(); }
         public void Tick(float dt,float pressure,bool carried) { }
         // 爆发 / 声浪粒子属于共享 FxKit，执行回归只验证音量与叫声时序。
         private void PlayBurstFx(bool celebrate) { }

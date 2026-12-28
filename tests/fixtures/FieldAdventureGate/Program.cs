@@ -28,7 +28,7 @@ internal static class Program
         SpawnPositionHelper.Queries = 0;
         SpawnPositionHelper.Offset = Vector3.zero;
         Physics.Ground = true;
-        Physics.Wall = false;
+        Physics.Wall = Physics.CounterPinch = Physics.CounterEdge = false;
         Physics.Slope = 1;
         Physics.GroundOffset = 0;
         Physics.Raycasts = 0;
@@ -119,6 +119,16 @@ internal static class Program
         ModReject(()=>CharacterMainControl.Main.Health.IsDead=true,"dead player has no Mod raid");
         ModReject(()=>LevelManager.Instance.gameObject.scene=Scene("TidegateRaid_Copy",22),"unknown bundle scene is not guessed by name");
         Reset(); Vector3 point;
+        Reset(); Physics.CounterEdge=true;
+        Check(!FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point,true)
+              && FieldAdventureRoute.Queries==0,"counter over a ledge refused before pathfinding");
+        Check(FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point),"small cargo can still be set down");
+        Reset(); Physics.CounterPinch=true;
+        Check(!FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point,true),"counter cannot block a narrow route");
+        Reset();
+        Check(FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point,true) && point.y==0f,
+            "supported counter rests on the ground");
+        Reset();
         Check(FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point),"connected grounded clear candidate accepted");
         Check(point.sqrMagnitude>=64 && point.sqrMagnitude<=257 && SpawnPositionHelper.Queries==1,"accepted point preserves distance budget");
         Check(FieldAdventureRoute.Queries==1,"accepted point proves a walkable route exactly once");

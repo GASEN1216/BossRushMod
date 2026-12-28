@@ -15,6 +15,20 @@ namespace BossRush
     {
         private SkyIslandSurface surface;
 
+        private static bool SurfaceReady(out string reason)
+        {
+            reason = null;
+            SkyIslandRaidLease.Verification verification = SkyIslandRaidLease.CheckSurface();
+            if (verification != SkyIslandRaidLease.Verification.Ready)
+            {
+                reason = verification == SkyIslandRaidLease.Verification.Pending
+                    ? L10n.T("正在核对天空岛资源，请稍后再出发", "Checking the Sky Islands assets. Try again shortly")
+                    : L10n.T("天空岛观感包损坏，请重新安装地图资源", "The Sky Islands surface bundle is damaged. Reinstall the map assets");
+                return false;
+            }
+            return true;
+        }
+
         private IEnumerator DressSurface(int groundLayer, int wallLayer)
         {
             surface = new SkyIslandSurface(root);

@@ -73,7 +73,6 @@ namespace UnityEngine
         public float x, y, z, w;
         public static Quaternion identity { get { return new Quaternion { w = 1f }; } }
         public static Quaternion Euler(float ex, float ey, float ez) { return new Quaternion { x = ex, y = ey, z = ez, w = 1f }; }
-        // 潮位站门前斜面（CoverStationRampLip）要用；这套替身的包围盒不看旋转，只存不算。
         public static Quaternion LookRotation(Vector3 forward, Vector3 up) { return new Quaternion { w = 1f }; }
     }
     public struct Vector3
@@ -124,7 +123,8 @@ namespace UnityEngine
     public sealed class ParticleSystemRenderer : Renderer { }
     public sealed class LineRenderer : Renderer { }
     public class Collider : Component { public bool enabled = true, isTrigger; public virtual Bounds bounds { get { return new Bounds(); } } public bool Raycast(Ray ray, out RaycastHit hit, float distance) { return Physics.Raycast(ray.origin, ray.direction, out hit, distance, -1, QueryTriggerInteraction.Ignore); } }
-    public sealed class MeshCollider : Collider { }
+    public sealed class Mesh { public Bounds bounds; }
+    public sealed class MeshCollider : Collider { public Mesh sharedMesh; }
     public sealed class BoxCollider : Collider
     {
         public Vector3 center, size;

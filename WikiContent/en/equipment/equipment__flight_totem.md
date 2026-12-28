@@ -20,8 +20,10 @@ Equip this totem and **you can fly**: hold Dash to rise, let go and you drop.
 
 ### Parameters
 
-- Ascend speed: 10 u/s / Acceleration: 0.3s
-- Glide speed: same as walking / Glide descent: -0.8 u/s
+- Reach a maximum ascent speed of 10 units per second in 0.3 seconds.
+- Move at walking speed while gliding. Release Dash to fall faster.
+
+Reforging cannot change flight parameters.
 
 ### Stamina
 

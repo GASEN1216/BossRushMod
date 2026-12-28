@@ -387,8 +387,8 @@ def check_raise(errors):
 
     panel_src = read("WavesArena", "ArenaExpeditionOrderPanel.cs")
     panel = compact(panel_src)
-    require(errors, "newArenaExpeditionOrder(lineup,tier,length,CurrentRaise);" in panel,
-            "[Raise] 立誓必须把所选加码带进出征令")
+    require(errors, "newArenaExpeditionOrder(lineup,tier,length,CurrentRaise,Duel!=null?Duel.name:null);" in panel,
+            "[Raise] 立誓必须把所选加码和单挑目标带进出征令")
     refresh = compact(body_of(panel_src, "private void RefreshAll(bool animate)"))
     show_at = refresh.find("raiseRow.Show(tier,CurrentRaise,animate);")
     require(errors, 0 <= show_at < refresh.find("RebuildNotice(animate);"),

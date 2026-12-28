@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sourceNavigationSha256": "dc446f697e2eb6846b7b73dad499ab01e14877c10908abe9382767dc97605d4f",
+  "sourceNavigationSha256": "64f5a70e09ecc124c31b3ddb1195a44ffe41a739df5c7542d10f9e7482398c3c",
   "profiles": [
     {
       "regionId": "A",
@@ -614,9 +614,9 @@
     {
       "id": "Patrol_E_10",
       "regionId": "E",
-      "x": -24.748399,
+      "x": -23.322745,
       "y": 18.0,
-      "z": 54.377564
+      "z": 54.852745
     },
     {
       "id": "Patrol_E_11",
@@ -649,9 +649,9 @@
     {
       "id": "Patrol_E_15",
       "regionId": "E",
-      "x": 7.146495,
+      "x": 6.624358,
       "y": 18.0,
-      "z": 70.566434
+      "z": 67.639125
     },
     {
       "id": "Patrol_E_16",

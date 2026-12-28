@@ -1,5 +1,7 @@
 """末班编组站和潮闸镇的声音都要是真的（2026-12-25 owner：早先 16 段脚本合成的「换掉」）。
 
+望月川的 133 段现场音另查生成归属，避免换好后被旧脚本覆盖。
+
 钉四件事：
   1. 两个播放器里写到的每个 .wav，都在 tools/gen_map_sfx.py 里写明是从哪条录音剪的；Assets/Sounds 的这两个目录里没有来路不明的 .wav。
   2. 那份脚本只剪录音：不许出现造波形、造噪声的写法；每条素材都按 sha256 核对。旧的两份合成脚本不许回来，跑一次就会把录音盖掉。
@@ -60,18 +62,109 @@ def body(source, signature):
     return ""
 
 
+def check_moonwatch(made, errors):
+    """望月川分批换录音。每段现场音必须由且只由一份脚本生成。岚君独立生成。"""
+    old = ROOT / "tools/gen_moonwatch_sfx.py"
+    generated = set()
+    if old.is_file():
+        groups = assigned(ast.parse(old.read_text(encoding="utf-8-sig"))).get("GROUPS")
+        if not isinstance(groups, ast.Dict):
+            errors.append(f"{old.name} 需要用 GROUPS 登记尚未替换的声音")
+            return
+        for rows in groups.values:
+            for row in rows.elts:
+                key = f"Moonwatch/sfx_mw_{ast.literal_eval(row.elts[0])}.wav"
+                if key in generated:
+                    errors.append(f"{key} 在 GROUPS 重复登记")
+                generated.add(key)
+    recorded = {path for path in made if path.startswith("Moonwatch/sfx_mw_")}
+    for key in sorted(generated & recorded):
+        errors.append(f"{key} 由两份脚本生成，重跑会覆盖录音")
+    registered = generated | recorded
+    if len(registered) != 133:
+        errors.append(f"望月川现场音登记了 {len(registered)} 段，预期 133 段")
+    directory = ROOT / "Assets/Sounds/Moonwatch"
+    shipped = {f"Moonwatch/{path.name}" for path in directory.glob("sfx_mw_*.wav")
+               if not path.name.startswith("sfx_mw_lord_")}
+    if shipped:
+        for key in sorted(shipped - registered):
+            errors.append(f"{key} 没有生成来源")
+        for key in sorted(registered - shipped):
+            errors.append(f"{key} 登记过却没有成品")
+
+
+def check_actions(made, tables, tree, errors):
+    try:
+        masters = ast.literal_eval(tables["RECORDINGS"])
+        events = ast.literal_eval(tables["RECORDED"])
+        archives = {ast.literal_eval(k) for k in tables["SOURCES"].keys}
+    except (KeyError, ValueError, TypeError) as exc:
+        errors.append(f"共用回执、望月川多轨剪辑表读不出来 {exc}")
+        return
+    for key, (archive, member, digest, _) in masters.items():
+        if not re.fullmatch("[a-f0-9]{64}", digest):
+            errors.append(f"剪辑底本 {key} 没写 sha256")
+        if archive and archive not in archives:
+            errors.append(f"录音 {key} 没有登记原包 {archive}")
+        if not archive and (member not in made or member in events):
+            errors.append(f"只允许从原有潮闸镇、末班录音转剪，查 {key} 的来源 {member}")
+    used = set()
+    for name, (seconds, _, overlap, parts) in events.items():
+        if not parts or name.endswith("_loop.wav") != bool(overlap):
+            errors.append(f"剪辑表 {name} 为空或循环未交叠")
+        digests = set()
+        for at, key, *args in parts:
+            if at < 0 or at >= seconds or key not in masters:
+                errors.append(f"{name} 的 {key} 未登记或起点越界")
+                continue
+            used.add(key)
+            if masters[key][2] in digests:
+                errors.append(f"{name} 有动作重复使用同一底本 {key}")
+            digests.add(masters[key][2])
+    if used != set(masters):
+        errors.append(f"录音表和剪辑表有差异 {sorted(set(masters) ^ used)}")
+    render = next((node for node in tree.body if getattr(node, "name", "") == "render_recordings"), None)
+    if not render or compact(ast.unparse(render)).count("ifhashlib.sha256(raw).hexdigest()!=digest:raiseSystemExit(") < 2:
+        errors.append("剪辑前须核对原包和成员两层 sha256")
+    for cue, seconds in (("telegraph", .8), ("impact", .9), ("phase", 1.6), ("defeat", 2.4)):
+        path = "SkyIsland/boss_" + cue + ".wav"
+        if path not in events or events[path][0] != seconds:
+            errors.append(f"{path} 必须由录音剪辑，长度 {seconds} 秒")
+    for cue, hits in (("rotor_drop", (0, .5, 1, 1.5)), ("jet_sweep", (1,)), ("blackout", (.02,)),
+                      ("crusher_loop", (1.2, 3.6)), ("moon_drop", (2,)), ("ash_fall", (.55,))):
+        path = "Moonwatch/sfx_mw_" + cue + ".wav"
+        if path not in events or not set(hits) <= {p[0] for p in events[path][-1]}:
+            errors.append(f"{cue} 缺动作时点 {hits}")
+    drone = clean_source((ROOT / "Tidegate/TidegateDroneWreck.cs").read_text(encoding="utf-8-sig"))
+    land = body(drone, "private void Land()")
+    if ("warning.Fire(false)" not in land or "EnemyStrikeMark.Crash(target,Radius*.7f,CrashCue," not in land
+            or '"SFX/Combat/Hit/hit_mech_crit"' not in drone):
+        errors.append("无人机落地应独放官方 hit_mech_crit，火系落点需显式静音")
+    tele = compact(clean_source((ROOT / "Bestiary/Fx/BestiaryFxTelegraph.cs").read_text(encoding="utf-8-sig")))
+    shots = compact(clean_source((ROOT / "Bestiary/Fx/BestiaryFxOneShots.cs").read_text(encoding="utf-8-sig")))
+    if ("Fire(){Fire(true);}" not in tele or "BestiaryAbilityFx.Impact(at,style,radius,playFireSound);" not in tele
+            or "if(playFireSound)BestiaryFxPreparation.FireSound(at);" not in shots):
+        errors.append("无人机静音要传到 FireSound，其他火系预警保留原声")
+
+
 def main():
     errors = []
     tree = ast.parse((ROOT / SCRIPT).read_text(encoding="utf-8"))
     tables = assigned(tree)
-    # 只认三张成品表的键；脚本别处写到的文件名不算登记过。
+    # 只认四张成品表的键；脚本别处写到的文件名不算登记过。
     made = set()
-    for name in ("TAKES", "STRIKES", "LOOPS"):
+    for name in ("TAKES", "STRIKES", "LOOPS", "RECORDED"):
         table = tables.get(name)
         if isinstance(table, ast.Dict):
-            made |= {ast.literal_eval(key) for key in table.keys}
+            for node in table.keys:
+                key = ast.literal_eval(node)
+                if key in made:
+                    errors.append(f"{key} 在成品表重复登记")
+                made.add(key)
         else:
             errors.append(f"{SCRIPT} 的 {name} 读不出来")
+    check_moonwatch(made, errors)
+    check_actions(made, tables, tree, errors)
     if len(made) < 20:
         errors.append(f"{SCRIPT} 只登记了 {len(made)} 段成品，两张图一共二十来段")
     names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)} | {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}

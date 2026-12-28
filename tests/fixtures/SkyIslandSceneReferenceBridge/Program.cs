@@ -261,6 +261,7 @@ internal static class Program
         Check(RunLoad(foreignReference) == null, "cancellation never leaks into other maps' loads");
         int saves = LevelManager.SaveBeforeLoadCalls;
         var saveTrace = new List<string>();
+        StormEyeJourney.Capture = level => saveTrace.Add("kite:" + level.gameObject.name);
         BestiaryLostItems.BeforeSave = level => saveTrace.Add("return:" + level.gameObject.name);
         BestiaryLostItems.Capture = level => saveTrace.Add("snapshot:" + level.gameObject.name);
         manager.NotifySaveBeforeLoadScene(true);
@@ -269,7 +270,8 @@ internal static class Program
         Check(saveTrace.Count == 0, "suppressed saves do not dispatch a departure");
         foreignManager.NotifySaveBeforeLoadScene(true);
         Check(LevelManager.SaveBeforeLoadCalls == saves + 1, "other maps' pre-departure save is never suppressed");
-        Check(string.Join(",", saveTrace) == "return:OtherLevelManager,snapshot:OtherLevelManager", "notify loss owner before the official snapshot");
+        Check(string.Join(",", saveTrace) == "kite:OtherLevelManager,return:OtherLevelManager,snapshot:OtherLevelManager", "detach the kite and return lost items before the official snapshot");
+        StormEyeJourney.Capture = null;
         BestiaryLostItems.BeforeSave = BestiaryLostItems.Capture = null;
         manager.MainCharacter.Health.IsDead = true;
         manager.NotifySaveBeforeLoadScene(true);

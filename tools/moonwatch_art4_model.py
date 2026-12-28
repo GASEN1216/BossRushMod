@@ -588,7 +588,7 @@ def fitted(q, v):
     return q._replace(pos=q.pos @ turn * scale + [v[4], 0, v[5]], normal=S.unit(q.normal @ turn / scale))
 
 
-def make(job, raw=False):
+def make(job, raw=False, *, legacy_covers=False):
     """→ (Shape 世界坐标, 随机数, 走向)，后两样是整件一个或每面一个。raw：不套和碰撞对齐的那组数。"""
     sort, what, m, box, zone = job
     pos = m[:3, 3]
@@ -607,6 +607,9 @@ def make(job, raw=False):
         normal = S.unit(q.normal @ np.linalg.inv(turn))   # 随坡摆的件矩阵带剪切
         long_ = turn[:, 0] if size[0] >= size[2] else turn[:, 2]
         q = q._replace(pos=world, normal=normal)
+        if not raw and not legacy_covers and what in ("铁皮营区围挡", "小轿车"):
+            from moonwatch_art4_coverfit import fit_cover
+            q = fit_cover(job, q)
         return (q, *grains(q, int(dice(7) * 31.99), VERTICAL if what == "草垛" else int(heading(long_[0], long_[2]))))
     name, color = what
     low, high = box

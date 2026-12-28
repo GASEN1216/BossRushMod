@@ -40,6 +40,25 @@ namespace BossRush
         internal const string BannerCN = "风暴区上空的云，开始往外漫了。";
         internal const string BannerEN = "The clouds over the Storm Zone have begun to spill outward.";
 
+        internal static bool InMovingEye(Vector3 at) { return StormEyeJourney.Contains(at); }
+
+        internal static string TodayEyeName()
+        {
+            switch (StormEyeRules.Today(BestiaryLedger.ReportDay()))
+            {
+                case "GroundZero": return L10n.T("零号区", "Ground Zero");
+                case "Warehouse": return L10n.T("仓库区", "Warehouse");
+                case "LastShift": return L10n.T("末班编组站", "Last Shift Yard");
+                case "Tidegate": return L10n.T("潮闸镇", "Tidegate");
+                case "SkyIsland": return L10n.T("天空岛", "Sky Islands");
+                case "JLab": return "J-Lab";
+                case "Farm": return L10n.T("农场镇", "Farm Town");
+                case "TestArea37": return L10n.T("37 号实验区", "Test Area 37");
+                case "StormZone": return L10n.T("风暴区", "Storm Zone");
+                default: return L10n.T("望月川", "Moonwatch Vale");
+            }
+        }
+
         private sealed class HurtWatch
         {
             internal StormSurgeRuntime Owner;
@@ -179,6 +198,7 @@ namespace BossRush
                 return;
             }
             Flips++;
+            BestiaryDrops.DropStack(BossRushItemIds.StormKite, 1, boss.transform.position);
             StormStoryNoteBridge.RequestSync();   // 风录看存档里的阶段，当前出击仍沿用开图快照。
             presentAt = Time.time + PresentDelay;
             Debug.Log(BestiaryData.LogPrefix + "STORM_SURGE_FLIP scene=" + scene + " " + LastDetail + "（这一趟只有演出，下一趟起生效）");

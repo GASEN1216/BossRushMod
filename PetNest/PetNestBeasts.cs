@@ -31,6 +31,7 @@ namespace BossRush
         /// <summary>血脉目录构建时登记：只进按 key 查的表。</summary>
         internal static void AddLineages(Dictionary<string, PetNestLineageInfo> byKey)
         {
+            PetNestWindCub.Register(byKey);
             BestiaryCatalogData catalog = BestiaryData.Catalog;
             if (catalog == null) return;
             foreach (BestiaryFamily family in catalog.Families)
@@ -129,6 +130,12 @@ namespace BossRush
         /// <summary>照场上那只打扮。自制身体装不上就抛出：宁可这只崽先不出场，也不拿受击壳冒充。</summary>
         internal static void Dress(CharacterMainControl character, string lineageKey)
         {
+            var kind = PetNestWindCub.Kind(lineageKey);
+            if (kind != StormEnvoyKind.None && character)
+            {
+                character.gameObject.AddComponent<PetNestWindCub>().Bind(character, kind);
+                return;
+            }
             BestiaryFamily family = FamilyOf(lineageKey);
             if (family == null || character == null) return;
             BestiaryActors.Outfit(character, family);

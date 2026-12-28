@@ -30,8 +30,10 @@ Flying replaces your normal dash: with this totem equipped, the Dash key lifts y
 
 ## Parameters
 
-- Ascend speed: 10 u/s / Acceleration: 0.3s
-- Glide speed: same as walking / Glide descent: -0.8 u/s
+- Reach a maximum ascent speed of 10 units per second in 0.3 seconds.
+- Move at walking speed while gliding. Release Dash to fall faster.
+
+Reforging cannot change flight parameters.
 
 ## Stamina
 

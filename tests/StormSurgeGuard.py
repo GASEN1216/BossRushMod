@@ -12,7 +12,7 @@
    打伤记录只订那一只 Boss 自己的 Health.OnHurtEvent（AddListener 只在 StormSurgeRuntime.Watch，Unwatch 里 RemoveListener），
    换关卡（EnsureLevel）与模块销毁（Shutdown）退订并清空；不新增全局死亡订阅。
 2. 岚潮只占几处地方（2026-12-22 owner 转玩家反馈后重做，取代「所有旧敌人一律加强」）：Bestiary/ 里没有给官方敌人加强的 Harmony
-   写入点；TryBuffGrunt 只有 StormSurgeField.TaintNearby 调（岚眼 40 米内、醒着、满血、旋钮大于 0、IsGuard），TryBuffHead 只有
+   写入点；TryBuffGrunt 只有 StormSurgeField.TaintNearby 调（岚眼 40 米内、醒着、保留血量比例、旋钮大于 0、IsGuard），TryBuffHead 只有
    StormSurgeField.PickHead 调（每趟至多一位，HeadPicked 先置位）；其余官方首领血 ×2 只有 RaiseBosses 调（2026-12-23 owner 选）；两处都不碰岚潮之前的出击（Tick 第一句早返）。
    StormSurge/ 里不赋值 characterPreset、不改 nameKey；StormSurgeBuff 不写任何 preset 字段（只改这只角色自己的角色物品），
    三个 Scale* 写完都读回；StormSurgeVariants 只改 BestiaryRaid 交给它的克隆（clone.）。
@@ -235,28 +235,28 @@ def check(texts, data_text):
         if token not in plan:
             err("岚眼与岚化首领按开图那会儿的天气定一次（Plan）缺少：" + token)
     taint_near = compact(body_after(field, r"private\s+void\s+TaintNearby\s*\(") or "")
-    if "if (!(strength > 0f) || !InActiveEye(c.transform.position) || !Untouched(c) || !StormSurgeBuff.IsGuard(c)) continue;" not in taint_near \
+    if "if (!(strength > 0f) || !InActiveEye(c.transform.position) || !StormSurgeBuff.IsGuard(c)) continue;" not in taint_near \
             or not (0 <= taint_near.find("InActiveEye(") < taint_near.find("StormSurgeBuff.TryBuffGrunt(c, strength);") < taint_near.find("tainted.Add(c,")) \
             or "!BestiaryRoster.Awake(c, playerAt, sleep)) continue;" not in taint_near:
-        err("沾岚染只给岚眼附近、醒着、没挨过打的原版敌人与守备队员，旋钮为 0 不沾，只写一次")
+        err("沾岚染只给岚眼附近、醒着的原版敌人与守备队员，旋钮为 0 不沾，只写一次")
     eye_near = compact(body_after(field, r"private\s+bool\s+InActiveEye\s*\(") or "")
     if "BestiaryHabitatRules.Within(p.x - c.x, p.z - c.z, StormSurgeRules.EyeRadius)" not in eye_near or "Active(eyes[i])" not in eye_near:
         err("岚眼只管 EyeRadius 米内，窝打完、晶簇敲完就不再沾")
     pick = compact(body_after(field, r"private\s+void\s+PickHead\s*\(") or "")
     if not pick.startswith("float strength = StormSurgeBuff.Strength(); if (!(strength > 0f)) return;") \
-            or "StormSurgeBuff.IsHead(c) && Untouched(c)" not in pick \
+            or "StormSurgeBuff.IsHead(c) && StormEyeJourney.Contains(c.transform.position)" not in pick \
             or not (0 <= pick.find("HeadPicked = true;") < pick.find("StormSurgeBuff.TryBuffHead(chosen, strength)")):
-        err("岚化首领：旋钮为 0 不挑，只从活着、没挨过打的首领里挑，挑中先置位再加血")
-    # 2026-12-23 owner 选：岚潮后其余官方首领血 ×2。先挑岚化首领再加，挑中的不乘两遍；伤害、经验不动。
+        err("岚化首领：旋钮为 0 不挑，只从活着、位于风眼里的首领里挑，挑中先置位再加血")
+    # 2026-12-23 owner 选：岚潮后其余官方首领血 ×2。先确立常驻基准，岚化时除去已加倍率；伤害、经验不动。
     raise_all = compact(body_after(field, r"private\s+void\s+RaiseBosses\s*\(") or "")
     raise_one = compact(body_after(buff, r"internal\s+static\s+bool\s+TryRaiseBoss\s*\(") or "")
     official = compact(body_after(buff, r"internal\s+static\s+bool\s+IsOfficialBoss\s*\(") or "")
-    if not (0 <= f_tick.find("PickHead(player);") < f_tick.find("if (now - openedAt >= StormSurgeRules.BossPickDelay) RaiseBosses();")) \
-            or not (0 <= pick.find("raised.Add(chosen);") < pick.find("TryBuffHead(")) \
+    if not (0 <= f_tick.find("if (now - openedAt >= StormSurgeRules.BossPickDelay) RaiseBosses();") < f_tick.find("PickHead(player);")) \
+            or not (0 <= pick.find("raised.Add(chosen);") < pick.find("new Exposure(chosen)") < pick.find("bossLife.TryGetValue(chosen, out baseline)") < pick.find("stat.BaseValue /= baseline;") < pick.find("TryBuffHead(")) \
             or "if (!(strength > 0f)) return;" not in raise_all \
             or "raised.Contains(c)" not in raise_all or "!StormSurgeBuff.IsOfficialBoss(c) || !Untouched(c)) continue;" not in raise_all \
             or not (0 <= raise_all.find("raised.Add(c);") < raise_all.find("StormSurgeBuff.TryRaiseBoss(c, strength)")):
-        err("其余官方首领血 ×2：排在挑岚化首领之后、一只只加一次、打着的不加、旋钮为 0 不加")
+        err("其余官方首领血 ×2：先建基准并按记录还原、一只只加一次、打着的不加、旋钮为 0 不加")
     if "ScaleHealth(c, item, StormSurgeRules.Blend(BossLifeOverTier(c, StormSurgeRules.OfficialBossLife), strength));" not in raise_one or "ScaleStat(" in raise_one or "ScaleExp(" in raise_one:
         err("TryRaiseBoss 只动血（按险境折算、按旋钮收回），不动伤害和经验")
     if "OfficialHead(preset) && Hostile(c) && !StormSurgeMapBuff.IsModHead(c) && !CodexBossCatalog.IsCustomBossKey(preset.nameKey)" not in official:
@@ -512,9 +512,10 @@ PROBES = [
     ("岚潮前也定岚眼", FIELD, "if (disposed || player == null || !StormSurgeState.AfterFlip) return;", "if (disposed || player == null) return;"),
     ("全图的敌人都沾", FIELD, "!InActiveEye(c.transform.position) || ", ""),
     ("旋钮为 0 照沾", FIELD, "if (!(strength > 0f) || !InActiveEye", "if (!InActiveEye"),
-    ("打着的敌人突然变厚", FIELD, "|| !Untouched(c) || !StormSurgeBuff.IsGuard(c)) continue;", "|| !StormSurgeBuff.IsGuard(c)) continue;"),
+    ("场外路人也被加强", FIELD, "|| !InActiveEye(c.transform.position) || !StormSurgeBuff.IsGuard(c)) continue;", "|| !StormSurgeBuff.IsGuard(c)) continue;"),
     ("岚化首领挑个没完", FIELD, "if (headDue && !HeadPicked && now", "if (headDue && now"),
-    ("岚化首领乘两遍血", FIELD, "raised.Add(chosen);", ""),
+    ("岚化首领乘两遍血", FIELD, "stat.BaseValue /= baseline;", "stat.BaseValue *= baseline;"),
+    ("漏记已加强的首领", FIELD, "raised.Add(chosen);", ""),
     ("官方首领每秒都加血", FIELD, "raised.Contains(c) || ", ""),
     ("自己的 Boss 也翻倍", BUFF, " && !CodexBossCatalog.IsCustomBossKey(preset.nameKey);", ";"),
     ("晶簇长到墙外", FIELD, "return FieldAdventureRoute.IsWalkable(center, spot);", "return true;"),

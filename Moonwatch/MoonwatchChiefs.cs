@@ -636,7 +636,7 @@ namespace BossRush
                     ChangeField(a.Field, "collapsed");
                     rockTime = 0;
                     sounds.Play("quarry_collapse", p.Actor.transform);
-                    gravel = show?.Cue("blaster", 2, a.At);
+                    gravel = show?.Cue("blaster", 2, a.At, 8.5f);
                     rockOrigin = a.At;
                     if (miss < 25) Impact(playerHealth, .22f, feet);
                     break;

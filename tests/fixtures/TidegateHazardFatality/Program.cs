@@ -55,6 +55,7 @@ namespace BossRush
         public static bool Hit;
         public static int Ticks;
         public TidegateSluiceDanger(TidegateWorld w,TidegateTide t,Action<string,bool> a){}
+        public void TickFloats(Vector3 at,float dt){}
         public bool Tick(Vector3 at,float dt){Ticks++;return Hit;}
         public void Dispose(){}
     }
@@ -73,6 +74,8 @@ namespace BossRush
         public Hud hud=null;
         public CharacterMainControl player;
         public TidegateHazards hazards;
+        public int AfterDeath;
+        private void TickAfterDeath(){AfterDeath++;}
         public int Returns;
         private void DispatchReturnIfReady(){Returns++;}
         private void TickFault(string name,Exception e){throw e;}
@@ -149,7 +152,12 @@ internal static class Program
             View.ActiveView=new object();c.Session.Step();View.ActiveView=null;
             float dt=Time.deltaTime;Time.deltaTime=0f;c.Session.Step();Time.deltaTime=dt;
             c.Session.returnRequested=true;c.Session.Step();c.Session.returnRequested=false;
-            c.Session.ready=false;c.Session.Step();c.Session.ready=true;
+            c.Session.ready=false;c.Session.Step();
+            Must(c.Session.AfterDeath==0,"entry must not tick death scenery");
+            int cranes=TidegateCraneDanger.Ticks;
+            c.Session.deathPending=true;c.Session.Step();
+            Must(c.Session.AfterDeath==1 && TidegateSluiceDanger.Ticks==n && TidegateCraneDanger.Ticks==cranes,"death pending should only advance scenery");
+            c.Session.deathPending=false;c.Session.ready=true;
             c.Session.closed=true;c.Session.Step();c.Session.closed=false;
             c.Session.player=c.Other;c.Session.Step();c.Session.player=c.Player;
             LevelManager.Instance.IsRaidMap=false;c.Session.Step();LevelManager.Instance.IsRaidMap=true;

@@ -61,7 +61,7 @@ namespace BossRush
         /// 照明弹 = 朱砂冲击；其余 = （重的垫墨晕）风格色冲击环 + 碎屑 + 一缕尘 +（亮的）亮芯，冰多几片雪、风多一圈风痕。
         /// 灯只在落雷 / 火 / 照明弹上出（ArenaTrialsFx.Impact 自带 0.45 秒瞬时灯）。
         /// </summary>
-        internal static void Impact(Vector3 at, BestiaryFxStyle style, float radius)
+        internal static void Impact(Vector3 at, BestiaryFxStyle style, float radius, bool playFireSound = true)
         {
             if (style != BestiaryFxStyle.Fire)
             {
@@ -74,7 +74,7 @@ namespace BossRush
                 Vector3 ground = at + Vector3.up * ArenaTrialsFx.GroundLift;
                 BestiaryFxPreparation.FireImpact(at, r);
                 BestiaryFxPreparation.PlayFireEmbers(ground + Vector3.up * 0.2f, r * 0.6f);
-                BestiaryFxPreparation.FireSound(at);
+                if (playFireSound) BestiaryFxPreparation.FireSound(at);
             }
             catch (Exception e) { Warn("落点", e); }
         }

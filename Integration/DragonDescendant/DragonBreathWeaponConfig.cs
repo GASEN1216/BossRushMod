@@ -270,6 +270,13 @@ namespace BossRush
                 return;
             }
 
+            // 龙息、焚天龙铳和祝融的旧预制体把开火音填进了物品音效。
+            // 官方拾取和落地按 Item.SoundKey 拼 pickup_ / put_，这里只纠正错填的键。
+            if (item.soundKey == "rifle_heavy")
+            {
+                item.soundKey = "gun";
+            }
+
             EnsureInventoryComponent(item);
             ConfigureSlotTags(item, false);
             SetCaliber(item, caliber);
