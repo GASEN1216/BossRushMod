@@ -65,8 +65,8 @@ internal static partial class Program
 
     private static void EventScoutWhitelist()
     {
-        string[] want = { "GroundZero", "Warehouse", "Farm", "JLab", "TestArea37", "StormZone", "Tidegate", "LastShift", "Moonwatch" };
-        Check(BestiaryEventRules.ScoutBiomes.Length == want.Length, "斥候白名单 9 张图");
+        string[] want = { "GroundZero", "Warehouse", "Farm", "JLab", "TestArea37", "StormZone", "Tidegate", "LastShift", "Moonwatch", "Myriad" };
+        Check(BestiaryEventRules.ScoutBiomes.Length == want.Length, "斥候白名单 10 张图");
         foreach (string b in want) Check(BestiaryEventRules.ScoutAllowed(b, BestiaryEventRules.ScoutBiomes), "斥候能刷：" + b);
         Check(!BestiaryEventRules.ScoutAllowed("SkyIsland", BestiaryEventRules.ScoutBiomes), "天空岛不刷斥候");
         Check(!BestiaryEventRules.ScoutAllowed(null, BestiaryEventRules.ScoutBiomes), "群系为空不刷");
@@ -78,7 +78,8 @@ internal static partial class Program
         Check(d.Biomes.Count == 9 && !d.Biomes.Exists(x => x.Id == "Moonwatch"), "访客图不占群系序号");
         Check(d.VisitorConfig.GetString("scene", "") == "BossRush_Moonwatch" &&
             d.VisitorConfig.GetString("id", "") == "Moonwatch", "白名单中的合成群系");
-        foreach (string b in want) Check(d.Biomes.Exists(x => x.Id == b) || d.VisitorConfig.GetString("id", "") == b,
+        Check(d.VisitorFor("BossRush_Myriad")?.GetString("id","") == "Myriad", "万间必须有独立访客配置");
+        foreach (string b in want) Check(d.Biomes.Exists(x => x.Id == b) || d.VisitorFor("BossRush_"+b)?.GetString("id", "") == b,
             "白名单的群系在数据表里：" + b);
     }
 

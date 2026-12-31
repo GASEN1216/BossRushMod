@@ -245,6 +245,39 @@ namespace BossRush
                 " · " + QuestSwitchHint();
         }
 
+        /// <summary>
+        /// 岛上三条接下、交掉时居民当面回的话，关掉任务页后由本人说。意思与 <see cref="SkyIslandStoryRules"/> 同一动作的提示一致，
+        /// 换成他自己的口气；那句提示留给任务由装置代收的时候。钟守不开口，写在铜牌上。
+        /// </summary>
+        internal static string Reply(SkyIslandStoryAction action, SkyIslandStoryData data)
+        {
+            switch (action)
+            {
+                case SkyIslandStoryAction.AcceptBeaconQuest:
+                    return L10n.T("西边悬根林的风标，东边残星工坊的星灯，两盏都修好了回来跟我说。地图上我给你圈出来了。",
+                        "The wind beacon west in Hanging Root Wood, the star lamp east at Fallen Star Workshop. Fix them both and come tell me. I've circled them on your map.");
+                case SkyIslandStoryAction.DeliverBeaconQuest:
+                    return L10n.T("两盏都亮了，船又看得见岛了。你去码头找浮舟，钟庭那边还有件事。",
+                        "Both are lit. Ships can see the isles again. Go find Fuzhou at the dock. There's still the matter of the Bell Court.");
+                case SkyIslandStoryAction.AcceptBellCourtQuest:
+                    return L10n.T("灯亮了，钟守还是不让敲钟。过鸣风栈道去钟庭，跟他谈，谈不拢就把他那台守钟装置打停。办完回码头说一声。",
+                        "The lamps are lit, but the Bell Keeper still won't let anyone ring the bell. Cross Windsong Boardwalk to the Bell Court and talk to him. If that fails, stop his bell engine. Tell me at the dock when it's done.");
+                case SkyIslandStoryAction.DeliverBellCourtQuest:
+                    return data != null && data.Has(SkyIslandStoryFlag.Ending)
+                        ? L10n.T("钟声我听见了。这下回家的船能靠岸了。", "I heard the bell. Ships coming home can dock now.")
+                        : L10n.T("行，那就等你把钟敲响。", "All right. Now go ring that bell.");
+                case SkyIslandStoryAction.AcceptHomecomingQuest:
+                    return L10n.T("（他把铜牌转过来给你看。）去敲钟吧。钟庭西南角的「钟守留言」那儿就能敲，地图上圈着，找我也行。敲完回来跟我说一声。",
+                        "(He turns his brass plate toward you.) Go ring it. You can do it at 'the Bell Keeper's message' in the southwest corner of the Bell Court, circled on your map, or with me. Come tell me when it's done.");
+                case SkyIslandStoryAction.DeliverHomecomingQuest:
+                    return data != null && data.Has(SkyIslandStoryFlag.BellCourtQuestDelivered)
+                        ? L10n.T("（他在铜牌上添了一行。）听见了。他们都听见了。", "(He adds a line to his brass plate.) They heard it. All of them.")
+                        : L10n.T("（他在铜牌上添了一行。）听见了。他们都听见了。码头浮舟那件事，记得去交。",
+                            "(He adds a line to his brass plate.) They heard it. All of them. Don't forget to report back to Fuzhou at the dock.");
+                default: return null;
+            }
+        }
+
         /// <summary>接 / 交任务要切到哪一项：目标卡、居民台词与面板正文共用这一句。</summary>
         internal static string QuestSwitchHint()
         {

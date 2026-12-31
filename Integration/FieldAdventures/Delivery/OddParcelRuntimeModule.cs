@@ -245,6 +245,7 @@ namespace BossRush
             go.SetActive(false);
             go.transform.SetParent(worldRoot.transform, false);
             go.transform.position = position;
+            MyriadWorld.FollowDeck(go.transform, worldRoot.transform, station);
             int layer = LayerMask.NameToLayer("Interactable");
             if (layer >= 0) go.layer = layer;
             SphereCollider collider = go.AddComponent<SphereCollider>();
@@ -434,9 +435,14 @@ namespace BossRush
                     return;
                 }
                 parcel.transform.position = ground;
+                MyriadWorld.FollowDeck(parcel.transform, worldRoot.transform);
             }
             carried = !carried;
-            if (carried) UpdateCarriedPose();
+            if (carried)
+            {
+                if (parcel.transform.parent != worldRoot.transform) parcel.transform.SetParent(worldRoot.transform, true);
+                UpdateCarriedPose();
+            }
             UpdateParcelCollider();
             lastPlayerPosition = player.transform.position;
             sampleElapsed = 0f;
@@ -452,6 +458,7 @@ namespace BossRush
             {
                 carried = false;
                 parcel.transform.position = ground;
+                MyriadWorld.FollowDeck(parcel.transform, worldRoot.transform);
                 UpdateParcelCollider();
             }
             RefreshLabels();
@@ -555,6 +562,8 @@ namespace BossRush
             courierOption = null; courierGroup = null; courierMaster = null;
             ClearOrder();
             if (dispatchFx != null) dispatchFx.Dispose(); dispatchFx = null;
+            if (dispatch != null && (worldRoot == null || dispatch.transform.parent != worldRoot.transform))
+                UnityEngine.Object.Destroy(dispatch);
             if (worldRoot != null) UnityEngine.Object.Destroy(worldRoot);
             worldRoot = dispatch = null; dispatchInteract = null;
             player = null; sceneHandle = -1;

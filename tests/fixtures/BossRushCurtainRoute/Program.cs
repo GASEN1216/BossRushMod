@@ -44,6 +44,34 @@ internal static class Program
         Route("望月川倒下", new BossRushCurtainRouteInput { ActiveRaidSceneId = vale, FailCurtain = true, TargetIsBase = true }, BossRushCurtainTheme.Moonwatch, BossRushCurtainVariant.Fallen);
         Check(BossRushCurtainCatalog.SetAssetName(BossRushCurtainTheme.Moonwatch) == "curtain_set_moonwatch", "望月川小景");
         Check(BossRushCurtainCatalog.BackdropAssetName(BossRushCurtainTheme.Moonwatch, BossRushCurtainVariant.Fallen) == "curtain_backdrop_moonwatch_back", "望月川倒下远景");
+        string house = MyriadRaidScene.SceneId;
+        var myriad = BossRushCurtainTheme.Myriad;
+        Official("未开启的万间", new BossRushCurtainRouteInput { TargetRaidSceneId = house, InBase = true });
+        MyriadRaidScene.Enabled = true;
+        Route("基地纸门进万间", new BossRushCurtainRouteInput { TargetRaidSceneId = house, InBase = true, ZombieActive = true }, myriad, BossRushCurtainVariant.Go);
+        Route("万间撤离", new BossRushCurtainRouteInput { ActiveRaidSceneId = house, TargetIsBase = true }, myriad, BossRushCurtainVariant.Back);
+        Route("万间阵亡", new BossRushCurtainRouteInput { ActiveRaidSceneId = house, TargetIsBase = true, FailCurtain = true }, myriad, BossRushCurtainVariant.Fallen);
+        Official("万间退出游戏", new BossRushCurtainRouteInput { ActiveRaidSceneId = house, TargetIsMainMenu = true });
+        Check(BossRushCurtainCatalog.OwnSetBundle(myriad) == "Assets/arenas/myriad_curtain"
+            && BossRushCurtainCatalog.SetAssetName(myriad) == "curtain_set_myriad"
+            && BossRushCurtainCatalog.SealGlyph(myriad) == "间", "万间幕布包、小景、朱印");
+        Check(BossRushCurtainCatalog.BackdropAssetName(myriad, BossRushCurtainVariant.Go) == "curtain_backdrop_myriad_go"
+            && BossRushCurtainCatalog.BackdropAssetName(myriad, BossRushCurtainVariant.Back) == "curtain_backdrop_myriad_back"
+            && BossRushCurtainCatalog.BackdropAssetName(myriad, BossRushCurtainVariant.Fallen) == "curtain_backdrop_myriad_fallen", "万间三种结局各一张远景");
+        foreach (bool english in new[] { false, true })
+        {
+            L10n.English = english;
+            var titles = english ? new[] { "Door After Door!", "This One's Mine!", "Checked In" } : new[] { "门后还有门！", "到家！", "住下了" };
+            var subtitles = english ? new[] { "Someone is drumming behind the wall", "Your own bed, right where you left it", "The house has one more room now" }
+                : new[] { "墙那边，有人在敲鼓", "推开门，还是自己那张床", "楼里又多了一间屋" };
+            foreach (BossRushCurtainVariant v in Enum.GetValues(typeof(BossRushCurtainVariant)))
+            {
+                string title, small;
+                BossRushCurtainCatalog.Lines(myriad, v, out title, out small);
+                Check(title == titles[(int)v] && small == subtitles[(int)v], "万间 " + v + " " + title);
+            }
+        }
+        L10n.English = false;
         Route("基地进天空岛", new BossRushCurtainRouteInput { TargetRaidSceneId = sky, InBase = true }, BossRushCurtainTheme.SkyIsland, BossRushCurtainVariant.Go);
         Route("基地进潮闸镇", new BossRushCurtainRouteInput { TargetRaidSceneId = tide, InBase = true }, BossRushCurtainTheme.Tidegate, BossRushCurtainVariant.Go);
         Route("基地进末班编组站", new BossRushCurtainRouteInput { TargetRaidSceneId = yard, InBase = true }, BossRushCurtainTheme.LastShift, BossRushCurtainVariant.Go);

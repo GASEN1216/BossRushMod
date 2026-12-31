@@ -78,6 +78,7 @@ namespace BossRush
             new IdRange(500483, 500520, BossRushPackIds.Moonwatch),  // 望月川物品
             new IdRange(500521, 500521, BossRushPackIds.Companions),  // 沙鹰刺客模组（老吴任务，捐赠物品）
             new IdRange(500522, 500536, BossRushPackIds.Bestiary),  // 折月、龙脊、望月、月岚套、召岚铃、岚使的信物与兵器
+            new IdRange(500537, 500578, BossRushPackIds.Myriad),  // 万间物品
         };
 
         private static readonly IdRange[] QuestOwners =
@@ -103,6 +104,7 @@ namespace BossRush
             new IdRange(590300, 590349, BossRushPackIds.Moonwatch),  // 望月川外区支线
             new IdRange(590350, 590369, BossRushPackIds.Bestiary),  // 岚潮终局接力主线；每条还要对应的地图包，见 StormStoryQuests.QuestMapPacks
             new IdRange(590370, 590370, BossRushPackIds.Companions),  // 老吴任务：沙鹰刺客模组
+            new IdRange(590400, 590449, BossRushPackIds.Myriad),  // 万间支线
         };
 
         private static readonly PrefixOwner[] DuckNpcOwners =
@@ -113,6 +115,7 @@ namespace BossRush
             new PrefixOwner("tidegate_", BossRushPackIds.Tidegate),
             new PrefixOwner("lastshift_", BossRushPackIds.LastShift),
             new PrefixOwner("moonwatch_", BossRushPackIds.Moonwatch),
+            new PrefixOwner("myriad_", BossRushPackIds.Myriad),
             new PrefixOwner("bestiary_", BossRushPackIds.Bestiary),
         };
 
@@ -134,6 +137,9 @@ namespace BossRush
             new PrefixOwner("map__moonwatch_dam", BossRushPackIds.Moonwatch),
             new PrefixOwner("map__moonwatch_valley", BossRushPackIds.Moonwatch),
             new PrefixOwner("map__moonwatch_chiefs", BossRushPackIds.Moonwatch),
+            new PrefixOwner("map__myriad_rooms", BossRushPackIds.Myriad),
+            new PrefixOwner("map__myriad_rooms_pairs", BossRushPackIds.Myriad),
+            new PrefixOwner("map__myriad_rooms_chiefs", BossRushPackIds.Myriad),
             new PrefixOwner("boss__dragon_descendant", BossRushPackIds.Arena),
             new PrefixOwner("boss__dragon_king", BossRushPackIds.Arena),
             new PrefixOwner("boss__phantom_witch", BossRushPackIds.Arena),
@@ -255,6 +261,12 @@ namespace BossRush
             new PrefixOwner("ach_moonwatch_no_toll", BossRushPackIds.Moonwatch),
             new PrefixOwner("ach_moonwatch_untouched", BossRushPackIds.Moonwatch),
             new PrefixOwner("ach_moonwatch_face_moon", BossRushPackIds.Moonwatch),
+            new PrefixOwner("ach_myriad_here_again", BossRushPackIds.Myriad),
+            new PrefixOwner("ach_myriad_my_beat", BossRushPackIds.Myriad),
+            new PrefixOwner("ach_myriad_special_delivery", BossRushPackIds.Myriad),
+            new PrefixOwner("ach_myriad_take_a_break", BossRushPackIds.Myriad),
+            new PrefixOwner("ach_myriad_room_for_everyone", BossRushPackIds.Myriad),
+            new PrefixOwner("ach_myriad_lights_on", BossRushPackIds.Myriad),
         };
 
         /// <summary>ModConfig 键名（去掉 BossRush_ 前缀）精确匹配；只列非核心选项。</summary>
@@ -310,6 +322,16 @@ namespace BossRush
             BossRushPackIds.Moonwatch,  // 20
             BossRushPackIds.Moonwatch,  // 21
             BossRushPackIds.Moonwatch,  // 22
+            BossRushPackIds.Myriad,  // 23
+            BossRushPackIds.Myriad,  // 24
+            BossRushPackIds.Myriad,  // 25
+            BossRushPackIds.Myriad,  // 26
+            BossRushPackIds.Myriad,  // 27
+            BossRushPackIds.Myriad,  // 28
+            BossRushPackIds.Myriad,  // 29
+            BossRushPackIds.Myriad,  // 30
+            BossRushPackIds.Myriad,  // 31
+            BossRushPackIds.Myriad,  // 32
         };
 
         /// <summary>物品的来路归哪个包；原版物品与核心物品返回 core。</summary>

@@ -51,6 +51,7 @@ namespace BossRush
         private QuestGiver giver;
         private int openedSlot = -1, spawnTicket, lastMutter = -1, lastChat = -1;
         internal int LastTracksDay = -1, LastTracksSlot = -1, LastFalseMoonSlot = -1;
+        internal int LastMyriadSlot = -1, LastSurveySlot = -1;
         private bool spawning, approaching;
         private float tick, retryAt, readySince = -1f, nextMutter, approachUntil;
 
@@ -127,6 +128,7 @@ namespace BossRush
             LastTracksDay = -1;
             LastTracksSlot = -1;
             LastFalseMoonSlot = -1;
+            LastMyriadSlot = LastSurveySlot = -1;
             readySince = -1f;
             if (quests != null) quests.OnSlotChanged();
             Despawn();

@@ -2,7 +2,7 @@
 
 ### Install
 
-- Pick one: the **main mod "Anomaly"** installs everything; the **split edition** is "Anomaly · Core" plus 17 content packs, so you only get what you subscribe to.
+- The **main mod, Anomaly**, includes everything. For the **split edition**, subscribe to Anomaly · Core and choose from 18 content packs.
 1. Open **Steam Workshop** for Escape from Duckov
 2. Search "Anomaly" or "异象" (formerly BossRush; searching "BossRush" also works)
 3. **Subscribe** to the main mod, or to the core and the packs you want
@@ -28,7 +28,7 @@
 - **Death Wraith** — a wraith in your gear where you died
 - **Map Raid Tiers** — Tier 0–12 per map; mod-map tiers also need that map's pack
 - **Duckov Bestiary** — monster dens on raid maps, regional gear, Storm Surge with its three envoys and the Stormlord; the gear and envoys of Last Shift Yard, Tidegate and the Sky Islands, and the Stormlord in Moonwatch Vale, also need that map's pack
-- **Sky Islands**, **Tidegate**, **Last Shift Yard**, **Moonwatch Vale** — four new raid maps, one pack each; the diamond ring for proposing to residents comes with Base Companions
+- **Sky Islands**, **Tidegate**, **Last Shift Yard**, **Moonwatch Vale** and **The Myriad** — Each map has its own pack. Once you have The Myriad, open the paper door in the base lobby to enter. The diamond ring for proposing to residents comes with Base Companions.
 
 ### Confirm It's Working
 

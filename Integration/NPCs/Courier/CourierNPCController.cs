@@ -508,7 +508,7 @@ namespace BossRush
         /// <summary>
         /// 面向玩家
         /// </summary>
-        private void FacePlayer()
+        internal void FacePlayer()
         {
             if (playerTransform == null) return;
 

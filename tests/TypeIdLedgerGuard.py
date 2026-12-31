@@ -237,6 +237,13 @@ def main():
 
     low, high = ledger_range
 
+    ids = strip_comments((ROOT / "Config/ConfigItemIds.cs").read_text(encoding="utf-8-sig"))
+    myriad = [(k,int(n)) for k,n in re.findall(r"public const int (Myriad\w+)\s*=\s*(\d+);", ids)]
+    if len(myriad)!=42 or len(dict(myriad))!=42 or sorted(v for _,v in myriad)!=list(range(500537,500579)):
+        return fail("万间 42 个 TypeID 须完整、无重号地占用 500537–500578")
+    if dict(myriad).get("MyriadRoundAgain")!=500562 or dict(myriad).get("MyriadHundredDrawers")!=500573:
+        return fail("万间武器到背包的 12 位装备掩码必须连续")
+
     drift = cross_check_agents(low, high, holes)
     if drift:
         return fail(drift)

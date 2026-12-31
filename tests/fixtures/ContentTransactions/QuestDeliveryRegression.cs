@@ -248,6 +248,7 @@ partial class Program
         { message = null; CampaignProgressService.TryDeliver("ch1"); throw new InvalidOperationException("notification"); };
         Check(OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out reason) && CampaignClaimedOnDisk() && LiveRewards() == 3,
             "accepted fact survives client notification exception without reward rollback");
+        Check(reason == null, "the failure text of that broken notification is not left behind as the giver's reply");
 
         PrepareDelivery(); SavesSystem.FailPhysical = 1;
         Check(OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out reason) && !CampaignClaimedOnDisk()

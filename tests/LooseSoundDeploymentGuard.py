@@ -44,6 +44,14 @@ def collect_folders():
         text = path.read_text(encoding="utf-8-sig", errors="replace")
         for match in list(COMBINE.finditer(text)) + list(SLASHED.finditer(text)):
             folders.setdefault(match.group(1), path.relative_to(ROOT).as_posix())
+    if not folders:
+        return folders
+    # BossBgmCoordinator 按曲目路径前缀直接读 Assets/Sounds 下的子目录。
+    # 散装音效目录存在时，仍可能单独漏掉 Myriad/Music 里的两条鼓轨和其余曲目。
+    source = "Audio/BossBgmCoordinator.cs"
+    music = (ROOT / source).read_text(encoding="utf-8-sig")
+    for prefix in re.findall(r'fileName\.StartsWith\("([A-Za-z0-9_/]+)/",\s*StringComparison\.Ordinal\)', music):
+        folders.setdefault(prefix.replace("/", "\\"), source)
     return folders
 
 

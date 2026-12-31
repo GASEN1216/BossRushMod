@@ -81,6 +81,44 @@ namespace BossRush
             }
         }
 
+        // 万间两端相接，普通贪心有时会先占中间一片瓦，挤掉两个端点。
+        // 按原结果的优先次序回溯，只在本图开局时跑一次，最多 23 选 5。
+        internal static void PlanRoofs(float[] x, float[] z, bool[] blocked, float[] ax, float[] az,
+            int count, int seed, List<int> chosen, float width, float depth)
+        {
+            var order = new List<int>();
+            Plan(x, z, blocked, ax, az, count, seed, order);
+            for (int i = 0; i < x.Length; ++i)
+                if (!blocked[i] && !order.Contains(i)) order.Add(i);
+            chosen.Clear();
+            for (int want = System.Math.Min(count,order.Count); want > 0; --want)
+                if (FitRoofs(x,z,width,depth,order,chosen,0,want)) return;
+        }
+
+        private static bool FitRoofs(float[] x, float[] z, float width, float depth, List<int> order,
+            List<int> chosen,int first,int remaining)
+        {
+            if (remaining == 0) return true;
+            for (int k = first; k <= order.Count - remaining; ++k)
+            {
+                int i = order[k];
+                bool fits = true;
+                foreach (int prev in chosen)
+                {
+                    float dx = System.Math.Abs(x[i] - x[prev]) % width;
+                    float dz = System.Math.Abs(z[i] - z[prev]) % depth;
+                    if (Sq(System.Math.Min(dx,width-dx),System.Math.Min(dz,depth-dz)) >= NestSpacing*NestSpacing) continue;
+                    fits = false;
+                    break;
+                }
+                if (!fits) continue;
+                chosen.Add(i);
+                if (FitRoofs(x,z,width,depth,order,chosen,k+1,remaining-1)) return true;
+                chosen.RemoveAt(chosen.Count-1);
+            }
+            return false;
+        }
+
         private static bool Better(int a, int b, float[] score, int seed)
         {
             if (score[a] != score[b]) return score[a] > score[b];

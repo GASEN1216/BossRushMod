@@ -30,7 +30,8 @@ namespace ItemStatsSystem
         public int ConfigureCalls, RestoreCalls;
         public bool ReforgeRestored, HasSetting, HasAgent, HasGunSetting;
         public object Inventory;
-        public Stats Stats;
+        public ItemStats Stats;
+        public List<object> Variables, Modifiers;
         public TagCollection Tags = new TagCollection();
         public T GetComponent<T>() where T : class
         {
@@ -41,11 +42,22 @@ namespace ItemStatsSystem
         }
     }
     public class Stat { public float BaseValue; }
-    public class Stats
+    public class ItemStats
     {
         public readonly Stat Damage = new Stat();
-        public Stat GetStat(string key) { return Damage; }
+        private readonly Dictionary<string, Stat> fields = new Dictionary<string, Stat>();
+        public Stat GetStat(string key)
+        {
+            if (key == "Damage") return Damage;
+            Stat field;
+            if (!fields.TryGetValue(key, out field)) fields.Add(key, field = new Stat());
+            return field;
+        }
     }
+}
+namespace ItemStatsSystem.Stats
+{
+    public enum ModifierType { Add }
 }
 public class ItemSetting_Gun { }
 public class ItemSetting_MeleeWeapon { }
@@ -71,7 +83,21 @@ namespace BossRush
         public static bool CanRunGameplayRuntimeCached() { return RuntimeActive; }
         public static void DevLog(string text) { }
     }
-    static class EquipmentHelper { public static void AddRepairableTag(Item item) { item.Tags.Add("Repairable"); } }
+    static class EquipmentHelper
+    {
+        public static void AddRepairableTag(Item item) { item.Tags.Add("Repairable"); }
+        public static void EnsureModifierOnItem(Item item, string key, ItemStatsSystem.Stats.ModifierType kind, float value, bool show)
+        { throw new Exception("equipment modifier reached during weapon recovery: " + key); }
+    }
+    static class EquipmentFactory
+    {
+        public static void RegisterMeleeWeapon(int id) { throw new Exception("recovery should not register a prefab"); }
+    }
+    internal static partial class MyriadEquipment
+    {
+        // 只记录正式 Configure 走到模型装配的次数。枪械与近战基础值由生产代码写入。
+        static partial void ConfigureModel(Item item) { item.ConfigureCalls++; }
+    }
     static class ReforgeDataPersistence
     {
         public static void UnmarkRestored(Item item) { item.ReforgeRestored = false; }
@@ -94,7 +120,7 @@ namespace BossRush
             if (name != expected) throw new Exception("wrong production registration base name");
             item.ConfigureCalls++;
             item.HasSetting = item.HasAgent = true;
-            item.Stats = new Stats();
+            item.Stats = new ItemStats();
             item.Stats.Damage.BaseValue = 100;
             NewWeaponItemAttributes.Apply(item, item.TypeID);
             return true;

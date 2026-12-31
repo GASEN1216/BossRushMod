@@ -45,15 +45,31 @@ namespace BossRush
             store.EnsureSubscribed();
         }
 
-        internal bool Writable { get { return !store.HasWriteBarrier && !store.IsStoreFaulted; } }
+        // 不可读或较新版本的记录始终保留。可读记录的暂时写故障允许玩家显式重试。
+        internal bool Writable { get { return !store.HasWriteBarrier; } }
+        internal bool SavePending { get { return store.HasPendingWrite || coordinator.HasDeferredFlush; } }
         internal ModMapTravelData Load() { return store.LoadOrInit(); }
 
         internal bool Store(ModMapTravelData value)
         {
+            if (value == null || !Writable) return false;
+            if (store.IsStoreFaulted)
+            {
+                // 仅在再次完成读条时重建这一个键的缓存。先重读并检查版本，再合并已有的其他目的地。
+                store.ResetAll();
+                store.EnsureSubscribed();
+                ModMapTravelData saved = store.LoadOrInit();
+                if (saved == null || !Writable || store.IsStoreFaulted) return false;
+                foreach (string id in saved.Unlocked)
+                    if (!value.Has(id)) value.Unlocked.Add(id);
+            }
             if (!store.Store(value)) return false;
+            // 现在就写入并回读路牌键。战斗中直接写整档会把尚未采集背包的寄件、交易一起写盘。
+            // 官方正在保存时保留 pending，由采集回调或回基地后的 Tick 重试。
+            if (!store.FlushPending() && (store.IsStoreFaulted || !store.HasPendingWrite)) return false;
             string error;
             coordinator.RequestFlush(out error);
-            return true;
+            return !store.IsStoreFaulted;
         }
 
         internal void Tick() { coordinator.Tick(); }

@@ -308,10 +308,11 @@ namespace BossRush
                 return true;
             }
             if (!story.TryApply(SkyIslandStoryAction.AcceptPrelude, out message)) return false;
+            // 规则给的那句和任务页上的说明是同一段，换成他当面交代去哪儿找。
+            message = L10n.T("仓库区的地图上，我给你圈了个地方。到了打开地图，就在圈里头。东西在谁手上，你到了就知道。",
+                "I've circled a spot on your Hidden Warehouse map. Open the map once you're there; it's inside the ring. You'll find out who's holding it when you get there.");
             story.Tick(true);
             nextInstrumentPoll = 0f;
-            Report(L10n.T("杰夫在你仓库区的地图上圈了个地方。到了仓库区打开地图，就在圈里头。东西在谁手上，你到了就知道。",
-                "Jeff circles a spot on your Hidden Warehouse map. Open the map once you're there; it's inside the ring. You will find out who is holding it when you get there."), false);
             return true;
         }
 
@@ -350,10 +351,9 @@ namespace BossRush
             routeUnlocked = true;
             holdsInstrument = false;
             ClearJeff();
-            Report(L10n.T("杰夫把坐标读完，让船工在航路表上添了一条晴岚。想上去看，就去船边。",
-                "Jeff finishes reading the coordinates and has the boat crew add Qinglan to the route table. If you want to see it, head down to the boat."), false);
             if (routeOpened != null) routeOpened();
-            reason = null;
+            reason = L10n.T("坐标我读完了，让船工在航路表上添了一条晴岚。想上去看，就去船边。",
+                "I've read the coordinates and had the boat crew add Qinglan to the route table. If you want to see it, head down to the boat.");
             return true;
         }
 

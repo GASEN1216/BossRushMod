@@ -15,6 +15,7 @@
 - 独立实体的迷雾显示统一由 `ModEntityFogVisibility` 持有：复用已有 `FogOfWarHider`；缺失时在 inactive 对象上配置非空 `SamplePoints`，订阅后再启用。只在出击图且主玩家存活时隐藏渲染，保留原渲染状态；缓存 Renderer / Light，热路径不扫层级，停用 / 销毁时退订并还原。友好阵营的官方豁免、`PermanentlyReveal` 与初始状态见 `docs/contracts.md` §7.1；守卫 / 执行回归入口为 `ModEntityFogVisibility`。
 - `RunScopedRegistry` 的 cleanup 语义与守卫绑定，改结构时同步 `tests/`。
 - `OfficialQuests/` 是官方 `Duckov.Quests` 投影核心（2026-09-22 由天空岛桥抽出）：全仓库只有一个活动实例（`OfficialQuestRuntimeModule` 持有并 Tick，注册顺序先于天空岛与征程），四个 Harmony 目标只在 `OfficialQuestComponents.cs` 装一次，给予者全局扫描只在 `OfficialQuestGiverLocator`。客户端（天空岛、鸭王征程）只提供 `OfficialQuestBinding` 委托，不得在自己目录里再碰 `QuestCollection` / `QuestManager` / 快照过滤（`tests/OfficialQuestProjectionGuard.py`）。
+  `Accept` / `Deliver` 成功时的 `out message` 是给予者的回话，由 `OfficialQuestReplies` 等任务页关掉后用官方对话框说（执行回归 `QuestReplies`）；失败时的 message 才是弹给玩家的原因。客户端不要自己再接一份显示。
 - 这里的改动影响所有模式：写明影响到哪些模式，并跑受影响模式的守卫与执行回归。
 
 ## 验证

@@ -141,6 +141,13 @@ namespace BossRush.Utils
             return actorTransform != null && (actorTransform.IsChildOf(npcRoot) || npcRoot.IsChildOf(actorTransform));
         }
 
+        /// <summary>官方任务页此刻开给哪位给予者；没开着返回 null。</summary>
+        internal static QuestGiver QuestGiverInView()
+        {
+            QuestGiverView view = View.ActiveView as QuestGiverView;
+            return view != null && view.open ? GetQuestGiverViewTarget(view) : null;
+        }
+
         private static QuestGiver GetQuestGiverViewTarget(QuestGiverView view)
         {
             if (view == null || QuestGiverViewTargetField == null) return null;

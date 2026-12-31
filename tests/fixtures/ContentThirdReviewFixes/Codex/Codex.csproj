@@ -6,6 +6,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../../Integration/Codex/CodexBossCatalog.cs" />
+    <Compile Include="../../../../Integration/Codex/CodexBossNotes.cs" />
+    <Compile Include="../../../../Myriad/MyriadIllustrations.cs" />
+    <Compile Include="../../../../Myriad/MyriadLines.cs" />
     <Compile Include="../../../../Common/Packs/BossRushPackAttributes.cs" />
     <Compile Include="../../../../Integration/Codex/CodexOfficialBossRegistry.cs" />
     <Compile Include="../../../../Integration/Codex/CodexKillCollector.cs" />

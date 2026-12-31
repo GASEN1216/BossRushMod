@@ -25,12 +25,17 @@ internal static partial class BundleSourceAudit
             var inventory = snapshot.RootElement.GetProperty("bundles").EnumerateObject()
                 .ToDictionary(row => row.Name, row => row.Value, StringComparer.Ordinal);
             var itemBundlePaths = manifestPaths.Where(path => path.StartsWith(EquipmentRoot + "/", StringComparison.Ordinal)
-                || path.StartsWith(ItemRoot + "/", StringComparison.Ordinal)).Concat(SpecialPaths.Values);
+                || path.StartsWith(ItemRoot + "/", StringComparison.Ordinal)).Concat(SpecialPaths.Values).Append(MyriadGearBundle);
             foreach (string path in inventory.Keys.Concat(itemBundlePaths).Distinct(StringComparer.Ordinal))
             {
                 check(manifestPaths.Contains(path), "item bundle missing from release manifest: " + path);
                 check(inventory.ContainsKey(path), "item bundle missing from prefab inventory: " + path);
             }
+            JsonElement gear = inventory[MyriadGearBundle];
+            check(gear.GetProperty("items").GetArrayLength() == 0, "myriad_gear must stay model-only");
+            var gearModels = gear.GetProperty("models").EnumerateArray().Select(row => row.GetString()).ToArray();
+            check(gearModels.Length == 40 && gearModels.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 40,
+                "myriad_gear needs 40 distinct prefab roots");
             var exportedItems = new HashSet<int>(inventory.SelectMany(bundle => bundle.Value.GetProperty("items").EnumerateArray()
                 .Select(root => bundle.Key == SpecialPaths["EnsureAdventureJournal"] && IsWikiBook(root[1].GetString())
                     ? BossRushItemIds.AdventureJournal : root[0].GetInt32())));
@@ -54,6 +59,14 @@ internal static partial class BundleSourceAudit
                     check(inventory.ContainsKey(path), "TypeID " + typeId + " references a bundle missing from prefab inventory: " + path);
                 }
 
+                string myriadKey = ModelName(typeId);
+                if (myriadKey != null)
+                {
+                    check(paths.Length == 0 && fallbackLoader != null &&
+                        fallbackLoader.Method.DeclaringType == typeof(MyriadItems),
+                        "TypeID " + typeId + " requires the Myriad runtime item fallback and its separate model");
+                    CheckModel(check, typeId, new[] { MyriadGearBundle }, inventory, myriadKey);
+                }
                 string modelKey = Field<string>(plan, "SplitModelBaseName");
                 if (modelKey != null)
                     CheckModel(check, typeId, equipment, inventory, modelKey);

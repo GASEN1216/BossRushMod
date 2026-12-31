@@ -14,6 +14,9 @@
     <Compile Include="../../../../Common/Data/BossRushJsonValue.cs" />
     <Compile Include="../../../../Integration/DailyReport/DailyReportBounty.cs" />
     <Compile Include="../../../../Integration/DailyReport/DailyReportContent.cs" />
+    <Compile Include="../../../../Myriad/MyriadNews.cs" />
+    <Compile Include="../../../../Myriad/MyriadLines.cs" />
+    <Compile Include="MyriadNewsRegression.cs" />
     <Compile Include="../../../../Integration/DailyReport/DailyReportStatsCollector.cs" />
     <Compile Include="../../../../ModeH/ModeHSeedStream.cs" />
     <Compile Include="Program.cs" />

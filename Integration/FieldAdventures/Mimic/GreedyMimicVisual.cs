@@ -188,12 +188,14 @@ namespace BossRush
             catch { Dispose(); throw; }
         }
 
+        internal bool OutsideDeck;
+
         /// <summary>世界血条同样服从官方 HUD 与暂停双门；宿主在暂停早返前也调用。</summary>
         internal void SyncHudVisibility()
         {
             if (healthRoot == null) return;
             bool visible = !BossRushUI.IsOfficialHudHidden() && !BossRushUI.IsGamePaused();
-            if (dying >= 0f) visible = false;
+            if (dying >= 0f || OutsideDeck) visible = false;
             if (healthRoot.gameObject.activeSelf != visible) healthRoot.gameObject.SetActive(visible);
         }
 

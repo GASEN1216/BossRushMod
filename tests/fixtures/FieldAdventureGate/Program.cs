@@ -104,7 +104,7 @@ internal static class Program
         // 百兽志 P7（计划 6.7）：三张 Mod 图的并列判据和 TryGetRaid 走同一道门槛，场景按各图身份认，认出来时给身份的 sceneID。
         Reset(); string modId;
         Check(!FieldAdventureSupport.TryGetModRaid(owner,out actual,out actualScene,out modId) && modId==null && actual==null,"ordinary raid is not a Mod raid");
-        foreach (string[] pair in new[] { new[] { "TidegateRaid", "BossRush_Tidegate" }, new[] { "MoonwatchRaid", "BossRush_Moonwatch" }, new[] { "LastShiftYardRaid", "BossRush_LastShiftYard" }, new[] { "SkyIslandRaid", "BossRush_SkyIsland" } })
+        foreach (string[] pair in new[] { new[] { "TidegateRaid", "BossRush_Tidegate" }, new[] { "MoonwatchRaid", "BossRush_Moonwatch" }, new[] { "MyriadRaid", "BossRush_Myriad" }, new[] { "LastShiftYardRaid", "BossRush_LastShiftYard" }, new[] { "SkyIslandRaid", "BossRush_SkyIsland" } })
         {
             Reset(); LevelManager.Instance.gameObject.scene=Scene(pair[0],21);
             Check(FieldAdventureSupport.TryGetModRaid(owner,out actual,out actualScene,out modId) && modId==pair[1] && actualScene.handle==21 && actual==CharacterMainControl.Main,
@@ -119,6 +119,11 @@ internal static class Program
         ModReject(()=>CharacterMainControl.Main.Health.IsDead=true,"dead player has no Mod raid");
         ModReject(()=>LevelManager.Instance.gameObject.scene=Scene("TidegateRaid_Copy",22),"unknown bundle scene is not guessed by name");
         Reset(); Vector3 point;
+        MyriadWorld.InPassage=true;
+        Check(!FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point,true) &&
+              FieldAdventureRoute.Queries==0,"keep counters out of an occupied Myriad passage before testing a route");
+        Check(FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point),"counter exclusions do not reject portable cargo");
+        MyriadWorld.InPassage=false;
         Reset(); Physics.CounterEdge=true;
         Check(!FieldAdventureSupport.TryFindGround(Vector3.zero,8,16,out point,true)
               && FieldAdventureRoute.Queries==0,"counter over a ledge refused before pathfinding");

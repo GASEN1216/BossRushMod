@@ -15,7 +15,14 @@ namespace BossRush
             "Farm", "Tidegate", "TestArea37", "SkyIsland", "StormZone", "LastShift", "Moonwatch"
         };
 
-        internal static string Today(int day) { return Circuit[Math.Max(0, day - 1) % Circuit.Length]; }
+        // 有万间时每 7 个旧站后停一次檐上，与其他自制地图同为两席。未启用时沿用原日序。
+        internal static string Today(int day, bool myriad = false)
+        {
+            int index = Math.Max(0, day - 1);
+            if (!myriad) return Circuit[index % Circuit.Length];
+            index %= Circuit.Length + 2;
+            return (index & 7) == 7 ? "Myriad" : Circuit[index - (index >> 3)];
+        }
         internal static int Tier(int fed) { return fed >= 6 ? 3 : fed >= 3 ? 2 : 1; }
         internal static float Radius(int tier, bool greater)
         {

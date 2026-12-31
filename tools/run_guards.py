@@ -51,6 +51,7 @@ DURATIONS_FILE = os.path.join(REPO_ROOT, "Build", "guard-durations.json")
 # 需要实机日志/游戏进程的脚本，不属于结构守卫，默认不跑
 SKIP_ALWAYS = {"SmokeLogScan.py"}
 EXTERNAL_ARTIFACT_GUARDS = {
+    "MyriadRaidGuard.py", "MyriadRoomKitGuard.py", "MyriadTextGuard.py",
     "ResourceReleaseManifestCoverageGuard.py", "RaidBundleStreamGuard.py",
     "EclipseBloomAuthoredBundleGuard.py",
     "ModeGPresentationAssetGuard.py", "ModeHPresentationAssetGuard.py",

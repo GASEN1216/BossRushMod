@@ -1,12 +1,48 @@
 using System;
 using System.Collections.Generic;
 
+namespace ItemStatsSystem.Stats { internal enum ModifierType { Add, PercentageAdd } }
 namespace Saves { internal static class SavesSystem { internal static int CurrentSlot = 1; } }
 
 // 只替身存档管线与本地化注入：生产的物品表、抽签、账本、送礼偏好、存档编解码与本地化表都直接编译。
 namespace BossRush
 {
     internal static class MoonwatchRaidScene { internal static bool Enabled; }
+    internal static class MyriadRaidScene { internal static bool Enabled; }
+
+    // 只替身角色、属性末端，不模拟生产的发奖、重挂、清理判据。
+    internal sealed class CharacterMainControl
+    {
+        internal static CharacterMainControl Main;
+        internal readonly object CharacterItem = new object();
+        internal readonly Dictionary<string, float> Stats = new Dictionary<string, float>();
+        internal void Add(string key, float value)
+        {
+            float old;
+            Stats.TryGetValue(key, out old);
+            Stats[key] = old + value;
+        }
+    }
+
+    internal sealed class BossRushStatModifierRecord { internal Action Remove; }
+
+    internal static class RuntimeStatModifierTracker
+    {
+        internal static bool TryAdd(CharacterMainControl target, string key, float amount, object source,
+            List<BossRushStatModifierRecord> records, string context, ItemStatsSystem.Stats.ModifierType kind)
+        {
+            if (kind != ItemStatsSystem.Stats.ModifierType.Add) key += "%";
+            target.Add(key, amount);
+            records.Add(new BossRushStatModifierRecord { Remove = () => target.Add(key, -amount) });
+            return true;
+        }
+
+        internal static void RemoveAll(List<BossRushStatModifierRecord> records, string context)
+        {
+            foreach (var entry in records) entry.Remove();
+            records.Clear();
+        }
+    }
 
     internal static class L10n
     {

@@ -96,6 +96,14 @@ namespace BossRush
                         MapSelectionEntryInjectionHelper.SetMapSelectionEntryField(entry, "beaconIndex", 0);
                         MapSelectionEntryInjectionHelper.SetMapSelectionEntryField(entry, "cost", new Cost(dest.Fee));
                         MapSelectionEntryInjectionHelper.SetMapSelectionEntryField(entry, "conditions", new Condition[] { condition });
+                        // 万间的预览使用实机截图。图缺失时保留文字，不显示克隆模板所属地图的照片。
+                        if (dest.Id == MyriadRaidScene.SceneId && !MapThumbnailCache.GetOrLoad(dest.Preview))
+                        {
+                            foreach (Image image in entry.GetComponentsInChildren<Image>(true))
+                                if (image.sprite && image.sprite.name.StartsWith("Map_", StringComparison.Ordinal))
+                                { image.sprite = null; image.enabled = false; }
+                            MapSelectionEntryInjectionHelper.SetMapSelectionEntryField(entry, "fullScreenImage", null);
+                        }
                         BossRushMapSelectionHelper.UpdateEntryThumbnailWithImage(entry, dest.Preview);
                         FitCardImage(entry, dest.Preview);
                         clone.transform.SetAsLastSibling();
@@ -167,11 +175,15 @@ namespace BossRush
             ModMapTravelRuntimeModule module = ModMapTravelRuntimeModule.Current;
             ModMapTravelDestination dest = ModMapTravelCatalog.Find(tag.Id);
             if (view == null || module == null || dest == null || ViewLoading(view)) return false;
-            if (!entry.Cost.Enough) return false;
             string reason;
             if (!module.CanDepart(dest, out reason))
             {
                 module.Notify(reason);
+                return false;
+            }
+            if (!entry.Cost.Enough)
+            {
+                module.Notify(L10n.T("钱不够付入场费。", "Not enough money for the entry fee."));
                 return false;
             }
             BossRushOfficialAudio.Post("UI/confirm");
@@ -305,7 +317,7 @@ namespace BossRush
         {
             ModMapTravelRuntimeModule module = ModMapTravelRuntimeModule.Current;
             ModMapTravelDestination dest = ModMapTravelCatalog.Find(tag != null ? tag.Id : null);
-            if (module != null && dest != null && !module.IsUnlocked(dest.Id)) module.Notify(ModMapTravelRuntimeModule.Text.Locked(dest));
+            if (module != null && dest != null && !module.IsUnlocked(dest.Id)) module.Notify(module.LockedReason(dest));
         }
     }
 

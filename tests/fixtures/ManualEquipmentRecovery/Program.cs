@@ -61,6 +61,30 @@ static class Program
         Check(!CustomItemRuntimeStateHelper.RestoreRuntimeState(zhurong) && zhurong.ConfigureCalls == 1 && zhurong.RestoreCalls == 1
             && ZhurongWeaponConfig.AmmoRefreshCalls == 1,
             "configured Zhurong is neither reconfigured nor refreshed again");
+        // 官方底模属性先就位，Unity 组件晚一拍装好。读档走真实登记与两种补配判据。
+        foreach (int id in new[] { BossRushItemIds.MyriadRoundAgain, BossRushItemIds.MyriadFinalBeat })
+        {
+            bool gun = id == BossRushItemIds.MyriadRoundAgain;
+            Check(CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(id), "Myriad weapon recovery registered: " + id);
+            foreach (float wear in new[] { 0f, 17f })
+            {
+                var saved = new Item { TypeID = id, Stats = new ItemStats(), Quality = 6, Value = gun ? 19500 : 18000,
+                    MaxDurability = 100, Durability = wear, DurabilityLoss = .1f, SavedReforgeBonus = 35f, ReforgeRestored = true };
+                saved.Stats.Damage.BaseValue = 999;
+                Check(CustomItemRuntimeStateHelper.RestoreRuntimeState(saved) && saved.ConfigureCalls == 1 && saved.RestoreCalls == 1,
+                    "Myriad runtime config invoked before reapplying saved gain: " + id);
+                Check(saved.Stats.Damage.BaseValue == (gun ? 55 : 83) && saved.MaxDurability == (gun ? 120 : 140) &&
+                    saved.Stats.GetStat(gun ? "Capacity" : "AttackRange").BaseValue == (gun ? 30f : 2.1f),
+                    "Myriad base stats and saved reforge gain: " + id);
+                Check(saved.Durability == wear && saved.DurabilityLoss == .1f, "Myriad restore preserves wear: " + id);
+                saved.HasGunSetting = gun;
+                saved.HasSetting = saved.HasAgent = !gun;
+                Check(!CustomItemRuntimeStateHelper.RestoreRuntimeState(saved) && saved.ConfigureCalls == 1 && saved.RestoreCalls == 1 &&
+                    saved.Stats.Damage.BaseValue == (gun ? 55 : 83), "matching weapon components prevent repeated restoration: " + id);
+            }
+        }
+        Check(!CustomItemRuntimeStateHelper.IsRuntimeConfiguredType(BossRushItemIds.MyriadTassel),
+            "Myriad collection items stay out of the weapon registry");
         var armor = new Item { TypeID = 500054, Quality = 6 }; armor.Tags.Add("Armor");
         Check(AffixForgeSystem.CanAffixForge(armor), "armor remains forgeable without melee registration");
 

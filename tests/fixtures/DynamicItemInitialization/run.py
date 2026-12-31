@@ -103,6 +103,9 @@ def bundle_source_contract(read):
     equipment, items, special = bundle_sources(read)
     model = read("Integration/EclipseBloom/ResidualSunShieldModel.cs")
     bestiary = read("Integration/Bestiary/BestiaryItems.cs")
+    myriad = read("Integration/Myriad/MyriadEquipmentModels.cs")
+    myriad_lookup = one(r"(?m)internal static string ModelName\(int id\)\s*\{[\s\S]+?^        \}",
+                        clean_source(myriad), "myriad gear lookup")
     normalize = one(r"(?m)private static string ExtractBaseName\(string prefabName\)\s*\{[\s\S]+?^        \}",
                     clean_source(read("Integration/EquipmentFactory.cs")), "equipment model keys")
     read("tools/resource_release_manifest.json")
@@ -118,7 +121,9 @@ def bundle_source_contract(read):
                 raise ValueError(f"{relative}: local item bundle SHA-256 differs from the prefab inventory")
     special_entries = ",\n".join("{ " + json.dumps(key) + ", " + json.dumps(path) + " }" for key, path in special.items())
     return (
-        "using System;\nusing System.Collections.Generic;\ninternal static partial class BundleSourceAudit {\n"
+        "using System;\nusing System.Collections.Generic;\nusing BossRush;\ninternal static partial class BundleSourceAudit {\n"
+        f"private const string MyriadGearBundle = {json.dumps(const_string(myriad, 'GearPath'))};\n"
+        f"{myriad_lookup}\n"
         f"private const string EquipmentRoot = {json.dumps(equipment)};\n"
         f"private const string ItemRoot = {json.dumps(items)};\n"
         f"private const string ShieldModelBundle = {json.dumps(const_string(model, 'BundleName'))};\n"

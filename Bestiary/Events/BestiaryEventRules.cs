@@ -51,8 +51,8 @@ namespace BossRush
         /// <summary>一趟最多记几扇碰到过的门（破门的复核读数，定长不扩容）。</summary>
         internal const int MaxDoorRecords = 48;
 
-        /// <summary>斥候能刷的群系（六张官方图 + 潮闸镇 + 末班编组站；天空岛浮岛不连通，逃跑距离与猎杀队都走不通，不刷）。</summary>
-        internal static readonly string[] ScoutBiomes = { "GroundZero", "Warehouse", "Farm", "JLab", "TestArea37", "StormZone", "Tidegate", "LastShift", "Moonwatch" };
+        /// <summary>斥候能刷的群系。万间限檐上，天空岛浮岛间无法逃跑或追击。</summary>
+        internal static readonly string[] ScoutBiomes = { "GroundZero", "Warehouse", "Farm", "JLab", "TestArea37", "StormZone", "Tidegate", "LastShift", "Moonwatch", "Myriad" };
 
         private const int SaltRedMoon = 0x52E4D00, SaltScout = 0x5C0A7, SaltHorde = 0x4D0EDE, SaltHordeFamily = 0x4D0EDF, SaltHordeSide = 0x4D0EE0;
 

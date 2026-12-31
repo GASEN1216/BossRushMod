@@ -58,8 +58,8 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 三张 Mod 出击图（潮闸镇、末班编组站、天空岛）的并列判据，给百兽志用（百兽志计划 6.7）。TryGetRaid 的 IsRaidScene 不认它们的
-        /// AssetBundle 场景；这里门槛与 TryGetRaid 共用 <see cref="PassesRaidGate"/>（不抄一份），场景改认三张图各自的身份
+        /// 五张 Mod 出击图（潮闸镇、末班编组站、天空岛、望月川、万间）的并列判据，给百兽志用（百兽志计划 6.7）。TryGetRaid 的 IsRaidScene 不认它们的
+        /// AssetBundle 场景；这里门槛与 TryGetRaid 共用 <see cref="PassesRaidGate"/>（不抄一份），场景改认五张图各自的身份
         /// （都走 ModRaidSceneBridge.IsScene），不按场景名猜。认出来时 <paramref name="modSceneId"/> 是那张图身份的 sceneID。
         /// </summary>
         internal static bool TryGetModRaid(ModBehaviour owner, out CharacterMainControl player, out Scene scene, out string modSceneId)
@@ -89,11 +89,12 @@ namespace BossRush
             }
         }
 
-        /// <summary>这个场景是三张 Mod 出击图里的哪一张（身份的 sceneID）；不是返回 null。官方场景（buildIndex ≥ 0）一个字符串都不读。</summary>
+        /// <summary>这个场景是五张 Mod 出击图里的哪一张（身份的 sceneID）；不是返回 null。官方场景（buildIndex ≥ 0）一个字符串都不读。</summary>
         internal static string ModRaidSceneIdOf(Scene scene)
         {
             if (TidegateRaidScene.IsScene(scene)) return TidegateRaidScene.SceneId;
             if (MoonwatchRaidScene.IsScene(scene)) return MoonwatchRaidScene.SceneId;
+            if (MyriadRaidScene.IsScene(scene)) return MyriadRaidScene.SceneId;
             if (LastShiftRaidScene.IsScene(scene)) return LastShiftRaidScene.SceneId;
             if (SkyIslandSceneReferenceBridge.IsScene(scene)) return SkyIslandSceneReferenceBridge.SceneId;
             return null;
@@ -165,6 +166,7 @@ namespace BossRush
                     Vector3 bottom = ground.point + Vector3.up * 0.9f;
                     if (Physics.CheckCapsule(bottom, ground.point + Vector3.up * 2f, 0.8f,
                             GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
+                    if (station && !MyriadWorld.AllowsCounter(ground.point)) continue;
                     if (station && !HasCounterRoom(ground.point)) continue;
                     Vector3 placed = station ? ground.point : ground.point + Vector3.up * 0.04f;
                     // 最贵的一步放最后：真算路并沿路扫墙，导航图铺出空气墙外的点在这里作废。

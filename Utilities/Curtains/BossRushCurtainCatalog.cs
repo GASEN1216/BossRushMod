@@ -1,9 +1,9 @@
 namespace BossRush
 {
     /// <summary>自有内容切图过场用哪一套小景。None 表示不归我们管，官方幕布照旧。</summary>
-    internal enum BossRushCurtainTheme { None, SkyIsland, Tidegate, LastShift, Arena, Zombie, Moonwatch }
+    internal enum BossRushCurtainTheme { None, SkyIsland, Tidegate, LastShift, Arena, Zombie, Moonwatch, Myriad }
 
-    /// <summary>出发、撤离回来、倒下回来。倒下复用「归来」的远景，只换光、姿势和字。</summary>
+    /// <summary>出发、撤离回来、倒下回来。万间倒下有独立的合门画，其余主题复用归来远景。</summary>
     internal enum BossRushCurtainVariant { Go, Back, Fallen }
 
     /// <summary>路由判据：全部在调用官方 SceneLoader.LoadScene 的那一刻读出，纯数据，便于离线回归。</summary>
@@ -85,6 +85,7 @@ namespace BossRush
                 case TidegateRaidScene.SceneId: return BossRushCurtainTheme.Tidegate;
                 case LastShiftRaidScene.SceneId: return BossRushCurtainTheme.LastShift;
                 case MoonwatchRaidScene.SceneId: return MoonwatchRaidScene.Enabled ? BossRushCurtainTheme.Moonwatch : BossRushCurtainTheme.None;
+                case MyriadRaidScene.SceneId: return MyriadRaidScene.Enabled ? BossRushCurtainTheme.Myriad : BossRushCurtainTheme.None;
                 default: return BossRushCurtainTheme.None;
             }
         }
@@ -98,6 +99,7 @@ namespace BossRush
                 case BossRushCurtainTheme.Tidegate: return "tidegate";
                 case BossRushCurtainTheme.LastShift: return "lastshift";
                 case BossRushCurtainTheme.Moonwatch: return "moonwatch";
+                case BossRushCurtainTheme.Myriad: return "myriad";
                 case BossRushCurtainTheme.Arena: return "arena";
                 case BossRushCurtainTheme.Zombie: return "zombie";
                 default: return null;
@@ -108,12 +110,14 @@ namespace BossRush
 
         /// <summary>
         /// 地图重做以后，它的小景单独成包（`<键>_curtain`），跟着那张图走，不用连别的主题一起重打。
-        /// 这个包不在时用公共幕布包里的那一份；远景画始终在公共包。
+        /// 万间的小景和三张远景都在自己的包里。其他主题可回退到公共包，远景也取公共包。
         /// </summary>
         internal static string OwnSetBundle(BossRushCurtainTheme theme) { return "Assets/arenas/" + Key(theme) + "_curtain"; }
 
         internal static string BackdropAssetName(BossRushCurtainTheme theme, BossRushCurtainVariant variant)
         {
+            if (theme == BossRushCurtainTheme.Myriad && variant == BossRushCurtainVariant.Fallen)
+                return "curtain_backdrop_myriad_fallen";
             return "curtain_backdrop_" + Key(theme) + (variant == BossRushCurtainVariant.Go ? "_go" : "_back");
         }
 
@@ -139,6 +143,12 @@ namespace BossRush
                         "上车！", "All Aboard!", "车窗外，挂着那只假月亮", "The prop moon hangs past the window",
                         "答到", "Present!", "铜铃一响，人头对上了", "One chime. The headcount matches",
                         "少了一个", "One Short", "芦苇把脚印盖住了", "Reeds close over your tracks");
+                    return;
+                case BossRushCurtainTheme.Myriad:
+                    Pick(variant, out title, out small,
+                        "门后还有门！", "Door After Door!", "墙那边，有人在敲鼓", "Someone is drumming behind the wall",
+                        "到家！", "This One's Mine!", "推开门，还是自己那张床", "Your own bed, right where you left it",
+                        "住下了", "Checked In", "楼里又多了一间屋", "The house has one more room now");
                     return;
                 case BossRushCurtainTheme.LastShift:
                     Pick(variant, out title, out small,
@@ -189,6 +199,7 @@ namespace BossRush
                 case BossRushCurtainTheme.Tidegate: return L10n.T("潮闸镇", "Tidegate");
                 case BossRushCurtainTheme.LastShift: return L10n.T("末班编组站", "Last Shift Yard");
                 case BossRushCurtainTheme.Moonwatch: return L10n.T("望月川", "Moonwatch Vale");
+                case BossRushCurtainTheme.Myriad: return MyriadRaidScene.DisplayName;
                 case BossRushCurtainTheme.Arena: return L10n.T("BossRush 擂台", "BossRush Arena");
                 case BossRushCurtainTheme.Zombie: return L10n.T("末日丧尸", "Zombie Mode");
                 default: return string.Empty;
@@ -204,6 +215,7 @@ namespace BossRush
                 case BossRushCurtainTheme.Tidegate: return "潮";
                 case BossRushCurtainTheme.LastShift: return "站";
                 case BossRushCurtainTheme.Moonwatch: return "川";
+                case BossRushCurtainTheme.Myriad: return "间";
                 case BossRushCurtainTheme.Arena: return "擂";
                 case BossRushCurtainTheme.Zombie: return "尸";
                 default: return null;

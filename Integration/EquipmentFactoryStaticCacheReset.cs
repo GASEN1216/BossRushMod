@@ -2,8 +2,11 @@ namespace BossRush
 {
     public static partial class EquipmentFactory
     {
+        static partial void ReleaseMyriadModels();
+
         public static void ResetStaticCaches()
         {
+            ReleaseMyriadModels();
             loadedModels.Clear();
             meleeModelsByHandheld.Clear();
             meleeHandheldsByType.Clear();

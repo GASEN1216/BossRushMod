@@ -111,6 +111,18 @@ MOD_BOSS_NAMES = {
     "bossrush_moonwatch_crewrammer": ("合龙班 · 夯", "Closure Crew · Rammer"),
     "bossrush_moonwatch_crewcloser": ("合龙班 · 合", "Closure Crew · Closer"),
     "bossrush_moonwatch_crewbrace": ("合龙班 · 顶", "Closure Crew · Brace"),
+    "bossrush_myriad_drummer": ("掌鼓人", "The Drumkeeper"),
+    "bossrush_myriad_reflection": ("照影", "The Reflection"),
+    "bossrush_myriad_puppeteer": ("影班主", "The Shadow Master"),
+    "bossrush_myriad_apothecary": ("百斗先生", "The Cabinet Master"),
+    "bossrush_myriad_rafter": ("梁上客", "The Rafter Guest"),
+    "bossrush_myriad_gatekeepers": ("门神", "The Gate Guardians"),
+    "bossrush_myriad_watchman": ("三更", "Third Watch"),
+    "bossrush_myriad_lanternroller": ("滚地灯", "Rolling Light"),
+    "bossrush_myriad_accountant": ("铁算盘", "Iron Abacus"),
+    "bossrush_myriad_backshot": ("背枪客", "The Backshot"),
+    "bossrush_myriad_snapline": ("弹线的", "The Linesman"),
+    "bossrush_myriad_stringmaster": ("牵木头的", "The Puppeteer"),
     "bossrush_stormenvoy_anchor": ("沉锚", "Sunken Anchor"),
     "bossrush_stormenvoy_derail": ("脱轨", "Derailed"),
     "bossrush_stormenvoy_longsail": ("长帆", "Longsail"),
@@ -151,6 +163,7 @@ COVER_FIGURES = [
     ("preview/tidegate-preview.png", "covers/tidegate", "潮闸镇", "Tidegate"),
     ("preview/lastshift-preview.png", "covers/last-shift-yard", "末班编组站", "Last Shift Yard"),
     ("preview/moonwatch-preview.png", "covers/moonwatch", "望月川", "Moonwatch Vale"),
+    ("preview/myriad-preview.png", "covers/myriad", "万间", "The Myriad"),
 ]
 
 

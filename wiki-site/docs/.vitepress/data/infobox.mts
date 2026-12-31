@@ -777,6 +777,17 @@ export const INFOBOX: Record<string, Infobox> = {
     ],
     links: ['/bosses/storm-envoys'],
   },
+  '/maps/myriad-rooms': {
+    eyebrowZh: '独立出击地图',
+    eyebrowEn: 'Standalone raid map',
+    rows: [
+      { zh: '怎么去', en: 'Entry', vz: '基地大厅的纸门，免费', ve: 'Paper door in the base hall, free' },
+      { zh: '快速出发', en: 'Quick Departure', vz: '钉路牌后每次 3,000', ve: '3,000 after nailing up the sign' },
+      { zh: '险境档位', en: 'Raid tier', vz: '0–12', ve: '0–12' },
+      { zh: '撤离', en: 'Extraction', vz: '六种方式', ve: 'Six ways home' },
+    ],
+    links: ['/maps/myriad-rooms-pairs', '/maps/myriad-rooms-chiefs'],
+  },
   '/maps/moonwatch': {
     eyebrowZh: '独立出击地图',
     eyebrowEn: 'Standalone raid map',

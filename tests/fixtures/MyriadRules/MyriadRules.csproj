@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <DefineConstants>$(DefineConstants);MYRIAD_JUDGE_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Myriad/MyriadGrid.cs" />
+    <Compile Include="../../../Myriad/MyriadDrillJudges.cs" />
+    <Compile Include="../../../Myriad/MyriadMapPlan.cs" />
+    <Compile Include="../../../Myriad/MyriadRules.cs" />
+    <Compile Include="../../../Myriad/MyriadGearRules.cs" />
+    <Compile Include="../../../Myriad/MyriadLootRules.cs" />
+    <Compile Include="../../../Moonwatch/MoonwatchRules.cs" />
+    <Compile Include="../../../Myriad/MyriadStateTable.cs" />
+    <Compile Include="../../../Moonwatch/MoonwatchStateTable.cs" />
+    <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
+    <Compile Include="../../../Utilities/SimpleJsonHelper.cs" />
+  </ItemGroup>
+</Project>

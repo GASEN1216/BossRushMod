@@ -688,6 +688,8 @@ namespace BossRush
 
             activeWraithsByRaidId[raidID] = wraith;
             activeWraithRaidIdByCharacter[wraith] = raidID;
+            // 在万间里它要跟着脚下的屋子走，也要上 M 图。
+            MyriadSession.RecoveryScope?.KeepWraith(wraith);
         }
 
         private void ForgetActiveWraith_DeathWraith(CharacterMainControl wraith)

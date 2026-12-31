@@ -114,15 +114,60 @@ def verify(items, by_key, expect):
 
 
 def backfill(items):
-    """把记录文件里的 ID 写进 packs.json，只加一行，不重排整份文件。"""
-    text = PACKS.read_bytes().decode("utf-8"); eol = "\r\n" if "\r\n" in text else "\n"
-    names = {p["id"]: p for p in json.loads(text)["packs"]}
+    """先核对登记、创建记录和待填编号，再只改目标包的 ID，保留其余原文。"""
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs): sys.exit("packs.json 中有重复字段，停止回填")
+        return fields
+
+    ids, owners = {}, {}
+
+    def claim(key, value):
+        if not value: return
+        value = str(value)
+        if not re.fullmatch(r"[1-9][0-9]*", value): sys.exit(key + " 的工坊 ID 无效")
+        if ids.setdefault(key, value) != value: sys.exit(key + " 的工坊 ID 冲突")
+        if owners.setdefault(value, key) != key: sys.exit(key + " 与 " + owners[value] + " 的工坊 ID 重复")
+
+    text = PACKS.read_bytes().decode("utf-8")
+    data = json.loads(text, object_pairs_hook=unique_fields)
+    packs = {p["id"]: p for p in data["packs"]}
+    if len(packs) != len(data["packs"]): sys.exit("packs.json 中有重复包名")
+    for key, pack in packs.items():
+        claim(key, pack.get("publishedFileId"))
+    # load() 优先取已登记的编号，单看 items 会漏掉日志里同一包的异号。
+    if JOURNAL.exists():
+        for line in JOURNAL.read_text(encoding="utf-8").splitlines():
+            if line.strip(): claim(*line.split("\t"))
+    pending = {}
     for item in items:
-        if item["key"] == "merged" or not item["id"] or names[item["key"]].get("publishedFileId"): continue
-        line = '"infoName": "%s",' % names[item["key"]]["infoName"]
-        if text.count(line) != 1: sys.exit("packs.json 里找不到唯一的 " + line)
-        text = text.replace(line, line + eol + '      "publishedFileId": "%s",' % item["id"])
-    json.loads(text); PACKS.write_bytes(text.encode("utf-8"))
+        key, value = item["key"], item["id"]
+        claim(key, value)
+        if key == "merged" or not value: continue
+        if key not in packs: sys.exit("packs.json 里没有 " + key)
+        if not packs[key].get("publishedFileId"): pending[key] = str(value)
+    if not pending: return
+
+    # 按 JSON 对象边界定位，多个包同时空着时也只替换各自的空值。
+    decoder = json.JSONDecoder()
+    cursor = re.search(r'"packs"\s*:\s*\[', text).end()
+    for key, pack in packs.items():
+        start = re.compile(r'[\s,]*').match(text, cursor).end()
+        original, cursor = decoder.raw_decode(text, start)
+        if original != pack: sys.exit("packs.json 里无法定位 " + key)
+        if key not in pending: continue
+        block = text[start:cursor]
+        value = json.dumps(pending[key])
+        if "publishedFileId" in pack:
+            block, count = re.subn(r'("publishedFileId"\s*:\s*)(""|null)', r'\g<1>' + value, block)
+        else:
+            block, count = re.subn(r'(\s*)("infoName"\s*:\s*"[^"]*")', r'\1\2,\1"publishedFileId": ' + value, block)
+        if count != 1: sys.exit("packs.json 里无法唯一定位 " + key + " 的工坊 ID")
+        text = text[:start] + block + text[cursor:]
+        cursor = start + len(block)
+        pack["publishedFileId"] = pending[key]
+    if json.loads(text, object_pairs_hook=unique_fields) != data: sys.exit("packs.json 回填核对失败")
+    PACKS.write_bytes(text.encode("utf-8"))
 
 
 def main():

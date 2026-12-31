@@ -777,7 +777,7 @@ def main():
     ctx = compact(method_body(raid, "private BestiaryPickContext PickContext(float now)"))
     in_order(ctx, [
         "AtNight = AtNight(),", "Indoor = Indoor(),", "Weather = CurrentWeather(),", "SinceOpen = now - openedAt,",
-        "RareSpawned = slotSpawned[(int)BestiarySlot.Rare],", 'EliteSpawned = slotSpawned[(int)BestiarySlot.Elite] + (Biome.Id == "Moonwatch" ? BestiaryRules.ElitePerRaid - 1 : 0),',
+        "RareSpawned = slotSpawned[(int)BestiarySlot.Rare],", 'EliteSpawned = slotSpawned[(int)BestiarySlot.Elite] + ((Biome.Id == "Moonwatch" || Biome.Id == "Myriad") ? BestiaryRules.ElitePerRaid - 1 : 0),',
         "Room = BestiaryRules.RoomOf(aliveCap, census),",
         "#if BOSSRUSH_DEV BestiaryRules.ApplyDevScenario(ref ctx, BestiaryRuntimeModule.DevScenario, families); #endif return ctx;",
     ], "PickContext（官方时段、天气、室内外、本趟稀有与精英、放得下几只；Dev 覆盖只在 Dev 构建）", errors)

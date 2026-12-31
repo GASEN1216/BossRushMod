@@ -20,12 +20,13 @@ internal static partial class Program
         RegistryTable();
         RegistryMatchesLegacyZhurong();
         RegistryGatesAndReset();
+        MyriadPlanTests();
     }
 
     private static void RegistryTable()
     {
         List<CraftingRecipe> all = CraftingRecipeRegistry.All;
-        Eq(136, all.Count, "祝融 1 + 百兽志 101 + NPC 委托 31 + 转枪模组 1 + 召岚铃 1 + 岚鸢 1");
+        Eq(141, all.Count, "祝融 1 + 百兽志 101 + NPC 委托 31 + 转枪模组 1 + 召岚铃 1 + 岚鸢 1 + 万间 5");
         Eq(Zid, all[0].Id, "祝融是第一条");
         Eq("BossRush_NpcBlueprint_DragonHelm", all[102].Id, "NPC 委托的九条排在百兽志之后");
         Eq<CraftingRecipe>(all[110], CraftingRecipeRegistry.FindByBlueprint(500460), "按蓝图号找得到委托配方");

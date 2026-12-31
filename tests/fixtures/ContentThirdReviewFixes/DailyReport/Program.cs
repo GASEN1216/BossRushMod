@@ -39,6 +39,7 @@ namespace BossRush
     // Bestiary news substitute: production reads the bestiary save; cases set the facts directly. -1 = nothing happened.
     static class BestiaryNews
     {
+        internal const string CourierNpcId="courier_awen", BellkeeperNpcId="sky_bellkeeper";
         internal static int FlipDay = -1, TallyToday = -1, Lair, Rare;
         internal static bool SurgeFlippedOn(int reportDay) { return FlipDay >= 1 && FlipDay == reportDay; }
         internal static void YesterdayTally(int today, out int lair, out int rare)
@@ -347,6 +348,7 @@ partial class Program
 
     static void Main()
     {
+        MyriadNewsRegression();
         Reset(1, 7, 7, 8);
         DailyReportRewards.Reject = true;
         DailyReportService.TryRedeliverPendingMilestones();

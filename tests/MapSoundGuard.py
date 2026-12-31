@@ -2,6 +2,8 @@
 
 望月川的 133 段现场音另查生成归属，避免换好后被旧脚本覆盖。
 
+万间另校验实录脚本、来源表和鼓谱，公开签出缺整套私有资产时仅查脚本。
+
 钉四件事：
   1. 两个播放器里写到的每个 .wav，都在 tools/gen_map_sfx.py 里写明是从哪条录音剪的；Assets/Sounds 的这两个目录里没有来路不明的 .wav。
   2. 那份脚本只剪录音：不许出现造波形、造噪声的写法；每条素材都按 sha256 核对。旧的两份合成脚本不许回来，跑一次就会把录音盖掉。
@@ -11,7 +13,11 @@
 """
 
 import ast
+import hashlib
+import json
+import wave
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -147,6 +153,138 @@ def check_actions(made, tables, tree, errors):
         errors.append("无人机静音要传到 FireSound，其他火系预警保留原声")
 
 
+def check_myriad_music(errors, private):
+    root = ROOT / "ArtSource/Myriad/Music"
+    registry = ROOT / "Assets/Data/Audio/BgmTracks.json"
+    table = json.loads(registry.read_bytes())
+    tracks = {"M1": 140, "M2a": 60, "M2b": 60, "M2c": 60, "M2d": 60, "M2e": 60, "M3": 90, "M4": 60, "M5": 90}
+    for code, seconds in tracks.items():
+        area, key = ("stingers", "eventKey") if code == "M5" else (
+            ("sceneTracks", "sceneKey") if code in ("M3", "M4") else ("bossTracks", "bossKey"))
+        rows = [entry for entry in table.get(area, []) if entry.get(key) == "Myriad" + code]
+        if len(rows) != 1:
+            errors.append(f"万间 {code} 曲目表应有一项，实际 {len(rows)}")
+            continue
+        row = rows[0]
+        if bool(row.get("loop")) != (code != "M5") or row.get("phase", 0) != 0:
+            errors.append(f"万间 {code} 循环或阶段不符")
+        for layer in (False, True) if code == "M1" else (False,):
+            name = "bgm_myriad_" + code.lower() + ("_second" if layer else "") + ".wav"
+            if row.get("layer" if layer else "file") != "Myriad/Music/" + name:
+                errors.append(f"万间 {code} 未登记 {name}")
+            if not private:
+                continue
+            try:
+                measured = json.loads((root / f"{code}.measure.json").read_bytes())
+                target = ROOT / "Assets/Sounds/Myriad/Music" / name
+                with wave.open(str(target), "rb") as audio:
+                    params = audio.getparams()[:4]
+                    if params != (1 if layer or code == "M5" else 2, 2, 48000, 48000 * seconds):
+                        errors.append(f"万间 {name} 母带声道、PCM16、采样率或帧数不符 {params}")
+                wanted = measured["halfHP"]["stemSHA256"] if layer else measured["sha256"]
+                if hashlib.sha256(target.read_bytes()).hexdigest() != wanted:
+                    errors.append(f"万间 {name} 与量测的 SHA-256 不符")
+            except (OSError, ValueError, KeyError, TypeError, EOFError, wave.Error) as exc:
+                errors.append(f"万间 {name} 无法核验 {exc}")
+
+
+def check_myriad_calls(errors, root=ROOT):
+    """只查正式编译的发声入口。图鉴 B01、位置分支、Stop 和注释都不算播放。"""
+    build = (root / "compile_official.bat").read_text(encoding="utf-8-sig")
+    files = re.findall(r"(?im)^echo\(((?:Integration[/\\])?Myriad[/\\]\S+\.cs)\s*$", build)
+    sources = {}
+    for entry in files:
+        path = root / entry.replace("\\", "/")
+        if not path.is_file():
+            errors.append(f"万间声音核查缺编译源 {entry}")
+            continue
+        sources[path.name] = clean_source(path.read_text(encoding="utf-8-sig"))
+    player = sources.get("MyriadSounds.cs", "")
+    catalog = sources.get("MyriadSoundCatalog.cs", "")
+    registered = set(re.findall(r'\b(?:Official|Recording|Vibration)\("([A-Z]\d\d)"', catalog))
+    if len(registered) != 105:
+        errors.append(f"万间正式编译的声音用途应有 105 个，实际 {len(registered)}")
+        return
+
+    def ids(expr):
+        return set(re.findall(r'"([A-Z]\d\d)"', expr))
+
+    def calls(text, name):
+        return ids("\n".join(re.findall(r"\b" + name + r"\s*\(([^;]*?)\)\s*;", text)))
+
+    all_code = "\n".join(sources.values())
+    used = calls(all_code, r"sounds\??\.Play") | calls(player, "Play")
+    # 头目也会用 E02。同名的头目招式不能替代玩家装备本身的接线。
+    used = {code for code in used if not code.startswith("E")}
+    if "MyriadSounds.Equipment(" in player:
+        used |= calls(all_code, "GearCue")
+    used |= calls(sources.get("MyriadListen.cs", ""), "Beat")
+    if "sounds.Warn(" in all_code and "Play(MyriadRules.DrumCue(" in compact(player):
+        used |= ids(body(sources.get("MyriadRules.cs", ""), "internal static string DrumCue("))
+
+    # 挪排的三档远近和抽屉按下标挑录音。保留实际的取表调用才认可数组中的编号。
+    for file, key in (("MyriadSounds.cs", "Shifts"), ("MyriadMasters.cs", "DrawerSounds")):
+        code = sources.get(file, "")
+        if f"Play({key}[" in compact(code):
+            declaration = re.search(r"\b" + key + r"\s*=\s*\{([^}]+)\}", code)
+            if declaration:
+                used |= ids(declaration.group(1))
+    for code in sorted(registered - used):
+        errors.append(f"万间 {code} 已列入声音清单，缺正式播放或震动调用")
+    for code in sorted(used - registered):
+        errors.append(f"万间 {code} 有调用，缺声音登记")
+
+
+def check_myriad(errors):
+    """只缺部分资产也要报错，避免把丢失的整组 WAV 当作公共签出。"""
+    script = ROOT / "tools/gen_myriad_sfx.py"
+    if not script.is_file():
+        errors.append(f"万间缺制作脚本 {script.name}")
+        return
+    tree = ast.parse(script.read_text(encoding="utf-8-sig"))
+    names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    names.update(n.id for n in ast.walk(tree) if isinstance(n, ast.Name))
+    for token in sorted(names & (SYNTH | {"cos"})):
+        errors.append(f"{script.name} 出现造波形的写法 {token}，这里只剪录音")
+    digest = assigned(tree).get("SOURCE_HASH")
+    if not isinstance(digest, ast.Constant) or not re.fullmatch(r"[0-9a-f]{64}", str(digest.value)):
+        errors.append(f"{script.name} 缺来源表 SHA-256")
+
+    art = ROOT / "ArtSource/Myriad/Audio"
+    clips = ROOT / "Assets/Sounds/Myriad"
+    private = art.exists() or clips.exists() or (ROOT / "ArtSource/Myriad/Music").exists()
+    catalog = ROOT / "tools/myriad_sound_catalog.py"
+    if not catalog.is_file() or not (ROOT / "Myriad/MyriadSoundCatalog.cs").is_file():
+        errors.append("万间缺运行时声音索引或导出脚本")
+        return
+    check_myriad_calls(errors)
+    before = len(errors)
+    try:
+        check_myriad_music(errors, private)
+    except (OSError, ValueError, TypeError) as exc:
+        errors.append(f"万间配乐曲目表损坏 {exc}")
+    if not private:
+        print("万间私有资产未签出，成品 SKIP")
+        return
+    missing = [name for name in ("sources.json", "events.json", "clips.json") if not (art / name).is_file()]
+    if missing or not any(clips.glob("*.wav")):
+        errors.append(f"万间私有资产不全，缺 {missing or [str(clips / '*.wav')]}")
+        return
+    cues = subprocess.run([sys.executable, "-B", "-X", "utf8", str(catalog), "--check"], cwd=ROOT,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+    if cues.returncode or cues.stdout.strip() != "MYRIAD_CUES_PASS 105":
+        errors.append(f"万间运行时索引与录音清单不一致 {cues.stdout[-350:]}")
+    if len(errors) == before:
+        print("万间声音索引 105 项，配乐 10 轨登记、声道、帧数、PCM16 与 SHA-256 合格")
+    result = subprocess.run([sys.executable, "-B", "-X", "utf8", str(script), "--check"],
+                            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            encoding="utf-8", errors="replace")
+    if result.returncode or not result.stdout.startswith("万间 "):
+        errors.append(f"万间 {script.name} --check 失败 {result.stdout.strip()[-700:]}")
+    else:
+        print(result.stdout.splitlines()[0])
+
+
 def main():
     errors = []
     tree = ast.parse((ROOT / SCRIPT).read_text(encoding="utf-8"))
@@ -237,6 +375,7 @@ def main():
         if not held or float(held.group(1)) < longest:
             errors.append(f"{PLAYERS[folder]}: {name} 要长过最长的那一段（{longest} 秒）")
 
+    check_myriad(errors)
     note = measure(made, errors)
     if errors:
         print("MapSoundGuard: FAIL")

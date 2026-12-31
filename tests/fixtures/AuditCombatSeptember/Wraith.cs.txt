@@ -87,6 +87,7 @@ class CharacterCreator
 class LevelManager { public static LevelManager Instance = new LevelManager(); public CharacterCreator CharacterCreator = new CharacterCreator(); }
 static class GameplayDataSettings { public static class ItemAssets { public const int DefaultCharacterItemTypeID = 1; } }
 class DeadBodySpawnContext_DeathWraith { }
+class MyriadSession { public static MyriadSession RecoveryScope; public void KeepWraith(CharacterMainControl wraith) { } }
 static class MapBossIds { public const string DeathWraith = "death_wraith"; }
 static class RaidTierEnemyScaling { public static void OnNamedBoss(CharacterMainControl c, string bossId) { } }
 class Flow

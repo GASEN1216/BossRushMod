@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "创意工坊拆分：核心 + 17 个内容包 + 合集。方案见 docs/design/workshop-split/README.md（本地私有文档）。模块归属写在 architecture/modules.json 的 pack 字段；这里只放包定义与按文件、资源、TypeID、NPC 的归属规则。",
+  "note": "创意工坊拆分含核心、各内容包和合集。方案见 docs/design/workshop-split/README.md（本地私有文档）。模块归属写在 architecture/modules.json 的 pack 字段；这里只放包定义与按文件、资源、TypeID、NPC 的归属规则。",
   "packs": [
     {
       "id": "core",
@@ -199,6 +199,17 @@
         "core"
       ],
       "assetVersion": 4
+    },
+    {
+      "id": "myriad-rooms",
+      "infoName": "BossRushPack_Myriad",
+      "publishedFileId": "",
+      "zh": "异象 · 万间",
+      "en": "Anomaly · The Myriad",
+      "hardDeps": [
+        "core"
+      ],
+      "assetVersion": 1
     }
   ],
   "fileOverrides": [
@@ -230,6 +241,34 @@
     "Assets/Sounds/Tidegate/sea_waves.wav"
   ],
   "assetCore": [
+    {
+      "glob": "Assets/Myriad/myriad_surface",
+      "reason": "万间装备与场景共用材质，关闭地图后也要显示已取得的装备"
+    },
+    {
+      "glob": "Assets/Myriad/myriad_gear",
+      "reason": "万间装备始终登记，模型与其依赖的材质留核心"
+    },
+    {
+      "glob": "Assets/Sounds/Myriad/e0*.wav",
+      "reason": "定音槌、换位鼓和檐铃随装备跨图，左右檐铃共用同一录音"
+    },
+    {
+      "glob": "Assets/Sounds/Myriad/p13_paper_hole.wav",
+      "reason": "纸衣甲挡下一枪的纸响随装备跨图"
+    },
+    {
+      "glob": "Assets/Sounds/Myriad/p14_paper_shake.wav",
+      "reason": "走马灯的纸人睁眼时的纸响随装备跨图"
+    },
+    {
+      "glob": "Assets/Sounds/Myriad/b07_shadow_strike.wav",
+      "reason": "纸人扑脸的一声，与走马灯共用同一份代码"
+    },
+    {
+      "glob": "Assets/Sounds/Myriad/b15_abacus_seven.wav",
+      "reason": "算盘珠第七响随装备跨图"
+    },
     {
       "glob": "Assets/Items/**",
       "reason": "物品始终登记：图标与物品预制体随核心"
@@ -277,6 +316,18 @@
     {
       "glob": "WikiContent/**",
       "reason": "百科在核心"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/myriad_gilt_cage.brcm",
+      "reason": "鸟房实物和小雀带路复用金丝鸟笼中的鸟，万间与收藏册可分别启停"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/myriad_drum_token.brcm",
+      "reason": "鼓令跟随玩家跨图，地面拾取也使用同一实物模型"
+    },
+    {
+      "glob": "Assets/Collectibles/Models/myriad_kuang_plaque.brcm",
+      "reason": "剧情门牌跟随玩家跨图，门楣借用物品模型"
     },
     {
       "glob": "Assets/Collectibles/Models/mw_*",
@@ -454,6 +505,41 @@
       "glob": "Assets/Collectibles/Models/*",
       "pack": "collectibles",
       "reason": "收集品陈列模型；被别的包借用的几件在 assetCore 里留核心"
+    },
+    {
+      "glob": "Assets/arenas/myriad_entry",
+      "pack": "myriad-rooms",
+      "reason": "万间纸门、场景和穿井材质，随地图装卸"
+    },
+    {
+      "glob": "Assets/arenas/myriad_raid",
+      "pack": "myriad-rooms",
+      "reason": "万间纸门、场景和穿井材质，随地图装卸"
+    },
+    {
+      "glob": "Assets/arenas/myriad_sunveil",
+      "pack": "myriad-rooms",
+      "reason": "万间纸门、场景和穿井材质，随地图装卸"
+    },
+    {
+      "glob": "Assets/arenas/myriad_curtain",
+      "pack": "myriad-rooms",
+      "reason": "万间三张切图幕布"
+    },
+    {
+      "glob": "Assets/Myriad/myriad_rooms",
+      "pack": "myriad-rooms",
+      "reason": "万间活动房间、门桥和逐屋可走面"
+    },
+    {
+      "glob": "Assets/Myriad/myriad_fx",
+      "pack": "myriad-rooms",
+      "reason": "万间的机关、预告与战斗特效"
+    },
+    {
+      "glob": "Assets/Sounds/Myriad",
+      "pack": "myriad-rooms",
+      "reason": "万间的鼓谱、场景音效和配乐"
     }
   ],
   "typeIdOwners": [
@@ -744,6 +830,12 @@
       "to": 500536,
       "pack": "bestiary",
       "note": "折月、龙脊、望月、月岚套、召岚铃、岚使的信物与兵器"
+    },
+    {
+      "from": 500537,
+      "to": 500578,
+      "pack": "myriad-rooms",
+      "note": "万间物品"
     }
   ],
   "duckNpcOwners": [
@@ -771,6 +863,10 @@
     {
       "prefix": "moonwatch_",
       "pack": "moonwatch"
+    },
+    {
+      "prefix": "myriad_",
+      "pack": "myriad-rooms"
     },
     {
       "prefix": "bestiary_",
@@ -903,6 +999,12 @@
       "to": 590370,
       "pack": "companions",
       "note": "老吴任务：沙鹰刺客模组"
+    },
+    {
+      "from": 590400,
+      "to": 590449,
+      "pack": "myriad-rooms",
+      "note": "万间支线"
     }
   ],
   "npcQuestChainOwners": [
@@ -958,6 +1060,22 @@
       ],
       "pack": "moonwatch",
       "note": "望月川居民"
+    },
+    {
+      "chains": [
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "pack": "myriad-rooms",
+      "note": "万间住客"
     }
   ],
   "wikiOwnersNote": "百科页（WikiContent/catalog.tsv 的 entryId）归哪个包：缺包时页顶标「需要订阅」，页面照常能看。更新日志页不列、归核心；其余每页都要列出（新页必须选一个包）。",
@@ -983,6 +1101,9 @@
     "map__moonwatch_dam": "moonwatch",
     "map__moonwatch_valley": "moonwatch",
     "map__moonwatch_chiefs": "moonwatch",
+    "map__myriad_rooms": "myriad-rooms",
+    "map__myriad_rooms_pairs": "myriad-rooms",
+    "map__myriad_rooms_chiefs": "myriad-rooms",
     "boss__overview": "core",
     "boss__dragon_descendant": "arena",
     "boss__dragon_king": "arena",
@@ -1115,6 +1236,12 @@
     "ach_moonwatch_no_toll": "moonwatch",
     "ach_moonwatch_untouched": "moonwatch",
     "ach_moonwatch_face_moon": "moonwatch",
+    "ach_myriad_here_again": "myriad-rooms",
+    "ach_myriad_my_beat": "myriad-rooms",
+    "ach_myriad_special_delivery": "myriad-rooms",
+    "ach_myriad_take_a_break": "myriad-rooms",
+    "ach_myriad_room_for_everyone": "myriad-rooms",
+    "ach_myriad_lights_on": "myriad-rooms",
     "completionist": "core"
   },
   "optionOwnersNote": "ModConfig 选项（键名去掉 BossRush_ 前缀）归哪个包：拆分版里包没生效就不注册这条选项。Config/ 下出现的每个键都要列出，核心写 core。",
@@ -1147,6 +1274,61 @@
   },
   "packAssetsNote": "进包的资源怎么被代码取到（PackManifestGuard 守卫）。via 里的文件必须经 BossRushPacks.AssetPath / AssetPathUnder 取路径；needle 是在源码里认出这份资源的正则：凡匹配它、又直接调 GetModPath() 的文件都必须在某条的 via 里。哪些资源单元进包由 assetRule / assetOwners / assetCore 决定（tools/workshop_split_inventory.py 盘点）。files 是出包时真正搬进这个包的文件（相对 Mod 根目录；不带通配符的指这个文件或目录下的一切，** 跨目录，* 不跨），tools/stage_workshop_items.py 按它出包：assetCore 命中的先留核心，再按 files 分进包，其余留核心（PackAssetPartitionGuard 守卫）。",
   "packAssets": [
+    {
+      "unit": "Assets/Myriad/myriad_rooms",
+      "pack": "myriad-rooms",
+      "files": [
+        "Assets/Myriad/myriad_rooms"
+      ],
+      "via": [
+        "Myriad/MyriadKits.cs"
+      ],
+      "needle": "myriad_rooms"
+    },
+    {
+      "unit": "Assets/Myriad/myriad_fx",
+      "pack": "myriad-rooms",
+      "files": [
+        "Assets/Myriad/myriad_fx"
+      ],
+      "via": [
+        "Myriad/MyriadEffects.cs"
+      ],
+      "needle": "myriad_fx"
+    },
+    {
+      "unit": "Assets/arenas/myriad_entry",
+      "pack": "myriad-rooms",
+      "files": [
+        "Assets/arenas/myriad_entry"
+      ],
+      "via": [
+        "Myriad/MyriadEntry.cs"
+      ],
+      "needle": "myriad_entry"
+    },
+    {
+      "unit": "Assets/arenas/myriad_raid",
+      "pack": "myriad-rooms",
+      "files": [
+        "Assets/arenas/myriad_raid"
+      ],
+      "via": [
+        "Utilities/RaidScenes/ModRaidLease.cs"
+      ],
+      "needle": "myriad_raid"
+    },
+    {
+      "unit": "Assets/arenas/myriad_sunveil",
+      "pack": "myriad-rooms",
+      "files": [
+        "Assets/arenas/myriad_sunveil"
+      ],
+      "via": [
+        "Myriad/MyriadSunveil.cs"
+      ],
+      "needle": "myriad_sunveil"
+    },
     {
       "unit": "Assets/arenas/moonwatch_raid",
       "pack": "moonwatch",
@@ -1284,6 +1466,17 @@
       "needle": "OwnSetBundle"
     },
     {
+      "unit": "Assets/arenas/myriad_curtain",
+      "pack": "myriad-rooms",
+      "files": [
+        "Assets/arenas/myriad_curtain"
+      ],
+      "via": [
+        "Utilities/Curtains/BossRushCurtainRuntimeModule.cs"
+      ],
+      "needle": "OwnSetBundle"
+    },
+    {
       "unit": "Assets/arenas/moonwatch_curtain",
       "pack": "moonwatch",
       "files": [
@@ -1413,6 +1606,16 @@
         "Bestiary/Body/BestiaryBodyAssets.cs"
       ],
       "needle": "Collectibles/Models"
+    },
+    {
+      "unit": "Assets/Sounds/Myriad",
+      "pack": "myriad-rooms",
+      "files": [
+        "Assets/Sounds/Myriad"
+      ],
+      "via": [
+        "Audio/BossBgmCoordinator.cs"
+      ]
     }
   ]
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""快速出发（官方出发地图末尾的四张 Mod 图，owner 2026-12-18）的结构不变式。
+"""快速出发（官方出发地图末尾的五张 Mod 图，含万间）的结构不变式。
 
-1. 四张图都在目录里，场景 ID 用各图常量，入场费为正。
-2. 开放记录只写 Mod 自己的分槽存档（BossRush_ModMapTravel_v1），不碰官方 BeaconManager 存档键（AGENTS.md §10）。
+1. 五张图都在目录里，场景 ID 用各图常量，入场费为正。
+2. 开放记录只写 Mod 自己的分槽存档（万间的 signpost 和其余地图的 BossRush_ModMapTravel_v1），不碰官方 BeaconManager 存档键（AGENTS.md §10）。
 3. 出发地图只在普通出击选图里挂（BossRush / 尸潮借用选图不挂），自有条目的 Refresh 由自己接管。
-4. 照官方 LoadTask：确认后才再核 CanDepart、按官方 Cost.Pay 扣费，付成功才出发；四图均只在装配成功后确认，失败留到同档基地退款。
+4. 照官方 LoadTask：确认后才再核 CanDepart、按官方 Cost.Pay 扣费，付成功才出发；五图均只在装配成功后确认，失败留到同档基地退款。
 5. 潮闸镇、望月川的出发由各自模块登记（带光照准备）并在 OnDestroy 撤掉；天空岛走码头同一个出发前收尾。
 6. 图里路牌：位置吸到导航面并与锚点连通，读条时长写进官方私有字段并读回核对；M 图上的名字跟着语言走。
 """
@@ -34,12 +34,12 @@ def main():
     registration = read("Integration/FieldAdventures/ExplorationRuntimeRegistration.cs")
 
     for scene in ("LastShiftRaidScene.SceneId", "TidegateRaidScene.SceneId", "MoonwatchRaidScene.SceneId",
-                  "SkyIslandSceneReferenceBridge.SceneId"):
+                  "SkyIslandSceneReferenceBridge.SceneId", "MyriadRaidScene.SceneId"):
         if "Id = " + scene not in catalog:
             errors.append("目录缺少 " + scene)
     fees = [int(m) for m in re.findall(r"Fee = (\d+)L", catalog)]
-    if len(fees) != 4 or min(fees) <= 0:
-        errors.append("四张图都要有正的入场费: %s" % fees)
+    if len(fees) != 5 or min(fees) <= 0:
+        errors.append("五张图都要有正的入场费: %s" % fees)
 
     whole = catalog + persistence + module + selection + signpost
     code = "\n".join(line for line in whole.splitlines() if not line.strip().startswith("//"))
@@ -64,7 +64,8 @@ def main():
 
     depart = module.split("internal bool CanDepart(", 1)[-1].split("private static bool Fail(", 1)[0]
     for raid in ("LastShiftSession.CanEnter(owner, false, out reason)", "TidegateSession.CanEnter(owner, out reason)",
-                 "MoonwatchSession.CanEnter(owner, out reason)", "SkyIslandSession.CanEnter(owner, out reason)"):
+                 "MoonwatchSession.CanEnter(owner, out reason)", "SkyIslandSession.CanEnter(owner, out reason)",
+                 "MyriadSession.CanTravel(owner, out reason)"):
         if raid not in depart:
             errors.append("付款前没问这张图能不能进（缺资源包照样收入场费）: " + raid)
 
@@ -85,7 +86,7 @@ def main():
         return " ".join(clean_source(text).partition(start)[2].partition(end)[0].split())
 
     gate = section(module, "internal static bool IsDepartureBusy(", "internal Departure TryPay(")
-    for session_name in ("MoonwatchSession", "TidegateSession", "LastShiftSession", "SkyIslandSession", "ArenaPrototypeSession"):
+    for session_name in ("MoonwatchSession", "TidegateSession", "LastShiftSession", "SkyIslandSession", "ArenaPrototypeSession", "MyriadSession"):
         if "host.GetComponent<" + session_name + ">() != null" not in gate:
             errors.append("出发预读期间须互斥，漏查 " + session_name)
     if "current.pending.AwaitDispatch" not in gate:
@@ -126,7 +127,41 @@ def main():
     if "MoonwatchRuntimeModule.Visits.Arrived(); ModMapTravelRuntimeModule.Current?.ConfirmEntry(report);" not in build:
         errors.append("望月川须在装配完成并登记抵达后确认入场费")
 
-    for name, text, scene in (("潮闸镇", tidegate, "TidegateRaidScene.SceneId"), ("望月川", moonwatch, "MoonwatchRaidScene.SceneId")):
+    myriad = read("Myriad/MyriadRuntimeModule.cs")
+    my_session = read("Myriad/MyriadSession.cs")
+    can_enter = section(my_session, "internal static bool CanEnter(", "internal static bool CanTravel(")
+    can_travel = section(my_session, "internal static bool CanTravel(", "internal static void Enter(")
+    if "ModMapTravelRuntimeModule.IsDepartureBusy(owner)" not in can_enter or any(
+            token not in can_travel for token in ("!CanEnter(owner)", "!MyriadRaidScene.HasAssets()", "!MyriadRuntimeModule.Persistence.Load().Signpost")):
+        errors.append("万间付费前必须复查会话、资源包和同槽檐门钉牌状态")
+    if "MyriadRuntimeModule.Persistence.PinSignpost()" not in module or "MyriadRuntimeModule.Persistence.Load().Signpost" not in module:
+        errors.append("万间在自己的分槽剧情档里即时钉牌")
+    assembled = section(my_session, "private IEnumerator Load()", "private void SceneLoaded(")
+    # A05 的装配回调使用暂记，成功才提交首访，任何一个失败都应走未确认的退款路径。
+    order = [assembled.find(x) for x in ("ModRaidOfficialContract.Verify(profile, map, out reason)",
+             "lease.MarkInitialized();", "Action assemble = () =>", "PaperLights.Bind(world);",
+             "houses.StartClocks();", "houses.InstallPairs();", "houses.InstallRides();", "PlaceTombs();",
+             "houses.PrepareEnemies();", "if (!MyriadRuntimeModule.Persistence.Enter(beat, assemble)) throw",
+             "ready = true;", "ConfirmEntry(report);", "report = null;")]
+    enter = section(read("Myriad/MyriadPersistence.cs"), "internal bool Enter(", "internal bool Stage(")
+    staged = [enter.find(x) for x in ("assembling = true;", "assemble?.Invoke();", "runSlot != slot",
+              "data.Arrived = true;", "data.Visits++;", "data.LastBeat = pattern;", "Commit(data, slot)", "active = true;")]
+    if min(staged)<0 or staged != sorted(staged) or "if (!active) Leaving();" not in enter:
+        errors.append("万间装配失败不得更新抵达、出击次数或鼓谱，暂记必须撤销")
+    if min(order)<0 or order != sorted(order) or assembled.count("ConfirmEntry(report);")!=1 or not re.search(
+            r'ready = true; ModMapTravelRuntimeModule\.Current\?\.ConfirmEntry\(report\); report = null;', assembled):
+        errors.append("万间必须在装配、进图记录成功以后才确认本次回执")
+    if "Begin(owner, next, null);" not in my_session or "MyriadSession.EnterPaid(owner, NextBeat(), report);" not in myriad:
+        errors.append("万间纸门免费且回执为空，快速出发保留同一鼓谱和交易回执")
+    eaves = section(signpost, "private static ModMapTravelSignpost PlaceAtEaves(", "private static ModMapTravelSignpost Spawn(")
+    if any(token not in eaves for token in ("MyriadRuntimeModule.SignpostAnchor", "!Grounded(at)", "!Grounded(front)",
+              "NearExit(at, exits)", "!ClearApproach(walk, front)", "Physics.CapsuleCast(",
+              "SpawnPositionHelper.TryResolveReachableFrom(front, anchor.parent.position",
+              "Spawn(module, dest, scene, anchor.gameObject")) or "beam.useWorldSpace = false;" not in signpost:
+        errors.append("檐门路牌要跟屋移动、能从屋心接近、脚下有地并避开撤离圈")
+
+    for name, text, scene in (("潮闸镇", tidegate, "TidegateRaidScene.SceneId"), ("望月川", moonwatch, "MoonwatchRaidScene.SceneId"),
+                              ("万间", myriad, "MyriadRaidScene.SceneId")):
         if "ModMapTravelRuntimeModule.RegisterDeparture(" + scene not in text:
             errors.append(name + "模块没有登记出发入口")
         destroy = text.split("public override void OnDestroy()", 1)[-1][:400]
@@ -180,10 +215,15 @@ def main():
             or "int cw = (int)w & ~3, ch = (int)h & ~3;" not in fit or fit.count("& ~3") != 4 \
             or "if (CardTexture != null) Destroy(CardTexture);" not in selection:
         errors.append("快速出发卡片的那一条要单独拷成一张贴图（按 4 对齐，随条目销毁），官方卡片自带的圆角才对得上")
-    order = [catalog.find("Id = " + k) for k in ("TidegateRaidScene", "LastShiftRaidScene", "SkyIslandSceneReferenceBridge", "MoonwatchRaidScene")]
+    order = [catalog.find("Id = " + k) for k in ("TidegateRaidScene", "LastShiftRaidScene", "SkyIslandSceneReferenceBridge", "MoonwatchRaidScene", "MyriadRaidScene")]
     if min(order) < 0 or order != sorted(order):
-        errors.append("快速出发列表顺序应为潮闸镇、末班编组站、天空岛、望月川")
-    # 信标要醒目、地图要标出来：没钉时光柱光环，M 图用专属路牌图标（不借出口图标）。
+        errors.append("快速出发列表顺序应为潮闸镇、末班编组站、天空岛、望月川、万间")
+    # 露天图保留原信标。檐门内用近地暖灯和两点星光，钉好后留一盏稳灯。
+    if any(key not in signpost for key in ("if (dest.Id == MyriadRaidScene.SceneId) sign.HangEavesLamp(model);",
+            "else sign.beacon = BuildBeacon(", "lamp.enabled = eaves || unlocked;", "upper = Star(",
+            "lower = Star(", "!beacon.activeInHierarchy", "lamp.range = 3.2f;")):
+        errors.append("檐门专用暖灯缺失或影响其他图")
+    # M 图用专属路牌图标（不借出口图标）。
     if "sign.beacon = BuildBeacon(" not in signpost or "if (beacon != null) beacon.SetActive(!unlocked);" not in signpost \
             or "poi.Setup(PinIcon(), key);" not in signpost or "ExitIcon()" in signpost:
         errors.append("没钉的路牌要有光柱光环，M 图标记要用专属路牌图标")

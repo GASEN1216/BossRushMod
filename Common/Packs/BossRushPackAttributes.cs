@@ -30,6 +30,7 @@ namespace BossRush
         internal const string Tidegate = "tidegate";
         internal const string LastShift = "last-shift";
         internal const string Moonwatch = "moonwatch";
+        internal const string Myriad = "myriad-rooms";
     }
 
     /// <summary>未生效包的模块不回调、补丁类不安装。只能写所在模块在 modules.json 里的包。</summary>

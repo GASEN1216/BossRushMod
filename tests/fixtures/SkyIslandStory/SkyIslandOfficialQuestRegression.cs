@@ -50,6 +50,24 @@ internal static class SkyIslandOfficialQuestRegression
             check(!string.IsNullOrEmpty(def.Name()) && !string.IsNullOrEmpty(def.Description()), "quest name and description are non-empty: " + def.QuestId);
         }
 
+        // 0) 居民当面回的话：接、交都有，不叫自己的名字、不说「我不在」，也不带规则提示里的旁白。
+        foreach (SkyIslandOfficialQuestDefinition def in island)
+        {
+            string own = def.QuestId == SkyIslandOfficialQuestTable.BeaconQuestId ? "苇白" : def.QuestId == SkyIslandOfficialQuestTable.BellCourtQuestId ? "浮舟" : "钟守在";
+            foreach (int flags in new[] { 0, (int)(SkyIslandStoryFlag.Ending | SkyIslandStoryFlag.BellCourtQuestDelivered) })
+                foreach (SkyIslandStoryAction action in new[] { def.AcceptAction, def.DeliverAction })
+                {
+                    string line = SkyIslandOfficialQuestTable.Reply(action, Data(flags));
+                    check(!string.IsNullOrEmpty(line) && !line.Contains(own) && !line.Contains("不在"), "resident answers in person: " + def.QuestId + " " + action);
+                }
+        }
+        check(SkyIslandOfficialQuestTable.Reply(SkyIslandStoryAction.DeliverBellCourtQuest, Data((int)SkyIslandStoryFlag.Ending))
+            != SkyIslandOfficialQuestTable.Reply(SkyIslandStoryAction.DeliverBellCourtQuest, Data(0)), "Fuzhou knows whether the bell has rung");
+        check(SkyIslandOfficialQuestTable.Reply(SkyIslandStoryAction.DeliverHomecomingQuest, Data(0)).Contains("浮舟")
+            && !SkyIslandOfficialQuestTable.Reply(SkyIslandStoryAction.DeliverHomecomingQuest, Data((int)SkyIslandStoryFlag.BellCourtQuestDelivered)).Contains("浮舟"),
+            "the Bell Keeper only mentions Fuzhou's job while it is still open");
+        check(SkyIslandOfficialQuestTable.Reply(SkyIslandStoryAction.RepairWindBeacon, Data(0)) == null, "other story actions have no in-person reply");
+
         // 1) 穷举相关旗标：任务页挂不挂 ⟺ 规则允不允许接；完成按钮能不能交 ⟺ 规则允不允许交。
         int combos = 1 << RelevantBits.Length;
         int offers = 0, delivers = 0;

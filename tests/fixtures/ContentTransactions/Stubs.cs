@@ -425,6 +425,7 @@ namespace BossRush
     // 2026-09-20：席位变化的表现层同步入口。本夹具只验数据事务，
     // 生成 / 回收随从是 Unity 侧行为，这里用记次数的替身，保证生产方法体原样可编译可执行。
     internal static class MoonwatchRaidScene { internal static bool Enabled; }
+    internal static class MyriadRaidScene { internal static bool Enabled; }
 
     internal static class PetNestBaseIdleSpawner
     {
@@ -598,7 +599,7 @@ namespace BossRush
 
 static class SceneLoader { public static bool IsSceneLoading; }
 
-namespace BossRush { static class BossRushItemIds { public const int DragonFruit = 500065, EmberChili = 500066, PhantomMushroom = 500067; } }
+namespace BossRush { static class BossRushItemIds { public const int DragonFruit = 500065, EmberChili = 500066, PhantomMushroom = 500067, MyriadTassel = 500538, MyriadWindowPaper = 500539; } }
 
 // Attributes only; signature/IL binding is separately checked against the installed game DLL.
 namespace HarmonyLib

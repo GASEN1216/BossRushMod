@@ -32,7 +32,7 @@ namespace BossRush
         {
             // 同步取语言：官方在靠近时查询可用性，语言切换无需重建交互。
             RefreshLabel();
-            return Runtime != null && Runtime.CanInteract;
+            return Runtime != null && Runtime.CanInteract && Runtime.AtBench(this);
         }
         private void RefreshLabel()
         {

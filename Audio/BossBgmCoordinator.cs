@@ -250,6 +250,22 @@ namespace BossRush
             }
         }
 
+        // 未装、换槽中或故事未就绪时跳过万间条目，保留已装的其他地图曲目。
+        private static bool MyriadTrackUnlocked(string file)
+        {
+            try
+            {
+                if (!MyriadRaidScene.Enabled || !BossRushPacks.IsOn(BossRushPackIds.Myriad)) return false;
+                var story = MyriadRuntimeModule.Persistence?.Load();
+                return story != null && MyriadRules.Jukebox(file, story.EndingMask != 0, NpcQuestRuntimeModule.Finished(590407));
+            }
+            catch (Exception ex)
+            {
+                ModBehaviour.DevLog("[Myriad] jukebox " + ex);
+                return false;
+            }
+        }
+
         /// <summary>点唱机曲目快照（后山 JukeboxTrackInjector 消费）。永不返回 null。</summary>
         internal static IList<BossBgmJukeboxEntry> GetJukeboxTracks()
         {
@@ -263,6 +279,7 @@ namespace BossRush
                     if (entry == null) continue;
                     if (entry.file.StartsWith("Moonwatch/", StringComparison.Ordinal)
                         && (!MoonwatchRaidScene.Enabled || MoonwatchRuntimeModule.Visits?.Delivered != true)) continue;
+                    if (entry.file.StartsWith("Myriad/", StringComparison.Ordinal) && !MyriadTrackUnlocked(entry.file)) continue;
                     if (!FileExists(ResolveSoundPath(entry.file))) continue;
                     result.Add(entry);
                 }
@@ -281,7 +298,8 @@ namespace BossRush
             {
                 if (string.IsNullOrEmpty(fileName)) return null;
                 return BossRushPacks.AssetPath(
-                    (fileName.StartsWith("Moonwatch/", StringComparison.Ordinal) ? "Assets/Sounds" : SoundRelativeDir)
+                    (fileName.StartsWith("Moonwatch/", StringComparison.Ordinal) ||
+                     fileName.StartsWith("Myriad/Music/", StringComparison.Ordinal) ? "Assets/Sounds" : SoundRelativeDir)
                         .Replace('/', Path.DirectorySeparatorChar),
                     fileName.Replace('/', Path.DirectorySeparatorChar));
             }
@@ -292,6 +310,26 @@ namespace BossRush
         }
 
         #endregion
+
+        // 空间曲与可切换声部同样使用曲目表。只查询，不申请租约、不截断当前 BGM。
+        internal static string ScoreFile(string key, bool layer = false)
+        {
+            EnsureTableLoaded();
+            if (string.IsNullOrEmpty(key)) return null;
+            BossBgmTrackEntry boss;
+            if (_bossTracks.TryGetValue(key, out boss)) return ResolveSoundPath(layer ? boss.layer : boss.file);
+            if (layer) return null;
+            BossBgmSceneEntry scene;
+            if (_sceneTracks.TryGetValue(key, out scene)) return ResolveSoundPath(scene.file);
+            string name;
+            return _stingerFiles.TryGetValue(key, out name) ? ResolveSoundPath(name) : null;
+        }
+
+        // 同一首曲子被更高优先级的租约抢占后可能重播，附加声部须跟随实际播放的那一次。
+        internal static object BossEvent(string bossKey)
+        {
+            return _playingBossKey == bossKey && IsPlaybackFromCurrentScene() ? _bgm : null;
+        }
 
         #region 播放
 

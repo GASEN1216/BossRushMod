@@ -93,16 +93,16 @@ namespace BossRush
         /// 返回 TypeID，不出返回 0。
         /// </summary>
         internal static int Roll(CollectibleBoxTier tier, CollectibleSeries? localSeries, int qualityCap, float chanceMultiplier, Func<double> next,
-            Func<int, bool> registered = null)
+            Func<int, bool> registered = null, Func<int, bool> allowed = null)
         {
             if (next == null) return 0;
             if (next() >= ChanceFor(tier, chanceMultiplier)) return 0;
-            int quality = RollQuality(tier, localSeries, qualityCap, next);
-            return quality <= 0 ? 0 : PickInQuality(quality, localSeries, next, registered);
+            int quality = RollQuality(tier, localSeries, qualityCap, next, allowed);
+            return quality <= 0 ? 0 : PickInQuality(quality, localSeries, next, registered, allowed);
         }
 
         /// <summary>已经决定「出」之后抽品质（F3「下一只箱子必出」与回归共用）。</summary>
-        internal static int RollQuality(CollectibleBoxTier tier, CollectibleSeries? localSeries, int qualityCap, Func<double> next)
+        internal static int RollQuality(CollectibleBoxTier tier, CollectibleSeries? localSeries, int qualityCap, Func<double> next, Func<int, bool> allowed = null)
         {
             EnsureTables();
             float[] weights = tier == CollectibleBoxTier.High ? CollectibleTuning.HighQualityWeights : CollectibleTuning.NormalQualityWeights;
@@ -110,20 +110,20 @@ namespace BossRush
             double total = 0d;
             for (int q = 1; q <= cap; q++)
             {
-                if (HasCandidate(q, localSeries)) total += weights[q];
+                if (HasCandidate(q, localSeries, allowed)) total += weights[q];
             }
             if (total <= 0d) return 0;
             double roll = next() * total;
             for (int q = 1; q <= cap; q++)
             {
-                if (!HasCandidate(q, localSeries)) continue;
+                if (!HasCandidate(q, localSeries, allowed)) continue;
                 roll -= weights[q];
                 if (roll < 0d) return q;
             }
             // 浮点尾差：落到最后一个有候选的档
             for (int q = cap; q >= 1; q--)
             {
-                if (HasCandidate(q, localSeries) && weights[q] > 0f) return q;
+                if (HasCandidate(q, localSeries, allowed) && weights[q] > 0f) return q;
             }
             return 0;
         }
@@ -133,11 +133,17 @@ namespace BossRush
         /// 有 <see cref="CollectibleTuning.NewItemPreference"/> 的机会只在没登记过的件里挑，这一档全登记过就照常挑。
         /// 只换「挑哪一件」，不碰出现率和品质分布。
         /// </summary>
-        internal static int PickInQuality(int quality, CollectibleSeries? localSeries, Func<double> next, Func<int, bool> registered = null)
+        internal static int PickInQuality(int quality, CollectibleSeries? localSeries, Func<double> next, Func<int, bool> registered = null, Func<int, bool> allowed = null)
         {
             EnsureTables();
             List<int> local = LocalList(quality, localSeries);
             List<int> global = _globalByQuality[quality];
+            if (allowed != null)
+            {
+                // 限定来源的房间只收窄本次候选，不改共享表，也不向已登记物品重新放宽。
+                local = local.FindAll(id => allowed(id));
+                global = global.FindAll(id => allowed(id));
+            }
             if (registered != null && next() < CollectibleTuning.NewItemPreference)
             {
                 List<int> freshLocal = Unregistered(local, registered);
@@ -159,9 +165,13 @@ namespace BossRush
             return chosen[index];
         }
 
-        private static bool HasCandidate(int quality, CollectibleSeries? localSeries)
+        private static bool HasCandidate(int quality, CollectibleSeries? localSeries, Func<int, bool> allowed)
         {
-            return _globalByQuality[quality].Count > 0 || LocalList(quality, localSeries).Count > 0;
+            List<int> local = LocalList(quality, localSeries), global = _globalByQuality[quality];
+            if (allowed == null) return global.Count > 0 || local.Count > 0;
+            for (int i = 0; i < local.Count; i++) if (allowed(local[i])) return true;
+            for (int i = 0; i < global.Count; i++) if (allowed(global[i])) return true;
+            return false;
         }
 
         /// <summary>只在真出一件收集品时调，新建一份小列表，不改共享候选表。</summary>

@@ -39,8 +39,9 @@
 - **Fate Echo** — Current gear + Ticket + Fate Echo Relic; nine waves, Bosses counter your play
 - **Black Market Duck Cup** — just a Ticket; bet on blue or red Boss teams over six matches and ring the bell for a disaster
 - **Zombie Mode** — Zombie Tide Invitation from the merchant; naked against endless waves, earn Purification Points
-- **Two More Standalone Raid Maps** — the bunker sewer raft to **Tidegate**, or Yu Xiang's ticket desk in Hidden Warehouse for **Last Shift Yard**
-- **Collectibles & Album** — 100 curios; complete Album sets for payouts
+- **Tidegate and Last Shift Yard** — Take the raft from the bunker sewer to Tidegate, or get your ticket punched by Yu Xiang in Hidden Warehouse to enter Last Shift Yard.
+- **Moonwatch Vale and The Myriad** — Unlock Farm Town, then take the commuter bus behind door 13 in the base garage to Moonwatch Vale. For The Myriad, bring a flashlight and open the paper door in the base lobby. Entry is free.
+- **Collectibles & Album** — Search crates for 136 keepsakes and complete sets for cash rewards.
 
 ### Quick Tips
 

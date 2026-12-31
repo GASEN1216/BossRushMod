@@ -16,6 +16,7 @@ internal static partial class Program
     private static void Main()
     {
         DataFileMatchesBuiltIn();
+        VisitorMapCompatibility();
         FamilyFaces();
         FamilyFurAndTint();
         FamilyWeapons();
@@ -266,6 +267,37 @@ internal static partial class Program
         Entry(families, "wh_tally_duck").Remove("weapon");
         Entry(families, "ta_sniper_lead")["weapon"] = "Mosin";
         Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out legacy, out error), "武器写成字符串必须报错");
+    }
+
+    private static void VisitorMapCompatibility()
+    {
+        var doc = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(DataPath())).AsObject();
+        var maps = doc["visitorMap"].AsArray();
+        string error;
+        BestiaryCatalogData both, old;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out both, out error), error);
+        var fallback = BestiaryCatalog.BuiltIn();
+        foreach (var scene in new[] { "BossRush_Moonwatch", "BossRush_Myriad" })
+        {
+            var v = both.VisitorFor(scene);
+            var built = fallback.VisitorFor(scene);
+            Check(v != null && built != null && v.GetString("id","") == built.GetString("id",""), "访客图独立 " + scene);
+            Check(v.GetObject("habitat").GetInt("count",0) == 5 && both.BiomeForScene(scene) == null,
+                "访客不常驻也不占群系编号 " + scene);
+            foreach (var key in new[]{"day","night","families"})
+                Check(string.Join(",",v.GetArray(key).ConvertAll(x=>x.AsString(""))) ==
+                    string.Join(",",built.GetArray(key).ConvertAll(x=>x.AsString(""))), "兜底访客池 " + scene + key);
+        }
+        var ids = both.VisitorFor("BossRush_Myriad").GetArray("families");
+        Check(ids.Count == 7 && ids.TrueForAll(x=>both.Family(x.AsString("")) != null), "檐上家族都有定义");
+        var moon = maps[0].DeepClone();
+        maps.Add(moon.DeepClone());
+        Check(!BestiaryCatalog.TryParse(doc.ToJsonString(), out old, out error), "重复访客图拒绝");
+        doc["visitorMap"] = moon;
+        moon["tier"] = 2;
+        Check(BestiaryCatalog.TryParse(doc.ToJsonString(), out old, out error) &&
+            old.VisitorConfig.GetInt("tier",0) == 2 && old.VisitorFor("BossRush_Myriad") == null &&
+            old.Biomes.Count == both.Biomes.Count, "旧写法照读望月川，保持原有参数");
     }
 
     private static void DataFileMatchesBuiltIn()

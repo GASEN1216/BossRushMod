@@ -1395,6 +1395,10 @@
       "maxSize": 1024
     },
     {
+      "path": "Assets/preview/myriad-preview.png",
+      "maxSize": 1024
+    },
+    {
       "path": "Assets/preview/skyisland-preview.png",
       "maxSize": 1024
     },
@@ -2128,6 +2132,10 @@
     },
     {
       "path": "Assets/wiki_diagrams/mode_g_counter_zh.png",
+      "maxSize": 1024
+    },
+    {
+      "path": "Assets/wiki_diagrams/myriad-gate.png",
       "maxSize": 1024
     },
     {
@@ -3545,6 +3553,450 @@
     {
       "path": "Assets/wiki_diagrams/moonwatch_dam_en.png",
       "maxSize": 1024
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_door_stud.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_tassel.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_window_paper.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_burr_puzzle.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_bamboo_copter.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_inkstick.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_tea_toad.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_eight_rings.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_shadow_general.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_tiffin.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_lantern_core.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_kaleidoscope.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_blank_plaque.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_almanac.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_extra_drawer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_house_bottle.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_gilt_cage.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/collectible_myriad_house_scroll.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_drum_token.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_drawer_key.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_lamp_oil.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_hot_meal.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_restoring_tea.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_route_chalk.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_kuang_plaque.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_round_again.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_final_beat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_swap_drum.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_wooden_face.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_paper_coat.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_studded_helm.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_deadweight.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_eave_bell.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_ink_line.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_lantern_reel.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_seventh_bead.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_hundred_drawers.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_eave_bell_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_hundred_drawers_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_wooden_face_blueprint.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_hot_meal_recipe.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/Items/myriad_restoring_tea_recipe.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_drummer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_reflection.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_puppeteer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_apothecary.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_rafter.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_gatekeepers.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_watchman.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_lanternroller.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_accountant.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_backshot.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_snapline.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Codex/codex_portrait_bossrush_myriad_stringmaster.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_smithy.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_charcoal.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_kitchen.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_water.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_armory.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_accounts.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_pharmacy.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_flowers.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_cell.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_watch.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_stage.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_inn.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_study.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_studio.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_bell.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_aviary.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_bedroom.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_weaving.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_dye.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_tea.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_board.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_carpentry.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_storage.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_classroom.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_reflection.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_shadows.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_drawers.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_inverted.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_twin_gates.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_corner_nw.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_corner_ne.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_corner_sw.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_corner_se.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_flip_cell.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_flip_store.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_flip_shrine.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_well_square.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_well_crossbeam.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_exit.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_low_door.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_room_vault.png",
+      "maxSize": 128
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_lamp_common.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_lamp_pair.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_lamp_treasure.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_lamp_chief.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_lamp_exit.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_lamp_empty.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_shadow_general.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_shadow_carpenter.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_shadow_drummer.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/ui/Myriad/myriad_shadow_slap.png",
+      "maxSize": 512
+    },
+    {
+      "path": "Assets/achievement/ach_myriad_here_again.png",
+      "maxSize": 256
+    },
+    {
+      "path": "Assets/achievement/ach_myriad_my_beat.png",
+      "maxSize": 256
+    },
+    {
+      "path": "Assets/achievement/ach_myriad_special_delivery.png",
+      "maxSize": 256
+    },
+    {
+      "path": "Assets/achievement/ach_myriad_take_a_break.png",
+      "maxSize": 256
+    },
+    {
+      "path": "Assets/achievement/ach_myriad_room_for_everyone.png",
+      "maxSize": 256
+    },
+    {
+      "path": "Assets/achievement/ach_myriad_lights_on.png",
+      "maxSize": 256
     }
   ],
   "legacyTextures": [

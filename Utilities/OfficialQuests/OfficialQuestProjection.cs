@@ -94,6 +94,9 @@ namespace BossRush
         private bool disposed, subscribed;
         private float nextTick;
 
+        /// <summary>接取 / 交付成功后，给予者的回话（任务号、原话、是不是交付）。只由 <see cref="OfficialQuestRuntimeModule"/> 接线。</summary>
+        internal Action<int, string, bool> Replied;
+
         internal OfficialQuestProjection(ModBehaviour owner)
         {
             host = owner;
@@ -318,7 +321,11 @@ namespace BossRush
                     ModBehaviour.DevLog("[OfficialQuest] 交付通知异常: " + e.Message);
                 }
                 // 客户端可能已接受完成事实，只是末尾通知抛错；此时不能回滚已经属于玩家的奖品。
-                committed = committed || binding.IsDelivered();
+                if (!committed && binding.IsDelivered())
+                {
+                    committed = true;
+                    reason = null; // 手上这句是失败原因，不能当成对方的回话
+                }
                 if (!committed) return false;
                 if (reservation != null) reservation.Commit();
                 if (delivered != null) delivered.Commit();
@@ -451,6 +458,14 @@ namespace BossRush
                 var item = rewards[i] as OfficialQuestProjectionItemReward;
                 if (item != null) item.presenting = true;
             }
+        }
+
+        /// <summary>接取 / 交付已经落定，把给予者的回话交出去。只是表现，出错也不能影响前面的结果。</summary>
+        internal static void Reply(int id, string line, bool delivered)
+        {
+            if (active == null || active.disposed || active.Replied == null || string.IsNullOrEmpty(line)) return;
+            try { active.Replied(id, line, delivered); }
+            catch (Exception e) { ModBehaviour.DevLog("[OfficialQuest] [WARNING] 回话没排上 quest=" + id + ": " + e.Message); }
         }
 
         internal static void ReportDeliveryFailure(string reason)
@@ -750,7 +765,9 @@ namespace BossRush
                 // 下一拍 Synchronize 按 Mod 事实把这条投影收回可接取页；正式构建没有 DevLog，得让玩家知道要重接。
                 ModBehaviour.DevLog(binding.Client.LogTag + " [WARNING] 官方接取已发生，Mod 事实未写入，投影将退回可接取页: " + message);
                 ReportDeliveryFailure(message);
+                return;
             }
+            Reply(quest.ID, message, false);
         }
 
         private void OnQuestCompleted(Quest quest)
@@ -846,6 +863,7 @@ namespace BossRush
             var owned = new bool[entries.Count];
             for (int i = 0; i < entries.Count; i++) owned[i] = Owns(entries[i]);
             disposed = true;
+            Replied = null;
             if (subscribed)
             {
                 Quest.onQuestActivated -= OnQuestActivated;

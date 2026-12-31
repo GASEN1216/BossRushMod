@@ -1,7 +1,7 @@
 # Achievement List
 
 ## Overview
-- The mod contains 55 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
+- The mod contains 61 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
 - (Standard+) means a War Writ challenge of Standard or higher.
 
 ::: tip
@@ -106,11 +106,44 @@ Kills in the Black Market Duck Cup do not enter the codex and do not advance thi
 | Untouched | Take the treasure without touching a single tripwire | $250,000 | ★★★★ |
 | Facing the Moon | Defeat Wangshu under the open dome at night | $250,000 | ★★★★ |
 
+## The Myriad
+
+<div class="brs-gallery">
+
+![Here Again?](/images/scenes/sc-my-myriad-here-again.webp)
+*Here Again?*
+
+![My Beat](/images/scenes/sc-my-myriad-my-beat.webp)
+*My Beat*
+
+![Special Delivery](/images/scenes/sc-my-myriad-special-delivery.webp)
+*Special Delivery*
+
+![Take a Break](/images/scenes/sc-my-myriad-take-a-break.webp)
+*Take a Break*
+
+![A Room for Everyone](/images/scenes/sc-my-myriad-room-for-everyone.webp)
+*A Room for Everyone*
+
+![Lights On](/images/scenes/sc-my-myriad-lights-on.webp)
+*Lights On*
+
+</div>
+
+| Achievement | Requirement | Reward | Difficulty |
+| --- | --- | --- | --- |
+| Here Again? | Complete your first circuit back to a lantern you lit | $50,000 | ★ |
+| My Beat | Beat the drum yourself for the first time | $50,000 | ★ |
+| Special Delivery | Fall from the Depths to the Rooftops for the first time | $80,000 | ★★ |
+| Take a Break | Defeat the Drumkeeper | $150,000 | ★★★ |
+| A Room for Everyone | Reach any ending in The Myriad | $250,000 | ★★★★ |
+| Lights On | Light all 24 windows on the model | $500,000 | ★★★★★ |
+
 ## Ultimate
 | Achievement | Requirement | Reward | Difficulty |
 | --- | --- | --- | --- |
 | Completionist | Unlock all achievements | $5,000,000 | ★★★★★ |
 
 ## Statistics
-- Total achievements: 55 (including 2 hidden)
-- Total reward amount: `$22,840,000`
+- Total achievements: 61 (including 2 hidden)
+- Total reward amount: `$23,920,000`

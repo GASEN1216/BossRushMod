@@ -32,8 +32,9 @@ namespace BossRush
         private const float CardHeight = 136f;
         private const float CardSpacing = 8f;
         private const int Columns = 6;
-        /// <summary>内容区自上而下：系列标题 0–30、进度条 34–40、奖励行 42–68、卡片网格从 76 起两行。</summary>
+        /// <summary>内容区自上而下：系列标题 0–30、进度条 34–40、奖励行 42–68、卡片网格从 76 起露两行，第三行起往下滚。</summary>
         private const float GridTop = 76f;
+        private const float GridView = CardHeight * 2f + CardSpacing;
         private const float DetailGap = 12f;
         private const float DetailPadding = 14f;
         /// <summary>面板高度只取放得下两行卡片与详情卡的范围：太高时详情卡下面只剩一大片空。</summary>
@@ -55,6 +56,7 @@ namespace BossRush
         private TextMeshProUGUI detailName, detailMeta, detailText;
         private Image seriesFill, detailIcon;
         private RectTransform seriesList, grid;
+        private ScrollRect gridScroll;
         private Button registerButton;
         private readonly List<Button> seriesButtons = new List<Button>();
         private readonly List<CardView> cards = new List<CardView>();
@@ -272,6 +274,7 @@ namespace BossRush
                     BodyFontSize, new Vector2(SideWidth - 16f, height), delegate { Select(series); }, true);
                 BossRushUIKit.StyleSecondaryButton(button);
                 seriesButtons.Add(button);
+                if (CollectibleCatalog.GetSeries(series) == null) button.gameObject.SetActive(false);
             }
         }
 
@@ -306,9 +309,17 @@ namespace BossRush
                 new Vector2(0f, -55f), new Vector2(0f, 26f), TextAlignmentOptions.Left, BossRushUIColors.TextSecondary);
             seriesRewardText.raycastTarget = false;
 
-            GameObject gridObject = ZombieModeUIHelper.CreateRect("Grid", content.transform, new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(0f, -GridTop), new Vector2(0f, CardHeight * 2f + CardSpacing), new Vector2(0.5f, 1f));
+            // 望月川和万间各十八件，要排三行。露两行，其余滚着看，不去占详情卡的地方。
+            GameObject window = ZombieModeUIHelper.CreateRect("GridWindow", content.transform, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(0f, -GridTop), new Vector2(0f, GridView), new Vector2(0.5f, 1f));
+            window.AddComponent<RectMask2D>().padding = new Vector4(-2f, -2f, -2f, -2f);
+            GameObject gridObject = ZombieModeUIHelper.CreateRect("Grid", window.transform, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                Vector2.zero, new Vector2(0f, GridView), new Vector2(0.5f, 1f));
             grid = gridObject.GetComponent<RectTransform>();
+            gridScroll = window.AddComponent<ScrollRect>();
+            gridScroll.viewport = window.GetComponent<RectTransform>();
+            gridScroll.content = grid;
+            BossRushUI.ConfigureScrollRect(gridScroll);
             GridLayoutGroup layout = gridObject.AddComponent<GridLayoutGroup>();
             layout.cellSize = new Vector2(CardWidth, CardHeight);
             layout.spacing = new Vector2(CardSpacing, CardSpacing);
@@ -325,7 +336,7 @@ namespace BossRush
         /// </summary>
         private void BuildDetailCard(Transform parent)
         {
-            float top = GridTop + CardHeight * 2f + CardSpacing + DetailGap;
+            float top = GridTop + GridView + DetailGap;
             float height = panelHeight - HeaderHeight - FooterHeight - 16f - top;
             float iconSize = Mathf.Clamp(height - DetailPadding * 2f, 56f, 120f);
 
@@ -336,7 +347,7 @@ namespace BossRush
             Image background = card.AddComponent<Image>();
             background.color = BossRushUIColors.SurfaceRaised;
             BossRushUI.ApplyFramedPanelSkin(background, 10, BossRushUISkinPart.Card);
-            background.raycastTarget = false;
+            background.raycastTarget = true;
 
             GameObject icon = ZombieModeUIHelper.CreateRect("Icon", card.transform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(DetailPadding, -DetailPadding), new Vector2(iconSize, iconSize), new Vector2(0f, 1f));
@@ -498,6 +509,7 @@ namespace BossRush
                 case CollectibleSeries.Tidegate: return BossRushPackIds.Tidegate;
                 case CollectibleSeries.LastShift: return BossRushPackIds.LastShift;
                 case CollectibleSeries.Moonwatch: return BossRushPackIds.Moonwatch;
+                case CollectibleSeries.Myriad: return BossRushPackIds.Myriad;
                 case CollectibleSeries.Keepsakes: return BossRushPackIds.Companions;
                 default: return BossRushPackIds.Core;
             }
@@ -530,6 +542,19 @@ namespace BossRush
                 if (def.TypeId == selectedTypeId) keep = view;
             }
             SelectCard(keep ?? first);
+            FitGrid();
+        }
+
+        /// <summary>网格按这一页的件数定高，选中的那一行要完整露出来。换系列时选中第一张，也就回到顶上。</summary>
+        private void FitGrid()
+        {
+            int rows = Mathf.Max(1, (cards.Count + Columns - 1) / Columns);
+            float height = rows * (CardHeight + CardSpacing) - CardSpacing;
+            grid.sizeDelta = new Vector2(0f, height);
+            gridScroll.StopMovement();
+            float row = Mathf.Max(0, cards.IndexOf(selectedCard)) / Columns * (CardHeight + CardSpacing);
+            float y = Mathf.Clamp(grid.anchoredPosition.y, row + CardHeight - GridView, row);
+            grid.anchoredPosition = new Vector2(0f, Mathf.Clamp(y, 0f, Mathf.Max(0f, height - GridView)));
         }
 
         private GameObject CreateCard(CollectibleDefinition def, bool registered, CardView view)

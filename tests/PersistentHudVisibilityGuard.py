@@ -172,6 +172,21 @@ PERSISTENT = (
     ("Bestiary/Fx/BestiaryFxInkBanner.cs", None, "private void LateUpdate()",
      "canvas.enabled = visible;", ("unity", r"class BestiaryFxInkBanner\s*:\s*MonoBehaviour"),
      "百兽志水墨横幅"),
+    ("Myriad/MyriadChiefEntrance.cs", "internal sealed class MyriadChiefVisibility", "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class MyriadChiefVisibility\s*:\s*MonoBehaviour",
+      ("call", "Myriad/MyriadFalls.cs", "canvas.gameObject.AddComponent<MyriadChiefVisibility>().canvas=canvas;",
+       "internal MyriadActionCue()", [], "", 0)),
+     "万间首领名条和抓绳、跳板交互提示"),
+    ("Myriad/MyriadDarkness.cs", "internal sealed class MyriadDarkVisibility", "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class MyriadDarkVisibility\s*:\s*MonoBehaviour",
+      ("call", "Myriad/MyriadDarkness.cs", "canvas.gameObject.AddComponent<MyriadDarkVisibility>().owner=this;",
+       "internal MyriadDarkness()", [], "", 0)),
+     "万间孤灯暗角"),
+    ("Myriad/MyriadCaption.cs", "internal sealed class MyriadCaptionVisibility", "private void LateUpdate()",
+     "canvas.enabled = visible;", ("unity", r"class MyriadCaptionVisibility\s*:\s*MonoBehaviour",
+      ("call", "Myriad/MyriadCaption.cs", "canvas.gameObject.AddComponent<MyriadCaptionVisibility>().owner = this;",
+       "internal MyriadCaption(string name)", [], "", 0)),
+     "万间剧情字幕与孤灯短句"),
     # 2026-12-08 尸潮水墨横幅（ZombieHud 层，替代官方 NotificationText 大字通知；一条演 2.6–3.9 秒后自毁，排队一次只演一条；
     # 演的这几秒同样让位官方界面与暂停，被挡住时计时停住）
     ("ZombieMode/ZombieModeInkBanner.cs", None, "private void LateUpdate()",
@@ -377,6 +392,10 @@ MODEG_DRIVE_CHAIN = (
 def check(read, layer_files, canvas_files, ongui_files):
     """read(rel) -> 清洗过的源码或 None；三个 dict 都是 {相对路径: 原文}。返回错误清单。"""
     errors = []
+    # 万间鼓声预告会持续显示。不可登记成一次性换层黑场来绕开背包、暂停时的隐藏要求。
+    for rel in layer_files:
+        if rel.startswith("Myriad/") and rel.endswith("Hud.cs") and rel not in {x[0] for x in PERSISTENT}:
+            errors.append("万间常驻 HUD 须走官方隐藏、暂停门控并登记宿主驱动 " + rel)
     for rel, anchor, signature, effect, drive, label in PERSISTENT:
         source = read(rel)
         if source is None:
@@ -397,12 +416,17 @@ def check(read, layer_files, canvas_files, ongui_files):
             errors += host_errors(label, drive, read)
         elif not re.search(drive[1], source):
             errors.append("%s 靠 Unity 的 Update / LateUpdate 驱动，但 %s 里找不到 MonoBehaviour 声明" % (label, rel))
+        else:
+            # 同一个显隐组件可挂到别处创建的画布；每个宿主都必须无条件把自己的画布交给它。
+            for link in drive[2:]:
+                errors += host_errors(label, link, read)
 
     # Mode G 的服务并非注册模块，HUD 必须沿原宿主 tick 链逐层到达。
     for drive in MODEG_DRIVE_CHAIN:
         errors += host_errors("Mode G 状态文本完整驱动链", drive, read)
 
     listed = {entry[0] for entry in PERSISTENT}
+    listed.update(link[1] for *_, drive, label in PERSISTENT if drive[0] == "unity" for link in drive[2:])
     for rel in sorted(layer_files):
         cleaned = clean_source(layer_files[rel])
         if LAYER_PATTERN.search(cleaned):
@@ -514,6 +538,18 @@ def main():
         expect_red("拆掉 Mode G 驱动链 " + rel, {rel: read_from({})(rel).replace(call, ";")})
 
     semantic = [
+        ("万间字幕组件没有绑定到画布", "Myriad/MyriadCaption.cs",
+         r"canvas\.gameObject\.AddComponent<MyriadCaptionVisibility>\(\)\.owner = this;", ""),
+        ("万间字幕只在中文时绑定显隐", "Myriad/MyriadCaption.cs",
+         r"canvas\.gameObject\.AddComponent<MyriadCaptionVisibility>\(\)\.owner = this;",
+         r"if (L10n.IsChinese) { \g<0> }"),
+        ("万间移除孤灯的逐帧门控", "Myriad/MyriadDarkness.cs",
+         r"canvas\.gameObject\.AddComponent<MyriadDarkVisibility>\(\)\.owner=this;", ""),
+        ("万间漏接抓绳、跳板的显隐组件", "Myriad/MyriadFalls.cs",
+         r"canvas\.gameObject\.AddComponent<MyriadChiefVisibility>\(\)\.canvas=canvas;", ""),
+        ("万间仅在特定条件下接入显隐组件", "Myriad/MyriadFalls.cs",
+         r"canvas\.gameObject\.AddComponent<MyriadChiefVisibility>\(\)\.canvas=canvas;",
+         r"if (L10n.IsChinese) { \g<0> }"),
         ("① 词条浮层的闸门改成 suppressed = false", "Integration/Mutators/MutatorUI.cs",
          r"(BossRushUI\.IsGamePaused\(\)\)\)\s*\{\s*)suppressed = true;", r"\1suppressed = false;"),
         ("② Mode F 雷达的判定前加一条 return false", "ModeF/ModeFUI_BountyRadarAndHealthBars.cs",
@@ -537,6 +573,10 @@ def main():
             probes += 1
             expect_red(description, overrides)
 
+    probes += 1
+    fake = dict(layer_files)
+    fake["Myriad/MyriadHud.cs"] = 'var c = BossRushUI.CreateCanvasRoot("Beat", BossRushUILayers.HudOverlay, false);'
+    expect_red("万间未登记的鼓声预告", layers=fake)
     probes += 1
     fake = dict(layer_files)
     fake["NewMode/NewModeHud.cs"] = 'var c = BossRushUI.CreateCanvasRoot("X", BossRushUILayers.HudOverlay, false);'

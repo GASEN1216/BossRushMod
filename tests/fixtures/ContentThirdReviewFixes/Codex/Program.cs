@@ -109,7 +109,53 @@ class Program
         CheckWitchDeathOrdering();
         CheckDragonDeathOrdering();
         CheckCustomBossRuntimePresetCleanup();
+        CheckMyriadCatalog();
         Console.WriteLine("Codex regression checks=" + checks);
+    }
+
+    static void CheckMyriadCatalog()
+    {
+        Reset();
+        const string drum = "BossRush_Myriad_Drum", twins = "BossRush_Myriad_Gates";
+        MyriadRaidScene.Enabled = true;
+        ModBehaviour.Instance.Pool.Add(new EnemyPresetInfo { name = drum, displayName = "duplicate" });
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        int count = 0;
+        var plates = new System.Collections.Generic.HashSet<string>();
+        foreach (var row in CodexBossCatalog.All)
+        {
+            if (!row.Key.StartsWith("BossRush_Myriad_")) continue;
+            ++count;
+            var plate = MyriadIllustrations.ByKey(row.Key);
+            if (!row.IsCustomBoss || row.IsHistoricalOnly || row.Pack != BossRushPackIds.Myriad ||
+                row.Faction != CodexBossFaction.Scav || !plates.Add(plate.Plate))
+                throw new Exception("myriad row " + row.Key);
+            L10n.IsChinese = true;
+            string lead = CodexBossNotes.ResolveBossNote(row.Key, false), name = row.DisplayName;
+            L10n.IsChinese = false;
+            string note = CodexBossNotes.ResolveBossNote(row.Key, true);
+            if (lead == CodexBossNotes.ResolveBossNote(row.Key, false) || row.DisplayName == name ||
+                string.IsNullOrEmpty(note) || note == CodexBossNotes.ResolveBossNote(row.Key, false))
+                throw new Exception("myriad localization " + row.Key);
+        }
+        Check(count == 12 && plates.Count == 12 && !CodexBossCatalog.IsCustomBossKey("BossRush_Myriad_Guard"),
+            "Myriad has twelve bilingual pre-kill cards and twelve distinct portraits, excluding ordinary guards");
+        string second = MyriadLines.Text("B01.note2");
+        Check(second.Length > 20 && CodexBossNotes.ResolveBossNote(drum,true).EndsWith("\n" + second) &&
+            !CodexBossNotes.ResolveBossNote(drum,false).Contains(second),
+            "only unlocking the Drumkeeper reveals the second note");
+        Kill(twins);
+        Kill(twins);
+        L10n.IsChinese = true;
+        MyriadRaidScene.Enabled = false;
+        ModBehaviour.Instance.Pool.Clear();
+        CodexBossCatalog.Invalidate();
+        CodexBossCatalog.EnsureBuilt(ModBehaviour.Instance);
+        CodexBossInfo card;
+        Check(CodexPersistence.Current.Find(twins).Kills == 2 && !CodexBossCatalog.TryGet(drum,out card) &&
+            CodexBossCatalog.TryGet(twins,out card) && card.IsHistoricalOnly &&
+            card.Pack == BossRushPackIds.Myriad && card.DisplayName == "门神",
+            "the two gatekeepers share one record, and only unlocked history survives map removal");
     }
 
     static void CheckOfficialRosterWithoutBossFlag()
@@ -761,6 +807,8 @@ class Program
             "same-frame observed first hit and final blow retain a positive measured-time bucket");
         Check(BossRushAchievementManager.Unlocked.Contains(CodexTuning.AchievementFastKill),
             "same-frame kill with a real first-hit observation qualifies for ten-second achievement");
+        Kill(MyriadWorld.WholeName);
+        Check(CodexPersistence.Current.Find(MyriadWorld.WholeName) == null, "hidden Myriad ending opponent stays out of the codex");
         BossRushAchievementManager.Unlocked.Clear();
         Kill("unknown_start_boss");
         Check(CodexPersistence.Current.Find("unknown_start_boss").FastestKillSeconds == 0f

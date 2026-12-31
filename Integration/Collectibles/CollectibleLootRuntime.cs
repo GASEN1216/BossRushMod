@@ -122,14 +122,15 @@ namespace BossRush
         /// 自研图的场景箱第一次被打开（各图开箱回调里、已过本图自己的有效性检查之后调用）。
         /// <paramref name="qualityCap"/> 守住各图已有的价值承诺（天空岛 6、潮闸镇水下箱 4）。
         /// </summary>
-        internal static void NotifyModBoxFirstOpened(InteractableLootbox box, CollectibleSeries series, CollectibleBoxTier tier, int qualityCap)
+        internal static void NotifyModBoxFirstOpened(InteractableLootbox box, CollectibleSeries series, CollectibleBoxTier tier, int qualityCap,
+            Func<int, bool> allowed = null)
         {
             CollectibleLootRuntime runtime = current;
             if (runtime == null || box == null) return;
             try
             {
                 if (runtime.owner != null && CollectiblesRuntimeModule.OtherModeActive(runtime.owner)) return;
-                runtime.TryDeliver(box.Inventory, tier, series, qualityCap);
+                runtime.TryDeliver(box.Inventory, tier, series, qualityCap, allowed);
             }
             catch (Exception e)
             {
@@ -139,7 +140,7 @@ namespace BossRush
 
         // ---------------- 交付 ----------------
 
-        private void TryDeliver(Inventory inventory, CollectibleBoxTier tier, CollectibleSeries? local, int qualityCap)
+        private void TryDeliver(Inventory inventory, CollectibleBoxTier tier, CollectibleSeries? local, int qualityCap, Func<int, bool> allowed = null)
         {
             if (inventory == null) return;
             RefreshRaid();
@@ -152,12 +153,12 @@ namespace BossRush
             if (DevForceNext)
             {
                 DevForceNext = false;
-                int quality = CollectibleLootRoller.RollQuality(tier, local, qualityCap, NextRandom);
-                typeId = quality > 0 ? CollectibleLootRoller.PickInQuality(quality, local, NextRandom, registered) : 0;
+                int quality = CollectibleLootRoller.RollQuality(tier, local, qualityCap, NextRandom, allowed);
+                typeId = quality > 0 ? CollectibleLootRoller.PickInQuality(quality, local, NextRandom, registered, allowed) : 0;
             }
             else
             {
-                typeId = CollectibleLootRoller.Roll(tier, local, qualityCap, DevChanceMultiplier, NextRandom, registered);
+                typeId = CollectibleLootRoller.Roll(tier, local, qualityCap, DevChanceMultiplier, NextRandom, registered, allowed);
             }
             if (typeId <= 0) return;
 

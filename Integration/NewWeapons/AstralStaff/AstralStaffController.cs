@@ -524,7 +524,9 @@ namespace BossRush
             try
             {
                 if (player.movementControl != null) player.movementControl.ForceTurnTo(dir);
-                if (speed > 0f) player.SetForceMoveVelocity(dir * speed);
+                if (speed <= 0f) return;
+                MyriadItemRuntime.Stride(player);
+                player.SetForceMoveVelocity(dir * speed);
             }
             catch { /* 角色未就绪 */ }
         }

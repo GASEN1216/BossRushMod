@@ -1,5 +1,7 @@
 # 贪吃宝箱怪生产执行回归
 
+万间用两间可分别移动的屋根演练跨屋扑跳、整圈回绕、收桥时的落点、换层停火与回层。夹具跟踪受击刚体和残留弹道，保留已投喂进度。承托面查询由宿主提供，地板净空、实际模型与楼层遮挡需另在隔离副本检查。
+
 运行 `python tools/run_runtime_regressions.py --filter FieldAdventureMimicRuntime`。脚本每次在独立目录构建，并执行本次 MSBuild 返回的 TargetPath，记录程序集与输入 SHA-256。默认同时做隔离反向验证。
 
 真实生产逻辑：`GreedyMimicEncounter.cs`、`GreedyMimicRules.cs`；只读链接官方反编译的 `HealthSimpleBase.cs`、`DamageReceiver.cs`。实例走完整 Encounter 构造、接收体激活、官方扣血事件、生产 Tick 及 Dispose，不复制暴击、打断或范围算法。

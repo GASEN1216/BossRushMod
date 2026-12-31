@@ -61,8 +61,11 @@ def main():
     for typename, method in re.findall(r"\b([A-Z]\w*)\.(\w+)\(\);", hook + bootstrap):
         if typename not in ("PhantomWitchScytheLocalization", "PhantomWitchScytheWeaponConfig"):
             other_calls.setdefault(typename, set()).add(method)
+    switches = set(re.findall(r"\b([A-Z]\w*RaidScene)\.Enabled\b", hook))
+    for scene in switches:
+        other_calls.setdefault(scene, set())
     noops = "\n".join("static class " + typename + " { "
-        + ("internal static bool Enabled { get { return false; } } " if typename == "MoonwatchRaidScene" else "")
+        + ("internal static bool Enabled { get { return false; } } " if typename in switches else "")
         + " ".join(
         "public static void " + method + "() {}" for method in sorted(methods)) + " }"
         for typename, methods in sorted(other_calls.items()))

@@ -8,6 +8,8 @@
 - 四个 Harmony 目标（MeetsPrerequisit / TryComplete / GenerateSaveData / SetupSaveData）各只装一次，都在核心。
 - 核心 Tick 只有一个调用点，在核心模块的 OnUpdate 里，前面没有任何早退门（旧写法「排在岛上会话早退之后」会让岛上任务根本不跑）。
 - 给予者的全局扫描只在 `OfficialQuestGiverLocator` 一处；头顶标记的反射刷新也只在那里。
+- 接取、交付成功时客户端给的那句话要交给 `OfficialQuestReplies`（2026-12-31 以前核心只用失败原因，八个客户端写好的回话从没出现过）；
+  失败原因不能冒充回话，回话只在官方任务页关掉以后、经共享对话管理器说。排队、打断、分屏与谁来说由回归 `QuestReplies` 执行。
 - 所有权 = ID + 对象名 + 专用 Task 组件；每条目各自 fail-closed；四类官方快照逐 id 剥离；模板不得停用；
   奖励不用官方 QuestReward_Money；读档重建先无声采样；换槽先整清再重建；事实未就绪不清不建。
 反向探针在内存里恢复旧写法，确保每条断言真的抓得住。
@@ -25,6 +27,7 @@ COMPONENTS = CORE_DIR + "OfficialQuestComponents.cs"
 LOCATOR = CORE_DIR + "OfficialQuestGiverLocator.cs"
 INTERACT_START = "Patches/BaseHub/BaseHubBoatPatch.cs"
 MODULE = CORE_DIR + "OfficialQuestRuntimeModule.cs"
+REPLIES = CORE_DIR + "OfficialQuestReplies.cs"
 ITEMS = CORE_DIR + "OfficialQuestItems.cs"
 ITEM_RULES = CORE_DIR + "OfficialQuestItemRules.cs"
 REGISTRATION = "ModBehaviourRuntimeModules.cs"
@@ -37,7 +40,7 @@ CAMPAIGN_SAVE = "Campaign/CampaignSaveCoordinator.cs"
 CAMPAIGN_CLIENT = "Campaign/CampaignOfficialQuestClient.cs"
 SKY_SAVE = "SkyIsland/SkyIslandStoryService.cs"
 COMPILE = "compile_official.bat"
-PATHS = (BINDING, CORE, COMPONENTS, LOCATOR, INTERACT_START, MODULE, ITEMS, ITEM_RULES, REGISTRATION, SKY_BRIDGE, SKY_GIVERS, SKY_PRELUDE, SKY_TABLE, SKY_ITEM_RULES, CAMPAIGN_SAVE, CAMPAIGN_CLIENT, SKY_SAVE, COMPILE)
+PATHS = (BINDING, CORE, COMPONENTS, LOCATOR, INTERACT_START, MODULE, REPLIES, ITEMS, ITEM_RULES, REGISTRATION, SKY_BRIDGE, SKY_GIVERS, SKY_PRELUDE, SKY_TABLE, SKY_ITEM_RULES, CAMPAIGN_SAVE, CAMPAIGN_CLIENT, SKY_SAVE, COMPILE)
 
 HARMONY_TARGETS = (
     "HarmonyPatch(typeof(Quest), nameof(Quest.MeetsPrerequisit))",
@@ -277,8 +280,47 @@ def check(sources, tree):
             require(name in island_ids, SKY_TABLE + " " + quest + " 的奖励 " + name + " 不是岛上登记物品（SkyIslandItemRules.AllTypeIds）")
             require(0 < int(count) <= 10, SKY_TABLE + " " + quest + " 的奖励数量越界: " + name + " x" + count)
 
-    # ---- 9) 编译清单 ----
-    for rel in (BINDING, CORE, COMPONENTS, LOCATOR, MODULE, ITEMS, ITEM_RULES):
+    # ---- 9) 回话：成功的那句话真的交出去，而且只有这一条路 ----
+    accepted = core.split("private void OnQuestActivated(Quest quest)", 1)[1].split("private void OnQuestCompleted(", 1)[0]
+    ordered(accepted, "ReportDeliveryFailure(message);\n                return;", "Reply(quest.ID, message, false);",
+            CORE + " 接取成功的回话没有交出去，或者失败原因也被当成回话")
+    prefix = components.split("internal static class OfficialQuestCompletePatch", 1)[1].split("private static void Postfix(", 1)[0]
+    ordered(prefix, "if (OfficialQuestProjection.TryCommitDelivery(__instance.ID, out reason))", "OfficialQuestProjection.Reply(__instance.ID, reason, true);",
+            COMPONENTS + " 交付成功的回话没有交出去")
+    ordered(prefix, "OfficialQuestProjection.Reply(__instance.ID, reason, true);", "OfficialQuestProjection.ReportDeliveryFailure(reason);",
+            COMPONENTS + " 交付被拦下时必须报原因，不能走回话")
+    require("if (!committed && binding.IsDelivered())" in delivery and "reason = null;" in delivery.split("if (!committed && binding.IsDelivered())", 1)[-1].split("if (!committed) return false;", 1)[0],
+            CORE + " 事实已落、只是通知抛错时，手上那句失败原因会被当成对方的回话说出来")
+    wiring = [rel for rel, text in tree.items() if re.search(r"\.Replied\s*=(?!=)", text)]
+    require(wiring == [MODULE] and "projection.Replied = replies.Add;" in module, "回话只能由 " + MODULE + " 接线，实际: " + ", ".join(wiring))
+    require("replies.Tick();" in update, MODULE + " 没有逐帧推进回话")
+    for name in ("OnSceneLoaded", "OnDestroy"):
+        body = module.split("public override void " + name + "(", 1)[1].split("public override", 1)[0]
+        require("replies.Clear();" in body, MODULE + " " + name + " 没有收掉没说完的回话")
+    replies = clean_source(sources[REPLIES])
+    for token, why in (
+        ("NPCInteractionGroupHelper.QuestGiverInView()", "回话要认准任务页此刻开给谁"),
+        ("BossRushUI.IsOfficialHudHidden()", "官方任务页或完成面板还开着就抢着说"),
+        ("DialogueManager.ShowDialogueSequenceBilingual(", "交付回应必须走共享对话管理器与官方对话框（Common/UI/AGENTS.md 4.14）"),
+        ("DialogueManager.IsDialogueActiveFor(speaker)", "Esc 只能收自己这一段"),
+        ("UIInputManager.OnCancelEarly -= Skip;", "Esc 订阅没有退订"),
+    ):
+        require(token in replies, REPLIES + "：" + why + "（缺 " + token + "）")
+    for banned in ("DialogueBubblesManager", "NotificationText", "ShowMessage"):
+        require(banned not in replies, REPLIES + " 用了 " + banned + "：一闪而过，整句台词读不完")
+    accept_prelude = sky_prelude.split("internal bool TryAcceptOfficialQuest(", 1)[1].split("internal bool TryCompleteOfficialQuest(", 1)[0]
+    require("message = L10n.T(" in accept_prelude.split("SkyIslandStoryAction.AcceptPrelude, out message)", 1)[-1],
+            SKY_PRELUDE + " 序章接取成功后杰夫会把任务页上的说明再念一遍，没交代去哪儿找")
+    require("reason = L10n.T(" in sky_prelude.split("internal bool TryCompleteOfficialQuest(", 1)[1].split("ClearJeff();", 1)[1].split("return true;", 1)[0],
+            SKY_PRELUDE + " 序章交付成功后杰夫没有回话")
+    require("SkyIslandOfficialQuestGivers.FacingResident() ? SkyIslandOfficialQuestTable.Reply(action, story.Current) : null;" in sky_bridge and
+            "if (reply == null && host != null && !string.IsNullOrEmpty(message)) host.ShowMessage(message);" in sky_bridge and "message = reply;" in sky_bridge,
+            SKY_BRIDGE + " 居民在跟前要由本人说，任务由装置代收时才弹提示")
+    require("NPCInteractionGroupHelper.QuestGiverInView()" in sky_givers and "giver.GetComponentInParent<INPCController>() != null" in sky_givers,
+            SKY_GIVERS + " 分不清任务页开给居民还是代收的装置")
+
+    # ---- 10) 编译清单 ----
+    for rel in (BINDING, CORE, COMPONENTS, LOCATOR, MODULE, REPLIES, ITEMS, ITEM_RULES):
         require("echo(" + rel.replace("/", "\\") in sources[COMPILE], COMPILE + " 未登记 " + rel)
     return errors
 
@@ -288,6 +330,23 @@ def main():
     tree = production_sources()
     errors = check(sources, tree)
     probes = (
+        (CORE, "Reply(quest.ID, message, false);", ""),
+        (CORE, "ReportDeliveryFailure(message);\n                return;", "ReportDeliveryFailure(message);"),
+        (CORE, "reason = null; // 手上这句", "// 手上这句"),
+        (COMPONENTS, "OfficialQuestProjection.Reply(__instance.ID, reason, true);", ""),
+        (MODULE, "projection.Replied = replies.Add;", ""),
+        (MODULE, "replies.Tick();", ""),
+        (MODULE, "OfficialQuestGiverLocator.NotifySceneChanged();\n            replies.Clear();", "OfficialQuestGiverLocator.NotifySceneChanged();"),
+        (MODULE, "replies.Clear();\n            if (projection != null) projection.Dispose();", "if (projection != null) projection.Dispose();"),
+        (REPLIES, "BossRushUI.IsOfficialHudHidden() || ", ""),
+        (REPLIES, "UIInputManager.OnCancelEarly -= Skip;", ""),
+        (REPLIES, "await DialogueManager.ShowDialogueSequenceBilingual(actor, pages.ToArray(), LineKey, session.Token);", "Duckov.UI.NotificationText.Push(pages[0][0]);"),
+        (SKY_PRELUDE, "message = L10n.T(\"仓库区的地图上", "string unused = L10n.T(\"仓库区的地图上"),
+        (SKY_PRELUDE, "reason = L10n.T(\"坐标我读完了", "string unused = L10n.T(\"坐标我读完了"),
+        (SKY_BRIDGE, "SkyIslandOfficialQuestGivers.FacingResident() ? ", ""),
+        (SKY_BRIDGE, "message = reply;", "message = null;"),
+        (SKY_GIVERS, "giver.GetComponentInParent<INPCController>() != null", "true"),
+        (COMPILE, "echo(Utilities\\OfficialQuests\\OfficialQuestReplies.cs", ""),
         (CORE, "if (entry.Delivering)", "if (false)"),
         (CORE, "binding.EndDelivery(committed)", "binding.EndDelivery(false)"),
         (CORE, "if (!OfficialQuestItems.TryGive(rewards, inboxOnly, out delivered, out reason)) return false;", ""),
@@ -343,6 +402,7 @@ def main():
         ("Campaign/CampaignOfficialQuestClientProbe.cs", "namespace BossRush { class X { void F(ModBehaviour o) { var p = new OfficialQuestProjection(o); } } }", "第二份核心实例"),
         ("Campaign/CampaignQuestPatchProbe.cs", "using HarmonyLib; using Duckov.Quests; namespace BossRush { [HarmonyPatch(typeof(Quest), nameof(Quest.MeetsPrerequisit))] static class P { } }", "第二套 Harmony 补丁"),
         ("Campaign/CampaignJeffProbe.cs", "using UnityEngine; using Duckov.Quests; namespace BossRush { static class J { static void F() { var g = Object.FindObjectsOfType<QuestGiver>(true); } } }", "第二处给予者扫描"),
+        ("Campaign/CampaignReplyProbe.cs", "namespace BossRush { class X { void F(OfficialQuestProjection p) { p.Replied = null; } } }", "第二处回话接线"),
     ):
         altered_tree = dict(tree)
         altered_tree[extra_rel] = extra_text
@@ -351,7 +411,7 @@ def main():
     if errors:
         print("OfficialQuestProjectionGuard: FAIL\n  " + "\n  ".join(errors))
         return 1
-    print("OfficialQuestProjectionGuard: PASS（唯一核心实例 + 四补丁只装一次 + Tick 无早退 + 给予者扫描唯一 + 所有权 / 快照 / 读档 / 换槽；%d 个反向检查 + 3 个结构探针）" % len(probes))
+    print("OfficialQuestProjectionGuard: PASS（唯一核心实例 + 四补丁只装一次 + Tick 无早退 + 给予者扫描唯一 + 所有权 / 快照 / 读档 / 换槽 + 成功的回话交给对方当面说；%d 个反向检查 + 4 个结构探针）" % len(probes))
     return 0
 
 

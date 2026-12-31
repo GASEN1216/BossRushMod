@@ -52,6 +52,7 @@ namespace BossRush
         private float scoutDueAt, scoutEscapedAt = float.NaN, huntersAt = float.NaN;
         private bool scoutAlerted;
         private BestiaryMember scout, hunterLeader;
+        internal BestiaryMember ActiveScout { get { return scoutPhase == BestiaryScoutPhase.Out ? scout : null; } }
         private Vector3 scoutLastAt;
         private readonly List<BestiaryMember> hunters = new List<BestiaryMember>();
         // ---- 兽潮 ----
@@ -220,6 +221,7 @@ namespace BossRush
 
         private void TickScout(CharacterMainControl player, float now)
         {
+            if (Biome.Id == "Myriad" && !MyriadWorld.OnRoof) return;
             switch (scoutPhase)
             {
                 case BestiaryScoutPhase.Pending:
@@ -229,7 +231,8 @@ namespace BossRush
                     if (scout == null || !scout.Alive) return;   // 打下了：FrameEvents 当帧就判
                     if (scout.Mode == BestiaryEcoMode.Flee) scoutAlerted = true;
                     scoutLastAt = scout.Character.transform.position;
-                    if (BestiaryEventRules.ScoutEscaped(scoutAlerted, (scoutLastAt - player.transform.position).sqrMagnitude)) EscapeScout(now);
+                    var seen = Biome.Id == "Myriad" ? MyriadWorld.NearestCopy(scoutLastAt, player.transform.position) : scoutLastAt;
+                    if (BestiaryEventRules.ScoutEscaped(scoutAlerted, (seen - player.transform.position).sqrMagnitude)) EscapeScout(now);
                     return;
                 case BestiaryScoutPhase.Escaped:
                     if (now - scoutEscapedAt > BestiaryEventRules.HuntersDelay + HunterGiveUpSeconds) scoutPhase = BestiaryScoutPhase.Gone;
@@ -280,6 +283,7 @@ namespace BossRush
         /// <summary>返回真表示这一秒归事件（刷了一只，或在等空位 / 刷点），普通刷怪让位。</summary>
         private bool ContinueEvents(CharacterMainControl player, int playerScene, float now)
         {
+            if (Biome.Id == "Myriad" && !MyriadWorld.OnRoof) return false;
             if (scoutPhase == BestiaryScoutPhase.Pending && now >= scoutDueAt) return SpawnScout(player, playerScene, now);
             if (scoutPhase == BestiaryScoutPhase.Escaped && BestiaryEventRules.HuntersDue(scoutEscapedAt, now)) return SpawnHunters(player, playerScene, now);
             if (horde && hordeMembers.Count > 0) ContinueHorde(player, playerScene, now);

@@ -52,6 +52,9 @@ def bundle_sources(read):
 
 def published_item_bundle_paths(manifest):
     equipment, items, special = bundle_sources(lambda path: (ROOT / path).read_text(encoding="utf-8-sig"))
+    # 万间装备与地图共用材质，纯模型包不在两个通用工厂的目录里。
+    special["MyriadEquipmentModels"] = const_string(
+        (ROOT / "Integration/Myriad/MyriadEquipmentModels.cs").read_text(encoding="utf-8-sig"), "GearPath")
     listed = set(manifest["bundles"])
     missing = set(special.values()) - listed
     if missing:

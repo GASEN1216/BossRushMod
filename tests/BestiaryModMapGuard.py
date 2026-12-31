@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""百兽志接入四张 Mod 图（计划 6.7，2026-12-01 P7）的结构守卫。
+"""百兽志接入五张 Mod 图的结构守卫。
 
 原先挡着 Mod 图的三处都要改，而且只改成一条并列判据，不复制、不全局放宽：
 A. 出击判据共用一份门槛：FieldAdventureSupport.TryGetRaid 与 TryGetModRaid 都先过 PassesRaidGate；门槛里的语句
    （IsRaidMap、AfterInit、Mode G / H 进行中、入场流程挂起）全文件只出现一次——抄一份到 TryGetModRaid 就红。
-   ModRaidSceneIdOf 只认四张图身份类的 IsScene，返回它们的 SceneId 常量，不写任何场景名字面量。
+   ModRaidSceneIdOf 只认五张图身份类的 IsScene，返回它们的 SceneId 常量，不写任何场景名字面量。
 B. 选群系：百兽志只在 TryGetRaidNow 里调两条判据（先 Mod 图、再普通出击），TryOpenRaid 按身份的 sceneID 取群系，
    「官方图才接入」那句（!biome.Official 就 return null）整个 Bestiary/ 里不许再有。
 C. 数据表校验：BestiaryCatalog 不再拒收 Mod 图的环带规则；天空岛单列一条规则（HauntOnlyBiome 常量 + ValidateHaunts），
@@ -39,6 +39,8 @@ GATE_ONCE = ["!level.IsRaidMap", "!LevelManager.AfterInit", "ModBehaviour.IsMode
 
 # (文件, 方法签名, 方法里那一句) —— 登记的全部调用点。
 SLOT_SITES = [
+    ("Myriad/MyriadRoster.cs", "internal void Publish()",
+     "foreach (var p in Posts) BestiaryRuntimeModule.RegisterModGarrisonSlot(p.Position,-1);"),
     ("Moonwatch/MoonwatchRoster.cs", "private void RegisterPost(Post post)",
      "posts.Add(post); BestiaryRuntimeModule.RegisterModGarrisonSlot(post.Home, -1);"),
     ("Tidegate/TidegateEnemies.cs", "internal TidegateEnemies(",
@@ -53,6 +55,8 @@ SLOT_SITES = [
      "for (int i = 0; i < cells.Length; i++) BestiaryRuntimeModule.RegisterModGarrisonSlot(Position(cells[i]), -1);"),
 ]
 CHARACTER_SITES = [
+    ("Myriad/MyriadRoster.cs", "p.Issued=keep=true; ++Active; if (below) { p.Below=true; world.UnderBridge(p,true); } "
+                               "string bossId=BossId(slot); BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor);"),
     ("Moonwatch/MoonwatchRoster.cs", "keep = p.Issued = true; BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor);"),
     ("Tidegate/TidegateEnemies.cs", "retained = true; SpawnedCount++; BestiaryRuntimeModule.RegisterModGarrisonCharacter(created);"),
     ("LastShiftYard/LastShiftEnemies.cs", "retained = true; if (g.Squad != null) { if (!AtCheckpoint(g)) garrisonSpawned++; } else if (TrainEscort(g)) trainSpawned++; else spawned++; "
@@ -97,10 +101,11 @@ def main():
     ids = compact(method_body(support, "internal static string ModRaidSceneIdOf(Scene scene)"))
     want = ("if (TidegateRaidScene.IsScene(scene)) return TidegateRaidScene.SceneId; "
             "if (MoonwatchRaidScene.IsScene(scene)) return MoonwatchRaidScene.SceneId; "
+            "if (MyriadRaidScene.IsScene(scene)) return MyriadRaidScene.SceneId; "
             "if (LastShiftRaidScene.IsScene(scene)) return LastShiftRaidScene.SceneId; "
             "if (SkyIslandSceneReferenceBridge.IsScene(scene)) return SkyIslandSceneReferenceBridge.SceneId; return null;")
     if ids != want:
-        errors.append("A ModRaidSceneIdOf 只认四张图身份类的 IsScene、返回它们的 SceneId 常量（不写场景名）")
+        errors.append("A ModRaidSceneIdOf 只认五张图身份类的 IsScene、返回它们的 SceneId 常量（不写场景名）")
 
     # ---------------- B. 选群系 ----------------
     bestiary = {p.relative_to(ROOT).as_posix(): clean_source(p.read_text(encoding="utf-8-sig"))
@@ -149,6 +154,19 @@ def main():
         body = compact(method_body(sources.get(rel, ""), signature))
         if statement not in body:
             errors.append("D %s 的 %s 里要报计划槽位：%s" % (rel, signature.rstrip("("), statement))
+    # 万间会在选择到达门前生成候选名册，届时还会整体搬动。实际站位应在部署后登记，且仅登记一次。
+    roster = read("Myriad/MyriadRoster.cs")
+    published = compact(method_body(roster, "internal void Publish()"))
+    in_order(published, ["if(current!=null || closed)throw",
+                         "foreach (var p in Posts) BestiaryRuntimeModule.RegisterModGarrisonSlot(p.Position,-1);",
+                         "current=this;"], "D 万间守备要在最终站位登记且不可重复发布", errors)
+    enemies = read("Myriad/MyriadWorld.Enemies.cs")
+    prepare = compact(method_body(enemies, "internal void PrepareEnemies()"))
+    in_order(prepare, ["!Navigation.Ready", "Enemies=arrivalRoster ?? new MyriadRoster(this);",
+                       "arrivalRoster=null;", "Enemies.Publish();", "Tenants.Roster=Enemies;"],
+             "D 万间导航就绪后要发布已落位名册，再交给房客管理", errors)
+    if enemies.count("Enemies.Publish();") != 1:
+        errors.append("D 万间每趟只允许一次发布守备名册")
     # 望月川固定岗、替班、中途增援和两个区的守备必须同处记账，行军队伍不计入。
     moonwatch_posts = (
         ("Roster", "PrepareRoster", ("RegisterPost(post);", "RegisterPost(standIn);")),

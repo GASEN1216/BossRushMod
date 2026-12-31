@@ -74,6 +74,8 @@ GARRISON = [
      "? MapBossIds.SkyIslandHead : null);"),
     ("SkyIsland/SkyIslandPatrols.cs",
      "BestiaryRuntimeModule.RegisterModGarrisonCharacter(created); StormSurgeMapBuff.OnModGarrison(created, null);"),
+    ("Myriad/MyriadRoster.cs",
+     "BestiaryRuntimeModule.RegisterModGarrisonCharacter(actor); StormSurgeMapBuff.OnModGarrison(actor,bossId); RaidTierEnemyScaling.OnModGarrison(actor,bossId);"),
 ]
 
 # 这些实招绕过 DamageReceiver，或需要保留其镰刀 TypeID、爆炸效果标记。

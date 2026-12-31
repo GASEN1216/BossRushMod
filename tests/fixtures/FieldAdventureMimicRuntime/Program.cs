@@ -347,9 +347,80 @@ internal static class Program
         }
     }
 
+    private static void MovingHouses()
+    {
+        using (var plain = new Subject(false))
+            Check(!plain.Visual.Root.transform.parent, "ordinary raid keeps its original scene root");
+        var world = MyriadWorld.Visit = new MyriadWorld();
+        try
+        {
+            world.Origin.position = new Vector3(1, 0, 1);
+            world.Next.position = new Vector3(0, 0, 16);
+            using (var subject = new Subject(false))
+            {
+                var root = subject.Visual.Root.transform;
+                Check(root.parent == world.Origin && root.position.sqrMagnitude < .001f, "mimic binds its actual position to the starting floor");
+                Begin(subject, new Vector3(0, 0, 12f));
+                subject.Encounter.Tick(1.06f, subject.Player);
+                for (int i=0; i<5; ++i) subject.Encounter.Tick(.1f, subject.Player);
+                Check(root.parent == world.Next && subject.Visual.Slams == 1, "pounce lands on the adjacent owner, with one slam");
+                world.Next.position += new Vector3(192f, 0, 0);
+                subject.Encounter.Tick(.01f, subject.Player);
+                Near(root.position.x, 192, "body follows a full wrap of the landing room");
+                Near(Get<Rigidbody>(subject.Encounter,"receiverBody").position.x, 192, "receiver follows a full wrap");
+                Near(root.position.z, 12, "wrap retains the local landing offset");
+            }
+            world.Next.position = new Vector3(0, 0, 16);
+            using (var subject = new Subject(false))
+            {
+                Begin(subject, new Vector3(0, 0, 12f));
+                subject.Encounter.Tick(1.06f, subject.Player);
+                subject.Encounter.Tick(.1f, subject.Player);
+                world.Open = false;
+                world.Next.position += new Vector3(1, 0, 0);
+                for (int i=0; i<5; ++i) subject.Encounter.Tick(.1f, subject.Player);
+                Near(subject.Visual.Root.transform.position.x, 1, "moving floor carries an airborne arrival");
+                Check(subject.Player.Health.DamageCalls == 0 && subject.Visual.Slams == 0, "no slam on a different floor");
+                Check(!Get<BoxCollider>(subject.Encounter, "bodyCollider").enabled && subject.Visual.OutsideDeck, "inactive layer suspends targeting and HUD");
+                world.Open = true;
+                subject.Encounter.Tick(.01f, subject.Player);
+                Check(Get<BoxCollider>(subject.Encounter, "bodyCollider").enabled && !subject.Visual.OutsideDeck, "returning to the floor restores targeting and HUD");
+            }
+            using (var subject = new Subject(false))
+            {
+                subject.Encounter.Rules.Feed(GreedyMimicFood.Ammunition);
+                subject.Encounter.Rules.Feed(GreedyMimicFood.Ammunition);
+                Invoke(subject.Encounter, "CreateReceiver");
+                Invoke(subject.Encounter,"BeginCombat"); Set(subject.Encounter,"attackTurn",1); Set(subject.Encounter,"cooldown",0f);
+                subject.Encounter.Tick(.01f, subject.Player);
+                subject.Encounter.Tick(1.35f, subject.Player);
+                Check(Array.Exists(subject.Visual.ShellVisible, v => v), "volley in flight before a beat");
+                world.Open = false;
+                subject.Encounter.Tick(.1f, subject.Player);
+                Check(!Array.Exists(subject.Visual.ShellVisible, v => v) && Get<float>(subject.Encounter,"warningLeft") == 0,
+                    "sliding floor clears the old volley and second warning");
+                world.Open = true;
+                subject.Encounter.Tick(.1f, subject.Player);
+                Check(subject.Visual.Muzzles == 1 && subject.Encounter.Rules.Meals == 2 && subject.Player.Health.DamageCalls == 0,
+                    "returning preserves meals without replaying a stale attack");
+                Set(subject.Encounter,"attackTurn",1);
+                Set(subject.Encounter,"cooldown",0f);
+                subject.Encounter.Tick(.01f, subject.Player);
+                subject.Encounter.Tick(1.35f, subject.Player);
+                Check(Array.Exists(subject.Visual.ShellVisible, v => v), "sudden floor removal during a new volley");
+                UnityEngine.Object.Destroy(world.Origin.gameObject);
+                subject.Encounter.Tick(.01f, subject.Player);
+                Check(subject.Encounter.Finished && !Array.Exists(Get<bool[]>(subject.Encounter,"shellActive"), v => v),
+                    "external floor removal ends the encounter and clears every live projectile");
+            }
+        }
+        finally { MyriadWorld.Visit = null; }
+    }
+
     private static void Main()
     {
         RecoveryThresholds(); FilterAndAccumulation(); TongueAndPounce(); PounceWalls(); FlyingVolley(); FlyingVolleyWalls(); ShellArmor(); Leaving();
+        MovingHouses();
         Console.WriteLine("PASS FieldAdventureMimicRuntime: " + assertions + " assertions; real Encounter, Rules, official HealthSimpleBase and DamageReceiver; host/visual are stubs.");
     }
 }

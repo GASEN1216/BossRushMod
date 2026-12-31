@@ -21,6 +21,19 @@ internal static class Program
         Check(days.Count == 10, "missing map");
         foreach (string id in new[]{"LastShift","Tidegate","SkyIsland","Moonwatch"})
             Check(days[id] == 200, "incorrect frequency " + id);
+        days.Clear();
+        for (int day = 1; day <= 1600; day++)
+        {
+            string id = StormEyeRules.Today(day, true);
+            Check(id != StormEyeRules.Today(day + 1, true), "consecutive storm including rooftop");
+            days.TryGetValue(id, out int n);
+            days[id] = n + 1;
+        }
+        Check(days.Count == 11, "missing enabled map");
+        foreach (string id in new[]{"LastShift","Tidegate","SkyIsland","Moonwatch","Myriad"})
+            Check(days[id] == 200, "incorrect enabled frequency " + id);
+        foreach (string id in new[]{"GroundZero","Warehouse","Farm","JLab","StormZone","TestArea37"})
+            Check(days[id] == 100, "incorrect official frequency " + id);
         foreach (float life in new[]{StormEyeRules.ClearSeconds,StormEyeRules.RainSeconds})
         {
             float before = -1;

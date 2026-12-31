@@ -756,6 +756,48 @@
     1
    ],
    "note": "月岚盔（岚君掉落 500525）：全罩龙鳞盔，宽 0.78 连两只角，盔壳约 0.72；角比盔顶高约 0.06，下巴尖垂到 -0.42。2026-12-22 首版。"
+  },
+  {
+   "baseName": "MyriadStuddedHelm_Helmet",
+   "prefab": "Assets/Myriad/MyriadStuddedHelm_Helmet_Model.prefab",
+   "bundle": "myriad_gear",
+   "referenceOnly": false,
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "rotationEuler": [
+    0,
+    0,
+    0
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "meshCenter": [
+    0.0,
+    0.0843481,
+    0.0
+   ],
+   "meshSize": [
+    0.618,
+    0.4910138,
+    0.618
+   ],
+   "modelUp": [
+    0,
+    1,
+    0
+   ],
+   "modelForward": [
+    0,
+    0,
+    1
+   ],
+   "note": "万间门钉盔 500567。2026-12-27，脚本直接写 Unity 米制右、上、前，头插槽为原点。前沿让出眼眉，外侧合页和脊钉不计入佩戴中心。"
   }
  ]
 }

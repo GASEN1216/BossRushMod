@@ -11,6 +11,20 @@ internal static partial class Program
     {
         HabitatPlanRespectsBlocksAndSpacing();
         HabitatPlanVariesBySeed();
+        // 屋顶有两对中心相距 24 米的候选，横跨接缝的两处也要满足间隔。
+        var x = new float[] { -48,48,72,-48,-24,0,24,48,72,-48,48,72,48,72,0 };
+        var z = new float[] { 24,24,48,-72,-72,-72,-72,-72,-72,-48,-48,-48,-24,-24,0 };
+        var blocked = new bool[x.Length];
+        blocked[x.Length-1] = true;
+        var result = new List<int>();
+        for (int seed=0; seed<512; ++seed)
+        {
+            BestiaryHabitatRules.PlanRoofs(x,z,blocked,new[]{72f},new[]{48f},5,seed,result,192,144);
+            Check(result.Count==5 && Distinct(result) && !result.Contains(x.Length-1),"檐上始终选满五窝并避开起点");
+            foreach(int i in result) foreach(int j in result)
+                if(i!=j) for(int dx=-192;dx<=192;dx+=192) for(int dz=-144;dz<=144;dz+=144)
+                    Check(Math.Pow(x[i]-x[j]+dx,2)+Math.Pow(z[i]-z[j]+dz,2)>=35*35,"跨接缝窝点安全距离");
+        }
         HabitatNestBookkeeping();
         HabitatSizesAndOffsets();
         HabitatGateIgnoresAliveCap();

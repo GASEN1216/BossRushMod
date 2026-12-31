@@ -591,6 +591,8 @@ namespace BossRush
                 bool locked = entry == null || entry.Kills <= 0;
                 string displayName = ResolveCardName(info, entry);
 
+                string note = CodexBossNotes.ResolveBossNote(info.Key, !locked);
+                float extraSpace = !string.IsNullOrEmpty(note) && note.IndexOf('\n') >= 0 ? 64f : 0f;
                 Canvas canvas = BossRushUI.CreateCanvasRoot(
                     "CodexDetailCanvas", BossRushUILayers.ModalConfirm, true);
                 canvas.transform.SetParent(transform, false);
@@ -607,7 +609,7 @@ namespace BossRush
                     new Vector2(0.5f, 0.5f),
                     new Vector2(0.5f, 0.5f),
                     Vector2.zero,
-                    new Vector2(DetailPanelWidth, DetailPanelHeight),
+                    new Vector2(DetailPanelWidth, DetailPanelHeight + extraSpace),
                     new Vector2(0.5f, 0.5f));
 
                 Image surfaceImage = surface.AddComponent<Image>();
@@ -694,7 +696,6 @@ namespace BossRush
                     requires.raycastTarget = false;
                 }
 
-                string note = CodexBossNotes.ResolveBossNote(info.Key, !locked);
                 if (!string.IsNullOrEmpty(note))
                 {
                     RectTransform noteBrush = BossRushInkSkin.CreateBrushStroke(
@@ -714,7 +715,7 @@ namespace BossRush
                     TextMeshProUGUI noteBody = ZombieModeUIHelper.CreateText(
                         "NoteBody", surface.transform, note,
                         NoteFontSize, new Vector2(0f, 1f), new Vector2(1f, 1f),
-                        new Vector2(0f, -(rowTop + 238f)), new Vector2(-44f, 76f),
+                        new Vector2(0f, -(rowTop + 238f + extraSpace * .5f)), new Vector2(-44f, 76f + extraSpace),
                         TextAlignmentOptions.TopLeft, BossRushUIColors.TextSecondary);
                     noteBody.enableWordWrapping = true;
                     noteBody.enableAutoSizing = true;

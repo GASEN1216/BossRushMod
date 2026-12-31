@@ -230,6 +230,9 @@ def main():
             return fail("自定义 Boss 必须以现有控制器确认身份，避免第三方改写 preset 后误入图鉴: " + controller)
         if normalized_resolve.index(identity_return) < normalized_resolve.index(roster_gate):
             return fail("自定义控制器查询必须在 Boss 候选门控之后，不能让普通杂兵受击承担额外查询")
+    hidden = "if (key == MyriadWorld.WholeName) return null;"
+    if hidden not in normalized_resolve or normalized_resolve.index(hidden) < normalized_resolve.index(roster_gate):
+        return fail("万间结局里的隐藏对手不进图鉴，否则多出一张没有立绘和说明的空卡")
     if not normalized_resolve.endswith("return key;"):
         return fail("没有控制器覆盖时必须保留官方 Boss / 女巫 / 冠军之影的原有 key")
 

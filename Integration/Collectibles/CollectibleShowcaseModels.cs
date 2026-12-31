@@ -60,6 +60,8 @@ namespace BossRush
         internal static string ExtraModel(int typeId)
         {
             if (typeId == BossRushItemIds.RandomTeleportPotion) return "random_teleport_potion";
+            if (typeId == BossRushItemIds.MyriadDrumToken) return "myriad_drum_token";
+            if (typeId == BossRushItemIds.MyriadKuangPlaque) return "myriad_kuang_plaque";
             if (!MoonwatchRaidScene.Enabled) return null;
             switch (typeId)
             {
@@ -86,8 +88,10 @@ namespace BossRush
         /// <summary>CreateAGraphic 前置补丁调用：只在官方首次请求时建模板，实例与 prefab 共用。</summary>
         internal static void EnsureGraphic(Item item)
         {
-            if (item == null || ItemGraphicField == null || CollectiblesRuntimeModule.Current == null) return;
-            if (item.ItemGraphic != null) return;
+            if (item == null || ItemGraphicField == null || item.ItemGraphic != null) return;
+            // 万间这两件实物属于核心；未安装收藏册时由装备静态清理链回收模板。
+            if (CollectiblesRuntimeModule.Current == null && item.TypeID != BossRushItemIds.MyriadDrumToken &&
+                item.TypeID != BossRushItemIds.MyriadKuangPlaque) return;
             CollectibleDefinition def = CollectibleCatalog.Get(item.TypeID);
             string extra = def == null ? ExtraModel(item.TypeID) : null;
             if (def == null && extra == null) return;
@@ -163,14 +167,17 @@ namespace BossRush
             if (!SystemInfo.SupportsTextureFormat(TextureFormat.DXT1)) return null;
             Mesh mesh = null;
             Texture2D texture = null;
-            Material material = null;
+            Material material = null, glass = null;
+            GameObject root = null;
             try
             {
-                if (!Parse(File.ReadAllBytes(path), key, out mesh, out texture)) throw new InvalidDataException("模型文件格式不对");
+                bool bottle = key == "myriad_house_bottle";
+                if (!Parse(File.ReadAllBytes(path), key, out mesh, out texture, bottle)) throw new InvalidDataException("模型文件格式不对");
                 material = CreateMaterial(texture, key);
                 if (material == null) throw new InvalidOperationException("拿不到官方摆件材质");
 
-                GameObject root = new GameObject("IG_BossRush_Collectible_" + key);
+                if (bottle) glass = BottleGlass(mesh);
+                root = new GameObject("IG_BossRush_Collectible_" + key);
                 root.transform.SetParent(TemplateRoot(), false);
                 GameObject ground = new GameObject("GroundPoint");
                 ground.transform.SetParent(root.transform, false);
@@ -178,7 +185,8 @@ namespace BossRush
                 model.transform.SetParent(root.transform, false);
                 model.AddComponent<MeshFilter>().sharedMesh = mesh;
                 MeshRenderer renderer = model.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = material;
+                if (glass) renderer.sharedMaterials = new[] { material, glass };
+                else renderer.sharedMaterial = material;
                 // 6–8 档：模型上挂特效锚点，随官方复制到每个实例，进了镜头才建特效（CollectibleShowcaseFx）。
                 attach?.Invoke(model);
                 ItemGraphicInfo info = root.AddComponent<ItemGraphicInfo>();
@@ -186,16 +194,55 @@ namespace BossRush
                 ownedObjects.Add(mesh);
                 ownedObjects.Add(texture);
                 ownedObjects.Add(material);
+                if (glass) ownedObjects.Add(glass);
                 return info;
             }
             catch (Exception e)
             {
+                if (root != null) UnityEngine.Object.Destroy(root);
+                if (glass != null) UnityEngine.Object.Destroy(glass);
                 if (mesh != null) UnityEngine.Object.Destroy(mesh);
                 if (texture != null) UnityEngine.Object.Destroy(texture);
                 if (material != null) UnityEngine.Object.Destroy(material);
                 Debug.LogWarning(CollectibleTuning.LogPrefix + "物品模型读取失败 " + key + ": " + e.Message);
                 return null;
             }
+        }
+
+        // 仅万间「瓶子里的楼」。BRCM 本身不变：U=65535 的末段是玻璃，V 记录沿瓶壁的反光强度。
+        // 先画不透明木楼，再只画凸瓶壳朝外一面。两个子网格共用一个渲染器，陈列特效与地面定位仍读整体。
+        private static Material BottleGlass(Mesh mesh)
+        {
+            var uv = mesh.uv;
+            var colors = new Color32[mesh.vertexCount];
+            var tris = mesh.triangles;
+            int cut = 0;
+            while (cut < tris.Length && uv[tris[cut]].x < 1f) cut++;
+            if (cut == 0 || cut % 3 != 0 || cut == tris.Length)
+                throw new InvalidDataException("瓶壁没有独立三角面");
+            for (int i = cut; i < tris.Length; i++)
+                if (uv[tris[i]].x < 1f) throw new InvalidDataException("瓶壁与木楼共用顶点");
+            for (int i = 0; i < colors.Length; i++)
+            {
+                if (uv[i].x < 1f) { colors[i] = Color.white; continue; }
+                float light = uv[i].y;
+                if (light < .07f || light > .75f) throw new InvalidDataException("瓶壁透光范围错误");
+                colors[i] = new Color(.38f + .82f * light, .81f + .24f * light, .78f + .30f * light, light);
+            }
+            mesh.colors32 = colors;
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(tris, 0, cut, 0, false);
+            mesh.SetTriangles(tris, cut, tris.Length - cut, 1, false);
+            mesh.UploadMeshData(true);
+            var source = BossRushFxMaterials.Get(BossRushFxBlend.Alpha, Texture2D.whiteTexture);
+            if (!source || !source.HasProperty("_Cull") || !source.HasProperty("_ZWrite"))
+                throw new InvalidOperationException("缺少瓶壁透明材质");
+            var glass = new Material(source);
+            glass.name = "BossRush_Myriad_HouseGlass";
+            glass.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);
+            glass.SetFloat("_ZWrite", 0);
+            glass.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 1;
+            return glass;
         }
 
         private static Material CreateMaterial(Texture2D texture, string key)

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Myriad/MyriadQuestRun.cs" />
+    <Compile Include="../../../Myriad/MyriadContracts.cs" />
+    <Compile Include="../../../Myriad/MyriadGrid.cs" />
+    <Compile Include="../../../Myriad/MyriadRules.cs" />
+    <Compile Include="../../../Config/ConfigItemIds.cs" />
+    <Compile Include="../../../Integration/NpcQuests/NpcQuestCatalog.cs" />
+    <Compile Include="../../../Integration/NpcQuests/NpcQuestPersistence.cs" />
+    <Compile Include="../../../Moonwatch/MoonwatchContracts.cs" />
+    <Compile Include="../../../Integration/Bestiary/BestiaryItemIds.cs" />
+    <Compile Include="../../../Myriad/MyriadPersistence.cs" />
+    <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
+    <Compile Include="../../../Common/Lifecycle/BossRushSlotJsonStore.cs" />
+    <Compile Include="../../../Common/Lifecycle/BossRushSaveCoordinatorEngine.cs" />
+    <Compile Include="../../../Common/Lifecycle/BossRushSaveCacheCheckpoint.cs" />
+    <Compile Include="../../../Common/Lifecycle/BossRushSaveFileThrottle.cs" />
+    <Compile Include="../../../Utilities/SimpleJsonHelper.cs" />
+    <Compile Include="../MyriadPersistence/Host.cs" Link="Host.cs" />
+  </ItemGroup>
+</Project>

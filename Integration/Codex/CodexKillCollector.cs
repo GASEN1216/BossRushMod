@@ -312,6 +312,8 @@ namespace BossRush
             // 杂兵先返回，额外的组件身份查询只落在 Boss 候选上。
             if (!victim.isBossCharacter && !CodexOfficialBossRegistry.IsOfficialBoss(key)
                 && !CodexBossCatalog.IsCustomBossKey(key)) return null;
+            // 万间门后那位是结局里的东西，不进图鉴，免得剧透，也免得多出一张空卡。
+            if (key == MyriadWorld.WholeName) return null;
 
             // 龙皇 / 龙裔的控制器属于实际实例，且在全局死亡回调时仍挂在角色上。
             // 第三方随机预设可能改 nameKey；优先用已有组件避免把龙皇记成观测者。

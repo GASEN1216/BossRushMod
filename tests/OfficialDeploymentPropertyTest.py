@@ -46,6 +46,9 @@ def exercise(base):
     for file in ['Deploy-ResourceBundles.ps1', 'Deploy-ModRelease.ps1', 'Deploy-BestiaryBodies.ps1', 'resource_release_manifest.json']:
         write(src / 'tools' / file, (ROOT / 'tools' / file).read_bytes())
     names = json.loads((src / 'tools/resource_release_manifest.json').read_text(encoding='utf-8-sig'))['bundles']
+    myriad = {"Assets/arenas/myriad_" + x for x in ("entry","raid","curtain","sunveil")}
+    myriad.update(("Assets/Myriad/myriad_surface", "Assets/Myriad/myriad_gear"))
+    assert myriad <= set(names), ("missing Myriad release manifest entries", sorted(myriad-set(names)))
     for name in names[:-1]:
         write(src / name, b'UnityFS\0' + name.encode())
     # Replace only compiler execution. Disallow fallback game-path detection in this test copy.
@@ -107,6 +110,15 @@ def exercise(base):
     write(mod / 'Cache/wish_danmaku_cache.txt', b'prior messages')
     write(src / 'Build/resource-release-backups/existing/prior', b'original backup')
     before = snapshot(mod)
+    # 已经有可用旧版时，残缺的万间场景也不得替换 DLL 或写入一半。
+    raid = src / "Assets/arenas/myriad_raid"
+    shipped = raid.read_bytes()
+    try:
+        raid.unlink()
+        run('missing Myriad raid', 1, 'Missing release bundle')
+        assert before == snapshot(mod)
+    finally:
+        write(raid, shipped)
     last = src / names[-1]
     for invalid in (b'', b'not an asset bundle'):
         write(last, invalid)

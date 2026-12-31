@@ -12,6 +12,11 @@
     <Compile Include="../../../ModMapTravel/ModMapTravelRuntimeModule.cs" Link="Production/ModMapTravelRuntimeModule.cs" />
     <Compile Include="../../../ModMapTravel/ModMapTravelCatalog.cs" Link="Production/ModMapTravelCatalog.cs" />
     <Compile Include="../../../Common/Infrastructure/BossRushMoneyTransfer.cs" Link="Production/BossRushMoneyTransfer.cs" />
+    <Compile Include="../../../Common/Data/BossRushJsonValue.cs" Link="Production/BossRushJsonValue.cs" />
+    <Compile Include="../../../Utilities/SimpleJsonHelper.cs" Link="Production/SimpleJsonHelper.cs" />
+    <Compile Include="../../../Common/Lifecycle/BossRushSlotJsonStore.cs" Link="Production/BossRushSlotJsonStore.cs" />
+    <Compile Include="../../../Common/Lifecycle/BossRushSaveCoordinatorEngine.cs" Link="Production/BossRushSaveCoordinatorEngine.cs" />
+    <Compile Include="../../../Common/Lifecycle/BossRushSaveFileThrottle.cs" Link="Production/BossRushSaveFileThrottle.cs" />
     <Compile Include="$(EntrySource)" Link="Production/Gates.cs" />
   </ItemGroup>
 </Project>

@@ -218,6 +218,8 @@ namespace BossRush
                 }
                 // 限制的是试验台找落点的次数，迟到的叮当随时可以补挂。
                 if (station != null || entryAttempts >= 15) return;
+                var world = MyriadWorld.Visit;
+                if (world != null && !world.AdventureReady) return;
                 entryAttempts++;
                 TryCreateStation(player, scene);
             }
@@ -232,9 +234,13 @@ namespace BossRush
 #if BOSSRUSH_DEV
             if (devNearBench) bands = DevBenchBands;
 #endif
-            if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, bands, out position)) return;
+            var world = MyriadWorld.Visit;
+            // 万间的工作台宽 2.5 米，两脚落点在 x=±1。保留走廊中央和悬空井口。
+            if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, bands, out position, world != null)) return;
+            if (world != null && !world.AdventureFloor(position, 1.1f, .5f)) return;
             station = DangerousPrototypeVisuals.CreateStation(position, offeredKind);
             SceneManager.MoveGameObjectToScene(station, scene);
+            if (world != null) MyriadWorld.FollowDeck(station.transform, null);
             var entry = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<DangerousPrototypeInteractable>(
                 station.transform, "PrototypeConsole", new Vector3(0f, 0.35f, 0f), x =>
                 {
@@ -254,9 +260,20 @@ namespace BossRush
                 "Dingdang's prototype bench has turned up nearby (marked on the map). This time it holds the " + DangerousPrototypeCatalog.Name(offeredKind) + ".");
         }
 
+        internal bool AtBench(DangerousPrototypeInteractable entry)
+        {
+            if (!entry) return false;
+            if (entry.GroupMember) return true;
+            var world = MyriadWorld.Visit;
+            if (world == null) return true;
+            var player = CharacterMainControl.Main;
+            return station && player && world.AdventureActive(station.transform.parent) &&
+                (player.transform.position - station.transform.position).sqrMagnitude <= 49f;
+        }
+
         internal async void Open(DangerousPrototypeInteractable entry)
         {
-            if (!CanInteract || entry == null) return;
+            if (!CanInteract || !AtBench(entry)) return;
             dialogueOpen = true;
             int epoch = generation;
             var cancellation = new CancellationTokenSource();
@@ -273,7 +290,7 @@ namespace BossRush
                     int claim = await DialogueManager.ShowMultipleChoiceBilingual(actor, new[] {
                         new[] { "交还装置并领奖", "Return and claim reward" }, new[] { "稍后再来", "Come back later" } },
                         0f, "BossRush_Prototype_Claim", cancellation.Token);
-                    if (epoch == generation && claim == 0) TryClaim(entry.transform.position);
+                    if (epoch == generation && claim == 0 && AtBench(entry)) TryClaim(entry.transform.position);
                     return;
                 }
                 if (rules.Active)
@@ -305,7 +322,7 @@ namespace BossRush
                 int accept = await DialogueManager.ShowMultipleChoiceBilingual(actor, new[] {
                     new[] { "装上，开工！", "Install it. Let's go!" }, new[] { "再想想", "Maybe later" } },
                     0f, "BossRush_Prototype_Borrow", cancellation.Token);
-                if (epoch == generation && accept == 0) BeginLease(kind);
+                if (epoch == generation && accept == 0 && AtBench(entry)) BeginLease(kind);
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) { ModBehaviour.DevLog("[DangerousPrototype] 对话失败: " + e.Message); }

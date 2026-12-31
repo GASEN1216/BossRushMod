@@ -73,6 +73,15 @@ namespace BossRush
         internal static bool TryFindGround(Vector3 origin, float min, float max, out Vector3 position) { position = origin; return true; }
         internal static bool TryFindGroundBands(Vector3 origin, float[] bands, out Vector3 position) { position = origin; return true; }
     }
+    // 该夹具独立渲染普通出击图，不载入万间的房间系统。
+    internal sealed class MyriadWorld
+    {
+        internal static MyriadWorld Visit { get { return null; } }
+        internal static void FollowDeck(Transform item, Transform fallback) { throw new InvalidOperationException(); }
+        internal bool AdventureReady { get { throw new InvalidOperationException(); } }
+        internal bool AdventureActive(Transform anchor) { throw new InvalidOperationException(); }
+        internal Transform AdventureFloor(Vector3 point, float halfX, float halfZ) { throw new InvalidOperationException(); }
+    }
     internal static class L10n { internal static string T(string cn, string en) { return en; } }
     internal static class GreedyMimicInventory
     {

@@ -26,6 +26,7 @@ namespace BossRush
     internal static class BossRushOfficialAudio
     {
         private static bool resolved;
+        private static MethodInfo postFile;
         private static MethodInfo postCustomSfx;   // AudioManager.PostCustomSFX(string, GameObject, bool)
         private static MethodInfo postAt;          // AudioManager.Post(string, GameObject)
         private static MethodInfo post2D;          // AudioManager.Post(string)：UI 音效，不挂发声体
@@ -142,6 +143,17 @@ namespace BossRush
             return Invoke(eventStop, eventInstance, new[] { eventStopAllowFadeOut }, out ignored, out error);
         }
 
+        // AudioObject.PostFile 和官方主曲走相同的音乐总线，附加声部不会抢占全局 BGM。
+        internal static bool TryMusicLayer(Duckov.AudioObject audio, string path, out object instance, out Exception error)
+        {
+            Resolve();
+            instance = null;
+            error = null;
+            return !ReferenceEquals(audio, null) && !string.IsNullOrEmpty(path) &&
+                Invoke(postFile, audio, new object[] { "Music/custom_loop", path, true }, out instance, out error)
+                && instance != null;
+        }
+
         private static bool Invoke(MethodInfo method, object target, object[] args, out object result, out Exception error)
         {
             result = null;
@@ -200,6 +212,8 @@ namespace BossRush
         private static void ResolveOfficialMembers()
         {
             Type manager = typeof(Duckov.AudioManager);
+            postFile = typeof(Duckov.AudioObject).GetMethod("PostFile", BindingFlags.Public | BindingFlags.Instance, null,
+                new[] { typeof(string), typeof(string), typeof(bool) }, null);
             postCustomSfx = manager.GetMethod("PostCustomSFX", BindingFlags.Public | BindingFlags.Static, null,
                 new[] { typeof(string), typeof(GameObject), typeof(bool) }, null);
             postAt = manager.GetMethod("Post", BindingFlags.Public | BindingFlags.Static, null,

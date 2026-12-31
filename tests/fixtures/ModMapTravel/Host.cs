@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Duckov.Economy;
+using Saves;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -9,6 +11,7 @@ namespace UnityEngine
     class Object
     {
         private bool destroyed;
+        public static implicit operator bool(Object obj) => obj != null;
         public static void Destroy(Object obj)
         {
             if (obj == null) return;
@@ -29,7 +32,7 @@ namespace UnityEngine
     struct Vector3 { public float x => 0; public float z => 0; public static Vector3 zero => default(Vector3); }
     class Transform { public Vector3 position => Vector3.zero; }
     static class Debug { public static void Log(object m) {} public static void LogWarning(object m) {} }
-    static class Time { public static float unscaledTime; }
+    static class Time { public static float unscaledTime; public static int frameCount; }
     class WaitForSecondsRealtime { public WaitForSecondsRealtime(float seconds) {} }
     namespace SceneManagement
     {
@@ -41,8 +44,6 @@ namespace UnityEngine
         }
     }
 }
-namespace Saves { static class SavesSystem { public static int CurrentSlot; } }
-
 namespace Duckov.Economy
 {
     // 依次模拟账户通知、剩余现金扣减、付款通知。可在任一步中断。
@@ -98,16 +99,16 @@ namespace BossRush
         public static bool LevelInitializing => false;
         public static bool LevelInited => true;
     }
-    class LevelConfig { public static LevelConfig Instance = new LevelConfig(); public object timeOfDayConfig = new object(); }
+    class LevelConfig : UnityEngine.Object { public static LevelConfig Instance = new LevelConfig(); public object timeOfDayConfig = new object(); }
     class RaidUtilities { public static RaidUtilities CurrentRaid = new RaidUtilities(); public bool ended => true; }
-    class CharacterMainControl
+    class CharacterMainControl : UnityEngine.Object
     {
         public static CharacterMainControl Main = new CharacterMainControl();
         public Transform transform = new Transform();
         public Health Health = new Health();
     }
-    class Health { public bool IsDead => false; }
-    class GameCamera { public static GameCamera Instance = new GameCamera(); public object renderCamera = new object(); }
+    class Health : UnityEngine.Object { public bool IsDead => false; }
+    class GameCamera : UnityEngine.Object { public static GameCamera Instance = new GameCamera(); public UnityEngine.Object renderCamera = new UnityEngine.Object(); }
     class AstarPath { public static AstarPath active => null; public bool isScanning => false; }
     static class FieldAdventureSupport
     {
@@ -137,7 +138,7 @@ namespace BossRush
             if (Installed != null) into.Add(Installed);
         }
     }
-    partial class ModBehaviour
+    partial class ModBehaviour : UnityEngine.Object
     {
         public static string Root;
         public static string GetModPath() => Root;
@@ -158,15 +159,41 @@ namespace BossRush
         public ModeHRuntime ModeHRuntime => null;
     }
     static class L10n { public static string T(string cn, string en) => en; }
-    class ModMapTravelData { public bool Has(string id) => true; public ModMapTravelData With(string id) => this; }
+    // 只替换分槽读写。记录内容和重钉时的去重由生产 ModMapTravelData 决定。
     class ModMapTravelPersistence
     {
-        public ModMapTravelPersistence(Action x) {}
-        public void Dispose() {}
+        public static ModMapTravelPersistence Current { get; private set; }
+        public readonly Dictionary<int, ModMapTravelData> Slots = new Dictionary<int, ModMapTravelData>();
+        private readonly Action slotChanged;
+        public int StoreAttempts, ReadOnlySlot = -1;
+        public bool Writable { get; private set; } = true;
+        public bool SavePending { get; set; }
+
+        public ModMapTravelPersistence(Action changed) { slotChanged = changed; Current = this; }
+        public void Dispose() { Current = null; }
         public void Tick() {}
-        public bool Writable => true;
-        public ModMapTravelData Load() => new ModMapTravelData();
-        public bool Store(ModMapTravelData d) => true;
+        public void Reload(int slot)
+        {
+            SavesSystem.CurrentSlot = slot;
+            SavePending = false;
+            Writable = true;
+            slotChanged();
+        }
+        public ModMapTravelData Load()
+        {
+            // 与共享存储一致，读到不可用的旧记录后才建立写屏障。
+            int slot = SavesSystem.CurrentSlot;
+            Writable = slot != ReadOnlySlot;
+            ModMapTravelData data;
+            return Writable && Slots.TryGetValue(slot, out data) ? data : new ModMapTravelData();
+        }
+        public bool Store(ModMapTravelData data)
+        {
+            StoreAttempts++;
+            if (!Writable) return false;
+            Slots[SavesSystem.CurrentSlot] = data;
+            return true;
+        }
     }
     class LastShiftRaidScene { public const string SceneId = "lastshift", WorldRootName = ""; public static bool IsBundleDeployed() => true; }
     class TidegateRaidScene { public const string SceneId = "tidegate", WorldRootName = ""; public static bool IsBundleDeployed() => true; }
@@ -184,7 +211,7 @@ namespace BossRush
         public static bool CanUseRoute(out string reason) { reason = null; return true; }
     }
     static class SkyIslandRaidLease { public static bool IsBundleDeployed() => true; }
-    static class MoonwatchEntry { public static bool Unlocked => true; }
+    static class MoonwatchEntry { public static bool Unlocked = true; }
     static class ModeGRuntimeGates { public static bool IsModeGEntryBlocked => false; }
     static class SkyIslandStorySaveRecovery { public static bool IsPending() => false; }
     static class F3GameplayValidationRunner { public static bool IsRunning => false; public static bool AllowsLockedSkyIslandEntry => false; }
@@ -214,6 +241,25 @@ namespace BossRush
     }
     partial class TidegateSession : Session {}
     partial class MoonwatchSession : Session {}
+    partial class MyriadSession : Session {}
+    static class MyriadRaidScene
+    {
+        public const string SceneId = "myriad", World = "MyriadWorld";
+        public static bool Enabled = true, Assets = true;
+        public static bool HasAssets() => Assets;
+    }
+    class MyriadPersistence
+    {
+        public bool Writable = true, Signpost = true;
+        public int PinAttempts;
+        public MyriadPersistence Load() => this;
+        public bool PinSignpost() { PinAttempts++; if (!Writable) return false; Signpost=true; return true; }
+    }
+    static class MyriadRuntimeModule
+    {
+        public static Transform SignpostAnchor = new Transform();
+        public static MyriadPersistence Persistence = new MyriadPersistence();
+    }
     class MapSelectionView
     {
         public bool isActiveAndEnabled = true;

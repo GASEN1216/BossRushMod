@@ -243,6 +243,7 @@ namespace BossRush
             if (journey == null) journey = new StormEyeJourney(raid, habitats, roster, player, Weather, now, PlantTrail);
             journey.Tick(now, player);
             Leave(now);
+            if (raid.Biome.Id == "Myriad" && !MyriadWorld.OnRoof) return;
             Vector3 at = player.transform.position;
             for (int i = 0; i < eyes.Count; i++) Tend(eyes[i], at);
             TaintNearby(player, at);
@@ -301,6 +302,8 @@ namespace BossRush
 
         private void Plant(Eye eye, Vector3 playerAt)
         {
+            // 房屋正跨缝或寻路尚未回写时先让本轮过去，不能把繁忙算作落点失败。
+            if (raid.Biome.Id == "Myriad" && MyriadWorld.Visit?.CrystalReady != true) return;
             Vector3 center = habitats.Center(eye.Den);
             for (int k = 0; k < ClusterTriesPerTick && !eye.Planted; k++)
             {
@@ -322,7 +325,16 @@ namespace BossRush
         /// <summary>晶簇落点：从窝中心真走得到、旁边没贴墙、和另一簇隔开、不长在玩家脚边，落在真实地面上。</summary>
         private static bool TrySpot(Eye eye, Vector3 raw, Vector3 center, Vector3 playerAt, out Vector3 spot)
         {
-            if (!SpawnPositionHelper.TryResolveReachableFrom(raw, center, 1.2f, 0f, out spot)) return false;
+            var roof = MyriadWorld.Visit;
+            if (roof != null)
+            {
+                spot = default;
+                if (!MyriadWorld.OnRoof) return false;
+                center = MyriadWorld.NearestCopy(center, playerAt);
+                raw = MyriadWorld.NearestCopy(raw, center);
+                if (!roof.CrystalPoint(raw, center, out spot)) return false;
+            }
+            else if (!SpawnPositionHelper.TryResolveReachableFrom(raw, center, 1.2f, 0f, out spot)) return false;
             if (Mathf.Abs(spot.y - center.y) > ClusterRise || (spot - playerAt).sqrMagnitude < ClusterFromPlayer * ClusterFromPlayer) return false;
             for (int i = 0; i < eye.Clusters.Count; i++)
                 if (eye.Clusters[i] != null && (eye.Clusters[i].transform.position - spot).sqrMagnitude < ClusterGap * ClusterGap) return false;
@@ -386,6 +398,7 @@ namespace BossRush
             for (int i = 0; i < eyes.Count; i++)
             {
                 Vector3 c = habitats.Center(eyes[i].Den);
+                if (raid.Biome.Id == "Myriad") c = MyriadWorld.NearestCopy(c, p);
                 if (Mathf.Abs(p.y - c.y) < EyeHeight && BestiaryHabitatRules.Within(p.x - c.x, p.z - c.z, StormSurgeRules.EyeRadius)
                     && Active(eyes[i])) return true;
             }

@@ -105,6 +105,8 @@ namespace BossRush
 
         private static string ResolveUncached(string sceneId)
         {
+            if (sceneId == MyriadRaidScene.SceneId || sceneId == MyriadRaidScene.SceneName)
+                return MyriadRaidScene.DisplayName;
             // 1) 官方场景表：与官方地图选择界面同一份显示名
             try
             {

@@ -84,6 +84,38 @@ def before(text, *parts):
     return True
 
 
+def myriad_swap_valid(active):
+    use = body(active, "internal static void UseTotem(int id)")
+    aim = body(active, "private static CharacterMainControl SwapTarget()")
+    request = body(active, "private static bool TrySwap(int id)")
+    swap = body(active, "internal static bool TrySwapTo(int id, CharacterMainControl enemy)")
+    landing = body(active, "private static bool SafeLanding(Vector3 point)")
+    # 当前游戏的 AimTarget 只有 getter 读取旧字段，鼠标实际更新的是 AimScreenPoint。
+    # 入口、选中对象和移动必须连在同一路径上，不能只留下没调用的射线查询。
+    return (
+        "if(id==BossRushItemIds.MyriadSwapDrum&&!TrySwap(id))MissedSwap();" in use
+        and "Duckov.UI.NotificationText.Push(" in body(active, "internal static void MissedSwap()")
+        and ".AimTarget" not in aim + request + swap + use
+        and before(request, "varenemy=SwapTarget();", "returnTrySwapTo(id,enemy);")
+        and before(aim, "LevelManager.Instance.InputManager;", "GameCamera.Instance;", "rig.renderCamera",
+                   "camera.ScreenPointToRay(input.AimScreenPoint);", "damageReceiverLayerMask",
+                   'LayerMask.GetMask("HeadCollider")',
+                   "if(!Physics.Raycast(ray,outhit,camera.farClipPlane,mask,QueryTriggerInteraction.Collide))returnnull;",
+                   "hit.collider.GetComponentInParent<DamageReceiver>()", "returnreceiver.health.TryGetCharacter();",
+                   "hit.collider.GetComponentInParent<HeadCollider>()", "head.GetComponentInParent<CharacterMainControl>()")
+        and before(landing, "returnPhysics.Raycast(", "groundLayerMask", "&&!Physics.CheckCapsule(", "wallLayerMask")
+        and before(swap, "id!=BossRushItemIds.MyriadSwapDrum", "enemy.Health.IsDead||enemy==player)returnfalse;",
+                   "a=player.transform.position,b=enemy.transform.position;",
+                   "if(!MyriadGearRules.CanSwap((a-b).sqrMagnitude,BestiaryWeaponTraits.IsBoss(enemy),"
+                   "Team.IsEnemy(player.Team,enemy.Team),!StormArmsCombat.Walled(a,b+Vector3.up),Time.time,swapReady)"
+                   "||!SafeLanding(a)||!SafeLanding(b))returnfalse;",
+                   "rooms.CanExchange(a,b)", "rooms.StageExchange(enemy,b)", "enemy.SetPosition(a);", "player.SetPosition(b);",
+                   "swapReady=Time.time+MyriadGearRules.SwapCooldown;", "returntrue;")
+        and (use + aim + swap).count(".SetPosition(") == 2
+        and (use + aim + swap).count("swapReady=") == 1
+    )
+
+
 def main():
     errors = []
 
@@ -158,6 +190,33 @@ def main():
     require(before(steps, "if(!BestiaryConsumableRules.TrapCatches(", "returnfalse;",
                    "returnBestiaryConsumableRules.TrapTriggers(owner!=null&&Team.IsEnemy(owner.Team,c.Team),BestiaryWeaponTraits.IsBoss(c),h==null||h.IsDead);"),
             SPIKES + "：道钉夹 Boss 踩上不触发，认法走 BestiaryWeaponTraits.IsBoss；先量踩没踩上再问")
+
+    # 万间装备可以带去别的图。定音槌允许短晕头目，换位鼓不能交换头目。
+    active = read("Integration/Myriad/MyriadActiveGear.cs")
+    swing = body(active,"internal static void Swing(CharacterMainControl who)")
+    require(before(swing,"StormArmsCombat.Around(","MyriadGearRules.OnRing(","MyriadGearRules.Stun(BestiaryWeaponTraits.IsBoss(enemy))"),
+            "万间定音槌须做真实范围检测、鼓环判定、按头目身份缩短眩晕")
+    require(myriad_swap_valid(active),
+            "万间换位鼓须沿准星像素射线选受击体，排除首领、友军、超距、隔墙与危险落点，双方移动后才计冷却")
+    # 对照易漏的退化。对内存中的源码逐个改一处，防止只保留空壳方法也通过。
+    for token, replacement in (
+        ("!TrySwap(id)", "false"),
+        ("TrySwapTo(id, enemy)", "true"),
+        ("rooms.StageExchange(enemy, b)", "false"),
+        ("SwapTarget();", "input.AimTarget;"),
+        ("ScreenPointToRay(input.AimScreenPoint)", "ScreenPointToRay(Vector2.zero)"),
+        ("hit.collider.GetComponentInParent<DamageReceiver>()", "input.AimTarget.GetComponentInParent<DamageReceiver>()"),
+        ("(a-b).sqrMagnitude", "0f"),
+        ("BestiaryWeaponTraits.IsBoss(enemy)", "false"),
+        ("Team.IsEnemy(player.Team,enemy.Team)", "true"),
+        ("!StormArmsCombat.Walled(a,b+Vector3.up)", "true"),
+        ("!SafeLanding(a)", "false"),
+        ("!SafeLanding(b)", "false"),
+        ("player.SetPosition(b);", ""),
+        ("enemy.SetPosition(a);", "swapReady=Time.time; enemy.SetPosition(a);"),
+    ):
+        broken = active.replace(token, replacement)
+        require(broken != active and not myriad_swap_valid(broken), "换位鼓守卫未能拦截反例 " + token)
 
     if errors:
         print("FAIL PlayerToolReachGuard")

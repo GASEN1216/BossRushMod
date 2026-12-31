@@ -7,6 +7,7 @@ namespace BossRush
     /// </summary>
     internal sealed class OfficialQuestRuntimeModule : BossRushRuntimeModuleBase
     {
+        private readonly OfficialQuestReplies replies = new OfficialQuestReplies();
         private OfficialQuestProjection projection;
 
         public override string ModuleName { get { return "OfficialQuests"; } }
@@ -17,20 +18,24 @@ namespace BossRush
         public override void OnAwake(ModBehaviour owner)
         {
             projection = new OfficialQuestProjection(owner);
+            projection.Replied = replies.Add;
         }
 
         public override void OnSceneLoaded(SceneRuntimeContext context)
         {
             OfficialQuestGiverLocator.NotifySceneChanged();
+            replies.Clear();
         }
 
         public override void OnUpdate(float deltaTime, float unscaledDeltaTime)
         {
             if (projection != null) projection.Tick();
+            replies.Tick();
         }
 
         public override void OnDestroy()
         {
+            replies.Clear();
             if (projection != null) projection.Dispose();
             projection = null;
             OfficialQuestGiverLocator.ResetStaticCaches();

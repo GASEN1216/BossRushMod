@@ -66,7 +66,103 @@ internal static class Program
         MoonwatchRaidScene.Enabled = true;
         Check(!CollectionRegistration.Plan(hidden, ids).HasWork, "do not pay again");
         MoonwatchRaidScene.Enabled = false;
+        MyriadAlbum();
         Console.WriteLine("CollectibleLoot: PASS (" + checks + " checks)");
+    }
+
+    private static void MyriadAlbum()
+    {
+        Check((int)CollectibleSeries.Myriad == 14, "saved series number");
+        Check(CollectibleCatalog.Get(BossRushItemIds.MyriadDoorStud) == null, "unreleased map hidden");
+        MyriadRaidScene.Enabled = true;
+        var ids = SeriesIds(CollectibleSeries.Myriad);
+        Check(ids.Count == 18 && CollectibleCatalog.BookTotal == 118 &&
+              CollectibleCatalog.Get(BossRushItemIds.MwClapperboard) == null, "independent map switches");
+        MoonwatchRaidScene.Enabled = true;
+        Check(CollectibleCatalog.BookTotal == 136 && CollectibleCatalog.Count == 137 &&
+              CollectibleCatalog.Get(BossRushItemIds.MwClapperboard) != null, "both maps + keepsake");
+        CollectibleLootRoller.ResetStaticCaches();
+        string[] expectedKits = { "hall00","roof08","hall22","hall21","hall23","hall12","hall19","hall16",
+            "hall10","hall02","roof01","hall13","hall08","hall14","hall26","well10","hall15","tower00" };
+        for (int i=0; i<ids.Count; ++i)
+        {
+            Check(MyriadLootSources.Eligible(expectedKits[i], i==17, ids[i]), "collectible origin " + ids[i]);
+            Check(!MyriadLootSources.Eligible("tower00", false, ids[i]), "wrong origin " + ids[i]);
+        }
+        Check(!MyriadLootSources.Eligible("hall33", false, BossRushItemIds.MyriadEightRings), "back face is not a bedroom");
+        var rng = new Random(861232);
+        foreach (int id in ids)
+        {
+            // 将本箱收窄到唯一合法来源，任何抽签、登记状态下都不得落到同档别的房间。
+            for (int i=0; i<80; ++i)
+            {
+                int got = CollectibleLootRoller.Roll(CollectibleBoxTier.High, CollectibleSeries.Myriad, 8, 100,
+                    rng.NextDouble, t => t == id, t => t == id);
+                Check(got == id, "source-only pick " + id);
+            }
+        }
+        Check(CollectibleLootRoller.Roll(CollectibleBoxTier.High, CollectibleSeries.Myriad, 7, 100,
+            rng.NextDouble, null, t => t == BossRushItemIds.MyriadHouseScroll) == 0, "no eligible roll under cap");
+        Check(CollectibleLootRoller.PickInQuality(1, CollectibleSeries.Myriad, () => 0) == BossRushItemIds.MyriadDoorStud,
+            "filters do not mutate shared tables");
+        int[] expected = { 1,1,1,2,2,2,2,3,3,3,3,4,4,4,5,6,7,8 };
+        long sale = 0;
+        for (int i = 0; i < ids.Count; i++)
+        {
+            var def = CollectibleCatalog.Get(ids[i]);
+            Check(ids[i] == 500537 + i && def.Quality == expected[i] && def.Value > 0 && def.Value <= 100000,
+                "Myriad tier and price ceiling " + ids[i]);
+            sale += def.Value;
+        }
+        LocalizationCoversEveryItem();
+        foreach (bool cn in new[] {true, false})
+        {
+            L10n.IsChinese = cn;
+            CollectiblesLocalization.Inject();
+            foreach (var id in ids)
+            {
+                var def = CollectibleCatalog.Get(id);
+                Check(CollectiblesLocalization.Name(def) == LocalizationHelper.Injected[def.LocKey] &&
+                      CollectiblesLocalization.Description(def) == LocalizationHelper.Injected[def.LocKey + "_Desc"],
+                      "localized on language switch " + id);
+            }
+            var bonus = CollectibleTuning.BonusOf(CollectibleSeries.Myriad);
+            Check(bonus.Text.Contains("+1") && bonus.Text.Contains("+2"), "both bonuses shown");
+        }
+        L10n.IsChinese = true;
+        var before = new CollectionBookData { FullPaid = true };
+        before.Registered.Add(BossRushItemIds.MwClapperboard);
+        var part = CollectionRegistration.Plan(before, ids.GetRange(0, 17));
+        Check(part.Cash == 0 && !part.FullNow && part.Next.PaidSeries.Count == 0, "17 entries pay nothing");
+        var full = CollectionRegistration.Plan(part.Next, new[] { ids[17], ids[17] });
+        Check(full.AcceptedIndices.Count == 1 && full.Cash >= sale && full.Cash == 225000 && !full.FullNow &&
+              full.Next.FullPaid && full.Completed.Count == 1 && full.Completed[0] == CollectibleSeries.Myriad,
+              "last duplicate counts once and never repays the full album");
+        string saved = CollectionBookPersistence.Encode(full.Next);
+        MyriadRaidScene.Enabled = false;
+        var hidden = CollectionBookPersistence.Decode(saved);
+        Check(hidden != null && hidden.Registered.Contains(BossRushItemIds.MwClapperboard) &&
+              CollectibleTuning.BonusOf(CollectibleSeries.Myriad) == null && CollectionBookPersistence.Encode(hidden) == saved,
+              "disable, preserve records, no bonus");
+        MyriadRaidScene.Enabled = true;
+        Check(!CollectionRegistration.Plan(hidden, ids).HasWork, "no payout after re-enable");
+        var paid = CollectionRegistration.Plan(null, ids).Next;
+        var end = new CollectionSeriesBonus();
+        var first = CharacterMainControl.Main = new CharacterMainControl();
+        end.Tick(part.Next);
+        Check(first.Stats["MaxWeight"] == 3f && first.Stats["InventoryCapacity"] == 1f, "existing full-album bonus unchanged");
+        end.Tick(paid);
+        end.Tick(paid);
+        Check(first.Stats["MaxWeight"] == 2f && first.Stats["InventoryCapacity"] == 1f, "Myriad only, repeated tick");
+        var second = CharacterMainControl.Main = new CharacterMainControl();
+        end.Tick(full.Next);
+        Check(first.Stats["MaxWeight"] == 0 && first.Stats["InventoryCapacity"] == 0 &&
+              second.Stats["MaxWeight"] == 5 && second.Stats["InventoryCapacity"] == 2, "move to new actor, both rewards");
+        end.Remove();
+        end.Remove();
+        Check(second.Stats["MaxWeight"] == 0 && second.Stats["InventoryCapacity"] == 0, "cleanup removes both");
+        CharacterMainControl.Main = null;
+        MoonwatchRaidScene.Enabled = MyriadRaidScene.Enabled = false;
     }
 
     // ---------------- 表 ----------------

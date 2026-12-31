@@ -311,6 +311,42 @@ internal static class Program
         other.FailAccept=false; manager.ActivateQuest(590099,(QuestGiverID)5901); Tick();
         Check(other.Accepted && Active(590099)!=null,"retry after failed accept succeeds");
     }
+    private static void RepliesGoOutOnlyWhenItWorked()
+    {
+        Reset();
+        var said=new System.Collections.Generic.List<string>();
+        core.Replied=(id,line,delivered)=>said.Add(id+(delivered?" finish ":" accept ")+line);
+        var other=new OtherClient {FailAccept=true};
+        var binding=other.Binding(590099);
+        OfficialQuestCommit accept=binding.Accept;
+        binding.Accept=(out string m)=>{bool ok=accept(out m); if(ok)m="see you soon"; return ok;};
+        bool notificationFails=false;
+        binding.Deliver=(out string m)=>{m="not recorded"; other.Delivered=true; if(notificationFails)throw new InvalidOperationException("notification"); m="well done"; return true;};
+        core.Register(binding); Tick();
+        manager.ActivateQuest(590099,(QuestGiverID)5901);
+        Check(said.Count==0 && ModBehaviour.Instance.LastMessage=="accept write failed","a failed accept shows its reason and nobody speaks");
+        Tick(); other.FailAccept=false; manager.ActivateQuest(590099,(QuestGiverID)5901);
+        Check(said.SequenceEqual(new[]{"590099 accept see you soon"}),"a successful accept hands the line over at once");
+        for(int i=0;i<4;i++)Tick();
+        Check(said.Count==1,"projection ticks never repeat the line");
+        Check(!Active(590099).TryComplete() && said.Count==1,"blocked delivery is not a reply");
+        other.Done=true; Tick();
+        Check(Active(590099).TryComplete() && said.Last()=="590099 finish well done" && said.Count==2,"a successful delivery hands over the closing line");
+        SavesSystem.CurrentSlot++; for(int i=0;i<4;i++)Tick();
+        Check(manager.HistoryQuests.Any(q=>q.ID==590099) && said.Count==2,"rebuilding accepted or delivered quests on load stays silent");
+
+        Reset(); said.Clear(); core.Replied=(id,line,delivered)=>said.Add(line);
+        other=new OtherClient {Accepted=true,Done=true}; binding=other.Binding(590099); notificationFails=true;
+        binding.Deliver=(out string m)=>{m="not recorded"; other.Delivered=true; if(notificationFails)throw new InvalidOperationException("notification"); return true;};
+        core.Register(binding); Tick();
+        Check(Active(590099).TryComplete() && other.Delivered && said.Count==0,"delivered fact with a broken notification keeps the reward, but the failure text is not spoken");
+
+        Reset(); core.Replied=(id,line,delivered)=>{throw new InvalidOperationException("speaker");};
+        other=new OtherClient {Done=true}; binding=other.Binding(590099); binding.Accept=(out string m)=>{m="hi"; other.Accepted=true; return true;};
+        binding.Deliver=(out string m)=>{m="bye"; other.Delivered=true; return true;};
+        core.Register(binding); Tick(); manager.ActivateQuest(590099,(QuestGiverID)5901); Tick();
+        Check(other.Accepted && Active(590099).TryComplete() && other.Delivered && Given(500080)==2,"a broken speaker never blocks accept, delivery or rewards");
+    }
     private static void FaultyProjectionKeepsQuestList()
     {
         Reset();
@@ -516,5 +552,5 @@ internal static class Program
         finally { ModBehaviour.ModPath=null; BossRushPacks.ResetStaticCaches(); System.IO.Directory.Delete(split,true); }
         Check(!BossRushPacks.IsSplitEdition && ReferenceEquals(CampaignPackRewards.Substitute(items),items),"back to the merged layout nothing is substituted");
     }
-    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); GiverLookupLifecycle(); SplitEditionRewards(); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); FaultyProjectionKeepsQuestList(); SharedOwnership(); ManyDefinitionsShareOneSort(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
+    public static void Main(string[] args) { OfficialAssemblyContract.Run(args[0]); GiverLookupLifecycle(); SplitEditionRewards(); AllGuides(); GatedGuidesDoNotBlockChain(); AcceptFailureIsVisibleAndRetryable(); RepliesGoOutOnlyWhenItWorked(); Chapters(); RewardsAndSubmissions(); UnavailableCampaignFactsDoNotEraseProjection(); FaultyProjectionKeepsQuestList(); SharedOwnership(); ManyDefinitionsShareOneSort(); Console.WriteLine("JeffQuestFlow: PASS "+checks+" assertions"); }
 }

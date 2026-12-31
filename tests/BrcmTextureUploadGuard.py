@@ -15,7 +15,7 @@ Upload 钉住缓冲后调 LoadRawTextureData(IntPtr, int)。指针重载读多�
    以后要复用读文件的缓冲，先把「上传完才归还」的次序定下来，再改这一条。
 6. 上传完内存里不留第二份：网格 UploadMeshData(!readable)，贴图最后一句 Apply(false, true)。改掉任意一个，
    每个模型都会在内存里多留一份，读数不会报错，只会慢慢变大。
-7. DecodedModel 拿着整份文件的字节，不许常驻：没有静态字段装它；实例字段只有 HOLDERS 里那两处，都是读完就交出去的。
+7. DecodedModel 拿着整份文件的字节，不许常驻：没有静态字段装它；实例字段限于 HOLDERS，须在交接或取消时释放。
    要新加一处，先写清楚谁在什么时候放手，再加进 HOLDERS。
 
 文本守卫证明不了引擎拷了多少字节、像素对不对，那只有实机能证（L3：和另拷一份再上传的贴图逐字节比）。
@@ -67,6 +67,8 @@ OUTSIDE_USE = re.compile(r"\bCollectibleShowcaseModels\s*\.\s*(?:Decode|Parse)\b
 HOLDERS = {
     "Integration/BeastHollow/BeastHollowScenery.cs": 1,
     "Integration/BeastHollow/BeastHollowExhibits.cs": 1,
+    # 金鸟预检后仅本关持有一份。BindGuide 通过 TakeGuide 取走即清空，未进鸟房或取消由 Dispose 清空。
+    "Myriad/MyriadKits.cs": 1,
 }
 STATIC_HOLD = re.compile(r"\bstatic\b[^;=(){}]*\bDecodedModel\b[^;=(){}]*[;=]")
 FIELD_HOLD = re.compile(r"\b(?:private|internal|public|protected|readonly)\b[^;=(){}]*\bDecodedModel\b[^;=(){}]*[;=]")
@@ -179,6 +181,10 @@ def validate(root=ROOT):
         holds = len(FIELD_HOLD.findall(cleaned))
         if holds != HOLDERS.get(path, 0):
             errors.append(path + ": 拿着 DecodedModel 的字段应当有 " + str(HOLDERS.get(path, 0)) + " 处，现在 " + str(holds) + " 处；新加的先写清谁放手，再改 HOLDERS")
+        if path == "Myriad/MyriadKits.cs":
+            body = compact(cleaned)
+            if "vardata=guide;guide=null;returndata;" not in body or "publicvoidDispose(){guide=null;" not in body:
+                errors.append(path + ": 取走金鸟模型、未取即退场时都必须清掉预检数据")
         if path == SCENERY and "made[taken++]=null;" not in compact(cleaned):
             errors.append(path + ": 地景块取走以后要当场清掉格子（made[taken++] = null）")
         if FIELD_WRITE.search(cleaned):

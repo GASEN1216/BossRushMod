@@ -79,6 +79,15 @@ namespace BossRush
             if (variant == BossRushCurtainVariant.Fallen)
             {
                 if (theme == BossRushCurtainTheme.Tidegate) look.Wet = 0.8f;
+                if (theme == BossRushCurtainTheme.Myriad)
+                {
+                    // 合门画已经是蓝调，保留左边仅剩的那扇暖窗。
+                    look.BackdropTint = Color.white;
+                    look.Saturation = -7f;
+                    look.Vignette = .26f;
+                    look.KeyAngles = new Vector2(16f, 145f);
+                    look.KeyColor = new Color(.98f, .70f, .5f);
+                }
                 return look;
             }
             bool go = variant == BossRushCurtainVariant.Go;
@@ -103,6 +112,16 @@ namespace BossRush
                         look.Night = 0.35f;
                         look.Wet = 1f;
                     }
+                    return look;
+                case BossRushCurtainTheme.Myriad:
+                    // 晨光顺着左侧回廊铺过来，归来时青灯在右脸上留一层冷补光。
+                    look.KeyColor = go ? new Color(1f, .79f, .55f) : new Color(1f, .55f, .36f);
+                    look.KeyIntensity = go ? 1.32f : 1.15f;
+                    look.FillColor = go ? new Color(.94f, .86f, .8f) : new Color(.58f, .84f, .8f);
+                    look.FillIntensity = go ? .48f : .34f;
+                    look.Contrast = go ? 4f : 6f;
+                    look.Saturation = 0f;
+                    look.Bloom = go ? .34f : .46f;
                     return look;
                 case BossRushCurtainTheme.Moonwatch:
                     // 去程河谷朝雾，返程井口天光。倒下沿用公共冷光。
@@ -319,7 +338,7 @@ namespace BossRush
             stage.SetUpLights(set.transform);
             stage.HoldThemeLighting(BossRushCurtainCatalog.LightingPrefix(theme));
             stage.SetUpPost();
-            stage.PlaceDuck(set.transform, duck);
+            stage.PlaceDuck(set.transform, duck, theme);
             stage.SetUpBackdrop(backdrop);
             stage.SetUpMotes();
             string title, small;
@@ -492,7 +511,7 @@ namespace BossRush
             volume.sharedProfile = profile;
         }
 
-        private void PlaceDuck(Transform set, GameObject duck)
+        private void PlaceDuck(Transform set, GameObject duck, BossRushCurtainTheme theme)
         {
             if (duck == null) return;
             Transform spot = set.Find(DuckSpotName);
@@ -510,7 +529,9 @@ namespace BossRush
                     // 先把脸朝向画面右边，再绕自身横轴往后仰 90°：肚皮朝天、头朝画面左边，身子贴地。
                     // 躺下的身子往画面左边伸出一米多，整体沿镜头右方挪 0.9 米，免得压到官方居中的「点击屏幕继续」。
                     duck.transform.localPosition = Vector3.zero;
-                    duck.transform.position += stageCamera.transform.right * 0.9f + Vector3.up * 0.27f;
+                    // 万间的近景木廊比通用小景高一些，抬起翼尖免得压进木板。
+                    float height = theme == BossRushCurtainTheme.Myriad ? .295f : .27f;
+                    duck.transform.position += stageCamera.transform.right * 0.9f + Vector3.up * height;
                     duck.transform.rotation = Quaternion.Euler(0f, facingCamera - 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
                     break;
                 default:

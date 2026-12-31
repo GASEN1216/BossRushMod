@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Myriad/MyriadCombatTuning.cs" />
+    <Compile Include="../../../Myriad/MyriadAttackRules.cs" />
+    <Compile Include="../../../Myriad/MyriadFxMask.cs" />
+    <Compile Include="../../../Myriad/MyriadGrid.cs" />
+    <Compile Include="../../../Myriad/MyriadRules.cs" />
+    <Compile Include="../../../Bestiary/BestiaryAbilityRules.cs" />
+    <Compile Include="../../../SkyIsland/SkyIslandCombatBalance.cs" />
+    <Compile Include="../../../SkyIsland/SkyIslandCombatPreset.cs" />
+    <Compile Include="../../../SkyIsland/SkyIslandEnemyArmoryRules.cs" />
+    <Compile Include="../../../SkyIsland/SkyIslandEnemyTier.cs" />
+    <Compile Include="../../../Integration/BossSignature/BossKillPaceRules.cs" />
+  </ItemGroup>
+</Project>

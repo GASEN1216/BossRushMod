@@ -6,7 +6,17 @@ namespace BossRush
 {
     enum BestiaryPointSource { None, Haunt, Ring, Official, Garrison }
     class BestiaryPoint { public Vector3 Position; public int Scene, Fails; public bool Verified, Sampled; public float RetryAt; }
-    class BiomeData { public bool Official=true; public float RingMin=10, RingMax=60; }
+    // 只模拟楼层与脚下支撑；选点、预算和缓存仍执行从 BestiaryRaid 提取的生产方法。
+    static class MyriadWorld
+    {
+        public static bool OnRoof, Supported;
+        public static bool RoofPoint(Vector3 at, float tolerance, out Vector3 output)
+        {
+            output=at;
+            return Supported;
+        }
+    }
+    class BiomeData { public string Id; public bool Official=true; public float RingMin=10, RingMax=60; }
     class Roster
     {
         public List<BestiaryPoint> Points=new List<BestiaryPoint>();
@@ -77,6 +87,18 @@ namespace BossRush
             roster.Points.Clear();FieldAdventureRoute.Allow=true;SpawnPositionHelper.RejectRing=false;
             ok=TryPickPoint(Vector3.zero,0,3,out point,out scene,out source);
             Program.Check(ok && source==BestiaryPointSource.Ring && roster.Points.Count==1,"unused route budget still yields ring point");
+
+            Biome.Id="Myriad";
+            haunts=new List<BestiaryPoint> { new BestiaryPoint {Position=new Vector3(32,0,0),Verified=true} };
+            var queries=SpawnPositionHelper.ConfigQueries;
+            ok=TryPickPoint(Vector3.zero,0,4,out point,out scene,out source);
+            Program.Check(!ok && SpawnPositionHelper.ConfigQueries==queries,"indoors must skip roof haunts before routing");
+            MyriadWorld.OnRoof=true;
+            ok=TryPickPoint(Vector3.zero,0,5,out point,out scene,out source);
+            Program.Check(!ok && SpawnPositionHelper.ConfigQueries==queries+1,"cached point no longer supported after a roof shift");
+            MyriadWorld.Supported=true;
+            ok=TryPickPoint(Vector3.zero,0,6,out point,out scene,out source);
+            Program.Check(ok && source==BestiaryPointSource.Haunt && point.x==32,"same haunt valid when supported again");
         }
     }
     class Item { public float BuffChance=.5f;public float GetStatValue(int hash) {return BuffChance;} }

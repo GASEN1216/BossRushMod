@@ -760,6 +760,45 @@
       ]
     },
     {
+      "id": "myriad-rooms",
+      "title": "万间独立出击地图",
+      "kind": "map",
+      "pack": "myriad-rooms",
+      "paths": [
+        "Myriad/**/*.cs",
+        "Integration/Myriad/**/*.cs"
+      ],
+      "entry": "Myriad/MyriadRuntimeModule.cs",
+      "state_owner": "MyriadRuntimeModule",
+      "public_api": [
+        "MyriadRuntimeModule",
+        "ModRaidSceneBridge"
+      ],
+      "data": [],
+      "tests": [
+        "tests/fixtures/MyriadRules",
+        "tests/fixtures/MyriadPersistence",
+        "tests/fixtures/MyriadCombat",
+        "tests/fixtures/MyriadQuests"
+      ],
+      "docs": [
+        "docs/design/myriad-rooms/接入清单.md",
+        "docs/guides/quality-bar/地图美术规范.md",
+        "docs/guides/quality-bar/地图可玩性规范.md"
+      ],
+      "rules": [
+        "AGENTS.md",
+        "Integration/AGENTS.md"
+      ],
+      "depends_on": [
+        "host",
+        "common",
+        "utilities",
+        "sky-island",
+        "tidegate"
+      ]
+    },
+    {
       "id": "moonwatch",
       "title": "望月川独立出击地图",
       "kind": "map",

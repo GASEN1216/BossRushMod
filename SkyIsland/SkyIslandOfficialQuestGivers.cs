@@ -85,6 +85,13 @@ namespace BossRush
             }
         }
 
+        /// <summary>官方任务页此刻开给居民本人，而不是代收的委托板、渡口工台或钟庭装置。</summary>
+        internal static bool FacingResident()
+        {
+            QuestGiver giver = NPCInteractionGroupHelper.QuestGiverInView();
+            return giver != null && giver.GetComponentInParent<INPCController>() != null;
+        }
+
         private static bool HasAttachedGiver(int giverId)
         {
             for (int i = 0; i < attached.Count; i++)

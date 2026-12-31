@@ -7,7 +7,10 @@ namespace HordeScheduling
     internal sealed partial class Raid
     {
         private sealed class CharacterMainControl { }
-        private enum BestiaryScoutPhase { Pending, Escaped }
+        private sealed class Map { internal string Id = "Moonwatch"; }
+        private readonly Map Biome = new Map();
+        private static class MyriadWorld { internal static bool OnRoof; }
+        private enum BestiaryScoutPhase { Pending, Escaped, None }
         private static class BestiaryEventRules { internal static bool HuntersDue(float escaped, float now) { return true; } }
         private sealed class Lairs { internal int Due(object player, int scene) { return -1; } }
         internal struct BestiaryBroodRequest { internal int Family; internal float Until; internal object Parent; }
@@ -79,6 +82,29 @@ namespace HordeScheduling
             raid.Second(14);
             check(raid.actions.Count == 6 && raid.actions[4] == "no_point" && raid.actions[5] == "hunters",
                 "兽潮找不到可用刷点时，本秒仍能调度到期的猎队");
+
+            VerifyRoof(check, BestiaryScoutPhase.Pending, "scout");
+            VerifyRoof(check, BestiaryScoutPhase.Escaped, "hunters");
+            VerifyRoof(check, BestiaryScoutPhase.None, "horde");
+        }
+
+        private static void VerifyRoof(Action<bool, string> check, BestiaryScoutPhase phase, string expected)
+        {
+            var raid = new Raid { scoutPhase = phase, alive = 8 };
+            raid.Biome.Id = "Myriad";
+            raid.hordeMembers.Add(1);
+            var player = new CharacterMainControl();
+            try
+            {
+                MyriadWorld.OnRoof = false;
+                check(!raid.ContinueEvents(player, 1, 10) && raid.actions.Count == 0 &&
+                    raid.alive == 8 && raid.hordeMembers.Count == 1 && raid.scoutPhase == phase,
+                    "万间室内暂停到期事件，不占用调度或消耗名额 " + expected);
+                MyriadWorld.OnRoof = true;
+                check(raid.ContinueEvents(player, 1, 11) && raid.actions.Count == 1 && raid.actions[0] == expected,
+                    "回到檐上后仍按优先级调度一次 " + expected);
+            }
+            finally { MyriadWorld.OnRoof = false; }
         }
     }
 }

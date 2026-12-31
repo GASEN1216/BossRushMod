@@ -74,7 +74,11 @@ namespace BossRush
                 return;
             }
 
-            TrySpawnStoredDeathWraithForRaid_DeathWraith(context.raidID, lootbox.transform.position);
+            // 万间的屋子会挪，遗失物等楼搭好才搬回原屋。亡魂守着它，落定了再按那时的位置生成。
+            MyriadSession.WhenTombSettles(lootbox, delegate
+            {
+                TrySpawnStoredDeathWraithForRaid_DeathWraith(context.raidID, lootbox.transform.position);
+            });
         }
 
         internal void NotifyOriginalDeadBodyTouched_DeathWraith(DeadBodyManager.DeathInfo info)

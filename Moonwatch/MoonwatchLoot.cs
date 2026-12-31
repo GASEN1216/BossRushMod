@@ -501,7 +501,7 @@ namespace BossRush
             return true;
         }
 
-        private static int PickGood(Cat kind, int grade, System.Random stream, HashSet<int> used)
+        internal static int PickGood(Cat kind, int grade, System.Random stream, HashSet<int> used)
         {
             for (int pass = 0; pass < 2; pass++)
             {
@@ -521,7 +521,7 @@ namespace BossRush
             return 0;
         }
 
-        private static bool Rounds(int id)
+        internal static bool Rounds(int id)
         {
             Item prefab = ItemAssetsCollection.GetPrefab(id);
             return prefab && prefab.Tags != null && prefab.Tags.Contains("Bullet");
@@ -529,7 +529,7 @@ namespace BossRush
 
         // PickGood 按单档查类别池。圈层让 Q4–Q6 的普通格常见了，这些池趁读条每帧建一个，已缓存的跳过，
         // 免得走近第一只中心箱时现查官方物品表。天空岛的物资池仍由它自己的 Prewarm 建。
-        private static IEnumerator WarmLoot()
+        internal static IEnumerator WarmLoot()
         {
             IEnumerator sky = SkyIslandLootPools.Prewarm();
             while (sky.MoveNext()) yield return sky.Current;

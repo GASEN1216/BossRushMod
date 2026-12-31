@@ -141,12 +141,16 @@ class Program
         CheckExpeditionPause();
 
         Check(CodexSceneNames.Capture()=="sub","first-seen records combat subscene instead of shared main scene");
+        Check(CodexSceneNames.Resolve("BossRush_Myriad")=="万间" && CodexSceneNames.Resolve("MyriadRaid")=="万间",
+            "Myriad main scene and subscene resolve before the official scene table is ready");
         Check(CodexSceneNames.Resolve("late")==null,"unready localization stays unknown");
         SceneInfoCollection.Infos["late"]=new SceneInfoEntry { DisplayName="Localized scene" };
         Check(CodexSceneNames.Resolve("late")=="Localized scene","missing scene localization is retried");
         L10n.IsChinese=false;
         SceneInfoCollection.Infos["late"].DisplayName="English scene";
         Check(CodexSceneNames.Resolve("late")=="English scene","language change invalidates scene cache");
+        Check(CodexSceneNames.Resolve("BossRush_Myriad")=="The Myriad" && CodexSceneNames.Resolve("MyriadRaid")=="The Myriad",
+            "switching language refreshes both cached Myriad scene names");
         Check(CodexSceneNames.Resolve("raw_unknown")==null,"raw scene identifiers never become visible names");
 
         using(var doc=JsonDocument.Parse(System.IO.File.ReadAllText(args[0])))

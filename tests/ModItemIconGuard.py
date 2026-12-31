@@ -2,7 +2,7 @@
 
 不变式（规则写在 Integration/ModItemIcons.cs 文件头，repowiki《物品图标统一入口》）：
 1. 注册计划（BossRushDynamicItemRegistry.BuildPlans）里的每个物品号，图标名恰好声明一次：
-   ModItemIcons.LegacyIconName 的 case、模块定义表（天空岛物品 / 头目装备、潮闸镇、末班编组站、后山）、
+   ModItemIcons.LegacyIconName 的 case、模块定义表（天空岛物品 / 头目装备、潮闸镇、末班编组站、后山、望月川、万间）、
    收集品表（collectible_<key>）与收藏册、百兽志的图标名表（BestiaryItemCatalogText.IconNames，下标 = 物品号 − First）；
    不在注册计划里的物品号不得声明图标。
 2. 声明的图标都登记在 tools/production_icon_manifest.json；清单里的 Assets/Items 图标没有孤儿。
@@ -35,13 +35,14 @@ MODULE_TABLES = (
     ("SkyIsland/SkyIslandBossRules.cs", "private static readonly SkyIslandBossGearSpec[] gearSpecs =", "internal static SkyIslandBossGearSpec[] GearSpecs"),
     ("Integration/Tidegate/TidegateItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
     ("Integration/Moonwatch/MoonwatchItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
+    ("Integration/Myriad/MyriadItems.cs", "private static Definition[] BuildDefinitions()", "private static Definition GetDefinition("),
     ("Integration/LastShift/LastShiftItems.cs", "private static Definition[] Definitions", "private static Definition GetDefinition("),
     ("Integration/BackMountain/BackMountainItems.cs", "private static Definition[] BuildDefinitions()", "internal static Definition GetDefinition("),
 )
 
 # ModItemIcons.TryGetIconName 必须问到的每个来源。
 PROVIDERS = ("LegacyIconName(typeId)", "SkyIslandItems.IconNameOf(typeId)", "SkyIslandBossGearIconName(typeId)",
-             "TidegateItems.IconNameOf(typeId)", "MoonwatchItems.IconNameOf(typeId)", "LastShiftItems.IconNameOf(typeId)", "BackMountainIconName(typeId)",
+             "TidegateItems.IconNameOf(typeId)", "MoonwatchItems.IconNameOf(typeId)", "MyriadItems.IconNameOf(typeId)", "LastShiftItems.IconNameOf(typeId)", "BackMountainIconName(typeId)",
              "CollectibleItems.IconNameOf(typeId)", "BestiaryItems.IconNameOf(typeId)")
 
 # 鸭科夫百兽志 225 件：号段由 BestiaryItemIds 的 First 与六个类别件数算出，图标名按号序列在 IconNames 表里。
@@ -227,7 +228,8 @@ def validate(root=ROOT):
     for path, start, end in MODULE_TABLES:
         text = region(path, start, end)
         events = [(pos, "id", value) for pos, value in type_refs(text)]
-        events += [(m.start(), "icon", m.group(1)) for m in re.finditer(r"\"([a-z0-9_]+)\"", text) if m.group(1) in manifest_items]
+        events += [(m.start(), "icon", m.group(1)) for m in re.finditer(r"\"([a-z0-9_]+)\"", text) if m.group(1) in manifest_items
+                   or (path == "Integration/Myriad/MyriadItems.cs" and m.group(1).startswith("myriad_"))]
         current = None
         for _, kind, value in sorted(events):
             if kind == "id":
@@ -318,7 +320,7 @@ def validate(root=ROOT):
         if token not in try_get:
             errors.append("ModItemIcons.TryGetIconName 缺少来源 " + token)
     for path in ("Integration/SkyIsland/SkyIslandItems.cs", "Integration/Tidegate/TidegateItems.cs", "Integration/LastShift/LastShiftItems.cs",
-                 "Integration/Moonwatch/MoonwatchItems.cs"):
+                 "Integration/Moonwatch/MoonwatchItems.cs", "Integration/Myriad/MyriadItems.cs"):
         if "def.IconName" not in body(path, "internal static string IconNameOf(int typeId)"):
             errors.append(path + ": IconNameOf 必须交出定义表里的 IconName")
     collectible_of = body("Integration/Collectibles/CollectibleItems.cs", "internal static string IconNameOf(int typeId)")

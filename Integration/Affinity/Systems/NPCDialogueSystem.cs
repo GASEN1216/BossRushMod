@@ -55,6 +55,8 @@ namespace BossRush
                 if (!string.IsNullOrEmpty(birthday)) return birthday;
                 string dam = MoonwatchNews.TryNpcLine(npcId);
                 if (!string.IsNullOrEmpty(dam)) return dam;
+                string myriad = MyriadNews.TryNpcLine(npcId);
+                if (!string.IsNullOrEmpty(myriad)) return myriad;
                 // 你送到这户人家的崽，偶尔说一句它的近况（PetNestAdoption）。
                 string adopted = PetNestAdoption.TryNpcLine(npcId);
                 if (!string.IsNullOrEmpty(adopted)) return adopted;

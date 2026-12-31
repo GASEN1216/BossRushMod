@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>
-    /// 出击图里的传送路牌：复用 Mod 已有的木路牌模型（基地里「传送路牌」用的同一件），放大到 1.6 倍；
+    /// 出击图复用基地木路牌并放大到 1.6 倍。万间在檐门使用本图无字的穿门箭。
     /// 读条钉上记号 = 官方信标的「激活」。owner 2026-12-18：「开启的信标你要设置的足够大足够醒目，并且在地图里标注出来」——
     /// 没钉的路牌立一道冲天的金色光柱、脚下一圈慢慢呼吸的光环和一盏大暖灯，M 图上用专属路牌图标标出；
     /// 钉过的光柱和光环收起，只留一盏小灯，地图标记换成淡色「已钉」。
@@ -34,12 +34,15 @@ namespace BossRush
         private const float ExitGap = 6.5f;
 
         private ModMapTravelRuntimeModule module;
+        private int slotRevision;
         private ModMapTravelDestination dest;
         private ModMapTravelSignpostInteractable interactable;
         private GameObject pin;
         private bool pinMarked;
         private Light lamp;
         private GameObject beacon;
+        // 檐门天花很低，只有一盏近地暖灯和两点星光。其余出击图仍用原有露天信标。
+        private SpriteRenderer upper, lower;
 
         /// <summary>final=false 时世界根节点还没建好就先不放（下一秒再试），也不退到出生点旁。</summary>
         internal static ModMapTravelSignpost Place(ModMapTravelRuntimeModule module, ModMapTravelDestination dest, Scene scene, Vector3 playerAt, bool final)
@@ -50,6 +53,8 @@ namespace BossRush
                 foreach (GameObject candidate in scene.GetRootGameObjects())
                     if (candidate.name == dest.WorldRoot) { root = candidate; break; }
                 if (root == null && !final) return null;
+                if (dest.Id == MyriadRaidScene.SceneId)
+                    return PlaceAtEaves(module, dest, scene, root, final);
                 Vector3 at;
                 float yaw;
                 List<Bounds> fades = CollectFadeBounds(scene);
@@ -210,6 +215,44 @@ namespace BossRush
             return false;
         }
 
+        private static ModMapTravelSignpost PlaceAtEaves(ModMapTravelRuntimeModule module,
+            ModMapTravelDestination dest, Scene scene, GameObject world, bool final)
+        {
+            // 三层的图互不相连。验证从本间屋的中心能走到牌子前，不把玩家所在的另一层当成不可达。
+            var anchor = MyriadRuntimeModule.SignpostAnchor;
+            if (!world || MyriadWorld.Visit == null || !anchor || !anchor.parent || anchor.gameObject.scene != scene ||
+                anchor.name != dest.Anchors[0] || !anchor.IsChildOf(world.transform)) return null;
+            Vector3 at = anchor.position;
+            Vector3 front = at + anchor.forward * 1.2f;
+            Vector3 walk;
+            var exits = CollectExits(world);
+            exits.RemoveAll(exit => Mathf.Abs(exit.y - at.y) > 2.5f);
+            if (!Grounded(at) || !Grounded(front) || NearExit(at, exits) ||
+                !SpawnPositionHelper.TryResolveReachableFrom(front, anchor.parent.position, 10.5f, 0f, out walk) ||
+                !ClearApproach(walk, front) || HasInteractableNear(at, LayerMask.GetMask("Interactable")) ||
+                Physics.CheckCapsule(at + Vector3.up * .7f, at + Vector3.up * 1.9f, .32f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (final) Debug.LogWarning("[ModMapTravel] 檐门路牌无法落地或接近 " + at);
+                return null;
+            }
+            return Spawn(module, dest, scene, anchor.gameObject, at, anchor.eulerAngles.y, anchor.name);
+        }
+
+        // 点图只含屋心和门，屋角离最近节点会超过 2 米。最后一程逐段验地面，扫玩家大小的胶囊，不能穿墙。
+        private static bool ClearApproach(Vector3 from, Vector3 to)
+        {
+            Vector3 delta = to - from;
+            float distance = delta.magnitude;
+            if (Mathf.Abs(delta.y) > .45f || distance > 10.5f) return false;
+            if (distance < .01f) return Grounded(to);
+            int count = Mathf.CeilToInt(distance / .5f);
+            for (int i = 0; i < count; ++i)
+                if (!Grounded(from + delta * ((float)i / count))) return false;
+            return !Physics.CapsuleCast(from + Vector3.up * .48f, from + Vector3.up * 1.44f,
+                .35f, delta / distance, distance, Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask,
+                QueryTriggerInteraction.Ignore);
+        }
+
         private static ModMapTravelSignpost Spawn(ModMapTravelRuntimeModule module, ModMapTravelDestination dest, Scene scene, GameObject root, Vector3 at, float yaw, string anchorName)
         {
             var go = new GameObject("BossRush_TravelSignpost_" + dest.Id);
@@ -218,8 +261,10 @@ namespace BossRush
             go.transform.position = at;
             go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
-            GameObject model = EntityModelFactory.CreateSignpost(at, Quaternion.Euler(0f, yaw + 90f, 0f));
-            if (model != null)
+            bool eaves = dest.Id == MyriadRaidScene.SceneId;
+            GameObject model = eaves ? MyriadWorld.Visit.Library.EavesMarker(go.transform)
+                : EntityModelFactory.CreateSignpost(at, Quaternion.Euler(0f, yaw + 90f, 0f));
+            if (model != null && !eaves)
             {
                 model.transform.SetParent(go.transform, true);
                 model.transform.localScale *= ModelScale;
@@ -238,6 +283,7 @@ namespace BossRush
 
             ModMapTravelSignpost sign = go.AddComponent<ModMapTravelSignpost>();
             sign.module = module;
+            sign.slotRevision = module.SlotRevision;
             sign.dest = dest;
 
             var lampGo = new GameObject("Lamp");
@@ -250,7 +296,8 @@ namespace BossRush
             sign.lamp.intensity = 1.8f;
             sign.lamp.shadows = LightShadows.None;
 
-            sign.beacon = BuildBeacon(go.transform, at);
+            if (dest.Id == MyriadRaidScene.SceneId) sign.HangEavesLamp(model);
+            else sign.beacon = BuildBeacon(go.transform);
 
             sign.interactable = NPCInteractionGroupHelper.GetOrCreateStandaloneInteractable<ModMapTravelSignpostInteractable>(
                 go.transform, "Mark", Vector3.up * 0.9f, c => c.Bind(sign));
@@ -266,7 +313,7 @@ namespace BossRush
 
         internal ModMapTravelDestination Destination { get { return dest; } }
         internal bool Unlocked { get { return module != null && dest != null && module.IsUnlocked(dest.Id); } }
-        internal bool CanMark { get { return module != null && dest != null && !Unlocked && module.Writable; } }
+        internal bool CanMark { get { return module != null && module.CanMark(dest) && slotRevision == module.SlotRevision; } }
 
         internal void Mark()
         {
@@ -275,7 +322,7 @@ namespace BossRush
             if (ok)
             {
                 BossRushOfficialAudio.Post("UI/destination_confirm");
-                ShowMessage(ModMapTravelRuntimeModule.Text.Marked(dest));
+                ShowMessage(ModMapTravelRuntimeModule.Text.Marked(dest, module.MarkSavePending));
             }
             else ShowMessage(ModMapTravelRuntimeModule.Text.MarkFailed);
             Refresh();
@@ -286,15 +333,71 @@ namespace BossRush
             if (module != null) module.Notify(text);
         }
 
-        /// <summary>按开放状态切换：没钉的立信标、有交互、地图上金色标记、灯灭；钉过的灯亮、信标与交互收起，地图标记换成淡色「已钉」。</summary>
+        /// <summary>钉过的路牌亮灯、收起信标，地图标记换成淡色「已钉」，保留重钉交互。</summary>
         internal void Refresh()
         {
             bool unlocked = Unlocked;
-            if (lamp != null) lamp.enabled = unlocked;
+            if (lamp != null)
+            {
+                bool eaves = dest.Id == MyriadRaidScene.SceneId;
+                lamp.enabled = eaves || unlocked;
+                if (eaves) lamp.intensity = unlocked ? 1.2f : .92f;
+            }
             if (beacon != null) beacon.SetActive(!unlocked);
-            if (interactable != null) interactable.gameObject.SetActive(!unlocked);
+            if (interactable != null) interactable.SetMarked(unlocked);
             if (pin != null && pinMarked != unlocked) { UnityEngine.Object.Destroy(pin); pin = null; }
             if (pin == null) { pin = CreatePin(unlocked); pinMarked = unlocked; }
+        }
+
+        private void HangEavesLamp(GameObject model)
+        {
+            lamp.transform.localPosition = new Vector3(0, 1.12f, .38f);
+            lamp.color = new Color(1f, .63f, .29f);
+            lamp.range = 3.2f;
+            var anchor = new Vector3(.12f, 2.1f, .1f);
+            if (model)
+            {
+                var face = model.GetComponentInChildren<MeshRenderer>();
+                if (face) anchor.y = Mathf.Clamp(face.bounds.max.y - transform.position.y, 1.2f, 3.4f);
+            }
+            beacon = new GameObject("EavesLight");
+            beacon.transform.SetParent(transform, false);
+            beacon.transform.localPosition = anchor;
+            try
+            {
+                var sprite = BossRushFxKit.GetShapeSprite(BossRushParticleShape.Star);
+                if (!sprite) return;
+                var mat = BossRushFxKit.GetSpriteMaterial(sprite, BossRushFxBlend.Additive, BossRushFxKit.GainBright);
+                if (!mat) return;
+                upper = Star(sprite, mat, new Vector3(.04f, .15f, .1f));
+                lower = Star(sprite, mat, new Vector3(-.27f, -.05f, .17f));
+            }
+            catch (Exception e) { Debug.LogWarning("[ModMapTravel] 檐门星光 " + e.Message); }
+        }
+
+        private SpriteRenderer Star(Sprite sprite, Material material, Vector3 at)
+        {
+            var point = new GameObject("Amber");
+            point.transform.SetParent(beacon.transform, false);
+            point.transform.localPosition = at;
+            var star = point.AddComponent<SpriteRenderer>();
+            star.sprite = sprite;
+            star.sharedMaterial = material;
+            star.color = new Color(1, .73f, .3f);
+            return star;
+        }
+
+        private void LateUpdate()
+        {
+            if (!upper || !lower || !beacon.activeInHierarchy || !lamp) return;
+            var game = GameCamera.Instance;
+            if (!game || !game.renderCamera) return;
+            var facing = game.renderCamera.transform.rotation;
+            float pulse = .5f + .5f * Mathf.Sin(2.2f * Time.time);
+            upper.transform.rotation = lower.transform.rotation = facing;
+            upper.transform.localScale = Vector3.one * (.31f + .23f * pulse);
+            lower.transform.localScale = Vector3.one * (.25f - .13f * pulse);
+            lamp.intensity = .8f + .3f * pulse;
         }
 
         /// <summary>
@@ -303,15 +406,17 @@ namespace BossRush
         /// 撤离环同款的贴地呼吸光环（<see cref="SkyIslandGroundRingPulse"/>），外加一盏大暖灯。
         /// 某一件画不出来只告警、路牌照常可用。
         /// </summary>
-        private static GameObject BuildBeacon(Transform parent, Vector3 at)
+        private static GameObject BuildBeacon(Transform parent)
         {
             var root = new GameObject("Beacon");
             root.transform.SetParent(parent, false);
             try
             {
                 LineRenderer beam = SkyIslandBossForge.ColumnLine(root.transform, "Beam", BeamWidth, BeaconColor);
-                beam.SetPosition(0, at + Vector3.up * 0.2f);
-                beam.SetPosition(1, at + Vector3.up * BeamHeight);
+                // 檐门会跟着屋子搬，光柱与地面光环一样用父物件的局部坐标。
+                beam.useWorldSpace = false;
+                beam.SetPosition(0, Vector3.up * 0.2f);
+                beam.SetPosition(1, Vector3.up * BeamHeight);
             }
             catch (Exception e) { Debug.LogWarning("[ModMapTravel] 路牌光柱画不出来：" + e.Message); }
             try
@@ -340,13 +445,14 @@ namespace BossRush
 
         private static string PinKey(string id, bool marked) { return "BossRush_ModMapTravel_Pin_" + id + (marked ? "_Marked" : "_Unmarked"); }
 
-        /// <summary>M 图上的路牌名，四张图、钉没钉各一个。官方地图按键取字，所以挂在本地化总入口：切语言时那里会整份重写。</summary>
+        /// <summary>M 图上的路牌名，五张图、钉没钉各一个。官方地图按键取字，所以挂在本地化总入口：切语言时那里会整份重写。</summary>
         internal static void InjectPinNames()
         {
             foreach (ModMapTravelDestination d in ModMapTravelCatalog.All)
             {
-                LocalizationHelper.InjectLocalization(PinKey(d.Id, true), L10n.T("传送路牌（已钉）", "Travel Signpost (marked)"));
-                LocalizationHelper.InjectLocalization(PinKey(d.Id, false), L10n.T("传送路牌（未钉）", "Travel Signpost (unmarked)"));
+                string eaves = d.Id == MyriadRaidScene.SceneId ? L10n.T("檐门路牌", "Eaves Gate Sign") : null;
+                LocalizationHelper.InjectLocalization(PinKey(d.Id, true), eaves ?? L10n.T("传送路牌（已钉）", "Travel Signpost (marked)"));
+                LocalizationHelper.InjectLocalization(PinKey(d.Id, false), eaves ?? L10n.T("传送路牌（未钉）", "Travel Signpost (unmarked)"));
             }
         }
 
@@ -431,8 +537,10 @@ namespace BossRush
         private const string Key = "BossRush_ModMapTravel_Mark";
         private ModMapTravelSignpost sign;
         private string labelText;
+        private bool marked;
 
-        protected override string InteractNameKey { get { return Key; } }
+        private bool Eaves { get { return sign != null && sign.Destination.Id == MyriadRaidScene.SceneId; } }
+        protected override string InteractNameKey { get { return marked ? "BossRush_ModMapTravel_Remark" : Eaves ? "BossRush_Myriad_Mark" : Key; } }
         protected override string LogPrefix { get { return "[ModMapTravel] "; } }
 
         internal void Bind(ModMapTravelSignpost owner)
@@ -444,12 +552,19 @@ namespace BossRush
                 Debug.LogWarning("[ModMapTravel] 路牌读条时长没有写进官方字段（可能已改名），将变成立即完成");
         }
 
+        internal void SetMarked(bool value)
+        {
+            marked = value;
+            Relabel();
+        }
+
         private void Relabel()
         {
-            string text = L10n.T("钉上传送路牌", "Mark Travel Signpost");
+            string text = marked ? L10n.T("重新钉上路牌", "Re-mark Travel Signpost")
+                : Eaves ? L10n.T("钉上路牌", "Nail up the sign") : L10n.T("钉上传送路牌", "Mark Travel Signpost");
             if (string.Equals(text, labelText, StringComparison.Ordinal)) return;
             labelText = text;
-            LocalizationHelper.InjectLocalization(Key, text);
+            LocalizationHelper.InjectLocalization(InteractNameKey, text);
             ApplyInteractName("bind");
         }
 

@@ -406,6 +406,7 @@ namespace BossRush
                 speedMultiplier = Mathf.Max(0.3f, speedMultiplier); // 最低保持 30% 速度
 
                 // 设置强制移动速度，让物理系统处理碰撞
+                MyriadItemRuntime.Stride(main);
                 main.SetForceMoveVelocity(direction * dashSpeed * speedMultiplier);
 
                 // 生成残影（在当前位置）
@@ -472,6 +473,7 @@ namespace BossRush
                 speedMultiplier = Mathf.Max(0.3f, speedMultiplier); // 最低保持 30% 速度
 
                 // 设置强制移动速度，让物理系统处理碰撞
+                MyriadItemRuntime.Stride(main);
                 main.SetForceMoveVelocity(direction * dashSpeed * speedMultiplier);
 
                 // 生成残影（在当前位置）- 使用龙王特效颜色

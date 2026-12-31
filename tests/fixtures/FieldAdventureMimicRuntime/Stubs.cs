@@ -67,18 +67,30 @@ namespace UnityEngine
         public T GetComponent<T>() where T : class
         { foreach (Component component in Components) if (component is T) return component as T; return null; }
     }
-    public class Transform
+    public class Transform : Object
     {
         public GameObject gameObject;
-        public Vector3 position, localPosition;
+        public Vector3 localPosition;
+        public Vector3 position
+        {
+            get { return parent ? parent.TransformPoint(localPosition) : localPosition; }
+            set { localPosition = parent ? parent.InverseTransformPoint(value) : value; }
+        }
         public Quaternion rotation;
         public Vector3 TransformPoint(Vector3 point) { return position + rotation * point; }
+        public Vector3 InverseTransformPoint(Vector3 point) { return rotation.Undo(point - position); }
         internal readonly List<Transform> Children = new List<Transform>();
-        private Transform parent;
+        public Transform parent;
         public void SetParent(Transform next, bool worldPositionStays)
-        { if (parent != null) parent.Children.Remove(this); parent = next; if (next != null) next.Children.Add(this); }
+        {
+            Vector3 before = position;
+            if (parent != null) parent.Children.Remove(this);
+            parent = next;
+            if (next != null) next.Children.Add(this);
+            if (worldPositionStays) position = before;
+        }
     }
-    public class Collider : Component { }
+    public class Collider : Component { public bool enabled = true; }
     public class BoxCollider : Collider { public Vector3 size, center; }
     public class SphereCollider : Collider { public float radius; public bool isTrigger; }
     public class Rigidbody : Component { public bool isKinematic, useGravity; public Vector3 position; public Quaternion rotation; }
@@ -115,6 +127,7 @@ namespace UnityEngine
     public struct Quaternion
     {
         private float angle;
+        public Vector3 Undo(Vector3 point) { return new Quaternion { angle = -angle } * point; }
         public static Quaternion Euler(float x, float y, float z) { return new Quaternion { angle = y * (float)Math.PI / 180f }; }
         public static Quaternion LookRotation(Vector3 forward) { return new Quaternion { angle = (float)Math.Atan2(forward.x, forward.z) }; }
         public static Vector3 operator *(Quaternion q, Vector3 v)
@@ -217,17 +230,33 @@ namespace BossRush
             return blocked;
         }
     }
+    // 两个可独立移排的实物根。开关由测试给出，落地以哪间屋为父由生产 Encounter 决定。
+    internal sealed class MyriadWorld
+    {
+        internal static MyriadWorld Visit;
+        internal readonly UnityEngine.Transform Origin = new UnityEngine.GameObject().transform;
+        internal readonly UnityEngine.Transform Next = new UnityEngine.GameObject().transform;
+        internal bool Open = true;
+        internal bool AdventureActive(UnityEngine.Transform anchor) { return Open && (anchor == Origin || anchor == Next); }
+        internal UnityEngine.Transform AdventureFloor(UnityEngine.Vector3 point, float x, float z) { return Open ? Next : null; }
+        internal static void FollowDeck(UnityEngine.Transform item, UnityEngine.Transform fallback)
+        { item.SetParent(Visit.Origin, true); }
+    }
     internal class GreedyMimicVisual : IDisposable
     {
         internal const int ShellCapacity = 10;
         internal const float LeaveSeconds = 1.3f;
         public int Leaves;
         internal void Leave() { Leaves++; }
-        public bool MouthOpen;
+        public bool MouthOpen, OutsideDeck;
         public int Slams, Explosions, ShellPops, Muzzles, Heals, LeapFrames, LaneShows, CircleShows;
         public readonly bool[] ShellVisible = new bool[ShellCapacity];
         public void SetLeap(float progress) { if (progress >= 0f) LeapFrames++; }
-        public void SetShell(int index, UnityEngine.Vector3 position, bool visible) { ShellVisible[index] = visible; }
+        public void SetShell(int index, UnityEngine.Vector3 position, bool visible)
+        {
+            if (!Root) throw new InvalidOperationException("shell renderer already destroyed by its floor");
+            ShellVisible[index] = visible;
+        }
         public void ShellPop(UnityEngine.Vector3 position) { ShellPops++; }
         public void Muzzle() { Muzzles++; }
         public void Slam(UnityEngine.Vector3 position, float radius) { Slams++; }

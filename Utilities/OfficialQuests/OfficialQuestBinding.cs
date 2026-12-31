@@ -2,7 +2,10 @@ using System;
 
 namespace BossRush
 {
-    /// <summary>接取 / 交付提交：把 Mod 事实落下，失败时给玩家一句原因。</summary>
+    /// <summary>
+    /// 接取 / 交付提交：把 Mod 事实落下。失败时 message 是给玩家的原因；成功时是给予者当面回的那句话，
+    /// 关掉任务页后由他用官方对话框说（<see cref="OfficialQuestReplies"/>）。系统提示、旁白不要放进来，没有话就给 null。
+    /// </summary>
     internal delegate bool OfficialQuestCommit(out string message);
     internal delegate bool OfficialQuestDeliveryBegin(Func<bool> collectAssets, out string message);
 

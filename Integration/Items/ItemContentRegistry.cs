@@ -35,6 +35,7 @@ namespace BossRush
             SkyIslandNavInstrumentConfig.RegisterConfigurator();
             TidegateItems.RegisterConfigurators();
             if (MoonwatchRaidScene.Enabled) MoonwatchItems.RegisterConfigurators();
+            if (MyriadRaidScene.Enabled) MyriadItems.RegisterConfigurators();
             LastShiftItems.RegisterConfigurators();
             CollectibleItems.RegisterConfigurators();
             BestiaryItems.RegisterConfigurators();

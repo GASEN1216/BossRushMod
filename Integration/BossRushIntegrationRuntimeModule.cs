@@ -45,6 +45,7 @@ namespace BossRush
             _owner = owner;
             SubscribeArenaEntryEvents();
             SubscribeUiArtRelease();
+            MyriadItemRuntime.Subscribe();
             _deferredBootstrapActions = owner.CreateIntegrationDeferredBootstrapActions();
         }
 
@@ -52,6 +53,7 @@ namespace BossRush
         {
             CleanupArenaEntry();
             UnsubscribeUiArtRelease();
+            MyriadItemRuntime.Unsubscribe();
             StopRuntimeStateMonitor();
             CleanupDeferredIntegrationBootstrap();
             _deferredBootstrapActions = null;

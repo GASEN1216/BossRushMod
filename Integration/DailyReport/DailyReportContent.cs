@@ -206,6 +206,7 @@ namespace BossRush
 
             if (!y.HasAnyActivity)
             {
+                if (MyriadNews.TryHeadline(seed, reportedDay, issue)) return;
                 issue.Headline = Pick(ref stream, new string[]
                 {
                     L10n.T("鸭科夫今日无事发生", "Nothing Happened in Duckov Today"),
@@ -396,6 +397,8 @@ namespace BossRush
                 return;
             }
 
+            // 仅替换无事和普通短讯，不挤掉岚潮、里程碑或撤离战报。
+            if (MyriadNews.TryHeadline(seed, reportedDay, issue)) return;
             issue.Headline = L10n.T("昨日战报", "Yesterday's Dispatch");
             issue.HeadlineBody = y.Deaths > 0
                 ? L10n.T("昨日阵亡 " + y.Deaths + " 次。整理补给，下一趟量力而行。",

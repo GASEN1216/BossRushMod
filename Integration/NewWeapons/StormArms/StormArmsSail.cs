@@ -60,7 +60,11 @@ namespace BossRush
             {
                 driftFor -= dt;
                 if (player.Dashing) driftFor = 0f;
-                else player.SetForceMoveVelocity(driftFor > 0f ? drift * speed : Vector3.zero);
+                else
+                {
+                    MyriadItemRuntime.Stride(player);
+                    player.SetForceMoveVelocity(driftFor > 0f ? drift * speed : Vector3.zero);
+                }
             }
             if (windFor <= 0f) return;
             windFor -= dt;

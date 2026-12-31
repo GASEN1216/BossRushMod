@@ -41,6 +41,10 @@ namespace BossRush
         private Vector3 leapFrom, leapTo, lastPlayer, playerVelocity;
         private int attackTurn, targetCount, volleyWave, blockedTurns;
         private GreedyMimicAttack attack;
+        private readonly MyriadWorld world;
+        private Transform landingDeck;
+        private Vector3 deckAt, landingLocal;
+        private bool quietDeck;
         internal bool Finished { get { return disposed || (settled && farewell <= 0f); } }
         internal void SyncHudVisibility() { if (visual != null) visual.SyncHudVisibility(); }
         /// <summary>宝箱当前所在位置；扑跳之后不再等于出生点。</summary>
@@ -53,6 +57,13 @@ namespace BossRush
             try
             {
                 visual = new GreedyMimicVisual(scene, position);
+                world = MyriadWorld.Visit;
+                if (world != null)
+                {
+                    MyriadWorld.FollowDeck(visual.Root.transform, null);
+                    if (!visual.Root.transform.parent) throw new InvalidOperationException("Mimic support missing");
+                    deckAt = visual.Root.transform.parent.position;
+                }
                 CreateReceiver(); CreateInteractions();
             }
             catch { Dispose(); throw; }
@@ -116,6 +127,7 @@ namespace BossRush
         internal bool CanInteract(int action)
         {
             if (disposed || fighting || pendingDeath || settled || busy || visual == null || visual.Root == null) return false;
+            if (world != null && (quietDeck || !world.AdventureActive(visual.Root.transform.parent))) return false;
             CharacterMainControl player; Scene scene;
             return FieldAdventureSupport.TryGetRaid(owner, out player, out scene) && scene.handle == Scene.handle
                 && (player.transform.position - Center).sqrMagnitude <= 49f && (action < 0 || Rules.CanFeed((GreedyMimicFood)action));
@@ -198,9 +210,65 @@ namespace BossRush
         }
         private void OnDead(DamageInfo damage) { if (!disposed && !settled) pendingDeath = true; }
 
+        // 屋根带走箱体、菜单与局部特效；世界坐标锁定的预警和炮弹不能带去新房间。
+        // 扑到别屋时按落点所属楼板保存局部坐标。离层或收桥不再判伤，保留已经喂过的箱子。
+        private void TrackDeck(float dt, CharacterMainControl player)
+        {
+            var root = visual.Root.transform;
+            var shift = root.parent.position - deckAt;
+            deckAt = root.parent.position;
+            bool pause = !world.AdventureActive(root.parent) || shift.sqrMagnitude > .0001f;
+            if (pause != quietDeck)
+            {
+                quietDeck = pause;
+                visual.OutsideDeck = pause;
+                visual.SyncHudVisibility();
+                if (bodyCollider)
+                {
+                    bodyCollider.enabled = !pause;
+                    if (!pause)
+                    {
+                        var other = player.GetComponent<Collider>();
+                        if (other) Physics.IgnoreCollision(bodyCollider, other, true);
+                    }
+                }
+                if (pause)
+                {
+                    warningLeft = flashLeft = 0f;
+                    volleyWave = blockedTurns = 0;
+                    chainLash = hasPlayerSample = false;
+                    playerVelocity = Vector3.zero;
+                    cooldown = Mathf.Max(1.6f, cooldown);
+                    visual.ClearAttack();
+                    ClearShells();
+                }
+            }
+            if (!pause) return;
+            if (leapLeft > 0)
+            {
+                leapFrom += shift;
+                leapTo = landingDeck.TransformPoint(landingLocal);
+                // 从异层看不到换边时，不能让半空的箱子横穿数百米。
+                if ((leapTo - leapFrom).sqrMagnitude > 24f * 24f)
+                {
+                    root.position = leapFrom;
+                    visual.SetLeap(-1f);
+                    leapLeft = 0;
+                }
+                else TickLeap(dt, player);
+            }
+            SyncReceiverGeometry();
+        }
+
         internal void Tick(float dt, CharacterMainControl player)
         {
             if (disposed || player == null || player.Health == null || player.Health.IsDead) { Dispose(); return; }
+            if (world != null)
+            {
+                if (!visual.Root || !visual.Root.transform.parent) { Dispose(); return; }
+                if (!settled) TrackDeck(dt, player);
+                if (quietDeck && !pendingDeath && !settled) return;
+            }
             if (pendingDeath && !settled) SettleVictory();
             if (settled)
             {
@@ -312,6 +380,12 @@ namespace BossRush
         {
             Vector3 landing;
             if (!GreedyMimicTerrain.TryLanding(Center, target, 1.1f * Rules.Scale, GreedyMimicRules.MaximumLeap, out landing)) return false;
+            if (world != null)
+            {
+                landingDeck = world.AdventureFloor(landing, 1.1f * Rules.Scale, 1.1f * Rules.Scale);
+                if (!landingDeck) return false;
+                landingLocal = landingDeck.InverseTransformPoint(landing);
+            }
             attack = GreedyMimicAttack.Pounce; targetCount = 1; targets[0] = landing; blockedTurns = 0;
             warningLeft = warningDuration = GreedyMimicRules.WarningSeconds(GreedyMimicAttack.Pounce);
             visual.ClearAttack();
@@ -387,7 +461,9 @@ namespace BossRush
             visual.SetLeap(leapLeft > 0f ? t : -1f);
             if (leapLeft > 0f) return;
             visual.Root.transform.position = leapTo;
+            if (world != null) BindLanding();
             visual.ClearAttack();
+            if (quietDeck) return;
             float radius = Rules.PounceRadius;
             visual.Slam(leapTo, radius);
             Vector3 p = player.transform.position;
@@ -397,6 +473,14 @@ namespace BossRush
             cooldown = GreedyMimicRules.Cooldown(HealthFraction);
             // 残血时落地接一记舌击，不给喘息。
             chainLash = GreedyMimicRules.Enraged(HealthFraction) && PlanarDistance(leapTo, p) <= GreedyMimicRules.TongueRange;
+        }
+
+        private void BindLanding()
+        {
+            var root = visual.Root.transform;
+            root.SetParent(landingDeck, false);
+            root.localPosition = landingLocal;
+            deckAt = landingDeck.position;
         }
 
         private void FireVolley(int wave)
@@ -454,7 +538,8 @@ namespace BossRush
         {
             for (int i = 0; i < shellActive.Length; i++)
             {
-                if (shellActive[i] && visual != null) visual.SetShell(i, shellPosition[i], false);
+                // 隔层卸载或离图时，屋根可能已先销毁整组炮弹与尾迹。
+                if (shellActive[i] && visual != null && visual.Root) visual.SetShell(i, shellPosition[i], false);
                 shellActive[i] = false;
             }
         }
@@ -476,7 +561,12 @@ namespace BossRush
         private void SettleVictory()
         {
             // 空中被打死：先落回锁定落点再崩开，不让箱子悬在半空。
-            if (leapLeft > 0f && visual != null && visual.Root != null) { visual.Root.transform.position = leapTo; visual.SetLeap(-1f); }
+            if (leapLeft > 0f && visual != null && visual.Root != null)
+            {
+                visual.Root.transform.position = leapTo;
+                if (world != null) BindLanding();
+                visual.SetLeap(-1f);
+            }
             Vector3 center = Center;
             settled = true; farewell = 2f; warningLeft = flashLeft = leapLeft = 0f; chainLash = false; RemoveReceiver();
             ClearShells();

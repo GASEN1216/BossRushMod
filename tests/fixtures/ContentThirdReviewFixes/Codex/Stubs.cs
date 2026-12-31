@@ -4,6 +4,7 @@ using BossRush;
 namespace UnityEngine { struct Color { public Color(float r,float g,float b,float a){} } static class Time { public static float time; }
  static class Object { public static int DestroyCalls; public static void Destroy(object value) {DestroyCalls++;} }
  struct Vector3 {} class Transform {public Vector3 position;} }
+namespace UnityEngine { class Sprite {} }
 namespace UnityEngine.Events { delegate void UnityAction<T>(T value); }
 enum Teams { player,wolf,scav,usec,bear,lab,middle,all }
 // 与官方 Team.IsEnemy 的真实阵营判据一致。
@@ -19,6 +20,9 @@ namespace BossRush {
  class DragonDescendantAbilityController { }
  enum ZombieModeBossKind { Titan,Hunter,Splitter,Shielder,Corruptor }
     internal static class MoonwatchRaidScene { internal static bool Enabled { get { return false; } } }
+    internal static class MyriadRaidScene { internal static bool Enabled; }
+    internal static class ModSprites { internal static UnityEngine.Sprite Get(string path) { throw new Exception("catalog queried sprites during a kill"); } }
+    internal static class StormLordHost { internal const string NameKey="stormlord"; }
     internal static class StormEnvoyHost { internal static bool OwnKey(string key) { return false; } internal static string DisplayName(string key) { return ""; } }
     internal static class MoonwatchCombatTuning
     {
@@ -130,5 +134,6 @@ namespace BossRush {
  static class BossRushAchievementManager {internal static HashSet<string> Unlocked=new HashSet<string>();internal static void Initialize(){}internal static bool TryUnlock(string id){return Unlocked.Add(id);}}
  static class CodexPortraitCache { internal static CharacterRandomPreset FindPreset(string nameKey) { var presets = ObjectCache.GetCharacterPresets(); if (presets == null || string.IsNullOrEmpty(nameKey)) return null; foreach (var p in presets) if (p != null && p.nameKey == nameKey) return p; return null; } }
  static class ModeHRuntimeGates { internal static bool IsModeHRunOwnerActive { get { return ModBehaviour.ModeHRunning; } } }
+ static class MyriadWorld { internal const string WholeName = "BossRush_Myriad_M4B.boss_name"; }
  static class BossSignatureTell { internal static void Say(CharacterMainControl who, string line) {} }
 }

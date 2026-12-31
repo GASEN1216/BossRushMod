@@ -64,6 +64,13 @@ namespace BossRush
                 Preview = "moonwatch-preview.png", WorldRoot = MoonwatchRaidScene.WorldRootName,
                 Anchors = new[] { "Markers/Exits/bus", "Markers/Interact/power", "Markers/Exits/ferry" }
             },
+            new ModMapTravelDestination
+            {
+                Id = MyriadRaidScene.SceneId, Pack = BossRushPackIds.Myriad, NameCN = "万间", NameEN = "The Myriad", Fee = 3000L,
+                Preview = "myriad-preview.png", WorldRoot = MyriadRaidScene.World,
+                // 檐门跟屋子移动，由房间装配后交给 BindSignpost。
+                Anchors = new[] { "TravelAnchor" }
+            },
         };
 
         // 场景坐标 z 与时刻表原型 z 反号（同 LastShiftTrains）；两条股道各自的包络左右再放 1.5 米。
@@ -88,6 +95,7 @@ namespace BossRush
         {
             if (d == null || !BossRushPacks.IsOn(d.Pack)) return false;
             if (string.Equals(d.Id, MoonwatchRaidScene.SceneId, StringComparison.Ordinal)) return MoonwatchRaidScene.Enabled;
+            if (string.Equals(d.Id, MyriadRaidScene.SceneId, StringComparison.Ordinal)) return MyriadRaidScene.Enabled;
             return true;
         }
     }

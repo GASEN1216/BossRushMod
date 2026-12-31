@@ -175,6 +175,7 @@ namespace BossRush
                         AddMoonwatchRows(MoonwatchCombatTuning.Bosses, byKey, ordered);
                         AddMoonwatchRows(MoonwatchCombatTuning.Crew, byKey, ordered);
                     }
+                    if (MyriadRaidScene.Enabled) AddMyriadRows(byKey, ordered);
                     AddZombieEntries(byKey, ordered);
                     AddHistoricalEntries(saved, byKey, ordered);
                 }
@@ -456,6 +457,7 @@ namespace BossRush
                     ? stored.Key
                     : stored.DisplayName;
                 entry.IsCustomBoss = IsCustomBossKey(stored.Key);
+                if (MyriadIllustrations.ByKey(stored.Key) != null) entry.Pack = BossRushPackIds.Myriad;
                 entry.IsZombieBoss = !string.IsNullOrEmpty(stored.Key)
                     && stored.Key.StartsWith(CodexTuning.ZombieBossKeyPrefix, StringComparison.Ordinal);
                 entry.Faction = ResolveHistoricalFaction(stored.Key, entry.IsZombieBoss, entry.IsCustomBoss);
@@ -510,10 +512,24 @@ namespace BossRush
             }
         }
 
+        // 两名门神共享同一张卡，地盘头目沿用原版身份。
+        private static void AddMyriadRows(Dictionary<string, CodexBossInfo> byKey, List<CodexBossInfo> ordered)
+        {
+            foreach (var row in MyriadIllustrations.Portraits)
+            {
+                if (byKey.ContainsKey(row.Key)) continue;
+                var entry = new CodexBossInfo { Key = row.Key, DisplayName = row.Name,
+                    IsCustomBoss = true, Faction = CodexBossFaction.Scav, Pack = BossRushPackIds.Myriad };
+                byKey.Add(row.Key, entry);
+                ordered.Add(entry);
+            }
+        }
+
         #region 显示名回落链
 
         internal static bool IsCustomBossKey(string key)
         {
+            if (MyriadIllustrations.ByKey(key) != null) return true;
             if (MoonwatchCombatTuning.ByKey(key) != null || StormEnvoyHost.OwnKey(key)) return true;
             for (int i = 0; i < CustomBossKeys.Length; i++)
                 if (string.Equals(key, CustomBossKeys[i], StringComparison.Ordinal)) return true;
@@ -571,6 +587,7 @@ namespace BossRush
 
         private static CodexBossFaction ResolveCustomFaction(string key)
         {
+            if (MyriadIllustrations.ByKey(key) != null) return CodexBossFaction.Scav;
             if (MoonwatchCombatTuning.ByKey(key) != null) return CodexBossFaction.Scav;
             if (StormEnvoyHost.OwnKey(key)) return CodexBossFaction.Wolf;
             if (string.Equals(key, DragonKingConfig.BossNameKey, StringComparison.Ordinal)
@@ -635,6 +652,8 @@ namespace BossRush
         /// </summary>
         private static string ResolveCustomDisplayName(string key)
         {
+            var known = MyriadIllustrations.ByKey(key);
+            if (known != null) return known.Name;
             var row = MoonwatchCombatTuning.ByKey(key);
             if (row != null) return row.Name;
             if (StormEnvoyHost.OwnKey(key)) return StormEnvoyHost.DisplayName(key);

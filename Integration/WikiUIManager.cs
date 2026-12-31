@@ -438,6 +438,22 @@ namespace BossRush
             ShowArticlePage(currentEntryId, true);
         }
 
+        // 正文由书与在线站共用。只把本组已登记的三个站内相对路径交给同类目的篇目切换。
+        internal bool FollowMapLink(string url)
+        {
+            string entryId;
+            switch (url)
+            {
+                case "./myriad-rooms.md": entryId = "map__myriad_rooms"; break;
+                case "./myriad-rooms-pairs.md": entryId = "map__myriad_rooms_pairs"; break;
+                case "./myriad-rooms-chiefs.md": entryId = "map__myriad_rooms_chiefs"; break;
+                default: return false;
+            }
+            if (currentCategoryId == "map" && WikiContentManager.Instance.GetEntry(entryId) != null)
+                SelectEntry(entryId);
+            return true;
+        }
+
         private void SelectEntry(string entryId)
         {
             if (string.IsNullOrEmpty(entryId) || currentEntryId == entryId) return;
@@ -1059,7 +1075,7 @@ namespace BossRush
                 if (!string.IsNullOrEmpty(url))
                 {
                     ModBehaviour.DevLog("[TMPLinkHandler] 点击链接: " + url);
-                    Application.OpenURL(url);
+                    if (!WikiUIManager.Instance.FollowMapLink(url)) Application.OpenURL(url);
                 }
             }
         }

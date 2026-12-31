@@ -430,6 +430,9 @@ def check_ownership(packs_cfg, consts):
         got = [(int(a), int(b), pack(c)) for a, b, c in
                re.findall(r"new\s+IdRange\(\s*(\d+)\s*,\s*(\d+)\s*,\s*BossRushPackIds\.(\w+)\s*\)", block(table))]
         want = [(x["from"], x["to"], x["pack"]) for x in packs_cfg.get(key, [])]
+        required = (500537,500578,"myriad-rooms") if key=="typeIdOwners" else (590400,590449,"myriad-rooms")
+        if required not in got:
+            fail("万间缺少独立归属 " + str(required))
         if got != want:
             fail(OWNERS_CS + ": " + table.rstrip(" =") + " 与 packs.json 的 " + key + " 不一致")
         for i in range(1, len(want)):
@@ -514,6 +517,9 @@ def main():
     for module in modules:
         if module.get("pack") not in pack_ids:
             fail("modules.json: " + module.get("id", "?") + " 的 pack 不在 packs.json 里: " + str(module.get("pack")))
+    if not any(x["id"]=="myriad-rooms" and x["pack"]=="myriad-rooms" and
+               x["entry"]=="Myriad/MyriadRuntimeModule.cs" for x in modules):
+        fail("modules.json 缺少万间的独立地图入口")
     consts = check_pack_table(packs_cfg)
     check_ownership(packs_cfg, consts)
     check_tags(file_packs, consts)

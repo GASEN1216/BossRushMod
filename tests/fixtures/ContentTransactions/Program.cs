@@ -596,6 +596,7 @@ partial class Program
     {
         try
         {
+            MyriadRaidScene.Enabled = false;
             UnityEngine.Random.Offset = 3;
             MoonwatchRaidScene.Enabled = false;
             Check(PetNestExpeditionService.PickDestination(null) == PetNestTuning.DestinationFrozenWaste, "closed valley");
@@ -608,10 +609,26 @@ partial class Program
                 Check(PetNestExpeditionService.PickTrinket(PetNestTuning.DestinationMoonwatch) == expected[i],
                     "valley souvenir " + i);
             }
+            MyriadRaidScene.Enabled = true;
+            UnityEngine.Random.Offset = 4;
+            Check(PetNestExpeditionService.PickDestination(null) == PetNestTuning.DestinationMyriad, "both maps open");
+            MoonwatchRaidScene.Enabled = false;
+            UnityEngine.Random.Offset = 3;
+            Check(PetNestExpeditionService.PickDestination(null) == PetNestTuning.DestinationMyriad, "only Myriad open");
+            float saved = UnityEngine.Random.value;
+            try
+            {
+                UnityEngine.Random.value = .1f;
+                Check(PetNestExpeditionService.PickTrinket(PetNestTuning.DestinationMyriad) == 500538, "lantern tassel");
+                UnityEngine.Random.value = .9f;
+                Check(PetNestExpeditionService.PickTrinket(PetNestTuning.DestinationMyriad) == 500539, "window paper");
+            }
+            finally { UnityEngine.Random.value = saved; }
         }
         finally
         {
             MoonwatchRaidScene.Enabled = false;
+            MyriadRaidScene.Enabled = false;
             UnityEngine.Random.Offset = 0;
         }
     }

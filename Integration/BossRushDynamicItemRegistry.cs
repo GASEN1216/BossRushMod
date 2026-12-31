@@ -553,6 +553,60 @@ namespace BossRush
                     BossRushItemIds.MwMoonChart);
             }
 
+            if (MyriadRaidScene.Enabled)
+            {
+                Add(plans, new RegistrationPlan
+                {
+                    FallbackLoader = CollectibleItems.EnsureRuntimeRegistration
+                },
+                    BossRushItemIds.MyriadDoorStud,
+                    BossRushItemIds.MyriadTassel,
+                    BossRushItemIds.MyriadWindowPaper,
+                    BossRushItemIds.MyriadBurrPuzzle,
+                    BossRushItemIds.MyriadBambooCopter,
+                    BossRushItemIds.MyriadInkstick,
+                    BossRushItemIds.MyriadTeaToad,
+                    BossRushItemIds.MyriadEightRings,
+                    BossRushItemIds.MyriadShadowGeneral,
+                    BossRushItemIds.MyriadTiffin,
+                    BossRushItemIds.MyriadLanternCore,
+                    BossRushItemIds.MyriadKaleidoscope,
+                    BossRushItemIds.MyriadBlankPlaque,
+                    BossRushItemIds.MyriadAlmanac,
+                    BossRushItemIds.MyriadExtraDrawer,
+                    BossRushItemIds.MyriadHouseBottle,
+                    BossRushItemIds.MyriadGiltCage,
+                    BossRushItemIds.MyriadHouseScroll);
+                Add(plans, new RegistrationPlan
+                {
+                    FallbackLoader = MyriadItems.EnsureRuntimeRegistration
+                },
+                    BossRushItemIds.MyriadDrumToken,
+                    BossRushItemIds.MyriadDrawerKey,
+                    BossRushItemIds.MyriadLampOil,
+                    BossRushItemIds.MyriadHotMeal,
+                    BossRushItemIds.MyriadRestoringTea,
+                    BossRushItemIds.MyriadRouteChalk,
+                    BossRushItemIds.MyriadKuangPlaque,
+                    BossRushItemIds.MyriadRoundAgain,
+                    BossRushItemIds.MyriadFinalBeat,
+                    BossRushItemIds.MyriadSwapDrum,
+                    BossRushItemIds.MyriadWoodenFace,
+                    BossRushItemIds.MyriadPaperCoat,
+                    BossRushItemIds.MyriadStuddedHelm,
+                    BossRushItemIds.MyriadDeadweight,
+                    BossRushItemIds.MyriadEaveBell,
+                    BossRushItemIds.MyriadInkLine,
+                    BossRushItemIds.MyriadLanternReel,
+                    BossRushItemIds.MyriadSeventhBead,
+                    BossRushItemIds.MyriadHundredDrawers,
+                    BossRushItemIds.MyriadEaveBellBlueprint,
+                    BossRushItemIds.MyriadHundredDrawersBlueprint,
+                    BossRushItemIds.MyriadWoodenFaceBlueprint,
+                    BossRushItemIds.MyriadHotMealRecipe,
+                    BossRushItemIds.MyriadRestoringTeaRecipe);
+            }
+
             // 末班编组站物品（押运钢印、末班票根）：零新增 bundle 的克隆兜底，漏登记会让重启后它们退化成官方 FallbackItem。
             Add(plans, new RegistrationPlan
             {

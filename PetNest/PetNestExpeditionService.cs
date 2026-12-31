@@ -77,6 +77,7 @@ namespace BossRush
             new PetNestDestinationInfo { Id = PetNestTuning.DestinationAcidRuins },
             new PetNestDestinationInfo { Id = PetNestTuning.DestinationFrozenWaste },
             new PetNestDestinationInfo { Id = PetNestTuning.DestinationMoonwatch },
+            new PetNestDestinationInfo { Id = PetNestTuning.DestinationMyriad },
         };
 
         #endregion
@@ -111,12 +112,16 @@ namespace BossRush
         /// </summary>
         internal static string PickDestination(PetNestPetRecord pet)
         {
-            // 河谷是独立的访客地点，不给任何谱系添元素。其余行程仍优先匹配原三处天灾。
-            int disasters = Destinations.Length - 1;
-            // 拆分版：河谷是望月川，望月川包没生效时不去
-            if (MoonwatchRaidScene.Enabled && BossRushPacks.IsOn(BossRushPackIds.Moonwatch)
-                && UnityEngine.Random.Range(0, Destinations.Length) == disasters)
-                return PetNestTuning.DestinationMoonwatch;
+            // 两处访客地点各占一签。关掉的地图不占签，三处天灾仍按血脉元素分配。
+            const int disasters = 3;
+            bool moonwatch = MoonwatchRaidScene.Enabled && BossRushPacks.IsOn(BossRushPackIds.Moonwatch);
+            bool myriad = MyriadRaidScene.Enabled && BossRushPacks.IsOn(BossRushPackIds.Myriad);
+            if (moonwatch || myriad)
+            {
+                int pick = UnityEngine.Random.Range(0, disasters + (moonwatch ? 1 : 0) + (myriad ? 1 : 0));
+                if (pick >= disasters)
+                    return moonwatch && pick == disasters ? PetNestTuning.DestinationMoonwatch : PetNestTuning.DestinationMyriad;
+            }
             PetNestLineageInfo lineage;
             if (pet != null && PetNestLineageCatalog.TryGet(pet.lineageKey, out lineage) && lineage != null)
             {
@@ -806,6 +811,9 @@ namespace BossRush
                 case PetNestTuning.DestinationStormSea: return first ? 1646 : 337;
                 case PetNestTuning.DestinationAcidRuins: return first ? 765 : 87;
                 case PetNestTuning.DestinationFrozenWaste: return first ? 1351 : 368;
+                case PetNestTuning.DestinationMyriad:
+                    int keepsake = first ? BossRushItemIds.MyriadTassel : BossRushItemIds.MyriadWindowPaper;
+                    return BossRushPacks.IsItemOn(keepsake) ? keepsake : 0;
                 case PetNestTuning.DestinationMoonwatch:
                     // 仓库区的胶带卷、铜线和潮闸镇的潮苔各占三分之一。
                     // 拆分版：这些是百兽志材料，百兽志包没生效时不带（0 = 这趟没捡到小玩意）

@@ -42,9 +42,15 @@ namespace BossRush
 
         internal static bool InMovingEye(Vector3 at) { return StormEyeJourney.Contains(at); }
 
+        internal static string TodayEyeId()
+        {
+            return StormEyeRules.Today(BestiaryLedger.ReportDay(),
+                MyriadRaidScene.Enabled && BossRushPacks.IsOn(BossRushPackIds.Myriad));
+        }
+
         internal static string TodayEyeName()
         {
-            switch (StormEyeRules.Today(BestiaryLedger.ReportDay()))
+            switch (TodayEyeId())
             {
                 case "GroundZero": return L10n.T("零号区", "Ground Zero");
                 case "Warehouse": return L10n.T("仓库区", "Warehouse");
@@ -55,6 +61,7 @@ namespace BossRush
                 case "Farm": return L10n.T("农场镇", "Farm Town");
                 case "TestArea37": return L10n.T("37 号实验区", "Test Area 37");
                 case "StormZone": return L10n.T("风暴区", "Storm Zone");
+                case "Myriad": return MyriadRaidScene.DisplayName;
                 default: return L10n.T("望月川", "Moonwatch Vale");
             }
         }
@@ -211,7 +218,8 @@ namespace BossRush
             EnsureLevel();
             PresentStep(now);
             BestiaryFxSurgeCloud.Sync(raid != null && StormSurgeState.AfterFlip);
-            if (raid != null && StormSurgeRules.WindscarDue(StormSurgeState.AfterFlip, StormSurgeVariants.CurrentWeather(),
+            if (raid != null && (raid.Biome.Id != "Myriad" || MyriadWorld.OnRoof) &&
+                StormSurgeRules.WindscarDue(StormSurgeState.AfterFlip, StormSurgeVariants.CurrentWeather(),
                     windscarModel < 0 ? StormSurgeRules.WindscarPerRaid : raid.WindscarSpawned))
             {
                 windscarTried++;

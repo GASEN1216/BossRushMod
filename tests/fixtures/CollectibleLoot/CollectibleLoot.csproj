@@ -8,7 +8,9 @@
   <ItemGroup>
     <Compile Include="Program.cs;Stubs.cs" />
     <Compile Include="../../../Integration/Collectibles/CollectibleCatalog.cs" />
+    <Compile Include="../../../Myriad/MyriadLootSources.cs" />
     <Compile Include="../../../Integration/Collectibles/CollectibleTuning.cs" />
+    <Compile Include="../../../Integration/Collectibles/CollectionSeriesBonus.cs" />
     <Compile Include="../../../Integration/Collectibles/CollectibleLootRoller.cs" />
     <Compile Include="../../../Integration/Collectibles/CollectionBookPersistence.cs" />
     <Compile Include="../../../Localization/CollectiblesLocalization.cs" />

@@ -65,6 +65,8 @@ namespace BossRush
             CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(BossRushItemIds.SpikeRepeater, StormArmsConfig.Configure, "道钉连弩");
             CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(BossRushItemIds.Moonwatcher, StormArmsConfig.Configure, "望月");
             CustomItemRuntimeStateHelper.RegisterMeleeRuntimeConfiguredItem(BossRushItemIds.Sailblade, StormArmsConfig.Configure, "帆刃");
+            CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(BossRushItemIds.MyriadRoundAgain, MyriadEquipment.Configure, "绕梁");
+            CustomItemRuntimeStateHelper.RegisterMeleeRuntimeConfiguredItem(BossRushItemIds.MyriadFinalBeat, MyriadEquipment.Configure, "定音槌");
             // 祝融喷火器：补配后按已装的弹重算每发股数（重铸只改别的属性，股数不在重铸池里）
             CustomItemRuntimeStateHelper.RegisterGunRuntimeConfiguredItem(
                 ZhurongConfig.TypeId,

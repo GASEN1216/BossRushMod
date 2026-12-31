@@ -31,6 +31,8 @@ namespace BossRush
                 Vector3 bottom = ground.point + Vector3.up * (bodyRadius + 0.2f);
                 if (Physics.CheckCapsule(bottom, ground.point + Vector3.up * 2.4f, bodyRadius,
                         GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
+                var world = MyriadWorld.Visit;
+                if (world != null && !world.AdventureFloor(ground.point, bodyRadius, bodyRadius)) continue;
                 landing = ground.point + Vector3.up * 0.04f;
                 return true;
             }

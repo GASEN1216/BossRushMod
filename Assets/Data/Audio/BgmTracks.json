@@ -5,6 +5,12 @@
   "_comment_format": "wav / ogg / mp3 都行（FMOD programmer sound 原生支持）。要循环的曲子优先用 ogg 或 wav：FMOD 读部分 mp3（例如网站转出、带 Info 头的 CBR）会把时长估成两倍，循环时中间空白半首（2026-09-26 实测 ryw.mp3 34.4 秒被读成 69.3 秒）。原有龙裔/魔女两条循环是32kHz单声道氛围乐，约-25 LUFS；蚀日花冠为独立原创72小节管弦配乐，44.1kHz双声道PCM16、132 BPM、约130.91秒，目标-22 LUFS/-3 dBTP，三段编排气氛递进（仍以phase=0整曲循环，不按HP切轨），保留枪声空间；点唱机与场景常驻曲统一到 -16 LUFS（官方点唱机曲目约 -12 LUFS）。",
   "_comment_sceneTracks": "场景常驻曲（SCHEMA+，2026-09-26）：地图会话开始时起播并循环；Boss 曲起播时让位，Boss 曲停下后自动接回；会话结束（撤离、倒下、退出）停止。sceneKey 取 BossBgmScenes 常量。",
   "bossTracks": [
+    {"bossKey": "MyriadM1", "file": "Myriad/Music/bgm_myriad_m1.wav", "loop": true, "phase": 0, "layer": "Myriad/Music/bgm_myriad_m1_second.wav"},
+    {"bossKey": "MyriadM2a", "file": "Myriad/Music/bgm_myriad_m2a.wav", "loop": true, "phase": 0},
+    {"bossKey": "MyriadM2b", "file": "Myriad/Music/bgm_myriad_m2b.wav", "loop": true, "phase": 0},
+    {"bossKey": "MyriadM2c", "file": "Myriad/Music/bgm_myriad_m2c.wav", "loop": true, "phase": 0},
+    {"bossKey": "MyriadM2d", "file": "Myriad/Music/bgm_myriad_m2d.wav", "loop": true, "phase": 0},
+    {"bossKey": "MyriadM2e", "file": "Myriad/Music/bgm_myriad_m2e.wav", "loop": true, "phase": 0},
     { "bossKey": "DragonDescendant", "file": "boss_descendant_loop.wav", "loop": true, "phase": 0 },
     { "bossKey": "PhantomWitch", "file": "boss_witch_loop.wav", "loop": true, "phase": 0 },
     { "bossKey": "EclipseBloom", "file": "boss_eclipse_bloom_loop.wav", "loop": true, "phase": 0 },
@@ -18,6 +24,7 @@
     {"bossKey": "StormLordLoose", "file": "Moonwatch/bgm_mw_stormlord_loose.wav", "loop": true, "phase": 0}
   ],
   "stingers": [
+    {"eventKey": "MyriadM5", "file": "Myriad/Music/bgm_myriad_m5.wav"},
     { "eventKey": "BossVictory", "file": "stinger_boss_victory.wav" },
     { "eventKey": "RunVictory", "file": "stinger_run_victory.wav" }
   ],
@@ -26,9 +33,14 @@
     { "musicName": "幽影回廊", "musicNameEn": "Umbral Corridors", "author": "BossRush · 晴岚群岛", "authorEn": "BossRush · Qinglan Archipelago", "file": "jukebox_umbral_corridors.ogg" },
     { "musicName": "人鱼湾", "musicNameEn": "Mermaid Bay", "author": "洛克王国", "authorEn": "Roco Kingdom", "file": "sky_island_theme.ogg" },
     {"musicName": "拉闸", "musicNameEn": "Breaker", "author": "BossRush · 望月川", "authorEn": "BossRush · Moonwatch Vale", "file": "Moonwatch/bgm_mw_breaker_jukebox.wav"},
-    {"musicName": "大坝撤离演习·片头", "musicNameEn": "Dam Evacuation Drill — Opening March", "author": "BossRush · 望月川", "authorEn": "BossRush · Moonwatch Vale", "file": "Moonwatch/bgm_mw_drill_jukebox.wav"}
+    {"musicName": "大坝撤离演习·片头", "musicNameEn": "Dam Evacuation Drill — Opening March", "author": "BossRush · 望月川", "authorEn": "BossRush · Moonwatch Vale", "file": "Moonwatch/bgm_mw_drill_jukebox.wav"},
+    {"musicName": "掌鼓", "musicNameEn": "Keeper of the Beat", "author": "BossRush · 万间", "authorEn": "BossRush · The Myriad", "file": "Myriad/Music/bgm_myriad_m1.wav"},
+    {"musicName": "四十七户", "musicNameEn": "Forty-Seven Households", "author": "BossRush · 万间", "authorEn": "BossRush · The Myriad", "file": "Myriad/Music/bgm_myriad_m4.wav"},
+    {"musicName": "开戏", "musicNameEn": "Curtain Up", "author": "BossRush · 万间", "authorEn": "BossRush · The Myriad", "file": "Myriad/Music/bgm_myriad_m5.wav"}
   ],
   "sceneTracks": [
+    {"sceneKey": "MyriadM3", "file": "Myriad/Music/bgm_myriad_m3.wav", "loop": true},
+    {"sceneKey": "MyriadM4", "file": "Myriad/Music/bgm_myriad_m4.wav", "loop": true},
     { "sceneKey": "SkyIsland", "file": "sky_island_theme.ogg", "loop": true }
   ]
 }

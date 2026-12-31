@@ -442,7 +442,8 @@ def check_chief_strikes():
     assert resolve.count("Strike(playerHealth,") == 4 and resolve.count("Impact(playerHealth,") == 1, "头目亲手的四招吃护甲，只有塌方不吃"
     assert "Strike(playerHealth," in body("Moonwatch/MoonwatchGround.cs", "private void Stalk("), "扑过来那一下吃护甲"
     assert "Impact(playerHealth," not in source("Moonwatch/MoonwatchCanopy.cs"), "飞猫落地那一下吃护甲"
-    tier = json.loads((ROOT / "Assets/Data/Bestiary.json").read_text(encoding="utf-8-sig"))["visitorMap"]["tier"]
+    visitors = json.loads((ROOT / "Assets/Data/Bestiary.json").read_text(encoding="utf-8-sig"))["visitorMap"]
+    tier = next(v["tier"] for v in (visitors if isinstance(visitors,list) else [visitors]) if v["scene"] == "BossRush_Moonwatch")
     assert "internal const int GearTier = %d;" % tier in source("Moonwatch/MoonwatchCrewRules.cs"), "望月川的装备档位和百兽志一个数"
 
 

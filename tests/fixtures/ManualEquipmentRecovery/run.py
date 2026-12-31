@@ -88,9 +88,11 @@ def main():
     extracted.write_text(generated, encoding='utf-8')
     sources = [extracted, HERE / 'Program.cs', HERE / 'Stubs.cs',
                ROOT / 'Config/ConfigItemIds.cs',
+               ROOT / 'Integration/Myriad/MyriadEquipment.cs',
                ROOT / 'Integration/NewWeapons/AstralStaff/AstralStaffConfig.cs',
                ROOT / 'Integration/NewWeapons/Common/NewWeaponIds.cs',
                ROOT / 'Integration/NewWeapons/Common/NewWeaponItemAttributes.cs']
+    read('Integration/Myriad/MyriadEquipment.cs')
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup>'
     project += ''.join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in sources)
     project += '</ItemGroup></Project>'

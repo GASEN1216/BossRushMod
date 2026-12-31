@@ -290,6 +290,12 @@ namespace BossRush
         internal void Tick(CharacterMainControl player, float now)
         {
             if (disposed) return;
+            if (Biome.Id == "Myriad")
+            {
+                if (!MyriadWorld.OnRoof) return;
+                MyriadWorld.Visit.SyncRoofs(haunts);
+                habitats.SyncHaunts(haunts);
+            }
             pins.Tick();
             int playerScene;
             if (!TryPlayerScene(out playerScene)) return;
@@ -589,6 +595,7 @@ namespace BossRush
         private bool TrySpawnPlayer(int scene, out CharacterMainControl player)
         {
             player = null;
+            if (Biome.Id == "Myriad" && !MyriadWorld.OnRoof) return false;
             BestiaryRuntimeModule module = BestiaryRuntimeModule.Current;
             UnityEngine.SceneManagement.Scene current;
             string modScene;
@@ -606,6 +613,7 @@ namespace BossRush
         private void TrySpawnHabitat(CharacterMainControl player, int playerScene, float now)
         {
             if (HerdActive) return;
+            if (Biome.Id == "Myriad" && !MyriadWorld.OnRoof) return;
             Vector3 at = player.transform.position;
             int den = habitats.Due(at, playerScene, mainScene, now);
             if (den < 0) { lastBlock = BestiarySpawnBlock.NoPoint; return; }
@@ -681,6 +689,7 @@ namespace BossRush
                     unreachable++;
                     continue;
                 }
+                if (Biome.Id == "Myriad" && !MyriadWorld.RoofPoint(resolved,.5f,out resolved)) { unreachable++; continue; }
                 if (Mathf.Abs(resolved.y - center.y) > NestHeightTolerance || (resolved - playerAt).sqrMagnitude < min || NearOfficial(resolved)) continue;
                 // 玩家停在窝里时，每秒四个落点都可能太近。只给通过间距检查的落点同步寻路、扫墙。
                 if (!FieldAdventureRoute.IsWalkable(center, resolved)) { unreachable++; continue; }
@@ -787,6 +796,7 @@ namespace BossRush
             scene = -1;
             source = BestiaryPointSource.None;
             // 整轮早退：玩家站在台面、楼梯上时锚点吸不上导航面，任何点都判不可达（与逐点调用结果相同），下一秒再试。
+            if (Biome.Id == "Myriad" && !MyriadWorld.OnRoof) return false;
             if (!SpawnPositionHelper.IsReachableAnchor(at)) return false;
             // 天空岛（计划 6.7）只认固定出没点：不用守备槽位，环的内外圈当走近触发带，判据与别的图同一套。
             List<BestiaryPoint> points = haunts ?? roster.Points;
@@ -809,6 +819,7 @@ namespace BossRush
                 // 共享判据：A* 连通、两端都吸得上导航面（玩家站在台面上时整轮不通过，下一秒再试）。
                 float snap = haunts != null ? 4f : 1.5f;
                 if (!SpawnPositionHelper.TryResolveReachableFrom(p.Position, at, snap, 0f, out resolved)) { unreachable++; continue; }
+                if (Biome.Id == "Myriad" && !MyriadWorld.RoofPoint(resolved,.5f,out resolved)) { unreachable++; continue; }
                 if (haunts != null && (Mathf.Abs(resolved.y - p.Position.y) > 2.5f || !BestiaryRules.InRing(Biome, (resolved - at).sqrMagnitude)
                     || NearAnyAlive(resolved))) continue;
                 if (!p.Verified)
@@ -894,7 +905,7 @@ namespace BossRush
                 Weather = CurrentWeather(),
                 SinceOpen = now - openedAt,
                 RareSpawned = slotSpawned[(int)BestiarySlot.Rare],
-                EliteSpawned = slotSpawned[(int)BestiarySlot.Elite] + (Biome.Id == "Moonwatch" ? BestiaryRules.ElitePerRaid - 1 : 0),
+                EliteSpawned = slotSpawned[(int)BestiarySlot.Elite] + ((Biome.Id == "Moonwatch" || Biome.Id == "Myriad") ? BestiaryRules.ElitePerRaid - 1 : 0),
                 Room = BestiaryRules.RoomOf(aliveCap, census),
             };
 #if BOSSRUSH_DEV
@@ -980,6 +991,8 @@ namespace BossRush
                     || (stillRequested != null && !stillRequested())) return;
                 lastBlock = SpawnBlockNow(completing: true, habitat: habitat >= 0);
                 if (lastBlock != BestiarySpawnBlock.None) return;
+                // 官方创建跨帧。万间的原屋可能已换边，先找回同屋落点，再按实际距离复核。
+                if (Biome.Id == "Myriad" && !MyriadWorld.PlaceVisitor(created, position)) return;
                 float min = brood.Kind == BestiaryBroodKind.None ? minimumDistance : 0f;
                 if ((created.transform.position - main.transform.position).sqrMagnitude < min * min) return;
                 // 4. 解除距离休眠（契约 §7.1；克隆已关 setActiveByPlayerDistance，这里兜底摘掉任何残留登记）。
@@ -987,6 +1000,7 @@ namespace BossRush
                 // 5–6. 定阵营与 §4.5 安全网、换装、体型、身份标记（BestiaryActors.Adopt）。
                 BestiaryMember member = BestiaryActors.Adopt(created, family);
                 if (member == null) return;
+                if (Biome.Id == "Myriad" && !MyriadWorld.BindVisitor(member)) return;
                 StormSurgeVariants.OnCreated(created, member, family, source, clone, storm, Seed, spawned, stormStrength);
                 // 巢穴主：停官方 AI、装自制身体；缺资源硬失败，这只不刷（finally 里销毁）。
                 if (boss && !lairs.OnBossCreated(member, created.transform.position)) return;

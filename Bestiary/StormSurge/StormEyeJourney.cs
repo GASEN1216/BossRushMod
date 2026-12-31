@@ -17,11 +17,16 @@ namespace BossRush
             internal Transform Wagon;
             internal BestiaryFxStormEye Visual;
             internal int Pin, NextPin, Stop = -1, Food;
-            internal bool Greater, Tied, Fixed, Ended;
+            internal bool Greater, Tied, Fixed, Ended, Roof;
             internal float Radius { get { return StormEyeRules.Radius(StormEyeRules.Tier(Food), Greater); } }
             internal bool Covers(Vector3 at)
             {
                 if (Ended || Mathf.Abs(at.y - Center.y) > 12f) return false;
+                if (Roof)
+                {
+                    if (!AtRoof(at)) return false;
+                    at = MyriadWorld.NearestCopy(at, Center);
+                }
                 float x = at.x - Center.x, z = at.z - Center.z;
                 return x * x + z * z <= Radius * Radius;
             }
@@ -31,6 +36,7 @@ namespace BossRush
         private readonly BestiaryRaid raid;
         private readonly Action<Vector3> crystallize;
         private readonly Eye[] eyes;
+        private readonly bool roof;
         private readonly float began, duration;
         private float nextTick, nextCrystal;
         private Item kite;
@@ -40,24 +46,47 @@ namespace BossRush
         internal bool WasTethered { get { return spent; } }
         internal static bool Tethered { get { return active != null && active.tether != null; } }
 
+        // 只落在檐上。上下层相差 12 米，不能沿用其他图的 12 米容差。
+        private static bool AtRoof(Vector3 at)
+        {
+            return Mathf.Abs(at.y - MyriadWorld.Height(MyriadDeck.Eaves)) < 6f;
+        }
+
+        private static Vector3 RoofStop(Vector3 at)
+        {
+            at.y = MyriadWorld.Height(MyriadDeck.Eaves);
+            return at;
+        }
+
         internal StormEyeJourney(BestiaryRaid raid, BestiaryHabitats habitats, BestiaryRoster roster,
             CharacterMainControl player, BestiaryWeather weather, float now, Action<Vector3> plant)
         {
             this.raid = raid;
+            roof = raid.Biome.Id == "Myriad";
             crystallize = plant;
             began = now;
             duration = weather == BestiaryWeather.Wet ? StormEyeRules.RainSeconds : StormEyeRules.ClearSeconds;
             nextCrystal = now + 22f;
             Vector3 dam;
             bool anchor = StormEyeRails.TryGetDamAnchor(out dam);
-            bool greater = anchor || raid.Biome.Id == StormEyeRules.Today(BestiaryLedger.ReportDay());
+            bool greater = anchor || raid.Biome.Id == StormSurgeRuntime.TodayEyeId();
             var route = new List<Vector3>(16);
-            for (int i = 0; i < habitats.Count; i++) route.Add(habitats.Center(i));
+            for (int i = 0; i < habitats.Count; i++)
+            {
+                var nest = habitats.Center(i);
+                if (!roof || AtRoof(nest)) route.Add(roof ? RoofStop(nest) : nest);
+            }
             if (raid.Biome.Id == "Moonwatch")
             {
                 foreach (var h in raid.Biome.Haunts) route.Add(new Vector3(h.X, h.Y, h.Z));
                 route.Add(new Vector3(-5.5f, 3.15f, -408f));
                 route.Add(dam);
+            }
+            else if (roof)
+            {
+                // 取已注册的真实屋顶和窝，禁止沿守备队位置把风眼引向鼓楼或廊间。
+                foreach (var h in raid.Biome.Haunts)
+                    if (AtRoof(new Vector3(h.X, h.Y, h.Z))) route.Add(RoofStop(new Vector3(h.X, h.Y, h.Z)));
             }
             else for (int i = 0; i < roster.Officials.Count; i++)
             {
@@ -65,11 +94,12 @@ namespace BossRush
                 if (c != null && StormSurgeBuff.IsHead(c)) route.Add(c.transform.position);
             }
             Vector3 lair = raid.Lairs.Center(0);
+            if (roof) lair = AtRoof(lair) ? RoofStop(lair) : Vector3.zero;
             if (lair != Vector3.zero) route.Add(lair);
-            for (int i = 0; raid.Biome.Id != "Moonwatch" && i < roster.Points.Count && route.Count < 8; i++) route.Add(roster.Points[i].Position);
+            for (int i = 0; !roof && raid.Biome.Id != "Moonwatch" && i < roster.Points.Count && route.Count < 8; i++) route.Add(roster.Points[i].Position);
             // 避免从追踪者坐标重规划。没有登记点的访客图只在开场读一次出生点。
-            if (route.Count == 0) route.Add(player.transform.position);
-            Eye primary = new Eye { Greater = greater };
+            if (route.Count == 0) route.Add(roof ? RoofStop(Vector3.zero) : player.transform.position);
+            Eye primary = new Eye { Greater = greater, Roof = roof };
             if (anchor) primary.Route[0] = dam;
             bool station = true;
             if (raid.Biome.Id == "LastShift") primary.Route[1] = new Vector3(-9f, 0f, -47f);
@@ -78,13 +108,13 @@ namespace BossRush
             else station = false;
             primary.Route[2] = lair;
             StormEyeRules.Route(primary.Route, route, raid.Seed, anchor, station, lair != Vector3.zero && !anchor,
-                (a, b) => (a - b).sqrMagnitude);
+                (a, b) => ((roof ? MyriadWorld.NearestCopy(a, b) : a) - b).sqrMagnitude);
             primary.Center = primary.Route[0];
             eyes = new Eye[weather == BestiaryWeather.Storm ? 2 : 1];
             eyes[0] = primary;
             if (eyes.Length == 2)
             {
-                Eye other = eyes[1] = new Eye();
+                Eye other = eyes[1] = new Eye { Roof = roof };
                 for (int i = 0; i < other.Route.Length; i++) other.Route[i] = primary.Route[other.Route.Length - 1 - i];
                 other.Center = other.Route[0];
             }
@@ -107,6 +137,18 @@ namespace BossRush
         }
 
         internal static bool Contains(Vector3 at) { return active != null && active.Locate(at) != null; }
+        internal static ulong RooftopEyes(MyriadWorld world)
+        {
+            if (active == null || !active.roof || active.cleared || !MyriadWorld.OnRoof || world != MyriadWorld.Visit) return 0;
+            ulong mask = 0;
+            foreach (var eye in active.eyes)
+            {
+                if (eye.Ended) continue;
+                var room = world.Find(MyriadDeck.Eaves, eye.Center);
+                if (room != null) mask |= 1UL << room.Id;
+            }
+            return mask;
+        }
         internal static bool GreaterAt(Vector3 at)
         {
             Eye e = active != null ? active.Locate(at) : null;
@@ -117,6 +159,7 @@ namespace BossRush
         {
             var field = active;
             if (main == null || item == null || field == null || field.cleared || field.raid.Level != LevelManager.Instance) return false;
+            if (field.roof && (!MyriadWorld.OnRoof || !AtRoof(main.transform.position))) return false;
             if (field.tether != null) return ReferenceEquals(field.kite, item);
             return !field.spent && field.Locate(main.transform.position) != null;
         }
@@ -141,7 +184,7 @@ namespace BossRush
             eye.Fixed = true;
             eye.Tied = false;
             eye.Wagon = eye.Greater ? StormEyeRails.CarAt(at) : null;
-            eye.Center = eye.Wagon != null ? eye.Wagon.position : at;
+            eye.Center = eye.Wagon != null ? eye.Wagon.position : field.roof ? RoofStop(at) : at;
             field.Consume();
             NotificationText.Push(eye.Wagon != null ? L10n.T("风眼随车走。", "The wagon tows the eye.") : L10n.T("风眼钉好了。", "Eye anchored."));
         }
@@ -224,6 +267,7 @@ namespace BossRush
                 Consume();
             }
             Vector3 main = player.transform.position;
+            bool present = !roof || MyriadWorld.OnRoof && AtRoof(main);
             int scene = player.gameObject.scene.buildIndex;
             bool plant = now >= nextCrystal;
             if (plant) nextCrystal = now + 45f;
@@ -232,13 +276,31 @@ namespace BossRush
                 Eye e = eyes[i];
                 if (e.Ended) continue;
                 int next = Mathf.Min(index + 1, e.Route.Length - 1);
-                if (e.Tied) e.Center = Vector3.MoveTowards(e.Center, main, 3.5f);
+                if (roof) e.Center = MyriadWorld.NearestCopy(e.Center, main);
+                if (e.Tied)
+                {
+                    if (present) e.Center = Vector3.MoveTowards(e.Center, roof ? RoofStop(main) : main, 3.5f);
+                }
                 else if (e.Fixed)
                 {
                     if (e.Wagon != null && e.Wagon.gameObject.activeInHierarchy) e.Center = e.Wagon.position;
                     else e.Wagon = null;
                 }
+                else if (roof)
+                {
+                    Vector3 start = e.Route[index], end = MyriadWorld.NearestCopy(e.Route[next], start);
+                    e.Center = MyriadWorld.NearestCopy(Vector3.Lerp(start, end, progress), main);
+                }
                 else e.Center = Vector3.Lerp(e.Route[index], e.Route[next], progress);
+                if (!present)
+                {
+                    // 寿命与路线照常前进。下层绝不显示空中的风墙，也不拖着岚鸢跟人下井。
+                    if (e.Visual != null && e.Visual.gameObject.activeSelf) e.Visual.gameObject.SetActive(false);
+                    if (e.Pin != 0) { raid.Pins.Remove(e.Pin); e.Pin = 0; }
+                    RemoveNext(e);
+                    e.Stop = -1;
+                    continue;
+                }
                 if (e.Pin == 0) e.Pin = raid.Pins.PinAt(e.Center, scene, BestiaryLocalization.PinRouteEye, BestiaryPinStyle.Storm);
                 else raid.Pins.MoveEye(e.Pin, e.Center);
                 if (index != e.Stop)
@@ -250,12 +312,15 @@ namespace BossRush
                 }
                 if (plant) crystallize(e.Center);
                 if (e.Visual == null) e.Visual = BestiaryFxStormEye.Create();
+                if (roof && e.Visual != null && !e.Visual.gameObject.activeSelf) e.Visual.gameObject.SetActive(true);
                 if (e.Visual != null) e.Visual.Move(e.Center, e.Radius, e.Greater, e.Tied, e.Fixed, player.transform);
             }
+            if (!present) return;
             if (tether != null && eyes.Length == 2)
             {
                 Eye other = tether == eyes[0] ? eyes[1] : eyes[0];
-                if (!other.Ended && (other.Center - tether.Center).sqrMagnitude < 81f)
+                Vector3 near = roof ? MyriadWorld.NearestCopy(other.Center, tether.Center) : other.Center;
+                if (!other.Ended && (near - tether.Center).sqrMagnitude < 81f)
                 {
                     tether.Greater = true;
                     tether.Food = Mathf.Min(6, tether.Food + other.Food);

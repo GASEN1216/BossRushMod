@@ -15,9 +15,16 @@ base.mkdir(parents=True, exist_ok=True)
 out = Path(tempfile.mkdtemp(prefix="run-", dir=base)).resolve()
 (out / ".bossrush-fixture-run").write_text(str(out), encoding="utf-8")
 source = ["using System; using System.Collections; using Duckov.Economy; using UnityEngine;",
-          "using UnityEngine.SceneManagement; namespace BossRush {"]
+          "using System.Collections.Generic; using UnityEngine.SceneManagement; namespace BossRush {"]
+travel = (ROOT / "ModMapTravel/ModMapTravelPersistence.cs").read_text(encoding="utf-8-sig")
+source.append(member(travel, "internal sealed class ModMapTravelData"))
+# Keep the real store separate from the in-memory transaction spy.
+source.append("namespace TravelStorage {")
+source.append(member(travel, "internal sealed class ModMapTravelPersistence"))
+source.append("}")
 for kind, path, signatures in (
     ("partial class ModBehaviour", "Utilities/ModeRuntimeHooks.cs", ["internal bool ValidationHasActiveMode("]),
+    ("partial class MyriadSession", "Myriad/MyriadSession.cs", ["internal static bool CanEnter(", "internal static bool CanTravel("]),
     ("partial class MoonwatchSession", "Moonwatch/MoonwatchSession.cs", ["internal static bool CanEnter("]),
     ("partial class TidegateSession", "Tidegate/TidegateSession.cs", ["internal static bool CanEnter("]),
     ("partial class LastShiftSession", "LastShiftYard/LastShiftSession.cs", ["internal static bool CanEnter(ModBehaviour owner, bool requireRaid,"]),

@@ -136,6 +136,8 @@ namespace BossRush
             if (info == null || !info.CountsForSet) return 0;
             // 望月川是两组地图藏品合成一套，十八件整套仍须高于单卖合计。
             if (series == CollectibleSeries.Moonwatch) return LocalSeriesCash * 2;
+            // 万间含七、八档，单件不超十万。整套单卖约二十一万。
+            if (series == CollectibleSeries.Myriad) return 225000;
             return info.Local ? LocalSeriesCash : GlobalSeriesCash;
         }
 
@@ -146,11 +148,19 @@ namespace BossRush
             internal readonly float Amount;
             internal readonly bool Percent;
             internal readonly string TextCN, TextEN;
-            internal SeriesBonus(string stat, float amount, bool percent, string textCN, string textEN)
+            internal readonly SeriesBonus Next;
+            internal SeriesBonus(string stat, float amount, bool percent, string textCN, string textEN, SeriesBonus next = null)
             {
-                Stat = stat; Amount = amount; Percent = percent; TextCN = textCN; TextEN = textEN;
+                Stat = stat; Amount = amount; Percent = percent; TextCN = textCN; TextEN = textEN; Next = next;
             }
-            internal string Text { get { return L10n.T(TextCN, TextEN); } }
+            internal string Text
+            {
+                get
+                {
+                    string text = L10n.T(TextCN, TextEN);
+                    return Next == null ? text : text + L10n.T("、", ", ") + Next.Text;
+                }
+            }
         }
 
         // 风暴防护、寒冷防护是「过阈值就整段免疫」的属性，耐热官方没有用到：都不拿来做加成。
@@ -173,6 +183,11 @@ namespace BossRush
         // 官方 FogOfWarManager 直接使用 CharacterMainControl.ViewDistance。
         private static readonly SeriesBonus MoonwatchBonus = new SeriesBonus(
             "ViewDistance", .1f, true, "视野距离 +10%", "View distance +10%");
+
+        // 共用已有背包格数的固定值，负重另加 2 kg。两种属性共用一笔领奖事实。
+        private static readonly SeriesBonus MyriadBonus = new SeriesBonus(
+            "InventoryCapacity", 1f, false, "背包格数 +1", "Backpack slots +1",
+            new SeriesBonus("MaxWeight", 2f, false, "负重上限 +2 kg", "Carry weight +2 kg"));
 
         /// <summary>
         /// 整本集齐（发过大奖，CollectionBookData.FullPaid）再加的收尾加成。
@@ -200,6 +215,7 @@ namespace BossRush
         {
             int index = (int)series;
             if (series == CollectibleSeries.Moonwatch) return CollectibleCatalog.GetSeries(series) != null ? MoonwatchBonus : null;
+            if (series == CollectibleSeries.Myriad) return CollectibleCatalog.GetSeries(series) != null ? MyriadBonus : null;
             return index >= 0 && index < Bonuses.Length ? Bonuses[index] : null;
         }
 

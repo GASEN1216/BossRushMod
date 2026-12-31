@@ -189,7 +189,23 @@ namespace BossRush
             HealthBarManager manager = HealthBarManager.Instance;
             if (manager == null || manager.healthBarPrefab == null || NameTextField == null) return null;
             MatchOfficialScaler(manager);
-            GameObject root = Object.Instantiate(manager.healthBarPrefab.gameObject, canvas.transform, false);
+            // 名字以外的图形不绘制，提前关掉它们的 TrueShadow，避免生成空网格和阴影节点。
+            // 官方对象池初始化前模板可能仍启用，先让克隆体留在未激活的层级。
+            GameObject root;
+            if (!manager.healthBarPrefab.gameObject.activeSelf)
+                root = Object.Instantiate(manager.healthBarPrefab.gameObject, canvas.transform, false);
+            else
+            {
+                GameObject staging = new GameObject("NameplateStaging", typeof(RectTransform));
+                staging.SetActive(false);
+                try
+                {
+                    root = Object.Instantiate(manager.healthBarPrefab.gameObject, staging.transform, false);
+                    root.SetActive(false);
+                    root.transform.SetParent(canvas.transform, false);
+                }
+                finally { Object.Destroy(staging); }
+            }
             root.name = "Nameplate";
             HealthBar bar = root.GetComponent<HealthBar>();
             TextMeshProUGUI label = bar != null ? NameTextField.GetValue(bar) as TextMeshProUGUI : null;
@@ -218,6 +234,12 @@ namespace BossRush
                 if (graphics[i].transform.IsChildOf(label.transform)) continue;
                 graphics[i].enabled = false;
                 graphics[i].raycastTarget = false;
+            }
+            // 不触碰名字和回退字形的投影，也不手动释放可能由 TMP 共用的网格。
+            foreach (var effect in root.GetComponentsInChildren<Behaviour>(true))
+            {
+                if (!effect || !effect.enabled || effect.transform.IsChildOf(label.transform)) continue;
+                if (effect.GetType().FullName == "LeTai.TrueShadow.TrueShadow") effect.enabled = false;
             }
             for (Transform t = label.transform; t != null && t != root.transform; t = t.parent)
             {

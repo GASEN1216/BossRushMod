@@ -29,6 +29,8 @@ namespace BossRush
         internal const string MemoryPlace = PetNestMemories.Place;
         internal const string MemorySleep = PetNestMemories.Sleep;
         internal const string MemoryRescue = PetNestMemories.Rescue;
+        internal const string MemoryMyriadLoop = "myriad-loop";
+        internal const string MemoryMyriadJump = "myriad-jump";
 
         /// <summary>官方物品编号（游戏内物品表核对过）：碎蛋壳。</summary>
         private const int EggshellTypeId = 1083;
@@ -149,6 +151,12 @@ namespace BossRush
             }
             switch (part[0])
             {
+                case MemoryMyriadLoop:
+                    return date + " " + L10n.T("又见那盏灯", "That Lantern Again") + "\n"
+                        + L10n.T("我还没认出来，它已经在灯底下闻自己的脚印了。", "Before I knew where we were, it was sniffing its own tracks under the lantern.");
+                case MemoryMyriadJump:
+                    return date + " " + L10n.T("抱紧了", "Hold Tight") + "\n"
+                        + L10n.T("往下跳的时候它抱住我的脚。踩上瓦片好一阵了，才肯松开。", "It clung to my foot all the way down. We were back on the tiles a good while before it let go.");
                 case PetNestMemories.Downed:
                     return date + L10n.T("，它第一次趴下，你等到它站起来", ": it went down, and you waited for it");
                 case PetNestMemories.Gift:

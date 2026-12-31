@@ -65,7 +65,7 @@ namespace BossRush
             }
         }
 
-        /// <summary>表里的固定成员：祝融第一条，百兽志 101 条随后，再是 NPC 委托的（NpcBlueprints），随后是老吴的转枪模组，再是召岚铃和岚鸢。幂等。</summary>
+        /// <summary>表里的固定成员：祝融第一条，百兽志 101 条随后，再是 NPC 委托的（NpcBlueprints），随后是老吴的转枪模组，再是召岚铃、岚鸢和万间五张图纸。幂等。</summary>
         private static void EnsureBuiltIns()
         {
             if (builtIns) return;
@@ -78,6 +78,7 @@ namespace BossRush
             Register(DeagleSpinFormula.Entry());
             Register(StormBellFormula.Entry());
             Register(StormKiteFormula.Entry());
+            foreach (CraftingRecipe plan in MyriadPlans.Entries()) Register(plan);
         }
 
         private static void Register(CraftingRecipe recipe)

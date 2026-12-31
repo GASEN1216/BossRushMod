@@ -295,5 +295,49 @@ namespace BossRush
         public const int StormKite = 500534;
         public const int StormHeart = 500535;
         public const int Stormscale = 500536;
+
+        // 万间，顺序与物品台账一致。收集品、随身物、装备、蓝图及配方。
+        public const int MyriadDoorStud = 500537; // 铜门钉
+        public const int MyriadTassel = 500538; // 灯笼穗子
+        public const int MyriadWindowPaper = 500539; // 一刀窗纸
+        public const int MyriadBurrPuzzle = 500540; // 鲁班锁
+        public const int MyriadBambooCopter = 500541; // 竹蜻蜓
+        public const int MyriadInkstick = 500542; // 半截墨条
+        public const int MyriadTeaToad = 500543; // 茶宠蛤蟆
+        public const int MyriadEightRings = 500544; // 九连环
+        public const int MyriadShadowGeneral = 500545; // 皮影小将
+        public const int MyriadTiffin = 500546; // 描金食盒
+        public const int MyriadLanternCore = 500547; // 走马灯芯
+        public const int MyriadKaleidoscope = 500548; // 万花筒
+        public const int MyriadBlankPlaque = 500549; // 没字的门牌
+        public const int MyriadAlmanac = 500550; // 会自己翻页的黄历
+        public const int MyriadExtraDrawer = 500551; // 百斗柜的第一百零一只抽屉
+        public const int MyriadHouseBottle = 500552; // 瓶子里的楼
+        public const int MyriadGiltCage = 500553; // 金丝鸟笼
+        public const int MyriadHouseScroll = 500554; // 万间图
+        public const int MyriadDrumToken = 500555; // 鼓令
+        public const int MyriadDrawerKey = 500556; // 百斗钥匙
+        public const int MyriadLampOil = 500557; // 灯油
+        public const int MyriadHotMeal = 500558; // 热饭
+        public const int MyriadRestoringTea = 500559; // 提神茶
+        public const int MyriadRouteChalk = 500560; // 记路粉笔
+        public const int MyriadKuangPlaque = 500561; // 匡大的门牌
+        public const int MyriadRoundAgain = 500562; // 绕梁
+        public const int MyriadFinalBeat = 500563; // 定音槌
+        public const int MyriadSwapDrum = 500564; // 换位鼓
+        public const int MyriadWoodenFace = 500565; // 木头人面具
+        public const int MyriadPaperCoat = 500566; // 纸衣甲
+        public const int MyriadStuddedHelm = 500567; // 门钉盔
+        public const int MyriadDeadweight = 500568; // 千斤坠
+        public const int MyriadEaveBell = 500569; // 檐铃
+        public const int MyriadInkLine = 500570; // 墨斗
+        public const int MyriadLanternReel = 500571; // 走马灯
+        public const int MyriadSeventhBead = 500572; // 算盘珠
+        public const int MyriadHundredDrawers = 500573; // 百斗匣
+        public const int MyriadEaveBellBlueprint = 500574; // 檐铃蓝图
+        public const int MyriadHundredDrawersBlueprint = 500575; // 百斗匣蓝图
+        public const int MyriadWoodenFaceBlueprint = 500576; // 木头人面具蓝图
+        public const int MyriadHotMealRecipe = 500577; // 热饭配方
+        public const int MyriadRestoringTeaRecipe = 500578; // 提神茶配方
     }
 }

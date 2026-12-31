@@ -15,4 +15,5 @@
 - **2.8.x**: renamed to Anomaly, with the new Moonwatch Vale map, the Duckov Bestiary, Relic Nest partners, per-map Raid Tiers, the Zombie Tide's Corruption, and Quick Departure from the departure map to all four of our own maps.
 - **2.9.x**: Storm Surge reworked with Storm Eyes, three Storm Envoys, the Stormlord and the strongest gear yet; original bosses can no longer be deleted in seconds, and armor matters again.
 - **2.10.x**: Tow Moving Eyes with a Storm Kite or a freight wagon, cross Qinglan’s wind bridge and explore Tidegate at low tide. Added Storm Tempering, Storm Duels and Storm Envoy cubs.
-- Latest version: v2.10.1.
+- **2.11.x**: Enter The Myriad through the paper door in the base lobby and follow the shifting rooms to the beat of the drum. You can mark signposts again for free on all five maps.
+- The latest version is v2.11.0 · The Myriad.

@@ -13,6 +13,8 @@ namespace BossRush
         internal static string ResolveBossNote(string key, bool unlocked)
         {
             if (string.IsNullOrEmpty(key)) return null;
+            var row = MyriadIllustrations.ByKey(key);
+            if (row != null) return row.Description(unlocked);
 
             // ---- 三只岚使 ----
             if (key == "BossRush_StormEnvoy_Anchor")

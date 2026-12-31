@@ -10,6 +10,7 @@
 4. RewardItemIds 只能是本表蓝图。一次性实物走独立 GiftTypeId，不能补寄或录入。
 5. 每串一个给予者号与中英名字：GiverIds、NpcZh、NpcEn 的长度都等于 ChainCount；给予者号落在 5900–5949 且不重复。
 6. 台账同步：AGENTS.md §10「现用 590224–590xxx」的末号等于表里最后一条任务号。
+7. 望月川和万间独立追加。任务号、给予者、同一人的接取次序和场景门控按本图检查。
 """
 
 from pathlib import Path
@@ -134,7 +135,7 @@ def main():
     owners = [0, 1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 8, 9, 10, 10, 11, 3, 0, 8]
     if side_ids != [(str(590300+i), str(who)) for i, who in enumerate(owners)]:
         return fail("外区 590300–590319 必须依次保留原给予者及串内下标")
-    if n != 23 or giver_ids[11:] != list(range(5920, 5932)) or "FirstMoonwatchChain = 11;" not in src:
+    if n != 33 or giver_ids[11:23] != list(range(5920, 5932)) or "FirstMoonwatchChain = 11;" not in src:
         return fail("外区给予者必须追加在原 11 串之后")
     if "MoonwatchContracts.Append(list);" not in quests or "MoonwatchSide + (id - Start)" not in side:
         return fail("外区支线没有接到原委托表和独立事实段")
@@ -146,6 +147,24 @@ def main():
         return fail("外区任务只在地图里交付")
     if "MoonwatchRaidScene.Enabled && MoonwatchRaidScene.IsActiveScene" not in runtime:
         return fail("外区委托缺场景检查")
+    if giver_ids[23:] != list(range(5932, 5942)) or "FirstMyriadChain = 23;" not in src:
+        return fail("万间 10 位住客必须追加为第 23–32 串，给予者 5932–5941")
+    myriad = clean_source((ROOT / "Myriad/MyriadContracts.cs").read_text(encoding="utf-8-sig"))
+    commissions = re.findall(r"\bnew\s+MyriadCommission\s*\(\s*(\d+)\s*,\s*(\d+)\s*,", myriad)
+    residents = [5, 2, 0, 4, 8, 7, 3, 6, 1, 2, 9, 0, 5, 6]
+    if commissions != [(str(590400+i), str(who)) for i, who in enumerate(residents)]:
+        return fail("万间 590400–590413 的编号、给予者或顺序偏离已批支线表")
+    if "MyriadContracts.Append(list);" not in quests or "NpcQuestFact.MyriadSide +" not in myriad:
+        return fail("万间缺少任务表接入或独立事实段")
+    if "RewardItemIds" in myriad or "GiftTypeId = row.Item" not in myriad:
+        return fail("万间实物只发一次，不能占用常驻 31 张蓝图的录入位")
+    if "int MyriadGoals;" not in persistence or 'w.Int("myriadGoals",' not in persistence:
+        return fail("万间任务达标待交没有独立记录")
+    gate = "if (quest.Chain >= NpcQuestCatalog.FirstMyriadChain) return MyriadRaidScene.Enabled;"
+    if gate not in runtime or runtime.index(gate) > runtime.index("if (quest.Chain >= NpcQuestCatalog.FirstMoonwatchChain)"):
+        return fail("万间支线不能随望月川启用")
+    if "MyriadRaidScene.Enabled && MyriadRaidScene.IsActiveScene" not in runtime or "BossRushPackIds.Myriad" not in runtime:
+        return fail("万间委托缺场景或分包检查")
     # 兽栏是 590304 的目标。普通访客可能是人形，笼舍只允许普通动物。
     import json
     pens = clean_source((ROOT / "Moonwatch/MoonwatchVisitors.cs").read_text(encoding="utf-8-sig"))
@@ -161,6 +180,8 @@ def main():
     if "captive.Weight = 0;" not in pens or "families[i].Weight > 0" not in pens:
         return fail("候补兽不能混进当天访客和过坝池")
     agents = AGENTS.read_text(encoding="utf-8")
+    if "590400–590449（现用 590400–590413" not in agents:
+        return fail("万间授权和在用段与表不一致")
     if "590300–590349（现用 590300–590319" not in agents:
         return fail("外区授权和在用段与表不一致")
     m = re.search(r"现用 590224–(\d+)", agents)
@@ -169,7 +190,7 @@ def main():
     if int(m.group(1)) != last_quest:
         return fail("AGENTS.md §10 写现用到 %s，表里最后一条是 %d" % (m.group(1), last_quest))
 
-    print(NAME + ": PASS（蓝图 %d 张 %d–%d，常驻任务 %d 条到 %d，外区 20 条，合计 %d 串）" % (len(order), first_id, last_id, len(calls), last_quest, n))
+    print(NAME + ": PASS（蓝图 %d 张 %d–%d，常驻任务 %d 条到 %d，望月川 20 条、万间 14 条，合计 %d 串）" % (len(order), first_id, last_id, len(calls), last_quest, n))
     return 0
 
 

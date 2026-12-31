@@ -190,12 +190,9 @@ namespace BossRush
         internal bool IsBackMountainConfiguredEnabled() { return false; }
     }
 
-    internal static class BossRushItemIds
+    public static partial class BossRushItemIds
     {
         internal const int DragonFruit = -1, EmberChili = -2, PhantomMushroom = -3;
-        /// <summary>与 Config/ConfigItemIds.cs 同值（那份由 BestiaryRules 夹具直接编译核对）。</summary>
-        internal const int Slingshot = 500448;
-        internal const int MoonsquallHelm = 500525, MoonsquallArmor = 500526;
     }
 
     internal static class BackMountainItems

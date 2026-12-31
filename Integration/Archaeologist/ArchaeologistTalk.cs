@@ -127,6 +127,30 @@ namespace BossRush
             ArchaeologistData data = owner.Data;
             if (data == null) return;
             if (!data.Book) GiveBook(OwnsBook());
+            if (data.HollowKnown)
+            {
+                int slot = owner.Slot;
+                var story = MyriadNews.Story();
+                if (story != null && story.Arrived && owner.LastMyriadSlot != slot)
+                {
+                    if (await Say(ArchaeologistText.MyriadSeen, "_MyriadSeen") && owner.Slot == slot)
+                        owner.LastMyriadSlot = slot;
+                    return;
+                }
+                if (story != null && story.Arrived && story.Hidden == 7 && owner.LastSurveySlot != slot)
+                {
+                    int choice = await DialogueManager.ShowMultipleChoiceBilingual(actor, ArchaeologistText.MyriadChoices,
+                        0f, Key + "_MyriadAsk", cancellation.Token);
+                    if (!Valid || owner.Slot != slot) return;
+                    if (choice == 0)
+                    {
+                        if (await Say(ArchaeologistText.MyriadSurvey, "_MyriadSurvey") && owner.Slot == slot)
+                            owner.LastSurveySlot = slot;
+                        return;
+                    }
+                    // 改天再听时继续聊原有话题，手记仍可再问。
+                }
+            }
             var dam = MoonwatchRuntimeModule.Story;
             if (dam != null && dam.Writable && MoonwatchRuntimeModule.Visits?.First == false)
             {

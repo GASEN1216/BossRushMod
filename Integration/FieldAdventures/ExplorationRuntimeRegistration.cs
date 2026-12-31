@@ -19,6 +19,7 @@ namespace BossRush
             host.Register(new NpcQuestRuntimeModule());
             host.Register(new StormStoryRuntimeModule());
             if (MoonwatchRaidScene.Enabled) host.Register(new MoonwatchRuntimeModule());
+            if (MyriadRaidScene.Enabled) host.Register(new MyriadRuntimeModule());
             host.Register(new RaidTierRuntimeModule());
             host.Register(new ModMapTravelRuntimeModule());
             host.Register(new BirthdayRuntimeModule());

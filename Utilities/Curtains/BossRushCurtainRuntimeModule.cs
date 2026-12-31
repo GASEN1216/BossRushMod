@@ -136,16 +136,18 @@ namespace BossRush
             BossRushCurtainTheme theme;
             BossRushCurtainVariant variant;
             if (!BossRushCurtainCatalog.TryRoute(input, out theme, out variant)) return;
-            if (!File.Exists(BundlePath())) return;
+            bool own = theme == BossRushCurtainTheme.Myriad;
+            string path = own ? BossRushPacks.AssetPath(BossRushCurtainCatalog.OwnSetBundle(theme)) : BundlePath();
+            if (!File.Exists(path)) return;
             SceneReference blackCurtain = loader.defaultCurtainScene;
             string curtainName = blackCurtain == null ? null : blackCurtain.Name;
             if (string.IsNullOrEmpty(curtainName)) return;
 
             // 场景包与幕布包分开交付。远景或小景不齐就保留官方加载入口和点击策略。
-            if (theme == BossRushCurtainTheme.Moonwatch)
+            if (own || theme == BossRushCurtainTheme.Moonwatch)
             {
-                if (!bundle) bundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(BossRushCurtainCatalog.BundleRelativePath))
-                    ?? ResourceBundleLoader.LoadFromFile(BundlePath());
+                if (!bundle) bundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(path))
+                    ?? ResourceBundleLoader.LoadFromFile(path);
                 if (!bundle || !bundle.Contains(BossRushCurtainCatalog.SetAssetName(theme)) ||
                     !bundle.Contains(BossRushCurtainCatalog.BackdropAssetName(theme, variant)))
                 {
@@ -216,11 +218,14 @@ namespace BossRush
             if (pendingCurtainName == null || scene.name != pendingCurtainName) return;
             try
             {
-                if (bundle == null) bundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(BossRushCurtainCatalog.BundleRelativePath))
+                if (bundle == null && pendingTheme != BossRushCurtainTheme.Myriad)
+                    bundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(BossRushCurtainCatalog.BundleRelativePath))
                     ?? ResourceBundleLoader.LoadFromFile(BundlePath());
                 if (bundle == null) throw new InvalidOperationException("幕布包无法读取");
                 GameObject set = LoadSet(pendingTheme);
                 Texture2D backdrop = bundle.LoadAsset<Texture2D>(BossRushCurtainCatalog.BackdropAssetName(pendingTheme, pendingVariant));
+                if (pendingTheme == BossRushCurtainTheme.Myriad && backdrop == null)
+                    throw new InvalidOperationException("万间幕布缺少远景 " + pendingVariant);
                 if (set == null) throw new InvalidOperationException("幕布包里没有 " + BossRushCurtainCatalog.SetAssetName(pendingTheme));
                 BossRushCurtainStage.Build(scene, pendingTheme, pendingVariant, set, backdrop, pendingDuck);
                 pendingDuck = null; // 已经交给场景，随场景一起销毁。
@@ -242,6 +247,7 @@ namespace BossRush
         private GameObject LoadSet(BossRushCurtainTheme theme)
         {
             string name = BossRushCurtainCatalog.SetAssetName(theme), path = BossRushPacks.AssetPath(BossRushCurtainCatalog.OwnSetBundle(theme));
+            if (theme == BossRushCurtainTheme.Myriad) return bundle.LoadAsset<GameObject>(name);
             if (File.Exists(path))
             {
                 if (setBundle == null) setBundle = ResourceBundleLoader.FindLoaded(Path.GetFileName(path)) ?? ResourceBundleLoader.LoadFromFile(path);

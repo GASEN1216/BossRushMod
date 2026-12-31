@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework>
+    <LangVersion>7.3</LangVersion><AssemblyName>QuestReplies</AssemblyName>
+    <NoWarn>0649;0067;0169;0414;0660;0661</NoWarn>
+    <RepliesSource Condition="'$(RepliesSource)' == ''">../../../Utilities/OfficialQuests/OfficialQuestReplies.cs</RepliesSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(RepliesSource)" Link="OfficialQuestReplies.cs" />
+    <Compile Include="../../../Integration/Dialogue/DialogueManager.cs" Link="DialogueManager.cs" />
+    <Compile Include="../../../SkyIsland/SkyIslandResidentDialogue.cs" Link="SkyIslandResidentDialogue.cs" />
+    <Compile Include="../../../Integration/Affinity/Core/INPCController.cs" Link="INPCController.cs" />
+    <Compile Include="../SkyIslandDialogue/UniTaskStubs.cs" Link="UniTaskStubs.cs" />
+    <Compile Include="../SkyIslandDialogue/OfficialDialogueStubs.cs" Link="OfficialDialogueStubs.cs" />
+  </ItemGroup>
+</Project>

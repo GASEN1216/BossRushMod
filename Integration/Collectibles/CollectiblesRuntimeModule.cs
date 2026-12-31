@@ -353,7 +353,7 @@ namespace BossRush
                 next.JeffDone = data.JeffDone;
                 for (int i = 0; i < CollectibleCatalog.Count; i++) next.Registered.Add(CollectibleCatalog.At(i).TypeId);
                 for (int s = 0; s < CollectibleCatalog.SeriesCount; s++)
-                    if (CollectibleCatalog.GetSeries((CollectibleSeries)s).CountsForSet) next.PaidSeries.Add(s);
+                    if (CollectibleCatalog.GetSeries((CollectibleSeries)s)?.CountsForSet == true) next.PaidSeries.Add(s);
                 next.FullPaid = true;
             }
             if (!Commit(next)) { detail = L10n.T("写入失败", "Write failed"); return false; }

@@ -773,6 +773,78 @@
       "src": "/images/codex/zombie-boss-titan.webp",
       "zh": "巨坦",
       "en": "Titan"
+    },
+    {
+      "key": "bossrush_myriad_drummer",
+      "src": "/images/codex/bossrush-myriad-drummer.webp",
+      "zh": "掌鼓人",
+      "en": "The Drumkeeper"
+    },
+    {
+      "key": "bossrush_myriad_reflection",
+      "src": "/images/codex/bossrush-myriad-reflection.webp",
+      "zh": "照影",
+      "en": "The Reflection"
+    },
+    {
+      "key": "bossrush_myriad_puppeteer",
+      "src": "/images/codex/bossrush-myriad-puppeteer.webp",
+      "zh": "影班主",
+      "en": "The Shadow Master"
+    },
+    {
+      "key": "bossrush_myriad_apothecary",
+      "src": "/images/codex/bossrush-myriad-apothecary.webp",
+      "zh": "百斗先生",
+      "en": "The Cabinet Master"
+    },
+    {
+      "key": "bossrush_myriad_rafter",
+      "src": "/images/codex/bossrush-myriad-rafter.webp",
+      "zh": "梁上客",
+      "en": "The Rafter Guest"
+    },
+    {
+      "key": "bossrush_myriad_gatekeepers",
+      "src": "/images/codex/bossrush-myriad-gatekeepers.webp",
+      "zh": "门神",
+      "en": "The Gate Guardians"
+    },
+    {
+      "key": "bossrush_myriad_watchman",
+      "src": "/images/codex/bossrush-myriad-watchman.webp",
+      "zh": "三更",
+      "en": "Third Watch"
+    },
+    {
+      "key": "bossrush_myriad_lanternroller",
+      "src": "/images/codex/bossrush-myriad-lanternroller.webp",
+      "zh": "滚地灯",
+      "en": "Rolling Light"
+    },
+    {
+      "key": "bossrush_myriad_accountant",
+      "src": "/images/codex/bossrush-myriad-accountant.webp",
+      "zh": "铁算盘",
+      "en": "Iron Abacus"
+    },
+    {
+      "key": "bossrush_myriad_backshot",
+      "src": "/images/codex/bossrush-myriad-backshot.webp",
+      "zh": "背枪客",
+      "en": "The Backshot"
+    },
+    {
+      "key": "bossrush_myriad_snapline",
+      "src": "/images/codex/bossrush-myriad-snapline.webp",
+      "zh": "弹线的",
+      "en": "The Linesman"
+    },
+    {
+      "key": "bossrush_myriad_stringmaster",
+      "src": "/images/codex/bossrush-myriad-stringmaster.webp",
+      "zh": "牵木头的",
+      "en": "The Puppeteer"
     }
   ],
   "campaign": [
@@ -3341,6 +3413,294 @@
       "src": "/images/scenes/sc-mw-ach-face-moon.webp",
       "zh": "对月",
       "en": "Facing the Moon"
+    },
+    {
+      "key": "sc-my-door-stud",
+      "src": "/images/scenes/sc-my-door-stud.webp",
+      "zh": "铜门钉",
+      "en": "Brass Door Stud"
+    },
+    {
+      "key": "sc-my-tassel",
+      "src": "/images/scenes/sc-my-tassel.webp",
+      "zh": "灯笼穗子",
+      "en": "Lantern Tassel"
+    },
+    {
+      "key": "sc-my-window-paper",
+      "src": "/images/scenes/sc-my-window-paper.webp",
+      "zh": "一刀窗纸",
+      "en": "Stack of Window Paper"
+    },
+    {
+      "key": "sc-my-burr-puzzle",
+      "src": "/images/scenes/sc-my-burr-puzzle.webp",
+      "zh": "鲁班锁",
+      "en": "Luban Puzzle"
+    },
+    {
+      "key": "sc-my-bamboo-copter",
+      "src": "/images/scenes/sc-my-bamboo-copter.webp",
+      "zh": "竹蜻蜓",
+      "en": "Bamboo Copter"
+    },
+    {
+      "key": "sc-my-inkstick",
+      "src": "/images/scenes/sc-my-inkstick.webp",
+      "zh": "半截墨条",
+      "en": "Half an Ink Stick"
+    },
+    {
+      "key": "sc-my-tea-toad",
+      "src": "/images/scenes/sc-my-tea-toad.webp",
+      "zh": "茶宠蛤蟆",
+      "en": "Clay Tea Toad"
+    },
+    {
+      "key": "sc-my-eight-rings",
+      "src": "/images/scenes/sc-my-eight-rings.webp",
+      "zh": "九连环",
+      "en": "Nine Linked Rings"
+    },
+    {
+      "key": "sc-my-shadow-general",
+      "src": "/images/scenes/sc-my-shadow-general.webp",
+      "zh": "皮影小将",
+      "en": "Little Shadow General"
+    },
+    {
+      "key": "sc-my-tiffin",
+      "src": "/images/scenes/sc-my-tiffin.webp",
+      "zh": "描金食盒",
+      "en": "Gilt Lunch Carrier"
+    },
+    {
+      "key": "sc-my-lantern-core",
+      "src": "/images/scenes/sc-my-lantern-core.webp",
+      "zh": "走马灯芯",
+      "en": "Revolving Lantern Drum"
+    },
+    {
+      "key": "sc-my-kaleidoscope",
+      "src": "/images/scenes/sc-my-kaleidoscope.webp",
+      "zh": "万花筒",
+      "en": "Kaleidoscope"
+    },
+    {
+      "key": "sc-my-blank-plaque",
+      "src": "/images/scenes/sc-my-blank-plaque.webp",
+      "zh": "没字的门牌",
+      "en": "Blank Doorplate"
+    },
+    {
+      "key": "sc-my-almanac",
+      "src": "/images/scenes/sc-my-almanac.webp",
+      "zh": "会自己翻页的黄历",
+      "en": "Self-Turning Almanac"
+    },
+    {
+      "key": "sc-my-extra-drawer",
+      "src": "/images/scenes/sc-my-extra-drawer.webp",
+      "zh": "百斗柜的第一百零一只抽屉",
+      "en": "Drawer No. 101"
+    },
+    {
+      "key": "sc-my-house-bottle",
+      "src": "/images/scenes/sc-my-house-bottle.webp",
+      "zh": "瓶子里的楼",
+      "en": "House in a Bottle"
+    },
+    {
+      "key": "sc-my-gilt-cage",
+      "src": "/images/scenes/sc-my-gilt-cage.webp",
+      "zh": "金丝鸟笼",
+      "en": "Gold Filigree Birdcage"
+    },
+    {
+      "key": "sc-my-house-scroll",
+      "src": "/images/scenes/sc-my-house-scroll.webp",
+      "zh": "万间图",
+      "en": "Plan of the Myriad"
+    },
+    {
+      "key": "sc-my-drum-token",
+      "src": "/images/scenes/sc-my-drum-token.webp",
+      "zh": "鼓令",
+      "en": "Drum Token"
+    },
+    {
+      "key": "sc-my-drawer-key",
+      "src": "/images/scenes/sc-my-drawer-key.webp",
+      "zh": "百斗钥匙",
+      "en": "Drawer Key"
+    },
+    {
+      "key": "sc-my-lamp-oil",
+      "src": "/images/scenes/sc-my-lamp-oil.webp",
+      "zh": "灯油",
+      "en": "Lamp Oil"
+    },
+    {
+      "key": "sc-my-hot-meal",
+      "src": "/images/scenes/sc-my-hot-meal.webp",
+      "zh": "热饭",
+      "en": "Hot Meal"
+    },
+    {
+      "key": "sc-my-restoring-tea",
+      "src": "/images/scenes/sc-my-restoring-tea.webp",
+      "zh": "提神茶",
+      "en": "Pick-Me-Up Tea"
+    },
+    {
+      "key": "sc-my-route-chalk",
+      "src": "/images/scenes/sc-my-route-chalk.webp",
+      "zh": "记路粉笔",
+      "en": "Trail Chalk"
+    },
+    {
+      "key": "sc-my-round-again",
+      "src": "/images/scenes/sc-my-round-again.webp",
+      "zh": "绕梁",
+      "en": "Round Again"
+    },
+    {
+      "key": "sc-my-final-beat",
+      "src": "/images/scenes/sc-my-final-beat.webp",
+      "zh": "定音槌",
+      "en": "Final Beat"
+    },
+    {
+      "key": "sc-my-swap-drum",
+      "src": "/images/scenes/sc-my-swap-drum.webp",
+      "zh": "换位鼓",
+      "en": "Swap Drum"
+    },
+    {
+      "key": "sc-my-wooden-face",
+      "src": "/images/scenes/sc-my-wooden-face.webp",
+      "zh": "木头人面具",
+      "en": "Wooden Face"
+    },
+    {
+      "key": "sc-my-paper-coat",
+      "src": "/images/scenes/sc-my-paper-coat.webp",
+      "zh": "纸衣甲",
+      "en": "Paper Coat"
+    },
+    {
+      "key": "sc-my-studded-helm",
+      "src": "/images/scenes/sc-my-studded-helm.webp",
+      "zh": "门钉盔",
+      "en": "Studded Helm"
+    },
+    {
+      "key": "sc-my-deadweight",
+      "src": "/images/scenes/sc-my-deadweight.webp",
+      "zh": "千斤坠",
+      "en": "Deadweight"
+    },
+    {
+      "key": "sc-my-eave-bell",
+      "src": "/images/scenes/sc-my-eave-bell.webp",
+      "zh": "檐铃",
+      "en": "Eave Bell"
+    },
+    {
+      "key": "sc-my-ink-line",
+      "src": "/images/scenes/sc-my-ink-line.webp",
+      "zh": "墨斗",
+      "en": "Ink Line"
+    },
+    {
+      "key": "sc-my-lantern-reel",
+      "src": "/images/scenes/sc-my-lantern-reel.webp",
+      "zh": "走马灯",
+      "en": "Lantern Reel"
+    },
+    {
+      "key": "sc-my-seventh-bead",
+      "src": "/images/scenes/sc-my-seventh-bead.webp",
+      "zh": "算盘珠",
+      "en": "Seventh Bead"
+    },
+    {
+      "key": "sc-my-hundred-drawers",
+      "src": "/images/scenes/sc-my-hundred-drawers.webp",
+      "zh": "百斗匣",
+      "en": "Hundred Drawers"
+    },
+    {
+      "key": "sc-my-eave-bell-blueprint",
+      "src": "/images/scenes/sc-my-eave-bell-blueprint.webp",
+      "zh": "檐铃蓝图",
+      "en": "Eave Bell Blueprint"
+    },
+    {
+      "key": "sc-my-hundred-drawers-blueprint",
+      "src": "/images/scenes/sc-my-hundred-drawers-blueprint.webp",
+      "zh": "百斗匣蓝图",
+      "en": "Hundred Drawers Blueprint"
+    },
+    {
+      "key": "sc-my-wooden-face-blueprint",
+      "src": "/images/scenes/sc-my-wooden-face-blueprint.webp",
+      "zh": "木头人面具蓝图",
+      "en": "Wooden Face Blueprint"
+    },
+    {
+      "key": "sc-my-hot-meal-recipe",
+      "src": "/images/scenes/sc-my-hot-meal-recipe.webp",
+      "zh": "热饭配方",
+      "en": "Hot Meal Recipe"
+    },
+    {
+      "key": "sc-my-restoring-tea-recipe",
+      "src": "/images/scenes/sc-my-restoring-tea-recipe.webp",
+      "zh": "提神茶配方",
+      "en": "Pick-Me-Up Tea Recipe"
+    },
+    {
+      "key": "sc-my-myriad-here-again",
+      "src": "/images/scenes/sc-my-myriad-here-again.webp",
+      "zh": "怎么又是这儿",
+      "en": "Here Again?"
+    },
+    {
+      "key": "sc-my-myriad-my-beat",
+      "src": "/images/scenes/sc-my-myriad-my-beat.webp",
+      "zh": "轮到我了",
+      "en": "My Beat"
+    },
+    {
+      "key": "sc-my-myriad-special-delivery",
+      "src": "/images/scenes/sc-my-myriad-special-delivery.webp",
+      "zh": "天上掉下来个我",
+      "en": "Special Delivery"
+    },
+    {
+      "key": "sc-my-myriad-take-a-break",
+      "src": "/images/scenes/sc-my-myriad-take-a-break.webp",
+      "zh": "让他歇会儿",
+      "en": "Take a Break"
+    },
+    {
+      "key": "sc-my-myriad-room-for-everyone",
+      "src": "/images/scenes/sc-my-myriad-room-for-everyone.webp",
+      "zh": "一人一间",
+      "en": "A Room for Everyone"
+    },
+    {
+      "key": "sc-my-myriad-lights-on",
+      "src": "/images/scenes/sc-my-myriad-lights-on.webp",
+      "zh": "灯火",
+      "en": "Lights On"
+    },
+    {
+      "key": "sc-my-gate",
+      "src": "/images/scenes/sc-my-gate.webp",
+      "zh": "晴天的南檐门。记住门下两盏青灯上的开门剪影。",
+      "en": "South Eaves Gate. Two jade lanterns show an open door."
     }
   ],
   "covers": [
@@ -3375,6 +3735,14 @@
       "en": "Moonwatch Vale",
       "w": 960,
       "h": 540
+    },
+    {
+      "key": "cover-myriad",
+      "src": "/images/covers/myriad.webp",
+      "zh": "万间",
+      "en": "The Myriad",
+      "w": 960,
+      "h": 582
     }
   ]
 }

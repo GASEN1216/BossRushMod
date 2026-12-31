@@ -209,8 +209,10 @@ namespace BossRush
             }
             else if (!story.TryApply(action, out message)) return false;
             story.Tick(true);
-            if (host != null && !string.IsNullOrEmpty(message)) host.ShowMessage(message);
-            message = null;
+            // 居民在跟前就由本人当面说；任务由委托板、工台代收时没有人说话，照旧弹剧情提示。
+            string reply = SkyIslandOfficialQuestGivers.FacingResident() ? SkyIslandOfficialQuestTable.Reply(action, story.Current) : null;
+            if (reply == null && host != null && !string.IsNullOrEmpty(message)) host.ShowMessage(message);
+            message = reply;
             return true;
         }
 

@@ -228,7 +228,11 @@ namespace BossRush
                 return false;
             }
             string reason;
-            if (OfficialQuestProjection.TryCommitDelivery(__instance.ID, out reason)) return true;
+            if (OfficialQuestProjection.TryCommitDelivery(__instance.ID, out reason))
+            {
+                OfficialQuestProjection.Reply(__instance.ID, reason, true);
+                return true;
+            }
             __result = false;
             OfficialQuestProjection.ReportDeliveryFailure(reason);
             return false;

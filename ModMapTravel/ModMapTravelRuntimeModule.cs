@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 namespace BossRush
 {
     /// <summary>
-    /// 快速出发（owner 2026-12-18）：官方出发地图末尾挂上四张 Mod 图，先锁着；
+    /// 快速出发（owner 2026-12-18）：官方出发地图末尾挂上 Mod 图，先锁着；
     /// 玩家在图里找到传送路牌、读条钉上记号后开放；每趟按官方确认流程付入场费出发。
     /// 本模块持有开放记录、出击图里的路牌、出发与失败退款；出发地图的界面在 <see cref="ModMapTravelSelection"/>。
     /// </summary>
@@ -42,6 +42,8 @@ namespace BossRush
         public override string ModuleName { get { return "ModMapTravel"; } }
 
         internal static ModMapTravelRuntimeModule Current { get { return current; } }
+        internal int SlotRevision { get; private set; }
+        internal bool MarkSavePending { get { return persistence != null && persistence.SavePending; } }
 
         public override void OnAwake(ModBehaviour host)
         {
@@ -105,6 +107,10 @@ namespace BossRush
 
         private void OnSlotChanged()
         {
+            // 即便重读的是同一槽，也不能让读档前开始的读条写进新一轮游戏。
+            SlotRevision++;
+            placedScene = attemptScene = placeAttempts = 0;
+            nextScan = 0f;
             pending = null;
             departureNumber++;
             data = null;
@@ -123,15 +129,33 @@ namespace BossRush
             return data != null;
         }
 
-        internal bool IsUnlocked(string id) { return EnsureData() && data.Has(id); }
-        internal bool Writable { get { return persistence != null && persistence.Writable && EnsureData(); } }
+        // 万间的路牌是地图剧情档的即时记录。只认该槽的 signpost，避免两份存档分开写时一份成功一份失败。
+        internal bool IsUnlocked(string id)
+        {
+            // 即便该图另有自己的开放记录，付款与退款也要绑定共享交易所打开的存档槽。
+            if (!EnsureData()) return false;
+            if (id == MyriadRaidScene.SceneId)
+                return MyriadRuntimeModule.Persistence != null && MyriadRuntimeModule.Persistence.Load().Signpost;
+            return data.Has(id);
+        }
+
+        internal bool CanMark(ModMapTravelDestination dest)
+        {
+            if (dest == null || !ModMapTravelCatalog.Offered(dest)) return false;
+            if (dest.Id == MyriadRaidScene.SceneId)
+                return MyriadRuntimeModule.Persistence != null && MyriadRuntimeModule.Persistence.Writable;
+            return EnsureData() && persistence.Writable;
+        }
 
         internal bool Unlock(ModMapTravelDestination dest)
         {
-            if (dest == null || !Writable) return false;
-            if (data.Has(dest.Id)) return true;
+            if (!CanMark(dest)) return false;
+            // 重钉必须重新提交。已亮灯只说明本次读到过记号，不能证明上一笔已落盘。
+            if (dest.Id == MyriadRaidScene.SceneId)
+                return MyriadRuntimeModule.Persistence.PinSignpost();
+            int revision = SlotRevision;
             ModMapTravelData next = data.With(dest.Id);
-            if (!persistence.Store(next)) return false;
+            if (!persistence.Store(next) || revision != SlotRevision || openedSlot != SavesSystem.CurrentSlot) return false;
             data = next;
             Debug.Log("[ModMapTravel] UNLOCKED " + dest.Id);
             return true;
@@ -139,17 +163,31 @@ namespace BossRush
 
         // ---------------- 出发 ----------------
 
+        internal string LockedReason(ModMapTravelDestination dest)
+        {
+            return CanMark(dest) ? Text.Locked(dest) :
+                L10n.T("暂时无法读写路牌记录，请检查当前存档。", "Can't read or update signposts. Please check your current save.");
+        }
+
         /// <summary>出发地图里点开这张图前的门：开放了、这张图现在进得去。reason 是给玩家看的一句话。</summary>
         internal bool CanDepart(ModMapTravelDestination dest, out string reason)
         {
             reason = null;
             if (dest == null || owner == null || !ModMapTravelCatalog.Offered(dest)) { reason = Text.Unavailable; return false; }
-            if (!IsUnlocked(dest.Id)) { reason = Text.Locked(dest); return false; }
+            if (!IsUnlocked(dest.Id)) { reason = LockedReason(dest); return false; }
             if (pending != null) { reason = Text.Busy; return false; }
             string id = dest.Id;
             if (id == LastShiftRaidScene.SceneId) return LastShiftSession.CanEnter(owner, false, out reason);
             if (id == TidegateRaidScene.SceneId) return departures[IndexOf(id)] != null ? TidegateSession.CanEnter(owner, out reason) : Fail(out reason);
-            if (id == MoonwatchRaidScene.SceneId) return departures[IndexOf(id)] != null ? MoonwatchSession.CanEnter(owner, out reason) : Fail(out reason);
+            if (id == MoonwatchRaidScene.SceneId)
+            {
+                if (departures[IndexOf(id)] == null) return Fail(out reason);
+                if (MoonwatchSession.CanEnter(owner, out reason)) return true;
+                if (string.IsNullOrEmpty(reason))
+                    reason = L10n.T("望月川路牌已钉好。请先激活农场的两处信标。", "Moonwatch signpost marked. Activate both farm beacons first.");
+                return false;
+            }
+            if (id == MyriadRaidScene.SceneId) return departures[IndexOf(id)] != null ? MyriadSession.CanTravel(owner, out reason) : Fail(out reason);
             // 航线那一问 CanEnter 里就有，排在查文件之后：漏装资源包时要说「少了天空岛的资源」，别把人支去找杰夫
             if (id == SkyIslandSceneReferenceBridge.SceneId) return SkyIslandSession.CanEnter(owner, out reason);
             return Fail(out reason);
@@ -165,6 +203,7 @@ namespace BossRush
         internal static bool IsDepartureBusy(ModBehaviour host)
         {
             return (current != null && current.pending != null && current.pending.AwaitDispatch)
+                || host.GetComponent<MyriadSession>() != null
                 || host.GetComponent<MoonwatchSession>() != null || host.GetComponent<TidegateSession>() != null
                 || host.GetComponent<SkyIslandSession>() != null || host.GetComponent<LastShiftSession>() != null
                 || host.GetComponent<ArenaPrototypeSession>() != null;
@@ -309,7 +348,12 @@ namespace BossRush
             if (scene.handle == placedScene) return;
             if (scene.handle != attemptScene) { attemptScene = scene.handle; placeAttempts = 0; }
             ModMapTravelDestination dest = ModMapTravelCatalog.Find(id);
-            if (dest == null || !ModMapTravelCatalog.Offered(dest) || !EnsureData()) { placedScene = scene.handle; return; }
+            if (dest == null || !ModMapTravelCatalog.Offered(dest)) { placedScene = scene.handle; return; }
+            if (id == MyriadRaidScene.SceneId)
+            {
+                if (MyriadRuntimeModule.SignpostAnchor == null || MyriadRuntimeModule.Persistence == null) return;
+            }
+            if (!EnsureData()) return;
             // 世界根节点和导航图可能晚几帧才建好：每秒试一次，最多 20 次；最后一次才退到出生点旁。
             bool final = ++placeAttempts >= MaxPlaceAttempts;
             AstarPath astar = AstarPath.active;
@@ -332,8 +376,13 @@ namespace BossRush
             {
                 return L10n.T("入场费 " + amount + " 已退回。", "Entry fee of " + amount + " refunded.");
             }
-            internal static string Marked(ModMapTravelDestination d)
+            internal static string Marked(ModMapTravelDestination d, bool pending)
             {
+                if (d.Id == MyriadRaidScene.SceneId)
+                    return L10n.T("去万间的路牌钉好了。请回到基地完成存档。", "The sign for the Myriad is up. Return to base to finish saving.");
+                if (pending)
+                    return L10n.T("路牌钉好了。请回到基地完成存档，之后可直达" + d.NameCN + "（每趟入场费 " + d.Fee + "）。",
+                        "Signpost marked. Return to base to finish saving and travel directly to " + d.NameEN + " (" + d.Fee + " per trip).");
                 return L10n.T("路牌钉好了。回基地打开出发地图，就能直接去" + d.NameCN + "（每趟入场费 " + d.Fee + "）。",
                     "Signpost marked. Back at base, pick " + d.NameEN + " straight from the departure map (entry fee " + d.Fee + " per trip).");
             }

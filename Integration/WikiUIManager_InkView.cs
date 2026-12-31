@@ -515,6 +515,24 @@ namespace BossRush
             label.enableWordWrapping = false;
             label.overflowMode = TextOverflowModes.Ellipsis;
             float maxSize = label.fontSize > 0 ? label.fontSize : 16f;
+            // 篇名选中时会加粗。最小字号仍放不下一行才用第二行，保留原来的目录宽度和触控区。
+            if (container == entryContainer)
+            {
+                label.fontStyle = FontStyles.Bold;
+                label.fontSize = Mathf.Min(14f, maxSize);
+                bool wrap = label.GetPreferredValues(displayText).x > width - 26f;
+                label.fontStyle = FontStyles.Normal;
+                label.fontSize = maxSize;
+                if (wrap)
+                {
+                    label.enableWordWrapping = true;
+                    label.lineSpacing = -5f;
+                    // 两行粗体比短篇名多占 3 像素，选中墨线下留白不变。
+                    label.margin = new Vector4(4f, 0f, 4f, 0f);
+                    label.rectTransform.offsetMin = new Vector2(14f, 5f);
+                    label.rectTransform.offsetMax = new Vector2(-12f, 0f);
+                }
+            }
             label.enableAutoSizing = true;
             label.fontSizeMin = Mathf.Min(14f, maxSize);
             label.fontSizeMax = maxSize;

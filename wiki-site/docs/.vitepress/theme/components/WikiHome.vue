@@ -52,7 +52,7 @@ const stats = computed(() => [
   { n: entriesOf(modes).length, zh: '个游戏模式', en: 'game modes' },
   { n: entriesOf(bosses).length, zh: '个原创 Boss', en: 'original bosses' },
   { n: entriesOf(equipment).length, zh: '篇装备指南', en: 'equipment guides' },
-  { n: wikiStats.achievements || 55, zh: '个成就', en: 'achievements' },
+  { n: wikiStats.achievements || 61, zh: '个成就', en: 'achievements' },
 ])
 
 const latest = releases[0]
@@ -173,8 +173,8 @@ const firstSteps = [
         <p class="introtext">
           {{
             t(
-              '「异象」为鸭科夫带来四张独立出击地图、全群系百兽志、12 档险境、BossRush 竞技场玩法、末日丧尸模式与基地养成：带装备直接搜打撤，或持船票进竞技场，带着战利品回来变强。',
-              'Anomaly expands Duckov with four standalone raid maps, the Bestiary, 12 Raid Tiers, BossRush arena modes, Zombie Mode and base progression: raid with your own gear or enter the arena with a ticket, and bring loot home to grow stronger.'
+              '带上装备，在「异象」的五张独立出击地图里探索。推开基地大厅的纸门，去万间的屋脊上找路。也可以挑战 12 档险境、收集百兽志图鉴、持船票进 BossRush 竞技场，或在末日丧尸模式里求生。',
+              'Explore five standalone raid maps with your own gear. Open the paper door in the base lobby to walk the rooftops of The Myriad. Take on 12 Raid Tiers, fill the Bestiary, spend a ticket in the BossRush arena or fight to survive Zombie Mode.'
             )
           }}
         </p>

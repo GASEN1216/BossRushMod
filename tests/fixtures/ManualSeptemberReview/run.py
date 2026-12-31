@@ -44,6 +44,17 @@ def main():
     code += member(combat.read_text(encoding='utf-8-sig'), 'private bool TryResolveSetBonusEnemyTarget(')
     code += '\n public bool CanTrigger(Health target, DamageInfo info) { CharacterMainControl victim; Vector3 position; return TryResolveSetBonusEnemyTarget(target,info,out victim,out position); } }}'
     (OUT / 'Combat.cs').write_text(code, encoding='utf-8')
+    # 只取图鉴实际使用的场景身份与双语名称，不加载 Unity 的场景和资源包。
+    myriad = ROOT / 'Myriad/MyriadRaidScene.cs'
+    raw = myriad.read_text(encoding='utf-8-sig')
+    code = 'namespace BossRush { internal static class MyriadRaidScene {\n'
+    for key in ('SceneId', 'SceneName'):
+        signature = 'internal const string ' + key + ' '
+        assert raw.count(signature) == 1, signature
+        start = raw.index(signature)
+        code += raw[start:raw.index(';', start) + 1] + '\n'
+    code += member(raw, 'internal static string DisplayName') + '\n}}'
+    (OUT / 'MyriadScene.cs').write_text(code, encoding='utf-8')
     maps = []
     for path in sorted((ROOT / 'Assets/SpawnPoints').glob('*.json')):
         data = json.loads(path.read_text(encoding='utf-8-sig'))
@@ -76,13 +87,13 @@ def main():
         'internal static bool BeginTransaction(', 'internal static bool CommitTransaction(',
         'internal static void AbortTransaction()')) + '\n}}'
     (OUT / 'ModuleHomecoming.cs').write_text(code, encoding='utf-8')
-    files = linked + [OUT / 'ModuleHomecoming.cs', OUT / 'PreparedOdds.cs', OUT / 'Reveal.cs', OUT / 'ExpeditionReveal.cs', OUT / 'Combat.cs', HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'HomecomingStubs.cs']
+    files = linked + [OUT / 'MyriadScene.cs', OUT / 'ModuleHomecoming.cs', OUT / 'PreparedOdds.cs', OUT / 'Reveal.cs', OUT / 'ExpeditionReveal.cs', OUT / 'Combat.cs', HERE / 'Program.cs', HERE / 'Stubs.cs', HERE / 'HomecomingStubs.cs']
     project = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>7.3</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>0649;0169;0414</NoWarn></PropertyGroup><ItemGroup>'
     project += ''.join('<Compile Include="' + escape(str(p), {'"': '&quot;'}) + '" />' for p in files)
     project += '</ItemGroup></Project>'
     (OUT / 'Regression.csproj').write_text(project, encoding='utf-8')
     (OUT / 'sources.json').write_text(json.dumps({str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in linked + [source, expedition, combat, odds, module, progression, persistence]}, indent=2), encoding='utf-8')
+        for p in linked + [source, expedition, combat, myriad, odds, module, progression, persistence]}, indent=2), encoding='utf-8')
     return subprocess.call(['dotnet', 'run', '--project', str(OUT / 'Regression.csproj'),
         '--configuration', 'Release', '--', str(OUT / 'maps.json')], cwd=ROOT)
 

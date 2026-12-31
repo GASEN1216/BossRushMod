@@ -52,9 +52,9 @@ def check_fill():
     once(fill, "int amount = id != 0 && Rounds(id) ? roll.Next(MoonwatchLootRules.RoundsMin, MoonwatchLootRules.RoundsMax + 1) : 1;",
          "子弹一格一堆")
     once(fill, "if (id == 0 || !SkyIslandRewardCrate.AddOfficialStack(loot, id, amount, log, box.Id)) return false;", "按堆数装箱")
-    assert 'return prefab && prefab.Tags != null && prefab.Tags.Contains("Bullet");' in body(LOOT, "private static bool Rounds(int id)"), (
+    assert 'return prefab && prefab.Tags != null && prefab.Tags.Contains("Bullet");' in body(LOOT, "internal static bool Rounds(int id)"), (
         "Rounds 须按官方 Bullet 标签判断")
-    good = body(LOOT, "private static int PickGood(Cat kind, int grade, System.Random stream, HashSet<int> used)")
+    good = body(LOOT, "internal static int PickGood(Cat kind, int grade, System.Random stream, HashSet<int> used)")
     for piece in ("prefab.Quality != grade || prefab.Value > 100000",
                   'prefab.Tags.Contains("Key") || prefab.Tags.Contains("SpecialKey")'):
         assert piece in good, "PickGood 须保留单件上限与钥匙排除：" + piece
@@ -73,7 +73,7 @@ def check_rules():
 
 
 def check_prewarm():
-    warm = body(LOOT, "private static IEnumerator WarmLoot()")
+    warm = body(LOOT, "internal static IEnumerator WarmLoot()")
     for piece in ("IEnumerator sky = SkyIslandLootPools.Prewarm();", "while (sky.MoveNext()) yield return sky.Current;",
                   "if (SkyIslandLootPools.IsCategoryCached(kind, grade, grade)) continue;",
                   "SkyIslandLootPools.GetCategoryBand(kind, grade, grade); yield return null;", "grade <= 6"):

@@ -34,6 +34,7 @@ namespace BossRush
         /// <summary>年礼：每年 12 月生日礼包寄来的那一件（BirthdayCalendar），不进箱子、不算集齐。</summary>
         Keepsakes = 12,
         Moonwatch = 13,
+        Myriad = 14,
     }
 
     /// <summary>一件收集品的定义。</summary>
@@ -101,6 +102,7 @@ namespace BossRush
             new CollectibleSeriesInfo(CollectibleSeries.Treasures, "珍品", "Treasures", false, false),
             new CollectibleSeriesInfo(CollectibleSeries.Keepsakes, "年礼", "Yearly Keepsakes", false, false, false),
             new CollectibleSeriesInfo(CollectibleSeries.Moonwatch, "望月川", "Moonwatch Vale", true, true),
+            new CollectibleSeriesInfo(CollectibleSeries.Myriad, "万间", "The Myriad", true, true),
         };
 
         private static readonly CollectibleDefinition[] Items =
@@ -237,10 +239,33 @@ namespace BossRush
             new CollectibleDefinition(BossRushItemIds.MwModelDam, "mw_model_dam", CollectibleSeries.Moonwatch, 4, 4170, 0.5f),
             new CollectibleDefinition(BossRushItemIds.MwLaserReflector, "mw_laser_reflector", CollectibleSeries.Moonwatch, 5, 7580, 0.35f),
             new CollectibleDefinition(BossRushItemIds.MwMoonChart, "mw_moon_chart", CollectibleSeries.Moonwatch, 4, 4190, 0.15f),
+            // 万间的图标名与模型键共用此处的 key。
+            new CollectibleDefinition(BossRushItemIds.MyriadDoorStud, "myriad_door_stud", CollectibleSeries.Myriad, 1, 820, 0.08f),
+            new CollectibleDefinition(BossRushItemIds.MyriadTassel, "myriad_tassel", CollectibleSeries.Myriad, 1, 860, 0.02f),
+            new CollectibleDefinition(BossRushItemIds.MyriadWindowPaper, "myriad_window_paper", CollectibleSeries.Myriad, 1, 920, 0.16f),
+            new CollectibleDefinition(BossRushItemIds.MyriadBurrPuzzle, "myriad_burr_puzzle", CollectibleSeries.Myriad, 2, 1380, 0.12f),
+            new CollectibleDefinition(BossRushItemIds.MyriadBambooCopter, "myriad_bamboo_copter", CollectibleSeries.Myriad, 2, 1420, 0.03f),
+            new CollectibleDefinition(BossRushItemIds.MyriadInkstick, "myriad_inkstick", CollectibleSeries.Myriad, 2, 1490, 0.04f),
+            new CollectibleDefinition(BossRushItemIds.MyriadTeaToad, "myriad_tea_toad", CollectibleSeries.Myriad, 2, 1580, 0.09f),
+            new CollectibleDefinition(BossRushItemIds.MyriadEightRings, "myriad_eight_rings", CollectibleSeries.Myriad, 3, 1970, 0.1f),
+            new CollectibleDefinition(BossRushItemIds.MyriadShadowGeneral, "myriad_shadow_general", CollectibleSeries.Myriad, 3, 2040, 0.06f),
+            new CollectibleDefinition(BossRushItemIds.MyriadTiffin, "myriad_tiffin", CollectibleSeries.Myriad, 3, 2110, 0.5f),
+            new CollectibleDefinition(BossRushItemIds.MyriadLanternCore, "myriad_lantern_core", CollectibleSeries.Myriad, 3, 2150, 0.08f),
+            new CollectibleDefinition(BossRushItemIds.MyriadKaleidoscope, "myriad_kaleidoscope", CollectibleSeries.Myriad, 4, 3920, 0.18f),
+            new CollectibleDefinition(BossRushItemIds.MyriadBlankPlaque, "myriad_blank_plaque", CollectibleSeries.Myriad, 4, 4060, 0.11f),
+            new CollectibleDefinition(BossRushItemIds.MyriadAlmanac, "myriad_almanac", CollectibleSeries.Myriad, 4, 4200, 0.15f),
+            new CollectibleDefinition(BossRushItemIds.MyriadExtraDrawer, "myriad_extra_drawer", CollectibleSeries.Myriad, 5, 7620, 0.4f),
+            new CollectibleDefinition(BossRushItemIds.MyriadHouseBottle, "myriad_house_bottle", CollectibleSeries.Myriad, 6, 15600, 0.25f),
+            new CollectibleDefinition(BossRushItemIds.MyriadGiltCage, "myriad_gilt_cage", CollectibleSeries.Myriad, 7, 60000, 0.7f),
+            new CollectibleDefinition(BossRushItemIds.MyriadHouseScroll, "myriad_house_scroll", CollectibleSeries.Myriad, 8, 98000, 0.12f),
         };
 
-        // 将关卡附加项留在表尾。正式版不参与注册、收藏册、奖池和成就计数。
-        internal static int Count { get { return MoonwatchRaidScene.Enabled ? Items.Length : Items.Length - 18; } }
+        // 两张图在尾部各占十八件。按独立开关列举，不移动已存档的系列号和物品号。
+        private const int MoonwatchSize = 18, MyriadSize = 18;
+        internal static int Count
+        {
+            get { return Items.Length - (MoonwatchRaidScene.Enabled ? 0 : MoonwatchSize) - (MyriadRaidScene.Enabled ? 0 : MyriadSize); }
+        }
 
         /// <summary>连续号段 500119-500218 的件数；之后是号段外的年礼。</summary>
         private const int ContiguousCount = LastTypeId - FirstTypeId + 1;
@@ -251,7 +276,7 @@ namespace BossRush
             get
             {
                 int count = 0;
-                for (int i = 0; i < Count; i++) if (IsDroppable(Items[i])) count++;
+                for (int i = 0; i < Count; i++) if (IsDroppable(At(i))) count++;
                 return count;
             }
         }
@@ -261,11 +286,16 @@ namespace BossRush
             CollectibleSeriesInfo info = def != null ? GetSeries(def.Series) : null;
             return info != null && info.Droppable;
         }
-        internal static int SeriesCount { get { return MoonwatchRaidScene.Enabled ? SeriesTable.Length : SeriesTable.Length - 1; } }
+        internal static int SeriesCount
+        {
+            get { return MyriadRaidScene.Enabled ? SeriesTable.Length : MoonwatchRaidScene.Enabled ? SeriesTable.Length - 1 : SeriesTable.Length - 2; }
+        }
 
         internal static CollectibleDefinition At(int index)
         {
-            return index >= 0 && index < Count ? Items[index] : null;
+            if ((uint)index >= (uint)Count) return null;
+            if (!MoonwatchRaidScene.Enabled && index >= Items.Length - MyriadSize - MoonwatchSize) index += MoonwatchSize;
+            return Items[index];
         }
 
         /// <summary>按 TypeID 取：连续号段按下标直取，号段外的年礼在表尾逐个比；不是收集品返回 null。</summary>
@@ -279,7 +309,8 @@ namespace BossRush
             }
             for (int i = ContiguousCount; i < Count; i++)
             {
-                if (Items[i].TypeId == typeId) return Items[i];
+                CollectibleDefinition def = At(i);
+                if (def.TypeId == typeId) return def;
             }
             return null;
         }
@@ -291,7 +322,7 @@ namespace BossRush
         internal static bool KnownRecord(int typeId)
         {
             if (IsCollectible(typeId)) return true;
-            for (int i = Count; i < Items.Length; i++) if (Items[i].TypeId == typeId) return true;
+            for (int i = ContiguousCount; i < Items.Length; i++) if (Items[i].TypeId == typeId) return true;
             return false;
         }
 
@@ -300,6 +331,7 @@ namespace BossRush
         internal static CollectibleSeriesInfo GetSeries(CollectibleSeries series)
         {
             int index = (int)series;
+            if (series == CollectibleSeries.Moonwatch && !MoonwatchRaidScene.Enabled) return null;
             return index >= 0 && index < SeriesCount ? SeriesTable[index] : null;
         }
     }

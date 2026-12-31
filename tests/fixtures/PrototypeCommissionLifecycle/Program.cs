@@ -95,6 +95,13 @@ internal static class Program
         var commission = new DangerousPrototypeCommission();
         commission.OnAwake(new ModBehaviour());
         var raid = new DangerousPrototypeRuntimeModule();
+        MyriadWorld.Visit = new MyriadWorld { AdventureReady = false };
+        for (int i = 0; i < 17; ++i) raid.Poll(1);
+        Check(raid.GroundAttempts == 0, "moving floors cannot consume the bench placement budget");
+        MyriadWorld.Visit.AdventureReady = true;
+        raid.Poll(1);
+        Check(raid.GroundAttempts == 1, "the bench can spawn after the floor settles");
+        MyriadWorld.Visit = null;
         for (int i = 0; i < 24; i++) raid.Poll(1);
         Check(raid.GroundAttempts == 15, "missing host does not extend the bench placement budget");
         var first = new GoblinInteractable();

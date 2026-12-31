@@ -8,6 +8,7 @@ namespace BossRush
     internal class BossBgmTrackEntry
     {
         public string bossKey;
+        public string layer; // 可选，开曲时一同起播的同步声部。
         public string file;
         public bool loop = true;
         // V1 只播放 phase=0，其余阶段由协调器跳过。
@@ -85,6 +86,7 @@ namespace BossRush
                     || !row.TryGetString("file", out entry.file)) continue;
                 if (row.GetProperty("loop") != null && !row.TryGetBool("loop", out entry.loop)) continue;
                 if (row.GetProperty("phase") != null && !row.TryGetInt("phase", out entry.phase)) continue;
+                row.TryGetString("layer", out entry.layer);
                 bosses.Add(entry);
             }
 

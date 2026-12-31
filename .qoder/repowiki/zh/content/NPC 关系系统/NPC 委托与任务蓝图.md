@@ -10,6 +10,7 @@
 - [NpcBlueprints.cs](file://Integration/NpcQuests/NpcBlueprints.cs)
 - [OfficialQuestProjection.cs](file://Utilities/OfficialQuests/OfficialQuestProjection.cs)
 - [OfficialQuestComponents.cs](file://Utilities/OfficialQuests/OfficialQuestComponents.cs)
+- [OfficialQuestReplies.cs](file://Utilities/OfficialQuests/OfficialQuestReplies.cs)
 - [CraftingRecipeRegistry.cs](file://Integration/Bestiary/CraftingRecipeRegistry.cs)
 - [GoblinReforgeInteractable.cs](file://Integration/Reforge/GoblinReforgeInteractable.cs)
 - [NurseInteractable.cs](file://Integration/NPCs/Nurse/NurseInteractable.cs)
@@ -53,6 +54,7 @@
 - 共享核心每 0.25 秒同步一次。`QuestBatch` 在本次调用首次需要时读取官方 `ActiveQuests`，后续定义复用原列表。接取和完成会原地增删，当前轮就能看到变化。下一轮、即时进度通知和准备给予者分别重新取表，避免切图后保留旧管理器。逐条重复取表会反复排序，比较时还可能扫描背包。`JeffQuestFlow` 用现装 DLL 核对这条路径，并统计多条委托共存时的排序次数。
 - 官方任务给予者在 `InteractableBase.Start` 后由 `Patches/BaseHub/BaseHubBoatPatch.cs` 登记进 `OfficialQuestGiverLocator`。Mod 迟加载时首次未命中可补查场景内的全部给予者，成功补查后也记住未找到的结果。小明等角色随后出现时由登记补上。切图后清空缓存，原实例销毁或检索异常时保留有上限的重试。
 - 官方 `ActiveQuests` 在读取时按目标完成情况排序，保存前也要读取每个目标和奖励。单条投影判据异常时，该目标本帧按未完成处理，暂停交付并保留上次通知状态，下帧可重试。说明和提示有独立回退。首个异常在玩家日志中记录 `[OfficialQuest]`、任务号、目标号与出错字段。排查时先区分列表渲染失败和实际存档缺失。
+- **回话**：定义表里的 `AcceptZh/En`、`FinishZh/En` 在接取、交付成功时经 `out message` 交给共享核心，核心转给 `OfficialQuestReplies`。玩家关掉官方任务页后，眼前这位用官方对话框说出来。2026-12-31 以前核心只在失败时用 message，这些话从没出现过，岚潮、考古学家、小明、老吴和杰夫的几条引导也一样。排队、打断、分屏和找人说话的规则在该文件头部，执行回归是 `QuestReplies`，它会把全部真实台词过一遍分屏。天空岛主线四条也这样说：居民在跟前由本人开口，任务由委托板、工台代收时仍弹一条提示（`SkyIslandOfficialQuestTable.Reply`）。鸭王征程的章节另有整段对白，成功时给 null。
 - **经验行**：共享核心新增 `OfficialQuestBinding.RewardExp` 与 `OfficialQuestProjectionExpReward`（照官方 `Reward_Exp` 格式串显示），只负责展示；客户端在 `PayReward` 里调 `EXPManager.AddExp`。官方 `SaveFile(false)` 不触发采集，交付时由 `NpcQuestPersistence.CollectSnapshot` 将官方经验和金钱快照与完成记录同批保存。完成面板的展示态同金钱 / 物品行一样先挂起（`HoldRewardsForCompletePanel`）。
 - **金钱**：同 `SkyIslandStoryService`：先 `BossRushMoneyTransfer.TryAdd`，再写交付事实，写不进就 `TryDebit` 收回；收不回时按委托号分别记下「这条已付过」，下次交不再给钱。付过钱的那次落盘随本槽快照一起写 `EconomyData`。
 - **打倒 Boss**：龙裔遗族、焚天龙皇、幽灵女巫各自的死亡回调在 `CodexKillCollector.OnKnownBossDead` 旁边调 `NpcQuestRuntimeModule.OnBossDead`。龙皇与护卫联动死亡时，委托按该护卫的最后一击认领，召唤失败不会给主角记功。只算主角亲手打倒，Mode H 与基地不算，同一实例只算一次；手上没有对应委托时一次判空加几次整数比较就返回。没复用图鉴的击杀收集：那条受图鉴开关门控，结构也被 `CodexKillTrackingGuard` / `BestiaryLedgerGuard` 锁着。计数从接下那一刻起（`kills` 跟着 `accepted` 清零），与原版「接取后击杀」一致。天空岛十位头目 / 岛主走 `SkyIslandBossForge.Defeated`（岛上剧情同一个事件，只在主角打倒时派发，每只一次；模块用私有布尔幂等订阅，`OnDestroy` 退订），按档案 `Id` 映射（`NpcQuestCatalog.IslandBoss`）。

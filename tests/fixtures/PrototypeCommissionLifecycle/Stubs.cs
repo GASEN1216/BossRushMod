@@ -111,6 +111,11 @@ namespace BossRush
         internal DangerousPrototypeRuntimeModule Runtime;
         internal bool GroupMember;
     }
+    internal sealed class MyriadWorld
+    {
+        internal static MyriadWorld Visit;
+        internal bool AdventureReady;
+    }
     internal sealed partial class DangerousPrototypeRuntimeModule
     {
         private readonly List<DangerousPrototypeInteractable> entries = new List<DangerousPrototypeInteractable>();

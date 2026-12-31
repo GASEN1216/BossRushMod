@@ -112,6 +112,48 @@ CONSTANT_SOURCES = {
     "BossRushItemIds.MoonwatchCrewHardHat": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.MoonwatchCrewJacket": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.MoonwatchCrewToolBag": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadDoorStud": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadTassel": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadWindowPaper": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadBurrPuzzle": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadBambooCopter": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadInkstick": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadTeaToad": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadEightRings": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadShadowGeneral": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadTiffin": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadLanternCore": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadKaleidoscope": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadBlankPlaque": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadAlmanac": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadExtraDrawer": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadHouseBottle": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadGiltCage": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadHouseScroll": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadDrumToken": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadDrawerKey": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadLampOil": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadHotMeal": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadRestoringTea": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadRouteChalk": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadKuangPlaque": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadRoundAgain": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadFinalBeat": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadSwapDrum": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadWoodenFace": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadPaperCoat": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadStuddedHelm": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadDeadweight": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadEaveBell": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadInkLine": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadLanternReel": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadSeventhBead": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadHundredDrawers": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadEaveBellBlueprint": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadHundredDrawersBlueprint": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadWoodenFaceBlueprint": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadHotMealRecipe": Path("Config/ConfigItemIds.cs"),
+    "BossRushItemIds.MyriadRestoringTeaRecipe": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.TidegateHandwheel": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.TidegateTideWatch": Path("Config/ConfigItemIds.cs"),
     "BossRushItemIds.TidegateDryBag": Path("Config/ConfigItemIds.cs"),
@@ -323,6 +365,11 @@ def main() -> int:
 
     if json_ids != fallback_ids + bestiary_ids:
         return fail("LootBlacklist.json itemIds do not match hardcoded fallback ids + Bestiary range")
+
+    myriad = set(range(500537, 500579))
+    assigned = [n for key, n in read_source_constants().items() if key.startswith("BossRushItemIds.Myriad")]
+    if len(assigned) != len(myriad) or set(assigned) != myriad or not myriad <= set(fallback_ids):
+        return fail("Myriad items 500537-500578 must each have one constant and be excluded from random loot")
 
     if len(json_ids) != len(set(json_ids)):
         return fail("LootBlacklist.json contains duplicate itemIds")

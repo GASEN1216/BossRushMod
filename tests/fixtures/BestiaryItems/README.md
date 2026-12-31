@@ -16,6 +16,7 @@
 
 - 官方 `CraftingFormula`（只有 `id`）、`CraftingFormulaCollection`（私有字段 `list` + 静态 `Instance`）、`HarmonyLib.AccessTools.Field`（反射取字段）、`UnityEngine.Debug.LogWarning` 与 `ModBehaviour.DevLog`（记进 `Fx.Log`）、`FormulasRegisterView` 与 `Slot` 空类型。
 - `ZhurongFormula.Entry()` / `BestiaryRecipes.Entries()`：生产版本依赖游戏程序集，替身只保留注册表会读的字段；配方号、日志前缀、缺字段告警原句与生产逐字相同，由 `tests/BestiaryItemsGuard.py` 对照。`IsAvailable` 读 `Fx.BestiaryAvailable`，默认关，用例里显式打开。
+- 万间直接编译 `MyriadPlans.cs` 与正式物品编号表。验证三张蓝图和两张配方进入工作台，缺灯油定义、登记失败、重复提交、卸载撤表。物品容器、配方存档和动态注册为内存替身，真实存档事务由 MyriadPersistence 夹具另测。
 - StormBellFormula.Entry() 和 StormKiteFormula.Entry() 在夹具里只登记，不进工作台。检查追加顺序、配方号和岚鸢成品号。tests/StormArmsGuard.py 另核生产代码里的解锁和耗材。
 - `FrostThunderSetConfig`、`DragonDescendantConfig`、`DragonKingConfig` 的八个 TypeID：守卫对照生产同名文件。
 - `ConsumableUseStubs.cs` 模拟官方 `Item.Use` 的回调顺序、组件分发、游戏效果返回值和后续扣件。夹具用 `.NET DynamicMethod` 执行生产改写得到的指令，覆盖跳过扣件的真实分支。实际 Harmony 挂载和游戏内效果另看实机。

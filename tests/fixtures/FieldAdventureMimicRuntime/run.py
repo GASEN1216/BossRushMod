@@ -48,6 +48,10 @@ def main():
          "a wall between landing and player blocks the pounce slam"),
         ("leave-with-food", b"|| busy || Rules.Meals > 0) return;", b"|| busy) return;",
          "a fed mimic stays with what it was given"),
+        ("keep-old-floor", b"root.SetParent(landingDeck, false);", b"/* no new parent */",
+         "pounce lands on the adjacent owner, with one slam"),
+        ("destroyed-shell", b"visual != null && visual.Root) visual.SetShell(", b"visual != null) visual.SetShell(",
+         "shell renderer already destroyed by its floor"),
     )
     try:
         for label, anchor, replacement, expected in probes:

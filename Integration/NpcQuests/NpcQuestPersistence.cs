@@ -21,12 +21,15 @@ namespace BossRush
         internal int[] Done = new int[NpcQuestCatalog.ChainCount];
         internal int[] Kills = new int[NpcQuestCatalog.ChainCount];
         internal int Recorded;
+        // 万间只记已达标、尚未交付的委托。目标过程始终随本趟释放。
+        internal int MyriadGoals;
 
         internal NpcQuestData Clone()
         {
             return new NpcQuestData
             {
-                Accepted = (int[])Accepted.Clone(), Done = (int[])Done.Clone(), Kills = (int[])Kills.Clone(), Recorded = Recorded
+                Accepted = (int[])Accepted.Clone(), Done = (int[])Done.Clone(), Kills = (int[])Kills.Clone(), Recorded = Recorded,
+                MyriadGoals = MyriadGoals
             };
         }
 
@@ -172,6 +175,8 @@ namespace BossRush
             if (root == null || !root.TryGetInt("schemaVersion", out schema) || schema != 1
                 || !TryReadInts(root, "accepted", d.Accepted) || !TryReadInts(root, "done", d.Done)
                 || !TryReadInts(root, "kills", d.Kills) || !root.TryGetInt("recorded", out d.Recorded)) return null;
+            if (root.GetProperty("myriadGoals") != null && (!root.TryGetInt("myriadGoals", out d.MyriadGoals)
+                || (uint)d.MyriadGoals >= (1 << 14))) return null;
             if (d.Recorded < 0 || (long)d.Recorded >= (1L << NpcQuestCatalog.Blueprints.Length)) return null;
             for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
             {
@@ -205,13 +210,14 @@ namespace BossRush
             WriteInts(w, "accepted", d.Accepted);
             WriteInts(w, "done", d.Done);
             WriteInts(w, "kills", d.Kills);
+            if (d.MyriadGoals != 0) w.Int("myriadGoals", d.MyriadGoals);
             return w.Int("recorded", d.Recorded).EndObject().ToString();
         }
 
         private static void WriteInts(BossRushJsonWriter w, string name, int[] values)
         {
             w.BeginArray(name);
-            // 没有新委托进度的槽仍输出旧数组长度，兼容从未启用望月川的存档。
+            // 外区没有进度的槽仍输出旧数组长度，兼容从未启用望月川、万间的存档。
             int length = values.Length;
             while (length > NpcQuestCatalog.FirstMoonwatchChain && values[length - 1] == 0) length--;
             for (int i = 0; i < length; i++) w.ItemInt(values[i]);

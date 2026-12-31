@@ -48,6 +48,7 @@ namespace BossRush
         private readonly GiverHost[] hosts = new GiverHost[NpcQuestCatalog.ChainCount];
         private readonly HashSet<int> countedKills = new HashSet<int>();
         private NpcQuestPersistence persistence;
+        private MyriadQuestRun myriadRun;
         private OfficialQuestProjection projection;
         private NpcQuestData data;
         private int openedSlot = -1;
@@ -88,7 +89,9 @@ namespace BossRush
         {
             LocalizationHelper.InjectLocalization(QuestVerbKey, L10n.T("任务", "Quests"));
             for (int chain = 0; chain < NpcQuestCatalog.ChainCount; chain++)
-                if (NpcQuestCatalog.HasOwnGiver(chain) && (chain < NpcQuestCatalog.FirstMoonwatchChain || MoonwatchRaidScene.Enabled)) // 苇白 / 浮舟 / 钟守的名字由天空岛那边注入
+                if (NpcQuestCatalog.HasOwnGiver(chain) && (chain >= NpcQuestCatalog.FirstMyriadChain
+                    ? MyriadRaidScene.Enabled && BossRushPacks.IsOn(BossRushPackIds.Myriad)
+                    : chain < NpcQuestCatalog.FirstMoonwatchChain || MoonwatchRaidScene.Enabled)) // 苇白 / 浮舟 / 钟守的名字由天空岛那边注入
                     LocalizationHelper.InjectLocalization("Character_" + NpcQuestCatalog.GiverIds[chain],
                         L10n.T(NpcQuestCatalog.NpcNameZh(chain), NpcQuestCatalog.NpcNameEn(chain))); // 官方任务页按这个键写给予者名字
             NpcQuestDef[] all = NpcQuestCatalog.Quests;
@@ -103,6 +106,7 @@ namespace BossRush
 
         public override void OnSceneLoaded(SceneRuntimeContext context)
         {
+            ReleaseMyriad();
             countedKills.Clear();
         }
 
@@ -121,6 +125,7 @@ namespace BossRush
 
         public override void OnDestroy()
         {
+            ReleaseMyriad();
             if (islandSubscribed)
             {
                 SkyIslandBossForge.Defeated -= OnIslandBossDefeated;
@@ -159,6 +164,7 @@ namespace BossRush
 
         private void OnSlotChanged()
         {
+            ReleaseMyriad();
             data = null;
             openedSlot = -1;
             resendDay = long.MinValue;
@@ -227,7 +233,8 @@ namespace BossRush
             GiverHost host = hosts[chain];
             if (host == null) return;
             if (host.Owner == null) { hosts[chain] = null; return; }
-            if (host.Giver != null || GiverIdField == null || QuestGiverView.Instance == null) return;
+            if (host.Giver != null) { RefreshPaperDoor(chain, host); return; }
+            if (GiverIdField == null || QuestGiverView.Instance == null) return;
             int giverId = NpcQuestCatalog.GiverIds[chain];
             LocalizationHelper.InjectLocalization(QuestVerbKey, L10n.T("任务", "Quests"));
             host.Giver = NPCInteractionGroupHelper.AddSubInteractable<QuestGiver>(host.Owner.transform, GiverChildName, host.Group, component =>
@@ -239,6 +246,20 @@ namespace BossRush
                 component.finishWhenTimeOut = false;
             });
             if (host.Giver != null && projection != null) projection.PrepareGiver(host.Giver);
+            RefreshPaperDoor(chain, host);
+        }
+
+        // 戏台照常接交两件委托。纸门边只在能交「今天轮到谁」时显示官方任务项。
+        private void RefreshPaperDoor(int chain, GiverHost host)
+        {
+            if (chain != NpcQuestCatalog.FirstMyriadChain + 6 || OutsideBase() || !host.Giver ||
+                !(host.Owner is MyriadTalk talk) || !talk || persistence.DeliveryActive ||
+                (QuestGiverView.Instance && Duckov.UI.View.ActiveView == QuestGiverView.Instance)) return;
+            var q = NpcQuestCatalog.Quest(chain, 1);
+            bool show = q != null && q.QuestId == 590413 && CanDeliver(q);
+            if (!talk || !host.Giver || host.Giver.gameObject.activeSelf == show) return;
+            host.Giver.gameObject.SetActive(show);
+            talk.RefreshMenuTarget();
         }
 
         // ---------------- 任务定义 → 官方投影 ----------------
@@ -246,8 +267,56 @@ namespace BossRush
         private static bool Enabled(NpcQuestDef quest)
         {
             if (!PacksOk(quest)) return false;
+            if (quest.Chain >= NpcQuestCatalog.FirstMyriadChain) return MyriadRaidScene.Enabled;
             if (quest.Chain >= NpcQuestCatalog.FirstMoonwatchChain) return MoonwatchRaidScene.Enabled;
             return quest.QuestId < 590263 || quest.QuestId > 590265 || MoonwatchRaidScene.Enabled;
+        }
+
+        // 房间和敌人的事件只送到本槽、本趟。场景退出后即使有迟到的动画回调也不能给下一趟补进度。
+        internal static MyriadQuestRun MyriadVisit
+        {
+            get
+            {
+                var module = Current;
+                if (module == null || !InLevel() || !MyriadRaidScene.Enabled || !MyriadRaidScene.IsActiveScene
+                    || MyriadRuntimeModule.Persistence == null || !BossRushPacks.IsOn(BossRushPackIds.Myriad)
+                    || !module.EnsureData()) return null;
+                if (module.myriadRun == null)
+                {
+                    int slot = module.openedSlot;
+                    module.myriadRun = new MyriadQuestRun(
+                        id => slot == SavesSystem.CurrentSlot && Tracking(id),
+                        id => module.CompleteMyriad(id, slot));
+                }
+                return module.myriadRun;
+            }
+        }
+
+        private void ReleaseMyriad()
+        {
+            myriadRun?.Release();
+            myriadRun = null;
+        }
+
+        // 只有黄先生最后的委托可在基地听门完成。发声时锁定槽位，音频播完后再查门牌和任务。
+        internal static void HeardThroughDoor(int slot)
+        {
+            var module = Current;
+            if (module == null || !InLevel() || OutsideBase() || !PlayerAlive() || slot != SavesSystem.CurrentSlot ||
+                MyriadRuntimeModule.Persistence?.Load().SignedBefore != true || !Tracking(590413)) return;
+            module.CompleteMyriad(590413, slot, true);
+        }
+
+        private bool CompleteMyriad(int id, int slot, bool atDoor = false)
+        {
+            var task = MyriadContracts.Find(id);
+            if (atDoor && (id != 590413 || OutsideBase())) return false;
+            if (task == null || Current != this || !InLevel() || (!atDoor && !MyriadRaidScene.IsActiveScene)
+                || slot != SavesSystem.CurrentSlot || !Tracking(id) || persistence.DeliveryActive) return false;
+            if ((data.MyriadGoals & task.GoalBit) != 0) return true;
+            if (!Commit(next => next.MyriadGoals |= task.GoalBit)) return false;
+            Changed();
+            return true;
         }
 
         internal static bool Tracking(int id)
@@ -294,6 +363,7 @@ namespace BossRush
 
         private static string PackOfFact(NpcQuestFact fact)
         {
+            if (MyriadContracts.ForFact(fact) != null) return BossRushPackIds.Myriad;
             switch (fact)
             {
                 case NpcQuestFact.ZhaboLetterRead:
@@ -396,6 +466,7 @@ namespace BossRush
         /// </summary>
         private static bool Unlocked(NpcQuestData d, NpcQuestDef q)
         {
+            if (q.QuestId == 590413 && MyriadRuntimeModule.Persistence?.Load().SignedBefore != true) return false;
             if (q.Index == 0 || d.IsDone(q.Chain, q.Index - 1)) return true;
             NpcQuestDef previous = NpcQuestCatalog.Quest(q.Chain, q.Index - 1);
             return previous != null && !PacksOk(previous) && Unlocked(d, previous);
@@ -425,7 +496,18 @@ namespace BossRush
         private bool CanDeliver(NpcQuestDef q)
         {
             NpcQuestData d = Data;
-            if (q.Chain >= NpcQuestCatalog.FirstMoonwatchChain && !GateOpen(q.Chain)) return false;
+            if (q.QuestId == 590413 && !OutsideBase())
+            {
+                // 只扩展听鼓的交付地点，接取仍须回到万间。提前关惊喜不能提前请出黄先生。
+                if (d == null || d.Accepted[q.Chain] != q.Index + 1 || !Enabled(q) ||
+                    !BossRushPacks.IsOn(BossRushPackIds.Myriad)) return false;
+                var story = MyriadRuntimeModule.Persistence?.Load();
+                var host = hosts[q.Chain];
+                if (story == null || !story.SignedBefore || !story.HuangAtBase ||
+                    host == null || !host.Owner || !host.Owner.gameObject.activeInHierarchy) return false;
+            }
+            else if (q.Chain >= NpcQuestCatalog.FirstMoonwatchChain && !GateOpen(q.Chain)) return false;
+            if (MyriadContracts.Find(q.QuestId)?.GrantsService == true && MyriadRuntimeModule.Persistence?.Writable != true) return false;
             return d != null && persistence.Writable && d.Accepted[q.Chain] == q.Index + 1 && !d.IsDone(q.Chain, q.Index)
                 && (!q.IsKill || d.Kills[q.Chain] >= q.KillGoal) && FactsDone(q) && InLevel() && PlayerAlive()
                 && (q.Exp <= 0 || Duckov.EXPManager.Instance != null);
@@ -442,6 +524,12 @@ namespace BossRush
 
         private static int FactProgress(NpcQuestFact fact)
         {
+            var task = MyriadContracts.ForFact(fact);
+            if (task != null)
+            {
+                var d = Current?.Data;
+                return d != null && (d.MyriadGoals & task.GoalBit) != 0 ? 1 : 0;
+            }
             int side = MoonwatchContracts.Index(fact);
             if (side >= 0) return MoonwatchRuntimeModule.Zones?.Completed(side) == true ? 1 : 0;
             switch (fact)
@@ -465,6 +553,8 @@ namespace BossRush
 
         private static string FactText(NpcQuestFact fact)
         {
+            var task = MyriadContracts.ForFact(fact);
+            if (task != null) return L10n.T(task.GoalZh, task.GoalEn);
             int side = MoonwatchContracts.Index(fact);
             if (side >= 0)
                 foreach (var q in NpcQuestCatalog.Quests)
@@ -488,6 +578,9 @@ namespace BossRush
         /// <summary>苇白 / 浮舟 / 钟守接在各自原有的航路任务之后；折翎要先和解或者打赢他。其余没有门槛。</summary>
         private bool GateOpen(int chain)
         {
+            if (chain >= NpcQuestCatalog.FirstMyriadChain)
+                return MyriadRaidScene.Enabled && MyriadRaidScene.IsActiveScene && MyriadRuntimeModule.Persistence != null
+                    && BossRushPacks.IsOn(BossRushPackIds.Myriad);
             if (chain >= NpcQuestCatalog.FirstMoonwatchChain) return MoonwatchRaidScene.Enabled && MoonwatchRaidScene.IsActiveScene;
             switch (chain)
             {
@@ -543,7 +636,17 @@ namespace BossRush
         private bool Accept(NpcQuestDef q, out string message)
         {
             message = Later(q.Chain);
-            if (!CanOffer(q) || !Commit(d => { d.Accepted[q.Chain] = q.Index + 1; d.Kills[q.Chain] = 0; })) return false;
+            if (!CanOffer(q)) return false;
+            var task = MyriadContracts.Find(q.QuestId);
+            // 只有四角屋认可此前已合的缝。其余任务一律从接取之后开始计。
+            bool corners = q.QuestId == 590411 && MyriadRuntimeModule.Persistence?.Load().Seams == 15;
+            if (!Commit(d =>
+            {
+                d.Accepted[q.Chain] = q.Index + 1;
+                d.Kills[q.Chain] = 0;
+                if (task != null)
+                    d.MyriadGoals = corners ? d.MyriadGoals | task.GoalBit : d.MyriadGoals & ~task.GoalBit;
+            })) return false;
             message = L10n.T(q.AcceptZh, q.AcceptEn);
             Changed();
             return true;
@@ -561,8 +664,21 @@ namespace BossRush
                 paidNow = true;
                 pendingPayments.Add(q.QuestId);
             }
-            if (!Commit(d => { d.Accepted[q.Chain] = 0; d.Kills[q.Chain] = 0; d.Done[q.Chain] |= 1 << q.Index; }))
+            var task = MyriadContracts.Find(q.QuestId);
+            var services = task?.GrantsService == true ? MyriadRuntimeModule.Persistence : null;
+            int slot = SavesSystem.CurrentSlot;
+            bool granted = services != null && (services.Load().Services & (1 << task.Resident)) == 0;
+            if (granted && !services.SetService(task.Resident, true)) return false;
+            if (slot != SavesSystem.CurrentSlot || !Commit(d =>
             {
+                d.Accepted[q.Chain] = 0;
+                d.Kills[q.Chain] = 0;
+                d.Done[q.Chain] |= 1 << q.Index;
+                if (task != null) d.MyriadGoals &= ~task.GoalBit;
+            }))
+            {
+                if (granted && slot == SavesSystem.CurrentSlot && !services.SetService(task.Resident, false))
+                    Debug.LogWarning(LogTag + " 万间优惠未能撤回，交付事实仍须核对。quest=" + q.QuestId);
                 if (paidNow && BossRushMoneyTransfer.TryDebit(q.Money, true, true, "NpcQuests"))
                 {
                     pendingPayments.Remove(q.QuestId);
@@ -598,8 +714,19 @@ namespace BossRush
             return true;
         }
 
+        private static MyriadCommission CurrentMyriad(int chain)
+        {
+            if (chain < NpcQuestCatalog.FirstMyriadChain || chain >= NpcQuestCatalog.ChainCount) return null;
+            var d = Current?.Data;
+            int index = d == null ? 0 : Math.Max(0, d.Accepted[chain] - 1);
+            var def = NpcQuestCatalog.Quest(chain, index);
+            return def == null ? null : MyriadContracts.Find(def.QuestId);
+        }
+
         private static string Later(int chain)
         {
+            var task = CurrentMyriad(chain);
+            if (task != null) return L10n.T(task.WaitZh, task.WaitEn);
             switch (chain)
             {
                 case NpcQuestCatalog.Dingdang: return L10n.T("叮当的锤子卡住了，等一下再说！", "Dingdang's hammer is stuck. Hold on a sec!");
@@ -630,6 +757,8 @@ namespace BossRush
 
         private static string NotYet(int chain)
         {
+            var task = CurrentMyriad(chain);
+            if (task != null) return L10n.T(task.WaitZh, task.WaitEn);
             switch (chain)
             {
                 case NpcQuestCatalog.Dingdang: return L10n.T("还没好呢！叮当等着。", "Not done yet! Dingdang is waiting.");
@@ -865,7 +994,11 @@ namespace BossRush
         private void RefreshGiverMarkers()
         {
             for (int i = 0; i < hosts.Length; i++)
-                if (hosts[i] != null && hosts[i].Giver != null) OfficialQuestGiverLocator.RefreshMarker(hosts[i].Giver);
+                if (hosts[i] != null && hosts[i].Giver != null)
+                {
+                    OfficialQuestGiverLocator.RefreshMarker(hosts[i].Giver);
+                    RefreshPaperDoor(i, hosts[i]);
+                }
             SkyIslandOfficialQuestGivers.RefreshMarkers(); // 苇白 / 浮舟 / 钟守挂在岛上原有的给予者下面
         }
     }

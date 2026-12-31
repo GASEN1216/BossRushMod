@@ -172,6 +172,9 @@ def check_options():
 
 # (文件, 方法名, 必须出现的判定, 为什么)
 ENTRY_GATES = [
+    ("Myriad/MyriadRuntimeModule.cs", None, "[BossRushPack(BossRushPackIds.Myriad)]", "万间纸门和场景只在订阅后加载"),
+    ("Myriad/MyriadSession.cs", "CanEnter", "!BossRushPacks.IsOn(BossRushPackIds.Myriad)", "万间纸门和快速出发"),
+    ("Integration/Myriad/MyriadPlans.cs", "Ready", "!BossRushPacks.IsItemOn(sheet)", "万间工作台配方不在缺包时解锁或产出"),
     ("Common/Packs/BossRushPacks.cs", "IsOn", "string.IsNullOrEmpty(packId)", "空包 id 按核心算（官方 Boss、核心物品没有归属行）"),
     ("Integration/NPCs/Common/NPCModuleRegistry.cs", "SpawnForCurrentScene", "BossRushPacks.IsOn(module.Pack)", "伙伴 NPC 按包刷出"),
     ("Integration/NPCs/Common/NPCModuleRegistry.cs", "ShouldSpawnAnyInScene", "BossRushPacks.IsOn(module.Pack)", "伙伴 NPC 按包刷出"),
@@ -271,6 +274,32 @@ def check_entry_gates():
             fail(rel + ": " + method + " 缺包判定 " + token + "（" + why + "）")
 
 
+def check_myriad_items():
+    # Enabled 是整图发布开关。分包开关只能挡住来路，不能让存档里的 42 件物品丢失。
+    scene = mask_literals(read("Myriad/MyriadRaidScene.cs"))
+    if not re.search(r"\bbool\s+Enabled\s*\{\s*get\s*\{\s*return\s+true\s*;\s*\}\s*\}", scene):
+        fail("MyriadRaidScene.Enabled 不能跟随订阅变化，物品和收集品依赖它恢复")
+    for rel in ("Integration/Myriad/MyriadEquipmentModels.cs", "Integration/Myriad/MyriadItems.cs"):
+        source = mask_literals(read(rel))
+        if re.search(r"\bBossRushPacks\s*\.\s*(?:IsItemOn|IsOn)\s*\(|\bMyriadRaidScene\s*\.", source):
+            fail(rel + "：万间已获得物品及材质不随地图包开关")
+    for rel, token in (
+        ("Integration/BossRushDynamicItemRegistry.cs", "FallbackLoader = MyriadItems.EnsureRuntimeRegistration"),
+        ("Integration/Items/ItemContentRegistry.cs", "MyriadItems.RegisterConfigurators()"),
+        ("Integration/BossRushIntegrationRuntimeModule_ContentRegistration.cs", "MyriadItems.InjectLocalization()"),
+        ("Integration/BossRushIntegrationRuntimeModule.cs", "MyriadItemRuntime.Subscribe()"),
+    ):
+        source = mask_literals(read(rel))
+        pos = source.find(token)
+        if pos < 0:
+            fail(rel + "：缺少万间物品接线 " + token)
+            continue
+        heads = [header_before(source, start) for start, end in brace_pairs(source).items() if start < pos < end]
+        heads.append(source[source.rfind("\n", 0, pos) + 1:pos])
+        if any("BossRushPacks." in header for header in heads):
+            fail(rel + "：不能按包拦截旧物品 " + token)
+
+
 def check_map_travel():
     code = clean_source(read("ModMapTravel/ModMapTravelCatalog.cs"))
     made = len(re.findall(r"\bnew\s+ModMapTravelDestination\b", code))
@@ -324,6 +353,7 @@ def main():
     check_view_labels()
     check_entry_gates()
     check_map_travel()
+    check_myriad_items()
     check_collection_series()
     if errors:
         print("PackEntryGateGuard FAIL（" + str(len(errors)) + " 处）")

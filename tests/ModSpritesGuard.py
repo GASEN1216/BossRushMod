@@ -144,8 +144,10 @@ def validate(root=ROOT):
         errors.append("MapThumbnailCache 取图的写法变了：同步本守卫的预览图清单核对")
     packed = {row["path"] for row in json.loads(raw("tools/production_icon_manifest.json"))["icons"]}
     named = re.findall(r'\bPreview\s*=\s*"([^"]+)"', clean_source(raw("ModMapTravel/ModMapTravelCatalog.cs")))
-    if len(named) != 4:
-        errors.append("快速出发目录应有四张预览图名，实际 %d" % len(named))
+    expected = {name + "-preview.png" for name in ("tidegate", "lastshift", "skyisland", "moonwatch", "myriad")}
+    if set(named) != expected or len(named) != len(expected):
+        errors.append("快速出发目录应有五张不同的预览图。缺少 %s，多出 %s，实际登记 %d 项" %
+                      (sorted(expected - set(named)), sorted(set(named) - expected), len(named)))
     for path in sorted((root / "Assets" / "SpawnPoints").glob("*.json")):
         named += re.findall(r'"previewImageName"\s*:\s*"([^"]+)"', path.read_text(encoding="utf-8-sig"))
     for name in sorted(set(named)):

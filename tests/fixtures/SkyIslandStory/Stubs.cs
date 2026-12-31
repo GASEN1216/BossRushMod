@@ -94,6 +94,7 @@ namespace BossRush
     internal static class BossRushEventBus { internal static void Publish(object data) { } }
     internal class BossRushAchievementUnlockedEvent { internal BossRushAchievementUnlockedEvent(object data) { } }
     internal static class MoonwatchRaidScene { internal static bool Enabled = true; }
+    internal static class MyriadRaidScene { internal static bool Enabled = true; }
     internal static class CodexTuning
     {
         public const long MilestoneCashFirstEntry = 50000, MilestoneCashTen = 150000, MilestoneCashTwenty = 400000,

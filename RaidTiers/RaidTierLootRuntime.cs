@@ -175,7 +175,10 @@ namespace BossRush
 
             int cap = Mathf.Clamp(qualityCap, 1, 8);
             int floorQ = Mathf.Clamp(minQuality, 1, cap);
-            AddTemplatedItems(inv, extra, floorQ, cap, IsSkyIslandActive());
+            // 万间和天空岛的单件上限相同；追加奖励也须过滤，品质上限仍各按本图。
+            bool capValue = IsSkyIslandActive() ||
+                string.Equals(RaidTierRuntimeModule.ActiveMapId, MyriadRaidScene.SceneId, StringComparison.Ordinal);
+            AddTemplatedItems(inv, extra, floorQ, cap, capValue);
         }
 
         private static int RollExtraCount(float expected, int maxExtra)

@@ -2,12 +2,12 @@
 
 ### What they are
 
-- Old objects that sometimes turn up as an extra crate slot: 118 in total, in ten map sets, two global sets and a handful of treasures.
+- Old objects that sometimes turn up as an extra crate slot: 136 in total, in eleven map sets, two global sets and a handful of treasures.
 - Sell them, log them in the album for set cash and permanent bonuses, gift them to NPCs, or display them at base.
 
 ### Where they come from
 
-- Scene crates on the official raid maps (Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Storm Zone, Experimental Area 37) and on Qinglan Archipelago, Tidegate, Last Shift Yard and Moonwatch Vale.
+- Scene crates on the official raid maps (Ground Zero, Hidden Warehouse, Farm Town, J-Lab, Storm Zone, Experimental Area 37) and on Qinglan Archipelago, Tidegate, Last Shift Yard, Moonwatch Vale and The Myriad.
 - A crate rolls **only the first time you open it**; a hit adds **one extra slot**, and rarer pieces take longer to search.
 - **Their own pool: never a vanilla slot or vanilla odds.** Not in the Wishing Fountain, the Daily or any random reward pool.
 - Ordinary crates about 1 in 25; high-value crates (safes, weapon crates, tactical crates, computer cases, J-Lab crates, treasure chests) about 1 in 8.
@@ -17,9 +17,9 @@
 - Qinglan Archipelago caps at tier 6; Tidegate's underwater crates cap at tier 4.
 - In Moonwatch Vale, risk cabinets, the gantry salvage crate, the vault room and the prop moon's shard heap count as high-value crates.
 
-### Ten map sets and two global sets
+### Eleven map sets and two global sets
 
-- Map sets only drop on their map, 8 pieces each, 18 for Moonwatch Vale; global sets (11 pieces) drop anywhere.
+- Map sets only drop on their map, usually 8 pieces each. Moonwatch Vale and The Myriad each have 18. Global sets (11 pieces) drop anywhere.
 - **Ground Zero**: Faded Missing-Duck Poster, Ground Zero Bus Pass, Gas Station Gold Card, Scout Whistle, Waddle Race Bronze Medal, Hand-Drawn Shortcut Map, Gilded Doorplate "No. 0", Founding Residents' Photo
 - **Hidden Warehouse**: Clerk's Ballpoint Pen, Container Seal, Forklift Keychain, Stocktake Clipboard, Brass Shelf Plate, Clerk of the Year Pennant, Antique Scale Weight, Smuggled Porcelain Vase
 - **Farm Town**: Horseshoe, Straw Duck Doll, Heaviest Pumpkin Ribbon, Old Wu's Kazoo Score, Windmill Model, Market Bell, Heirloom Pickle Crock, Harvest Festival Trophy
@@ -32,6 +32,9 @@
 - **Moonwatch Vale**: Scene 7 Clapperboard, Dam Commuter Pass, Worker Tag No. 41, Spillway Siren Lens, Film Splicer, Unit 3 Nameplate
 - Moonwatch Vale (cont.): Director's Megaphone, Shard of the Prop Moon, Dam Builder's Rosette, Factory Director's Abacus, Vet's Stethoscope, Poacher's Fang Necklace
 - Moonwatch Vale (cont.): Reservoir Eave Tile, Teahouse Clapper, Moonwatch Dam Night Tour Magnet, Miniature Dam, Laser Reflector, Twenty Years of Moon Charts
+- **The Myriad**　Brass Door Stud (Galleries), Lantern Tassel (Rooftops), Stack of Window Paper (Storeroom), Luban Puzzle (Carpenter's Shop), Bamboo Copter (Schoolroom), Half an Ink Stick (Study)
+- **The Myriad**　Clay Tea Toad (Tea Room), Nine Linked Rings (Bedroom), Little Shadow General (Stage), Gilt Lunch Carrier (Kitchen), Revolving Lantern Drum (Rooftops), Kaleidoscope (Studio)
+- **The Myriad**　Blank Doorplate (Galleries), Self-Turning Almanac (Bell Room), Drawer No. 101 (Hall of Drawers), House in a Bottle (The Depths), Gold Filigree Birdcage (Aviary), Plan of the Myriad (A rare find in cabinets holding the finest goods)
 - **Arena Legends** (global): Duck Cup Ticket Stub, Arena Glow Stick, Punched Ticket Card, Dragon Scale Rubbing, Phantom Witch's Candle Stub, Signed Sandstorm Sandbag
 - Arena Legends (cont.): Infinite Hell Counter, Champion Belt Buckle, Soulreaper Crystal Ball, Skyburner's Broken Horn, Black Market Gold Belt
 - **Companions' Keepsakes** (global): Awen's Old Staff Badge, Daily First Issue, Wishing Fountain Coin, Yu Zhi's Nurse Cap Pin, Dingdang's First Hammer, Relic Nest Eggshell Fossil
@@ -47,7 +50,7 @@
 
 - One arrives with the parcel every December; never found in crates.
 - 2026: **Little Pig Shark's Notes · 2026**, tier 6.
-- Loggable on its own album page, but not part of the 118 and not part of set rewards.
+- Loggable on its own album page, but not part of the 136 and not part of set rewards.
 
 ### Value
 
@@ -75,9 +78,10 @@
 - Tidegate: 30,000 cash, max hydration +20
 - Last Shift Yard: 30,000 cash, hearing +15%
 - Moonwatch Vale: 60,000 cash, view distance +10%
+- The Myriad · 225,000 cash, +1 backpack slot and +2 kg carry weight
 - Arena Legends: 150,000 cash, headshot damage +10%
 - Companions' Keepsakes: 150,000 cash, backpack slots +3
-- All 12 sets complete: another 500,000 cash, plus carry weight +3 kg and backpack slots +1
+- All 13 sets complete: another 500,000 cash, plus carry weight +3 kg and backpack slots +1
 
 ### On display
 

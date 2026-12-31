@@ -10,6 +10,12 @@ using System.Reflection;
 public struct CraftingFormula
 {
     public string id;
+    public ItemEntry result;
+    public struct ItemEntry { public int id, amount; }
+    public Duckov.Economy.Cost cost;
+    public string[] tags;
+    public bool unlockByDefault, lockInDemo, hideInIndex;
+    public string requirePerk;
 }
 
 /// <summary>官方 CraftingFormulaCollection：私有字段 list（注册表经 AccessTools.Field 反射取），静态 Instance。</summary>
@@ -25,6 +31,11 @@ public class CraftingFormulaCollection
     }
 
     internal List<CraftingFormula> Peek { get { return list; } }
+    public static bool TryGetFormula(string id, out CraftingFormula formula)
+    {
+        formula = Instance.list.Find(x => x.id == id);
+        return formula.id == id;
+    }
 }
 
 namespace HarmonyLib
@@ -61,7 +72,11 @@ namespace ItemStatsSystem
 
 namespace ItemStatsSystem.Items
 {
-    internal sealed class Slot { }
+    internal sealed class Slot
+    {
+        internal Item Content;
+        internal void Unplug() { Content = null; }
+    }
 }
 
 namespace BossRush
@@ -91,6 +106,7 @@ namespace BossRush
     /// <summary>生产 ZhurongFormula.Entry() 的替身：Id、LogPrefix、ListMissingWarning 与生产逐字相同（守卫核）；Build 只造 id。</summary>
     internal static class ZhurongFormula
     {
+        internal const string WorkbenchTag = "WorkBenchAdvanced";
         internal static CraftingRecipe Entry()
         {
             return new CraftingRecipe

@@ -41,6 +41,7 @@ namespace BossRush
             SkyIslandSceneReferenceBridge.SceneId,
             TidegateRaidScene.SceneId,
             LastShiftRaidScene.SceneId,
+            MyriadRaidScene.SceneId,
         };
 
         static RaidTierConfig()
@@ -132,6 +133,7 @@ namespace BossRush
         {
             return string.Equals(mapId, SkyIslandSceneReferenceBridge.SceneId, StringComparison.Ordinal)
                 || string.Equals(mapId, TidegateRaidScene.SceneId, StringComparison.Ordinal)
+                || (MyriadRaidScene.Enabled && string.Equals(mapId, MyriadRaidScene.SceneId, StringComparison.Ordinal))
                 || (MoonwatchRaidScene.Enabled && string.Equals(mapId, MoonwatchRaidScene.SceneId, StringComparison.Ordinal))
                 || string.Equals(mapId, LastShiftRaidScene.SceneId, StringComparison.Ordinal);
         }
@@ -334,6 +336,7 @@ namespace BossRush
                 case "Level_StormZone_Main": return L10n.T("风暴区", "Storm Zone");
                 case SkyIslandSceneReferenceBridge.SceneId: return L10n.T("天空岛", "Sky Islands");
                 case TidegateRaidScene.SceneId: return L10n.T("潮闸镇", "Tidegate");
+                case MyriadRaidScene.SceneId: return MyriadRaidScene.DisplayName;
                 case MoonwatchRaidScene.SceneId: return L10n.T("望月川", "Moonwatch Vale");
                 case LastShiftRaidScene.SceneId: return L10n.T("末班编组站", "Last Shift Yard");
                 default: return mapId;

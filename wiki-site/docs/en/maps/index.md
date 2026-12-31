@@ -1,6 +1,6 @@
 # Map Overview
 
-9 BossRush arena maps, plus four separate raid maps: Sky Islands · Qinglan by the base boat, Tidegate by raft from the bunker sewer, Last Shift Yard from the official Hidden Warehouse map, and Moonwatch Vale via the Dam Commuter Bus in the base garage (behind door 13).
+9 BossRush arena maps, plus five separate raid maps: Sky Islands · Qinglan by the base boat, Tidegate by raft from the bunker sewer, Last Shift Yard from the official Hidden Warehouse map, Moonwatch Vale via the Dam Commuter Bus in the base garage (behind door 13), and [The Myriad](./myriad-rooms.md) through the paper door in the base hall.
 
 ## Map List
 
@@ -48,16 +48,17 @@
 
 ## Quick Departure
 
-- The end of the official departure map now lists Tidegate, Last Shift Yard, the Sky Islands and Moonwatch Vale, in that order. They start locked.
-- Reach a map the usual way once and find its travel signpost: an unmarked one sends a tall golden beam into the sky with a glowing ring at its foot, and it shows on the M map with a signpost icon. Hold interact for 2 seconds to mark it and that map opens up. A marked signpost keeps just a lamp, and its map icon turns pale and reads "marked".
-- After that, pick it straight from the departure map. Like an official map, you confirm, choose a Raid Tier, then pay the entry fee and go.
-- The entry fee is charged every trip: Last Shift Yard **2000**, Tidegate **3000**, Moonwatch Vale **3000**, Sky Islands **5000**. It comes out of your account balance first, then your carried cash.
-- The old routes (ticket gate, raft, bus, boat) stay free. Quick Departure only saves the walk; you still arrive at the usual starting point. Last Shift Yard also leaves straight from base, with no stop in the Warehouse.
+- Only enabled maps appear at the end of the official departure list. With all five enabled, you’ll see Tidegate, Last Shift Yard, Sky Islands, Moonwatch Vale and The Myriad in that order. Each starts locked.
+- Take the usual route to find the travel signpost. On the first four maps, look for a golden beam with a glowing ring at its foot, or press M to find the signpost icon. In The Myriad, look for two points of starlight above a warm lamp beside the Eaves Gate where you arrived.
+- Hold Interact for 2 seconds to mark the signpost for free. The beam or stars disappear and the lamp stays lit. On the first four maps, the icon also turns pale and reads “marked”. Return to base to finish saving.
+- If the game closes unexpectedly, you can revisit the same map and mark the signpost again for free. Even if the lamp is lit, hold Interact for 2 seconds at the “Re-mark Travel Signpost” prompt.
+- Once a destination opens, select it and choose your Raid Tier. You only pay when you confirm Quick Departure. Each one-way trip costs **3000** for Tidegate, **2000** for Last Shift Yard, **5000** for Sky Islands, **3000** for Moonwatch Vale and **3000** for The Myriad. Payment comes from your account balance first, then your carried cash.
+- The ticket gate, raft, bus, boat and paper door stay free. Quick Departure takes you to the usual starting point. You can go straight from base to Last Shift Yard without stopping at the Warehouse.
 - Unlocks belong to the save slot, so each slot marks its own.
 
 ## Transition Scenes
 
-- Heading to the Sky Islands, Tidegate, Last Shift Yard or Moonwatch Vale, or into any BossRush mode or Zombie Mode, the loading screen is a small scene of that place with your duck standing in front.
+- Heading to the Sky Islands, Tidegate, Last Shift Yard, Moonwatch Vale or The Myriad, or into any BossRush mode or Zombie Mode, the loading screen is a small scene of that place with your duck standing in front.
 - The duck wears whatever you have on.
 - Setting out, extracting and falling each get their own scene, with different light and words.
 - The setting-out scene waits for a click before the map loads.

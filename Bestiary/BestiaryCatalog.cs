@@ -335,7 +335,30 @@ namespace BossRush
         internal readonly List<BestiaryCritter> Critters = new List<BestiaryCritter>();
 
         // 访客图只在本次会话内挂接。不可追加到按序号排物品的 Biomes 列表。
-        internal BossRushJsonValue VisitorConfig;
+        private readonly Dictionary<string,BossRushJsonValue> visitorMaps =
+            new Dictionary<string,BossRushJsonValue>(StringComparer.Ordinal);
+
+        internal BossRushJsonValue VisitorConfig
+        {
+            get { return VisitorFor("BossRush_Moonwatch"); }
+            set { if(value!=null) AddVisitor(value); }
+        }
+
+        internal BossRushJsonValue VisitorFor(string scene)
+        {
+            BossRushJsonValue config;
+            return scene!=null && visitorMaps.TryGetValue(scene,out config)?config:null;
+        }
+
+        internal bool AddVisitor(BossRushJsonValue config)
+        {
+            var scene=config?.GetString("scene","");
+            var id=config?.GetString("id",scene=="BossRush_Moonwatch"?"Moonwatch":"");
+            if(string.IsNullOrEmpty(scene) || string.IsNullOrEmpty(id) || visitorMaps.ContainsKey(scene))return false;
+            foreach(var previous in visitorMaps.Values)if(previous.GetString("id","Moonwatch")==id)return false;
+            visitorMaps.Add(scene,config);
+            return true;
+        }
         internal BestiaryBiome Visiting { get; set; }
         internal readonly List<BestiaryFamily> Visitors = new List<BestiaryFamily>();
 
@@ -415,7 +438,10 @@ namespace BossRush
                 int version;
                 if (!root.TryGetInt("schemaVersion", out version)) { error = "schemaVersion 不是整数"; return false; }
                 var result = new BestiaryCatalogData { SchemaVersion = version };
-                result.VisitorConfig = root.GetObject("visitorMap");
+                List<BossRushJsonValue> visits;
+                if (!root.TryGetArray("visitorMap", out visits)) result.VisitorConfig = root.GetObject("visitorMap");
+                else foreach (var config in visits)
+                    if (!result.AddVisitor(config)) { error = "visitorMap 缺少或重复场景或标识"; return false; }
                 if (result.SchemaVersion != SchemaVersion) { error = "schemaVersion=" + result.SchemaVersion; return false; }
                 List<BossRushJsonValue> biomes, families, critters;
                 if (!root.TryGetArray("biomes", out biomes) || biomes.Count == 0) { error = "biomes 必须是非空数组"; return false; }

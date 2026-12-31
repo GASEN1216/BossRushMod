@@ -4,6 +4,7 @@
 
 **真实生产逻辑**（直接编译，不复制）：
 - `Integration/Collectibles/CollectibleCatalog.cs`：物品表；
+- `CollectionSeriesBonus.cs`，加载收藏册后重新计算两种永久加成，用角色属性替身检查重复登记和卸载。
 - `CollectibleTuning.cs`：档次权重、官方箱子名键分档、场景到系列、集齐奖励、送礼偏好 `LikedGiftAffinity`；
 - `CollectibleLootRoller.cs`：抽签与本趟账本 `CollectibleRaidLedger`；
 - `CollectionBookPersistence.cs`：存档编解码与登记规划 `CollectionRegistration.Plan`；
@@ -47,6 +48,8 @@
   - 保险箱、武器箱算高价值，普通箱和未知名键算普通；
   - 宠物背包、快递箱、爱心箱、任务箱排除；
   - 37 号实验区的主场景是 `Level_SnowMilitaryBase_Main`。
+
+**万间收藏册**覆盖 18 件的编号、品质、售价上限、中英切换、独立开关和两个地图同时开启。登记 17 件时没有奖励，第 18 件重复放入也只发一次 225,000。旧档的全册奖励不会重发。关闭再开后登记记录保留。切换角色时移除旧角色的背包和负重加成，在新角色身上只加一次。测试用内存数据和角色替身，不涉及真实存档。
 
 **不覆盖**，留给 Windows 编译与实机验证：
 - 开箱当刻同步塞物品、满箱扩一格；

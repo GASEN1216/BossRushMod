@@ -89,7 +89,10 @@ namespace BossRush
                 az[k] = avoid[k].Position.z;
             }
             var chosen = new List<int>(biome.HabitatCount);
-            BestiaryHabitatRules.Plan(sx, sz, blocked, ax, az, biome.HabitatCount, seed, chosen);
+            if (biome.Id == "Myriad")
+                BestiaryHabitatRules.PlanRoofs(sx, sz, blocked, ax, az, biome.HabitatCount, seed, chosen, MyriadGrid.Width, MyriadGrid.Height);
+            else
+                BestiaryHabitatRules.Plan(sx, sz, blocked, ax, az, biome.HabitatCount, seed, chosen);
             for (int i = 0; i < chosen.Count; i++)
             {
                 Den d = sites[chosen[i]];
@@ -100,6 +103,21 @@ namespace BossRush
             for (int i = 0; i < n; i++) if (blocked[i]) blockedCount++;
             Debug.Log(BestiaryData.LogPrefix + "HABITATS biome=" + biome.Id + " planned=" + dens.Count + "/" + biome.HabitatCount
                 + " candidates=" + n + " blocked=" + blockedCount + " offGround=" + offGround + " sites=" + Ids());
+        }
+
+        // 固定窝的身份和清窝进度不变，循环换位后只重挂搬走的点。
+        internal void SyncHaunts(List<BestiaryPoint> points)
+        {
+            if (disposed || points == null) return;
+            for (int i = 0; i < dens.Count; i++)
+            {
+                var d = dens[i];
+                if (!d.Haunt || d.Nest.Site >= points.Count) continue;
+                var center = points[d.Nest.Site].Position;
+                if (d.Center == center) continue;
+                d.Center = center;
+                if (d.Pin != 0) { pins.Remove(d.Pin); d.Pin = 0; }
+            }
         }
 
         // ---------------- 每秒 ----------------
@@ -157,6 +175,7 @@ namespace BossRush
         }
 
         internal bool IsEye(int den) { return den >= 0 && den < dens.Count && dens[den].Eye; }
+        internal bool Marked(int den) { return !dens[den].Nest.Cleared || dens[den].HoldPin; }
         internal void HoldPin(int den, bool hold) { dens[den].HoldPin = hold; }
         internal BestiaryNest NestOf(int den) { return dens[den].Nest; }
         internal Vector3 Center(int den) { return dens[den].Center; }

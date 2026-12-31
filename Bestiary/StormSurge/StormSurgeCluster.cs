@@ -36,6 +36,15 @@ namespace BossRush
             {
                 root = new GameObject("BossRush_StormCluster");
                 root.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+                // 绑在瓦面上。跟着实际房屋换边，玩家换到底层时同屋面一起收起。
+                var roof = MyriadWorld.Visit;
+                MyriadHouse tile = null;
+                if (roof != null)
+                {
+                    tile = roof.Find(MyriadDeck.Eaves, position);
+                    if (tile == null || !MyriadWorld.OnRoof) { Destroy(root); return null; }
+                    root.transform.SetParent(tile.Visual, true);
+                }
                 GameObject template = BestiaryBodyAssets.AcquireColliderFile(ModelFile);
                 GameObject copy;
                 try
@@ -46,6 +55,8 @@ namespace BossRush
                 catch { BestiaryBodyAssets.Release(); throw; }
                 // 单块模型：模板底下只有 part_00 一块，看得见的网格就是碰撞。
                 Transform part = copy.transform.GetChild(0);
+                // 万间的敌人沿路径追到最后几米仍会做胶囊扫掠，实体要进入本层的墙体掩码。
+                if (tile != null) part.gameObject.layer = 6;
                 MeshCollider solid = part.gameObject.AddComponent<MeshCollider>();
                 solid.sharedMesh = part.GetComponent<MeshFilter>().sharedMesh;
 
@@ -64,6 +75,12 @@ namespace BossRush
                 cluster.reach = trigger;
                 cluster.handle = handle.AddComponent<StormSurgeClusterHandle>();
                 cluster.handle.Bind(cluster);
+                if (tile != null && !roof.BindCrystal(tile, cluster))
+                {
+                    root.SetActive(false);
+                    Destroy(root);
+                    return null;
+                }
                 cluster.glow = BestiaryFxClusterGlow.Attach(root.transform);
                 CharacterMainControl main = CharacterMainControl.Main;
                 BestiaryFxStormTaint.Attach(root.transform, main != null ? main.transform : null);

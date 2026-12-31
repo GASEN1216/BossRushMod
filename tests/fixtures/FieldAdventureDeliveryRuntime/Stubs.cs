@@ -292,6 +292,11 @@ namespace BossRush
     public static class BossRushHudColors { public static Color WarningText; }
     public static class LocalizationHelper { public static void InjectLocalization(string key,string value) { SodaCraft.Localizations.LocalizationManager.Text[key]=value; } }
     public static class L10n { public static bool English; public static string T(string cn,string en) { return English?en:cn; } }
+    internal static class MyriadWorld
+    {
+        // 本夹具是普通出击图，调用此入口也应保留物件原有层级。
+        internal static void FollowDeck(Transform item, Transform fallback, bool counter=false) { }
+    }
     public static class FieldAdventureSupport
     {
         public static bool Ground=true, Raid=true;

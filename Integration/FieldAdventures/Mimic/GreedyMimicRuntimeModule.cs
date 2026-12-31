@@ -63,9 +63,12 @@ namespace BossRush
                 readyTime -= 1f;
                 if (readyTime > 0f) return;
                 Vector3 position;
+                var world = MyriadWorld.Visit;
+                if (world != null && !world.AdventureReady) return;
                 if (++spawnAttempts > 12) { spawned = true; return; }
                 // 远档整轮落空就退到近档：只认 20–36 米时，拥挤地图里 12 次尝试全落空，掷中的宝箱怪整趟都不出来。
                 if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, SpawnBands, out position)) return;
+                if (world != null && !world.AdventureFloor(position, 1.7f, 1.7f)) return;
                 // 成长后的箱体和药瓶远大于普通落点胶囊，额外预留完整模型净空。
                 if (Physics.CheckBox(position + Vector3.up * 3f, new Vector3(2.5f, 2.9f, 2.3f), Quaternion.identity,
                     Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) return;
@@ -99,6 +102,8 @@ namespace BossRush
             {
                 Vector3 position;
                 if (!FieldAdventureSupport.TryFindGroundBands(player.transform.position, DevSpawnBands, out position)) continue;
+                var world = MyriadWorld.Visit;
+                if (world != null && !world.AdventureFloor(position, 1.7f, 1.7f)) continue;
                 if (Physics.CheckBox(position + Vector3.up * 3f, new Vector3(2.5f, 2.9f, 2.3f), Quaternion.identity,
                     Duckov.Utilities.GameplayDataSettings.Layers.wallLayerMask, QueryTriggerInteraction.Ignore)) continue;
                 raidOwner = LevelManager.Instance;

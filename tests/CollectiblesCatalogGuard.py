@@ -137,7 +137,16 @@ def main():
     if "ItemAssetsCollection.InstantiateSync(typeId)" not in instantiate or "item.TypeID != typeId" not in instantiate:
         errors.append("CollectibleItems.InstantiateChecked 必须同步实例化并回读 TypeID")
 
-    # 4. 自研三图
+    # 万间的 18 件分属专门的系列，陈列和集齐加成不跟玩家是否在图里绑定。
+    catalog = sources["CollectibleCatalog.cs"]
+    rows = re.findall(r'new CollectibleDefinition\(BossRushItemIds\.(Myriad\w+), "(myriad_[a-z_]+)", CollectibleSeries.Myriad, (\d), (\d+),',catalog)
+    if len(rows)!=18 or len({x[0] for x in rows})!=18 or len({x[1] for x in rows})!=18 or any(int(x[3])>100000 for x in rows):
+        errors.append("万间 18 件收藏品的编号、图标与单价")
+    if "if (series == CollectibleSeries.Myriad) return 225000;" not in sources["CollectibleTuning.cs"] or \
+       "case CollectibleSeries.Myriad: return BossRushPackIds.Myriad;" not in sources["CollectionBookView.cs"]:
+        errors.append("万间收藏册门控或登记奖金额不符")
+
+    # 4. 自研图的首次开箱
     hooks = {
         "Tidegate/TidegateLoot.cs": ("CollectibleSeries.Tidegate", "CollectibleTuning.TidegateUnderwaterQualityCap"),
         "LastShiftYard/LastShiftLoot.cs": ("CollectibleSeries.LastShift", "CollectibleTuning.MaxQuality"),
@@ -256,6 +265,18 @@ def main():
         errors.append("收藏册页脚要写真实的登记不可用原因（RegisterBlockedReason），人在基地时不能只写「回到基地才能登记」")
     if "renderedCanRegister != canRegister" not in compact(method_body(sources["CollectionBookView.cs"], "private void Update()")):
         errors.append("收藏册开着时能不能登记变了要重刷，按钮和页脚不能停在打开那一刻")
+    # 一册可以排到第三行。没有滚动窗口时第三行会压在详情卡上，也点不着。
+    shelf = compact(method_body(sources["CollectionBookView.cs"], "private void BuildContent("))
+    fit = compact(method_body(sources["CollectionBookView.cs"], "private void FitGrid()"))
+    refill = compact(sources["CollectionBookView.cs"])
+    if "window.AddComponent<RectMask2D>()" not in shelf or "gridScroll.viewport = window.GetComponent<RectTransform>();" not in shelf \
+            or "gridScroll.content = grid;" not in shelf:
+        errors.append("收藏册的卡片网格要放在会裁切、能滚动的窗口里，第三行才不会压住详情卡")
+    if "int rows = Mathf.Max(1, (cards.Count + Columns - 1) / Columns);" not in fit \
+            or "grid.sizeDelta = new Vector2(0f, height);" not in fit \
+            or "Mathf.Clamp(y, 0f, Mathf.Max(0f, height - GridView))" not in fit \
+            or "SelectCard(keep ?? first); FitGrid();" not in refill:
+        errors.append("收藏册换系列后要按件数重算网格高度，并把选中的那一行露出来")
     # 关闭钮轴心在中心：中心离右沿至少半个按钮宽，否则「×」伸出面板描边（2026-11-19 实机反馈）。
     close = re.search(r'CreateButton\("CloseButton",[^;]*?new Vector2\(1f, 0\.5f\),\s*new Vector2\(([^,]+), 0f\)', sources["CollectionBookView.cs"], re.S)
     if not close or "Padding + CloseSize * 0.5f" not in close.group(1):
@@ -344,7 +365,7 @@ def main():
     required = ("if (def == null && extra == null) return;", "ExtraModel(item.TypeID)", "GetTemplate(def, item, extra)")
     if not all(t in ensure for t in required) or 'if (!MoonwatchRaidScene.Enabled) return null;' not in extra:
         errors.append("外借陈列模型需限定在独立物品表，遵守地图门控")
-    for key in ("random_teleport_potion", "mw_access_card", "mw_armory_key", "mw_film_canister",
+    for key in ("myriad_drum_token", "myriad_kuang_plaque", "random_teleport_potion", "mw_access_card", "mw_armory_key", "mw_film_canister",
                 "mw_claim_slip", "mw_master_negative", "mw_uncut_reel",
                 "mw_lift_crank", "mw_breaker_blade", "mw_pressure_lance", "mw_arrival_bell",
                 "mw_ash_treads", "mw_bear_trap_closed", "mw_bamboo_basket", "mw_guide_bullhorn", "mw_lunar_goggles"):

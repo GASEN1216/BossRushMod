@@ -270,6 +270,10 @@ namespace BossRush
                 };
         }
 
+        internal static readonly string[][] MyriadSeen = { L("看这块檐瓦，爪印从瓦沟一路爬到脊上。咦，这里还有根飞羽，羽尖上也沾着瓦灰！", "See these claw marks? All the way from the gutter to the ridge. Oh, and a flight feather! Tile dust on the tip too!") };
+        internal static readonly string[][] MyriadChoices = { L("说说那座没边的楼。", "Tell me about the house with no edges."), L("改天吧", "Some other day") };
+        internal static readonly string[][] MyriadSurvey = { L("量地人那三张纸我刚摊桌上，刚卷袖子又抖出半截粉笔，跟我桌角那截一般长！……别笑了，刚才我回头时，分明看见镜子里那个我还没来得及转过头。真吓人，快帮我收起来。", "Laid the surveyor pages on my desk, rolled up my sleeve, and another half-stick dropped out matching mine chip for chip! ...Stop laughing. When I looked away just now, the reflection took half a second too long to turn with me. Put those away.") };
+
         internal static readonly string[][] HollowLeaveAsk = { L("看够了？我是看不够。", "Seen enough? I never do.") };
         internal static string[][] HollowLeaveChoices(bool soundOn)
         {
