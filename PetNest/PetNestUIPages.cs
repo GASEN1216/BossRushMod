@@ -199,7 +199,8 @@ namespace BossRush
                 int count = 0;
                 if (page == PetNestUIPage.Hatch)
                 {
-                    count = PetNestHatchService.CollectAvailableEggs().Count + PetNestHatchService.CountCondensable();
+                    if (PetNestService.IsFull) return null;
+                    count = CountKnownEggs(PetNestHatchService.CollectAvailableEggs()) + PetNestHatchService.CountCondensable();
                 }
                 else if (page == PetNestUIPage.Nest)
                 {
@@ -252,7 +253,9 @@ namespace BossRush
             bool nestFull = PetNestService.IsFull;
             if (nestFull) page.Body += "\n" + DescribeNestFullHint();
             List<ItemStatsSystem.Item> eggs = PetNestHatchService.CollectAvailableEggs();
-            AppendEggCards(page, eggs, refresh, onHatched, nestFull);
+            int hatchable = AppendEggCards(page, eggs, refresh, onHatched, nestFull);
+            // 单枚也有明确的主按钮。先从蛋卡取回调，不能误选随后追加的遗魂凝蛋卡。
+            PetNestCardData firstEgg = page.Cards.Find(card => card.OnCardClick != null);
             AppendCondenseCards(page, refresh, onHatched, nestFull);
             if (page.Cards.Count == 0)
             {
@@ -263,9 +266,17 @@ namespace BossRush
             // 全部孵化（审查 C-2，抽卡十连口径）：两枚以上能孵时给一个页面级主操作，一次揭晓再看汇总。
             // 数量受巢的空位限制，按钮上写实际会孵几枚。
             int free = PetNestService.Capacity - PetNestService.PetCount;
-            int hatchable = CountKnownEggs(eggs);
             int batch = Math.Min(hatchable, free);
-            if (!nestFull && batch >= 2 && onHatchedBatch != null)
+            if (batch == 1 && firstEgg != null)
+            {
+                page.Actions.Add(new PetNestActionData
+                {
+                    Label = L10n.T("孵化 · ", "Hatch · ") + firstEgg.Title,
+                    IsPrimary = true,
+                    OnClick = firstEgg.OnCardClick,
+                });
+            }
+            else if (!nestFull && batch >= 2 && onHatchedBatch != null)
             {
                 List<ItemStatsSystem.Item> captured = eggs;
                 page.Actions.Add(new PetNestActionData
@@ -298,9 +309,9 @@ namespace BossRush
             int count = 0;
             for (int i = 0; i < eggs.Count; i++)
             {
-                string key = RelicEggConfig.ReadLineage(eggs[i]);
+                string key;
                 PetNestLineageInfo lineage;
-                if (!string.IsNullOrEmpty(key) && PetNestLineageCatalog.TryGet(key, out lineage)) count++;
+                if (PetNestHatchService.TryResolveEgg(eggs[i], out key, out lineage)) count++;
             }
             return count;
         }
@@ -330,31 +341,36 @@ namespace BossRush
         }
 
         /// <summary>同血脉的蛋合成一格「×N」；认不出血脉的蛋原样留着，不可点。</summary>
-        private static void AppendEggCards(PetNestPageContent page, List<ItemStatsSystem.Item> eggs,
+        private static int AppendEggCards(PetNestPageContent page, List<ItemStatsSystem.Item> eggs,
             Action refresh, Action<PetNestHatchResult> onHatched, bool nestFull)
         {
+            int hatchable = 0;
             Dictionary<string, PetNestCardData> cards = new Dictionary<string, PetNestCardData>(StringComparer.Ordinal);
             Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < eggs.Count; i++)
             {
                 ItemStatsSystem.Item egg = eggs[i];
-                string key = RelicEggConfig.ReadLineage(egg) ?? string.Empty;
+                string key;
+                PetNestLineageInfo lineage;
+                bool known = PetNestHatchService.TryResolveEgg(egg, out key, out lineage);
+                if (known) hatchable++;
+                if (key == null) key = string.Empty;
                 int count;
                 counts.TryGetValue(key, out count);
                 counts[key] = ++count;
                 PetNestCardData card;
                 if (!cards.TryGetValue(key, out card))
                 {
-                    PetNestLineageInfo lineage;
-                    bool known = PetNestLineageCatalog.TryGet(key, out lineage) && lineage != null;
                     card = new PetNestCardData();
                     card.Key = "egg:" + key;
                     card.Title = known ? lineage.DisplayName : L10n.T("？？？", "???");
                     card.Icon = known ? ResolveLineagePortrait(key) : null;
                     if (card.Icon == null && egg != null) card.Icon = egg.Icon;
-                    if (known && !nestFull)
+                    if (!known) card.Body = L10n.T("血脉不明，蛋已保留", "Unknown bloodline. Egg kept.");
+                    else if (nestFull) card.Body = L10n.T("巢已满", "Nest full");
+                    else
                     {
-                        card.Body = Gold(L10n.T("孵化", "Hatch"));
+                        card.Body = Gold(L10n.T("点击孵化", "Click to hatch"));
                         card.OnCardClick = delegate
                         {
                             PetNestHatchResult result;
@@ -371,6 +387,7 @@ namespace BossRush
                 }
                 card.Subtitle = RelicEggConfig.GetDisplayName() + (count > 1 ? " ×" + count : string.Empty);
             }
+            return hatchable;
         }
 
         /// <summary>遗魂：够数的点一下凝蛋孵化，不够的画进度。按「离凝蛋还差多少」由近到远排。</summary>

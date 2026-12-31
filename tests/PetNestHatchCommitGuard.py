@@ -5,7 +5,7 @@ PetNestHatchCommitGuard — 遗种巢孵化 commit-before-reveal 守卫（实施
 不变式：
 - **commit-before-reveal**：孵化结果必须先落档再交给演出层。HatchService 因此
   不得 import 任何 View / UI 符号；演出层只读已 commit 的结果；
-- **fail-closed 不消耗蛋**：血脉 KV 读不到、或血脉不在目录里时返回失败且不销毁蛋
+- **fail-closed 不消耗蛋**：血脉 KV 损坏、或已有血脉不在目录里时返回失败且不销毁蛋
   （官方 preset 改名会让老蛋血脉漂移，绝不能把玩家的蛋吞掉）；
 - 先可逆摘蛋，候选包接管后销毁；原容器与新崽同批落盘后才揭晓；
 - 凝蛋是单个候选包事务：扣遗魂、入巢与统计一次提交，拒绝时整体不变；
@@ -72,7 +72,12 @@ def main():
         if 'failureReasonId = "lineage_unknown";' not in body:
             errors.append("[fail-closed] 血脉不可识别时必须给出 lineage_unknown 并保留蛋")
         # 血脉判定必须发生在消耗蛋之前
-        lineage_pos = body.find("RelicEggConfig.ReadLineage(egg)")
+        resolver = re.search(r"internal static bool TryResolveEgg\([\s\S]*?\n        \}", code)
+        if not resolver or not all(s in resolver.group(0) for s in (
+                "RelicEggConfig.ReadLineage(egg)", "GetEntry(RelicEggConfig.VAR_LINEAGE)",
+                "PetNestLineageCatalog.TryGet(key, out lineage)")):
+            errors.append("[血脉] 只兼容确实缺键的旧任务蛋，已有血脉须查目录")
+        lineage_pos = body.find("TryResolveEgg(egg, out lineageKey, out lineage)")
         consume_pos = body.find("TryConsumeEgg(egg)")
         if lineage_pos < 0 or consume_pos < 0:
             errors.append("[顺序] 无法定位血脉判定与消耗蛋的位置")

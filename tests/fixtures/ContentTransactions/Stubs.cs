@@ -242,6 +242,11 @@ namespace Duckov.Utilities
     {
         public static string ThrowOnKey;
         public readonly List<CustomData> Entries = new List<CustomData>();
+        public CustomData GetEntry(string key)
+        {
+            if (key == ThrowOnKey) throw new InvalidOperationException("injected variable read failure");
+            return Entries.Find(entry => entry.Key == key);
+        }
         public void SetRaw(string key, CustomDataType type, byte[] raw, bool create, bool display)
         { if (key == ThrowOnKey) throw new InvalidOperationException("injected variable failure"); Entries.Add(new CustomData(key, type, raw) { Display = display }); }
     }
@@ -255,13 +260,18 @@ namespace ItemStatsSystem
         public static int MissingPrefabId, InstantiateCalls;
         public static Action BeforeGetPrefab;
         public static readonly List<Item> Instances = new List<Item>();
-        public static Item GetPrefab(int id) { if (BeforeGetPrefab != null) BeforeGetPrefab(); return id == MissingPrefabId ? null : new Item { TypeID = id }; }
+        public static Item GetPrefab(int id)
+        {
+            if (BeforeGetPrefab != null) BeforeGetPrefab();
+            return id == MissingPrefabId ? null : new Item { TypeID = id, Stackable = id != BossRush.RelicEggConfig.TYPE_ID };
+        }
         // 官方已知条目缺 prefab 时返回同 TypeID 非 null 空壳，不能用 null 替身掩盖它。
         public static Item InstantiateSync(int id)
         {
             InstantiateCalls++;
             if (FailInstantiate) return null;
-            var item = new Item { TypeID = id, Lineage = null, IsFallback = id == MissingPrefabId };
+            var item = new Item { TypeID = id, Lineage = null, IsFallback = id == MissingPrefabId,
+                Stackable = id != BossRush.RelicEggConfig.TYPE_ID };
             Instances.Add(item); return item;
         }
         public static ItemMetaData GetMetaData(int id) { return new ItemMetaData { id = id, quality = id >= 200 ? 8 : 5 }; }
@@ -513,7 +523,9 @@ namespace BossRush
     {
         // 2026-09-24：PetNestHatchService.CountCondensable（孵化页签徽标、交互菜单显隐）遍历全部血脉
         public static readonly IList<PetNestLineageInfo> All = new List<PetNestLineageInfo> { new PetNestLineageInfo() };
-        public static bool TryGet(string key, out PetNestLineageInfo info) { info = IsKnownLineage(key) ? new PetNestLineageInfo() : null; return info != null; }
+        public static bool IsBuilt = true;
+        public static bool IsBossLineage(string key) { return IsKnownLineage(key); }
+        public static bool TryGet(string key, out PetNestLineageInfo info) { info = IsKnownLineage(key) ? new PetNestLineageInfo { LineageKey = key } : null; return info != null; }
         public static bool IsKnownLineage(string key) { return key == "test" || (key != null && key.StartsWith("test_", StringComparison.Ordinal)); }
         public static string ResolveCurrentDisplayName(string key, string fallback) { return fallback ?? key; }
         public static ElementTypes GetDestinationElement(string id) { return ElementTypes.electricity; }
@@ -522,6 +534,7 @@ namespace BossRush
     static class RelicEggConfig
     {
         public const int TYPE_ID = 500059;
+        public const string VAR_LINEAGE = "PetNest_Lineage";
         public static bool FailStamp;
         public static string ReadLineage(Item item) { return item.Lineage; }
         public static bool TryStampLineage(Item item, string lineage) { if (FailStamp) return false; item.Lineage = lineage; return true; }

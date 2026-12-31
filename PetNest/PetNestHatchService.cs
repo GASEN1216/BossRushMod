@@ -5,7 +5,7 @@
 //   - **commit-before-reveal**：roll 出来的结果必须先落档，再交给演出层回放。
 //     本文件因此**不得** import 任何 View 符号——孵化演出只读已 commit 的结果，
 //     一次孵化在任何时点断电/崩溃都不会出现"演出播了但崽没进巢"。
-//   - **fail-closed 不消耗蛋**：血脉 KV 读不到、或血脉不在目录里时，提示并
+//   - **fail-closed 不消耗蛋**：血脉损坏、或已有血脉不在目录里时，提示并
 //     原样保留蛋（官方 preset 改名会让老蛋漂移，绝不能把玩家的蛋吞掉）。
 //   - 孵化 roll 三层（出身天赋 ×2 / 性格 ×1 / 异色）**孵化即锁定**，不可洗。
 //   - 凝蛋从玩家背包与仓库扫 500059 与遗魂账本扣减，两侧都走事务式检查。
@@ -74,10 +74,52 @@ namespace BossRush
 
         #region 孵化
 
+        // 杰夫在鸭王杯后送第一枚蛋。固定优先用杯赛的喷子，关掉它时按当前可产蛋的
+        // Boss 目录取第一只。新蛋在投递前写入，旧蛋只读预览，翻页不会改背包或重抽。
+        private static string QuestEggLineage()
+        {
+            const string starter = "Cname_Boss_Shot";
+            // 关闭巢时目录不初始化。任务仍可发固定血脉的蛋，等玩家开启后再按已有蛋查目录。
+            if (!PetNestLineageCatalog.IsBuilt || PetNestLineageCatalog.IsBossLineage(starter)) return starter;
+            IList<PetNestLineageInfo> bosses = PetNestLineageCatalog.All;
+            return bosses.Count > 0 ? bosses[0].LineageKey : null;
+        }
+
+        internal static bool TryStampQuestEgg(Item egg)
+        {
+            string key = QuestEggLineage();
+            return egg != null && egg.TypeID == RelicEggConfig.TYPE_ID && !string.IsNullOrEmpty(key)
+                && RelicEggConfig.TryStampLineage(egg, key) && RelicEggConfig.ReadLineage(egg) == key;
+        }
+
+        /// <summary>旧任务只按物品编号发蛋。仅兼容确实没有血脉键的蛋，已有值不猜测、不覆盖。</summary>
+        internal static bool TryResolveEgg(Item egg, out string key, out PetNestLineageInfo lineage)
+        {
+            key = null;
+            lineage = null;
+            if (egg == null || egg.TypeID != RelicEggConfig.TYPE_ID) return false;
+            key = RelicEggConfig.ReadLineage(egg);
+            if (string.IsNullOrEmpty(key))
+            {
+                // ReadLineage 也会在读异常时返回 null。必须确认键不存在，保留空值、损坏数据和未知血脉。
+                try
+                {
+                    if (egg.Variables == null || egg.Variables.GetEntry(RelicEggConfig.VAR_LINEAGE) != null) return false;
+                }
+                catch (Exception e)
+                {
+                    ModBehaviour.DevLog("[PetNest] 检查遗种蛋血脉失败: " + e.Message);
+                    return false;
+                }
+                key = QuestEggLineage();
+            }
+            return !string.IsNullOrEmpty(key) && PetNestLineageCatalog.TryGet(key, out lineage) && lineage != null;
+        }
+
         /// <summary>
         /// 孵化一枚遗种蛋。成功时蛋被消耗、崽已入巢并落档，result 非 null。
         ///
-        /// fail-closed：血脉读不到或不在目录里时返回 false 且**不消耗蛋**。
+        /// fail-closed：无法确认血脉时返回 false 且**不消耗蛋**。
         /// </summary>
         internal static bool TryHatchEgg(Item egg, out PetNestHatchResult result, out string failureReasonId)
         {
@@ -96,18 +138,10 @@ namespace BossRush
                 return false;
             }
 
-            string lineageKey = RelicEggConfig.ReadLineage(egg);
-            if (string.IsNullOrEmpty(lineageKey))
-            {
-                // 蛋上没有血脉：可能是老档或异常物品，原样保留，不吞
-                failureReasonId = "lineage_unknown";
-                return false;
-            }
-
+            string lineageKey;
             PetNestLineageInfo lineage;
-            if (!PetNestLineageCatalog.TryGet(lineageKey, out lineage) || lineage == null)
+            if (!TryResolveEgg(egg, out lineageKey, out lineage))
             {
-                // 官方 preset 改名导致血脉漂移：提示并保留蛋
                 failureReasonId = "lineage_unknown";
                 return false;
             }

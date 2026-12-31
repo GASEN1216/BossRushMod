@@ -34,6 +34,9 @@
 - Three pages: **Partners**, **Hatch**, **Bloodlines**.
 
 ### 3. Hatch
+- Keep the egg in your backpack or storage. At base, open the Relic Nest, choose **Hatch** and click the card for the egg you want.
+- If you can hatch just one, the **Hatch** button at the bottom also shows its bloodline. **Hatch all** stops when the nest is full.
+- You can now hatch older eggs Jeff gave you without a bloodline record. Make room if the nest is full. Eggs marked “Unknown bloodline” stay where they are.
 - Set at hatching, no rerolls:
 - **Two gifts**: small bonuses to speed, damage, health, backpack slots and so on
 - **One temperament**:

@@ -352,6 +352,76 @@ partial class Program
     {
         var egg = new Item(); PlayerStorage.Inventory.AddAt(egg, 5); return egg;
     }
+    static void QuestEggs()
+    {
+        string error, key;
+        PetNestHatchResult result;
+        PetNestLineageInfo info;
+        var binding = PrepareDelivery();
+        binding.RewardItems = new[] { new OfficialQuestItemStack(RelicEggConfig.TYPE_ID, 1) };
+        PetNestLineageCatalog.IsBuilt = false;
+        Check(OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out error)
+            && PetNestHatchService.CollectAvailableEggs()[0].Lineage == "Cname_Boss_Shot" && !PetNestLineageCatalog.IsBuilt,
+            "a disabled nest does not block a quest or require loading the catalog");
+        PetNestLineageCatalog.IsBuilt = true;
+
+        binding = PrepareDelivery();
+        PrepareNest();
+        binding.RewardItems = new[] { new OfficialQuestItemStack(RelicEggConfig.TYPE_ID, 2) };
+        Check(OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out error), "deliver both quest eggs");
+        var eggs = PetNestHatchService.CollectAvailableEggs();
+        Check(eggs.Count == 2 && eggs.TrueForAll(e => e.Lineage == "test" && e.StackCount == 1),
+            "each non-stackable quest egg gets an enabled bloodline before delivery");
+        Check(PetNestHatchService.TryHatchEgg(eggs[0], out result, out error)
+            && DiskNest().nest.pets.Count == 1 && !eggs[1].Destroyed, "hatch one quest egg and retain the other");
+
+        binding = PrepareDelivery();
+        binding.RewardItems = new[] { new OfficialQuestItemStack(RewardType, 1), new OfficialQuestItemStack(RelicEggConfig.TYPE_ID, 1) };
+        ItemAssetsCollection.Instances.Clear();
+        RelicEggConfig.FailStamp = true;
+        Check(!OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out error)
+            && !CampaignClaimedOnDisk() && OfficialQuestItems.HeldInBackpack(InputType) == 3
+            && ItemAssetsCollection.Instances.Count == 2 && ItemAssetsCollection.Instances.TrueForAll(x => x.Destroyed),
+            "stamp failure discards the whole reward and preserves quest and input items");
+        RelicEggConfig.FailStamp = false;
+        Check(OfficialQuestProjection.TryCommitDelivery(DeliveryQuestId, out error)
+            && PetNestHatchService.CollectAvailableEggs().Count == 1, "failed quest can be retried once stamp succeeds");
+
+        Reset(); PrepareNest();
+        Item legacy = Egg();
+        legacy.Lineage = null;
+        Check(PetNestHatchService.TryResolveEgg(legacy, out key, out info) && key == "test" && legacy.Lineage == null,
+            "preview of an old unmarked quest egg is read-only");
+        Check(PetNestHatchService.TryHatchEgg(legacy, out result, out error) && result.Pet.lineageKey == key
+            && legacy.Destroyed && DiskNest().nest.pets.Count == 1, "old egg hatches as previewed");
+        Check(!PetNestHatchService.TryHatchEgg(legacy, out result, out error) && PetNestService.PetCount == 1,
+            "a stale egg click cannot add a second hatchling");
+
+        Reset(); PrepareNest();
+        Item unknown = Egg(); unknown.Lineage = "retired_boss";
+        Item damaged = new Item { Lineage = null };
+        damaged.Variables.SetRaw(RelicEggConfig.VAR_LINEAGE, Duckov.Utilities.CustomDataType.String, new byte[0], true, true);
+        PlayerStorage.Inventory.AddAt(damaged, 6);
+        legacy = new Item { Lineage = null };
+        PlayerStorage.Inventory.AddAt(legacy, 7);
+        Duckov.Utilities.CustomDataCollection.ThrowOnKey = RelicEggConfig.VAR_LINEAGE;
+        Check(!PetNestHatchService.TryHatchEgg(legacy, out result, out error) && error == "lineage_unknown"
+            && !legacy.Destroyed, "a failed variable read is not proof of a missing bloodline");
+        Duckov.Utilities.CustomDataCollection.ThrowOnKey = null;
+        var batch = PetNestHatchService.TryHatchAll(new[] { unknown, damaged, legacy }, out error);
+        Check(batch.Count == 1 && legacy.Destroyed && unknown.Lineage == "retired_boss"
+            && ReferenceEquals(PlayerStorage.Inventory.Items[5], unknown) && ReferenceEquals(PlayerStorage.Inventory.Items[6], damaged),
+            "batch leaves retired and damaged keys untouched and hatches only the unmarked egg");
+
+        Reset(); PrepareNest();
+        legacy = Egg(); legacy.Lineage = null;
+        for (int i = 0; i < PetNestTuning.DefaultNestCapacity; i++)
+            PetNestService.Nest.pets.Add(new PetNestPetRecord { id = "full-" + i, lineageKey = "test", level = 1 });
+        Check(!PetNestHatchService.TryHatchEgg(legacy, out result, out error) && error == "nest_full"
+            && legacy.Lineage == null && ReferenceEquals(PlayerStorage.Inventory.Items[5], legacy),
+            "a full nest keeps the original unmarked egg in its slot");
+    }
+
     static void Hatch()
     {
         PetNestHatchResult result; string error;
@@ -640,6 +710,7 @@ partial class Program
         CheckMoonwatchExpeditions();
         BirthdayGrantTransactions();
         QuestDeliveryTransactions();
+        QuestEggs();
         BestiaryLedgerTransactions();
         CampaignResetTransactions(); CampaignExplicitCodecRegression(); CampaignReadinessLifecycle(); CampaignRestartLifecycle(); CampaignGuideLifecycle(); GuideCash(); CampaignCash(); DailyCash(); OfficialStickySaving(); Condense(); Hatch(); PetNestAchievements(); Meals(); ExpeditionEggIdentity(); ShowcaseSnapshot();
         ManualChromaAndDurations();

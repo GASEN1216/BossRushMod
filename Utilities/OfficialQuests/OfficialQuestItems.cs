@@ -162,6 +162,9 @@ namespace BossRush
                         Item item = ItemAssetsCollection.InstantiateSync(typeId);
                         if (item == null) throw new InvalidOperationException("奖励物品生成失败: " + typeId);
                         created.Add(item);
+                        // 先纳入整笔回滚，再写每枚蛋的血脉，避免把无法孵化的奖励投进背包或快递。
+                        if (typeId == RelicEggConfig.TYPE_ID && !PetNestHatchService.TryStampQuestEgg(item))
+                            throw new InvalidOperationException("任务遗种蛋血脉写入失败");
                         int count = Math.Min(left, perStack);
                         if (perStack > 1) item.StackCount = count;
                         left -= count;

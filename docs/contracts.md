@@ -535,6 +535,8 @@ bootstrap 幂等且可退回 dormant。
 `MaxStackCount = 1` 是硬要求——堆叠合并会把两枚不同血脉的蛋并成一枚，血脉信息丢失。
 遗魂与遗物不占号（遗魂是纯账本，不掉实体）。
 
+征程任务送的蛋在交付前逐枚写入并核对血脉，写入失败整笔奖励回滚。优先选鸭王杯的喷子（`Cname_Boss_Shot`），关掉该首领时取当前可产蛋的首领目录第一项。遗种巢关闭且目录未初始化时，任务仍发固定的喷子蛋，不启动巢。旧版只按物品编号发放的蛋没有来源标记，仅在确认 `500059` 缺少 `PetNest_Lineage` 键时使用相同规则。预览只读，孵化沿用原事务。已有键为空、读取失败或血脉无法识别时保留原蛋。
+
 **存档键（SCHEMA+）。** `BossRush_PetNest_Bundle_v2` 是唯一权威状态，使用
 `SavesSystem.Save<string>` JSON 整存，顶层固定包含 `schemaVersion=2`、`generation`、
 `nest`、`expedition`、`museum`。所有运行时写操作均以深拷贝候选包提交，三个分区不会再
