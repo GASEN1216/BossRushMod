@@ -20,6 +20,7 @@ namespace BossRush
     // 檐上 Grid 指向脚下的廊间。所有掩码按房号排，日头格单独按格号画。
     internal sealed class MyriadMapData
     {
+        internal MyriadWorld Slate;
         internal MyriadGrid Grid;
         internal int[] TowerCells, TowerRooms;
         internal int Mallets;
@@ -27,6 +28,7 @@ namespace BossRush
         internal readonly Func<MyriadShift, bool> TryBeat;
         internal MyriadDeck Deck = MyriadDeck.Gallery;
         internal int PlayerRoom, Revision, LightCount, GalleryBelow = -1;
+        internal int LoomCell = -1, LoomEcho = -1;
         internal Vector2 PlayerOffset;
         internal ulong BackFaces, Visited, Searched, ProjectionVisited, ProjectionSearched;
         internal ulong Dens, Prints, Eyes;
@@ -55,6 +57,18 @@ namespace BossRush
         internal Func<Transform, int> ChalkRoom;
         internal string[] LayerKeys;
         internal readonly string[,] StateKeys = new string[4, MyriadGrid.Count];
+
+        // 万问要揭开未识别的邻屋。按实际所在层查已知标记，不借用玩家上次看的预测盘。
+        internal bool Known(MyriadDeck deck, int room, ulong visited)
+        {
+            if ((visited & (1UL << room)) != 0 || FindWhole && deck==WholeDeck && room==WholeRoom ||
+                HintKey!=null && deck==HintDeck && (HintRooms & (1UL << room))!=0) return true;
+            if (deck==MyriadDeck.Gallery)
+                return FullMap || room==MyriadGrid.ExitA || room==MyriadGrid.ExitB || LandlordPass && room==11;
+            if (!LandlordPass || deck!=MyriadDeck.Eaves || LayerKeys==null || (uint)room>=LayerKeys.Length) return false;
+            string key=LayerKeys[room];
+            return key=="L.east" || key=="L.west" || key=="L.south" || key=="L.north";
+        }
 
         internal MyriadMapData(MyriadGrid grid, Func<MyriadShift, bool> tryBeat)
         {
@@ -119,6 +133,7 @@ namespace BossRush
         private SystemLanguage language;
         private bool disposed, choosing, preview, opened, lesson;
         private int selected = -1, direction = -1, distance, beat, revision, player, galleryBelow;
+        private int loomHome = -1, loomEcho = -1;
         private ulong chalk;
         private float nextCheck, retryAt;
         private bool wasBusy;
@@ -169,6 +184,12 @@ namespace BossRush
         // 选排时先退回看图，再按一次才合上。二次确认自己收取消键。
         private void StepBack(UIInputEventData e)
         {
+            if (e!=null && !e.Used && Visible && EditingInk && !BossRushConfirmDialog.IsOpen)
+            {
+                e.Use();
+                LeaveSlate();
+                return;
+            }
             if (e == null || e.Used || !Visible || !choosing || BossRushConfirmDialog.IsOpen) return;
             e.Use();
             Reset();
@@ -332,6 +353,7 @@ namespace BossRush
 
         private void ReleasePage()
         {
+            ReleaseSlate();
             if (input) input.Owner = null;
             if (page)
             {
@@ -382,6 +404,7 @@ namespace BossRush
 
         private void ClearPlan()
         {
+            HideSlate();
             if (page && BossRushConfirmDialog.IsOpenForHierarchy(page)) BossRushConfirmDialog.Close();
             plan = null;
             strike = null;
@@ -419,6 +442,13 @@ namespace BossRush
             EnsureSettings();
             if (!Visible || !page) return;
             if (language != LocalizationManager.CurrentLanguage) { RefreshTitle(view); return; }
+            if (data.Slate!=null && data.Slate.InkInPassage && !EditingInk) ShowSlate(true);
+            if (EditingInk)
+            {
+                FitPage((RectTransform)page.parent);
+                TickSlate();
+                return;
+            }
             if (data.Grid == null || (uint)data.PlayerRoom >= (data.Deck == MyriadDeck.Tower ? 16u : 48u))
             {
                 page.gameObject.SetActive(false);
@@ -673,21 +703,22 @@ namespace BossRush
             var sheet = page.gameObject.AddComponent<Image>();
             sheet.color = Ink.Surface;
             BossRushUI.ApplyFramedPanelSkin(sheet, 14, BossRushUISkinPart.Panel);
-            Stamp("Fold", page, 243, 0, 3, 706, Skin.GetVerticalBrushSprite(), Ink.Divider);
-            heading = Label("Layer", page, -198, 345, 855, 46, 25, Ink.Accent, TextAlignmentOptions.Left);
-            doorHint = Label("LowDoorHint", page, -89, 345, 626, 54, 22, Ink.DangerText, TextAlignmentOptions.Right);
+            normalPage=Rect("MapSheet",page,0,0,1320,760);
+            Stamp("Fold", normalPage, 243, 0, 3, 706, Skin.GetVerticalBrushSprite(), Ink.Divider);
+            heading = Label("Layer", normalPage, -198, 345, 855, 46, 25, Ink.Accent, TextAlignmentOptions.Left);
+            doorHint = Label("LowDoorHint", normalPage, -89, 345, 626, 54, 22, Ink.DangerText, TextAlignmentOptions.Right);
             // 英文长，放不下就缩一点、折成两行，不能截掉后半句。
             doorHint.enableWordWrapping = true;
             doorHint.fontSizeMin = 15;
             doorHint.enabled=false;
-            footer = Label("Marker", page, -318, -345, 615, 42, 19, Ink.TextSecondary, TextAlignmentOptions.Left);
-            quiet = Action("MAP.quiet", page, 115, -345, 214, () =>
+            footer = Label("Marker", normalPage, -318, -345, 615, 42, 19, Ink.TextSecondary, TextAlignmentOptions.Left);
+            quiet = Action("MAP.quiet", normalPage, 115, -345, 214, () =>
             {
                 if (data.SaveMotion == null || data.SaveMotion(!data.ReducedMotion))
                     data.ReducedMotion = !data.ReducedMotion;
                 nextCheck = 0;
             });
-            viewport = Rect("Floor", page, -198, 0, 864, 636);
+            viewport = Rect("Floor", normalPage, -198, 0, 864, 636);
             viewport.gameObject.AddComponent<RectMask2D>();
             var paper = viewport.gameObject.AddComponent<Image>();
             paper.sprite = Skin.GetSurfaceSprite();
@@ -703,16 +734,18 @@ namespace BossRush
             Stamp("Halo", viewport, 0, 0, 42, 42, Skin.GetBlotSprite(), Ink.SurfaceSelected);
             Stamp("You", viewport, 0, 0, 32, 32, Skin.GetRingSprite(), Ink.Accent);
             Stamp("Position", viewport, 0, 0, 21, 21, Skin.GetBlotSprite(), Ink.AccentFill);
-            tokenIcon = Stamp("Token", page, 338, 319, 58, 58, null, Color.white);
-            tokens = Label("Tokens", page, 495, 319, 241, 48, 24, Ink.TextPrimary);
-            Stamp("Rule", page, 448, 274, 340, 3, Skin.GetBrushSprite(), Ink.Divider);
+            tokenIcon = Stamp("Token", normalPage, 338, 319, 58, 58, null, Color.white);
+            tokens = Label("Tokens", normalPage, 495, 319, 241, 48, 24, Ink.TextPrimary);
+            Stamp("Rule", normalPage, 448, 274, 340, 3, Skin.GetBrushSprite(), Ink.Divider);
 
             // 浏览与选排共用右边一栏，不在地图上再弹一个面板。
-            browse = Rect("Read", page, 448, 0, 356, 700);
+            browse = Rect("Read", normalPage, 448, 0, 356, 700);
             portrait = Stamp("Room", browse, 0, 207, 96, 96, null, Color.white);
             title = Label("Title", browse, 0, 139, 350, 45, 25, Ink.TextPrimary);
             note = Label("Notes", browse, 0, 81, 356, 72, 18, Ink.TextSecondary);
-            pin = Action("MAP.pin", browse, 0, 14, 260, () => TogglePin(Target));
+            pin = Action("MAP.pin", browse, -89, 14, 167, () => TogglePin(Target));
+            inkOpen = InkButton("InkOpen",browse,89,14,167,46,()=>ShowSlate(false));
+            InkText(inkOpen,L10n.T("改字","Strokes"));
             count = Label("Countdown", browse, 0, -48, 352, 48, 20, Ink.Accent);
             for (int i = 0; i < beats.Length; i++)
             {
@@ -728,7 +761,7 @@ namespace BossRush
             forecast = Label("Moves", browse, 0, -193, 346, 118, 19, Ink.TextPrimary);
             start = Action("MAP.call", browse, 0, -305, 340, Begin, true);
 
-            edit = Rect("Select", page, 448, 0, 356, 700);
+            edit = Rect("Select", normalPage, 448, 0, 356, 700);
             instruction = Label("Selection", edit, 0, 232, 354, 56, 23, Ink.TextPrimary);
             Label("Direction", edit, 0, 182, 330, 32, 18, Ink.TextSecondary).text = T("MAP.dir");
             for (int i = 0; i < directions.Length; i++)
@@ -767,8 +800,7 @@ namespace BossRush
 
         private bool Known(int room)
         {
-            return FullMap || WholeHere(room) || Errand(room) || HouseExit(room) || Has(Projection ? data.ProjectionVisited : data.Visited, room) ||
-                Shown == MyriadDeck.Gallery && (room == MyriadGrid.ExitA || room == MyriadGrid.ExitB);
+            return data.Known(Shown,room,Projection ? data.ProjectionVisited : data.Visited);
         }
 
         private bool WholeHere(int room)
@@ -799,10 +831,47 @@ namespace BossRush
             return board.SunRoom == MyriadGrid.LowDoor && (data.HintMet || data.Grid.SunRoom != MyriadGrid.LowDoor);
         }
 
+        private enum LoomMark { None, Red, Blue, Gold }
+
+        // 蓝结认原址上的住户，金线认途经屋号。每次刷新只推一次，所有循环副本读同一份结果。
+        private void RefreshLoom()
+        {
+            loomHome = loomEcho = -1;
+            if (Shown != MyriadDeck.Gallery || (uint)data.LoomCell >= MyriadGrid.Count) return;
+            loomHome = Board.RoomAt(data.LoomCell);
+            loomEcho = preview && plan != null
+                ? MyriadLoom.Thread(data.Grid, data.LoomCell, data.LoomEcho, plan.Move)
+                : data.LoomEcho;
+        }
+
+        private LoomMark LoomAt(int room)
+        {
+            if (loomHome < 0 || room == MyriadGrid.LowDoor) return LoomMark.None;
+            if (room == MyriadLoom.Weaver) return LoomMark.Red;
+            if (room == loomHome) return LoomMark.Blue;
+            return room == loomEcho ? LoomMark.Gold : LoomMark.None;
+        }
+
+        private string LoomName(int room)
+        {
+            int picture = MyriadMapPlan.Picture(room, Projection ? data.ProjectionVisited : data.Visited,
+                FullMap, data.BackFaces, data.VaultExposed);
+            return T(MyriadMapPlan.GalleryNameKey(picture));
+        }
+
+        private string LoomLegend()
+        {
+            string line = L10n.T("红结 · ", "Red knot · ") + LoomName(MyriadLoom.Weaver);
+            if (loomHome == MyriadGrid.LowDoor) line += L10n.T("    蓝帘暂闭", "    Blue curtain shut");
+            else if (loomHome != MyriadLoom.Weaver) line += L10n.T("    蓝结 · ", "    Blue knot · ") + LoomName(loomHome);
+            if (loomEcho >= 0) line += L10n.T("    金线 · ", "    Gold thread · ") + LoomName(loomEcho);
+            return line;
+        }
+
         private void LowDoorGuide()
         {
             bool errand = data.HintKey != null && !choosing;
-            doorHint.enabled = Across || errand;
+            doorHint.enabled = Across || errand || loomHome >= 0;
             // 有指路时页眉让出右半边，两行字不再叠在一起。
             float room = doorHint.enabled ? 210 : 855;
             heading.fontSizeMin = doorHint.enabled ? 16 : 20;
@@ -810,6 +879,12 @@ namespace BossRush
             heading.rectTransform.sizeDelta = new Vector2(room, doorHint.enabled ? 54 : 46);
             heading.rectTransform.anchoredPosition = new Vector2(-625.5f + room * .5f, 345);
             if (!doorHint.enabled) return;
+            if (!Across && !errand)
+            {
+                doorHint.color = Ink.TextSecondary;
+                doorHint.text = LoomLegend();
+                return;
+            }
             doorHint.color = Across ? Ink.DangerText : Ink.Accent;
             if (!Across)
             {
@@ -904,6 +979,7 @@ namespace BossRush
             int available = TokenCount;
             int room = Target;
             string floor = T(Layers[(int)layer]) + (Projection ? " / " + T("L.02") : "");
+            RefreshLoom();
             LowDoorGuide();
             // 弹出寻路提示时把整层图标识排在层名下方，英文也保留完整两个词组。
             heading.text = (doorHint.enabled ? "" : MyriadRaidScene.DisplayName + "   ·   ") + floor +
@@ -977,6 +1053,12 @@ namespace BossRush
                 }
             }
             if (Shown == MyriadDeck.Gallery && Board.SunRoom == room) result += "  " + T("L.sun");
+            switch (LoomAt(room))
+            {
+                case LoomMark.Red: result += L10n.T("  红结", "  Red knot"); break;
+                case LoomMark.Blue: result += L10n.T("  蓝结", "  Blue knot"); break;
+                case LoomMark.Gold: result += L10n.T("  金线", "  Gold thread"); break;
+            }
             if (Known(room) && Empty(room)) result += "  " + T("MAP.clear");
             return result.Trim();
         }

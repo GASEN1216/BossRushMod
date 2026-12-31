@@ -21,6 +21,14 @@ namespace BossRush
             private TMP_Text caption, movement;
             private Vector2 captionHalf, captionCenter;
             private bool hasCaption, westLink, southLink;
+            private LoomMark loomMark;
+            private Image knot, thread;
+            private static readonly Vector2[] KnotPositions = {
+                new Vector2(0, 20), new Vector2(-16, 16), new Vector2(16, 16), new Vector2(0, 12),
+                new Vector2(-20, 0), new Vector2(20, 0), new Vector2(0, -8), new Vector2(0, -20),
+                new Vector2(-16, -16), new Vector2(16, -16), Vector2.zero,
+                new Vector2(-26, 26), new Vector2(26, 26), new Vector2(-26, -26), new Vector2(26, -26)
+            };
 
             internal Tile(Transform parent, int x, int z)
             {
@@ -167,9 +175,58 @@ namespace BossRush
                 return (center - nearest).sqrMagnitude < radius * radius;
             }
 
+            // 红菱、蓝圆、金线各自描底，不靠闪烁或颜色辨认。只在这块瓦第一次有结时建图。
+            private void SetKnot(LoomMark mark)
+            {
+                if (loomMark == mark) return;
+                loomMark = mark;
+                if (mark == LoomMark.None)
+                {
+                    knot.enabled = thread.enabled = false;
+                    return;
+                }
+                if (!knot)
+                {
+                    knot = Stamp("LoomMark", root, 0, 0, 22, 22, null, Ink.SurfaceSelected);
+                    thread = Stamp("Thread", knot.transform, 0, 0, 16, 16, null, Ink.Accent);
+                }
+                bool red = mark == LoomMark.Red, blue = mark == LoomMark.Blue;
+                knot.sprite = thread.sprite = red ? Skin.GetSealSprite() : blue ? Skin.GetBlotSprite() : Skin.GetBrushSprite();
+                knot.color = red || blue ? Ink.SurfaceSelected : Ink.TextPrimary;
+                thread.color = red ? Ink.Accent : blue ? new Color(.10f, .36f, .66f) : BossRushInkColors.Gold;
+                knot.rectTransform.localRotation = Quaternion.Euler(0, 0, blue ? 0 : 45);
+                knot.rectTransform.sizeDelta = red ? new Vector2(16, 16) : blue ? new Vector2(22, 22) : new Vector2(22, 9);
+                thread.rectTransform.sizeDelta = red ? new Vector2(12, 12) : blue ? new Vector2(17, 17) : new Vector2(19, 5);
+            }
+
+            // 字和原有印记先落位。格心有玩家时才尝试靠角，任务圈与选择圈内不挤角。
+            private void PlaceKnot(Vector2 player, float dotRadius, Vector2? other)
+            {
+                Vector2 position = root.anchoredPosition;
+                bool rim = marks[2] && marks[2].enabled || marks[15] && marks[15].enabled || otherFloor && otherFloor.enabled;
+                bool named = hasCaption && caption.enabled;
+                Rect name = named ? new Rect(caption.rectTransform.anchoredPosition + captionCenter - captionHalf, captionHalf * 2) : default(Rect);
+                foreach (Vector2 at in KnotPositions)
+                {
+                    if (rim && at.sqrMagnitude > 24 * 24) continue;
+                    Rect box = new Rect(at.x - 11, at.y - 11, 22, 22);
+                    if (named && name.Overlaps(box) || HitsDot(box, player - position, dotRadius) ||
+                        other.HasValue && HitsDot(box, other.Value - position, dotRadius) || HitsMark(box)) continue;
+                    if (knot.rectTransform.anchoredPosition != at) knot.rectTransform.anchoredPosition = at;
+                    knot.enabled = thread.enabled = true;
+                    return;
+                }
+                knot.enabled = thread.enabled = false;
+            }
+
             internal void PlaceCaption(Rect view, Vector2 player, float dotRadius, Vector2? other)
             {
-                if (!hasCaption) return;
+                if (hasCaption) PlaceName(view, player, dotRadius, other);
+                if (loomMark != LoomMark.None) PlaceKnot(player, dotRadius, other);
+            }
+
+            private void PlaceName(Rect view, Vector2 player, float dotRadius, Vector2? other)
+            {
                 Vector2 position = root.anchoredPosition;
                 Vector2 half = captionHalf;
                 Vector2 span = Vector2.one * (Pitch * .5f - 1) - half;
@@ -222,6 +279,7 @@ namespace BossRush
                 if (otherFloor) otherFloor.enabled=guide;
                 bool present = map.Projection || Has(map.data.Occupied, room);
                 if (root.gameObject.activeSelf != present) root.gameObject.SetActive(present);
+                SetKnot(present ? map.LoomAt(room) : LoomMark.None);
                 if (!present)
                 {
                     hasCaption = false;

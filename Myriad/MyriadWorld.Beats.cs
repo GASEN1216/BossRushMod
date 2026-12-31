@@ -61,7 +61,7 @@ namespace BossRush
             if (InCloset)
             {
                 // 屋中屋远在楼顶上空。楼下按入柜处的实际出口规划，保留玩家的真实高度。
-                var exit=ClosetExit(innerId);
+                var exit=inLoom ? LoomFocus(player) : ClosetExit(innerId);
                 return new Vector3(exit.x,player.y,exit.z);
             }
             if (Current != MyriadDeck.Tower) return player;
@@ -127,6 +127,7 @@ namespace BossRush
         // 图上的起手按钮、风险确认和正式提交共用当前时钟。另一层已起槌也要等它落锁。
         private bool CanStartBeat()
         {
+            if (InCloset) return false;
             if (Current == MyriadDeck.Tower) return CanCounter && Navigation.Ready;
             if (SoundingBeat || shifting || TowerMoving || Traveling || TokenBusy || striking ||
                 !CanUseSite() || !Navigation.Ready) return false;
@@ -544,7 +545,16 @@ namespace BossRush
             }
             if(!Navigation.Ready)return;
             var board=moving==MyriadDeck.Well?Well:Gallery;
-            for(int j=0;j<planCount;++j)board.Shift(plan[j]);
+            if (moving==MyriadDeck.Gallery && loomCell>=0) inkOld=LoomHome;
+            for(int j=0;j<planCount;++j)
+            {
+                if (moving==MyriadDeck.Gallery && loomCell>=0)
+                {
+                    loomEcho = MyriadLoom.Thread(board,loomCell,loomEcho,plan[j]);
+                    loom.Follow(board,plan[j]);
+                }
+                board.Shift(plan[j]);
+            }
             offset[layer]=originAfter;
             if(moving==MyriadDeck.Gallery)FinishTurns();
             for(int i=0;i<48;i++)
@@ -572,6 +582,7 @@ namespace BossRush
             if(moving==MyriadDeck.Gallery)
             {
                 ++hallBeats;
+                if (loomCell>=0 && loomHall) RethreadLoom();
                 ResolveBet();
                 PairsShifted(playerOrder);
                 ReopenJoins();

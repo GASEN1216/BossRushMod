@@ -378,6 +378,16 @@ echo(Myriad\MyriadCalico.cs
 echo(Myriad\MyriadWorld.Chai.cs
 echo(Myriad\MyriadWorld.Turns.cs
 echo(Myriad\MyriadWorld.Passages.cs
+echo(Myriad\MyriadWorld.Loom.cs
+echo(Myriad\MyriadWorld.LoomArt.cs
+echo(Myriad\MyriadInkBook.cs
+echo(Myriad\MyriadMap.Ink.cs
+echo(Myriad\MyriadMap.InkWords.cs
+echo(Myriad\MyriadStrokePage.cs
+echo(Myriad\MyriadWorld.Ink.cs
+echo(Myriad\MyriadWorld.InkArt.cs
+echo(Myriad\MyriadWorld.InkBook.cs
+echo(Myriad\MyriadWorld.InkCombat.cs
 echo(Myriad\MyriadWorld.Extraction.cs
 echo(Myriad\MyriadWorld.Objectives.cs
 echo(Myriad\MyriadLines.cs

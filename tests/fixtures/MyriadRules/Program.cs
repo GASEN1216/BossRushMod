@@ -324,6 +324,7 @@ internal static class Program
         Inverses();
         Lift106Tests.Run();
         MapTests.Run();
+        StrokeTests.Run();
         var histograms = new[] { Distances(0), Distances(MyriadGrid.East), Distances(MyriadGrid.North) };
         Check(histograms[0].SequenceEqual(new[] { 4, 20, 23, 0 }) &&
             histograms[1].SequenceEqual(new[] { 1, 5, 35, 6 }) &&

@@ -507,9 +507,17 @@ namespace BossRush
         private float remaining;
         internal float SpeedFactor { get { return 1f + .25f * knocks; } }
         internal bool Running { get { return remaining > 0f; } }
-        internal bool Knock(bool row)
+        internal bool NextCharge(char mark)
         {
-            if (Running || ++knocks != 3) return false;
+            int required = mark == '一' ? 1 : mark == '二' ? 2 : 3;
+            return !Running && knocks + 1 >= required;
+        }
+        internal bool Knock(bool row, char mark = '三')
+        {
+            if (Running) return false;
+            bool dash = NextCharge(mark);
+            ++knocks;
+            if (!dash) return false;
             remaining = row ? MyriadGrid.Width : MyriadGrid.Height;
             return true;
         }
@@ -520,6 +528,73 @@ namespace BossRush
             if (!Running || !(along > 0f)) return;
             remaining = Math.Max(0f, remaining - along);
             if (!Running) knocks = 0;
+        }
+    }
+
+    // 弹丸每发只拦一次。滚灯离开门框后才重新计次。提闸即放，不因再次落闸而续时。
+    internal struct MyriadShutter
+    {
+        internal const float Duration = 1.25f;
+        private float until;
+        internal bool Holding { get { return until > 0; } }
+        internal void Lift() { if (Holding) until = -1; }
+
+        internal bool Hold(float now, bool shut, bool crossing)
+        {
+            if (until == 0 && shut && crossing) until = now + Duration;
+            if (!shut || now >= until) Lift();
+            return Holding;
+        }
+
+        // 只取本帧行程里最接近门框的一点，快弹也不用按速度逐段采样。
+        internal static float Nearest(MyriadPoint toward, MyriadPoint step)
+        {
+            float square = step.Dot(step);
+            return square > 0 ? Math.Min(1f, Math.Max(0f, toward.Dot(step) / square)) : 0f;
+        }
+    }
+
+    // 未每次落笔停至多一秒半，攒满或擦回木就补追。盯住时连补步也停下，不耗余量。
+    // 末按尚能动的同伴排序。最后一只不用等待不存在的前队。
+    internal struct MyriadWoodSteps
+    {
+        private char previous;
+        private float elapsed;
+        private bool charged;
+        internal float Saved { get; private set; }
+        internal bool Hurry { get; private set; }
+
+        internal bool Wait(char mark, bool watched, int ahead, float dt)
+        {
+            if (previous != mark)
+            {
+                elapsed = 0;
+                if (mark != '未' && mark != '木') Saved = 0;
+                // 还欠着上次的步子，来回擦写不能让追击者一直停住。
+                charged = Saved > 0;
+                previous = mark;
+            }
+            Hurry = false;
+            if (mark == '未' && !charged)
+            {
+                Saved += dt;
+                if (Saved >= 1.5f - .0001f) { Saved = 1.5f; charged = true; }
+                return true;
+            }
+            if (watched)
+            {
+                elapsed = 0;
+                return true;
+            }
+            if (Saved > 0)
+            {
+                Hurry = true;
+                Saved -= dt;
+                if (Saved < .0001f) Saved = 0;
+            }
+            if (mark != '末') return false;
+            elapsed += dt;
+            return elapsed < ahead * .6f;
         }
     }
 

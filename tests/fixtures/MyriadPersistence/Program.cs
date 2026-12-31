@@ -22,6 +22,7 @@ internal static class Program
         Assembly();
         Journey();
         Notes();
+        InkBook();
         Departures();
         Isolation();
         Pending();
@@ -46,6 +47,49 @@ internal static class Program
         }
         finally { LevelManager.Instance.IsBaseLevel = wasBase; }
         Console.WriteLine("DRIFT PASS stale raid and home actions refused, fresh actions accepted");
+    }
+
+    private static void InkBook()
+    {
+        bool wasBase = LevelManager.Instance.IsBaseLevel;
+        try
+        {
+            S.Switch(751);
+            S.Cache[Key] = "{\"schema\":1,\"visits\":2,\"lights\":127,\"book\":3}";
+            LevelManager.Instance.IsBaseLevel = false;
+            using (var p = new State())
+            {
+                var d = p.Load();
+                Check(d.Book == 3 && d.Ink == 0 && !d.InkQuestions && !d.CanAskRooms, "ink old save defaults");
+                int eye = MyriadInkIndex.Bit("eye",'日'), screen = MyriadInkIndex.Bit("shadow",'日');
+                int hall = MyriadInkIndex.Bit("loom",'日'), tenant = MyriadInkIndex.Bit("tenant",'尸');
+                Check(eye == 4 && screen == 1 << 17 && hall == 1 << 24 && tenant == 1 << 28 &&
+                    MyriadInkIndex.Bit("loom",'目') == 0, "ink stable same-letter identities");
+                Check(p.Enter(MyriadPattern.Plain) && !p.Stage(ink: 1 << 30) && p.Stage(ink: eye | tenant) &&
+                    p.RecordDeath(null) && p.Load().Ink == 0, "lost rubbings survived death");
+                int five = eye | screen | hall | tenant | MyriadInkIndex.Bit("flame",'火') |
+                    MyriadInkIndex.Bit("flame",'灭') | MyriadInkIndex.ReturnPage;
+                Check(p.Enter(MyriadPattern.Rush) && p.Stage(ink: five) && p.Stage(ink: eye) &&
+                    p.PinSignpost() && p.Load().Ink == 0 && p.Extract(), "ink staged before extraction");
+                d = p.Load();
+                Check(d.Ink == five && d.InkGroups == 5 && !d.CanAskRooms, "extra pages counted as new groups");
+                Check(p.Enter(MyriadPattern.Reverse) && p.Stage(ink: MyriadInkIndex.Bit("bird",'乌')) &&
+                    p.Extract() && p.Load().InkGroups == 6 && !p.Load().CanAskRooms, "seven windows unlocked questions");
+                Check(p.Enter(MyriadPattern.Silent) && p.Stage(lights:128) && p.Extract() && p.Load().CanAskRooms &&
+                    !p.SetInkQuestions(true), "ink switch outside base");
+                LevelManager.Instance.IsBaseLevel = true;
+                Check(!p.Load().InkQuestions && p.SetInkQuestions(true), "ink mode did not require opt-in");
+                S.Collect();
+                d = State.Decode((string)S.Cache[Key]);
+                Check(d.InkQuestions && d.InkGroups == 6 && (d.Ink & five) == five && d.Book == 3, "ink round trip");
+                Check(p.SetInkQuestions(false) && p.Load().Ink == d.Ink && !p.Load().InkQuestions, "ink erase lost pages");
+                LevelManager.Instance.IsBaseLevel = false;
+                Check(p.Enter(MyriadPattern.Rush) && p.Stage(ink: MyriadInkIndex.All), "ink switch setup");
+                S.Switch(752);
+                Check(p.Enter(MyriadPattern.Rush) && p.Extract() && p.Load().Ink == 0, "ink crossed slots");
+            }
+        }
+        finally { LevelManager.Instance.IsBaseLevel = wasBase; }
     }
 
     private static void StaleAction(int slot, bool inRaid, Func<State,bool> act, Func<MyriadStoryData,bool> applied, string name)
@@ -351,6 +395,8 @@ internal static class Program
                 "{\"schema\":1,\"seams\":-1}", "{\"schema\":1,\"lights\":16777216}",
                 "{\"schema\":1,\"book\":16384}", "{\"schema\":1,\"bookPaid\":1}", "{\"schema\":1,\"services\":1024}",
                 "{\"schema\":1,\"heard\":64}", "{\"schema\":1,\"masters\":32}",
+                "{\"schema\":1,\"ink\":-1}", "{\"schema\":1,\"ink\":1073741824}",
+                "{\"schema\":1,\"inkQuestions\":1}", "{\"schema\":1,\"inkQuestions\":true}",
                 "{\"schema\":1,\"plans\":-1}", "{\"schema\":1,\"plans\":32}", "{\"schema\":1,\"plans\":true}",
                 "{\"schema\":1,\"visits\":15,\"homePrints\":13}", "{\"schema\":1,\"homePrints\":1}",
                 "{\"schema\":1,\"visits\":1,\"homePrints\":-1}", "{\"schema\":1,\"homePrints\":true}",

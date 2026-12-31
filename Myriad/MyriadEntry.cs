@@ -262,6 +262,7 @@ namespace BossRush
         private Light spillLight, bounceLight;
         private MyriadSounds.Listener listener;
         private MyriadModel model;
+        private MyriadInkBook copybook;
         private MyriadHomeMarks marks;
         private MyriadEcho doppelganger;
         private Vector3 doppelPos;
@@ -345,6 +346,7 @@ namespace BossRush
                 marks?.SetHaunted(cachedHaunted);
             }
             model?.SetStory(data, stage);
+            copybook?.Refresh(data);
             bool lang = L10n.IsChinese;
             bool langChanged = lastChinese != lang;
             if (langChanged)
@@ -951,6 +953,11 @@ namespace BossRush
                 nextHauntCheck = now + .35f;
                 try { model = new MyriadModel(scene, surface.Palette, data.Lights); }
                 catch (Exception e) { Debug.LogWarning("[Myriad] model unavailable " + e); }
+                if (data.Ink != 0)
+                {
+                    try { copybook = new MyriadInkBook(door.transform, surface.Palette, data); }
+                    catch (Exception e) { Debug.LogWarning("[Myriad] copybook unavailable " + e); }
+                }
                 SetHomeStory(data,now);
                 Debug.Log("[Myriad] ENTRY_READY " + door.transform.position + " " + beat);
             }
@@ -968,6 +975,8 @@ namespace BossRush
             if (lanternMesh) Object.Destroy(lanternMesh);
             fanMesh = lanternMesh = null;
             ClearDoppel();
+            copybook?.Dispose();
+            copybook = null;
             model?.Dispose();
             model = null;
             listener?.Dispose();

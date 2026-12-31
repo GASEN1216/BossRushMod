@@ -45,6 +45,8 @@ internal static partial class Program
         Tower();
         Masters();
         MinorChiefs();
+        InkTiming();
+        InkShots();
         EdgeShots();
         Console.WriteLine("COMBAT PASS " + Tested.Count + " moves, 12/30/60/120 Hz, 0.35/0.45 s, body 0.45 m");
     }
@@ -264,6 +266,74 @@ internal static partial class Program
                 awards++;
             }
             Check(awards == (run=="ordinary" || run=="detour" || run=="tired" ? 1 : 0), "lantern follow " + run);
+        }
+    }
+
+    private static void InkTiming()
+    {
+        var watch = new MyriadNightWatch();
+        Check(!watch.Knock(true), "first knock");
+        // 预告找不到落脚点时会多次试探，不能多敲或吃掉这一拍。
+        Check(watch.NextCharge('二') && watch.NextCharge('二') && !watch.NextCharge('三'), "preview mutated count");
+        Check(watch.Knock(true,'二') && !watch.Knock(true,'一'), "editing does not interrupt a lap");
+        watch.Travel(191);
+        Check(!watch.NextCharge('一'), "one more metre before charging again");
+        watch.Travel(1);
+        Check(watch.Knock(true,'一'), "one knock after completing a lap");
+        foreach (int hz in Frames)
+        {
+            var wood = new MyriadWoodSteps();
+            float dt = 1f / hz;
+            for (int i=0;i<12*hz;i++) Check(wood.Wait('未',true,0,dt), "watched puppet moved");
+            int fast = 0;
+            for (int i=0;i<3*hz;i++)
+            {
+                Check(!wood.Wait('未',false,0,dt), "unwatched puppet stayed frozen");
+                if (wood.Hurry) fast++;
+            }
+            Check(Math.Abs(fast*dt-1.5f) <= dt+.001f, "banked steps depend on frame rate or exceed cap");
+            wood = default;
+            for (int i=0;i<3*hz/2;i++) Check(wood.Wait('未',false,0,dt), "unwatched puppet did not bank steps");
+            for (int i=0;i<3*hz/2;i++)
+                Check(!wood.Wait('未',false,0,dt) && wood.Hurry, "full steps not spent on the chase");
+            for (int i=0;i<3*hz;i++)
+                Check(!wood.Wait('未',false,0,dt) && !wood.Hurry, "same mark banked a second time");
+            wood = default;
+            for (int i=0;i<hz/2;i++) wood.Wait('未',false,0,dt);
+            for (int i=0;i<hz;i++) Check(wood.Wait('木',true,0,dt), "erased mark overrode eye contact");
+            for (int i=0;i<hz/2;i++)
+                Check(!wood.Wait('木',false,0,dt) && wood.Hurry, "lost steps on erasure");
+            Check(!wood.Wait('木',false,0,dt) && !wood.Hurry, "partial bank gave a full sprint");
+            wood.Wait('未',false,0,dt);
+            wood.Wait('木',true,0,dt);
+            Check(!wood.Wait('未',false,0,dt) && wood.Hurry, "repeated edits froze the chase");
+            wood = default;
+            wood.Wait('未',true,0,dt);
+            Check(wood.Wait('末',false,2,dt) && !wood.Hurry, "late puppet spent steps from old mark");
+            Check(!wood.Wait('末',false,0,dt), "last puppet waiting for dead companions");
+            Check(wood.Wait('末',true,0,dt) && !wood.Wait('木',false,2,dt), "ordinary mark keeps a delay");
+        }
+    }
+
+    private static void InkShots()
+    {
+        // 斜穿、擦过、反向、射程不够和站在原地。前后端点都在闸外也要拦到快弹。
+        bool Meets(P toward, P step) => (toward - step * MyriadShutter.Nearest(toward,step)).Length <= 2.5f;
+        Check(Meets(new P(8,6),new P(32,24)), "fast diagonal shot skipped the gate");
+        Check(Meets(new P(8,2.5f),East*20) && !Meets(new P(8,2.51f),East*20), "edge of gate");
+        Check(!Meets(East*5f,East*-12f) && !Meets(East*5f,East*2f), "extended shot beyond its path");
+        Check(Meets(East,default) && !Meets(East*3f,default), "stationary lantern");
+        foreach (int hz in Frames)
+        {
+            var gate = new MyriadShutter();
+            int held = 0;
+            for (int tick=0;tick<hz*5;tick++)
+                if (gate.Hold(7+tick/(float)hz,true,true)) held++;
+            Check(Math.Abs(held/(float)hz-1.25f) <= 1f/hz, "gate renewed while the same shot was inside");
+            var next = new MyriadShutter();
+            Check(!next.Hold(10,true,false) && !next.Hold(11,false,true), "consumed catch without crossing");
+            Check(next.Hold(12,true,true) && next.Hold(12+1f/hz,true,false), "shot released too soon");
+            Check(!next.Hold(12.5f,false,true) && !next.Hold(12.6f,true,true), "lifting and closing caught a shot twice");
         }
     }
 

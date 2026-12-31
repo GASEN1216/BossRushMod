@@ -87,6 +87,43 @@ Watch the red roofs turn. Spot a flame that never flickers. Try secret doors, ra
 
 Six secret doors line up when rooms sit back to back. Try the bookcase, shrine and bed mat. Two wardrobes hide larger rooms. Catch the gold rail when the lamps turn red. You have no cover on the ride.
 
+**The 49th room**　On your third press of the loom treadle in one visit, the Cloth Passage remembers the square under the Weaving Room. The red knot travels with the Weaving Room. The blue knot hangs in whichever room takes its place. Enter through either knot.
+
+Inside, the red curtain to the south always takes you back to the Weaving Room. The blue curtain to the north opens into the room on the original square. You can’t beat the drum inside, but a beat outside can still change what’s behind the blue curtain. It stays shut while the Low Door Room is there. If you find a Jade Lantern Room, the curtain won’t tell you if the exit is real. When the Weaving Room returns to its square, both curtains lead there and only the red knot hangs in the room.
+
+**A missed stitch**　Suppose the Apothecary is one square west of the loom and the Inn is two squares west. As soon as you weave the passage, shift that row two squares east. The Inn gets the blue knot. The Apothecary passes through the square without stopping and leaves a gold thread on the east side of the passage.
+
+Preview the shift on the map before you beat the drum. Look for a red diamond on the Weaving Room, a blue dot on the Inn and a gold slash on the Apothecary.
+
+The thread follows the Apothecary until a row or column moves through the original square again. Then it follows the next room to pass through. If the row or column only moves one square, or the Weaving Room or Low Door Room passes through, the thread disappears.
+
+Cut the gold thread to reach the Apothecary. The passage usually unravels behind you, and you can’t weave another one this visit. If you still need a way back, use the red or blue curtain.
+
+::: tip
+Once per visit, bring the Weaving Room a full lap back to its starting square (8 squares across or 6 up or down, subtracting any backtracking) to earn a spare loop that lets your next cut use up the loop and doorway while leaving the passage intact.
+:::
+
+## The Chalk Gate
+
+Press F at the gallery school blackboard to write. Open the map with M and choose Strokes. Add your bar over fire (火) to make 灭. Erase it, choose Watcher and add the bar inside 日 to make an eye (目). Lay the frame at your feet in the gallery or the well. It travels with the room. Laying it again moves the same frame.
+
+- **Frame**　灭 douses a passing roller. Switch to 火 to relight it on its next lap. The eye watches wooden figures within 13 m in the same room if the view is clear.
+- **Door**　From anywhere on the same floor, use 问 to call guards near the frame. Add a bar for 间 to expose the sun cache in the frame’s ordinary gallery room once per trip. Add a post for 闸. It holds incoming shots and rolling lanterns for 1.25 seconds. Step aside before they resume. Erase the post for an early release.
+- **Borrowing**　Hold one stroke at a time. Take a post or slash from the rack. Borrow a dot from the bird or the tenant. Restore 木 before changing the position of a bar. Try erasing one clack from the Watchman or moving the top bar inside the Cabinet Master’s name.
+- **Puppets**　When you write 未, wooden figures bank up to 1.5 seconds of steps. They speed up when full or when you erase the bar. Write 末 to make them wait their turn. With 本, hits travel up a puppet’s strings to its master.
+- **Shadows**　Turn 日 into 白 to blank the Shadow Master’s screens. Add a bar inside 白 for 自. Turn near your frame to see who mimics your movements.
+- **Room 49**　Press M inside the passage to edit the blue curtain. 日 leads to the present tenant. A post on the left makes 旧 for the previous tenant. A bar below 日 gives 旦, a preview of the next natural beat. Add a post to form 早 and reveal one upcoming ordinary sun cache per trip. Collect its contents in the room. Manual shifts can change the forecast. The Low Door stays sealed. The red curtain leads home.
+
+::: tip
+A room has one sun cache. Borrowed light cannot reveal a false exit or count toward a sunbathing commission. If a rack slot is full, lend your stroke to another sign.
+:::
+
+**Copybook**　Extract safely to keep your discoveries. On subsequent visits use Strokes directly on the map. Read your book at the left post of the paper door or by the house model at base. For the last page, lend the same stroke to five different signs and return it to its source.
+
+**Myriad Questions**　After collecting six groups and lighting eight windows on the model, switch the plaque at the base door. Next trip, look for the red slip by an entrance and press F to answer. A correct answer reveals an unknown connected room or gives you tea if all neighbors are known. Each room rewards you once per trip.
+
+## Finding the prize chest
+
 Listen to Mr. Huang for a hint about today's prize chest, then meet the residents.
 
 Each visit has one prize, chosen from the places you can reach. Moving a room back, flipping it or reopening a chest won’t give you another.

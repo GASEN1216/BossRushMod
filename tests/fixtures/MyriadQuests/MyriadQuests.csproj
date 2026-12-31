@@ -15,6 +15,7 @@
     <Compile Include="../../../Moonwatch/MoonwatchContracts.cs" />
     <Compile Include="../../../Integration/Bestiary/BestiaryItemIds.cs" />
     <Compile Include="../../../Myriad/MyriadPersistence.cs" />
+    <Compile Include="../../../Myriad/MyriadStrokePage.cs" />
     <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
     <Compile Include="../../../Common/Lifecycle/BossRushSlotJsonStore.cs" />
     <Compile Include="../../../Common/Lifecycle/BossRushSaveCoordinatorEngine.cs" />

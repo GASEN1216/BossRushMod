@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../Myriad/MyriadGrid.cs" />
+    <Compile Include="../../../Myriad/MyriadStrokePage.cs" />
     <Compile Include="../../../Myriad/MyriadDrillJudges.cs" />
     <Compile Include="../../../Myriad/MyriadMapPlan.cs" />
     <Compile Include="../../../Myriad/MyriadRules.cs" />

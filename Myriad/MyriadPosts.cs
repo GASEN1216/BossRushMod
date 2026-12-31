@@ -21,6 +21,7 @@ namespace BossRush
             internal readonly int[] Path;
             internal bool AtPass, Locked, WasMoving, Winding, Moving;
             internal float Knock,Next,Walk,Ready,Health,PinUntil,SpeedValue;
+            internal MyriadWoodSteps Wood;
             internal Vector3 Target;
             internal MyriadHouse Room;
             internal Duty(Post p)
@@ -191,6 +192,7 @@ namespace BossRush
         {
             if (captor==d) UnbindPlayer();
             d.Lock(false);
+            d.Wood=default;
             d.Pace(0);
             if (d.Winding || d.Room!=null) StopCrank(d);
             d.Take(false);
@@ -216,6 +218,7 @@ namespace BossRush
 
         partial void OnSlide()
         {
+            inkRounds.Clear();
             fallenThisBeat=0;
             if (moving==MyriadDeck.Gallery) PauseTea();
             if (moving!=Current)
@@ -229,6 +232,7 @@ namespace BossRush
             foreach (var d in duties)
             {
                 d.Lock(false);
+                if (d.Post.Slot.Post==MyriadPost.Puppet && d.SpeedValue>0) d.Pace(0);
                 if (d.Room!=null || d.Winding) StopCrank(d);
                 d.Count=d.Step=0;
                 d.Waiting=-1;
@@ -260,6 +264,7 @@ namespace BossRush
         {
             if (dutyDeck!=Current)
             {
+                inkRounds.Clear();
                 UnbindPlayer();
                 ClearLights();
                 PauseChiefs();
@@ -275,12 +280,21 @@ namespace BossRush
             var me=CharacterMainControl.Main;
             if (!me || !me.Health || me.Health.IsDead) { UnbindPlayer(); return; }
             TickTea(player);
-            int seen=0;
+            // 每层三具木人，眼睛和玩家各看一遍就够。末用这次快照排队，不再逐人回看前队。
+            int seen=0,runners=0;
+            char wood=InkMark("puppet");
             foreach (var d in duties)
             {
                 Post p=d.Post;
-                if (p.Slot.Follows==MyriadChief.Strings && ActivePost(p) && Watched(me,p.Actor.transform.position))
-                    seen|=1<<p.Slot.Member;
+                if (p.Slot.Post!=MyriadPost.Puppet || p.Home.Deck!=Current || !ActivePost(p)) continue;
+                var at=p.Actor.transform.position;
+                if (Watched(me,at) || InkEye(at)) seen|=1<<p.Slot.Member;
+                else if (wood=='末' && d!=captor && (at-player).sqrMagnitude<=35*35)
+                {
+                    var room=Find(Current,at);
+                    if (room!=null && Mathf.Abs(at.y-room.Position.y)<=.9f && !Tenants.Frozen(room))
+                        runners|=1<<p.Slot.Member;
+                }
             }
             for (int i=duties.Count-1;i>=0;i--)
             {
@@ -306,7 +320,7 @@ namespace BossRush
                         else d.Take(false);
                         break;
                     case MyriadPost.Puppet:
-                        Puppet(d,me,at,player,seen);
+                        Puppet(d,me,at,player,seen,runners,wood);
                         break;
                     case MyriadPost.Mover:
                         if (Current==MyriadDeck.Gallery || Current==MyriadDeck.Well) Crank(d,home,at,player);
@@ -454,13 +468,13 @@ namespace BossRush
             captor=null;
         }
 
-        private void Puppet(Duty d,CharacterMainControl me,Vector3 at,Vector3 player,int seen)
+        private void Puppet(Duty d,CharacterMainControl me,Vector3 at,Vector3 player,int seen,int runners,char wood)
         {
             Post p=d.Post;
             d.Take(true);
             Pose(p.Actor,MyriadPose.Wood,.18f);
-            bool frozen=p.Slot.Follows==MyriadChief.Strings ? !MyriadStrings.Advances(p.Slot.Member,seen) : Watched(me,at);
-            if (frozen || captor==d || (at-player).sqrMagnitude>35*35)
+            bool watched=!MyriadStrings.Advances(p.Slot.Member,seen);
+            if (InkPuppetWait(d,wood,watched,runners,captor==d || (at-player).sqrMagnitude>35*35))
             {
                 d.Lock(true);
                 d.Walk=0;
@@ -555,6 +569,8 @@ namespace BossRush
             internal MyriadHouse Crossing;
             internal bool Row,HitPlayer,Bridge;
             internal float Seconds,Starts;
+            internal bool Cold;
+            internal MyriadShutter Shutter;
             internal MyriadLanternTrail Trail;
             internal int Fx,Segment=-1,Waiting=-1;
             internal readonly float[] Hit=new float[112];
@@ -652,6 +668,7 @@ namespace BossRush
             {
                 fx.Cancel(light.Fx);
                 light.Segment=-1;
+                light.Shutter.Lift();
                 light.Waiting=-2;
             }
         }
@@ -682,12 +699,15 @@ namespace BossRush
                 int index=MyriadGrid.Cell(cell%8+(light.Row?seg:0),cell/8+(light.Row?0:seg));
                 var here=AtCell(MyriadDeck.Gallery,index);
                 var pos=here.Position+axis*(24*progress);
+                if (InkLantern(light,here,pos,axis)) continue;
                 if (light.Segment!=seg)
                 {
                     fx.Cancel(light.Fx);
                     light.Segment=seg;
                     light.Bridge=progress>.5f;
-                    light.Fx=fx.Play(MyriadFx.Lantern,here.Root,pos,axis,segmentTime*(1-progress),false,24*(1-progress));
+                    light.Fx=light.Cold
+                        ? fx.InkLanternBody(here.Root,pos,axis,segmentTime*(1-progress),24*(1-progress))
+                        : fx.Play(MyriadFx.Lantern,here.Root,pos,axis,segmentTime*(1-progress),false,24*(1-progress));
                 }
                 if (progress>=.5f && !light.Bridge)
                 {
@@ -712,6 +732,7 @@ namespace BossRush
 
         private void HitLight(LightRun run,CharacterMainControl target,int id,Vector3 origin,float from,float until)
         {
+            if (run.Cold) return;
             if (run.Hit[id]>from || !target || !target.Health || target.Health.IsDead) return;
             Vector3 pos=target.transform.position;
             if (Mathf.Abs(pos.y-origin.y)>1.9f) return;

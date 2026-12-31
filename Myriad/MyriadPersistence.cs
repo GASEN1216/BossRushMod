@@ -28,12 +28,55 @@ namespace BossRush
         }
     }
 
+    // 每枚印按「哪块牌、改成什么字」留一位。相同的字在不同牌上各有来历。
+    // 次序是存档契约，扩展时只能在末尾追加，不随字帖界面的排序变化。
+    internal static class MyriadInkIndex
+    {
+        // 第 30 位是「一笔勾销」附页，既不当一组字，也不占楼模的窗。
+        internal const int ReturnPage = 1 << 29, All = (1 << 30) - 1, Needed = 6, Windows = 8;
+        private static readonly string[] Names = MyriadStrokePage.Key;
+        private static readonly string[] Forms = MyriadStrokePage.Forms;
+        internal static int Count { get { return Forms.Length; } }
+        internal static string Letters(int group) { return Forms[group]; }
+        internal static int Bit(string key, char letter)
+        {
+            int start = 0;
+            for (int i = 0; i < Forms.Length; i++)
+            {
+                if (Names[i] == key)
+                {
+                    int place = Forms[i].IndexOf(letter);
+                    return place < 0 ? 0 : 1 << (start + place);
+                }
+                start += Forms[i].Length;
+            }
+            return 0;
+        }
+
+        internal static int Row(int ink, int group)
+        {
+            for (int i = 0; i < group; i++) ink >>= Forms[i].Length;
+            return ink & ((1 << Forms[group].Length) - 1);
+        }
+
+        internal static int Groups(int ink)
+        {
+            int n = 0;
+            for (int i = 0; i < Count; i++) if (Row(ink, i) != 0) n++;
+            return n;
+        }
+    }
+
     internal sealed class MyriadStoryData
     {
         internal const int Chiefs = 12;
         internal bool Arrived, Signpost, Rested, Banished, AskedSurprise;
         internal int Visits, Deaths, HomePrints, Clues, Hidden, Heard, Masters, Seams, Lights, Book, BookPaid, Services, Plans;
         internal int PostRestVisits, EndingMask, Ending, FakeLoopHits;
+        internal int Ink;
+        internal bool InkQuestions;
+        internal int InkGroups { get { return MyriadInkIndex.Groups(Ink); } }
+        internal bool CanAskRooms { get { return InkGroups >= MyriadInkIndex.Needed && LightCount >= MyriadInkIndex.Windows; } }
         /// <summary>圈外那个假你：0 没凑近过，1 凑近过一回、它自己没了，2 已经转过脸来。</summary>
         internal int PaperMet;
         internal bool MirrorSeen, AllHeard, ReducedMotion, Chalk, Carved, Burnt, Mercy;
@@ -91,7 +134,7 @@ namespace BossRush
         private BossRushSlotJsonStore<MyriadStoryData> store;
         private int slotRevision;
         private bool disposed, active, assembling, paying;
-        private int runSlot = -1, clues, hidden, heard, masters, lights, book;
+        private int runSlot = -1, clues, hidden, heard, masters, lights, book, ink;
         private BossRushSaveCacheCheckpoint rollback;
         private MyriadStoryData recovery;
         private int recoverySlot = -1;
@@ -181,9 +224,10 @@ namespace BossRush
         }
 
         // 仅在本趟内暂记。房间号、棋盘、搜刮与本趟同行者都不进入 JSON。
-        internal bool Stage(int clues = 0, int hidden = 0, int lights = 0, int book = 0, int heard = 0, int masters = 0)
+        internal bool Stage(int clues = 0, int hidden = 0, int lights = 0, int book = 0, int heard = 0, int masters = 0, int ink = 0)
         {
             if (!Writable || !(active || assembling) || runSlot != SavesSystem.CurrentSlot ||
+                (uint)ink > MyriadInkIndex.All ||
                 (uint)heard > 63 || (uint)masters > 31 || !Masks(clues, hidden, lights, book)) return false;
             this.clues |= clues;
             this.hidden |= hidden;
@@ -191,6 +235,7 @@ namespace BossRush
             this.book |= book;
             this.heard |= heard;
             this.masters |= masters;
+            this.ink |= ink;
             return true;
         }
 
@@ -207,6 +252,7 @@ namespace BossRush
             data.Book |= book | stamps;
             data.Heard |= heard;
             data.Masters |= masters;
+            data.Ink |= ink;
             if (data.Masters == 31) data.Lights |= 1 << 19;
             if (data.EndingMask != 0) data.Lights |= 1 << 21;
             if (data.Stamps == 14) data.Lights |= 1 << 23;
@@ -244,7 +290,18 @@ namespace BossRush
             active = assembling = returnedToA = foundChalk = false;
             hiddenEnding = 0;
             runSlot = -1;
-            clues = hidden = heard = masters = lights = book = 0;
+            clues = hidden = heard = masters = lights = book = ink = 0;
+        }
+
+        internal bool SetInkQuestions(bool enabled)
+        {
+            if (!Writable || active || assembling || !BossRushSaveCoordinatorEngine.IsBaseLevelSafe()) return false;
+            int slot = SavesSystem.CurrentSlot;
+            var next = Load();
+            if (!next.CanAskRooms) return false;
+            if (next.InkQuestions == enabled) return true;
+            next.InkQuestions = enabled;
+            return Commit(next, slot);
         }
 
         internal bool PinSignpost()
@@ -657,6 +714,7 @@ namespace BossRush
                 ((d.Mercy || d.Burnt) && (!d.BranchOpen || !d.Chalk || (d.Mercy && d.Burnt))) ||
                 (d.Carved && (!d.BranchOpen || d.FakeLoopHits < 3 || d.Mercy || d.Burnt)) ||
                 (d.Banished && !d.SignedBefore) || (d.AskedSurprise && !d.Rested) ||
+                (uint)d.Ink > MyriadInkIndex.All || (d.InkQuestions && !d.CanAskRooms) ||
                 (uint)d.Masters > 31 || (uint)d.Heard > 63 ||
                 !Masks(d.Clues,d.Hidden,d.Lights,d.Book) || (uint)d.Seams > 15 || (uint)d.Services >= 1024 || (uint)d.Plans >= 32 ||
                 d.BookPaid < 0 || d.BookPaid > d.Payable || (d.LastBeat.HasValue && (uint)d.LastBeat.Value > 3) ||
@@ -697,7 +755,7 @@ namespace BossRush
             var d = new MyriadStoryData();
             int version, pattern = -1;
             if (!Known(root, "schema", "arrived", "visits", "deaths", "homePrints", "signpost", "clues", "hidden", "rested", "banished", "askedSurprise", "seams",
-                    "heard", "masters", "lights", "book", "bookPaid", "pity", "services", "plans", "lastBeat", "corpse",
+                    "heard", "masters", "lights", "book", "bookPaid", "ink", "inkQuestions", "pity", "services", "plans", "lastBeat", "corpse",
                     "postRestVisits", "endingMask", "ending", "fakeLoopHits", "paperMet", "mirrorSeen", "allHeard", "reducedMotion", "chalk", "carved", "burnt", "mercy") ||
                 !root.TryGetInt("schema", out version) || version != Schema ||
                 !Flag(root,"arrived",out d.Arrived) || !Number(root,"visits",out d.Visits) ||
@@ -709,6 +767,7 @@ namespace BossRush
                 !Number(root,"heard",out d.Heard) || !Number(root,"masters",out d.Masters) ||
                 !Number(root,"seams",out d.Seams) || !Number(root,"lights",out d.Lights) ||
                 !Number(root,"book",out d.Book) || !Number(root,"bookPaid",out d.BookPaid) ||
+                !Number(root,"ink",out d.Ink) || !Flag(root,"inkQuestions",out d.InkQuestions) ||
                 !Number(root,"services",out d.Services) || !Number(root,"plans",out d.Plans) ||
                 !Number(root,"postRestVisits",out d.PostRestVisits) ||
                 !Number(root,"endingMask",out d.EndingMask) ||
@@ -776,6 +835,9 @@ namespace BossRush
                 .Int("lights",d.Lights).Int("book",d.Book).Int("bookPaid",d.BookPaid).BeginArray("pity");
             foreach (int count in d.Pity) w.ItemInt(count);
             w.EndArray().Int("services",d.Services).Int("plans",d.Plans).Int("lastBeat",d.LastBeat.HasValue ? (int)d.LastBeat.Value : -1);
+            // 没带回过拓印的槽不写新键，旧版仍能继续认这个槽。
+            if (d.Ink!=0) w.Int("ink",d.Ink);
+            if (d.InkQuestions) w.Bool("inkQuestions",true);
             if (d.Corpse.HasValue)
             {
                 var c = d.Corpse.Value;

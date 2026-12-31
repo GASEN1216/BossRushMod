@@ -77,8 +77,55 @@ internal static class MapTests
         }
     }
 
+    private static void ClothPassage()
+    {
+        // 织房在第 2 列。西侧隔一间就是上一圈的私塾，向东挪 2 格同时交换两端。
+        var grid = new MyriadGrid();
+        int origin = grid.CellOf(MyriadLoom.Weaver);
+        var east = new MyriadShift(true, 2, 2);
+        var north = new MyriadShift(false, 1, 2);
+        var preview = new MyriadMapPlan(grid, MyriadDeck.Gallery, 17, 0, 0, east);
+        int missed = MyriadLoom.Thread(grid, origin, -1, east);
+        Program.Check(missed == 16 && preview.After.RoomAt(origin) == 23 &&
+            grid.RoomAt(origin) == 17 && preview.After.CellOf(17) == 19, "预演误动红结或漏掉跨界的中间户");
+        grid.Shift(east);
+        Program.Check(MyriadLoom.Thread(grid, origin, missed, new MyriadShift(true, 4, 1)) == 16 &&
+            MyriadLoom.Thread(grid, origin, missed, new MyriadShift(false, 1, -1)) == -1, "无关排要留影，经过原址的一格要收线");
+        missed = MyriadLoom.Thread(grid, origin, missed, north);
+        grid.Shift(north);
+        Program.Check(grid.RoomAt(origin) == 1 && grid.CellOf(17) == 19 && missed == 9,
+            "交叉鼓应读取第一排已到站的盘面");
+        Program.Check(MyriadLoom.Thread(new MyriadGrid(), 47, -1, new MyriadShift(true, 5, 2)) == -1 &&
+            MyriadLoom.Thread(new MyriadGrid(), 18, -1, east) == -1, "不可剪线闯入矮门或织房");
+
+        // 东二西二不是一圈。正反两个方向都要覆盖，只有回到原址时才能收针。
+        foreach (var run in new[] { east, east.Inverse, north, north.Inverse })
+        {
+            var board = new MyriadGrid();
+            var line = new MyriadLoom();
+            line.Follow(board, run);
+            board.Shift(run);
+            line.Follow(board, run.Inverse);
+            board.Shift(run.Inverse);
+            Program.Check(!line.Tie(board, origin) && !line.SpendSpare(), "折返或预览不能领线");
+            int steps = run.Row ? 4 : 3;
+            for (int lap = 0; lap < 2; ++lap)
+            {
+                for (int i = 1; i <= steps; ++i)
+                {
+                    line.Follow(board, run);
+                    board.Shift(run);
+                    Program.Check(line.Tie(board, origin) == (lap == 0 && i == steps), "绕楼奖励提前、重复或跨界丢失");
+                }
+                Program.Check(line.SpendSpare() == (lap == 0) && !line.SpendSpare(), "每趟只能抵一次剪线");
+            }
+        }
+        Console.WriteLine("Room 49: crossings, hidden doors, both axes, reversal and spare loop OK");
+    }
+
     internal static void Run()
     {
+        ClothPassage();
         RoofProjection();
         DeedAlignment();
         Program.Check(MyriadMapPlan.GalleryNameKey(MyriadMapPlan.Picture(46, 0, false, 0, false)) == "MAP.unknown" &&

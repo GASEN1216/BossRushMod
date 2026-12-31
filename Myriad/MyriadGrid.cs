@@ -82,6 +82,49 @@ namespace BossRush
         }
     }
 
+    // 第 49 间夹在楼层之间，不占棋盘。只由落锁前的真实有向动作记针，
+    // 不能比较首尾格号来猜方向，否则绕过边界、交叉挪排都会记错。
+    internal struct MyriadLoom
+    {
+        internal const int Weaver = 17;
+        private int east, north;
+        private bool rewarded;
+        internal bool Spare { get; private set; }
+
+        // 预览与落锁共用。只改动经过原址的一针，与原址无关的操作不擦去旧门影。
+        internal static int Thread(MyriadGrid before, int cell, int previous, MyriadShift move)
+        {
+            if ((uint)cell >= MyriadGrid.Count) return -1;
+            if (move.Destination(cell) == cell) return previous;
+            if (Math.Abs(move.Steps) != 2) return -1;
+            var halfway = new MyriadShift(move.Row, move.Line, -move.Steps / 2);
+            int room = before.RoomAt(halfway.Destination(cell));
+            return room == Weaver || room == MyriadGrid.LowDoor ? -1 : room;
+        }
+
+        internal void Follow(MyriadGrid before, MyriadShift move)
+        {
+            int cell = before.CellOf(Weaver);
+            if (rewarded || move.Destination(cell) == cell) return;
+            if (move.Row) east += move.Steps;
+            else north += move.Steps;
+        }
+
+        internal bool Tie(MyriadGrid settled, int anchor)
+        {
+            if (rewarded || settled.CellOf(Weaver) != anchor || east == 0 && north == 0) return false;
+            rewarded = Spare = true;
+            return true;
+        }
+
+        internal bool SpendSpare()
+        {
+            if (!Spare) return false;
+            Spare = false;
+            return true;
+        }
+    }
+
     // 格号是 x + 8z，北为 +z。房号绑定门、战利品和住户，不随格号变化。
     internal sealed class MyriadGrid
     {

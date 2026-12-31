@@ -213,13 +213,31 @@ namespace BossRush
             return true;
         }
 
+        // 踏板在 (-5, .74)，红结在 (-5, -.65) 附近。两处共留四米，给开箱和掀帘各留站位。
+        private static bool BlocksLoom(MyriadHouse room, float x, float z)
+        {
+            if (room.Deck != MyriadDeck.Gallery || room.Id != MyriadLoom.Weaver) return false;
+            float dx = x + 5f;
+            return dx * dx + z * z <= 16f;
+        }
+
+        private static MyriadCorpse WeaverTomb(MyriadHouse weaver)
+        {
+            var offset = LoomFoot(weaver, new Vector2(-2.4f, -4.8f)) - weaver.Position;
+            return new MyriadCorpse((int)MyriadDeck.Gallery, MyriadLoom.Weaver, offset.x, 0, offset.z);
+        }
+
         internal MyriadCorpse? Address(Vector3 feet)
         {
+            // 布廊仅当趟存在。若在里面阵亡，遗失物仍锚在永久可达的织房一端。
+            if (inLoom && loomHall && Mathf.Abs(feet.y - loomHall.position.y) < 12f)
+                return WeaverTomb(Hall(MyriadLoom.Weaver));
             var home=Find(Current,feet);
             if(home==null)return null;
             var delta=feet-home.Position;
             var c=new MyriadCorpse((int)Current,home.Id,delta.x,delta.y,delta.z);
-            return c.Valid?(MyriadCorpse?)c:null;
+            if(!c.Valid)return null;
+            return BlocksLoom(home,c.X,c.Z) ? WeaverTomb(home) : c;
         }
 
         private bool TombSpace(InteractableLootbox body,Vector3 point)
@@ -237,7 +255,7 @@ namespace BossRush
             for(int i=0;i<room.Walk.Length;i++)
             {
                 var node=room.Walk[i];
-                if(Mathf.Max(Mathf.Abs(node.x),Mathf.Abs(node.y))>8.75f)continue;
+                if(Mathf.Max(Mathf.Abs(node.x),Mathf.Abs(node.y))>8.75f || BlocksLoom(room,node.x,node.y))continue;
                 var point=room.Position+new Vector3(node.x,room.Surface[i],node.y);
                 var dist=(point-anchor).sqrMagnitude;
                 if(dist>=best || !TombSpace(body,point))continue;
@@ -258,9 +276,12 @@ namespace BossRush
                 room=ById[c.Deck,c.Room];
                 if(room!=null)
                 {
+                    // 旧档仍可能直接记录了踏板上的死点。只挪本趟落点，不改官方遗物记录。
+                    if(BlocksLoom(room,c.X,c.Z))c=WeaverTomb(room);
                     var p=room.Position+new Vector3(c.X,0,c.Z);
                     // 遗物可能在翻面屋或已收回的桥上。当前屋内实测可站的节点优先。
-                    if(!Navigation.TryNearest(room.Deck,p,6,out target) || Find(room.Deck,target)!=room)
+                    if(!Navigation.TryNearest(room.Deck,p,6,out target) || Find(room.Deck,target)!=room ||
+                        BlocksLoom(room,target.x-room.Position.x,target.z-room.Position.z))
                     {
                         if(!InteriorTombNode(room,body,p,out target))room=null;
                     }

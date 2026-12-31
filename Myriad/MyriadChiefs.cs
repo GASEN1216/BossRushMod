@@ -98,6 +98,7 @@ namespace BossRush
             internal Vector3 Axis,Origin,Entry,Exit;
             internal MyriadNightWatch Night;
             internal MyriadAbacus Counter;
+            internal int SecondTell;
             internal Duel(Duty duty) { Duty=duty; LastHealth=Actor.Health.CurrentHealth; }
             internal void Release()
             {
@@ -109,6 +110,7 @@ namespace BossRush
                 Release();
                 if (FX!=0) owner.fx.Cancel(FX);
                 FX=0;
+                if (SecondTell!=0) { owner.fx.Cancel(SecondTell); SecondTell=0; }
                 if (Ink!=null) { Ink.Dispose(); Ink=null; }
                 Ready=false;
                 Tell.Cancel();
@@ -197,6 +199,7 @@ namespace BossRush
             pellets.Clear();
             accountant=gunner=null;
             backs.Clear();
+            inkRounds.Clear();
             duels.Clear();
             StopMasters();
             StopTower();
@@ -342,7 +345,7 @@ namespace BossRush
             return new Vector3(p.X,0,p.Z);
         }
         // 预警和伤害使用同一局部坐标系。先用地板、墙和连续可通行的短线段验证至少一处逃生点。
-        private bool Telegraph(Duel d,MyriadHouse frame,MyriadStrike strike,Vector3 target)
+        private bool Telegraph(Duel d,MyriadHouse frame,MyriadStrike strike,Vector3 target,MyriadStrike? second=null)
         {
             // 针雨到墙为止。弹线画的是两排屋子的接缝，不按墙截。
             if (strike.Move==MyriadMove.Needles) strike=Fit(strike,frame.Position);
@@ -355,7 +358,7 @@ namespace BossRush
                     var axis=Quaternion.AngleAxis(i*30,Vector3.up)*Vector3.forward;
                     var step=axis*dist;
                     var safe=FlatPoint(target+step-frame.Position);
-                    if (!strike.CanArm(local,safe,dist,false)) continue;
+                    if (!strike.CanArm(local,safe,dist,false) || second.HasValue && second.Value.Covers(safe)) continue;
                     if (Physics.CapsuleCast(target+Vector3.up*.35f,target+Vector3.up*1.4f,.33f,axis,dist,
                         1<<6,QueryTriggerInteraction.Ignore)) continue;
                     if (!Physics.Raycast(target+step+Vector3.up*.46f,Vector3.down,.85f,
@@ -432,17 +435,23 @@ namespace BossRush
             if (!d.Night.Running && Time.time>=d.Cool && (at-player).sqrMagnitude<16*16 &&
                 !Cover(at,player) && BossSignatureStrike.InView(d.Actor))
             {
-                bool third=d.Stage==2;
-                // 第三下要冲得出去才敲。前头没有落脚处就接着打更，半秒后换个站位再看。
+                char beats=InkMark("watch");
+                bool third=d.Night.NextCharge(beats);
+                // 写成一更或二更也要冲得出去才敲。落脚处被堵，半秒后换个站位再看。
                 if (third && !NightCharge(d,home,at,player)) d.Cool=Time.time+.5f;
                 else
                 {
-                    d.Night.Knock(true);
+                    d.Night.Knock(true,beats);
                     d.Stage=third?0:d.Stage+1;
                     sounds.Play("P01",d.Actor.transform);
                     d.Cool=Time.time+1.5f;
                     d.Duty.Knock=d.Cool;
-                    if (third) return;
+                    if (third)
+                    {
+                        if (beats=='一') InkCue("watch","一更响，他冲了！","First clack. Here he comes!");
+                        else if (beats=='二') InkCue("watch","二更响，他冲了！","Second clack. Here he comes!");
+                        return;
+                    }
                 }
             }
             int before=d.Duty.East;
@@ -587,6 +596,7 @@ namespace BossRush
 
         internal void BeginChiefShot(Projectile bullet,ref ProjectileContext shot)
         {
+            if (inkRounds.Count!=0) inkRounds.Remove(bullet);
             if (backs.Count!=0) backs.Remove(bullet);
             if (accountant!=null)
             {
@@ -607,6 +617,7 @@ namespace BossRush
         {
             Duel d;
             ordinaryRound=seventhRound=false;
+            if (dead && inkRounds.Count!=0) inkRounds.Remove(bullet);
             if (dead && numbered.Count!=0) numbered.Remove(bullet);
             if (backs.TryGetValue(bullet,out d))
             {
@@ -664,12 +675,24 @@ namespace BossRush
     internal static class MyriadChiefReturn
     {
         [HarmonyPrefix]
-        private static void Prefix(Projectile __instance) { MyriadRoster.Live?.MovingRound(__instance); }
+        private static bool Prefix(Projectile __instance,Vector3 ___velocity,float ___traveledDistance,
+            bool ___firstFrame,out bool __state)
+        {
+            __state=false;
+            var world=MyriadRoster.Live;
+            if (world==null) return true;
+            // 首帧留给官方从枪口到出生点的补判，不能暂停后丢失这段碰撞。
+            if (!___firstFrame && world.InkHoldsRound(__instance,___velocity,___traveledDistance)) return false;
+            world.MovingRound(__instance);
+            __state=true;
+            return true;
+        }
 
         [HarmonyPostfix]
         private static void Postfix(Projectile __instance,bool ___dead,ref float ___traveledDistance,
-            ref Vector3 ___startPoint,TrailRenderer ___trail)
+            ref Vector3 ___startPoint,TrailRenderer ___trail,bool __state)
         {
+            if (!__state) return;
             var world=MyriadRoster.Live;
             if (world!=null) world.EndChiefShot(__instance,___dead,ref ___traveledDistance,ref ___startPoint,___trail);
         }

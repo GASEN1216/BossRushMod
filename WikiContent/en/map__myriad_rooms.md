@@ -85,7 +85,9 @@ All five dens, the Storm Surge eye and wind traces are on the roof. Thunder ratt
 ### Things to try along the way
 
 - Light a lantern at the Eaves Gate and come all the way around to check on it. Look east through the spyglass. Toss a copper coin down a shaft and look up when you hear the chime.
-- Sit down for tea to catch your breath or try a move on the game board. Marks on the school slate travel with the room. Press the loom treadle to weave another inch of cloth. Dye on your wingtips lasts for the rest of the trip.
+- Sit down for tea to catch your breath or try a move on the game board. Marks on the school slate travel with the room. Dye on your wingtips lasts for the rest of the trip.
+- Press F to write at the school blackboard. Open the map with M and choose Strokes. Put the bar over 火, then erase it and lend it to 日. The frame can watch the wooden figures for you. See [Room Pairs and Drum Patterns](./myriad-rooms-pairs.md) for the copybook and blue curtain.
+- In the Weaving Room, press the treadle to weave another inch of cloth. Press it three times in one visit to find **the 49th room** behind the red knot. Wait for a beat inside, then lift the blue curtain to the north and see who’s moved in.
 - Check the stage screen. When it’s hung, step behind it to see your shadow. Imitate a bird in the Aviary and keep an eye out for the Gold Filigree Birdcage collectible. Hide inside an empty water jar and choose “Climb out” to leave. Pet the calico for a moment and follow it to a chest.
 
 ### Who Missed a Turn?

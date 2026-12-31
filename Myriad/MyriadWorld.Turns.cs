@@ -53,18 +53,23 @@ namespace BossRush
             }
         }
 
-        private void BeginTurns()
+        private ulong NextRoomFaces()
         {
-            if (moving != MyriadDeck.Gallery || disposed) return;
             ulong occupied = 0;
             var player = CharacterMainControl.Main;
-            var standing = player && Current == MyriadDeck.Gallery ? Find(Current, player.transform.position) : null;
+            var standing = player && !InCloset && Current == MyriadDeck.Gallery ? Find(Current, player.transform.position) : null;
             foreach (var piece in rollers)
             {
                 if (piece.Room == standing || Tenants.Occupied(piece.Room))
                     occupied |= 1UL << piece.Room.Id;
             }
-            ulong next = MyriadRules.FacesAfterBeat(Pattern, reverseRooms, occupied);
+            return MyriadRules.FacesAfterBeat(Pattern, reverseRooms, occupied);
+        }
+
+        private void BeginTurns()
+        {
+            if (moving != MyriadDeck.Gallery || disposed) return;
+            ulong next = NextRoomFaces();
             ulong change = next ^ reverseRooms;
             foreach (var piece in rollers)
             {
@@ -155,7 +160,7 @@ namespace BossRush
                 room.CheckChests();
                 Tenants.ProtectTurns(room);
                 var player = CharacterMainControl.Main;
-                if (player && Current == MyriadDeck.Gallery && Find(Current, player.transform.position) == room)
+                if (player && !InCloset && Current == MyriadDeck.Gallery && Find(Current, player.transform.position) == room)
                     ProtectTurningPlayer(room, Library.Get(piece.Destination), player);
                 sounds.Play("R12", room.Root);
             }

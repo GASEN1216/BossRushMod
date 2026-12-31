@@ -672,7 +672,10 @@ namespace BossRush
                 else if(PreparingLanding && !shifting && !TowerMoving)
                     Wrap(arriveAt,true);
                 else if(InCloset && !shifting && !Traveling && !TowerMoving && p.y>210f)
-                    Wrap(ClosetExit(p.z>0 ? 1-innerId : innerId));
+                {
+                    if (inLoom) Wrap(LoomFocus(p));
+                    else Wrap(ClosetExit(p.z>0 ? 1-innerId : innerId));
+                }
             }
             TickExtraction();
             if(disposed)return;

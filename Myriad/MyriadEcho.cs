@@ -189,6 +189,13 @@ namespace BossRush
             Visible(true);
         }
 
+        internal void PoseAt(Vector3 point, Quaternion facing)
+        {
+            if (!anchor) return;
+            Place(point,facing);
+            Follow();
+        }
+
         private void Follow()
         {
             foreach (var pair in bones)

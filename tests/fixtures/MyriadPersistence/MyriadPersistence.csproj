@@ -8,6 +8,7 @@
     <Compile Include="../../../Myriad/MyriadGrid.cs" />
     <Compile Include="../../../Myriad/MyriadRules.cs" />
     <Compile Include="../../../Myriad/MyriadPersistence.cs" />
+    <Compile Include="../../../Myriad/MyriadStrokePage.cs" />
     <Compile Include="../../../Common/Data/BossRushJsonValue.cs" />
     <Compile Include="../../../Common/Lifecycle/BossRushSlotJsonStore.cs" />
     <Compile Include="../../../Common/Lifecycle/BossRushSaveCoordinatorEngine.cs" />

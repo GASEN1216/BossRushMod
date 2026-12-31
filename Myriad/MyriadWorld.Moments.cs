@@ -65,7 +65,7 @@ namespace BossRush
         {
             return Session && Session.Ready && !seated && !sipModel && (i == 11 || !jarModel) &&
                 (i != 3 || !copper) && (i != 5 || thinking == 0 && !winning) &&
-                (i != 6 || !writing.gameObject.activeSelf) && (i != 7 || weaving == 0 && clothLength < 1.03f) &&
+                (i != 6 || !writing.gameObject.activeSelf) && (i != 7 || weaving == 0 && loomSteps < 3) &&
                 (i != 10 || echoAt == 0) && (i != 12 || !catGoal);
         }
 
@@ -97,18 +97,23 @@ namespace BossRush
             });
             writing = Utensil(panel,"Chalk",new Vector3(-.67f,0,-.125f),g =>
             {
-                // 黑板仅留下弧线与粉尘。
-                for (int i=0;i<23;++i)
+                // 先生在第二个火字上补了一横。练习页和地上的粉笔门也用这组笔画。
+                for (int i=0;i<2;++i)
                 {
-                    float a=(156-6*i)*Mathf.Deg2Rad;
-                    float b=(88-3*i)*Mathf.Deg2Rad;
-                    g.Rail(.67f+.67f*Mathf.Cos(a),-.2f+.67f*Mathf.Sin(a),0,.089f,.067f,.009f,
-                        i%3==0 ? 0xCCC6AD : 0xE3DDC3,6,0,66-6*i);
-                    g.Rail(.67f+.53f*Mathf.Cos(b),-.19f+.53f*Mathf.Sin(b),0,.036f,.023f,.009f,0xABA994,6,0,-2-3*i);
+                    float x=i==0 ? -.12f : 1.46f;
+                    const int chalk=0xF9EBCD;
+                    g.Rail(x-.098f,-.078f,0,.074f,.79f,.01f,chalk,6,0,-17);
+                    g.Rail(x+.13f,-.235f,0,.078f,.58f,.01f,chalk,6,0,39);
+                    g.Rail(x-.32f,.056f,0,.072f,.24f,.01f,chalk,6,0,23);
+                    g.Rail(x+.29f,.084f,0,.074f,.26f,.01f,chalk,6,0,-38);
                 }
+                g.Rail(1.46f,.439f,-.004f,1.02f,.076f,.012f,0xFFE179,6,0,2);
+                g.Rail(.67f,0,0,.40f,.045f,.01f,0xE3DDC3,6);
+                g.Rail(.80f,.052f,0,.18f,.04f,.01f,0xE3DDC3,6,0,-37);
+                g.Rail(.80f,-.052f,0,.18f,.04f,.01f,0xE3DDC3,6,0,37);
             });
             writing.gameObject.SetActive(false);
-            Reach(Hall(17), 7, -5, .74f);
+            loomPedal = Reach(Hall(MyriadLoom.Weaver), 7, -5, .74f);
             cloth = Utensil(Hall(17).Visual,"Warp",new Vector3(-5,1.26f,1.03f),g =>
             {
                 g.Rail(0,-.5f,0,1.68f,1,.044f,0x884339,8);
@@ -249,11 +254,16 @@ namespace BossRush
                     chessSide = option == 1 ? 2 : -4;
                     break;
                 case 6:
+                    LearnInk();
                     writing.localScale = new Vector3(.01f,1,1);
                     writing.gameObject.SetActive(true);
                     writingAt = now;
                     break;
-                case 7: weaving = now; sounds.Play("H06",shuttle); break;
+                case 7:
+                    weaving = now;
+                    WeaveStep();
+                    sounds.Play("H06",shuttle);
+                    break;
                 case 8: Dip(who,option); sounds.Play("H04",at.transform); break;
                 case 9: Curtain(who); break;
                 case 10: calls=0; echoAt=now+1.46f; sounds.Play("H08",who.transform); break;
@@ -635,6 +645,8 @@ namespace BossRush
         {
             var who=CharacterMainControl.Main;
             float now=Time.time;
+            if (loomSteps > 0) TickLoom(who);
+            TickInk(who);
             if (peeking!=0 && (Current!=MyriadDeck.Eaves || now>=peeking || !who ||
                 (lookout.Position+new Vector3(2.26f,0,4)-who.transform.position).sqrMagnitude>11))
             {
@@ -689,6 +701,7 @@ namespace BossRush
 
         private void DisposeMoments()
         {
+            inkTwin?.Dispose();
             if (poured!=0) SipTea(null,0);
             LeaveJar();
             foreach (var tip in dyeTips) if (tip) Object.Destroy(tip.gameObject);

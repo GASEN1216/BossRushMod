@@ -260,7 +260,8 @@ namespace BossRush
 
         internal bool Lit(MyriadHouse room, int side)
         {
-            return room != null && room.WickLit(side) && !dimmed[(int)room.Deck, room.Id] && lights[(int)room.Deck, room.Id].Lit(side);
+            return room != null && room.WickLit(side) && !dimmed[(int)room.Deck, room.Id] && lights[(int)room.Deck, room.Id].Lit(side)
+                && (room.Deck!=MyriadDeck.Gallery || room.Id!=15 || world.InkMark("bird")!='乌');
         }
 
         internal void Dim(MyriadDeck layer, int room, bool dark)
@@ -829,6 +830,7 @@ namespace BossRush
         // 檐上不投纸影，也须判断实墙。只有隔窗手在看见窗上真影时才可以超出裸眼范围。
         internal bool HasLine(MyriadRoster.Post post, CharacterMainControl main, bool direct)
         {
+            if (post.Slot.Post == MyriadPost.Guard && world.InkUnseen) return false;
             bool shadow = Marksman(post) && deck == world.Current && post.Home.Deck == deck && !world.HoldWindowShots;
             if (!direct && !shadow) return false;
             var eye = Aim(post.Actor);
@@ -1061,7 +1063,7 @@ namespace BossRush
     internal static class MyriadPaperShot
     {
         [HarmonyPrefix]
-        private static void Prefix(Projectile __instance, bool ___firstFrame, out Vector3 __state)
+        private static void Prefix(Projectile __instance, bool ___firstFrame, out Vector3? __state)
         {
             var paper = MyriadWorld.LivePaper;
             __state = default;
@@ -1072,10 +1074,12 @@ namespace BossRush
 
         [HarmonyPostfix]
         [HarmonyPriority(Priority.First)]
-        private static void Postfix(Projectile __instance, Vector3 __state, bool ___dead)
+        private static void Postfix(Projectile __instance, Vector3? __state, bool ___dead)
         {
+            // 闸拦弹时 Harmony 可能跳过这一对的前置调用。不能从世界原点补画一条弹道。
+            if (!__state.HasValue) return;
             var paper = MyriadWorld.LivePaper;
-            if (paper != null && __instance) paper.End(__instance, __state, ___dead);
+            if (paper != null && __instance) paper.End(__instance, __state.Value, ___dead);
         }
     }
 

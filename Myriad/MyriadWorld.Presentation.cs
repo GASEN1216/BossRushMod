@@ -41,6 +41,7 @@ namespace BossRush
             for (int i = 0; i < 4; ++i) mapNames[i] = new string[MyriadGrid.Count];
             mapData = new MyriadMapData(Gallery, TryBeat)
             {
+                Slate = this,
                 LightCount = Story.LightCount, ChalkRoom = MarkedRoom, RefreshDetails = RefreshMapDetails,
                 ReducedMotion = Story.ReducedMotion, SaveMotion = SaveMotion,
                 TowerCells = towerCells, TowerRooms = towerRooms, Counter = StrikeTower, CanStart = CanStartBeat, PlayerRoom = -1
@@ -190,6 +191,7 @@ namespace BossRush
             TickWindowLights(who.transform.position);
             if (InCloset)
             {
+                if (InkInPassage) { map.Tick(); return; }
                 if (map.IsOpen) Duckov.MiniMaps.UI.MiniMapView.Instance.Close();
                 return;
             }
@@ -231,6 +233,8 @@ namespace BossRush
             if (movingBoard != mapData.Moving) ++mapData.Revision;
             mapData.Moving = movingBoard;
             mapData.Visited = mapped[layer];
+            mapData.LoomCell = loomCell;
+            mapData.LoomEcho = loomEcho;
             mapData.Occupied = inhabited[layer];
             mapData.LayerKeys = mapNames[layer];
             mapData.ProjectionVisited = mapped[(int)MyriadDeck.Gallery];

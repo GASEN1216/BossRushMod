@@ -153,7 +153,7 @@ namespace BossRush
             var rightRoom=StandingRoom(Current,right.Actor.transform);
             var leftRoom=StandingRoom(Current,left.Actor.transform);
             if (rightRoom==null || leftRoom==null) { gateReply=0; return; }
-            if (rightRoom!=leftRoom)
+            if (rightRoom!=leftRoom || InkMark("tenant")=='尸')
             {
                 gateReply=0;
                 if (metPair && (CombatLine(left,"B06.hurt") || CombatLine(right,"B06.hurt"))) metPair=false;
@@ -354,6 +354,8 @@ namespace BossRush
             var victim=receiver.health;
             if (disposed || !victim || receiver.IsDead) return true;
             if (stageQuiet!=null && shotOwner && victim==shotOwner.Health) return false;
+            if (Current==MyriadDeck.Well && info.fromCharacter==shotOwner && info.damageValue>0 &&
+                InkMark("puppet")=='本') InkReturnAlongString(victim,info.damageValue);
             // 墙角、移屋或散弹贴脸时也只闪过实际第七枪的弹丸，不给下一枪或近战无敌帧。
             if (seventhRound && accountant!=null && accountant.Actor && victim==accountant.Actor.Health &&
                 info.fromCharacter==shotOwner && info.fromWeaponItemID>0) return false;
@@ -386,7 +388,14 @@ namespace BossRush
                 // 保留血量等待复醒的另一人不在场，不能替当前门神挡刀。
                 if (p==null || !p.Actor || victim!=p.Actor.Health || other==null || other.Home.Deck!=p.Home.Deck ||
                     !ActivePost(p) || !ActivePost(other)) continue;
-                info.damageValue=MyriadGatePair.Damage(info.damageValue,RoomOf(p,this),RoomOf(other,this),true);
+                int left=RoomOf(p,this),right=RoomOf(other,this);
+                bool unpaired=InkMark("tenant")=='尸';
+                if (unpaired && left>=0 && left==right && Time.time>=inkShieldCue)
+                {
+                    inkShieldCue=Time.time+6;
+                    InkCue("tenant","同屋只认一人，双盾散了。","The room counts one guardian. The shields split.");
+                }
+                info.damageValue=MyriadGatePair.Damage(info.damageValue,left,right,!unpaired);
             }
             return true;
         }
@@ -395,6 +404,19 @@ namespace BossRush
         {
             d.Duty.Take(true);
             if (!present) { d.Cancel(this); ClearShadows(); AnswerFromInside(d,at,player,1.05f); return; }
+            if (InkMark("shadow")=='白')
+            {
+                // 收掉尚未落下的掌，也不能让灯重燃时再画出影子。班主仍能亲手还枪。
+                if (d.Tell.Pending) d.Cancel(this);
+                ClearShadows();
+                if (Time.time>=inkShadowCue)
+                {
+                    inkShadowCue=Time.time+8;
+                    InkCue("shadow","四面白幕，影班主改用枪。","The screens go blank. The Shadow Master draws his gun.");
+                }
+                if (!Cover(at,player)) FireAt(d,player+Vector3.up*1.05f);
+                return;
+            }
             float offset=Vector3.Distance(at,room.Position);
             for (int i=0;i<4;i++)
             {
@@ -470,6 +492,7 @@ namespace BossRush
 
         private void ClearDrawer()
         {
+            inkStored=null;
             CloseDrawerFront();
             if (pull) { pull.World=null;Object.Destroy(pull.gameObject); }
             pull=null;
@@ -494,7 +517,7 @@ namespace BossRush
         }
         internal bool CanOpenDrawer()
         {
-            return !disposed && !shifting && cabinet!=null && pull && pull.gameObject.activeInHierarchy &&
+            return !disposed && !shifting && !InkBlankDrawer && cabinet!=null && pull && pull.gameObject.activeInHierarchy &&
                 Current==MyriadDeck.Gallery && cabinet.Tell.Pending && Time.time<cabinet.Started+drawer.Tell.Delay;
         }
         internal void ClaimDrawer()
@@ -510,6 +533,7 @@ namespace BossRush
                 ++drawersTaken;
             }
             drawer=copy;
+            inkStored=null;
             drawerStart=pull.transform.localPosition;
             drawerPulled=Time.time;
             cabinet.Cancel(this);
@@ -543,6 +567,7 @@ namespace BossRush
                 pull.transform.localPosition=pos;
                 if (!drawer.Open(drawer.Index,false,Time.time)) return;
                 CloseDrawerFront();
+                if (ResolveInkDrawer(d,room,player)) return;
                 int kind=(int)drawer.Tell.Move-(int)MyriadMove.Fire;
                 CombatLine(d.Post,"B04.call");
                 sounds.Play(DrawerSounds[kind],pull.transform.position);
@@ -560,7 +585,10 @@ namespace BossRush
             var contents=(MyriadMove)((int)MyriadMove.Fire+(d.Stage&3));
             var aim=contents==MyriadMove.Needles?opening:delta;
             var candidate=new MyriadDrawer(index,contents,FlatPoint(aim),FlatPoint(delta-opening),Time.time);
-            if (!Telegraph(d,room,candidate.Tell,player)) return;
+            // 出屉时锁字。两张预告须共用一处能走到的安全点，收桥打断后另选。
+            char mark=InkMark("drawer");
+            if (!Telegraph(d,room,candidate.Tell,player,mark=='自' ? null : inkStored)) return;
+            ArmInkDrawer(d,room,mark);
             ++d.Stage;
             d.Origin=hatch;
             drawer=candidate;

@@ -288,6 +288,19 @@ namespace BossRush
                 int n = MyriadStoryData.Bits(lit);
                 var count = MyriadLines.Pair("MOD.count");
                 string[] info = { string.Format(count[0],n), string.Format(count[1],n) };
+                if (data != null && data.Ink != 0)
+                {
+                    var menu = new[] {
+                        new[] { "看楼模的灯", "Check the windows" },
+                        new[] { "翻《万间字帖》", "Read the Myriad Copybook" },
+                        MyriadLines.Pair("UI.cancel")
+                    };
+                    int serial = DialogueManager.SequenceFailureSerial;
+                    int choice = await MyriadChoiceFit.ShowPrompt(actor, info, menu, 0, key+"_Menu", token.Token);
+                    if (!Close() || !actor || token.IsCancellationRequested || serial != DialogueManager.SequenceFailureSerial) return;
+                    if (choice == 1) await MyriadInkBook.Browse(actor, Close, token.Token);
+                    if (choice != 0) return;
+                }
                 var pages = new List<string[]> { info, MyriadLines.Pair(n<8 ? "MOD.eight" : n<16 ? "MOD.sixteen" : "MOD.all") };
                 for (int j = 0; j < 24; j += 4)
                 {
