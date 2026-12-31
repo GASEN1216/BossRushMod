@@ -17,6 +17,7 @@ namespace BossRush
     {
         // 2026-12-18 owner 转新档玩家反馈（极限难度，第一张图就撞上「伤害高又肉」的断风游猎·守）后拍板：
         // 「断风游猎放到仓库区的一个小角落里吧」。航向仪和守卫是一个目标，整组从零号区挪到仓库区，数值不动。
+        // 2026-12-30 owner：「把它放到仓库区厂房」。整组再从西墙根的小路挪进西厂区的厂房，数值照旧不动。
         private const string ObjectiveScene = "Level_HiddenWarehouse";
         private const float TickInterval = 0.25f;
         private const float BossActivationRange = 70f;
@@ -32,12 +33,13 @@ namespace BossRush
         internal const string DepartureNameKey = "BossRush_SkyIsland_Departure";
         internal const string ObjectiveNameKey = "BossRush_SkyIslandPrelude_Objective";
         internal const string InstrumentNameKey = "BossRush_SkyIslandPrelude_Instrument";
-        // 仓库区西缘一条夹在岩壁、铁栅与集装箱之间的小路（2026-12-18 隔离副本采样定点）：
-        // 全图 704 个官方刷怪点里离它最近 16 米，25 米内 5 个、40 米内 11 个，是同等条件下最少的一处；
-        // 离撤离点 92 米、官方狙击头目刷点 83 米、百兽志装卸区巢穴 78 米，头顶露天、四周平地，导航面与出生点连通。
-        // 守卫在东侧 6 米（BossOffset），那里同样可走。零号区旧锚点 (304.0, 8.22, 234.0) 随整组目标一起撤掉。
-        private static readonly Vector3 ObjectiveAnchor = new Vector3(48.8f, 0.02f, 183.5f);
-        private static readonly Vector3 BossOffset = new Vector3(6f, 0f, 0f);
+        // 西厂区三栋大厂房里最北的那栋（官方 Prfb_House_Warehouse_03，室内约 31×60 米），隔离副本按真实碰撞量过：
+        // 里面被集装箱隔成一圈窄道，只有南半边中间（x 65–72，z 217–232）是整块空地，航向仪和守卫都放在这块空地上。
+        // 另外两栋不合适：南边那栋有官方 PMC 小队的刷点，东南那栋是急速团长四个候选刷点之一；这栋只有白天的小蜘蛛。
+        // 北门（x 66–70）和东门（z 229–234）都走得进来。离撤离点 110 米以上、玩家出生点 215 米以上。
+        // 守卫在南侧 6 米（BossOffset），两处四周各有 2.4 米以上空地。棚顶是墙层，GroundPoint 只认地面层，不会落到棚上。
+        private static readonly Vector3 ObjectiveAnchor = new Vector3(68.5f, 0.02f, 228.5f);
+        private static readonly Vector3 BossOffset = new Vector3(0f, 0f, -6f);
         private static SkyIslandPreludeFlow active;
 
         private readonly ModBehaviour owner;

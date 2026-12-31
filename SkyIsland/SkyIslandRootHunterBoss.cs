@@ -66,7 +66,7 @@ namespace BossRush
         private float nextTick, nextSnareAt, snareArmedAt, snareExpiresAt, lastPlayerX, lastPlayerZ;
         private bool subscribed, finished, ambushing, snareTaut, hasPlayerSample;
         private bool maskEquipped, cuirassEquipped, maskBrokenAnnounced, cuirassBrokenAnnounced;
-        private bool snapAnnounced, tripAnnounced, ambushAnnounced;
+        private bool snapAnnounced, tripAnnounced, ambushAnnounced, resumePending;
 
         /// <summary>只读，给 F3 与演练：伏击相位、绊索是否已绷紧、场上活着的根桩数、是否正在换位伏击。</summary>
         internal int Phase { get { return phase; } }
@@ -113,6 +113,13 @@ namespace BossRush
             slow.Tick(now);
             if (context.Valid != null && !context.Valid()) return;
             if (health.IsDead) return;
+            if (resumePending)
+            {
+                // 伏击途中角色被停用过（见 OnDisable）：重新启用后补一次恢复，不然官方 AI 一直停着。
+                resumePending = false;
+                ResumeAi();
+                nextSnareAt = now;
+            }
             TickBrokenGear();
             TickPhase();
             CharacterMainControl player = CharacterMainControl.Main;
@@ -462,6 +469,16 @@ namespace BossRush
             for (int i = 0; i < hollowMarks.Count; i++) if (hollowMarks[i] != null) Destroy(hollowMarks[i]);
             hollowMarks.Clear();
             hollows.Clear();
+        }
+
+        private void OnDisable()
+        {
+            // 角色被停用时协程随之停止：收掉伏击圈、清掉进行中的标记（否则再也不伏击，官方 AI 也一直停着），重新启用后补一次恢复。
+            // 销毁路径也先走这里，但销毁之后不会再有 Update，所以不会恢复。
+            if (finished || !ambushing) return;
+            SkyIslandBossProps.DestroyRings(ambushRings);
+            ambushing = false;
+            resumePending = true;
         }
 
         private void OnDestroy()

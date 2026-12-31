@@ -73,8 +73,8 @@ namespace BossRush
                 "「本站建于望月坝改名之后，专为测此月；满二十年经费结项。——另：地下观测井深处禁止非值班人员进入，站长望舒签。」",
                 "This station was built after the dam was renamed, solely to measure this moon. Funding ends at twenty years. — Note: the lower shaft is off-limits to anyone not on shift. Signed, Chief Wangshu."),
             new Entry("Interact/last_page", "观测室井底的最后一页", "Last page at the bottom of the shaft",
-                "最后一页只剩半行被红笔圈死的数据：「23:40，激光回波：412.6 米，方位正指坝下片场棚顶。起风时晃了三寸。」底下笔迹骤然歪斜：「十九年零十一个月。望舒今天把井门锁了。」",
-                "Half a line remains on the last page, ringed hard in red ink: \"23:40. Laser return: 412.6 m — dead on the film set roof below the dam. Swayed three inches in the wind.\" Below, the hand goes crooked: \"Nineteen years and eleven months. Wangshu locked the shaft door today.\""),
+                "最后一页只剩半行被红笔圈死的数据：「23:40，激光回波：412.6 米，方位正指坝下片场棚顶。起风时晃了三寸。」底下笔迹骤然歪斜：「十九年零十一个月。望舒今天把我的名字从值夜表上划掉了。」",
+                "Half a line remains on the last page, ringed hard in red ink: \"23:40. Laser return: 412.6 m — dead on the film set roof below the dam. Swayed three inches in the wind.\" Below, the hand goes crooked: \"Nineteen years and eleven months. Wangshu crossed my name off the night roster today.\""),
         };
 
         internal static readonly string[] Keys =

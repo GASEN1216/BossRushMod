@@ -1,0 +1,12 @@
+{
+  "name": "bossrush-wishes",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "ratelimits": [
+    { "name": "READ_LIMIT", "namespace_id": "36124651", "simple": { "limit": 60, "period": 60 } },
+    { "name": "WRITE_LIMIT", "namespace_id": "36124652", "simple": { "limit": 8, "period": 60 } }
+  ]
+}

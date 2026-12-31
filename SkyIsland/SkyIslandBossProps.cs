@@ -245,8 +245,12 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 换位落点：掐掉在途寻路请求 → 暂停官方 AI（给了控制器时）→ 官方 SetPosition 落位，回读不到位就直接贴 transform
+        /// 换位落点：掐掉在途寻路请求 → 暂停官方 AI（给了控制器时）→ 落位，回读不到位就直接贴 transform
         /// （口径同 PhantomWitch 的瞬移）→ 同步物理。暂停的由调用方在硬直结束时 Resume（Resume 自带重新认人）。
+        ///
+        /// 官方 SetPosition 会把整个角色关掉再打开，挂在它身上的招式协程当场断掉（CR-2026-12-30-001）：
+        /// 断风游猎冲步落地没了硬直，悬根猎首钻出根洞以后再也不动。停着手换位的都还有后半招，
+        /// 所以改走同一移动组件里不关角色的入口，其余口径照官方 ForceSetPosition。没停手的照旧用官方那一下，让 AI 从头认路。
         /// </summary>
         internal static bool Teleport(CharacterMainControl character, Vector3 target, BossAIController pause)
         {
@@ -260,7 +264,19 @@ namespace BossRush
             try { if (pause != null && !pause.IsPaused) pause.Pause(); }
             catch (Exception e) { Debug.LogWarning("[SkyIslandBoss] 换位暂停 AI 失败：" + e.Message); }
             bool moved = false;
-            try { character.SetPosition(target); moved = true; }
+            try
+            {
+                ECM2.CharacterMovement mover = pause != null && character.movementControl != null
+                    ? character.movementControl.GetComponent<ECM2.CharacterMovement>() : null;
+                if (mover != null && mover.rigidbody != null)
+                {
+                    mover.PauseGroundConstraint(1f);
+                    mover.SetPositionAndRotation(target, mover.transform.rotation, false);
+                    mover.velocity = Vector3.zero;
+                }
+                else character.SetPosition(target);
+                moved = true;
+            }
             catch (Exception e) { Debug.LogWarning("[SkyIslandBoss] 换位 SetPosition 失败：" + e.Message); }
             try
             {

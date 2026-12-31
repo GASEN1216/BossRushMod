@@ -5,9 +5,7 @@
 //   提供布满了灰尘的星愿许愿台的核心服务：
 //   - 文本标准化（全角转半角、空白折叠、换行统一等）
 //   - 内容校验（长度、有效字符、重复、链接、敏感词过滤）
-//   - 加密配置文件读取（AES-256-CBC）
-//   - 通过飞书应用鉴权 + 多维表格 API 写入心愿记录
-//   - 复用缓存的 tenant_access_token，并在鉴权失效时自动重试一次
+//   - 经许愿服务发送心愿和读取匿名弹幕。飞书凭据只在服务端使用。
 //
 // 防污染策略：
 //   第一步：StandardizeText — 清洗原始输入
@@ -20,7 +18,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine;
@@ -43,8 +40,7 @@ namespace BossRush
         /// <summary>请求超时（秒）</summary>
         private const int REQUEST_TIMEOUT = 15;
 
-        /// <summary>飞书租户 token 刷新预留秒数</summary>
-        private const int TOKEN_REFRESH_BUFFER_SECONDS = 60;
+        private const string WishEndpoint = "https://wish.ballplus.asia/v1/wishes";
 
         /// <summary>最小字符数</summary>
         internal const int MIN_CHARS = 4;   // 2026-11-24 玩家许愿第 3 项：心意长短不计较，按有效字数（字母、数字、汉字）算
@@ -54,27 +50,6 @@ namespace BossRush
 
         /// <summary>全局发送冷却时间（秒）</summary>
         private const float SEND_COOLDOWN = 30f;
-
-        /// <summary>加密配置文件名</summary>
-        private const string CONFIG_FILE_NAME = "wish_config.dat";
-
-        /// <summary>加密配置文件头标识</summary>
-        private const string CONFIG_HEADER = "WISH_CFG_V2_FEISHU_APP";
-
-        /// <summary>未配置占位标记</summary>
-        private const string UNCONFIGURED_CONFIG_VALUE = "UNCONFIGURED";
-
-        /// <summary>飞书 tenant token 接口</summary>
-        private const string FEISHU_TENANT_TOKEN_URL = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal";
-
-        /// <summary>加密盐值</summary>
-        private static readonly byte[] AES_SALT = {
-            0x53, 0x74, 0x61, 0x72, 0x57, 0x69, 0x73, 0x68,
-            0x46, 0x6F, 0x75, 0x6E, 0x74, 0x61, 0x69, 0x6E
-        };
-
-        /// <summary>PBKDF2 迭代次数</summary>
-        private const int PBKDF2_ITERATIONS = 10000;
 
         // ============================================================================
         // 状态字段
@@ -86,20 +61,8 @@ namespace BossRush
         /// <summary>上次发送时间（realtimeSinceStartup）</summary>
         private static float lastSendTime = -999f;
 
-        /// <summary>缓存的飞书应用配置</summary>
-        private static FeishuAppConfig cachedFeishuConfig = null;
-
-        /// <summary>是否已尝试加载配置</summary>
-        private static bool configLoaded = false;
-
         /// <summary>缓存的 Mod 版本号</summary>
         private static string cachedModVersion = null;
-
-        /// <summary>缓存的 tenant access token</summary>
-        private static string cachedTenantAccessToken = null;
-
-        /// <summary>tenant access token 到期时间（UTC）</summary>
-        private static DateTime cachedTenantAccessTokenExpiryUtc = DateTime.MinValue;
 
         /// <summary>弹幕读取成功结果的短 TTL，避免每次开面板都重新鉴权拉表</summary>
         private const float DANMAKU_FETCH_TTL_SECONDS = 45f;
@@ -198,10 +161,7 @@ namespace BossRush
         {
             IsSending = false;
             lastSendTime = -999f;
-            cachedFeishuConfig = null;
-            configLoaded = false;
             cachedModVersion = null;
-            InvalidateCachedTenantAccessToken();
             ResetDanmakuFetchState();
             cachedWishRewardNextAvailableTicks = 0L;
             wishRewardCooldownLoaded = false;
@@ -510,23 +470,6 @@ namespace BossRush
                 new string[] { "awen loot sweep token", "loot sweep token", "sweep token" })
         };
 
-        [Serializable]
-        private sealed class FeishuAppConfig
-        {
-            public string appId;
-            public string appSecret;
-            public string appToken;
-            public string tableId;
-
-            public bool IsValid()
-            {
-                return !string.IsNullOrEmpty(appId)
-                    && !string.IsNullOrEmpty(appSecret)
-                    && !string.IsNullOrEmpty(appToken)
-                    && !string.IsNullOrEmpty(tableId);
-            }
-        }
-
         static WishFountainService()
         {
             EnsureSaveFileEventSubscription();
@@ -647,13 +590,5 @@ namespace BossRush
         private static readonly string[] ContactWordPatterns = {
             "qq", "wechat", "telegram", "discord", "line",
         };
-
-        // ============================================================================
-        // 加密配置文件
-        // ============================================================================
-
-        /// <summary>
-        /// 加载并解密飞书应用配置（从 Assets/config/wish_config.dat）
-        /// </summary>
     }
 }

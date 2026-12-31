@@ -45,7 +45,6 @@ namespace BossRush
         private Transform visitPitchRoot;
         private Vector3 homeFocusOffset, homeLensOffset;
         private Quaternion homePitchRotation, homeLensRotation;
-        private float homeFov, homeLensFov;
         private Color homeBackground;
         private CameraClearFlags homeClear;
         private HollowVisit visit;
@@ -248,24 +247,24 @@ namespace BossRush
             if (camera == null || camera.renderCamera == null) return;
             visitCamera = camera;
             visitLens = camera.renderCamera;
-            visitPitchRoot = camera.mianCameraArm != null ? camera.mianCameraArm.pitchRoot : null;
-            if (visitPitchRoot != null) homePitchRotation = visitPitchRoot.localRotation;
+            homeBackground = visitLens.backgroundColor;
+            homeClear = visitLens.clearFlags;
+            visitLens.clearFlags = CameraClearFlags.SolidColor;
+            visitLens.backgroundColor = new Color32(16, 16, 20, 255);
+
+            // 保留当前镜头控制器的视场角。场景中的实际值可能与 GameCamera 字段初值不同。
+            if (!UsesNativeFollow(camera)) return;
+            visitPitchRoot = camera.mianCameraArm.pitchRoot;
+            if (visitPitchRoot == null) return;
+            homePitchRotation = visitPitchRoot.localRotation;
             homeFocusOffset = camera.transform.position - player.transform.position;
             homeLensOffset = visitLens.transform.position - camera.transform.position;
             homeLensRotation = visitLens.transform.rotation;
-            homeLensFov = visitLens.fieldOfView;
-            homeFov = camera.defaultFOV;
-            homeBackground = visitLens.backgroundColor;
-            homeClear = visitLens.clearFlags;
-            camera.defaultFOV = 20f;
-            visitLens.clearFlags = CameraClearFlags.SolidColor;
-            visitLens.backgroundColor = new Color32(16, 16, 20, 255);
             GameCamera.OnCameraPosUpdate += FrameVisit;
         }
 
         private void EndCameraVisit()
         {
-            if (visitPitchRoot != null) visitPitchRoot.localRotation = homePitchRotation;
             if (visitLens != null)
             {
                 visitLens.backgroundColor = homeBackground;
@@ -273,18 +272,25 @@ namespace BossRush
             }
             GameCamera camera = visitCamera;
             visitCamera = null;
-            if (camera == null) return;
-            camera.defaultFOV = homeFov;
-            if (!entryScene.isLoaded || player == null || camera != GameCamera.Instance || camera.target != player ||
-                visitLens == null || camera.renderCamera != visitLens) return;
+            if (visitPitchRoot == null || visitLens == null || !UsesNativeFollow(camera) ||
+                camera.mianCameraArm.pitchRoot != visitPitchRoot || camera.renderCamera != visitLens) return;
+            visitPitchRoot.localRotation = homePitchRotation;
+            if (!entryScene.isLoaded || player == null || camera != GameCamera.Instance || camera.target != player) return;
 
             // ForceSyncPos 会在相机冻结期间沿用原位置，先还原基地的跟随点和实际渲染镜头。
             Vector3 focus = player.transform.position + homeFocusOffset;
             camera.transform.position = focus;
             visitLens.transform.SetPositionAndRotation(focus + homeLensOffset, homeLensRotation);
-            visitLens.fieldOfView = homeLensFov;
-            camera.UpdateFov(0f);
             camera.ForceSyncPos();
+        }
+
+        private static bool UsesNativeFollow(GameCamera camera)
+        {
+            // 越肩模组关闭原版镜头组件后，仍可能触发 OnCameraPosUpdate。
+            return camera != null && camera.isActiveAndEnabled &&
+                camera.mianCameraArm != null && camera.mianCameraArm.isActiveAndEnabled &&
+                camera.brain != null && camera.brain.isActiveAndEnabled &&
+                camera.mainVCam != null && camera.mainVCam.isActiveAndEnabled;
         }
 
         private void IsolateRecoveryHistory()
@@ -313,12 +319,12 @@ namespace BossRush
         private void FrameVisit(GameCamera camera, CharacterMainControl target)
         {
             if (!moved || camera != visitCamera || target != player || player == null || visitPitchRoot == null ||
-                visitLens == null || camera.renderCamera != visitLens) return;
+                visitLens == null || !UsesNativeFollow(camera) || camera.renderCamera != visitLens) return;
+            CameraArm arm = camera.mianCameraArm;
+            if (arm.pitchRoot != visitPitchRoot) return;
             float weight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(43f, 55f, -scenery.Local(player.transform.position).z));
             weight *= 1f - player.AdsValue;
             if (weight <= 0f) return;
-            CameraArm arm = camera.mianCameraArm;
-            if (arm == null || arm.pitchRoot != visitPitchRoot) return;
             visitPitchRoot.localRotation = Quaternion.Euler(arm.pitch, arm.yaw + 14f * weight, 0f);
             float lead = 7.6f * Mathf.Min(1f, visitLens.aspect / 1.5f);
             Vector3 focus = player.transform.position + Vector3.up * 0.6f + scenery.Direction(Vector3.forward) * lead;

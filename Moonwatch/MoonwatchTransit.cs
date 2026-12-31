@@ -431,6 +431,9 @@ namespace BossRush
                     liftArrived = true;
                 }
                 if (kind == "outlet") journeyDuty |= 1 << 9;
+                if (to == "obs4" && before != to)
+                    Status(L10n.T("这里是井底。走出脚下的蓝圈，再走回来就能回到数据机房。",
+                        "Shaft bottom. Step out of the blue ring and back in to return to the data room."), false);
             }
             catch
             {
@@ -500,7 +503,16 @@ namespace BossRush
                 MoonwatchRooms.Offset(to, out east, out above);
                 MoonwatchRooms.Offset(from, out east, out below);
                 up = above > below;
-                m.Radius = up ? .6f : 1.1f;
+                // 井底没有下一段楼梯，返程点落在平地上。让蓝圈随井底显隐，半径与实际梯口一致。
+                m.Radius = up && from != "obs4" ? .6f : 1.1f;
+                if (up && from == "obs4")
+                    Safe("shaft_return", () =>
+                    {
+                        var floorRoot = root.transform.Find("Visual/Regions/obs4");
+                        Vector3 center = m.Start + Vector3.up * SkyIslandGroundRing.GroundLift;
+                        var ring = SkyIslandGroundRing.Create(floorRoot, floorRoot.InverseTransformPoint(center));
+                        SkyIslandGroundRing.SetShape(ring, m.Radius, .16f, new Color(.21f, .68f, 1f, .98f));
+                    });
                 m.Low = -.6f;
                 m.High = .6f;
             }

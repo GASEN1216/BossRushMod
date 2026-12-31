@@ -173,6 +173,9 @@ namespace BossRush
 
     internal static class MoonwatchPlantRules
     {
+        // 发布包齿极外缘 2.4041 m，向上取整作为转子占地。
+        internal const float RotorRadius = 2.41f;
+
         internal static bool ClearOfDoors(float x, float z)
         {
             if (x < 525 || x > 544 || z < 7 || z > 35) return false;

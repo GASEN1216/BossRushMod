@@ -103,6 +103,7 @@ echo(/reference:UnityEngine.ScreenCaptureModule.dll
 echo(/reference:UnityEngine.TextRenderingModule.dll
 echo(/reference:UnityEngine.AssetBundleModule.dll
 echo(/reference:UnityEngine.AnimationModule.dll
+echo(/reference:Cinemachine.dll
 echo(/reference:UnityEngine.ParticleSystemModule.dll
 echo(/reference:UnityEngine.VideoModule.dll
 echo(/reference:Unity.TextMeshPro.dll
@@ -2757,15 +2758,6 @@ exit /b %BUILD_EXIT_CODE%
                 echo WARNING: Assets root sounds deploy failed.
             ) else (
                 echo Deployed Assets root sounds to: "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets"
-            )
-        )
-        if exist "Assets\config\*" (
-            if not exist "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config" mkdir "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config"
-            xcopy /Y /I "Assets\config\*" "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config\" >nul
-            if errorlevel 1 (
-                echo WARNING: wish fountain config deploy failed.
-            ) else (
-                echo Deployed wish fountain config to: "%GAME_PATH%\Duckov_Data\Mods\%MOD_NAME%\Assets\config"
             )
         )
         if exist "Assets\cutscenes\*" (

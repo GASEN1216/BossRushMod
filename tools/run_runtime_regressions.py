@@ -51,6 +51,7 @@ SCRIPT_FIXTURES = (
     "SkyIslandValidationJudges", "F3AutotestJudges", "SpawnPositionPolicy", "EnemySpawnRuntime", "EnemyRecoveryRuntime", "RandomEventEffectsOwners", "ModeEFSpawnPreparation", "ModeEFEnemySpawnRuntime", "ModeEFSpawnPostprocessScheduler", "ModeEFVirtualSpawnerRegistry", "ModeEFMerchantCatalog", "FlightTotemRuntimeModule", "EquipmentBootstrapOwners", "AwenLootSweepRuntime", "WavesArenaPresetWeight", "BirthdayCakeGift", "BossMapBeaconRules", "SilenceBellRules", "ZombieModeHordeRules", "BossRushCurtainRoute", "DeagleSpin", "Zheyue",
 )
 PROJECT_FIXTURES = {
+    "WishDanmaku": "WishDanmaku.csproj",
     "LastShiftCargoRuntime": "LastShiftCargoRuntime.csproj",
     "LastShiftEntryRuntime": "LastShiftEntryRuntime.csproj",
     "LastShiftLightingRuntime": "LastShiftLightingRuntime.csproj",

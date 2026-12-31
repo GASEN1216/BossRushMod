@@ -1,5 +1,5 @@
 // ============================================================================
-// WishFountainFetchPipeline.cs - 许愿台飞书读取与弹幕缓存
+// WishFountainFetchPipeline.cs - 许愿台心愿读取与弹幕缓存
 // ============================================================================
 
 using System;
@@ -27,9 +27,9 @@ namespace BossRush
         }
 
         /// <summary>
-        /// 拉取飞书中已保存的心愿记录。
+        /// 拉取已保存的心愿记录。
         /// 联网成功时优先使用服务端结果并刷新本地缓存；
-        /// 联网失败或飞书配置不可用时，自动回退到最近一次成功缓存的弹幕池。
+        /// 联网失败时，自动回退到最近一次成功缓存的弹幕池。
         /// </summary>
         public static void RequestRecentWishes(Action<List<string>> onSuccess, Action<string> onFailure)
         {
@@ -107,81 +107,14 @@ namespace BossRush
 
         private static IEnumerator FetchRecentWishesQueuedCore()
         {
-            FeishuAppConfig config = GetFeishuAppConfig();
-            if (config == null || !config.IsValid())
+            List<WishRecord> records;
+            const string fetchFailureReason = "wish_service_error";
+            using (UnityWebRequest request = UnityWebRequest.Get(WishEndpoint))
             {
-                List<string> cachedFallback;
-                if (TryLoadCachedDanmakuFallback("invalid_config", out cachedFallback))
-                {
-                    CompleteDanmakuFetchSuccess(cachedFallback);
-                    yield break;
-                }
-
-                ModBehaviour.DevLog("[WishFountain] 弹幕读取：飞书应用配置未准备好");
-                CompleteDanmakuFetchFailure("invalid_config");
-                yield break;
-            }
-
-            string recordsUrl = BuildFeishuDanmakuRecordsUrl(config);
-            List<WishRecord> records = null;
-            string fetchFailureReason = "no_data";
-
-            for (int attempt = 0; attempt < 2; attempt++)
-            {
-                string tenantAccessToken = null;
-                string authError = null;
-                yield return GetTenantAccessToken(
-                    config,
-                    token => tenantAccessToken = token,
-                    error => authError = error);
-
-                if (string.IsNullOrEmpty(tenantAccessToken))
-                {
-                    fetchFailureReason = "auth_failed";
-                    ModBehaviour.DevLog("[WishFountain] 弹幕读取：飞书鉴权失败 " + (authError ?? "unknown"));
-                    break;
-                }
-
-                using (UnityWebRequest request = UnityWebRequest.Get(recordsUrl))
-                {
-                    request.SetRequestHeader("Authorization", "Bearer " + tenantAccessToken);
-                    request.timeout = REQUEST_TIMEOUT;
-
-                    yield return request.SendWebRequest();
-
-                    string responseText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
-
-                    if (HasRequestTransportError(request))
-                    {
-                        if (attempt == 0 && ShouldRetryWithFreshTenantToken(request, responseText))
-                        {
-                            InvalidateCachedTenantAccessToken();
-                            continue;
-                        }
-
-                        fetchFailureReason = "transport_error";
-                        ModBehaviour.DevLog("[WishFountain] 弹幕读取失败: " + (request.error ?? "unknown"));
-                        break;
-                    }
-
-                    int code = SimpleJsonHelper.ExtractInt(responseText, "code");
-                    if (code != 0)
-                    {
-                        if (attempt == 0 && ShouldRetryWithFreshTenantToken(request, responseText))
-                        {
-                            InvalidateCachedTenantAccessToken();
-                            continue;
-                        }
-
-                        fetchFailureReason = "api_error";
-                        ModBehaviour.DevLog("[WishFountain] 弹幕读取 API 返回错误: " + GetFeishuErrorMessage(responseText, "list_api_error"));
-                        break;
-                    }
-
-                    records = new List<WishRecord>();
-                    ParseWishRecordsFromResponse(responseText, records);
-                    break;
-                }
+                request.timeout = REQUEST_TIMEOUT;
+                request.redirectLimit = 0;
+                yield return request.SendWebRequest();
+                records = ParseWishRecordsFromResponse(ReadWishResponse(request));
             }
 
             if (records != null)
@@ -226,14 +159,6 @@ namespace BossRush
                 error = e;
                 return false;
             }
-        }
-
-        private static string BuildFeishuDanmakuRecordsUrl(FeishuAppConfig config)
-        {
-            string sortJson = "[\"时间 DESC\"]";
-            return GetFeishuRecordsUrl(config)
-                + "?page_size=" + DANMAKU_POOL_FETCH_SIZE
-                + "&sort=" + UnityWebRequest.EscapeURL(sortJson);
         }
 
         private static bool TryLoadCachedDanmakuFallback(string reason, out List<string> cached)
@@ -449,178 +374,25 @@ namespace BossRush
             }
         }
 
-        private static void ParseWishRecordsFromResponse(string responseText, List<WishRecord> outRecords)
+        private static List<WishRecord> ParseWishRecordsFromResponse(BossRushJsonValue root)
         {
-            if (string.IsNullOrEmpty(responseText) || outRecords == null)
-            {
-                return;
-            }
+            BossRushJsonValue data = root?.GetObject("data");
+            List<BossRushJsonValue> items;
+            if (data == null || !data.TryGetArray("items", out items) || items.Count > DANMAKU_POOL_FETCH_SIZE) return null;
 
-            int itemsKey = responseText.IndexOf("\"items\"", StringComparison.Ordinal);
-            if (itemsKey < 0)
+            var records = new List<WishRecord>(items.Count);
+            foreach (BossRushJsonValue item in items)
             {
-                return;
-            }
-
-            int arrayStart = responseText.IndexOf('[', itemsKey);
-            if (arrayStart < 0)
-            {
-                return;
-            }
-
-            int arrayEnd = FindMatchingArrayEnd(responseText, arrayStart, responseText.Length);
-            if (arrayEnd <= arrayStart)
-            {
-                return;
-            }
-
-            SimpleJsonHelper.ForEachObject(responseText, arrayStart, arrayEnd, (json, objStart, objEnd) =>
-            {
-                string content = ExtractFeishuTextField(json, "心愿内容", objStart, objEnd);
-                if (string.IsNullOrEmpty(content))
+                BossRushJsonValue fields = item?.GetObject("fields");
+                string content = fields?.GetString("心愿内容", null);
+                if (string.IsNullOrWhiteSpace(content)) continue;
+                records.Add(new WishRecord
                 {
-                    return;
-                }
-
-                content = content.Trim();
-                if (content.Length == 0)
-                {
-                    return;
-                }
-
-                string time = ExtractFeishuTextField(json, "时间", objStart, objEnd);
-                outRecords.Add(new WishRecord
-                {
-                    time = time ?? string.Empty,
-                    content = content
+                    content = content.Trim(),
+                    time = fields.GetString("时间", string.Empty)
                 });
-            });
-        }
-
-        private static string ExtractFeishuTextField(string json, string fieldName, int objStart, int objEnd)
-        {
-            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(fieldName))
-            {
-                return null;
             }
-
-            string keyPattern = "\"" + fieldName + "\"";
-            int keyPos = json.IndexOf(keyPattern, objStart, StringComparison.Ordinal);
-            if (keyPos < 0 || keyPos >= objEnd)
-            {
-                return null;
-            }
-
-            int cursor = keyPos + keyPattern.Length;
-            while (cursor < objEnd && json[cursor] != ':')
-            {
-                cursor++;
-            }
-
-            cursor++;
-
-            while (cursor < objEnd && char.IsWhiteSpace(json[cursor]))
-            {
-                cursor++;
-            }
-
-            if (cursor >= objEnd)
-            {
-                return null;
-            }
-
-            char valueChar = json[cursor];
-            if (valueChar == '"')
-            {
-                return SimpleJsonHelper.ExtractString(json, fieldName, objStart, objEnd);
-            }
-
-            if (valueChar == '[')
-            {
-                int arrayEnd = FindMatchingArrayEnd(json, cursor, objEnd);
-                if (arrayEnd < 0)
-                {
-                    arrayEnd = objEnd;
-                }
-
-                StringBuilder sb = new StringBuilder();
-                int searchStart = cursor;
-                while (true)
-                {
-                    int textKeyPos = json.IndexOf("\"text\"", searchStart, StringComparison.Ordinal);
-                    if (textKeyPos < 0 || textKeyPos >= arrayEnd)
-                    {
-                        break;
-                    }
-
-                    string segment = SimpleJsonHelper.ExtractString(json, "text", textKeyPos, arrayEnd);
-                    if (!string.IsNullOrEmpty(segment))
-                    {
-                        sb.Append(segment);
-                    }
-
-                    searchStart = textKeyPos + 6;
-                }
-
-                return sb.Length > 0 ? sb.ToString() : null;
-            }
-
-            return null;
-        }
-
-        private static int FindMatchingArrayEnd(string json, int openBracketPos, int limit)
-        {
-            int depth = 0;
-            bool inString = false;
-            for (int i = openBracketPos; i < limit && i < json.Length; i++)
-            {
-                char c = json[i];
-                if (inString)
-                {
-                    if (c == '"' && IsUnescapedQuote(json, i, openBracketPos))
-                    {
-                        inString = false;
-                    }
-                    continue;
-                }
-
-                if (c == '"')
-                {
-                    inString = true;
-                }
-                else if (c == '[')
-                {
-                    depth++;
-                }
-                else if (c == ']')
-                {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        return i;
-                    }
-                }
-            }
-
-            return -1;
-        }
-
-        private static bool IsUnescapedQuote(string json, int quotePos, int lowerBound)
-        {
-            if (string.IsNullOrEmpty(json) || quotePos < 0 || quotePos >= json.Length)
-            {
-                return false;
-            }
-
-            int backslashCount = 0;
-            int cursor = quotePos - 1;
-            while (cursor >= lowerBound && json[cursor] == '\\')
-            {
-                backslashCount++;
-                cursor--;
-            }
-
-            return backslashCount % 2 == 0;
+            return items.Count > 0 && records.Count == 0 ? null : records;
         }
 
         private static List<string> SelectWishContentsForDanmaku(List<WishRecord> records)

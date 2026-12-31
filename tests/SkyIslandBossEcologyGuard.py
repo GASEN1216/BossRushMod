@@ -354,6 +354,13 @@ def check(raw):
     teleport = body_of(code["props"], "internal static bool Teleport(CharacterMainControl character, Vector3 target, BossAIController pause)")
     ordered(errors, teleport, ["path.seeker.CancelCurrentPathRequest(true);", "pause.Pause();", "character.SetPosition(target);",
                                "Physics.SyncTransforms();"], "换位：先掐在途寻路请求、再暂停、再落位、最后同步物理")
+    # CR-2026-12-30-001：官方 SetPosition 会把角色关掉再打开，挂在它身上的招式协程当场断掉。停着手换位的都还有后半招。
+    ordered(errors, teleport, ["pause != null && character.movementControl != null",
+                               "mover.SetPositionAndRotation(target, mover.transform.rotation, false);", "else character.SetPosition(target);"],
+            "停着手的换位不能关掉角色，否则硬直和恢复都丢了")
+    for key in ("roothunter", "windhunter"):
+        ordered(errors, body_of(code[key], "private void OnDisable()"), ["SkyIslandBossProps.DestroyRings(ambushRings);" if key == "roothunter" else "DestroyVisuals();",
+                "resumePending = true;"], PATHS[key] + " 出招途中被停用后要能恢复")
     wear = body_of(code["props"], "internal static void WearSoftPiece(CharacterMainControl boss, DamageInfo damage, string slotKey, int typeId)")
     for token in ("damage.crit <= 0", "damage.damageType == DamageTypes.realDamage", "damage.ignoreArmor", "damage.armorBreak"):
         require(errors, wear, token, "面罩 / 耳机磨耐久要照官方磨头盔的口径（暴击、非真实伤害、不无视护甲、按 armorBreak）")
@@ -504,6 +511,8 @@ def reverse_probes(raw):
         ("fieldcraft_gear", 'headset = TypeIn(item, "Headset");', "", "穿戴快照漏读耳机槽"),
         ("stargazer", "SkyIslandBossRules.TelegraphSeconds(", "SkyIslandBossRules.EscapeSpeed(", "观星手的预警不过静听耳罩"),
         ("surge_boss", "manager.CreateExplosion(center, radius, info, fx, shake, false);", "manager.CreateExplosion(center, radius, info, fx, shake, true);", "Boss 范围伤害改成会炸自己人"),
+        ("props", "mover.SetPositionAndRotation(target, mover.transform.rotation, false);", "character.SetPosition(target);", "停着手换位又把角色关掉"),
+        ("roothunter", "resumePending = true;", "", "悬根猎首伏击途中被停用后不恢复"),
         ("forge", "ExplosionFxTypes fx = blast ? ExplosionFxTypes.normal : ExplosionFxTypes.custom;", "ExplosionFxTypes fx = ExplosionFxTypes.normal;", "所有招式都冒官方火球"),
     )
     errors = []

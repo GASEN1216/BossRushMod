@@ -1,12 +1,11 @@
 // ============================================================================
-// WishFountainConfigAndValidation.cs - 飞书配置与文本校验
+// WishFountainConfigAndValidation.cs - 安装版本与文本校验
 // ============================================================================
 
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine;
@@ -19,90 +18,32 @@ namespace BossRush
 {
     public static partial class WishFountainService
     {
-        public static void LoadFeishuAppConfig()
+        // 只读取当前启用副本的发行版本。老包没有版本字段时才回退到百科。
+        private static string GetModVersion()
         {
-            if (configLoaded) return;
-            configLoaded = true;
-
+            if (cachedModVersion != null) return cachedModVersion;
             try
             {
-                string modDir = ModBehaviour.GetModPath();
-                if (string.IsNullOrEmpty(modDir))
+                string dir = ModBehaviour.GetModPath();
+                if (!string.IsNullOrEmpty(dir))
                 {
-                    ModBehaviour.DevLog("[WishFountain] 无法获取 Mod 目录");
-                    return;
-                }
-
-                string configPath = Path.Combine(modDir, "Assets", "config", CONFIG_FILE_NAME);
-                if (!File.Exists(configPath))
-                {
-                    ModBehaviour.DevLog("[WishFountain] 配置文件不存在: " + configPath);
-                    return;
-                }
-
-                string[] lines = File.ReadAllLines(configPath);
-                if (lines.Length < 2 || lines[0].Trim() != CONFIG_HEADER)
-                {
-                    ModBehaviour.DevLog("[WishFountain] 配置文件格式无效");
-                    return;
-                }
-
-                string encryptedBase64 = lines[1].Trim();
-                if (string.IsNullOrEmpty(encryptedBase64)
-                    || string.Equals(encryptedBase64, UNCONFIGURED_CONFIG_VALUE, StringComparison.Ordinal))
-                {
-                    ModBehaviour.DevLog("[WishFountain] 飞书应用配置仍为占位状态，请填写真实加密配置");
-                    return;
-                }
-
-                string decryptedConfig = DecryptString(encryptedBase64);
-                if (string.IsNullOrEmpty(decryptedConfig))
-                {
-                    ModBehaviour.DevLog("[WishFountain] 飞书应用配置解密失败");
-                    return;
-                }
-
-                cachedFeishuConfig = ParseFeishuAppConfig(decryptedConfig);
-
-                if (cachedFeishuConfig != null && cachedFeishuConfig.IsValid())
-                {
-                    ModBehaviour.DevLog("[WishFountain] 飞书应用配置加载成功");
-                }
-                else
-                {
-                    cachedFeishuConfig = null;
-                    ModBehaviour.DevLog("[WishFountain] 飞书应用配置格式无效");
+                    string ini = Path.Combine(dir, "info.ini");
+                    if (File.Exists(ini))
+                    {
+                        foreach (string line in File.ReadLines(ini))
+                        {
+                            Match match = Regex.Match(line, @"^\s*version\s*=\s*(\d+\.\d+\.\d+)\s*$",
+                                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                            if (match.Success) return cachedModVersion = "v" + match.Groups[1].Value;
+                        }
+                    }
                 }
             }
             catch (Exception e)
             {
-                ModBehaviour.DevLog("[WishFountain] 加载飞书应用配置异常: " + e.Message);
+                ModBehaviour.DevLog("[WishFountain] 读取发行版本失败: " + e.Message);
             }
-        }
-
-        /// <summary>
-        /// 获取当前飞书应用配置（从缓存或配置文件）
-        /// </summary>
-        private static FeishuAppConfig GetFeishuAppConfig()
-        {
-            if (!configLoaded) LoadFeishuAppConfig();
-            return cachedFeishuConfig;
-        }
-
-        /// <summary>
-        /// 获取当前 Mod 版本号：取 WikiContent 下最新的 changelog__v*.md 文件名，都取不到时为 "unknown"。
-        /// 不读程序集版本：编译清单不写任何 Assembly*Version 特性，程序集版本恒为 0.0.0.0（2026-11-19 删掉了那段死分支）。
-        /// </summary>
-        private static string GetModVersion()
-        {
-            if (!string.IsNullOrEmpty(cachedModVersion))
-            {
-                return cachedModVersion;
-            }
-
-            string latestWikiVersion = GetLatestWikiChangelogVersion();
-            cachedModVersion = string.IsNullOrEmpty(latestWikiVersion) ? "unknown" : latestWikiVersion;
-            return cachedModVersion;
+            return cachedModVersion = GetLatestWikiChangelogVersion() ?? "unknown";
         }
 
         private static string GetLatestWikiChangelogVersion()
@@ -180,154 +121,6 @@ namespace BossRush
 
             version = new Version(major, minor, patch);
             return true;
-        }
-
-        /// <summary>
-        /// 派生 AES 密钥（PBKDF2）
-        /// </summary>
-        private static byte[] DeriveKey()
-        {
-            // 使用 assembly GUID + 固定盐值派生密钥
-            string assemblyGuid = "";
-            try
-            {
-                var guidAttrs = typeof(ModBehaviour).Assembly.GetCustomAttributes(
-                    typeof(System.Runtime.InteropServices.GuidAttribute), false);
-                if (guidAttrs != null && guidAttrs.Length > 0)
-                {
-                    assemblyGuid = ((System.Runtime.InteropServices.GuidAttribute)guidAttrs[0]).Value;
-                }
-            }
-            catch { }
-
-            if (string.IsNullOrEmpty(assemblyGuid))
-            {
-                assemblyGuid = "BossRush-StarWish-DefaultKey-2026";
-            }
-
-            byte[] passwordBytes = Encoding.UTF8.GetBytes(assemblyGuid);
-
-            using (var deriveBytes = new Rfc2898DeriveBytes(passwordBytes, AES_SALT, PBKDF2_ITERATIONS))
-            {
-                return deriveBytes.GetBytes(32); // 256-bit key
-            }
-        }
-
-        /// <summary>
-        /// AES 解密字符串
-        /// </summary>
-        private static string DecryptString(string encryptedBase64)
-        {
-            try
-            {
-                byte[] encryptedData = Convert.FromBase64String(encryptedBase64);
-                byte[] key = DeriveKey();
-
-                // 前 16 字节是 IV
-                if (encryptedData.Length < 17) return null;
-
-                byte[] iv = new byte[16];
-                Array.Copy(encryptedData, 0, iv, 0, 16);
-
-                byte[] cipherText = new byte[encryptedData.Length - 16];
-                Array.Copy(encryptedData, 16, cipherText, 0, cipherText.Length);
-
-                using (var aes = new RijndaelManaged())
-                {
-                    aes.KeySize = 256;
-                    aes.BlockSize = 128;
-                    aes.Mode = CipherMode.CBC;
-                    aes.Padding = PaddingMode.PKCS7;
-                    aes.Key = key;
-                    aes.IV = iv;
-
-                    using (var decryptor = aes.CreateDecryptor())
-                    {
-                        byte[] decrypted = decryptor.TransformFinalBlock(cipherText, 0, cipherText.Length);
-                        return Encoding.UTF8.GetString(decrypted);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[WishFountain] 解密失败: " + e.Message);
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// AES 加密字符串（开发工具）
-        /// </summary>
-        private static string EncryptConfigString(string plainText)
-        {
-            try
-            {
-                byte[] key = DeriveKey();
-
-                using (var aes = new RijndaelManaged())
-                {
-                    aes.KeySize = 256;
-                    aes.BlockSize = 128;
-                    aes.Mode = CipherMode.CBC;
-                    aes.Padding = PaddingMode.PKCS7;
-                    aes.Key = key;
-                    aes.GenerateIV();
-
-                    using (var encryptor = aes.CreateEncryptor())
-                    {
-                        byte[] plainBytes = Encoding.UTF8.GetBytes(plainText);
-                        byte[] cipherText = encryptor.TransformFinalBlock(plainBytes, 0, plainBytes.Length);
-
-                        // IV + CipherText → Base64
-                        byte[] result = new byte[aes.IV.Length + cipherText.Length];
-                        Array.Copy(aes.IV, 0, result, 0, aes.IV.Length);
-                        Array.Copy(cipherText, 0, result, aes.IV.Length, cipherText.Length);
-
-                        return Convert.ToBase64String(result);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                ModBehaviour.DevLog("[WishFountain] 加密失败: " + e.Message);
-                return null;
-            }
-        }
-
-        /// <summary>
-        /// 生成飞书应用配置的加密字符串，供写入 wish_config.dat
-        /// </summary>
-        public static string EncryptFeishuAppConfig(string appId, string appSecret, string appToken, string tableId)
-        {
-            StringBuilder sb = SimpleJsonHelper.GetBuilder();
-            sb.Append('{');
-            SimpleJsonHelper.AppendString(sb, "app_id", appId);
-            SimpleJsonHelper.AppendString(sb, "app_secret", appSecret);
-            SimpleJsonHelper.AppendString(sb, "app_token", appToken);
-            SimpleJsonHelper.AppendString(sb, "table_id", tableId, false);
-            sb.Append('}');
-            return EncryptConfigString(sb.ToString());
-        }
-
-        private static FeishuAppConfig ParseFeishuAppConfig(string json)
-        {
-            if (string.IsNullOrEmpty(json))
-            {
-                return null;
-            }
-
-            FeishuAppConfig config = new FeishuAppConfig();
-            config.appId = SimpleJsonHelper.ExtractString(json, "app_id");
-            config.appSecret = SimpleJsonHelper.ExtractString(json, "app_secret");
-            config.appToken = SimpleJsonHelper.ExtractString(json, "app_token");
-            config.tableId = SimpleJsonHelper.ExtractString(json, "table_id");
-
-            if (!config.IsValid())
-            {
-                return null;
-            }
-
-            return config;
         }
 
         // ============================================================================

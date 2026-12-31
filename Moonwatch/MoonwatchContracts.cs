@@ -159,8 +159,8 @@ namespace BossRush
                 "Descend to the bottom of the underground observation shaft and bring back the final sheet from the bench.",
                 "下到地下观测室井底，带回观测台上最后一页记录",
                 "Bring back the last observation sheet from the bottom of the shaft",
-                "井底门叫望舒站长锁着，只准值夜的人下。你要是本事进得去，去下面观测台替我把最后一页签满字的记录拿出来，别让它烂在潮气里。",
-                "Chief Wangshu keeps the shaft door locked to non-shift hands. If you manage to get down to the bench, bring up that last signed sheet before the damp eats the ink.",
+                "望舒站长只准值夜的人下井。顺着测距筒旁的螺旋梯下到第四层，往西边那间屋走。最后一页记录还压在观测台上。替我带回来吧，别让它烂在潮气里。",
+                "Chief Wangshu only lets the night shift down the shaft. Take the spiral stairs around the rangefinder down to the fourth level. The last sheet is still on the bench in the west room. Bring it back for me before the damp eats the ink.",
                 "你自个儿收好吧。再熬一个月就满二十年结项，到那天那盏灯再怎么晃也和我没干系了——大不了我下山听两天书，含一颗邮差捎来的老薄荷糖。",
                 "Keep it for yourself. One more month makes twenty years and closes the project — whatever that floodlight does after, I'm done with it. Might as well walk down to the teahouse for a story or two and suck on one of the postman's peppermints.");
             Side(entries, 590316, 11, 340, "保险丝", "Fuses",

@@ -195,6 +195,9 @@ def main():
         if found: sys.exit("还不能做，先处理：\n" + "\n".join(found))
     print("%s：%s" % (args.step, ", ".join(i["key"] for i in chosen) or "没有要做的"))
     if args.step not in ("show", "verify") and not args.go: print("没加 --go，只打印"); return 0
+    if args.step == "upload":
+        from workshop_wishes import before_upload
+        before_upload(ITEMS, by_key["merged"]["version"])
     build()
     if args.step == "verify": return verify([i for i in chosen if i["key"] != "merged"], by_key, args.expect)
     if args.step == "show":

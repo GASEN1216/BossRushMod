@@ -50,16 +50,7 @@ namespace BossRush
             if (string.Equals(layer, recoveryLayer, StringComparison.Ordinal)) return;
             string left = recoveryLayer;
             recoveryLayer = layer;
-            if (!recoverySought)
-            {
-                // 只在第一次换层时取一次，位置表挂在本局官方关卡管理器下面。
-                recoverySought = true;
-                LevelManager level = LevelManager.Instance;
-                recovery = level ? level.GetComponentInChildren<PlayerPositionBackupManager>(true) : null;
-                if (!recovery || RecoveryHistory == null)
-                    Debug.LogWarning(MoonwatchRaidScene.LogTag + " 官方脱困位置表未接管，换层后脱困可能回到别层");
-            }
-            if (!recovery || RecoveryHistory == null) return;
+            if (!FindRecovery()) return;
             object current = RecoveryHistory.GetValue(recovery);
             if (current != null)
             {
@@ -74,6 +65,34 @@ namespace BossRush
             if (!recoveryByLayer.TryGetValue(layer, out next) || next == null)
                 next = Activator.CreateInstance(RecoveryHistory.FieldType);
             RecoveryHistory.SetValue(recovery, next);
+        }
+
+        private bool FindRecovery()
+        {
+            if (!recoverySought)
+            {
+                recoverySought = true;
+                LevelManager level = LevelManager.Instance;
+                recovery = level ? level.GetComponentInChildren<PlayerPositionBackupManager>(true) : null;
+                if (!recovery || RecoveryHistory == null)
+                    Debug.LogWarning(MoonwatchRaidScene.LogTag + " 官方脱困位置表未接管，换层后脱困可能回到别层");
+            }
+            return recovery && RecoveryHistory != null;
+        }
+
+        private void RemoveRotorBackups(Vector3 floor)
+        {
+            if (RecoveryPoint == null || !FindRecovery()) return;
+            object history;
+            // 使用已经接管的层，避免换层当帧删到上一层的位置表。
+            if (recoveryLayer == "G") history = RecoveryHistory.GetValue(recovery);
+            else if (!recoveryByLayer.TryGetValue("G", out history)) return;
+            var points = history as IList;
+            if (points == null) return;
+            // 原版回退只比较距离。当年的安全点现在可能在新落地的转子里面。
+            for (int i = points.Count - 1; i >= 0; i--)
+                if (InsideRotorFootprint((Vector3)RecoveryPoint.GetValue(points[i]), floor, PlantBodyRadius))
+                    points.RemoveAt(i);
         }
 
         // MW32：洪峰（洞内渗水高位）那一刻还站在河槽深水里的人，会被同时立起来的深水围栏关在墙后，要等 180 秒退水。

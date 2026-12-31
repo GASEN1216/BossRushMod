@@ -317,6 +317,8 @@ def stage(merged_src, items_root, previews, descriptions, compile_stubs=True):
     for name in PER_ITEM_ROOT_FILES:
         if name not in files:
             raise SystemExit("合集布局缺 " + name + "：仓库根目录的 " + name + " 不进 git，先从主工作区拷来")
+    if any(rel.lower().startswith("assets/config/") for rel in files):
+        raise SystemExit("发行源混入本机配置，请用隔离目录重新出包")
     runtime = sorted(rel for rel in files if rel.startswith(RUNTIME_PREFIXES))
 
     assignment = {}
@@ -368,6 +370,8 @@ def stage(merged_src, items_root, previews, descriptions, compile_stubs=True):
             print("  FAIL " + line)
         raise SystemExit("出包自检失败：{} 处".format(len(problems)))
 
+    from workshop_wishes import check_package
+    check_package(dirs["merged"], dirs["core"], version)
     write_report(items_root, report_dir, cfg, layout, dirs, assignment, files, runtime, version,
                  previews_real, descriptions, merged_src, counter)
     return 0
