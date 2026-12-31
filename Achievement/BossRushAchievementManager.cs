@@ -299,6 +299,28 @@ namespace BossRush
                     AchievementCategory.Special, 250000, 4);
             }
 
+            if (MyriadRaidScene.Enabled)
+            {
+                Register("ach_myriad_here_again", "怎么又是这儿", "Here Again?",
+                    "头一次绕回自己点亮的灯前。", "Complete your first circuit back to a lantern you lit.",
+                    AchievementCategory.Special, 50000, 1);
+                Register("ach_myriad_my_beat", "轮到我了", "My Beat",
+                    "第一次自己敲鼓。", "Beat the drum yourself for the first time.",
+                    AchievementCategory.Special, 50000, 1);
+                Register("ach_myriad_special_delivery", "天上掉下来个我", "Special Delivery",
+                    "第一次从井底掉回檐上。", "Fall from the Depths to the Rooftops for the first time.",
+                    AchievementCategory.Special, 80000, 2);
+                Register("ach_myriad_take_a_break", "让他歇会儿", "Take a Break",
+                    "打倒掌鼓人。", "Defeat the Drumkeeper.",
+                    AchievementCategory.Special, 150000, 3);
+                Register("ach_myriad_room_for_everyone", "一人一间", "A Room for Everyone",
+                    "走到万间的任意一种结局。", "Reach any ending in The Myriad.",
+                    AchievementCategory.Special, 250000, 4);
+                Register("ach_myriad_lights_on", "灯火", "Lights On",
+                    "点亮楼模的 24 扇窗。", "Light all 24 windows on the model.",
+                    AchievementCategory.Special, 500000, 5);
+            }
+
             // ========== 终极成就 ==========
             Register("completionist", "成就收集者", "Completionist",
                 "解锁所有成就", "Unlock all achievements",

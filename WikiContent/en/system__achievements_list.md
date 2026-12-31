@@ -1,7 +1,7 @@
 ## Achievement List
 
 ### Overview
-- The mod contains 55 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
+- The mod contains 61 achievements in 9 categories, each paying cash. Press L (rebindable) for the achievement panel.
 - (Standard+) means a War Writ challenge of Standard or higher.
 
 [tip] Hidden achievements don't appear in the panel until unlocked.
@@ -82,9 +82,17 @@
 - Untouched: Take the treasure without touching a single tripwire. Reward `$250,000`, difficulty `★★★★`
 - Facing the Moon: Defeat Wangshu under the open dome at night. Reward `$250,000`, difficulty `★★★★`
 
+### The Myriad
+- Here Again?: Complete your first circuit back to a lantern you lit. Reward `$50,000`, difficulty `★`
+- My Beat: Beat the drum yourself for the first time. Reward `$50,000`, difficulty `★`
+- Special Delivery: Fall from the Depths to the Rooftops for the first time. Reward `$80,000`, difficulty `★★`
+- Take a Break: Defeat the Drumkeeper. Reward `$150,000`, difficulty `★★★`
+- A Room for Everyone: Reach any ending in The Myriad. Reward `$250,000`, difficulty `★★★★`
+- Lights On: Light all 24 windows on the model. Reward `$500,000`, difficulty `★★★★★`
+
 ### Ultimate
 - Completionist: Unlock all achievements. Reward `$5,000,000`, difficulty `★★★★★`
 
 ### Statistics
-- Total achievements: 55 (including 2 hidden)
-- Total reward amount: `$22,840,000`
+- Total achievements: 61 (including 2 hidden)
+- Total reward amount: `$23,920,000`
