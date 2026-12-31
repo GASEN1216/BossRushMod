@@ -338,7 +338,7 @@ namespace BossRush
                 case "R04.idle": return new[] { "祖父说这药房里的瓶子装着四十七种毛病。我闻来闻去，全是同一种血腥味儿。", "Granddad claimed these bottles hold forty-seven ailments. Every one smells like the same blood to me." };
                 case "R04.menu": return new[] { "请他尝药", "Have Chen taste a medicine" };
                 case "R04.ask": return new[] { "哪只柜子里的认不出？瓶子递过来，留着盖儿。", "Which cabinet has you stumped? Hand me a bottle. Keep the cap." };
-                case "R04.confirm": return new[] { "请陈三味把这一柜认全？能分几回喝的，他要尝一口。", "Let Chen identify the whole cabinet? He takes a sip of anything with more than one dose." };
+                case "R04.confirm": return new[] { "请陈三味认全这一柜的药？能用几回的，他只挑最便宜的尝一口。", "Let Chen identify these medicines? He takes one dose of the cheapest one with at least two left." };
                 case "R04.slot": return new[] { "第 {0} 只柜子，{1} 样没认出来", "Cabinet {0}, {1} unidentified" };
                 case "R04.ok": return new[] { "嗯，舌头尖儿有点麻。这一柜是{0}。", "Bit of a tingle on the tongue. This cabinet has {0}." };
                 case "R04.fail": return new[] { "柜里的药你都认得，别逗我了。", "You know everything on those shelves. Quit teasing." };

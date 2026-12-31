@@ -24,6 +24,7 @@ namespace BossRush
         }
 
         private readonly MyriadLootRules plan;
+        private readonly CollectibleLootRuntime materials = CollectibleLootRuntime.MaterialsWhenAlbumOff(MyriadLootSources.IsCraftingMaterial);
         private readonly SortedDictionary<int,string>[] kits = new SortedDictionary<int,string>[4];
         private readonly Transform[,] homes = new Transform[4,48];
         private readonly bool[] flipped = new bool[48];
@@ -236,7 +237,7 @@ namespace BossRush
             if (box.Deck==MyriadDeck.Gallery && flipped[box.Room]) kit="hall"+(33+(box.Room-24)%3);
             CollectibleLootRuntime.NotifyModBoxFirstOpened(loot, CollectibleSeries.Myriad,
                 center ? CollectibleBoxTier.High : CollectibleBoxTier.Normal, CollectibleTuning.MaxQuality,
-                id => MyriadLootSources.Eligible(kit,center,id));
+                id => MyriadLootSources.Eligible(kit,center,id), materials);
             RaidTierLootRuntime.NotifyModBoxFirstOpened(loot, CollectibleTuning.MaxQuality);
             try { Opened?.Invoke(box.Deck,box.Room,box.Corner); }
             catch (Exception ex) { Debug.LogError("[Myriad] chest observer "+s.Name+" "+ex); }
@@ -386,6 +387,7 @@ namespace BossRush
             }
             ready = attached = false;
             disposed = true;
+            materials?.Dispose();
             Opened = null;
             foreach (var s in slots)
             {

@@ -179,7 +179,13 @@ namespace BossRush
             chiefCard?.Dispose();
             chiefCard=null;
             announced=0;
-            if (shotOwner) shotOwner.OnShootEvent-=CountShot;
+            if (shotOwner)
+            {
+                shotOwner.OnShootEvent-=CountShot;
+                // 穿板时退场也要还原移动开关。随后清空玩家引用，避免收板时再把人送回鼓楼。
+                if (plunge && shotOwner.movementControl)
+                    shotOwner.movementControl.MovementEnabled=oldMove;
+            }
             foreach (var d in duels.Values)
             {
                 d.Cancel(this);
@@ -555,6 +561,7 @@ namespace BossRush
             {
                 if (Time.time-d.Started<1) return;
                 d.Ready=false;
+                d.FX=0; // 蓄力结束，已发枪的两道红缝自行淡出。
                 d.Follow=Time.time+.26f;
                 FireAt(d,d.Exit);
                 d.Cool=Time.time+2.2f;
@@ -575,7 +582,7 @@ namespace BossRush
             d.Started=Time.time;
             d.Ready=true;
             CombatLine(d.Post,"B10.call");
-            fx.Seam(Root,d.Exit,d.Entry,true,1.1f);
+            d.FX=fx.Seam(Root,d.Exit,d.Entry,true,1.1f);
         }
 
         internal void BeginChiefShot(Projectile bullet,ref ProjectileContext shot)

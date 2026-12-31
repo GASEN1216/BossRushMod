@@ -627,11 +627,17 @@ namespace BossRush
 
         private void LightStart(Post p,MyriadHouse house,bool row)
         {
-            var warning=MyriadStrike.Aim(row?MyriadMove.LanternX:MyriadMove.LanternZ,
-                new MyriadPoint(0,0),row?new MyriadPoint(1,0):new MyriadPoint(0,1),24);
-            var light=new LightRun { Owner=p,Crossing=house,Row=row,Starts=Time.time+warning.Delay };
-            light.Fx=fx.Warn(warning,house.Root);
+            var light=new LightRun { Owner=p,Crossing=house,Row=row };
+            WarnLight(light);
             lightRuns.Add(light);
+        }
+
+        private void WarnLight(LightRun light)
+        {
+            var warning=MyriadStrike.Aim(light.Row?MyriadMove.LanternX:MyriadMove.LanternZ,
+                new MyriadPoint(0,0),light.Row?new MyriadPoint(1,0):new MyriadPoint(0,1),24);
+            light.Starts=Time.time+warning.Delay;
+            light.Fx=fx.Warn(warning,light.Crossing.Root);
         }
 
         private void ClearLights()
@@ -655,12 +661,15 @@ namespace BossRush
             for (int i=lightRuns.Count-1;i>=0;--i)
             {
                 LightRun light=lightRuns[i];
-                if (Time.time<light.Starts || light.Waiting==postTurn) continue;
+                if (light.Waiting==postTurn) continue;
                 if (light.Waiting!=-1)
                 {
                     if (!Lane(light.Crossing.Id,light.Row)) { light.Waiting=postTurn;continue; }
                     light.Waiting=-1;
+                    // 起手被挪排打断时，等通路接好再给完整预告。已经滚动的灯从原处续走。
+                    if (light.Seconds==0) WarnLight(light);
                 }
+                if (Time.time<light.Starts) continue;
                 const float lap=MyriadRollingLights.Lap;
                 int n=light.Row?8:6;
                 float segmentTime=lap/n;

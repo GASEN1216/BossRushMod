@@ -3,6 +3,12 @@ namespace BossRush
     /// <summary>按实际正反面的房型筛选。共用收藏品仍可按全图规则落下。</summary>
     internal static class MyriadLootSources
     {
+        internal static bool IsCraftingMaterial(int typeId)
+        {
+            return typeId == BossRushItemIds.MyriadDoorStud || typeId == BossRushItemIds.MyriadBurrPuzzle ||
+                   typeId == BossRushItemIds.MyriadTiffin;
+        }
+
         internal static bool Eligible(string kit, bool center, int typeId)
         {
             var entry = CollectibleCatalog.Get(typeId);

@@ -265,7 +265,7 @@ namespace BossRush
             fx=new MyriadEffects(Root,Library);
             InstallAtmosphere();
             BuildDistance();
-            depthFirst=new MyriadDepthFirst(Root,Library.Material.shader);
+            depthFirst=new MyriadDepthFirst(Rooms,Library.Material.shader);
             WatchLanternView(true);
             Debug.Log("[Myriad] HOUSES_READY rooms="+count+" boxes="+Loot.Count);
         }

@@ -134,8 +134,16 @@ def inspect(files):
             'foreach(varactorinwraiths)TendWraith(actor);' in code[RECOVERY], '后来的亡魂顶掉了先来的')
     require('mapData.LostRooms=LostRoomsOn(Current);mapData.SoulRooms=WraithRooms;' in code[PRESENT] and
             code[RECOVERY].count('rooms|=1UL<<') == 2, 'M 图没有标全遗物和亡魂')
-    require('newest=info.worldPosition;' in body(RECOVERY, 'internal void ExpectTomb(') and
+    require('newest=info;' in body(RECOVERY, 'internal void ExpectTomb(') and
+            'varinfo=spawned[spawned.Count-1];' in body(RECOVERY, 'internal static DeadBodyManager.DeathInfo CreatingTomb(') and
+            'varinfo=CreatingTomb(made);' in body(RECOVERY, 'internal void FoundTomb(') and
+            'boollatest=!primaryPlaced&&(newest==null||ReferenceEquals(tombs[i].Value,newest));' in place and
+            'if(latest)primaryPlaced=true;' in place and
             'if(!body||houses.HasTomb(body)||(pass==0)!=latest)continue;' in place, '多份遗物要先认准最近那一份，放好的不再动')
+    require('if(room!=null&&!TombSpace(body,target)&&!InteriorTombNode(room,body,p,outtarget))room=null;' in
+            body(RECOVERY, 'internal void PlaceTomb('), '最新一份不能压在先落地的青灯屋遗物上')
+    require('TryConsumePendingDeadBodySpawnContext_DeathWraith(position,GetActiveSubSceneId_DeathWraith(),creating?.raidID);' in code[FLOW]
+            and 'raidID.HasValue&&context.raidID!=raidID.Value' in code[FLOW], '同坐标的亡魂要跟自己的遗物走')
 
     # MY-037：背包里的药都认得，认不出的只在柜子里。
     medicine = body(SERVICES, 'private async UniTask<Deal> TryMedicine(')
@@ -224,6 +232,11 @@ if __name__ == '__main__':
         (PRESENT, 'mapData.SoulRooms = WraithRooms;', 'mapData.SoulRooms = 0;'),
         (RECOVERY, '(pass==0)!=latest', '(pass==0)==latest'),
         (RECOVERY, ' || houses.HasTomb(body)', ''),
+        (RECOVERY, 'CreatingTomb(made);', 'null;'),
+        (RECOVERY, 'ReferenceEquals(tombs[i].Value,newest)', 'true'),
+        (RECOVERY, 'if(latest)primaryPlaced=true;', ''),
+        (RECOVERY, 'room!=null && !TombSpace(body,target)', 'room!=null'),
+        (FLOW, 'context.raidID != raidID.Value', 'false'),
         (LOOT, '!item.Inspected && medicine(item)', 'medicine(item)'),
         (PASSIVE, 'MyriadItemRuntime.TakeStride(main) || ', ''),
         (PASSIVE, 'striding = null;', ''),

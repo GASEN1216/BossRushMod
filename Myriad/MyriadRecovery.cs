@@ -12,21 +12,42 @@ namespace BossRush
     internal sealed partial class MyriadSession
     {
         internal static MyriadSession RecoveryScope;
-        private readonly List<KeyValuePair<InteractableLootbox,Vector3>> tombs=new List<KeyValuePair<InteractableLootbox,Vector3>>();
+        private readonly List<KeyValuePair<InteractableLootbox,DeadBodyManager.DeathInfo>> tombs=new List<KeyValuePair<InteractableLootbox,DeadBodyManager.DeathInfo>>();
         private readonly List<KeyValuePair<InteractableLootbox,Action>> mourners=new List<KeyValuePair<InteractableLootbox,Action>>();
-        private Vector3? newest;
-        private bool hasPlaced;
+        private DeadBodyManager.DeathInfo newest;
+        private bool hasPlaced, primaryPlaced;
 
-        // 官方按阵亡先后逐份请求，却各自异步造箱，谁先造好说不准。最后请求的那份才是最近一次，记下它原来的落点。
+        // 官方按阵亡先后逐份请求，造箱却是异步的。两次阵亡可以同坐标，按记录本身区分。
         internal void ExpectTomb(DeadBodyManager.DeathInfo info)
         {
-            if(!closed && started && info!=null)newest=info.worldPosition;
+            if(!closed && started && info!=null)newest=info;
+        }
+
+        // 原版在等待物品树完成后，把本条记录追加到 spawnedBodies，随即同步调用 CreateFromItem。
+        // 必须在造箱回调里取，等下一帧另一只箱也可能已经造好了。
+        internal static DeadBodyManager.DeathInfo CreatingTomb(Vector3 made)
+        {
+            var scope=RecoveryScope;
+            if(!scope || scope.closed || !scope.started || !DeadBodyManager.Instance)return null;
+            try
+            {
+                var spawned=AccessTools.Field(typeof(DeadBodyManager),"spawnedBodies")?.GetValue(DeadBodyManager.Instance)
+                    as List<DeadBodyManager.DeathInfo>;
+                if(spawned==null || spawned.Count==0)return null;
+                var info=spawned[spawned.Count-1];
+                if(info!=null && info.subSceneID==MyriadRaidScene.SceneId && info.worldPosition.Equals(made))return info;
+            }
+            catch(Exception ex) { ModBehaviour.DevLog("[Myriad] tomb identity "+ex.Message); }
+            return null;
         }
 
         internal void FoundTomb(InteractableLootbox body,Vector3 made)
         {
             if(closed || !started || !body || tombs.Exists(t=>t.Key==body))return;
-            tombs.Add(new KeyValuePair<InteractableLootbox,Vector3>(body,made));
+            var info=CreatingTomb(made);
+            // 旧版宿主无法给出记录时只匹配原坐标，且整趟最多认一份主件。
+            if(info==null && newest!=null && newest.worldPosition.Equals(made))info=newest;
+            tombs.Add(new KeyValuePair<InteractableLootbox,DeadBodyManager.DeathInfo>(body,info));
         }
 
         private void PlaceTombs()
@@ -37,9 +58,10 @@ namespace BossRush
                 for(int i=tombs.Count-1;i>=0;i--)
                 {
                     var body=tombs[i].Key;
-                    bool latest=newest.HasValue ? (tombs[i].Value-newest.Value).sqrMagnitude<.01f : !hasPlaced;
+                    bool latest=!primaryPlaced && (newest==null || ReferenceEquals(tombs[i].Value,newest));
                     if(!body || houses.HasTomb(body) || (pass==0)!=latest)continue;
                     houses.PlaceTomb(body,latest);
+                    if(latest)primaryPlaced=true;
                     hasPlaced=true;
                 }
             tombs.Clear();
@@ -245,6 +267,8 @@ namespace BossRush
                     else if(Mathf.Abs(c.X)<9.25f && Mathf.Abs(c.Z)<9.25f &&
                         !Physics.CheckCapsule(p+Vector3.up*.33f,p+Vector3.up*1.55f,.29f,1<<6,QueryTriggerInteraction.Ignore) &&
                         Physics.Raycast(p+Vector3.up*.22f,Vector3.down,out var hit,.42f,1<<7,QueryTriggerInteraction.Ignore))target=hit.point;
+                    // 旧箱可能早一帧落在青灯屋，原屋也在这里时两份必须能分开拾取。
+                    if(room!=null && !TombSpace(body,target) && !InteriorTombNode(room,body,p,out target))room=null;
                 }
             }
             bool fallback=room==null;

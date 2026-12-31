@@ -101,6 +101,10 @@ Who drops what? Which items can you craft? Track down three blueprints and two r
 - **Hot Meal Recipe** · Granny Lantern's request "Quilts in the Sun"
 - **Pick-Me-Up Tea Recipe** · The unfinished game table in the Tea Room
 
+Register the three blueprints and the Hot Meal Recipe at the workbench when you get home. These are one-time rewards. You won't get replacements in the mail if you lose them.
+
+Search chests in the Galleries for two Brass Door Studs to make the Eave Bell. For Hundred Drawers, find a Gilt Lunch Carrier in the Kitchen. For Wooden Face, look for a Luban Puzzle in the Carpenter's Shop. All three materials can drop with just Core and The Myriad installed.
+
 Look for the tea recipe beside the board on the round stone table in the southeast corner of the Tea Room. If your pack is full, make room and try again. The recipe won’t appear if you already know it or have a copy with you. Ten ledger stamps also earn the Pick-Me-Up Tea Recipe. Learn each plan at base, then check the workbench for ingredients.
 
 ### What to carry

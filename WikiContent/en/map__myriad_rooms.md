@@ -106,6 +106,8 @@ See what changes at 8, 16 and 24 lit windows. Visit Qiu at 5, 10 and 14 ledger s
 
 Only records brought home safely count. You can light 24 of the 48 windows. Each exit, room pair and drum pattern gets one. Six more mark the Drumkeeper, defeating all five masters, the courtyard, the ending, a complete Myriad collection and a full ledger.
 
+To light the collection window, register all 18 Myriad collectibles in the album, then return to The Myriad and extract safely. In the split edition, enable Anomaly · Collectibles & Album as well.
+
 - **8 windows**　The map forecasts a shift 30 seconds ahead, up from 20.
 - **16 windows**　Carry four tokens instead of three.
 - **24 windows**　The model rearranges itself each morning. You also receive a set of Timber House Bedding, looks only.

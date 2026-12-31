@@ -27,6 +27,7 @@ namespace BossRush
         private static CollectibleLootRuntime current;
 
         private readonly ModBehaviour owner;
+        private readonly Func<int, bool> materialFilter;
         private readonly CollectibleRaidLedger ledger = new CollectibleRaidLedger();
         private LevelManager raidOwner;
         private bool subscribed;
@@ -44,6 +45,17 @@ namespace BossRush
                 InteractableLootbox.OnStartLoot += OnStartLoot;
                 subscribed = true;
             }
+        }
+
+        // 未启用收藏册时，地图可为本趟的制作材料保留一份开箱账本。只处理该图主动交来的箱子。
+        private CollectibleLootRuntime(Func<int, bool> filter)
+        {
+            materialFilter = filter ?? throw new ArgumentNullException(nameof(filter));
+        }
+
+        internal static CollectibleLootRuntime MaterialsWhenAlbumOff(Func<int, bool> filter)
+        {
+            return BossRushPacks.IsOn(BossRushPackIds.Collectibles) ? null : new CollectibleLootRuntime(filter);
         }
 
         public void Dispose()
@@ -123,9 +135,9 @@ namespace BossRush
         /// <paramref name="qualityCap"/> 守住各图已有的价值承诺（天空岛 6、潮闸镇水下箱 4）。
         /// </summary>
         internal static void NotifyModBoxFirstOpened(InteractableLootbox box, CollectibleSeries series, CollectibleBoxTier tier, int qualityCap,
-            Func<int, bool> allowed = null)
+            Func<int, bool> allowed = null, CollectibleLootRuntime materials = null)
         {
-            CollectibleLootRuntime runtime = current;
+            CollectibleLootRuntime runtime = current ?? materials;
             if (runtime == null || box == null) return;
             try
             {
@@ -160,14 +172,15 @@ namespace BossRush
             {
                 typeId = CollectibleLootRoller.Roll(tier, local, qualityCap, DevChanceMultiplier, NextRandom, registered, allowed);
             }
-            if (typeId <= 0) return;
+            // 保留原品质权重和本地份额。抽到非材料就跳过，不重抽、不占交付上限。
+            if (typeId <= 0 || (materialFilter != null && !materialFilter(typeId))) return;
 
             Item item = CollectibleItems.InstantiateChecked(typeId);
             if (item == null) return;
             item.Inspected = false;
             if (!InteractableLootboxInventoryHelper.TryAddExtraItem(inventory, item)) return;
             ledger.MarkDelivered();
-            CollectibleSlotFrame.MarkFreshDrop(item);   // 6–8 档搜出来的那一刻放出货演出
+            if (materialFilter == null) CollectibleSlotFrame.MarkFreshDrop(item);   // 6–8 档搜出来的那一刻放出货演出
             ModBehaviour.DevLog(CollectibleTuning.LogPrefix + "开箱额外一格：" + typeId + " tier=" + tier
                 + " local=" + (local.HasValue ? local.Value.ToString() : "-") + " 本趟 " + ledger.Delivered + "/" + CollectibleTuning.PerRaidCap);
         }

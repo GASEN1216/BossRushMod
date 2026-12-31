@@ -117,7 +117,7 @@ Accept “A Spark Away” and “Quilts in the Sun” before moving the rooms wi
 - **A Spark Away**　Move the Charcoal Shed next to the Smithy.　Reward · One free max durability restoration.
 - **Keep Watching**　Defeat three Wooden Figures without getting grabbed.　Reward · Wooden Face Blueprint.
 
-**Chen Sanwei · Apothecary**　Let him taste something from one of his cabinets and he identifies everything in it, so you don't have to stand there searching. Anything with more than one dose loses one.
+**Chen Sanwei · Apothecary**　Choose a cabinet. Chen identifies all the unknown medicines in it. Of those with at least two doses left, he takes one dose from the cheapest. If each has just one dose left, he takes nothing.
 
 - **The Hundred and First Ingredient**　Beat the Cabinet Master to three drawers.　Reward · Hundred Drawers Blueprint.
 

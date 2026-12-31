@@ -67,8 +67,9 @@ namespace BossRush
                 return;
             }
 
+            var creating = MyriadSession.CreatingTomb(position);
             DeadBodySpawnContext_DeathWraith context =
-                TryConsumePendingDeadBodySpawnContext_DeathWraith(position, GetActiveSubSceneId_DeathWraith());
+                TryConsumePendingDeadBodySpawnContext_DeathWraith(position, GetActiveSubSceneId_DeathWraith(), creating?.raidID);
             if (context == null)
             {
                 return;
@@ -94,13 +95,14 @@ namespace BossRush
 
         private DeadBodySpawnContext_DeathWraith TryConsumePendingDeadBodySpawnContext_DeathWraith(
             Vector3 worldPosition,
-            string subSceneID)
+            string subSceneID,
+            uint? raidID)
         {
             const float positionTolerance = 0.05f;
             for (int i = 0; i < pendingDeadBodySpawnContexts.Count; i++)
             {
                 DeadBodySpawnContext_DeathWraith context = pendingDeadBodySpawnContexts[i];
-                if (context == null)
+                if (context == null || (raidID.HasValue && context.raidID != raidID.Value))
                 {
                     continue;
                 }

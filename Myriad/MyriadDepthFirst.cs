@@ -6,7 +6,8 @@ namespace BossRush
 {
     /// <summary>
     /// 几层楼叠在一个画面里，房屋着色器又逐像素镂空，被挡住的面照样要算完整的木纹和灯光。
-    /// 主镜头上色之前先只写一遍深度，挡在后面的面就不再上色。
+    /// 主镜头先写楼板和室内主体的深度，挡在后面的面就不再上色。
+    /// 窗格、灯笼和桥等细件仍走正常上色通道，避免为了很少的遮挡再画一遍。
     /// DepthOnly 与主通道共用顶点位移和全部镂空判定，画面逐像素不变。改主通道的 clip 必须同步 DepthOnly。
     /// </summary>
     internal sealed class MyriadDepthFirst : ScriptableRenderPass
@@ -16,12 +17,15 @@ namespace BossRush
         private static readonly ShaderTagId DepthOnly = new ShaderTagId("DepthOnly");
         private FilteringSettings houses = new FilteringSettings(RenderQueueRange.opaque, 1, House);
 
-        internal MyriadDepthFirst(Transform root, Shader surface)
+        internal MyriadDepthFirst(MyriadHouse[] rooms, Shader surface)
         {
             renderPassEvent = RenderPassEvent.BeforeRenderingGbuffer;
-            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
-                if (r.gameObject.layer == 0 && r.sharedMaterial && r.sharedMaterial.shader == surface)
+            foreach (var room in rooms)
+            {
+                var r = room?.Interior;
+                if (r && r.gameObject.layer == 0 && r.sharedMaterial && r.sharedMaterial.shader == surface)
                     r.renderingLayerMask |= House;
+            }
         }
 
         internal void Enqueue(Camera camera)

@@ -330,7 +330,7 @@ def inspect(files):
             'foreach(varlampinculledLamps)if(lamp)lamp.forceRenderingOff=false;culledLamps.Clear();' in restore and
             'if(culledLamps.Count!=0)RestoreLanternView();' in extract_method_body(code[LANTERNS], 'privatevoidEndLanternView('),
             'MyriadLanterns.cs 建图时订阅相机，绘制结束或退订两端后须恢复所有灯架再清空列表')
-    require('depthFirst=newMyriadDepthFirst(Root,Library.Material.shader);WatchLanternView(true);' in extract_method_body(code[WORLD], 'internalIEnumeratorBuild(') and
+    require('depthFirst=newMyriadDepthFirst(Rooms,Library.Material.shader);WatchLanternView(true);' in extract_method_body(code[WORLD], 'internalIEnumeratorBuild(') and
             'camera!=GameCamera.Instance.renderCamera||camera.stereoEnabled)return;depthFirst?.Enqueue(camera);' in
             extract_method_body(code[LANTERNS], 'privatevoidBeginLanternView('),
             '房屋装完才标记，只给玩家主镜头先画深度')
@@ -550,7 +550,7 @@ if __name__=='__main__':
         (LANTERNS,'lamp.forceRenderingOff = false;','lamp.forceRenderingOff = true;'),
         (LANTERNS,'culledLamps.Clear();',''),
         (LANTERNS,'depthFirst?.Enqueue(camera);',''),
-        (WORLD,'depthFirst=new MyriadDepthFirst(Root,Library.Material.shader);',''),
+        (WORLD,'depthFirst=new MyriadDepthFirst(Rooms,Library.Material.shader);',''),
         (WORLD,'towerViewFrame==Time.frameCount-1 && !Traveling && !TowerMoving','true'),
         (WORLD,'if(!Navigation.PrepareTower())return;',''),
         (WORLD,'if(beganAt==0)return;','if(beganAt!=0)return;'),
